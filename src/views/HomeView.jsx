@@ -171,6 +171,18 @@ export default function HomeView({ isBackground }) {
     if (!dbReady || !activeCity) return;
     loadTopLugares(activeCity);
   }, [dbReady, activeCity, loadTopLugares]);
+  // «Cerca de ti» por distancia real (28 nov 2026): con coordenadas se
+  // piden los negocios a ≤15 km sin importar la ciudad activa. Se
+  // reintenta cuando llegan los pines de la ciudad para que el loader
+  // pueda usar el pool local en vez de la red; el caché por celda evita
+  // repetir la consulta al re-renderizar.
+  const nearbyBusinesses = useDataStore(state => state.nearbyBusinesses);
+  const loadNearbyBusinesses = useDataStore(state => state.loadNearbyBusinesses);
+  const cityPinsCount = useDataStore(state => state.cityPins.length);
+  React.useEffect(() => {
+    if (!userCoords) return;
+    loadNearbyBusinesses(userCoords.lat, userCoords.lng);
+  }, [userCoords, cityPinsCount, loadNearbyBusinesses]);
   const isRatedRecovery = recoveryLocation.hash === '#mejor-calificados';
   React.useEffect(() => {
     if (!isRatedRecovery || search || activeCat !== 'explorar' || !dbReady || pinsLoading) return;
@@ -387,7 +399,18 @@ export default function HomeView({ isBackground }) {
     <div data-city-home={activeCity} style={{ paddingBottom: 84, position: "relative", ...viewStyle }}>
           {/* ── HERO HEADER ── */}
           <HomeHero dark={dark} T={T} t={t} search={search} setSearch={setSearch} localizedPlaceholders={localizedPlaceholders} phIdx={phIdx} locating={locating} detectCity={detectCity} userCoords={userCoords} dbReady={dbReady} cats={cats} activeCat={activeCat} setActiveCat={setActiveCat} activeCity={activeCity} city={city} cities={cities} haptic={haptic} detectedTown={detectedTown} onSurprise={() => { haptic("light"); setShowSurprise(true); }} navigate={navigate} cityImg={cityImg} />
-          
+
+          {/* ── CERCA DE TI ── negocios a ≤15 km por distancia real, sin
+              importar la ciudad activa (28 nov 2026). Va ANTES del aviso
+              de ciudad vacía: si la ciudad detectada no tiene negocios
+              pero sí hay cercanos (Punto Sur con ciudad «San Agustín»),
+              los resultados no quedan tapados por el aviso. Sin GPS o
+              sin cercanos no se monta nada: sin botones de reintento ni
+              mensajes de error visibles. Cada tarjeta muestra su
+              distancia y abre la ficha con el toque de siempre. */}
+          {!search && activeCat === "explorar" && nearbyBusinesses.length > 0 && (
+            <SquareCarousel title={t("home_cerca_de_ti", "Cerca de ti")} list={nearbyBusinesses} handleCardTap={handleCardTap} getThumbUrl={getThumbUrl} CAT_EMOJI={CAT_EMOJI} T={T} FONT_BIZ={FONT_BIZ} showDistance />
+          )}
 
           {/* ── EMPTY CITY STATE ── */}
           {showGenericEmpty && (

@@ -205,6 +205,7 @@ export const EN_TRANSLATIONS = {
     "home_cargando_calificaciones": "Loading ratings…",
     "home_cargando_negocios_cat": "Loading businesses in this category",
     "home_cerca_de_mi": "Near me",
+    "home_cerca_de_ti": "Near you",
     "home_ciudades": "Cities",
     "home_conoces_lugar": "Do you know this place?",
     "home_contexto_01": "Discover what's on today in all cities",

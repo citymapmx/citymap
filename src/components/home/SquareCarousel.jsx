@@ -1,8 +1,9 @@
 import { memo } from "react";
 import OptimizedImage from "../ui/OptimizedImage.jsx";
 import { useTouchTapList } from "../../lib/touchTap.js";
+import { formatDistanceKm } from "../../lib/nearby.js";
 
-export default memo(function SquareCarousel({ title, list, handleCardTap, getThumbUrl, CAT_EMOJI, T, FONT_BIZ }) {
+export default memo(function SquareCarousel({ title, list, handleCardTap, getThumbUrl, CAT_EMOJI, T, FONT_BIZ, showDistance }) {
   // Toque en carrusel con scroll (27 nov 2026, cacería nº 1): el primer
   // toque tras deslizar se lo comía el scroll con momentum en iOS.
   const tapFor = useTouchTapList();
@@ -30,6 +31,9 @@ export default memo(function SquareCarousel({ title, list, handleCardTap, getThu
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontFamily: FONT_BIZ, fontWeight: 800, fontSize: 16, color: T.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", lineHeight: 1.2 }}>{b.name}</div>
                   <div style={{ fontSize: 13, color: T.sub, marginTop: 4, textTransform: "capitalize" }}>{b.category}</div>
+                  {showDistance && formatDistanceKm(b.distanceKm ?? b._km) && (
+                    <div style={{ fontSize: 12, color: T.sub, marginTop: 2, fontWeight: 700 }}>{formatDistanceKm(b.distanceKm ?? b._km)}</div>
+                  )}
                 </div>
               </div>
             );
@@ -44,6 +48,9 @@ export default memo(function SquareCarousel({ title, list, handleCardTap, getThu
                 }
               </div>
               <div style={{ fontFamily: FONT_BIZ, fontWeight: 800, fontSize: 11, color: T.text, textAlign: "center", lineHeight: 1.2, minHeight: 26, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{b.name}</div>
+              {showDistance && formatDistanceKm(b.distanceKm ?? b._km) && (
+                <div style={{ fontSize: 10, color: T.sub, textAlign: "center", fontWeight: 700, lineHeight: 1.2 }}>{formatDistanceKm(b.distanceKm ?? b._km)}</div>
+              )}
             </div>
           );
         })}
