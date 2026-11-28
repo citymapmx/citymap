@@ -6,6 +6,7 @@ import { sb } from '../lib/supabase.js';
 import { preloadWheelFirstImage } from '../lib/wheelPreload.js';
 
 import { METRO_ZONES, updateMetroZones } from '../lib/utils.js';
+import { boundingBox, nearbyCacheKey, sortNearbyBusinesses, NEARBY_DEFAULT_RADIUS_KM } from '../lib/nearby.js';
 import { safeSetItem } from '../lib/safeStorage.js';
 
 const getCityFilterEq = (city) => {
@@ -88,6 +89,7 @@ let cityPinsPromise = null;
 let cityPinsPromiseCity = null;
 const highlightRequests = new Map();
 const topLugaresRequests = new Map();
+const nearbyRequests = new Map();
 
 export const useDataStore = create((set, get) => ({
   events: [], setEvents: (val) => set(s => ({ events: typeof val === 'function' ? val(s.events) : val })),
@@ -182,6 +184,11 @@ export const useDataStore = create((set, get) => ({
   // no se montaba.
   topLugares: [],
   topLugaresCity: null,
+  // «Cerca de ti» por distancia real (28 nov 2026): los 20 negocios
+  // aprobados más cercanos al GPS, sin importar su ciudad (ver
+  // loadNearbyBusinesses). La clave es la celda de coordenadas + radio.
+  nearbyBusinesses: [],
+  nearbyBusinessesKey: null,
 
   loadMapPins: async (targetCity) => {
     if (!targetCity) return;
@@ -463,6 +470,52 @@ export const useDataStore = create((set, get) => ({
     })();
     topLugaresRequests.set(targetCity, request);
     request.finally(() => topLugaresRequests.delete(targetCity));
+    return request;
+  },
+
+  // «Cerca de ti» por distancia real (28 nov 2026): los negocios a menos
+  // de `radiusKm` del GPS, sin importar la ciudad en la que estén
+  // registrados. Caso que lo motivó: en Plaza Punto Sur la ciudad
+  // detectada era «San Agustín» (no existe en la base) y el inicio decía
+  // que estaba vacía, con Campomar y Aloft a metros registrados como
+  // Guadalajara. Primero se prueba el pool local (cityPins de la zona
+  // metropolitana, que ya trae lat/lng): si hay cercanos ahí, no se pide
+  // nada a la red. Si no — ciudad vacía, o el usuario está lejos de su
+  // ciudad activa — se consulta PostgREST por bounding box y el corte
+  // exacto por distancia lo hace sortNearbyBusinesses en cliente. Caché por
+  // celda de coordenadas (ver nearbyCacheKey) y peticiones concurrentes
+  // para la misma celda compartiendo la misma promesa, como
+  // loadTopLugares. Si la red falla no se vacía nada ni se muestra
+  // error: la sección simplemente no se monta (robustez invisible).
+  loadNearbyBusinesses: async (lat, lng, radiusKm = NEARBY_DEFAULT_RADIUS_KM) => {
+    if (lat == null || lng == null || Number.isNaN(Number(lat)) || Number.isNaN(Number(lng))) return;
+    const key = nearbyCacheKey(lat, lng, radiusKm);
+    if (get().nearbyBusinessesKey === key && get().nearbyBusinesses.length > 0) return;
+    if (nearbyRequests.has(key)) return nearbyRequests.get(key);
+    const request = (async () => {
+      try {
+        // Pool local primero: la zona metropolitana ya cargada trae
+        // lat/lng y evita una descarga entera en el caso común (el
+        // usuario está en su ciudad). Si el pool está vacío o no tiene
+        // nada dentro del radio, se pide a la red.
+        const pool = get().cityPins.length > 0 ? get().cityPins : get().mapPins;
+        const fromPool = sortNearbyBusinesses(pool, lat, lng, radiusKm);
+        if (fromPool.length > 0) {
+          set({ nearbyBusinesses: fromPool, nearbyBusinessesKey: key });
+          return;
+        }
+        const box = boundingBox(lat, lng, radiusKm);
+        const columns = "id,name,lat,lng,category,emoji,logo_url,plan,slug,city_slug,status,schedule,rating,review_count,booking_config,photos,subcategory";
+        const rows = await sb.get("businesses", `?select=${columns}&status=eq.approved&plan=neq.menu&lat=gte.${box.minLat}&lat=lte.${box.maxLat}&lng=gte.${box.minLng}&lng=lte.${box.maxLng}&limit=1000`);
+        if (!Array.isArray(rows)) throw new Error("Invalid nearby businesses response");
+        const parsed = rows.map(b => ({ ...b, schedule: get().parseJSON(b.schedule), photos: get().parseJSON(b.photos) }));
+        set({ nearbyBusinesses: sortNearbyBusinesses(parsed, lat, lng, radiusKm), nearbyBusinessesKey: key });
+      } catch (e) {
+        console.warn("Error fetching nearby businesses", e);
+      }
+    })();
+    nearbyRequests.set(key, request);
+    request.finally(() => nearbyRequests.delete(key));
     return request;
   },
 

@@ -186,6 +186,7 @@ export const TRANSLATIONS = {
     "home_cargando_calificaciones": "Cargando calificaciones…",
     "home_cargando_negocios_cat": "Cargando negocios de esta categoría",
     "home_cerca_de_mi": "Cerca de mí",
+    "home_cerca_de_ti": "Cerca de ti",
     "home_ciudades": "Ciudades",
     "home_conoces_lugar": "¿Conoces este lugar?",
     "home_contexto_01": "Descubre qué hay hoy en todas las ciudades",

@@ -35,6 +35,8 @@ export default function MapView() {
   const events = useDataStore(s => s.events);
   const cityPinsFull = useDataStore(s => s.cityPins);
   const loadCityPins = useDataStore(s => s.loadCityPins);
+  const nearbyBusinesses = useDataStore(s => s.nearbyBusinesses);
+  const loadNearbyBusinesses = useDataStore(s => s.loadNearbyBusinesses);
   const cities = useDataStore(s => s.cities);
   const mapPins = useDataStore(s => s.mapPins);
 
@@ -76,6 +78,9 @@ export default function MapView() {
   // movimiento: filtra en local los pines cargados. Mientras la precarga
   // no llega, se usan los pines pesados como antes.
   useEffect(() => { if (activeCity) loadCityPins(activeCity); }, [activeCity, loadCityPins]);
+  // «Lo más cerca de ti» por distancia real (28 nov 2026): mismo loader
+  // que la sección del inicio; sin GPS no se pide nada.
+  useEffect(() => { if (userCoords) loadNearbyBusinesses(userCoords.lat, userCoords.lng); }, [userCoords, loadNearbyBusinesses]);
 
   const pinPool = cityPinsFull.length ? cityPinsFull : mapPins;
   // Memoizados: antes cada render de MapView (y de App) armaba arrays
@@ -94,7 +99,13 @@ export default function MapView() {
   }, [cityPins, activeCat, nearbyFilter, tz]);
   // Radius limitation removed to show all businesses in the city
   const displayedPinIds = useMemo(() => new Set(displayedPins.map(b => b.id)), [displayedPins]);
-  const filteredNearby = allNearby.filter(b => displayedPinIds.has(b.id));
+  // «Lo más cerca de ti» por distancia real (28 nov 2026): si el loader
+  // de cercanía trae filas para los filtros actuales (cualquier ciudad a
+  // ≤15 km), la lista sale de ahí; si no, cae al camino viejo (allNearby
+  // dentro de los pines de la ciudad activa). Así la vista no pierde
+  // resultados cuando el usuario filtra por una categoría sin cercanos.
+  const nearbyFiltered = nearbyBusinesses.filter(b => (activeCat === "todas" || activeCat === "explorar" || b.category === activeCat) && (nearbyFilter !== "open" || isOpen(b)));
+  const filteredNearby = nearbyFiltered.length > 0 ? nearbyFiltered : allNearby.filter(b => displayedPinIds.has(b.id));
   const renderedNearby = filteredNearby.slice(0, visibleCount);
 
   const [prevFilters, setPrevFilters] = useState([nearbyRadius, nearbyFilter, activeCat]);
