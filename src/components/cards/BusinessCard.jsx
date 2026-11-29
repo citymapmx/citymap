@@ -4,7 +4,7 @@ import Icon from "../ui/Icon.jsx";
 import SaveHeartButton from "../ui/SaveHeartButton.jsx";
 import OptimizedImage from "../ui/OptimizedImage.jsx";
 import { FONT_BIZ } from "../../lib/constants.js";
-import { CAT_EMOJI, isOpenNow, getScheduleStatus, getThumbUrl, getThumbSrcSet, SRCSET_THUMB, SRCSET_CARD, haptic } from "../../lib/utils.js";
+import { bizEmoji, isOpenNow, getScheduleStatus, getThumbUrl, getThumbSrcSet, SRCSET_THUMB, SRCSET_CARD, haptic } from "../../lib/utils.js";
 import ProgressiveImage from "../ProgressiveImage.jsx";
 import { useTranslation } from "../../hooks/useTranslation.js";
 import { useDataStore } from "../../store/useDataStore.js";
@@ -282,7 +282,7 @@ export default memo(function BusinessCard({
                   alt={b.name} 
                   style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block" }} 
                 />
-              : <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 32, background: dark ? "rgba(255,255,255,0.05)" : "#F3F4F6" }}>{(b.emoji || CAT_EMOJI[b.category]) || "🏪"}</div>
+              : <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 32, background: dark ? "rgba(255,255,255,0.05)" : "#F3F4F6" }}>{bizEmoji(b) || "🏪"}</div>
             }
             {b.badge && <div style={{ position: "absolute", top: 8, left: 8, background: "rgba(0,0,0,0.6)", borderRadius: 6, padding: "2px 6px", fontSize: 8, fontWeight: 800, color: "#fff", textTransform: "uppercase" }}>{b.badge}</div>}
           </div>
@@ -449,7 +449,7 @@ export default memo(function BusinessCard({
                 alt={b.name} 
                 style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block" }} 
               />
-            : <div style={{ height: "100%", background: dark ? "rgba(255,255,255,0.05)" : "#F3F4F6", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 44 }}>{(b.emoji || CAT_EMOJI[b.category]) || "🏪"}</div>
+            : <div style={{ height: "100%", background: dark ? "rgba(255,255,255,0.05)" : "#F3F4F6", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 44 }}>{bizEmoji(b) || "🏪"}</div>
           }
           {/* Bottom dark gradient for text readability (focalized only on bottom text area) */}
           <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "48%", background: "linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.4) 45%, rgba(0,0,0,0) 100%)", pointerEvents: "none" }} />

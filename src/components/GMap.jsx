@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from "react";
 import MapCompass from "./map/MapCompass.jsx";
 import { MarkerClusterer } from "@googlemaps/markerclusterer";
 import { ensureGoogleMapsScript } from "../lib/googleMapsPreload.js";
-import { CAT_EMOJI, categoryEmoji, getThumbUrl, iconFile } from "../lib/utils.js";
+import { bizEmoji, getThumbUrl } from "../lib/utils.js";
 import { selectionZoom } from "../lib/mapCentering.js";
 import { createOverlayMarker } from "../lib/googleOverlayMarker.js";
 
@@ -345,7 +345,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       let m = markerCache.current.get(cacheKey);
 
       if (!m) {
-        const emoji = biz.emoji || categories.find(c => c.id === biz.category)?.icon || CAT_EMOJI[biz.category] || "📍";
+        const emoji = bizEmoji(biz, categories.find(c => c.id === biz.category)?.icon);
 
         // Dispersión Automática (Jittering) basada en el ID para evitar empalmes perfectos
         const strId = String(biz.id);
@@ -410,7 +410,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           // La categoría «Puntos de interés» (lugares) muestra 🏛️ como las
           // demás categorías: el override va antes de iconFile porque el
           // archivo de la categoría (lugar.svg) taparía el emoji.
-          const emojiVal = biz.emoji || categoryEmoji(biz.category) || iconFile(categories.find(c => c.id === biz.category)?.icon) || CAT_EMOJI[biz.category] || "📍";
+          const emojiVal = bizEmoji(biz, categories.find(c => c.id === biz.category)?.icon);
           const cleanEmoji = typeof emojiVal === 'string' ? emojiVal.trim() : emojiVal;
           const isImg = typeof cleanEmoji === 'string' && (cleanEmoji.toLowerCase().endsWith('.svg') || cleanEmoji.toLowerCase().endsWith('.png'));
 
