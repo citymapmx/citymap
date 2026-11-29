@@ -19,11 +19,14 @@ describe('N1 «Cerca de ti»: el vacío queda cacheado y el fallback es ligero',
 
   it('la guarda de caché es solo por clave (también con 0 cercanos)', () => {
     const src = fnSrc();
-    expect(src).toContain('if (get().nearbyBusinessesKey === key) return;');
+    // Misma celda: no se re-pide, salvo que el pool local mejorara
+    // (fluidez 4ª pasada, nº 2: de los 20 por plan a la ciudad completa).
+    expect(src).toContain('if (get().nearbyBusinessesKey === key) {');
+    expect(src).toContain('shouldRecomputeNearby');
     expect(src).not.toContain('nearbyBusinesses.length > 0');
     // El vacío se publica con su clave, así que la siguiente llamada
     // con la misma celda ya no re-dispara la consulta.
-    expect(src).toContain('set({ nearbyBusinesses: [], nearbyBusinessesKey: key })');
+    expect(src).toContain("set({ nearbyBusinesses: [], nearbyBusinessesKey: key, nearbyBusinessesPool: 'network' })");
   });
 
   it('el fallback pide primero solo id+lat+lng y luego las completas de los 20', () => {
@@ -43,12 +46,17 @@ describe('N1 «Cerca de ti»: el vacío queda cacheado y el fallback es ligero',
     expect(src).not.toContain('getCityFilterEq');
   });
 
-  it('HomeView ya no re-dispara por el conteo de pines', () => {
+  it('HomeView re-dispara cuando llegan los cityPins (fluidez 4ª pasada, nº 2)', () => {
     const home = read('../views/HomeView.jsx');
+    // La regla de la 3ª pasada se mantiene: no existe cityPinsCount.
+    // Lo que cambia en la 4ª es intencional: el efecto depende de
+    // `cityPins.length` para que el loader re-evalúe con la ciudad
+    // completa cuando llega (antes la lista se quedaba calculada con
+    // los 20 por plan hasta moverse 50 m).
     expect(home).not.toContain('cityPinsCount');
     const at = home.indexOf('loadNearbyBusinesses(userCoords.lat');
     const effect = home.slice(home.lastIndexOf('React.useEffect', at), home.indexOf(']);', at) + 2);
-    expect(effect).toContain('[userCoords, loadNearbyBusinesses]');
+    expect(effect).toContain('[userCoords, cityPinsLength, loadNearbyBusinesses]');
   });
 });
 

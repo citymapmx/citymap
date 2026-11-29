@@ -176,13 +176,17 @@ export default function HomeView({ isBackground }) {
   // piden los negocios a ≤15 km sin importar la ciudad activa. Se
   // reintenta cuando llegan los pines de la ciudad para que el loader
   // pueda usar el pool local en vez de la red; el caché por celda evita
-  // repetir la consulta al re-renderizar.
+  // repetir la consulta al re-renderizar. Fluidez 4ª pasada (nº 2):
+  // el efecto depende de `cityPins.length` y el loader re-evalúa solo
+  // si el pool mejoró (de los 20 por plan a la ciudad completa); si la
+  // lista salió de la red no se re-pide.
   const nearbyBusinesses = useDataStore(state => state.nearbyBusinesses);
   const loadNearbyBusinesses = useDataStore(state => state.loadNearbyBusinesses);
+  const cityPinsLength = useDataStore(state => state.cityPins.length);
   React.useEffect(() => {
     if (!userCoords) return;
     loadNearbyBusinesses(userCoords.lat, userCoords.lng);
-  }, [userCoords, loadNearbyBusinesses]);
+  }, [userCoords, cityPinsLength, loadNearbyBusinesses]);
   // «Cerca de ti» solo en la ciudad activa (29 nov 2026): el loader es
   // por GPS y no conoce la ciudad activa, así que al cambiar a Madrid la
   // lista vieja de Guadalajara se pintaba bajo el encabezado de Madrid.
@@ -190,9 +194,14 @@ export default function HomeView({ isBackground }) {
   // distancia al centro: Punto Sur está a ~16 km del centro de
   // Guadalajara y un gate de distancia rompería el caso #490. Al volver
   // a Guadalajara la lista reaparece desde caché, sin descarga nueva.
+  // Fluidez 4ª pasada (nº 3): `cities.length` en las deps — METRO_ZONES
+  // se puebla con `updateMetroZones` en el mismo flujo que `set({ cities })`,
+  // así que sin esta dependencia el memo no se re-evaluaba cuando la zona
+  // llegaba y los negocios de Zapopan/Tlaquepaque quedaban fuera en
+  // arranque en frío hasta moverse 50 m.
   const nearbyInCity = React.useMemo(
     () => filterNearbyByActiveCity(nearbyBusinesses, activeCity),
-    [nearbyBusinesses, activeCity],
+    [nearbyBusinesses, activeCity, cities.length],
   );
   const isRatedRecovery = recoveryLocation.hash === '#mejor-calificados';
   React.useEffect(() => {

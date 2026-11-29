@@ -6,7 +6,7 @@ import { sb } from '../lib/supabase.js';
 import { preloadWheelFirstImage } from '../lib/wheelPreload.js';
 
 import { METRO_ZONES, updateMetroZones } from '../lib/utils.js';
-import { boundingBox, nearbyCacheKey, sortNearbyBusinesses, NEARBY_DEFAULT_RADIUS_KM } from '../lib/nearby.js';
+import { boundingBox, nearbyCacheKey, nearbyPoolKind, shouldRecomputeNearby, sortNearbyBusinesses, NEARBY_DEFAULT_RADIUS_KM } from '../lib/nearby.js';
 import { topLugaresCandidates } from '../lib/lugaresIncreibles.js';
 import { safeSetItem } from '../lib/safeStorage.js';
 
@@ -189,6 +189,11 @@ export const useDataStore = create((set, get) => ({
   // loadNearbyBusinesses). La clave es la celda de coordenadas + radio.
   nearbyBusinesses: [],
   nearbyBusinessesKey: null,
+  // De qué pool salió la lista guardada ('cityPins:<ciudad>', 'mapPins'
+  // o 'network'): para re-evaluar en local cuando el pool mejora sin
+  // volver a pedir a la red (fluidez 4ª pasada, nº 2). No se resetea
+  // en loadData, igual que nearbyBusinesses/nearbyBusinessesKey.
+  nearbyBusinessesPool: null,
 
   loadMapPins: async (targetCity) => {
     if (!targetCity) return;
@@ -485,7 +490,20 @@ export const useDataStore = create((set, get) => ({
   loadNearbyBusinesses: async (lat, lng, radiusKm = NEARBY_DEFAULT_RADIUS_KM) => {
     if (lat == null || lng == null || Number.isNaN(Number(lat)) || Number.isNaN(Number(lng))) return;
     const key = nearbyCacheKey(lat, lng, radiusKm);
-    if (get().nearbyBusinessesKey === key) return;
+    // Misma celda (fluidez 4ª pasada, nº 2): la lista puede haberse
+    // calculado con el pool corto (mapPins, 20 por plan) antes de que
+    // llegaran los cityPins. Solo se re-evalúa si el pool mejoró; el
+    // recompute es local y no descarga nada. Si la lista salió de la
+    // red ('network', top 20 completo del servidor) no hay nada que
+    // mejorar en local y no se re-pide.
+    if (get().nearbyBusinessesKey === key) {
+      const poolKind = nearbyPoolKind(get().cityPins, get().cityPinsCity);
+      if (!shouldRecomputeNearby(get().nearbyBusinessesPool, poolKind)) return;
+      const pool = get().cityPins.length > 0 ? get().cityPins : get().mapPins;
+      const fromPool = sortNearbyBusinesses(pool, lat, lng, radiusKm);
+      set({ nearbyBusinesses: fromPool, nearbyBusinessesKey: key, nearbyBusinessesPool: poolKind });
+      return;
+    }
     if (nearbyRequests.has(key)) return nearbyRequests.get(key);
     const request = (async () => {
       try {
@@ -494,9 +512,10 @@ export const useDataStore = create((set, get) => ({
         // usuario está en su ciudad). Si el pool está vacío o no tiene
         // nada dentro del radio, se pide a la red.
         const pool = get().cityPins.length > 0 ? get().cityPins : get().mapPins;
+        const poolKind = nearbyPoolKind(get().cityPins, get().cityPinsCity);
         const fromPool = sortNearbyBusinesses(pool, lat, lng, radiusKm);
         if (fromPool.length > 0) {
-          set({ nearbyBusinesses: fromPool, nearbyBusinessesKey: key });
+          set({ nearbyBusinesses: fromPool, nearbyBusinessesKey: key, nearbyBusinessesPool: poolKind });
           return;
         }
         const box = boundingBox(lat, lng, radiusKm);
@@ -504,7 +523,7 @@ export const useDataStore = create((set, get) => ({
         if (!Array.isArray(light)) throw new Error("Invalid nearby businesses response");
         const nearestLight = sortNearbyBusinesses(light, lat, lng, radiusKm);
         if (nearestLight.length === 0) {
-          set({ nearbyBusinesses: [], nearbyBusinessesKey: key });
+          set({ nearbyBusinesses: [], nearbyBusinessesKey: key, nearbyBusinessesPool: 'network' });
           return;
         }
         const distById = new Map(nearestLight.map(b => [b.id, b.distanceKm]));
@@ -516,7 +535,7 @@ export const useDataStore = create((set, get) => ({
           .filter(b => distById.has(b.id))
           .map(b => ({ ...b, distanceKm: distById.get(b.id), _km: distById.get(b.id) }))
           .sort((a, b) => a.distanceKm - b.distanceKm);
-        set({ nearbyBusinesses: full, nearbyBusinessesKey: key });
+        set({ nearbyBusinesses: full, nearbyBusinessesKey: key, nearbyBusinessesPool: 'network' });
       } catch (e) {
         console.warn("Error fetching nearby businesses", e);
       }
