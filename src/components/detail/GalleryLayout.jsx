@@ -1,4 +1,4 @@
-import { getThumbUrl } from '../../lib/utils.js';
+import { getThumbUrl, getThumbSrcSet, SRCSET_CARD } from '../../lib/utils.js';
 import { useTranslation } from '../../hooks/useTranslation.js';
 
 export default function GalleryLayout({ photos, T, setShowGallery, bizName }) {
@@ -40,6 +40,13 @@ export default function GalleryLayout({ photos, T, setShowGallery, bizName }) {
       <div className={`business-photo-grid${items.length === 1 ? ' single-photo' : ''}`}>
         {items.slice(0, 4).map(({ photo, index, url }, position) => {
           const isMoreCell = hasMore && position === 3;
+          // La parrilla pedía una sola miniatura de 400 px y en un teléfono
+          // 3x se estiraba ~3x (se veía suave antes de abrirla, nítida al
+          // abrir el visor, que ya carga a 1200 px). Con srcset el navegador
+          // elige 800w en retina para las baldosas de 2 columnas y hasta
+          // 1200w para la foto única a ancho completo; el src queda en 400
+          // para que un teléfono 1x no descargue de más.
+          const isSingle = items.length === 1;
           return (
             <button
               key={`${url}-${index}`}
@@ -51,7 +58,9 @@ export default function GalleryLayout({ photos, T, setShowGallery, bizName }) {
               onClick={() => setShowGallery(isMoreCell ? items[0].index : index)}
             >
               <img
-                src={getThumbUrl(url, items.length === 1 ? 800 : 400)}
+                src={getThumbUrl(url, isSingle ? 800 : 400)}
+                srcSet={getThumbSrcSet(url, isSingle ? [400, 800, 1200] : SRCSET_CARD)}
+                sizes={isSingle ? '(max-width: 600px) 100vw, 800px' : '(max-width: 600px) 50vw, 400px'}
                 alt={(typeof photo === 'object' && (photo.alt || photo.label)) || t('detalle_foto_numero', 'Foto {n} de {lugar}').replace('{n}', index + 1).replace('{lugar}', bizName || t('detalle_este_lugar', 'este lugar'))}
                 width={photo?.width || undefined}
                 height={photo?.height || undefined}
