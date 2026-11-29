@@ -502,7 +502,7 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
                     <button
                       key={i}
                       onClick={() => openLink(l.url)}
-                      style={{ flex: 1, background: btnBg, border: "none", borderRadius: isCivitatis ? 16 : 14, padding: isCivitatis ? "14px 20px" : "12px 16px", color: "#fff", fontSize: isCivitatis ? 15 : 14, fontWeight: isCivitatis ? 800 : 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, boxShadow: `0 4px 12px ${btnBg}66`, transition: "transform 0.1s" }}
+                      style={{ flex: 1, background: btnBg, border: "none", borderRadius: isCivitatis ? 16 : 14, padding: isCivitatis ? "14px 20px" : "12px 16px", color: "#fff", fontSize: isCivitatis ? 15 : 14, fontWeight: isCivitatis ? 800 : 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, transition: "transform 0.1s" }}
                     >
                       {/* Botón Civitatis (15 nov 2026, Jonathan eligió):
                       el texto dice solo «Reservar en» y el logo va a la

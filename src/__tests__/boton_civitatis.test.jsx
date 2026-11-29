@@ -61,6 +61,14 @@ describe('Botón de Civitatis en el detalle del tour', () => {
     expect(src).toContain('onClick={() => openLink(l.url)}');
     expect(src).toContain("window.open(finalUrl, '_blank', 'noopener,noreferrer')");
   });
+
+  it('sin resplandor (28 nov 2026, Jonathan con captura del tour de Monterrey): el botón de reserva no lleva boxShadow', () => {
+    // El halo rosa era `boxShadow: 0 4px 12px ${btnBg}66`; el botón
+    // queda plano con su fondo #E60045. El botón de ruta (~línea 553)
+    // conserva su propia sombra y no se toca.
+    expect(src).not.toContain('boxShadow: `0 4px 12px ${btnBg}66`');
+    expect(src).not.toContain('${btnBg}66');
+  });
 });
 
 describe('Logo horizontal blanco de Civitatis', () => {
