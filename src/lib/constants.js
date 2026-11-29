@@ -93,6 +93,13 @@ const EVENT_CATEGORIES = [
 ];
 const EVENT_CATS = EVENT_CATEGORIES;
 
+// ─── MANTENIMIENTO ────────────────────────────────────────────────────────────
+// Supabase restringido (29 nov 2026, 402 exceed_egress_quota en PostgREST y
+// Storage; la cuota se resetea el 2 dic 2026 o se paga Pro). Mientras esté en
+// true, la app muestra SOLO la pantalla de mantenimiento (MaintenanceScreen)
+// en lugar de todo el contenido. Para quitarla: poner en false (una línea).
+export const MAINTENANCE_MODE = true;
+
 // ─── THEME ────────────────────────────────────────────────────────────────────
 const getT = dark => dark ? {
   dark: true,
