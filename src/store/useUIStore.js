@@ -89,7 +89,16 @@ export const useUIStore = create((set) => ({
     set({ toast: msg });
     setTimeout(() => set({ toast: null }), 3000);
   },
-  
+
+  // Banner «Nueva versión disponible» (M16, fluidez 3ª pasada): lo pone
+  // onNeedRefresh en main.jsx cuando el SW detecta un sw.js distinto
+  // (despliegue nuevo). Solo se muestra, nunca recarga solo: la recarga
+  // la dispara el usuario con el botón del banner (SwUpdateBanner.jsx).
+  // Al descartarlo con la X queda en false en esta sesión; onNeedRefresh
+  // no vuelve a disparar para la misma versión, así que no insiste.
+  swUpdateAvailable: false,
+  setSwUpdateAvailable: (val) => set({ swUpdateAvailable: Boolean(val) }),
+
   view: 'inicio',
   setView: (val) => set(s => ({ view: typeof val === 'function' ? val(s.view) : val })),
 

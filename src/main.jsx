@@ -55,19 +55,24 @@ if (isAdminRoute) {
       // al abrir»): sin registro, un arranque en frío sin internet no
       // tiene quién sirva el shell y el WebView muestra el error del
       // sistema. El registro es el mismo de antes de la muerte
-      // (hallazgo #5): onNeedRefresh NO recarga — skipWaiting +
-      // clientsClaim ya aplican la actualización y forzar una recarga
-      // aquí causa el bucle infinito de recargas. El bucle de la #229
-      // no puede volver: lo causaba selfDestroying (el SW se
-      // desinstalaba y recargaba en cada visita) y ya no existe en
-      // vite.config.js.
+      // (hallazgo #5). onNeedRefresh SOLO avisa: pone el banner
+      // «Nueva versión disponible» (M16) y NUNCA recarga aquí — la
+      // recarga la dispara el usuario con el botón del banner
+      // (SwUpdateBanner.jsx). Forzar una recarga en el callback
+      // causaba el bucle infinito de la #229; ese bucle no puede
+      // volver: lo causaba selfDestroying (el SW se desinstalaba y
+      // recargaba en cada visita) y ya no existe en vite.config.js,
+      // y aquí no hay ningún reload automático.
       // (El SW de push, /firebase-messaging-sw.js, es otro registro aparte
       // y sigue intacto en useWebPush.js.)
       import('virtual:pwa-register').then(({ registerSW }) => {
         registerSW({
           onNeedRefresh() {
-            // Silently accept - do NOT reload, causes infinite loop
-            console.log('[SW] Update available, will activate on next visit.');
+            // Solo dispara cuando el sw.js servido es distinto al
+            // instalado (despliegue nuevo de verdad); sin versión
+            // nueva no hay evento y el banner no aparece.
+            console.log('[SW] Update available, showing update banner.');
+            useUIStore.getState().setSwUpdateAvailable(true);
           },
           onRegistered(r) {
             // Revisar si hay versión nueva en cuanto arranca (no solo cada

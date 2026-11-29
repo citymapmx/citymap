@@ -1,4 +1,5 @@
 import CityArrivalSplash from './components/CityArrivalSplash.jsx';
+import SwUpdateBanner from './components/SwUpdateBanner.jsx';
 import { isAdminUser } from './lib/adminAccess.js';
 const AutoSliderEv = ({ children }) => <div className="scroll-fade-x" style={{display:"flex", overflowX:"auto", gap:10}}>{children}</div>;
 // setView es un no-op a propósito en el contexto (DetailView no cambia de
@@ -231,7 +232,7 @@ export default function CityGuide() {
     initialCatParam,
     initialExpSlugParam
   } = useAppInitialization();
-  const { activeCat, setActiveCat, selected, setSelected, mapPin, setMapPin, mapFullScreen, showAdmin, setShowAdmin, showPlans, setShowPlans, claimBiz, setClaimBiz, showAddBiz, setShowAddBiz, showGallery, setShowGallery, showMenuGallery, setShowMenuGallery, showSchedule, setShowSchedule, showLocPicker, setShowLocPicker, selectedEvent, setSelectedEvent, eventNotFound, setEventNotFound, activeCity, setActiveCity, showCountryPicker, setShowCountryPicker, dark, setDark, toast, toast$, setInstallPromptEvent, ownerView, setOwnerView } = useUIStore(useShallow(s => ({ activeCat: s.activeCat, setActiveCat: s.setActiveCat, selected: s.selected, setSelected: s.setSelected, mapPin: s.mapPin, setMapPin: s.setMapPin, mapFullScreen: s.mapFullScreen, showAdmin: s.showAdmin, setShowAdmin: s.setShowAdmin, showPlans: s.showPlans, setShowPlans: s.setShowPlans, claimBiz: s.claimBiz, setClaimBiz: s.setClaimBiz, showAddBiz: s.showAddBiz, setShowAddBiz: s.setShowAddBiz, showGallery: s.showGallery, setShowGallery: s.setShowGallery, showMenuGallery: s.showMenuGallery, setShowMenuGallery: s.setShowMenuGallery, showSchedule: s.showSchedule, setShowSchedule: s.setShowSchedule, showLocPicker: s.showLocPicker, setShowLocPicker: s.setShowLocPicker, selectedEvent: s.selectedEvent, setSelectedEvent: s.setSelectedEvent, eventNotFound: s.eventNotFound, setEventNotFound: s.setEventNotFound, activeCity: s.activeCity, setActiveCity: s.setActiveCity, showCountryPicker: s.showCountryPicker, setShowCountryPicker: s.setShowCountryPicker, dark: s.dark, setDark: s.setDark, toast: s.toast, toast$: s.toast$, setInstallPromptEvent: s.setInstallPromptEvent, ownerView: s.ownerView, setOwnerView: s.setOwnerView })));
+  const { activeCat, setActiveCat, selected, setSelected, mapPin, setMapPin, mapFullScreen, showAdmin, setShowAdmin, showPlans, setShowPlans, claimBiz, setClaimBiz, showAddBiz, setShowAddBiz, showGallery, setShowGallery, showMenuGallery, setShowMenuGallery, showSchedule, setShowSchedule, showLocPicker, setShowLocPicker, selectedEvent, setSelectedEvent, eventNotFound, setEventNotFound, activeCity, setActiveCity, showCountryPicker, setShowCountryPicker, dark, setDark, toast, toast$, swUpdateAvailable, setInstallPromptEvent, ownerView, setOwnerView } = useUIStore(useShallow(s => ({ activeCat: s.activeCat, setActiveCat: s.setActiveCat, selected: s.selected, setSelected: s.setSelected, mapPin: s.mapPin, setMapPin: s.setMapPin, mapFullScreen: s.mapFullScreen, showAdmin: s.showAdmin, setShowAdmin: s.setShowAdmin, showPlans: s.showPlans, setShowPlans: s.setShowPlans, claimBiz: s.claimBiz, setClaimBiz: s.setClaimBiz, showAddBiz: s.showAddBiz, setShowAddBiz: s.setShowAddBiz, showGallery: s.showGallery, setShowGallery: s.setShowGallery, showMenuGallery: s.showMenuGallery, setShowMenuGallery: s.setShowMenuGallery, showSchedule: s.showSchedule, setShowSchedule: s.setShowSchedule, showLocPicker: s.showLocPicker, setShowLocPicker: s.setShowLocPicker, selectedEvent: s.selectedEvent, setSelectedEvent: s.setSelectedEvent, eventNotFound: s.eventNotFound, setEventNotFound: s.setEventNotFound, activeCity: s.activeCity, setActiveCity: s.setActiveCity, showCountryPicker: s.showCountryPicker, setShowCountryPicker: s.setShowCountryPicker, dark: s.dark, setDark: s.setDark, toast: s.toast, toast$: s.toast$, swUpdateAvailable: s.swUpdateAvailable, setInstallPromptEvent: s.setInstallPromptEvent, ownerView: s.ownerView, setOwnerView: s.setOwnerView })));
   
   const { t } = useTranslation();
 
@@ -1687,7 +1688,11 @@ useEffect(() => {
 
         {(!location.pathname.startsWith("/cuenta") && !location.pathname.startsWith("/about") && !location.pathname.startsWith("/privacy") && !location.pathname.startsWith("/terms")) && <FloatingParticles dark={dark} />}
 
-        {toast && <div className="tb">{toast}</div>}
+        {toast && <div className="tb" style={swUpdateAvailable ? { bottom: 124 } : undefined}>{toast}</div>}
+
+        {/* Banner «Nueva versión disponible» (M16): solo cuando onNeedRefresh
+            detecta un despliegue nuevo; el toast sube para no taparlo. */}
+        {swUpdateAvailable && <SwUpdateBanner />}
 
         {/* ── GLOBAL GLASS NAVBAR (Fixed: inicio, Revista, Mapa y Eventos) ── */}
         {(!location.pathname.startsWith("/planes") && 
