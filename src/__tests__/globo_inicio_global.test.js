@@ -17,6 +17,10 @@ describe('selector de ciudad desde el inicio global', () => {
   const app = read('../App.jsx');
   const wrapperLine = app.split('\n').find((l) => l.includes('isOnHomePath'));
   const condition = wrapperLine.slice(wrapperLine.indexOf('isOnHomePath ='));
+  // El envoltorio ya no cabe en una línea (29 nov 2026: clasificación de
+  // categoría directa y detalle + reseteo de vista al cambiar de ciudad).
+  const wrapperStart = app.indexOf('setActiveCity: (s) => {');
+  const wrapper = app.slice(wrapperStart, app.indexOf('loadData(s);', wrapperStart));
 
   it('trata "/" como ruta de inicio que navega a la ciudad elegida', () => {
     expect(wrapperLine).toBeDefined();
@@ -42,8 +46,12 @@ describe('selector de ciudad desde el inicio global', () => {
   });
 
   it('la navegación sigue siendo a buildCityPath con replace y viewTransition', () => {
-    expect(wrapperLine).toContain('if (isOnHomePath || requireCitySelection)');
-    expect(wrapperLine).toContain('routerNavigate(newPath, { replace: true, viewTransition: true })');
+    expect(wrapper).toContain('if (isOnHomePath || requireCitySelection)');
+    expect(wrapper).toContain('routerNavigate(newPath, { replace: true, viewTransition: true })');
+    // La clasificación también cubre la ruta directa de categoría y el
+    // detalle de negocio (29 nov 2026: cambiar de ciudad abría Tiendas).
+    expect(wrapper).toContain('isDirectCategoryPath(location.pathname, IS_WORLD)');
+    expect(wrapper).toContain('isBusinessDetailPath(location.pathname, IS_WORLD)');
   });
 
   it('handleCitySelect delega la navegación en setActiveCity (no navega solo)', () => {
