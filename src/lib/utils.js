@@ -88,7 +88,7 @@ export function getLocalIsoDate(d = new Date()) {
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, '0') + "-" + String(d.getDate()).padStart(2, '0');
 }
 
-export const CAT_EMOJI = { restaurantes: "🍽️", cafe: "☕", salud: "🏥", belleza: "💅", fitness: "💪", compras: "🛍️", tech: "💻", ocio: "🎭", hoteles: "🏨", educacion: "📚", lugares: "🏛️" };
+export const CAT_EMOJI = { restaurantes: "🍽️", cafe: "☕", cafeterias: "☕", "antros y bares": "🍺", foodies: "🍽️", snacks: "🍩", salud: "🏥", belleza: "💅", fitness: "💪", compras: "🛍️", tech: "💻", ocio: "🎭", hoteles: "🏨", hospedaje: "🏨", educacion: "📚", lugares: "🏛️" };
 
 // Rango de precios de un negocio (`businesses.price`): "$", "$$", "$$$"
 // o "$$$$". Solo esos valores pasan: cualquier otro texto (un precio
@@ -118,6 +118,68 @@ export function iconFile(icon) {
 export function categoryEmoji(catId) {
   if (typeof catId === 'string' && catId.trim().toLowerCase() === 'lugares') return '🏛️';
   return null;
+}
+
+// Icono del negocio según lo que vende (28 nov 2026, pedido de Jonathan:
+// en el mapa todos los restaurantes mostraban 🍔 aunque casi ninguno
+// vende hamburguesas). Prioridad: (1) emoji propio de la fila; (2) reglas
+// por subcategoría + nombre, solo para negocios de comida; (3) override
+// de categoría (lugares 🏛️, decisión del 13 nov); (4) icono de la
+// categoría en base; (5) CAT_EMOJI; (6) 📍. `catIcon` es el icono de la
+// categoría ya resuelto por quien llama (o null si no lo tiene, como en
+// BusinessCard). Las reglas usan el nombre normalizado sin acentos y en
+// minúsculas; los patrones cortos o ambiguos llevan límite de palabra
+// para no sobre-asignar: San Carlos no es Carl's Jr, Donatella no vende
+// donas, Pangea no es panadería, Barbarella no es un bar.
+const FOOD_CATEGORIES = new Set(['restaurantes', 'cafeterias', 'cafe', 'antros y bares', 'snacks', 'foodies']);
+
+const BIZ_EMOJI_RULES = [
+  ['🍣', [/sushi/, /kaiseki/, /omakase/, /izakaya/, /yakitori/, /sakura/, /japones/]],
+  ['🌮', [/taqueri/, /\btacos?\b/, /birria/, /antojito/, /cenaduria/, /\btortas?\b/, /loncheria/]],
+  ['🍕', [/pizz/, /pizzeria/]],
+  ['🦐', [/\bmariscos?\b/, /camaron/, /pescado/, /ostion/, /ceviche/, /pescaderia/, /sinaloense/]],
+  ['🍝', [/trattoria/, /italian/, /\bpasta\b/, /spaghetti/, /litali/, /(?:^|[\s'])osteria/]],
+  ['🍔', [/hamburguesa/, /burger/, /burguer/, /mcdonald/, /wendy/, /carl's/, /carls jr/, /shake shack/, /five guys/, /burger king/]],
+  ['🍗', [/kfc/, /pollo/, /alitas/, /wing/]],
+  ['🍜', [/ramen/, /noodle/, /corean/, /thai/, /vietnam/, /\bwok\b/, /dim sum/, /\bchina\b/, /chino/]],
+  ['☕', [/cafe/, /coffee/, /barista/, /espresso/, /latte/, /starbucks/]],
+  ['🥐', [/panaderia/, /panificadora/]],
+  ['🍰', [/pasteleria/, /reposteria/, /crep/, /postre/, /dulceria/, /churro/]],
+  ['🍦', [/heladeria/, /helado/, /nieve/, /gelato/, /paleteria/]],
+  ['🍳', [/desayuno/, /brunch/, /huevo/, /chilaquiles/]],
+  ['🥩', [/steak/, /parrilla/, /asador/, /asada/, /brasa/, /churrasco/, /barbecue/, /\bbbq\b/, /bife/, /ganadera/, /argentin/, /cowboy/, /ribeye/, /\bribs\b/, /\bcarnes?\b/, /karne/, /\bcorte\b/, /brisket/, /entrecote/]],
+  ['🥗', [/vegan/, /vegetarian/, /ensalada/, /saludable/, /organico/, /healthy/, /\bbowl\b/]],
+  ['🍖', [/costilla/, /barbacoa/, /carnitas/, /lechon/, /cochinita/]],
+  ['🍲', [/pozole/, /menudo/, /caldo/, /sopa/, /fonda/, /cocina economica/]],
+  ['🥘', [/paella/, /arroz/]],
+  ['🧀', [/queso/, /quesadilla/, /fondue/]],
+  ['🍫', [/chocolat/]],
+  ['🍩', [/\bdonas?\b/, /donut/]],
+  ['🌯', [/burrito/, /wrap/, /kebab/, /shawarma/]],
+  ['🍞', [/sandwich/]],
+  ['🥤', [/jugo/, /smoothie/, /licuado/, /refresqueria/, /raspa/]],
+  ['🍺', [/cantina/, /cerveceria/, /mezcaleria/, /tequileria/, /cocteleria/, /michelada/, /chela/, /cerveza/, /mezcal/, /tequila/, /antro/, /coctel/, /\bbar\b/, /\bpub\b/]],
+  ['🍷', [/\bvino\b/, /wine/, /vinos/, /vinedo/]],
+];
+
+function normalizeBizText(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+export function bizEmoji(biz, catIcon) {
+  if (!biz) return '📍';
+  if (typeof biz.emoji === 'string' && biz.emoji.trim()) return biz.emoji.trim();
+  const cat = typeof biz.category === 'string' ? biz.category.trim().toLowerCase() : '';
+  const catOverride = categoryEmoji(cat);
+  if (catOverride) return catOverride;
+  if (FOOD_CATEGORIES.has(cat)) {
+    const hay = normalizeBizText((biz.name || '') + ' ' + (biz.subcategory || ''));
+    for (const [emoji, patterns] of BIZ_EMOJI_RULES) {
+      if (patterns.some((re) => re.test(hay))) return emoji;
+    }
+  }
+  if (typeof catIcon === 'string' && catIcon.trim()) return iconFile(catIcon.trim());
+  return CAT_EMOJI[cat] || '📍';
 }
 
 export function isOpenNow(b, tz, now) {
