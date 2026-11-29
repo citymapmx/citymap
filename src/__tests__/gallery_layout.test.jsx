@@ -34,6 +34,27 @@ describe.each([['Vite', GalleryLayout], ['Next', NextGalleryLayout]])('%s 2x2 ph
     const urls=[...html.matchAll(/<img[^>]+src="([^"]+)"/g)].map(match=>new URL(match[1].replaceAll('&amp;', '&')));
     expect(urls.every(url=>!url.searchParams.has('height'))).toBe(true);
   });
+  it('serves retina thumbnails with a srcset in the grid (28 nov 2026: la parrilla pedía solo 400 px y en un teléfono 3x se veía suave antes de abrirla)', () => {
+    const html=renderToStaticMarkup(<Layout photos={photos} T={T} bizName="KAVA" setShowGallery={()=>{}}/>);
+    const imgs=[...html.matchAll(/<img[^>]+>/g)].map(match => match[0]);
+    expect(imgs).toHaveLength(4);
+    for (const img of imgs) {
+      expect(img).toContain('srcSet="');
+      expect(img).toMatch(/400w/);
+      expect(img).toMatch(/800w/);
+      expect(img).not.toMatch(/1200w/);
+      expect(img).toContain('sizes="(max-width: 600px) 50vw, 400px"');
+    }
+  });
+  it('serves up to 1200w for a single full-width photo', () => {
+    const html=renderToStaticMarkup(<Layout photos={photos.slice(0, 1)} T={T} bizName="KAVA" setShowGallery={()=>{}}/>);
+    const img=html.match(/<img[^>]+>/)[0];
+    expect(img).toContain('srcSet="');
+    expect(img).toMatch(/400w/);
+    expect(img).toMatch(/800w/);
+    expect(img).toMatch(/1200w/);
+    expect(img).toContain('sizes="(max-width: 600px) 100vw, 800px"');
+  });
   it('shows a "+N more photos" veil button on the fourth cell when there are more than four photos', () => {
     const setShowGallery = vi.fn();
     const html=renderToStaticMarkup(<Layout photos={photos} T={T} bizName="KAVA" setShowGallery={setShowGallery}/>);
