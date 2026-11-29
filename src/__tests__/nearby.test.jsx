@@ -196,7 +196,10 @@ describe('Cableado: la sección «Cerca de ti»', () => {
     expect(emptyAt).toBeGreaterThan(0);
     expect(sectionAt).toBeLessThan(emptyAt);
     // No se monta sin cercanos ni buscando ni en otra categoría.
-    expect(src).toContain('!search && activeCat === "explorar" && nearbyBusinesses.length > 0');
+    // Solo con cercanos de la ciudad activa (29 nov 2026): al cambiar
+    // de ciudad la lista vieja del GPS no se pinta bajo la ciudad nueva.
+    expect(src).toContain('!search && activeCat === "explorar" && nearbyInCity.length > 0');
+    expect(src).toContain('filterNearbyByActiveCity(nearbyBusinesses, activeCity)');
   });
 
   it('el store consulta por bounding box sin filtro de ciudad', () => {

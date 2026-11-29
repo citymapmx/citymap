@@ -4,6 +4,7 @@ import { m, AnimatePresence } from "framer-motion";
 import { FONT_BIZ } from "../lib/constants.js";
 
 import { getThumbUrl, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, categoryEmoji, bizEmoji } from "../lib/utils";
+import { filterNearbyByActiveCity } from "../lib/nearby.js";
 import { getCityCenter } from "../lib/mapCentering.js";
 import { useAppContext } from "../context/AppContext";
 import { useUIStore } from "../store/useUIStore.js";
@@ -104,7 +105,11 @@ export default function MapView() {
   // ≤15 km), la lista sale de ahí; si no, cae al camino viejo (allNearby
   // dentro de los pines de la ciudad activa). Así la vista no pierde
   // resultados cuando el usuario filtra por una categoría sin cercanos.
-  const nearbyFiltered = nearbyBusinesses.filter(b => (activeCat === "todas" || activeCat === "explorar" || b.category === activeCat) && (nearbyFilter !== "open" || isOpen(b)));
+  // Solo en la ciudad activa (29 nov 2026): el loader es por GPS y sin
+  // este filtro, al cambiar a Madrid, se pintaban los negocios de
+  // Guadalajara; al quedar vacía entra el fallback allNearby, que sí es
+  // de la ciudad activa.
+  const nearbyFiltered = filterNearbyByActiveCity(nearbyBusinesses, activeCity).filter(b => (activeCat === "todas" || activeCat === "explorar" || b.category === activeCat) && (nearbyFilter !== "open" || isOpen(b)));
   const filteredNearby = nearbyFiltered.length > 0 ? nearbyFiltered : allNearby.filter(b => displayedPinIds.has(b.id));
   const renderedNearby = filteredNearby.slice(0, visibleCount);
 
