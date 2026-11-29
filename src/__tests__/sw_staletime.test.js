@@ -100,14 +100,16 @@ describe('main.jsx: el cliente vuelve a registrar /sw.js', () => {
     expect(src).not.toContain('Sin registro del Service Worker, a conciencia');
   });
 
-  it('onNeedRefresh NUNCA recarga: la actualización es silenciosa', () => {
+  it('onNeedRefresh NUNCA recarga: solo muestra el banner (M16)', () => {
     const src = readSource('../../src/main.jsx');
-    // El cuerpo de onNeedRefresh es solo un log: ni reload() ni
+    // El cuerpo de onNeedRefresh solo avisa al store: ni reload() ni
     // updateSW(true) — forzar una recarga al actualizar causaba el
-    // bucle infinito. (El comentario de arriba nombra «recarga» para
-    // advertirlo, así que se revisa el cuerpo, no todo el archivo.)
+    // bucle infinito de la #229. La recarga la dispara el usuario con
+    // el botón del banner (SwUpdateBanner.jsx). (El comentario de
+    // arriba nombra «recarga» para advertirlo, así que se revisa el
+    // cuerpo, no todo el archivo.)
     const body = src.split('onNeedRefresh()')[1].split('onRegistered')[0];
-    expect(body).toContain('Silently accept');
+    expect(body).toContain('setSwUpdateAvailable(true)');
     expect(body).not.toContain('reload(');
     expect(body).not.toContain('updateSW');
   });
