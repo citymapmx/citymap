@@ -42,12 +42,23 @@ describe('TripsView: consulta directa de revista acotada', () => {
 
   it('el select recortado trae lo que usa ExperienceViewer y nada de lo pesado sin uso', () => {
     const cols = selectColumns(buildExperienceLookupQuery('tour-nocturno'));
-    for (const needed of ['id', 'title', 'slug', 'description', 'price', 'gallery', 'booking_config', 'faq', 'affiliate_products', 'meeting_point', 'route_url', 'created_at', 'biz_id', 'theme']) {
+    for (const needed of ['id', 'title', 'title_en', 'slug', 'description', 'description_en', 'price', 'gallery', 'booking_config', 'faq', 'affiliate_products', 'meeting_point', 'route_url', 'created_at', 'biz_id', 'theme']) {
       expect(cols).toContain(needed);
     }
-    for (const dropped of ['title_en', 'description_en', 'rating', 'review_count', 'active', 'updated_at']) {
+    for (const dropped of ['rating', 'review_count', 'active', 'updated_at']) {
       expect(cols).not.toContain(dropped);
     }
+  });
+
+  it('la ficha en inglés trae title_en y description_en (bug 28 nov 2026, Coronado)', () => {
+    // ExperienceViewer localiza con localizedTitle/localizedDescription; sin
+    // estos campos el lookup caía al español aunque la base tuviera el _en.
+    const cols = selectColumns(buildExperienceLookupQuery('san-diego-visita-guiada-por-la-isla-de-coronado'));
+    expect(cols).toContain('title_en');
+    expect(cols).toContain('description_en');
+    const fallbackCols = selectColumns(buildExperienceFallbackQuery());
+    expect(fallbackCols).toContain('title_en');
+    expect(fallbackCols).toContain('description_en');
   });
 
   it('el fallback (slug viejo) ya no es toda la tabla: 100 aprobadas recientes, select recortado', () => {

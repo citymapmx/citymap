@@ -6,10 +6,11 @@
 
 // Solo las columnas que usa ExperienceViewer para la ficha de la revista.
 // Quedan fuera las que no usa: status, active, updated_at, rating,
-// review_count, title_en y description_en (la búsqueda EN es del listado,
-// no de la ficha; la ficha muestra la descripción en español).
+// review_count. title_en y description_en SÍ van: ExperienceViewer muestra
+// la ficha localizada (localizedTitle/localizedDescription) y sin ellas el
+// inglés caía al español (bug 28 nov 2026, tour de Coronado).
 export const EXPERIENCE_LOOKUP_COLUMNS =
-  "id,title,slug,description,price,duration,people,meeting_point,languages,includes,not_includes,faq,gallery,city_slug,booking_config,activity_type,meeting_url,route_url,author_name,affiliate_products,created_at,biz_id,theme";
+  "id,title,title_en,slug,description,description_en,price,duration,people,meeting_point,languages,includes,not_includes,faq,gallery,city_slug,booking_config,activity_type,meeting_url,route_url,author_name,affiliate_products,created_at,biz_id,theme";
 
 // Columnas completas para el formulario de edición del Admin: las del
 // lookup más status, active y price_type (el formulario las lee y el
