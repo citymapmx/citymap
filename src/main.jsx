@@ -1,5 +1,6 @@
 import LoadFailureView from './components/LoadFailureView.jsx';
 import { initializeTheme } from './lib/theme.js';
+import { createSwUpdateHandlers } from './lib/swUpdate.js';
 import { useUIStore } from './store/useUIStore.js';
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -55,38 +56,22 @@ if (isAdminRoute) {
       // al abrir»): sin registro, un arranque en frío sin internet no
       // tiene quién sirva el shell y el WebView muestra el error del
       // sistema. El registro es el mismo de antes de la muerte
-      // (hallazgo #5). onNeedRefresh SOLO avisa: pone el banner
-      // «Nueva versión disponible» (M16) y NUNCA recarga aquí — la
-      // recarga la dispara el usuario con el botón del banner
-      // (SwUpdateBanner.jsx). Forzar una recarga en el callback
-      // causaba el bucle infinito de la #229; ese bucle no puede
+      // (hallazgo #5). Los callbacks viven en src/lib/swUpdate.js
+      // (createSwUpdateHandlers): con registerType 'autoUpdate' el
+      // cliente del plugin corre la rama auto, donde NO existe
+      // onNeedRefresh — solo onNeedReload, que es el que enciende el
+      // banner «Nueva versión disponible» (M16). La recarga solo la
+      // dispara el usuario con el botón del banner (SwUpdateBanner.jsx);
+      // sin onNeedReload el cliente recargaba solo en cada despliegue
+      // (fluidez 4ª pasada), y forzar una recarga en el callback
+      // causaba el bucle infinito de la #229. Ese bucle no puede
       // volver: lo causaba selfDestroying (el SW se desinstalaba y
       // recargaba en cada visita) y ya no existe en vite.config.js,
       // y aquí no hay ningún reload automático.
       // (El SW de push, /firebase-messaging-sw.js, es otro registro aparte
       // y sigue intacto en useWebPush.js.)
       import('virtual:pwa-register').then(({ registerSW }) => {
-        registerSW({
-          onNeedRefresh() {
-            // Solo dispara cuando el sw.js servido es distinto al
-            // instalado (despliegue nuevo de verdad); sin versión
-            // nueva no hay evento y el banner no aparece.
-            console.log('[SW] Update available, showing update banner.');
-            useUIStore.getState().setSwUpdateAvailable(true);
-          },
-          onRegistered(r) {
-            // Revisar si hay versión nueva en cuanto arranca (no solo cada
-            // hora): después de un despliegue, el teléfono trae la versión
-            // nueva en la siguiente apertura en vez de seguir hasta una
-            // hora con el JS viejo. Solo comprueba, no recarga: la
-            // actualización se aplica sola en la siguiente visita
-            // (skipWaiting + clientsClaim) y forzar una recarga aquí
-            // causaría el bucle de la #229.
-            r && r.update().catch(() => {});
-            r && setInterval(() => { r.update(); }, 60 * 60 * 1000);
-          },
-          onRegisterError(error) { console.error('SW registration error', error); }
-        });
+        registerSW(createSwUpdateHandlers());
       }).catch(() => {});
 
       // chunk_reload_guard now uses timestamps

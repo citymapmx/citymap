@@ -80,8 +80,10 @@ export default function MapView() {
   // no llega, se usan los pines pesados como antes.
   useEffect(() => { if (activeCity) loadCityPins(activeCity); }, [activeCity, loadCityPins]);
   // «Lo más cerca de ti» por distancia real (28 nov 2026): mismo loader
-  // que la sección del inicio; sin GPS no se pide nada.
-  useEffect(() => { if (userCoords) loadNearbyBusinesses(userCoords.lat, userCoords.lng); }, [userCoords, loadNearbyBusinesses]);
+  // que la sección del inicio; sin GPS no se pide nada. Fluidez 4ª
+  // pasada (nº 2): depende también de `cityPinsFull.length` para que el
+  // loader re-evalúe cuando llegan los pines de la ciudad completa.
+  useEffect(() => { if (userCoords) loadNearbyBusinesses(userCoords.lat, userCoords.lng); }, [userCoords, cityPinsFull.length, loadNearbyBusinesses]);
 
   const pinPool = cityPinsFull.length ? cityPinsFull : mapPins;
   // Memoizados: antes cada render de MapView (y de App) armaba arrays

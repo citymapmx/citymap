@@ -104,3 +104,28 @@ export function filterNearbyByActiveCity(rows, activeCity) {
   if (!Array.isArray(rows)) return [];
   return rows.filter((b) => belongsToActiveCity(b, activeCity));
 }
+
+// «Cerca de ti» re-evaluado con los cityPins (fluidez 4ª pasada, nov
+// 2026): el loader se quedaba con la lista calculada sobre el pool
+// corto (mapPins, primeros 20 por plan) aunque luego llegaran los
+// cityPins (la ciudad completa ligera). La guarda por clave impedía
+// re-evaluar aunque el efecto se re-disparara. Estos helpers deciden
+// si el pool mejoró desde el cálculo: 'cityPins:<ciudad>' es la ciudad
+// completa; 'mapPins' son los 20 por plan; 'network' es el top 20
+// completo del servidor para la celda (en local no hay nada que
+// mejorar). Puros, para probarlos sin red.
+export function nearbyPoolKind(cityPins, cityPinsCity) {
+  if (Array.isArray(cityPins) && cityPins.length > 0 && cityPinsCity) return `cityPins:${cityPinsCity}`;
+  return 'mapPins';
+}
+
+export function shouldRecomputeNearby(storedPool, poolKind) {
+  if (!storedPool || storedPool === 'network') return false;
+  if (storedPool === poolKind) return false;
+  // De los 20 por plan a la ciudad completa, o cambio de ciudad en los
+  // cityPins: el pool mejoró. Al revés (ciudad completa → 20 por plan)
+  // es un empeoramiento y no se re-evalúa.
+  if (storedPool === 'mapPins') return poolKind.startsWith('cityPins:');
+  if (storedPool.startsWith('cityPins:')) return poolKind.startsWith('cityPins:');
+  return false;
+}

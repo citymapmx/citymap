@@ -134,3 +134,27 @@ describe('Cableado: «Cerca de ti» solo en la ciudad activa', () => {
     expect(src).toContain('Punto Sur');
   });
 });
+
+describe('Cableado: el gate no se queda pegado con la zona metropolitana estrecha (fluidez 4ª pasada, nº 3)', () => {
+  it('el memo nearbyInCity depende de cities.length', () => {
+    const src = read('../views/HomeView.jsx');
+    const at = src.indexOf('filterNearbyByActiveCity(nearbyBusinesses, activeCity)');
+    expect(at).toBeGreaterThan(0);
+    const deps = src.slice(at, src.indexOf(');', at));
+    expect(deps).toContain('cities.length');
+  });
+
+  it('belongsToActiveCity con METRO_ZONES vacío y tras updateMetroZones (la carrera)', () => {
+    // Sin zonas pobladas, Zapopan no pertenece a Guadalajara...
+    Object.keys(METRO_ZONES).forEach((k) => delete METRO_ZONES[k]);
+    expect(belongsToActiveCity(ZAPOPAN, 'guadalajara')).toBe(false);
+    // ...y en cuanto se pueblan (mismo flujo que set({ cities })), sí.
+    updateMetroZones([
+      { slug: 'guadalajara', state: 'Jalisco', metro_zone: 'guadalajara' },
+      { slug: 'zapopan', state: 'Jalisco;guadalajara' },
+    ]);
+    expect(belongsToActiveCity(ZAPOPAN, 'guadalajara')).toBe(true);
+    // Limpieza: no dejar la zona poblada para otros archivos.
+    Object.keys(METRO_ZONES).forEach((k) => delete METRO_ZONES[k]);
+  });
+});

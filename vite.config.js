@@ -26,11 +26,16 @@ export default defineConfig({
       // mientras el cliente lo volvía a registrar. Sin selfDestroying
       // no hay nada que desinstalar ni recargar: el SW es normal,
       // autoUpdate + skipWaiting + clientsClaim lo actualizan en
-      // segundo plano y onNeedRefresh NUNCA recarga (main.jsx). La
-      // espiral de caché de sep 2026 (shell viejo con chunks nuevos
-      // que ya no existen) queda cubierta por el guardia de recarga de
-      // loadRecovery.js (solo ante error de chunk obsoleto, solo con
-      // red, una vez cada 15 s) y por cleanupOutdatedCaches.
+      // segundo plano: el SW nuevo se activa solo, pero la página ya
+      // cargada sigue con el JS viejo hasta recargar. El aviso lo da
+      // onNeedReload (src/lib/swUpdate.js, vía main.jsx): sin ese
+      // callback el cliente del plugin recargaba solo en cada
+      // despliegue (fluidez 4ª pasada) — onNeedRefresh NO existe en
+      // la rama auto, solo en la de `prompt`. La espiral de caché de
+      // sep 2026 (shell viejo con chunks nuevos que ya no existen)
+      // queda cubierta por el guardia de recarga de loadRecovery.js
+      // (solo ante error de chunk obsoleto, solo con red, una vez
+      // cada 15 s) y por cleanupOutdatedCaches.
       includeAssets: ['icon-192.png'],
       workbox: {
         // navigateFallback: las rutas SPA (/, /tepic, /tepic/<negocio>)

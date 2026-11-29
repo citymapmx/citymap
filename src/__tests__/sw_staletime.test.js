@@ -9,8 +9,8 @@ import middleware from '../../middleware.js';
 // antes de que arranque la web y no llegan a actuar ni la caché de
 // localStorage (#382) ni LoadFailureView (#385). La causa del bucle de la
 // #229 era selfDestroying (instalar → desinstalar → recargar → registrar);
-// sin selfDestroying y con el registro de antes (onNeedRefresh NUNCA
-// recarga), el bucle no puede volver. Lo que cambia:
+// sin selfDestroying y con el registro de antes (onNeedReload NUNCA
+// recarga: solo muestra el banner), el bucle no puede volver. Lo que cambia:
 //  1. /sw.js vuelve a ser el SW real de VitePWA (workbox + precache):
 //     el SW autodestructivo de quien lo tenga se actualiza a él y el
 //     resto lo instala en la primera visita con internet.
@@ -90,28 +90,33 @@ describe('dist/sw.js: el SW real de VitePWA (workbox + precache)', () => {
 });
 
 describe('main.jsx: el cliente vuelve a registrar /sw.js', () => {
-  it('importa virtual:pwa-register y llama a registerSW', () => {
+  it('importa virtual:pwa-register y llama a registerSW con los handlers', () => {
     const src = readSource('../../src/main.jsx');
     expect(src).toContain('virtual:pwa-register');
-    expect(src).toContain('registerSW({');
+    expect(src).toContain('registerSW(createSwUpdateHandlers())');
     // La decisión queda documentada en el propio archivo (por qué el
     // bucle de la #229 no puede volver: sin selfDestroying).
     expect(src).toContain('Service Worker REVIVIDO');
     expect(src).not.toContain('Sin registro del Service Worker, a conciencia');
   });
 
-  it('onNeedRefresh NUNCA recarga: solo muestra el banner (M16)', () => {
-    const src = readSource('../../src/main.jsx');
-    // El cuerpo de onNeedRefresh solo avisa al store: ni reload() ni
+  it('onNeedReload/onNeedRefresh NUNCA recargan: solo muestran el banner (M16)', () => {
+    const src = readSource('../../src/lib/swUpdate.js');
+    // Los cuerpos de ambos callbacks solo avisan al store: ni reload() ni
     // updateSW(true) — forzar una recarga al actualizar causaba el
     // bucle infinito de la #229. La recarga la dispara el usuario con
     // el botón del banner (SwUpdateBanner.jsx). (El comentario de
-    // arriba nombra «recarga» para advertirlo, así que se revisa el
-    // cuerpo, no todo el archivo.)
-    const body = src.split('onNeedRefresh()')[1].split('onRegistered')[0];
-    expect(body).toContain('setSwUpdateAvailable(true)');
-    expect(body).not.toContain('reload(');
-    expect(body).not.toContain('updateSW');
+    // arriba nombra «recarga» para advertirlo, así que se revisan los
+    // cuerpos, no todo el archivo.)
+    const bodyOf = (name, next) => src.split(name)[1].split(next)[0];
+    const refreshBody = bodyOf('onNeedRefresh()', 'onNeedReload()');
+    const reloadBody = bodyOf('onNeedReload()', 'onRegistered');
+    expect(refreshBody).toContain('setSwUpdateAvailable(true)');
+    expect(reloadBody).toContain('setSwUpdateAvailable(true)');
+    expect(refreshBody).not.toContain('reload(');
+    expect(reloadBody).not.toContain('reload(');
+    expect(refreshBody).not.toContain('updateSW');
+    expect(reloadBody).not.toContain('updateSW');
   });
 
   it('el SW de push sigue intacto (otro registro aparte)', () => {
