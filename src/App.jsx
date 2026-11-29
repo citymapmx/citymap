@@ -30,7 +30,7 @@ const AuthModal = lazy(() => import('./components/AuthModal.jsx'));
 const GalleryModals = lazy(() => import('./components/GalleryModals.jsx'));
 import { useFavorites } from './hooks/useFavorites.js';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { CITY_TZ, FONT_BIZ, EVENT_CATS, getT } from './lib/constants.js';
+import { CITY_TZ, FONT_BIZ, EVENT_CATS, getT, MAINTENANCE_MODE } from './lib/constants.js';
 import { searchMatches } from './lib/utils.js';
 import { prefetchLoyaltyEntries, clearPrefetchedLoyaltyEntries } from './lib/loyaltyMemberships.js';
 import { SPRING_UI } from './lib/spring.js';
@@ -112,6 +112,7 @@ const FloatingParticles = ({ dark }) => {
 };
 import CountryPickerDropdown from "./components/CountryPickerDropdown.jsx";
 import CosmicBackground from "./components/ui/CosmicBackground.jsx";
+import MaintenanceScreen from "./components/MaintenanceScreen.jsx";
 
 const LoaderFallback = () => <BrandSplash />;
 const PAGE_LOAD_SEED = Math.random();
@@ -1690,6 +1691,18 @@ useEffect(() => {
 
   if (resolvingDeepLink) {
     return <LoaderFallback />;
+  }
+
+  // Mantenimiento (29 nov 2026, Supabase restringido): reemplaza TODO el
+  // contenido de la app. Se quita poniendo MAINTENANCE_MODE en false
+  // (src/lib/constants.js). Va antes del onboarding y del inicio para que
+  // nadie vea el sitio roto.
+  if (MAINTENANCE_MODE) {
+    return (
+      <AppContext.Provider value={appContextValue}>
+        <MaintenanceScreen dark={dark} />
+      </AppContext.Provider>
+    );
   }
 
   // Prevent background HomeView rendering before onboarding completes
