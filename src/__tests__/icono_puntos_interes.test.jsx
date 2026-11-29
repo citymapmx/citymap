@@ -5,11 +5,13 @@
 //   que los emojis de las demás categorías (PR #283).
 // - Los pines del mapa (GMap) y la tarjeta del pin (MapView) también
 //   muestran 🏛️ (14 nov 2026): el override va antes de iconFile porque
-//   el archivo de la categoría (lugar.svg) taparía el emoji.
+//   el archivo de la categoría (lugar.svg) taparía el emoji. Desde el
+//   28 nov 2026 ese orden vive dentro de `bizEmoji` (utils.js), que es
+//   lo que llaman GMap y MapView, en vez de la cadena en línea.
 // - Solo el panel de admin sigue usando el archivo lugar.svg.
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
-import { CAT_EMOJI, categoryEmoji, iconFile } from '../lib/utils.js';
+import { CAT_EMOJI, categoryEmoji, iconFile, bizEmoji } from '../lib/utils.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -52,30 +54,21 @@ describe('emoji 🏛️ para Puntos de interés', () => {
 
   it('los pines del mapa (GMap) muestran 🏛️ para lugares', () => {
     const src = read('../components/GMap.jsx');
-    expect(src).toContain('categoryEmoji');
-    // La cadena del pin: emoji del negocio → override 🏛️ → archivo →
-    // CAT_EMOJI → 📍. El override va ANTES de iconFile, si no el
-    // lugar.svg taparía el emoji.
-    const line = src.split('\n').find((l) => l.includes('const emojiVal = biz.emoji'));
-    expect(line).toBeDefined();
-    const overrideAt = line.indexOf('categoryEmoji(biz.category)');
-    const fileAt = line.indexOf('iconFile(categories.find');
-    const mapAt = line.indexOf('CAT_EMOJI[biz.category]');
-    expect(overrideAt).toBeGreaterThan(-1);
-    expect(fileAt).toBeGreaterThan(overrideAt);
-    expect(mapAt).toBeGreaterThan(fileAt);
+    expect(src).toContain('bizEmoji(biz, categories.find');
+    // El orden override 🏛️ → archivo vive dentro de bizEmoji: el
+    // categoryEmoji va ANTES de iconFile, si no el lugar.svg taparía
+    // el emoji. Y el helper lo respeta en vivo.
+    const utils = read('../lib/utils.js');
+    const fn = utils.slice(utils.indexOf('export function bizEmoji'));
+    expect(fn.indexOf('categoryEmoji(cat)')).toBeGreaterThan(-1);
+    expect(fn.indexOf('categoryEmoji(cat)')).toBeLessThan(fn.indexOf('iconFile(catIcon'));
+    expect(bizEmoji({ name: 'Museo Cabañas', category: 'lugares' }, 'lugar.png')).toBe('🏛️');
   });
 
   it('la tarjeta del pin (MapView) muestra 🏛️ para lugares', () => {
     const src = read('../views/MapView.jsx');
-    const line = src.split('\n').find((l) => l.includes('let emojiVal = mapPin.emoji'));
-    expect(line).toBeDefined();
-    const overrideAt = line.indexOf('categoryEmoji(mapPin.category)');
-    const fileAt = line.indexOf('iconFile(cats.find');
-    const mapAt = line.indexOf('CAT_EMOJI[mapPin.category]');
-    expect(overrideAt).toBeGreaterThan(-1);
-    expect(fileAt).toBeGreaterThan(overrideAt);
-    expect(mapAt).toBeGreaterThan(fileAt);
+    expect(src).toContain('bizEmoji(mapPin, cats.find');
+    expect(bizEmoji({ name: 'Museo Cabañas', category: 'lugares' }, 'lugar.png')).toBe('🏛️');
   });
 
   it('el icono landmark y el helper viejo ya no existen', () => {
@@ -84,12 +77,13 @@ describe('emoji 🏛️ para Puntos de interés', () => {
   });
 
   it('solo el panel de admin sigue usando el archivo lugar.svg', () => {
-    // GMap y la tarjeta del pin conservan iconFile en la cadena (para
-    // otras categorías con archivo), pero el 🏛️ va antes.
+    // GMap y la tarjeta del pin ya no llevan la cadena en línea: el
+    // archivo (para otras categorías con icono de archivo) lo resuelve
+    // bizEmoji por dentro. El 🏛️ sigue yendo antes.
     const gmapSrc = read('../components/GMap.jsx');
-    expect(gmapSrc).toContain("iconFile(categories.find(c => c.id === biz.category)?.icon)");
+    expect(gmapSrc).not.toContain("iconFile(categories.find(c => c.id === biz.category)?.icon)");
     const mapSrc = read('../views/MapView.jsx');
-    expect(mapSrc).toContain("iconFile(cats.find(c => c.id === mapPin.category)?.icon)");
+    expect(mapSrc).not.toContain("iconFile(cats.find(c => c.id === mapPin.category)?.icon)");
     // El panel de admin sí sigue con el archivo.
     expect(read('../components/admin/AdminCategoriesTab.jsx')).toContain('iconFile(');
     // iconFile sigue mapeando lugar.png → lugar.svg y el archivo sigue ahí.

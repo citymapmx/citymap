@@ -3,7 +3,7 @@ import { Suspense, useEffect, useMemo, useState, useRef } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { FONT_BIZ } from "../lib/constants.js";
 
-import { getThumbUrl, getScheduleStatus, isNear, getKm, isOpenNow, CAT_EMOJI, iconFile, categoryEmoji } from "../lib/utils";
+import { getThumbUrl, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, categoryEmoji, bizEmoji } from "../lib/utils";
 import { getCityCenter } from "../lib/mapCentering.js";
 import { useAppContext } from "../context/AppContext";
 import { useUIStore } from "../store/useUIStore.js";
@@ -353,7 +353,7 @@ export default function MapView() {
                         // La categoría «Puntos de interés» (lugares) muestra
                         // 🏛️ como las demás: el override va antes de iconFile
                         // porque el archivo (lugar.svg) taparía el emoji.
-                        let emojiVal = mapPin.emoji || categoryEmoji(mapPin.category) || iconFile(cats.find(c => c.id === mapPin.category)?.icon) || CAT_EMOJI[mapPin.category] || "📍";
+                        let emojiVal = bizEmoji(mapPin, cats.find(c => c.id === mapPin.category)?.icon);
                         let cleanEmoji = typeof emojiVal === 'string' ? emojiVal.trim() : emojiVal;
                         let isImg = typeof cleanEmoji === 'string' && (cleanEmoji.toLowerCase().endsWith('.svg') || cleanEmoji.toLowerCase().endsWith('.png'));
                         return isImg ? <img src={`/${cleanEmoji}`} alt="" style={{ width: 64, height: 64, objectFit: "contain" }} /> : cleanEmoji;
@@ -484,7 +484,7 @@ export default function MapView() {
                             <div style={{ height: 68, overflow: "hidden", position: "relative", background: T.border }}>
                               {cardImg
                                 ? <img src={getThumbUrl(cardImg, 200, 200)} alt={b.name} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                                : <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24 }}>{(b.emoji || CAT_EMOJI[b.category]) || "📍"}</div>
+                                : <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24 }}>{bizEmoji(b, cats.find(c => c.id === b.category)?.icon) || "📍"}</div>
                               }
                             </div>
                             {/* Info */}
