@@ -52,6 +52,8 @@ export const CONFETTI_LOGRO_SRC = '/lottie/confetti-logro.lottie';
 export const BOLETO_AVION_SRC = '/lottie/boleto-avion.lottie';
 export const TROFEO_LOGRO_SRC = '/lottie/trofeo-logro.lottie';
 export const CHECK_CONFIRMACION_SRC = '/lottie/check-confirmacion.lottie';
-export const PIN_UBICACION_SRC = 'https://assets-v2.lottiefiles.com/a/33adfd0a-1152-11ee-bf4c-cf4f5408cb33/Qw1z0D2rdR.lottie';
+// PIN_UBICACION_SRC retirado 29 nov 2026: la animación remota traía una
+// placa blanca (plate_white) que en modo oscuro se veía como cuadro
+// blanco; el punto de encuentro ahora usa el icono pin estático.
 export const RELOJ_DURACION_SRC = 'https://assets-v2.lottiefiles.com/a/399811bc-1164-11ee-ab46-5f393e5d8bac/9mUqK6fQog.lottie';
 export const CORAZON_LATE_SRC = 'https://assets-v2.lottiefiles.com/a/1b1f4610-1178-11ee-ac0f-df86f528f719/nW2jpdbaX3.lottie';
