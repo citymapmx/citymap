@@ -216,7 +216,7 @@ export const useDataStore = create((set, get) => ({
       // nunca, si esa consulta falla con red floja. No quitarla de
       // ninguna lista de columnas de negocios (esta, la de abajo, la de
       // búsqueda, la de destacados ni la de pines del mapa).
-      let selectCols = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,schedule,plan,city_slug,status,address,created_at,slug,is_place,type,tagline,whatsapp,phone,facebook,instagram,social_links,hide_location,tags,badge,mercado_libre_url,mercado_libre_nickname,banner_url,is_catalog,booking_config";
+      let selectCols = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,schedule,plan,city_slug,status,address,created_at,slug,is_place,type,tagline,whatsapp,phone,facebook,instagram,social_links,hide_location,tags,badge,mercado_libre_url,mercado_libre_nickname,banner_url,is_catalog,booking_config,price";
       
       const processBatch = (batch) => Array.isArray(batch) ? batch.map(b => ({
         ...b,
@@ -281,7 +281,7 @@ export const useDataStore = create((set, get) => ({
       // con la ciudad completa. Se ven los pines viejos un instante.
       set({ cityPinsCity: targetCity });
       try {
-        const selectCols = "id,name,lat,lng,category,emoji,logo_url,plan,slug,city_slug,status,schedule,rating,review_count,booking_config,photos,subcategory";
+        const selectCols = "id,name,lat,lng,category,emoji,logo_url,plan,slug,city_slug,status,schedule,rating,review_count,booking_config,photos,subcategory,price";
         const pageSize = 1000;
         const all = [];
         let offset = 0;
@@ -345,7 +345,7 @@ export const useDataStore = create((set, get) => ({
       // Si el usuario escribe lo que sugiere el buscador ("Buscar tacos"),
       // se quita el verbo para buscar solo el término.
       query = (query || '').replace(/^(buscar|busca)\s+/i, '').trim();
-      const selectCols = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,schedule,plan,city_slug,status,address,created_at,slug,is_place,type,tagline,whatsapp,phone,facebook,instagram,social_links,hide_location,tags,badge,mercado_libre_url,mercado_libre_nickname,banner_url,description,is_catalog,booking_config";
+      const selectCols = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,schedule,plan,city_slug,status,address,created_at,slug,is_place,type,tagline,whatsapp,phone,facebook,instagram,social_links,hide_location,tags,badge,mercado_libre_url,mercado_libre_nickname,banner_url,description,is_catalog,booking_config,price";
       
       let filters = `status=eq.approved&plan=neq.menu&${getCityFilterEq(targetCity)}`;
       
@@ -414,7 +414,7 @@ export const useDataStore = create((set, get) => ({
     const request = (async () => {
       try {
         const filters = `status=eq.approved&plan=neq.menu&${getCityFilterEq(targetCity)}`;
-        const columns = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,plan,city_slug,status,slug,badge,is_catalog,booking_config";
+        const columns = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,plan,city_slug,status,slug,badge,is_catalog,booking_config,price";
         const ratedRequest = sb.get("businesses", `?select=${columns}&${filters}&review_count=gt.0&order=rating.desc.nullslast,review_count.desc,id.desc&limit=10`);
         const favoriteRequest = (async () => {
           const ids = Object.entries(get().globalFavCounts).filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1]).map(([id]) => id);
@@ -459,7 +459,7 @@ export const useDataStore = create((set, get) => ({
     if (topLugaresRequests.has(targetCity)) return topLugaresRequests.get(targetCity);
     const request = (async () => {
       try {
-        const columns = "id,name,photos,rating,review_count,category,city_slug,slug,status";
+        const columns = "id,name,photos,rating,review_count,category,city_slug,slug,status,price";
         const rows = await sb.get("businesses", `?select=${columns}&category=eq.lugares&status=eq.approved&${getCityFilterEq(targetCity)}&order=rating.desc.nullslast,review_count.desc&limit=10`);
         if (get().mapPinsCity !== targetCity) return;
         if (!Array.isArray(rows)) throw new Error("Invalid top lugares response");
@@ -505,7 +505,7 @@ export const useDataStore = create((set, get) => ({
           return;
         }
         const box = boundingBox(lat, lng, radiusKm);
-        const columns = "id,name,lat,lng,category,emoji,logo_url,plan,slug,city_slug,status,schedule,rating,review_count,booking_config,photos,subcategory";
+        const columns = "id,name,lat,lng,category,emoji,logo_url,plan,slug,city_slug,status,schedule,rating,review_count,booking_config,photos,subcategory,price";
         const rows = await sb.get("businesses", `?select=${columns}&status=eq.approved&plan=neq.menu&lat=gte.${box.minLat}&lat=lte.${box.maxLat}&lng=gte.${box.minLng}&lng=lte.${box.maxLng}&limit=1000`);
         if (!Array.isArray(rows)) throw new Error("Invalid nearby businesses response");
         const parsed = rows.map(b => ({ ...b, schedule: get().parseJSON(b.schedule), photos: get().parseJSON(b.photos) }));

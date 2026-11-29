@@ -90,6 +90,16 @@ export function getLocalIsoDate(d = new Date()) {
 
 export const CAT_EMOJI = { restaurantes: "🍽️", cafe: "☕", salud: "🏥", belleza: "💅", fitness: "💪", compras: "🛍️", tech: "💻", ocio: "🎭", hoteles: "🏨", educacion: "📚", lugares: "🏛️" };
 
+// Rango de precios de un negocio (`businesses.price`): "$", "$$", "$$$"
+// o "$$$$". Solo esos valores pasan: cualquier otro texto (un precio
+// numérico, "Gratis", etc.) no es un rango y se ignora, así la tarjeta
+// y la ficha nunca muestran un valor raro. Sin rango devuelve null.
+export function formatPriceRange(price) {
+  if (typeof price !== "string") return null;
+  const v = price.trim();
+  return /^\${1,4}$/.test(v) ? v : null;
+}
+
 // El ícono "lugar.png" de la categoría Puntos de interés pesaba 447 KiB
 // (500×500) y se mostraba a 14-64 px. Se sustituyó por lugar.svg: el mismo
 // pin verde en vector, menos de 1 KiB y nítido a cualquier tamaño.
