@@ -7,6 +7,7 @@ import { preloadWheelFirstImage } from '../lib/wheelPreload.js';
 
 import { METRO_ZONES, updateMetroZones } from '../lib/utils.js';
 import { boundingBox, nearbyCacheKey, sortNearbyBusinesses, NEARBY_DEFAULT_RADIUS_KM } from '../lib/nearby.js';
+import { topLugaresCandidates } from '../lib/lugaresIncreibles.js';
 import { safeSetItem } from '../lib/safeStorage.js';
 
 const getCityFilterEq = (city) => {
@@ -88,7 +89,6 @@ let cityPinsLoadId = 0;
 let cityPinsPromise = null;
 let cityPinsPromiseCity = null;
 const highlightRequests = new Map();
-const topLugaresRequests = new Map();
 const nearbyRequests = new Map();
 
 export const useDataStore = create((set, get) => ({
@@ -443,34 +443,22 @@ export const useDataStore = create((set, get) => ({
     return request;
   },
 
-  // «Lugares increíbles»: fuente propia, independiente de la lista
-  // paginada (bug 27 nov 2026: los primeros 20 de loadMapPins traían
-  // 1-2 lugares en la zona de Guadalajara y la sección devolvía null
-  // con menos de 3 candidatos, aunque la base tiene 24 lugares con
-  // foto+rating en la zona). Mismo patrón que loadHomeHighlights:
-  // consulta por rating con límite 10, caché por ciudad en memoria y
-  // peticiones concurrentes para la misma ciudad compartiendo la misma
-  // promesa. Solo las columnas que usa la tarjeta. El top 5, el mínimo
-  // de 3 y el orden (rating DESC, desempate review_count DESC) los
-  // aplica topLugaresIncreibles en el componente, sobre estas filas.
+  // «Lugares increíbles»: el top se deriva de cityPins, mismo patrón
+  // A12 que loadTimeBasedBiz. La ciudad completa ligera ya trae
+  // category, rating, review_count, photos y price — exactamente las
+  // columnas que pedía la consulta propia — así que cada cambio de
+  // ciudad ya no suma una petición a la ráfaga post-core por una
+  // sección que está varios scrolls abajo. topLugaresCandidates
+  // replica el orden y el límite 10 de la consulta vieja (rating DESC
+  // nulos al final, desempate review_count DESC); el top 5 y el mínimo
+  // de 3 los aplica topLugaresIncreibles en el componente, igual que
+  // antes. Caché por ciudad en memoria, como antes.
   loadTopLugares: async (targetCity) => {
     if (!targetCity) return;
     if (get().topLugaresCity === targetCity) return;
-    if (topLugaresRequests.has(targetCity)) return topLugaresRequests.get(targetCity);
-    const request = (async () => {
-      try {
-        const columns = "id,name,photos,rating,review_count,category,city_slug,slug,status,price";
-        const rows = await sb.get("businesses", `?select=${columns}&category=eq.lugares&status=eq.approved&${getCityFilterEq(targetCity)}&order=rating.desc.nullslast,review_count.desc&limit=10`);
-        if (get().mapPinsCity !== targetCity) return;
-        if (!Array.isArray(rows)) throw new Error("Invalid top lugares response");
-        set({ topLugares: rows.map(b => ({ ...b, photos: get().parseJSON(b.photos) })), topLugaresCity: targetCity });
-      } catch (e) {
-        console.warn("Error fetching top lugares", e);
-      }
-    })();
-    topLugaresRequests.set(targetCity, request);
-    request.finally(() => topLugaresRequests.delete(targetCity));
-    return request;
+    await get().loadCityPins(targetCity);
+    if (get().cityPinsCity !== targetCity) return;
+    set({ topLugares: topLugaresCandidates(get().cityPins), topLugaresCity: targetCity });
   },
 
   // «Cerca de ti» por distancia real (28 nov 2026): los negocios a menos
@@ -487,10 +475,17 @@ export const useDataStore = create((set, get) => ({
   // para la misma celda compartiendo la misma promesa, como
   // loadTopLugares. Si la red falla no se vacía nada ni se muestra
   // error: la sección simplemente no se monta (robustez invisible).
+  // 3ª pasada de fluidez (28 nov 2026): (a) el vacío TAMBIÉN queda
+  // cacheado por celda — antes la guarda exigía length > 0, así que
+  // una zona sin nada cerca re-disparaba la consulta en cada
+  // movimiento de GPS; (b) el fallback ya no descarga hasta 1000
+  // filas pesadas para quedarse con 20: primero pide solo id+lat+lng
+  // (ligero) y luego las columnas completas solo de los 20 más
+  // cercanos — el mismo top 20 exacto, con ~95 % menos bytes.
   loadNearbyBusinesses: async (lat, lng, radiusKm = NEARBY_DEFAULT_RADIUS_KM) => {
     if (lat == null || lng == null || Number.isNaN(Number(lat)) || Number.isNaN(Number(lng))) return;
     const key = nearbyCacheKey(lat, lng, radiusKm);
-    if (get().nearbyBusinessesKey === key && get().nearbyBusinesses.length > 0) return;
+    if (get().nearbyBusinessesKey === key) return;
     if (nearbyRequests.has(key)) return nearbyRequests.get(key);
     const request = (async () => {
       try {
@@ -505,11 +500,23 @@ export const useDataStore = create((set, get) => ({
           return;
         }
         const box = boundingBox(lat, lng, radiusKm);
+        const light = await sb.get("businesses", `?select=id,lat,lng&status=eq.approved&plan=neq.menu&lat=gte.${box.minLat}&lat=lte.${box.maxLat}&lng=gte.${box.minLng}&lng=lte.${box.maxLng}&limit=1000`);
+        if (!Array.isArray(light)) throw new Error("Invalid nearby businesses response");
+        const nearestLight = sortNearbyBusinesses(light, lat, lng, radiusKm);
+        if (nearestLight.length === 0) {
+          set({ nearbyBusinesses: [], nearbyBusinessesKey: key });
+          return;
+        }
+        const distById = new Map(nearestLight.map(b => [b.id, b.distanceKm]));
         const columns = "id,name,lat,lng,category,emoji,logo_url,plan,slug,city_slug,status,schedule,rating,review_count,booking_config,photos,subcategory,price";
-        const rows = await sb.get("businesses", `?select=${columns}&status=eq.approved&plan=neq.menu&lat=gte.${box.minLat}&lat=lte.${box.maxLat}&lng=gte.${box.minLng}&lng=lte.${box.maxLng}&limit=1000`);
+        const rows = await sb.get("businesses", `?select=${columns}&status=eq.approved&id=in.(${[...distById.keys()].join(',')})`);
         if (!Array.isArray(rows)) throw new Error("Invalid nearby businesses response");
         const parsed = rows.map(b => ({ ...b, schedule: get().parseJSON(b.schedule), photos: get().parseJSON(b.photos) }));
-        set({ nearbyBusinesses: sortNearbyBusinesses(parsed, lat, lng, radiusKm), nearbyBusinessesKey: key });
+        const full = parsed
+          .filter(b => distById.has(b.id))
+          .map(b => ({ ...b, distanceKm: distById.get(b.id), _km: distById.get(b.id) }))
+          .sort((a, b) => a.distanceKm - b.distanceKm);
+        set({ nearbyBusinesses: full, nearbyBusinessesKey: key });
       } catch (e) {
         console.warn("Error fetching nearby businesses", e);
       }

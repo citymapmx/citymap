@@ -38,11 +38,14 @@ describe('formatPriceRange', () => {
 });
 
 describe('el store trae price en las consultas de negocios', () => {
-  it('useDataStore: las 6 listas de negocios piden price', () => {
+  it('useDataStore: las 5 listas de negocios piden price (y top lugares lo hereda de cityPins)', () => {
     const store = read('../store/useDataStore.js');
     // Cada lista termina su select con ,price": principal, pines del
-    // mapa, búsqueda/paginación, destacados, top lugares y cerca de ti.
-    expect((store.match(/,price"/g) || []).length).toBe(6);
+    // mapa, búsqueda/paginación, destacados y cerca de ti. Top lugares
+    // ya no consulta: deriva de cityPins, cuyo select también trae
+    // price, así que sus tarjetas siguen mostrando el rango.
+    expect((store.match(/,price"/g) || []).length).toBe(5);
+    expect(store).toContain('topLugaresCandidates(get().cityPins)');
   });
 
   it('GlobalHomeView: sus 2 consultas de negocios piden price', () => {

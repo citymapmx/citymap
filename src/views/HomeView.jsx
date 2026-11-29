@@ -178,11 +178,10 @@ export default function HomeView({ isBackground }) {
   // repetir la consulta al re-renderizar.
   const nearbyBusinesses = useDataStore(state => state.nearbyBusinesses);
   const loadNearbyBusinesses = useDataStore(state => state.loadNearbyBusinesses);
-  const cityPinsCount = useDataStore(state => state.cityPins.length);
   React.useEffect(() => {
     if (!userCoords) return;
     loadNearbyBusinesses(userCoords.lat, userCoords.lng);
-  }, [userCoords, cityPinsCount, loadNearbyBusinesses]);
+  }, [userCoords, loadNearbyBusinesses]);
   const isRatedRecovery = recoveryLocation.hash === '#mejor-calificados';
   React.useEffect(() => {
     if (!isRatedRecovery || search || activeCat !== 'explorar' || !dbReady || pinsLoading) return;
@@ -297,7 +296,11 @@ export default function HomeView({ isBackground }) {
   }, [allNearby, nearbyRadius, nearbyFilter, activeCat, isOpen]);
 
   const timeBasedListsMemo = React.useMemo(() => {
-    const h = new Date().getHours();
+    // `now` es el reloj global (cambia cada minuto): la franja y el
+    // «abierto ahora» se re-evalúan con la hora actual en vez de quedar
+    // congelados hasta que algo recargue los pines (3ª pasada de
+    // fluidez, 28 nov 2026).
+    const h = now.getHours();
     const { key: slotKey, title: listTitle } = getTimeSlot(h);
 
     // El pool es la lista por horario (todos los negocios de la ciudad, sin
@@ -328,8 +331,7 @@ export default function HomeView({ isBackground }) {
     const showActiva = h >= 6 && h < 18;
 
     return { listTitle, slotKey, timeList, sportsList, showActiva };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapPins, timeBasedBiz, activeCity]);
+  }, [mapPins, timeBasedBiz, activeCity, now, userCoords]);
 
   // «¿Qué se te antoja?» — mismo pool que las listas por horario
   // (toda la ciudad, respaldo mapPins) y mismo «abierto ahora» de la
@@ -338,8 +340,7 @@ export default function HomeView({ isBackground }) {
   const antojosGroups = React.useMemo(() => {
     const pool = timeBasedBiz.length > 0 ? timeBasedBiz : mapPins;
     return deriveAntojos(pool.filter(b => isNear(b, userCoords, activeCity)), isOpen);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapPins, timeBasedBiz, activeCity, isOpen]);
+  }, [mapPins, timeBasedBiz, activeCity, isOpen, now, userCoords]);
 
   const activeBannersMemo = React.useMemo(() => {
     const today = now.toISOString().split("T")[0];

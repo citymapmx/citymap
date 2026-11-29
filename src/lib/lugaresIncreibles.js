@@ -42,6 +42,30 @@ export function lugarRating(biz) {
   return Number.isNaN(rating) ? null : rating;
 }
 
+// Candidatos del top: las 10 filas que antes pedía la consulta propia
+// por rating (`loadTopLugares`): categoría `lugares`, orden rating DESC
+// (nulos al final, como `rating.desc.nullslast`), desempate
+// review_count DESC. NO filtra por foto ni rating: eso lo hace
+// topLugaresIncreibles en el componente, igual que antes. Desde la
+// 3ª pasada de fluidez (28 nov 2026) el store deriva estas filas de
+// `cityPins` (que ya trae esas columnas) en vez de una consulta nueva
+// por cada cambio de ciudad.
+export const LUGARES_CANDIDATOS_N = 10;
+export function topLugaresCandidates(businesses) {
+  if (!Array.isArray(businesses)) return [];
+  return businesses
+    .filter((b) => typeof b?.category === "string" && b.category.trim().toLowerCase() === "lugares")
+    .map((b) => ({ biz: b, rating: lugarRating(b) }))
+    .sort((a, b) => {
+      if (a.rating === null && b.rating === null) return (Number(b.biz.review_count) || 0) - (Number(a.biz.review_count) || 0);
+      if (a.rating === null) return 1;
+      if (b.rating === null) return -1;
+      return b.rating - a.rating || (Number(b.biz.review_count) || 0) - (Number(a.biz.review_count) || 0);
+    })
+    .slice(0, LUGARES_CANDIDATOS_N)
+    .map(({ biz }) => biz);
+}
+
 // Top de lugares: categoría `lugares`, con foto y rating, ordenados
 // por rating DESC y review_count DESC. Máximo LUGARES_TOP_N.
 export function topLugaresIncreibles(businesses) {
