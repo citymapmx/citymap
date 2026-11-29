@@ -1,50 +1,62 @@
-
-const stardustParticles = [...Array(30)].map((_, i) => ({
-  size: Math.random() * 2 + 1.5,
-  left: Math.random() * 100,
-  animDuration: Math.random() * 8 + 12,
-  delay: Math.random() * 20
-}));
-
 const CosmicBackground = () => {
   return (
     <div style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", zIndex: -1, background: "#0F172A", overflow: "hidden", pointerEvents: "none" }}>
-      {/* Fondo Premium / Espacial */}
+      {/* Fondo oscuro con aurora boreal tenue solo arriba */}
       <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 0, background: "#060B14", overflow: "hidden" }}>
-        {/* Subtle Glows */}
-        <div style={{ position: "absolute", top: "-10%", left: "-10%", width: "70%", height: "70%", background: "radial-gradient(circle, rgba(124,58,237,0.12) 0%, rgba(124,58,237,0) 70%)", filter: "blur(40px)" }} />
-        <div style={{ position: "absolute", bottom: "-10%", right: "-20%", width: "80%", height: "80%", background: "radial-gradient(circle, rgba(56,189,248,0.08) 0%, rgba(56,189,248,0) 70%)", filter: "blur(40px)" }} />
-        
-        {/* Floating Particles */}
+        {/* Aurora tenue: solo la banda superior (~35%), verde y azul,
+            casi transparente, con vaivén muy despacio. El resto del fondo
+            queda limpio. Reemplaza a las bolitas que subían (29 nov 2026,
+            elección de Jonathan: «Aurora tenue solo arriba»). */}
         <style>{`
-          @keyframes stardustFloat {
-            0% { transform: translateY(20vh) scale(0.5); opacity: 0; }
-            20% { opacity: 0.9; }
-            80% { opacity: 0.9; }
-            100% { transform: translateY(-80vh) scale(1.2); opacity: 0; }
+          @keyframes auroraDrift {
+            0% { transform: translateX(-4%) translateY(0); }
+            100% { transform: translateX(4%) translateY(-6%); }
           }
-          .stardust {
+          .aurora-blob {
             position: absolute;
-            background: rgba(255, 255, 255, 0.9);
             border-radius: 50%;
-            filter: blur(0.5px);
-            bottom: 0;
-            box-shadow: 0 0 6px rgba(255,255,255,0.6);
+            filter: blur(48px);
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .aurora-blob { animation: none; }
           }
         `}</style>
-        {stardustParticles.map((p, i) => (
+        <div
+          aria-hidden
+          style={{
+            position: "absolute", top: 0, left: 0, right: 0, height: "35%",
+            overflow: "hidden",
+            WebkitMaskImage: "linear-gradient(to bottom, black 55%, transparent 100%)",
+            maskImage: "linear-gradient(to bottom, black 55%, transparent 100%)",
+          }}
+        >
           <div
-            key={i}
-            className="stardust"
+            className="aurora-blob"
             style={{
-              width: p.size,
-              height: p.size,
-              left: `${p.left}%`,
-              animation: `stardustFloat ${p.animDuration}s linear infinite`,
-              animationDelay: `-${p.delay}s`,
+              top: "-30%", left: "-5%", width: "55%", height: "160%",
+              background: "radial-gradient(ellipse, rgba(52,211,153,0.14) 0%, rgba(52,211,153,0) 70%)",
+              animation: "auroraDrift 36s ease-in-out infinite alternate",
             }}
           />
-        ))}
+          <div
+            className="aurora-blob"
+            style={{
+              top: "-40%", left: "30%", width: "50%", height: "170%",
+              background: "radial-gradient(ellipse, rgba(56,189,248,0.12) 0%, rgba(56,189,248,0) 70%)",
+              animation: "auroraDrift 44s ease-in-out infinite alternate",
+              animationDelay: "-12s",
+            }}
+          />
+          <div
+            className="aurora-blob"
+            style={{
+              top: "-25%", left: "65%", width: "45%", height: "150%",
+              background: "radial-gradient(ellipse, rgba(45,212,191,0.09) 0%, rgba(45,212,191,0) 70%)",
+              animation: "auroraDrift 32s ease-in-out infinite alternate",
+              animationDelay: "-20s",
+            }}
+          />
+        </div>
       </div>
     </div>
   );
