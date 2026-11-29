@@ -42,6 +42,27 @@ export default function LoyaltyCardModal({ open, onClose, member, card, biz, use
   const [whatsappError, setWhatsappError] = useState('');
   const [walletLoading, setWalletLoading] = useState(false);
 
+  // Banner de portada: solo se pinta cuando la imagen es apaisada.
+  // Sin banner_url el modal usaba photos[0], que en muchos negocios es
+  // el logo cuadrado (Eduardo Barber, 29 nov 2026): el thumb 800×300 ya
+  // lo recortaba en el servidor y el `cover` del marco 360×100 volvía
+  // a recortar en vertical — del logo solo sobrevivía la banda central
+  // y el texto quedaba fuera. Se comprueba la proporción de la imagen
+  // ORIGINAL (el thumb ya viene recortado y su proporción no dice
+  // nada): ancha si es >= 1.5. En SSR el efecto no corre y se ve el
+  // encabezado liso, sin parpadeo de banner cortado.
+  const coverImage = biz?.banner_url || (biz?.photos && biz.photos[0]?.url) || null;
+  const [coverIsWide, setCoverIsWide] = useState(false);
+  useEffect(() => {
+    if (!coverImage) { setCoverIsWide(false); return; }
+    let cancelled = false;
+    const img = new Image();
+    img.onload = () => { if (!cancelled) setCoverIsWide(img.naturalWidth / img.naturalHeight >= 1.5); };
+    img.onerror = () => { if (!cancelled) setCoverIsWide(false); };
+    img.src = coverImage;
+    return () => { cancelled = true; };
+  }, [coverImage]);
+
   const handleEnroll = async () => {
     if (!user) {
       if (setShowAuth) setShowAuth(true); // Pedimos login
@@ -194,8 +215,6 @@ export default function LoyaltyCardModal({ open, onClose, member, card, biz, use
   const STAMPS = Array.from({ length: 10 });
   const isCompleted = currentStamps >= (card.stamps_required || 5);
 
-  const coverImage = biz.banner_url || (biz.photos && biz.photos[0]?.url) || null;
-
   const modal = (
     <AnimatePresence>
       {open && (
@@ -268,10 +287,14 @@ export default function LoyaltyCardModal({ open, onClose, member, card, biz, use
               <Icon name="x" size={18} color="#fff" />
             </button>
 
-            {/* Header with Cover Image */}
+            {/* Header with Cover Image — solo si la imagen es
+                apaisada (coverIsWide): con un logo cuadrado el marco
+                100 px lo cortaría y el texto quedaría fuera (Eduardo
+                Barber, 29 nov 2026). En cualquier otro caso va el
+                encabezado liso y el logo se ve completo en el círculo. */}
             <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center" }}>
               {/* Cover Image Background */}
-              {coverImage ? (
+              {coverImage && coverIsWide ? (
                 <div style={{ width: "100%", height: 100, backgroundImage: `url(${getThumbUrl(coverImage, 800, 300)})`, backgroundSize: "cover", backgroundPosition: "center" }} />
               ) : (
                 <div style={{ width: "100%", height: 80, background: "rgba(0,0,0,0.05)" }} />
