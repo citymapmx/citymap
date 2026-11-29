@@ -91,7 +91,7 @@ describe('encabezado global en Revista, Mapa y Eventos', () => {
     // La navegación a la sección va antes de cambiar la ciudad en el
     // store, para que el splash «Preparando {ciudad}» se dispare.
     const navIdx = app.indexOf('routerNavigate(sectionPath');
-    const setIdx = app.indexOf('setActiveCity(s); loadData(s);');
+    const setIdx = app.indexOf('setActiveCity(s);', navIdx);
     expect(navIdx).toBeGreaterThan(-1);
     expect(setIdx).toBeGreaterThan(-1);
     expect(navIdx).toBeLessThan(setIdx);

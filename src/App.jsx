@@ -155,7 +155,7 @@ const isEventsRoute = (pathname) => {
   const segments = pathname.split('/').filter(Boolean);
   return segments.length >= 1 && segments.length <= 2 && (segments[0] === 'eventos' || segments[0] === 'explorar');
 };
-import { categoryFromUrl } from './lib/categoryRouting.js';
+import { categoryFromUrl, isDirectCategoryPath, isBusinessDetailPath } from './lib/categoryRouting.js';
 import { rankTopRated } from './lib/googleRatings.js';
 import { shouldHoldSplashForSavedCity } from './lib/savedCityBoot.js';
 import { shouldSkipCityLoadOnRoot } from './lib/arranque.js';
@@ -437,7 +437,48 @@ export default function CityGuide() {
     })();
   }, [user, loadMyBiz]);
   
-  const { city, setCity, locating, setLocating, userCoords, setUserCoords, detectedTown, setDetectedTown, detectedState, setDetectedState, getKm, detectCity, handleCitySelect } = useGeolocation({ activeCity, cities, mapPins, toast$, setActiveCity: (s) => { const oldPath = buildCityPath(activeCity, cities); const newPath = buildCityPath(s, cities); const isOnHomePath = location.pathname === "/" || location.pathname === `/${activeCity}` || location.pathname === `/${s}` || location.pathname === oldPath || location.pathname === newPath || location.pathname.includes("/c/"); const sectionPath = sectionPathForCity(location.pathname, s); /* La navegación va ANTES de cambiar la ciudad en el store: así el splash «Preparando {ciudad}» se dispara al cambiar citySlug con la sección ya puesta (si fuera al revés, el efecto del splash vería el cambio de ciudad con la ruta vieja y no entraría). */ if (isOnHomePath || requireCitySelection) { routerNavigate(newPath, { replace: true, viewTransition: true }); } else if (sectionPath) { routerNavigate(sectionPath, { replace: true, viewTransition: true }); } setActiveCity(s); loadData(s); } });
+  const { city, setCity, locating, setLocating, userCoords, setUserCoords, detectedTown, setDetectedTown, detectedState, setDetectedState, getKm, detectCity, handleCitySelect } = useGeolocation({ activeCity, cities, mapPins, toast$, setActiveCity: (s) => {
+      const oldPath = buildCityPath(activeCity, cities);
+      const newPath = buildCityPath(s, cities);
+      const isOnHomePath = location.pathname === "/" || location.pathname === `/${activeCity}` || location.pathname === `/${s}` || location.pathname === oldPath || location.pathname === newPath || location.pathname.includes("/c/")
+        // Ruta directa de categoría (/:ciudad/:categoria) y detalle de
+        // negocio (/:ciudad/:slug, /:ciudad/:slug/reservar): antes no se
+        // reconocían como inicio, la URL vieja se quedaba y el efecto de
+        // categoría re-derivaba la categoría anterior sobre la ciudad
+        // nueva (bug 29 nov 2026: cambiar de ciudad abría Tiendas en
+        // vez del inicio).
+        || isDirectCategoryPath(location.pathname, IS_WORLD)
+        || isBusinessDetailPath(location.pathname, IS_WORLD);
+      const sectionPath = sectionPathForCity(location.pathname, s);
+      /* La navegación va ANTES de cambiar la ciudad en el store: así el splash «Preparando {ciudad}» se dispara al cambiar citySlug con la sección ya puesta (si fuera al revés, el efecto del splash vería el cambio de ciudad con la ruta vieja y no entraría). */
+      if (isOnHomePath || requireCitySelection) {
+        // Reseteo explícito de vista, mismo orden que navigate("home"):
+        // scroll instantáneo con la lista aún montada, luego los reseteos,
+        // luego la navegación. Sin esto la categoría, la búsqueda, el
+        // detalle abierto y el scroll de la ciudad vieja sobrevivían al
+        // cambio de ciudad.
+        window.scrollTo(0, 0);
+        setActiveCat("explorar");
+        setSearch("");
+        setSelected(null);
+        setSelectedEvent(null);
+        setEventNotFound(null);
+        setMapPin(null);
+        routerNavigate(newPath, { replace: true, viewTransition: true });
+      } else if (sectionPath) {
+        // Se conserva la sección, pero la búsqueda y el detalle abierto
+        // pertenecen a la ciudad vieja y se limpian. activeCat NO se toca:
+        // los chips del Mapa siguen filtrando la ciudad nueva.
+        setSearch("");
+        setSelected(null);
+        setSelectedEvent(null);
+        setEventNotFound(null);
+        setMapPin(null);
+        routerNavigate(sectionPath, { replace: true, viewTransition: true });
+      }
+      setActiveCity(s);
+      loadData(s);
+    } });
   const { favIds, setFavIds, collections, setCollections, movingBiz, setMovingBiz, activeCollection, setActiveCollection, newColModal, setNewColModal, newColForm, setNewColForm, loadFavs, toggleFav, createCollection, updateCollection, deleteCollection } = useFavorites({ sb, user, setShowAuth });
 
   // Favoritos de eventos en el servidor (tabla event_favorites, PR #213):
