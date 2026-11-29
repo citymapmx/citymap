@@ -23,7 +23,7 @@ import { sanitizeHtml, isHtmlContent } from './admin/blogSanitizer';
 import { useTranslation } from "../hooks/useTranslation.js";
 import { localizedTitle, localizedDescription } from "../lib/i18nContent.js";
 import LottieAnim from './LottieAnim.jsx';
-import { PIN_UBICACION_SRC, RELOJ_DURACION_SRC } from '../lib/lottieAnimaciones.js';
+import { RELOJ_DURACION_SRC } from '../lib/lottieAnimaciones.js';
 
 const Gallery = lazy(() => import('./Gallery').catch(() => {
   window.location.reload();
@@ -630,9 +630,12 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
               <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                 {exp.meeting_point && (
                   <div style={{ display: "flex", gap: 12 }}>
-                    {/* Pin animado (remoto) en bucle lento, en la caja
-                        del icono: llama la atención sin estorbar. */}
-                    <div style={{ width: 36, height: 36, borderRadius: 10, background: dark ? "rgba(255,255,255,0.08)" : "#F3F4F6", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><LottieAnim src={PIN_UBICACION_SRC} loop speed={0.7} width={30} height={30} ariaLabel="Punto de encuentro" /></div>
+                    {/* Pin estático, mismo estilo que el globo de Idiomas:
+                        la animación Lottie traía una placa blanca
+                        (plate_white) que en modo oscuro se veía como un
+                        cuadro blanco; el pin negro además no se veía sobre
+                        la caja oscura. */}
+                    <div style={{ width: 36, height: 36, borderRadius: 10, background: dark ? "rgba(255,255,255,0.08)" : "#F3F4F6", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon name="pin" size={18} color={T.text} /></div>
                     <div>
                       <div style={{ fontSize: 13, color: T.sub, fontWeight: 600 }}>{t("revista_punto_encuentro", "Punto de encuentro")}</div>
                       <div style={{ fontSize: 15, color: T.text, fontWeight: 700, lineHeight: 1.4, marginTop: 4 }}>{exp.meeting_point}</div>
