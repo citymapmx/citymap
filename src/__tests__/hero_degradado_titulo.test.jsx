@@ -1,0 +1,45 @@
+// Degradado del hero de ciudad (29 nov 2026, reporte de Jonathan con
+// capturas de Tlaquepaque): el título se perdía con algunas fotos. Causa:
+// el degradado sobre la foto se aclaraba justo en la banda del título —
+// bajaba a rgba(0,0,0,0.20) al 45% — y sobre cielo/follaje claro el saludo
+// blanco se diluía. Arreglo: degradado fuerte y parejo, sin aclararse en
+// la zona del título (0.60 / 0.55 / 0.65, como el mockup aprobado).
+// web-next no lleva este degradado (su HomeHero no tiene foto de ciudad),
+// así que no hay espejo que aplicar.
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+
+const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+
+function gradientStops(src) {
+  const m = src.match(/background:\s*"linear-gradient\(180deg,([^"]+)\)"/);
+  expect(m, 'HomeHero debe tener el degradado vertical sobre la foto').toBeTruthy();
+  return [...m[1].matchAll(/rgba\(0,0,0,([\d.]+)\)\s+(\d+)%/g)].map(([, alpha, pos]) => ({
+    alpha: Number(alpha),
+    pos: Number(pos),
+  }));
+}
+
+describe('degradado del hero sobre la foto de ciudad', () => {
+  const hero = read('../components/home/HomeHero.jsx');
+  const stops = gradientStops(hero);
+
+  it('no se aclara en la banda del título (0%–60%): alfa mínimo >= 0.5', () => {
+    const inTitleBand = stops.filter((s) => s.pos <= 60);
+    expect(inTitleBand.length).toBeGreaterThan(0);
+    for (const s of inTitleBand) {
+      expect(s.alpha).toBeGreaterThanOrEqual(0.5);
+    }
+  });
+
+  it('el stop del 45% (el del bug, antes 0.20) es >= 0.5', () => {
+    const mid = stops.find((s) => s.pos === 45);
+    expect(mid).toBeDefined();
+    expect(mid.alpha).toBeGreaterThanOrEqual(0.5);
+  });
+
+  it('sigue siendo un degradado vertical de 3 stops sobre la foto', () => {
+    expect(stops).toHaveLength(3);
+    expect(stops.map((s) => s.pos)).toEqual([0, 45, 100]);
+  });
+});

@@ -89,14 +89,16 @@ export default memo(function HomeHero({
 
       {/* Foto de la ciudad como fondo, optimizada a este espacio (800 px WebP),
           con degradado oscuro para que el saludo y el buscador se lean.
-          La foto vive en un marco un 18% más alto que el hero para que el
-          parallax no deje huecos en los bordes. */}
+          El degradado es parejo y NO se aclara en la banda del título
+          (29 nov 2026: con 0.20 al 45% el saludo se perdía sobre fotos
+          claras como la de Tlaquepaque). La foto vive en un marco un 18%
+          más alto que el hero para que el parallax no deje huecos en los bordes. */}
       {hasBg && (
         <div aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "hidden", zIndex: 0 }}>
           <div ref={bgImgRef} style={{ position: "absolute", left: 0, right: 0, top: "-9%", height: "118%" }}>
             <OptimizedImage src={cityImg} alt="" widthRequest={800} priority srcSetWidths={SRCSET_CARD} sizes="100vw" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
           </div>
-          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.20) 45%, rgba(0,0,0,0.55) 100%)" }} />
+          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0.60) 0%, rgba(0,0,0,0.55) 45%, rgba(0,0,0,0.65) 100%)" }} />
         </div>
       )}
 
