@@ -12,6 +12,7 @@ import { useAuthStore } from "../store/useAuthStore.js";
 import { useTranslation } from "../hooks/useTranslation.js";
 import { useShallow } from 'zustand/react/shallow';
 import { getThumbUrl, getCategoryDescription, haptic, getScheduleStatus, isOpenNow, getMinutesToClose, isNear, METRO_ZONES } from "../lib/utils";
+import { filterNearbyByActiveCity } from "../lib/nearby.js";
 import { shouldShowCityEmptyState, shouldShowCategoryEmptyState } from "../lib/cityEmptyState.js";
 import { getAvailableSubcats } from "../lib/businessSubcats.js";
 import { getTimeSlot, spotForSlot, isFoodSpot, seededRand, shuffleBySeed } from "../lib/timeBasedLists.js";
@@ -182,6 +183,17 @@ export default function HomeView({ isBackground }) {
     if (!userCoords) return;
     loadNearbyBusinesses(userCoords.lat, userCoords.lng);
   }, [userCoords, loadNearbyBusinesses]);
+  // «Cerca de ti» solo en la ciudad activa (29 nov 2026): el loader es
+  // por GPS y no conoce la ciudad activa, así que al cambiar a Madrid la
+  // lista vieja de Guadalajara se pintaba bajo el encabezado de Madrid.
+  // Gate por `city_slug` (ciudad activa + zona metropolitana), NO por
+  // distancia al centro: Punto Sur está a ~16 km del centro de
+  // Guadalajara y un gate de distancia rompería el caso #490. Al volver
+  // a Guadalajara la lista reaparece desde caché, sin descarga nueva.
+  const nearbyInCity = React.useMemo(
+    () => filterNearbyByActiveCity(nearbyBusinesses, activeCity),
+    [nearbyBusinesses, activeCity],
+  );
   const isRatedRecovery = recoveryLocation.hash === '#mejor-calificados';
   React.useEffect(() => {
     if (!isRatedRecovery || search || activeCat !== 'explorar' || !dbReady || pinsLoading) return;
@@ -408,9 +420,12 @@ export default function HomeView({ isBackground }) {
               los resultados no quedan tapados por el aviso. Sin GPS o
               sin cercanos no se monta nada: sin botones de reintento ni
               mensajes de error visibles. Cada tarjeta muestra su
-              distancia y abre la ficha con el toque de siempre. */}
-          {!search && activeCat === "explorar" && nearbyBusinesses.length > 0 && (
-            <SquareCarousel title={t("home_cerca_de_ti", "Cerca de ti")} list={nearbyBusinesses} handleCardTap={handleCardTap} getThumbUrl={getThumbUrl} CAT_EMOJI={CAT_EMOJI} T={T} FONT_BIZ={FONT_BIZ} showDistance />
+              distancia y abre la ficha con el toque de siempre. Solo se
+              monta con negocios de la ciudad activa o su zona
+              metropolitana (29 nov 2026): al cambiar a otra ciudad, la
+              lista vieja del GPS no se pinta bajo la ciudad nueva. */}
+          {!search && activeCat === "explorar" && nearbyInCity.length > 0 && (
+            <SquareCarousel title={t("home_cerca_de_ti", "Cerca de ti")} list={nearbyInCity} handleCardTap={handleCardTap} getThumbUrl={getThumbUrl} CAT_EMOJI={CAT_EMOJI} T={T} FONT_BIZ={FONT_BIZ} showDistance />
           )}
 
           {/* ── EMPTY CITY STATE ── */}

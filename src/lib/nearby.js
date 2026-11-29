@@ -4,6 +4,7 @@
 // vacía aunque Campomar, Aloft y los demás están a metros, registrados
 // como Guadalajara. Estas funciones calculan la distancia real por GPS
 // sin importar la ciudad en la que el negocio esté registrado.
+import { METRO_ZONES } from "./utils.js";
 //
 // Misma fórmula que getKm en utils.js (haversine, R = 6371 km), para
 // que la distancia de esta sección coincida con la que ya muestran las
@@ -75,4 +76,31 @@ export function sortNearbyBusinesses(rows, lat, lng, radiusKm = NEARBY_DEFAULT_R
     .filter((b) => b && b.distanceKm <= radiusKm)
     .sort((a, b) => a.distanceKm - b.distanceKm)
     .slice(0, maxResults);
+}
+
+// «Cerca de ti» solo en la ciudad activa (29 nov 2026): el loader es por
+// GPS y no conoce la ciudad activa, así que al cambiar de ciudad la lista
+// vieja se pintaba bajo la ciudad nueva (Madrid con los negocios de
+// Guadalajara, que es donde está el GPS). El gate es por `city_slug` —
+// NO por distancia al centro de la ciudad activa: Punto Sur está a
+// ~16 km del centro de Guadalajara y un gate de distancia rompería el
+// caso #490 que motivó esta sección. Mismo patrón de pertenencia que
+// `isNear` (utils.js: ciudad activa + zona metropolitana + "all"), sin
+// su rama de distancia: esa rama dejaría pasar negocios de Guadalajara
+// cerca del GPS aunque la ciudad activa sea Madrid.
+export function belongsToActiveCity(biz, activeCity) {
+  if (!biz || !activeCity) return false;
+  const allowed = ["all"];
+  if (METRO_ZONES[activeCity]) allowed.push(...METRO_ZONES[activeCity]);
+  else allowed.push(activeCity);
+  const slugs = String(biz.city_slug || "").split(",").map((s) => s.trim()).filter(Boolean);
+  return slugs.some((s) => allowed.includes(s));
+}
+
+// Solo los cercanos que pertenecen a la ciudad activa (o su zona
+// metropolitana). Pura, para probarla sin red. Sin `city_slug` no se
+// puede comprobar la pertenencia: el negocio queda fuera.
+export function filterNearbyByActiveCity(rows, activeCity) {
+  if (!Array.isArray(rows)) return [];
+  return rows.filter((b) => belongsToActiveCity(b, activeCity));
 }
