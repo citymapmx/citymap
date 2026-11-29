@@ -113,6 +113,7 @@ const FloatingParticles = ({ dark }) => {
 import CountryPickerDropdown from "./components/CountryPickerDropdown.jsx";
 import CosmicBackground from "./components/ui/CosmicBackground.jsx";
 import MaintenanceScreen from "./components/MaintenanceScreen.jsx";
+import { resolveMaintenanceBypass, setMaintenanceBypass } from "./lib/maintenanceBypass.js";
 
 const LoaderFallback = () => <BrandSplash />;
 const PAGE_LOAD_SEED = Math.random();
@@ -1697,7 +1698,12 @@ useEffect(() => {
   // contenido de la app. Se quita poniendo MAINTENANCE_MODE en false
   // (src/lib/constants.js). Va antes del onboarding y del inicio para que
   // nadie vea el sitio roto.
-  if (MAINTENANCE_MODE) {
+  // Acceso de administrador: si este dispositivo tiene la marca local de
+  // bypass (5 toques en el logo de la pantalla de mantenimiento, o
+  // ?sin-mantenimiento=1), se muestra el sitio normal aunque el
+  // mantenimiento esté activo.
+  const maintenanceBypass = resolveMaintenanceBypass();
+  if (MAINTENANCE_MODE && !maintenanceBypass) {
     return (
       <AppContext.Provider value={appContextValue}>
         <MaintenanceScreen dark={dark} />
@@ -1732,6 +1738,19 @@ useEffect(() => {
   return (
     <AppContext.Provider value={appContextValue}>
       <OfflineScreen />
+      {/* Acceso de administrador (bypass de mantenimiento activo en este
+          dispositivo): píldora discreta para volver a ver el mantenimiento.
+          Solo la ve quien tiene la marca local; los visitantes no la ven
+          porque para ellos sale la pantalla de mantenimiento. */}
+      {MAINTENANCE_MODE && maintenanceBypass && (
+        <button
+          type="button"
+          onClick={() => { setMaintenanceBypass(false); window.location.reload(); }}
+          style={{ position: 'fixed', right: 12, bottom: 84, zIndex: 9999, padding: '6px 10px', borderRadius: 999, border: 'none', background: 'rgba(0,0,0,0.6)', color: '#fff', fontSize: 11, cursor: 'pointer', opacity: 0.75 }}
+        >
+          Volver a mantenimiento
+        </button>
+      )}
       <CityArrivalSplash enabled={!requireCitySelection && (((isHomePath(location.pathname) || isSectionCityPath(location.pathname)) && location.pathname !== '/') || bootingToSavedCity)} waitingForCity={requireCitySelection} citySlug={activeCity} cityName={cities.find(c=>c.slug===activeCity)?.name || ''} ready={dbReady && mapPinsCity===activeCity && initialBizCount!==null && homeCoreCity===activeCity && !bootingToSavedCity} error={(dbError || businessListError || homeCoreError) && !homeCacheAvailable} />
 
       <div style={{ fontFamily: "'DM Sans',system-ui,sans-serif", background: dark ? "transparent" : T.bg, minHeight: "100vh", width: "100%", position: "relative", transition: "background .3s" }}>

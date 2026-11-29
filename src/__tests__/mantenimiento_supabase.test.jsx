@@ -25,8 +25,9 @@ describe('pantalla de mantenimiento', () => {
     expect(app).toContain('MAINTENANCE_MODE');
     expect(app).toContain('<MaintenanceScreen dark={dark} />');
     // El early return va antes del onboarding (el comentario del
-    // onboarding marca el inicio de ese bloque).
-    const maintenanceAt = app.indexOf('if (MAINTENANCE_MODE)');
+    // onboarding marca el inicio de ese bloque). Con bypass de
+    // administrador (29 nov 2026): la condición exige no tener la marca.
+    const maintenanceAt = app.indexOf('if (MAINTENANCE_MODE && !maintenanceBypass)');
     const onboardingAt = app.indexOf('Prevent background HomeView rendering before onboarding');
     expect(maintenanceAt).toBeGreaterThan(-1);
     expect(onboardingAt).toBeGreaterThan(-1);
