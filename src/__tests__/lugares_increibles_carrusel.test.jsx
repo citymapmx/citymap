@@ -225,18 +225,23 @@ describe('Lugares increíbles: fuente propia en el store (no la lista paginada)'
     expect(src).not.toContain('useDataStore');
   });
 
-  it('el loader consulta solo lugares aprobados de la ciudad, top por rating, límite 10', () => {
+  it('el loader deriva el top de cityPins, sin consulta propia por rating', () => {
     const store = read('../store/useDataStore.js');
     expect(store).toContain('loadTopLugares');
-    expect(store).toContain('category=eq.lugares');
-    expect(store).toContain('status=eq.approved');
-    expect(store).toContain('order=rating.desc.nullslast,review_count.desc');
-    expect(store).toContain('limit=10');
-    // Solo las columnas que usa la tarjeta.
-    expect(store).toContain('id,name,photos,rating,review_count,category,city_slug,slug,status');
-    // Caché por ciudad: no se re-pide para la misma ciudad en la sesión.
-    expect(store).toContain('topLugaresCity');
-    expect(store).toContain('topLugaresRequests');
+    // Deriva de la ciudad completa ligera (mismo patrón A12 que
+    // loadTimeBasedBiz): cityPins ya trae category, rating,
+    // review_count, photos y price.
+    const fnAt = store.indexOf('loadTopLugares: async');
+    const fnEnd = store.indexOf('loadNearbyBusinesses:', fnAt);
+    const fnSrc = store.slice(fnAt, fnEnd);
+    expect(fnSrc).toContain('loadCityPins(targetCity)');
+    expect(fnSrc).toContain('topLugaresCandidates(');
+    // Caché por ciudad: no se re-deriva para la misma ciudad.
+    expect(fnSrc).toContain('topLugaresCity');
+    // Ya no hay consulta propia ni dedupe por ciudad.
+    expect(fnSrc).not.toContain('category=eq.lugares');
+    expect(fnSrc).not.toContain('sb.get(');
+    expect(store).not.toContain('topLugaresRequests');
   });
 
   it('al cambiar de ciudad se vacían los lugares de la anterior', () => {
@@ -244,34 +249,56 @@ describe('Lugares increíbles: fuente propia en el store (no la lista paginada)'
     expect(store).toContain('topLugares: [], topLugaresCity: null');
   });
 
-  it('loadTopLugares pide el top por rating y publica filas + ciudad', async () => {
-    useDataStore.setState({ mapPinsCity: 'guadalajara', topLugares: [], topLugaresCity: null });
+  it('loadTopLugares deriva el top de cityPins, sin pedir nada a la red', async () => {
+    // Pines ya cargados (fotos parseadas, como los deja loadCityPins).
+    const pins = [
+      { id: 'g-1', name: 'Arena Guadalajara', photos: [{ url: 'https://example.org/arena.jpg' }], rating: 5.0, review_count: 1, category: 'lugares', city_slug: 'guadalajara', slug: 'arena-guadalajara', status: 'approved' },
+      { id: 'g-2', name: 'Catedral Metropolitana de Guadalajara', photos: [{ url: 'https://example.org/catedral.jpg' }], rating: 5.0, review_count: 1, category: 'lugares', city_slug: 'guadalajara', slug: 'catedral-metropolitana-de-guadalajara', status: 'approved' },
+      { id: 'g-3', name: 'Restaurante top', photos: [{ url: 'https://example.org/restaurante.jpg' }], rating: 5.0, review_count: 9999, category: 'restaurantes', city_slug: 'guadalajara', slug: 'restaurante-top', status: 'approved' },
+      { id: 'g-4', name: 'Lugar sin rating', photos: [{ url: 'https://example.org/sin-rating.jpg' }], rating: null, review_count: 9999, category: 'lugares', city_slug: 'guadalajara', slug: 'lugar-sin-rating', status: 'approved' },
+    ];
+    useDataStore.setState({ cityPins: pins, cityPinsCity: 'guadalajara', topLugares: [], topLugaresCity: null });
+    const getSpy = vi.spyOn(sb, 'get').mockResolvedValue([]);
+    try {
+      await useDataStore.getState().loadTopLugares('guadalajara');
+      expect(getSpy).not.toHaveBeenCalled();
+      const s = useDataStore.getState();
+      expect(s.topLugaresCity).toBe('guadalajara');
+      // Mismo orden que la consulta vieja (rating DESC, nulos al
+      // final): el restaurante no es lugar y el sin rating va último.
+      expect(s.topLugares.map(b => b.id)).toEqual(['g-1', 'g-2', 'g-4']);
+    } finally {
+      getSpy.mockRestore();
+    }
+  });
+
+  it('si los pines no están, pide la ciudad completa y deriva de ella', async () => {
+    useDataStore.setState({ cityPins: [], cityPinsCity: null, topLugares: [], topLugaresCity: null });
     const rows = [
-      { id: 'g-1', name: 'Arena Guadalajara', photos: '[{"url":"https://example.org/arena.jpg"}]', rating: 5.0, review_count: 1, category: 'lugares', city_slug: 'guadalajara', slug: 'arena-guadalajara', status: 'approved' },
-      { id: 'g-2', name: 'Catedral Metropolitana de Guadalajara', photos: '[{"url":"https://example.org/catedral.jpg"}]', rating: 5.0, review_count: 1, category: 'lugares', city_slug: 'guadalajara', slug: 'catedral-metropolitana-de-guadalajara', status: 'approved' },
+      { id: 't-1', name: 'La Loma', photos: '[{"url":"https://example.org/loma.jpg"}]', rating: 4.9, review_count: 10, category: 'lugares', city_slug: 'tepic', slug: 'la-loma', status: 'approved' },
+      { id: 't-2', name: 'Cerro de la Cruz', photos: '[{"url":"https://example.org/cruz.jpg"}]', rating: 4.8, review_count: 20, category: 'lugares', city_slug: 'tepic', slug: 'cerro-de-la-cruz', status: 'approved' },
     ];
     const getSpy = vi.spyOn(sb, 'get').mockResolvedValue(rows);
     try {
-      await useDataStore.getState().loadTopLugares('guadalajara');
+      await useDataStore.getState().loadTopLugares('tepic');
       expect(getSpy).toHaveBeenCalledTimes(1);
       const [table, params] = getSpy.mock.calls[0];
       expect(table).toBe('businesses');
-      expect(params).toContain('category=eq.lugares');
-      expect(params).toContain('status=eq.approved');
-      expect(params).toContain('order=rating.desc.nullslast,review_count.desc');
-      expect(params).toContain('limit=10');
+      expect(params).toContain('city_slug=eq.tepic');
+      // Es la carga de la ciudad completa, no una consulta de lugares.
+      expect(params).not.toContain('category=eq.lugares');
       const s = useDataStore.getState();
-      expect(s.topLugaresCity).toBe('guadalajara');
+      expect(s.topLugaresCity).toBe('tepic');
       expect(s.topLugares).toHaveLength(2);
       // `photos` llega como JSON de PostgREST y se parsea.
-      expect(s.topLugares[0].photos).toEqual([{ url: 'https://example.org/arena.jpg' }]);
+      expect(s.topLugares[0].photos).toEqual([{ url: 'https://example.org/loma.jpg' }]);
     } finally {
       getSpy.mockRestore();
     }
   });
 
   it('caché por ciudad: la misma ciudad no se re-pide; otra ciudad sí', async () => {
-    useDataStore.setState({ mapPinsCity: 'tepic', topLugares: LUGARES.slice(0, 3), topLugaresCity: 'guadalajara' });
+    useDataStore.setState({ cityPins: LUGARES.slice(0, 3), cityPinsCity: 'guadalajara', topLugares: LUGARES.slice(0, 3), topLugaresCity: 'guadalajara' });
     const getSpy = vi.spyOn(sb, 'get').mockResolvedValue([]);
     try {
       await useDataStore.getState().loadTopLugares('guadalajara');
@@ -279,6 +306,7 @@ describe('Lugares increíbles: fuente propia en el store (no la lista paginada)'
       await useDataStore.getState().loadTopLugares('tepic');
       expect(getSpy).toHaveBeenCalledTimes(1);
       expect(getSpy.mock.calls[0][1]).toContain('city_slug=eq.tepic');
+      expect(useDataStore.getState().topLugaresCity).toBe('tepic');
     } finally {
       getSpy.mockRestore();
     }
