@@ -38,7 +38,7 @@ import StarRow from "../components/ui/StarRow.jsx";
 import { ErrorBoundary } from "../components/ErrorBoundary.jsx";
 import { haptic } from "../lib/utils.js";
 import { useTranslation } from "../hooks/useTranslation.js";
-import { CAT_EMOJI, createSlug, getEventStatus, isOpenNow, getThumbUrl, getCategoryDescription, parseMenuUrls, getScheduleStatus, getSmartScheduleInfo } from "../lib/utils";
+import { CAT_EMOJI, createSlug, formatPriceRange, getEventStatus, isOpenNow, getThumbUrl, getCategoryDescription, parseMenuUrls, getScheduleStatus, getSmartScheduleInfo } from "../lib/utils";
 
 const MapPicker = lazy(() => import('../components/map/MapPicker.jsx'));
 const Gallery = lazy(() => import('../components/Gallery.jsx'));
@@ -493,6 +493,10 @@ export default function DetailView() {
                             : (reviews.length > 0 ? (reviews.reduce((acc, r) => acc + (r.stars || 0), 0) / reviews.length).toFixed(1) : 0);
 
                         if (rCount > 0) {
+                          // Rango de precios (28 nov 2026): «★ 4.7 (1,234) · $$».
+                          // Solo si la ficha trae un rango válido; sin price
+                          // no se pinta nada.
+                          const priceLabel = formatPriceRange(selected?.price);
                           return (
                             <>
                               <Icon name="star_f" size={16} color={dText} style={{ marginTop: -2 }} />
@@ -501,14 +505,29 @@ export default function DetailView() {
                               {disp.source === "google" && (
                                 <img src="/googlelogo.svg" alt="Google" style={{ width: 14, height: 14, objectFit: "contain" }} />
                               )}
+                              {priceLabel && (
+                                <>
+                                  <span className="text-xs" style={{ color: dSub }}>·</span>
+                                  <span className="text-sm" style={{ fontWeight: 800, color: dText }}>{priceLabel}</span>
+                                </>
+                              )}
                             </>
                           );
                         } else {
                           // R10 (UX 26 nov 2026): sin reseñas, texto «Sin
                           // reseñas aún» en vez de 5 estrellas vacías,
                           // que se leían como una calificación de 0.
+                          const priceLabel = formatPriceRange(selected?.price);
                           return (
-                            <span className="text-xs" style={{ color: dSub }}>{t('detalle_sin_resenas', 'Sin reseñas aún')}</span>
+                            <>
+                              <span className="text-xs" style={{ color: dSub }}>{t('detalle_sin_resenas', 'Sin reseñas aún')}</span>
+                              {priceLabel && (
+                                <>
+                                  <span className="text-xs" style={{ color: dSub }}>·</span>
+                                  <span className="text-sm" style={{ fontWeight: 800, color: dText }}>{priceLabel}</span>
+                                </>
+                              )}
+                            </>
                           );
                         }
                       })()}

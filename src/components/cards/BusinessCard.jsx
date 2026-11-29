@@ -4,7 +4,7 @@ import Icon from "../ui/Icon.jsx";
 import SaveHeartButton from "../ui/SaveHeartButton.jsx";
 import OptimizedImage from "../ui/OptimizedImage.jsx";
 import { FONT_BIZ } from "../../lib/constants.js";
-import { CAT_EMOJI, isOpenNow, getScheduleStatus, getThumbUrl, getThumbSrcSet, SRCSET_THUMB, SRCSET_CARD, haptic } from "../../lib/utils.js";
+import { CAT_EMOJI, formatPriceRange, isOpenNow, getScheduleStatus, getThumbUrl, getThumbSrcSet, SRCSET_THUMB, SRCSET_CARD, haptic } from "../../lib/utils.js";
 import ProgressiveImage from "../ProgressiveImage.jsx";
 import { useTranslation } from "../../hooks/useTranslation.js";
 import { useDataStore } from "../../store/useDataStore.js";
@@ -57,6 +57,9 @@ const renderRatingRow = (b, realFavs, hideReviews, hideFavs, T, starStyle = {}, 
   // Con dato vigente en caché se muestra el conteo de Google; si no,
   // el conteo propio de CityMap (displayRating decide).
   const disp = displayRating(b, googleRatings);
+  // Rango de precios (28 nov 2026): «★ 4.7 (1,234) · $$». Solo si el
+  // negocio trae un rango válido; sin price no se pinta nada.
+  const priceLabel = formatPriceRange(b?.price);
 
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
@@ -79,10 +82,22 @@ const renderRatingRow = (b, realFavs, hideReviews, hideFavs, T, starStyle = {}, 
               <span style={{ fontSize: 11, fontWeight: 700, color: T.sub, marginLeft: 2, ...textStyle }}>{realFavs}</span>
             </>
           )}
+          {priceLabel && (
+            <>
+              <span style={{ fontSize: 10, color: T.dark ? "#71717A" : T.border, margin: "0 2px" }}>·</span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: T.text, ...textStyle }}>{priceLabel}</span>
+            </>
+          )}
         </div>
       ) : (
         <div style={{ display: "flex", alignItems: "center", gap: 1 }}>
           {[1,2,3,4,5].map(i => <Icon key={i} name="star" size={11} color={T.dark ? "#71717A" : T.border} />)}
+          {priceLabel && (
+            <>
+              <span style={{ fontSize: 10, color: T.dark ? "#71717A" : T.border, margin: "0 2px" }}>·</span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: T.text, ...textStyle }}>{priceLabel}</span>
+            </>
+          )}
         </div>
       )}
     </div>
