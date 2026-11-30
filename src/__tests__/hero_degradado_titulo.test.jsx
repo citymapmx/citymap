@@ -11,10 +11,15 @@ import { readFileSync } from 'node:fs';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-function gradientStops(src) {
-  const m = src.match(/background:\s*"linear-gradient\(180deg,([^"]+)\)"/);
-  expect(m, 'HomeHero debe tener el degradado vertical sobre la foto').toBeTruthy();
-  return [...m[1].matchAll(/rgba\(0,0,0,([\d.]+)\)\s+(\d+)%/g)].map(([, alpha, pos]) => ({
+function gradientStops(src, marker) {
+  // Hay dos degradados verticales (29 nov 2026, cristal superior): el
+  // CLARO (rgba(0,0,0,...)) sigue fuerte para el título sobre fotos
+  // claras, y el OSCURO (rgba(6,11,20,...)) es translúcido para que la
+  // aurora se vea detrás del hero. Se elige por marcador, no el primero.
+  const matches = [...src.matchAll(/"linear-gradient\(180deg,([^"]+)\)"/g)];
+  const m = matches.find((x) => x[1].includes(marker));
+  expect(m, `HomeHero debe tener el degradado vertical (${marker})`).toBeTruthy();
+  return [...m[1].matchAll(/rgba\(\d+,\d+,\d+,([\d.]+)\)\s+(\d+)%/g)].map(([, alpha, pos]) => ({
     alpha: Number(alpha),
     pos: Number(pos),
   }));
@@ -22,7 +27,8 @@ function gradientStops(src) {
 
 describe('degradado del hero sobre la foto de ciudad', () => {
   const hero = read('../components/home/HomeHero.jsx');
-  const stops = gradientStops(hero);
+  // En modo claro el degradado sigue fuerte (el del bug de Tlaquepaque).
+  const stops = gradientStops(hero, 'rgba(0,0,0,0.60)');
 
   it('no se aclara en la banda del título (0%–60%): alfa mínimo >= 0.5', () => {
     const inTitleBand = stops.filter((s) => s.pos <= 60);
@@ -41,5 +47,18 @@ describe('degradado del hero sobre la foto de ciudad', () => {
   it('sigue siendo un degradado vertical de 3 stops sobre la foto', () => {
     expect(stops).toHaveLength(3);
     expect(stops.map((s) => s.pos)).toEqual([0, 45, 100]);
+  });
+
+  it('en oscuro el degradado es translúcido (cristal): la aurora se ve detrás del hero', () => {
+    const darkStops = gradientStops(hero, 'rgba(6,11,20,0.42)');
+    expect(darkStops).toHaveLength(3);
+    expect(darkStops.map((s) => s.pos)).toEqual([0, 45, 100]);
+    // Translúcido para que la aurora se note (alfa < 0.5), pero con
+    // suficiente oscurecido para que el saludo blanco se lea (alfa del
+    // 45% por encima del 0.20 que lo perdía en fotos claras).
+    for (const s of darkStops) {
+      expect(s.alpha).toBeLessThan(0.5);
+    }
+    expect(darkStops.find((s) => s.pos === 45).alpha).toBeGreaterThanOrEqual(0.3);
   });
 });

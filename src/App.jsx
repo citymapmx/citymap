@@ -1754,10 +1754,17 @@ useEffect(() => {
             alignItems: "center", 
             padding: "env(safe-area-inset-top, 0px) 16px 0", 
             zIndex: 998, 
-            background: scrolled ? T.bg : "transparent", 
-            backdropFilter: "none", 
-            WebkitBackdropFilter: "none", 
-            borderBottom: scrolled ? `1px solid ${dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)'}` : "1px solid transparent", 
+            // Cristal en la parte superior en modo oscuro (29 nov 2026,
+            // Jonathan: «la parte superior de arriba en lugar de color gris
+            // sea efecto cristal para que también se note el efecto»): fondo
+            // translúcido + blur, así la aurora se ve Y SE MUEVE detrás de
+            // la barra. En modo claro sigue como antes (sólido al bajar,
+            // transparente arriba). El logo y los iconos son blancos en
+            // oscuro y siguen legibles sobre el cristal.
+            background: dark ? "rgba(6,11,20,0.45)" : (scrolled ? T.bg : "transparent"),
+            backdropFilter: dark ? "blur(16px) saturate(1.3)" : "none",
+            WebkitBackdropFilter: dark ? "blur(16px) saturate(1.3)" : "none",
+            borderBottom: dark ? "1px solid rgba(255,255,255,0.10)" : (scrolled ? "1px solid rgba(0,0,0,0.05)" : "1px solid transparent"),
             transition: "all 0.3s ease" 
           }}>
             {/* Left: Menu */}
