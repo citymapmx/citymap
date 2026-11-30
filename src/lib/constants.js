@@ -105,28 +105,28 @@ const getT = dark => dark ? {
   dark: true,
   // ── DARK MODE ──────────────────────────────
   green:    "#F4F4F5", // White primary
-  greenL:   "#232326", // Dark gray for active tags/chips
+  greenL:   "#1F1F1F", // Dark gray for active tags/chips
   greenD:   "#E4E4E7", // Light gray for hover states
   bg:       "#18181B",
-  white:    "#232326",
+  white:    "#1F1F1F",
   text:     "#F4F4F5",
   sub:      "#A1A1AA",
   border:   "#3F3F46",
   red:      "#F07060",
   gold:     "#C9A84C",
-  card:     "#232326",
-  surface:  "#232326",
+  card:     "#1F1F1F",
+  surface:  "#1F1F1F",
   shadow:   "0 2px 16px rgba(0,0,0,.20)",
   shadowLg: "0 8px 40px rgba(0,0,0,.35)",
-  skBase:   "#232326",
+  skBase:   "#1F1F1F",
   skShine:  "#2D2D31",
-  glassBg:  "rgba(35,35,38,0.92)",
+  glassBg:  "rgba(31,31,31,0.92)",
   glassBorder: "rgba(255,255,255,0.12)",
   overlay:  "rgba(0,0,0,0.8)",
   iconBg:   "#2D2D31",
   btnBg:    "#2D2D31",
   btnText:  "#F4F4F5",
-  tagBg:    "#232326",
+  tagBg:    "#1F1F1F",
   invert:   1, // For filters like invert(1) on dark mode
 } : {
   dark: false,

@@ -7,7 +7,7 @@ import BusinessCard from '../components/cards/BusinessCard.jsx';
 // Pantallas principales en modo oscuro (14 nov 2026, lote 2):
 // el explorador verificó que casi todo ya tenía variante oscura, pero
 // quedaban glifos y separadores pintados con `T.border` — que en oscuro
-// es #3F3F46 sobre #232326 (~1,5:1, casi invisibles) — y el glifo «✕»
+// es #3F3F46 sobre #1F1F1F (~1,6:1, casi invisibles) — y el glifo «✕»
 // del diseñador de estilos de menú, con `color: t.text` (#F4F4F5 en
 // oscuro) dentro de un círculo fijo #FFFFFF (blanco sobre blanco).
 // El mismo bug de las estrellas vacías ya se había corregido en
@@ -40,8 +40,8 @@ const ratio = (a, b) => {
 };
 
 const T_DARK = {
-  dark: true, text: '#F4F4F5', sub: '#A1A1AA', bg: '#18181B', white: '#232326',
-  card: '#232326', border: '#3F3F46', green: '#F4F4F5', greenL: '#232326',
+  dark: true, text: '#F4F4F5', sub: '#A1A1AA', bg: '#18181B', white: '#1F1F1F',
+  card: '#1F1F1F', border: '#3F3F46', green: '#F4F4F5', greenL: '#1F1F1F',
   red: '#F07060', shadow: '0 2px 16px rgba(0,0,0,.20)',
 };
 const T_LIGHT = {
@@ -63,10 +63,10 @@ const renderCard = (dark, biz, extra = {}) => {
 afterEach(() => { MOCK_UI.dark = false; });
 
 describe('contraste: el gris de reemplazo sí se ve y el anterior no', () => {
-  it('#71717A sobre tarjeta oscura #232326 supera 3:1 (glifo decorativo); #3F3F46 no llegaba a 2:1', () => {
-    expect(ratio('#71717A', '#232326')).toBeGreaterThan(3);
-    expect(ratio('#3F3F46', '#232326')).toBeLessThan(2);
-    expect(ratio('#71717A', '#232326')).toBeGreaterThan(ratio('#3F3F46', '#232326'));
+  it('#71717A sobre tarjeta oscura #1F1F1F supera 3:1 (glifo decorativo); #3F3F46 no llegaba a 2:1', () => {
+    expect(ratio('#71717A', '#1F1F1F')).toBeGreaterThan(3);
+    expect(ratio('#3F3F46', '#1F1F1F')).toBeLessThan(2);
+    expect(ratio('#71717A', '#1F1F1F')).toBeGreaterThan(ratio('#3F3F46', '#1F1F1F'));
   });
 
   it('el glifo ✕ #18181B sobre círculo #FFFFFF supera 4.5:1 (texto)', () => {

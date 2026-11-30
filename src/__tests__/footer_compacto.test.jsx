@@ -13,7 +13,7 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 // en rejilla fija de 2 columnas que no se apila en móvil.
 
 const T = {
-  text: '#F4F4F5', sub: '#A1A1AA', bg: '#18181B', white: '#232326',
+  text: '#F4F4F5', sub: '#A1A1AA', bg: '#18181B', white: '#1F1F1F',
   border: '#3F3F46', green: '#F4F4F5', dark: true,
 };
 

@@ -60,7 +60,7 @@ function ratio(fg, bg) {
   const [l1, l2] = [lum(fg), lum(bg)].sort((x, y) => y - x);
   return (l1 + 0.05) / (l2 + 0.05);
 }
-const DARK_CARD = '#232326'; // T.white / T.card en oscuro
+const DARK_CARD = '#1F1F1F'; // T.white / T.card en oscuro
 const DARK_BG = '#18181B'; // T.bg en oscuro
 
 const BIZ_RESERVA = {
@@ -135,7 +135,7 @@ describe('contraste ≥ 4.5:1 en las parejas que toca este lote', () => {
 describe('BookingModal: variante oscura completa', () => {
   it('en oscuro el panel y la tarjeta de servicio usan el fondo del tema', () => {
     const html = renderBooking(true);
-    expect(html).toContain('background:#232326');
+    expect(html).toContain('background:#1F1F1F');
     expect(html).toContain('color:#F4F4F5');
     // Nada del panel queda en blanco fijo con texto oscuro fijo.
     expect(html).not.toContain('background:#ffffff');
@@ -171,7 +171,7 @@ describe('BookingModal: variante oscura completa', () => {
 describe('ScheduleManagerModal: hoja completa a variante oscura', () => {
   it('en oscuro la hoja, el input de fecha y las horas usan el tema', () => {
     const html = renderAgenda(true);
-    expect(html).toContain('background:#232326');
+    expect(html).toContain('background:#1F1F1F');
     // Input de fecha: fondo tenue + texto del tema + color-scheme oscuro.
     expect(html).toContain('background:rgba(255,255,255,0.06)');
     expect(html).toContain('color:#F4F4F5');

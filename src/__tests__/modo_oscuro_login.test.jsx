@@ -118,7 +118,7 @@ describe('modo oscuro: anillo del botón de Google en /login', () => {
 
   it('en oscuro la tarjeta y los inputs usan T.card/T.white, no el gris fijo #1e1e1e', () => {
     const html = renderLogin(true);
-    expect(html).toContain('background:#232326');
+    expect(html).toContain('background:#1F1F1F');
     expect(html).not.toContain('#1e1e1e');
     const src = read('../views/AppLoginView.jsx');
     expect(src).toContain('background: dark ? T.card');
@@ -128,7 +128,7 @@ describe('modo oscuro: anillo del botón de Google en /login', () => {
   it('en claro la tarjeta y los inputs quedan exactos como antes', () => {
     const html = renderLogin(false);
     expect(html).toContain('background:#fff');
-    expect(html).not.toContain('#232326');
+    expect(html).not.toContain('#1F1F1F');
     expect(html).not.toContain('#1e1e1e');
   });
 });
@@ -138,7 +138,7 @@ describe('modo oscuro: caja de éxito de recuperación y errores en /login', () 
     globalThis.window.location.search = '?recovery=1';
     const html = renderLogin(true);
     expect(html).toContain('Crea tu contraseña nueva');
-    expect(html).toContain('background:#232326');
+    expect(html).toContain('background:#1F1F1F');
     expect(html).not.toContain('#1e1e1e');
   });
 
@@ -176,7 +176,7 @@ describe('modo oscuro: anillo del botón de Google en el modal web', () => {
 
   it('en oscuro los inputs usan T.white y la hoja ya era T.white (sin grises fijos)', () => {
     const html = renderModal(true);
-    expect(html).toContain('background:#232326');
+    expect(html).toContain('background:#1F1F1F');
     expect(html).not.toContain('#1e1e1e');
   });
 
