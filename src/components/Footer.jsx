@@ -42,10 +42,13 @@ export default function Footer() {
   return (
     <footer style={{
       padding: '28px 20px 24px',
-      // El pie es el último elemento de la página y la navegación inferior
-      // es fija (57 px + safe-area): sin este hueco, al bajar del todo la
-      // barra tapaba la línea del copyright y el pie se veía cortado.
-      paddingBottom: 'calc(24px + 57px + env(safe-area-inset-bottom, 8px) + 16px)',
+      // Hueco inferior = altura de la navegación fija (57 px + safe-area)
+      // + 16 px de respiro, y nada más: el copyright queda libre de la
+      // barra y el fondo del pie llega sólido hasta ella, sin espacio
+      // muerto ni línea del fondo asomando. Antes la fórmula sumaba un
+      // 24 px de más (≈ 131 px en iPhone) que se veía como una zona vacía
+      // enorme debajo del copyright (29 nov).
+      paddingBottom: 'calc(57px + env(safe-area-inset-bottom, 8px) + 16px)',
       borderTop: `1px solid ${dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'}`,
       marginTop: 32,
       background: dark ? T.white : '#F9FAFB',

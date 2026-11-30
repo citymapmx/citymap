@@ -853,9 +853,6 @@ export default function HomeView({ isBackground }) {
           {/* Footer */}
           <Footer />
 
-          {/* Bottom Spacing */}
-          <div style={{ height: 20 }} />
-
           <SurpriseModal
             open={showSurprise}
             onClose={() => setShowSurprise(false)}

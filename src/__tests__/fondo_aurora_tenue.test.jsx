@@ -14,9 +14,13 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 // 29 nov 20:09 Jonathan: «se queda fijo los colores» — el paquete nuevo
 // SÍ estaba en vivo, pero trasladar un degradado suave apenas se percibe:
 // se agregó pulso de opacidad por mancha para que el movimiento sea
-// inconfundible a simple vista. Y la parte superior es cristal en oscuro
-// (29 nov, «efecto cristal»): la aurora se ve y se mueve detrás de la
-// barra y del hero. Solo en modo oscuro.
+// inconfundible a simple vista. La barra superior solo aparece al bajar
+// (29 nov, «la barra solo debe aparecer si bajo la página»): el cristal
+// siempre de la #514 se veía arriba como una banda gris manchada sobre el
+// hero; arriba del todo la barra es transparente y el hero se ve limpio,
+// y al bajar sale con cristal en oscuro (y sólido en claro). El logo de
+// la barra en oscuro va invertido a blanco (/citymap.mx.png es negro).
+// Solo en modo oscuro.
 //
 // CAUSA RAÍZ de que no se viera nada (verificada 29 nov en navegador limpio,
 // sin caché): la capa tenía zIndex: -1. Con zIndex negativo, el orden de
@@ -105,15 +109,36 @@ describe('fondo con aurora en todo el fondo', () => {
     expect(new Set(durations).size).toBeGreaterThan(1);
   });
 
-  it('la parte superior es cristal en modo oscuro: la aurora se ve y se mueve detrás de la barra', () => {
+  it('la barra superior solo aparece al bajar: arriba no hay banda sobre el hero y al bajar sale con cristal en oscuro', () => {
     const app = read('../App.jsx');
-    // Barra superior fija: fondo translúcido + blur en oscuro (no el
-    // gris sólido T.bg de antes, que tapaba la aurora arriba).
-    expect(app).toContain('rgba(6,11,20,0.45)');
-    expect(app).toContain('backdropFilter: dark ? "blur(16px) saturate(1.3)"');
-    expect(app).toContain('WebkitBackdropFilter: dark ? "blur(16px) saturate(1.3)"');
-    // En modo claro sigue como antes (sin cristal, la aurora es solo oscura).
-    expect(app).toContain('scrolled ? T.bg : "transparent"');
+    // 29 nov 2026, Jonathan: «la barra solo debe aparecer si bajo la
+    // página» — el cristal siempre de la #514 se veía arriba como una
+    // banda gris manchada sobre el hero. Ahora fondo, blur y borde
+    // dependen de scrolled: arriba (sin bajar) transparente, sin blur
+    // y sin borde, y el hero se ve completo y limpio.
+    expect(app).toContain('background: scrolled ? (dark ? "rgba(6,11,20,0.45)" : T.bg) : "transparent"');
+    expect(app).toContain('backdropFilter: (dark && scrolled) ? "blur(16px) saturate(1.3)" : "none"');
+    expect(app).toContain('WebkitBackdropFilter: (dark && scrolled) ? "blur(16px) saturate(1.3)" : "none"');
+    expect(app).toContain('borderBottom: scrolled ? (dark ? "1px solid rgba(255,255,255,0.10)" : "1px solid rgba(0,0,0,0.05)") : "1px solid transparent"');
+    // Ya no hay cristal siempre en oscuro (esa era la banda manchada).
+    expect(app).not.toContain('background: dark ? "rgba(6,11,20,0.45)"');
+    // Transición suave al aparecer (sin salto brusco).
+    expect(app).toContain('transition: "all 0.3s ease"');
+    // En modo claro sigue como antes: sólido al bajar, transparente arriba.
+    expect(app).toContain('scrolled ? (dark ? "rgba(6,11,20,0.45)" : T.bg) : "transparent"');
+  });
+
+  it('el logo de la barra se ve al bajar en los dos modos (en oscuro invertido a blanco)', () => {
+    const app = read('../App.jsx');
+    // El logo del centro solo aparece al bajar (opacity/translateY con
+    // scrolled), junto con la barra.
+    expect(app).toContain('opacity: scrolled ? 1 : 0');
+    // /citymap.mx.png es NEGRO: en oscuro sin invertirlo quedaba invisible
+    // sobre el cristal oscuro (captura de Jonathan 29 nov: barra en oscuro
+    // sin logo). Mismo patrón que el logo del hero.
+    expect(app).toContain('brightness(0) invert(1)');
+    // En claro sigue negro sobre la barra blanca.
+    expect(app).toContain('"brightness(0)"');
   });
 
   it('el buscador también es cristal estilo iOS: la foto de la ciudad se ve a través, en claro y en oscuro', () => {
