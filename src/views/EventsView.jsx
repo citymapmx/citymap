@@ -24,7 +24,6 @@ import { useTranslation } from "../hooks/useTranslation.js";
 import { localizedTitle } from "../lib/i18nContent.js";
 import { EventGridSk } from "../components/ui/Skeleton.jsx";
 import { useTouchTapList } from "../lib/touchTap.js";
-import { useHideOnScrollDown } from "../lib/useHideOnScrollDown.js";
 
 const PAGE_SIZE = 20;
 const DATE_FILTERS = [
@@ -60,15 +59,7 @@ export default function EventsView() {
   // scroll vertical con el dedo se perdía en iOS. El corazón de
   // Guardar es hermano de la tarjeta, no hijo: no se ve afectado.
   const tapFor = useTouchTapList();
-  // Encabezado UNIFICADO (29 nov 2026, Jonathan: «Las categorías se
-  // sienten despegadas del encabezado... Deben estar unificados» y
-  // «También la barra de búsqueda se debe ocultar junto con las
-  // categorías»): marca + buscador + píldoras son UNA sola pieza que se
-  // oculta JUNTA al BAJAR y reaparece JUNTA al SUBIR, con UN solo
-  // disparador (este gancho) y UNA sola transición (la del contenedor
-  // pegado). Nada de que la marca se desplace por un lado y las
-  // categorías colapsen después por otro.
-  const hideHeader = useHideOnScrollDown();
+  // Píldoras de categorías: se ocultan al BAJAR y reaparecen al SUBIR
   // Buscador, filtro rápido por fecha y paginación ("Cargar más")
   const [searchQuery, setSearchQuery] = useState("");
   const [dateFilter, setDateFilter] = useState("todos");
@@ -450,16 +441,12 @@ export default function EventsView() {
 
   return (
     <div style={{ paddingBottom: 88, ...viewStyle, minHeight: "100vh", display: "flex", flexDirection: "column", overflowAnchor: "none" }}>
-      {/* ── ENCABEZADO DE MARCA (29 nov 2026, captura de Jonathan: al
-          bajar se veía mal) ──
-          Antes este bloque era sticky en top: 0 y quedaba DETRÁS de la
-          barra global fija de App.jsx (zIndex 998, 50px + safe-area):
-          la fila del logo quedaba tapada por la barra y el contenido
-          (buscador, tarjetas) se cortaba a la mitad al deslizarse por
-          debajo. Ahora la marca NO es sticky: se desplaza con la página
-          como el hero del inicio, y lo que queda pegado es solo la
-          barra funcional (buscador + filtros), en top igual a la altura
-          de la barra global para que se pegue DEBAJO de ella. ── */}
+      {/* ── ENCABEZADO DE MARCA (29 nov 2026, Jonathan: «Fíjate
+          primero como funciona el inicio, así está perfecto») ──
+          En Inicio el hero completo se desplaza con la página y NADA
+          queda pegado salvo la barra global. Aquí igual: la marca NO
+          es sticky y se desplaza con la página como el hero del
+          inicio. Solo queda la barra global de App.jsx. ── */}
       <style>{`
         @keyframes expGradientFlow {
           0% { background-position: 0% center; }
@@ -483,27 +470,9 @@ export default function EventsView() {
           animation: expFadeUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
       `}</style>
-      {/* ── ENCABEZADO UNIFICADO (marca + buscador + categorías): UNA sola
-          pieza pegada DEBAJO de la barra global fija de App.jsx (50px +
-          safe-area), no en top: 0 detrás de ella. Mismo fondo en todo el
-          bloque y una sola costura abajo: sin la marca por un lado y la
-          barra funcional por otro. Al bajar, TODO se oculta junto con
-          una sola transición (maxHeight + opacidad del contenedor) y al
-          subir o al volver arriba reaparece junto. ── */}
       <div style={{
-        position: "sticky",
-        top: "calc(50px + env(safe-area-inset-top, 0px))",
-        zIndex: 40,
         background: T.bg,
         borderBottom: `1px solid ${dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
-        overflow: "hidden",
-        maxHeight: hideHeader ? 0 : 300,
-        opacity: hideHeader ? 0 : 1,
-        transition: "max-height 0.3s ease, opacity 0.25s ease",
-        pointerEvents: hideHeader ? "none" : "auto"
-      }}>
-      <div style={{
-        background: T.bg,
         padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 12px"
       }}>
         {/* CityMap logo + subtitle + under-construction notice */}
@@ -527,9 +496,19 @@ export default function EventsView() {
 
       </div>
 
-        {/* Buscador + píldoras, dentro del mismo bloque unificado: se
-            ocultan junto con la marca, con la misma transición. */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: "12px 20px" }}>
+      {/* ── BARRA FUNCIONAL (buscador + filtros), EN FLUJO NORMAL
+          (29 nov 2026, Jonathan: «Fíjate primero como funciona el
+          inicio, así está perfecto»): en Inicio el hero completo se
+          desplaza con la página y NADA queda pegado salvo la barra
+          global. Esta barra ya NO es sticky y NO se oculta al bajar:
+          marca + buscador + categorías se van con la página como
+          cualquier contenido. Solo queda la barra global de App.jsx. ── */}
+      <div style={{
+        background: T.bg,
+        borderBottom: `1px solid ${dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
+        padding: "12px 20px"
+      }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {/* Buscador por nombre o lugar (sin importar mayúsculas ni acentos) */}
           <div style={{ display: "flex", alignItems: "center", gap: 8, background: dark ? "rgba(255,255,255,0.06)" : "#F1F5F9", border: `1px solid ${T.border}`, borderRadius: 9999, padding: "6px 6px 6px 14px" }}>
             <Icon name="search" size={18} color={T.sub} />
@@ -551,9 +530,10 @@ export default function EventsView() {
             </button>
           </div>
 
-          {/* Piedras de categorías: dentro del bloque unificado, sin
-              envoltorio propio — se ocultan junto con la marca y el
-              buscador, con la transición del contenedor. */}
+          {/* Píldoras de categorías, fijas en su lugar dentro de la
+              página: se desplazan con ella al bajar, como en Inicio.
+              Nada de colapso rápido con maxHeight/opacidad (eso es lo
+              que se sentía mal: se ocultaban de golpe). */}
           {visibleEvents.length > 0 && availableCategoryChips.length > 1 && (
             <div style={chipRowStyle}>
               {availableCategoryChips.map(chip => {
@@ -621,7 +601,7 @@ export default function EventsView() {
             ) : (
               <div ref={eventListRef} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
                 {monthGroups.map((group, monthIndex) => (
-                  <div key={group.key} id={`mes-${group.key}`} style={{ scrollMarginTop: 180 }}>
+                  <div key={group.key} id={`mes-${group.key}`} style={{ scrollMarginTop: "calc(50px + env(safe-area-inset-top, 0px) + 12px)" }}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10 }}>
                       <div style={{ display: "flex", alignItems: "baseline", gap: 8, minWidth: 0 }}>
                         <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: T.text, fontFamily: "var(--heading)", letterSpacing: "-0.3px" }}>{group.label}</h3>

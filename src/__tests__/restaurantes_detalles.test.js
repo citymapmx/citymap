@@ -45,9 +45,10 @@ describe('detalles chicos de la auditoría del 9 nov', () => {
     expect(seo).toContain('CityMap para negocios');
   });
 
-  it('al volver a la Revista se compensa el encabezado fijo', () => {
+  it('al volver a la Revista se compensa la barra global fija (29 nov 2026: el encabezado ya no es pegado, solo libra la barra global)', () => {
     const trips = read('../components/TripsView.jsx');
-    expect(trips).toContain('scrollMarginTop: 140');
+    expect(trips).toContain('scrollMarginTop: "calc(50px + env(safe-area-inset-top, 0px) + 12px)"');
+    expect(trips).not.toContain('scrollMarginTop: 140');
     expect(trips).toContain('revista-card-${id}');
     expect(trips).toContain("scrollIntoView({ block: \"nearest\" })");
   });

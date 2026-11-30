@@ -20,7 +20,6 @@ import { tourDurationLabel } from "../lib/tours.js";
 import { currencyForCity } from "../lib/domain.js";
 import { getThumbUrl, getThumbSrcSet, SRCSET_CARD, SRCSET_THUMB, METRO_ZONES, isNear } from "../lib/utils.js";
 import { shouldShowCityEmptyState } from "../lib/cityEmptyState.js";
-import { useHideOnScrollDown } from "../lib/useHideOnScrollDown.js";
 import { cascadeDelayS, CASCADE_WINDOW_MS } from "../lib/cascade.js";
 import CityEmptyState from "./CityEmptyState.jsx";
 import * as dbService from "../services/dbService.js";
@@ -296,8 +295,8 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
   const isViewing = Boolean(routeSlug);
 
   // Al volver de un artículo, la tarjeta que se abrió quedaba a medias
-  // bajo el encabezado fijo: al cerrar, se vuelve a ella con el offset
-  // del encabezado (scrollMarginTop en la tarjeta).
+  // bajo la barra global fija: al cerrar, se vuelve a ella con el offset
+  // de la barra global (scrollMarginTop en la tarjeta).
   const lastViewedIdRef = useRef(null);
   if (isViewing && viewingPlan) lastViewedIdRef.current = viewingPlan.id;
   useEffect(() => {
@@ -391,14 +390,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
 
   const [typeFilter, setTypeFilter] = useState("all");
   const [themeFilter, setThemeFilter] = useState(null);
-  // Encabezado UNIFICADO (29 nov 2026, Jonathan: «Las categorías se
-  // sienten despegadas del encabezado... Deben estar unificados»): marca
-  // + las DOS filas de píldoras (tipos y temas) son UNA sola pieza que
-  // se oculta JUNTA al BAJAR y reaparece JUNTA al SUBIR, con UN solo
-  // disparador (este gancho) y UNA sola transición (la del contenedor
-  // pegado). Nada de que la marca se desplace por un lado y las
-  // categorías colapsen después por otro.
-  const hideHeader = useHideOnScrollDown();
+  // Píldoras de categorías: se ocultan al BAJAR y reaparecen al SUBIR
   const [searchQ, setSearchQ] = useState("");
   const [visibleCount, setVisibleCount] = useState(6);
   // "Cargar más artículos": índice del primer artículo del lote recién
@@ -524,14 +516,13 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
 
   return (
     <div style={{ paddingBottom: 100, minHeight: "100vh", background: T.bg, fontFamily: "inherit" }}>
-      {/* ── ENCABEZADO UNIFICADO (marca + categorías): UNA sola pieza
-          pegada DEBAJO de la barra global fija de App.jsx (50px +
-          safe-area). Un solo fondo de cristal y una sola costura abajo:
-          sin la marca por un lado y las píldoras por otro. Al bajar,
-          TODO se oculta junto con una sola transición (maxHeight +
-          opacidad del contenedor) y al subir o al volver arriba
-          reaparece junto. ── */}
-      <div style={{ position: "sticky", top: "calc(50px + env(safe-area-inset-top, 0px))", zIndex: 40, background: T.glassBg, backdropFilter: "blur(24px) saturate(180%)", WebkitBackdropFilter: "blur(24px) saturate(180%)", borderBottom: `1px solid ${T.glassBorder}`, overflow: "hidden", maxHeight: hideHeader ? 0 : 280, opacity: hideHeader ? 0 : 1, transition: "max-height 0.3s ease, opacity 0.25s ease", pointerEvents: hideHeader ? "none" : "auto" }}>
+      {/* ── ENCABEZADO DE MARCA (29 nov 2026, Jonathan: «Fíjate
+          primero como funciona el inicio, así está perfecto») ──
+          En Inicio el hero completo se desplaza con la página y NADA
+          queda pegado salvo la barra global. Aquí igual: la marca NO
+          es sticky y se desplaza con la página como el hero del
+          inicio. Solo queda la barra global de App.jsx. ── */}
+      <div style={{ background: T.glassBg, backdropFilter: "blur(24px) saturate(180%)", WebkitBackdropFilter: "blur(24px) saturate(180%)" }}>
         <style>{`
           @keyframes expGradientFlow {
             0% { background-position: 100% center; }
@@ -582,11 +573,16 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
             {t("revista_subtitulo", "Historias, recomendaciones y notas locales de ")}<span className="exp-city-anim">{shortCity}</span>
           </p>
         </div>
+      </div>
 
-      {/* Píldoras (tipos y temas): dentro del bloque unificado, sin
-          envoltorio propio — se ocultan junto con la marca, con la
-          transición del contenedor. */}
-      <div style={{ paddingTop: 8 }}>
+      {/* ── PÍLDORAS, EN FLUJO NORMAL (29 nov 2026, Jonathan:
+          «Fíjate primero como funciona el inicio, así está perfecto»):
+          en Inicio el hero completo se desplaza con la página y NADA
+          queda pegado salvo la barra global. Las DOS filas (tipos y
+          temas) quedan fijas en su lugar dentro de la página y al bajar
+          se van con ella, como cualquier contenido — nada de colapso
+          rápido con maxHeight/opacidad. Solo queda la barra global. ── */}
+      <div style={{ background: T.glassBg, backdropFilter: "blur(24px) saturate(180%)", WebkitBackdropFilter: "blur(24px) saturate(180%)", borderBottom: `1px solid ${T.glassBorder}`, paddingTop: 8 }}>
         <style>{`
           @keyframes pillGradientFlow {
             0% { background-position: 0% 50%; }
@@ -621,7 +617,6 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
             })}
           </SectionCategoryBar>
         )}
-      </div>
       </div>
       <div style={{ padding: "16px 20px" }}>
         {/* Planes de la Comunidad */}
@@ -676,7 +671,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
               {filteredDiscover.slice(0, visibleCount).map((exp, idx) => {
                 const href = `/revista/${activeCity}/${createSlug(exp.title)}`;
                 return (
-                <div key={exp.id} id={`revista-card-${exp.id}`} className={newBatchFrom !== null && idx >= newBatchFrom ? 'scale-in-ver-top' : cascadeActive && idx < 6 ? 'cascade-in' : undefined} style={{ scrollMarginTop: 140, ...(cascadeActive && idx < 6 ? { animationDelay: `${cascadeDelayS(idx)}s` } : {}) }}>
+                <div key={exp.id} id={`revista-card-${exp.id}`} className={newBatchFrom !== null && idx >= newBatchFrom ? 'scale-in-ver-top' : cascadeActive && idx < 6 ? 'cascade-in' : undefined} style={{ scrollMarginTop: "calc(50px + env(safe-area-inset-top, 0px) + 12px)", ...(cascadeActive && idx < 6 ? { animationDelay: `${cascadeDelayS(idx)}s` } : {}) }}>
                 <ExperienceCard
                   exp={exp}
                   href={href}

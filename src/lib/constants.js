@@ -108,8 +108,37 @@ export const MAINTENANCE_MODE = true;
 // código. Fuera de temporada todo queda exactamente como hoy. Para
 // apagarlo antes de tiempo: CHRISTMAS_SEASON_ENABLED = false.
 export const CHRISTMAS_SEASON_ENABLED = true;
+// Override de vista previa (29 nov 2026, Jonathan: «Sí, préndelo ya
+// para verlo»): abrir `?navidad=1` guarda `christmasPreview=1` en
+// localStorage y la Navidad se prende aunque no sea diciembre;
+// `?navidad=0` la quita. La temporada normal (1 dic–6 ene, apagado
+// automático el 7 ene) queda exactamente igual y se prende sola el
+// 1 dic. El override vale para los tres efectos (nieve, trineo y
+// destellos dorados) porque todos preguntan a isChristmasSeason().
+export const CHRISTMAS_PREVIEW_KEY = 'christmasPreview';
+function syncChristmasPreviewParam() {
+  if (typeof window === 'undefined' || !window.location || !window.localStorage) return;
+  let navidad = null;
+  try {
+    navidad = new URLSearchParams(window.location.search).get('navidad');
+  } catch {
+    return;
+  }
+  try {
+    if (navidad === '1') window.localStorage.setItem(CHRISTMAS_PREVIEW_KEY, '1');
+    else if (navidad === '0') window.localStorage.removeItem(CHRISTMAS_PREVIEW_KEY);
+  } catch {
+    // Almacenamiento no disponible: se ignora sin romper nada.
+  }
+}
 export function isChristmasSeason(fecha = new Date()) {
   if (!CHRISTMAS_SEASON_ENABLED) return false;
+  syncChristmasPreviewParam();
+  try {
+    if (typeof window !== 'undefined' && window.localStorage?.getItem(CHRISTMAS_PREVIEW_KEY) === '1') return true;
+  } catch {
+    // Sin acceso a storage: se sigue con la fecha.
+  }
   const mes = fecha.getMonth(); // 0 = enero, 11 = diciembre
   const dia = fecha.getDate();
   if (mes === 11) return true; // diciembre entero

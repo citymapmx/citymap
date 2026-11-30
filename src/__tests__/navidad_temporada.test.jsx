@@ -1,8 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
-import { isChristmasSeason, CHRISTMAS_SEASON_ENABLED } from '../lib/constants.js';
+import { isChristmasSeason, CHRISTMAS_SEASON_ENABLED, CHRISTMAS_PREVIEW_KEY } from '../lib/constants.js';
 import { TRINEO_NAVIDAD_SRC } from '../lib/lottieAnimaciones.js';
 import ChristmasSnow from '../components/ui/ChristmasSnow.jsx';
 import ChristmasSleigh from '../components/ui/ChristmasSleigh.jsx';
@@ -83,5 +83,70 @@ describe('Navidad: trineo de Santa en el hero', () => {
     expect(heroSrc).toContain('{isChristmasSeason() && <ChristmasSleigh />}');
     expect(heroSrc.split('<ChristmasSleigh />').length - 1).toBe(1);
     expect(sleighSrc).toContain('TRINEO_NAVIDAD_SRC');
+  });
+});
+
+// Vista previa de Navidad con ?navidad=1 (29 nov 2026, Jonathan: «Sí,
+// préndelo ya para verlo»): abrir ?navidad=1 guarda la bandera en
+// localStorage y la Navidad se prende aunque no sea diciembre; ?navidad=0
+// la quita. La temporada normal (1 dic–6 ene) no cambia. El override vale
+// para los tres efectos porque todos preguntan a isChristmasSeason()
+// (nieve en las dos ramas de App.jsx, trineo en el hero, destellos
+// dorados en el detalle del evento).
+describe('Navidad: vista previa con ?navidad=1', () => {
+  function fakeWindow(search, store) {
+    return {
+      location: { search },
+      localStorage: {
+        getItem: (k) => (k in store ? store[k] : null),
+        setItem: (k, v) => { store[k] = String(v); },
+        removeItem: (k) => { delete store[k]; },
+      },
+    };
+  }
+
+  let prevWindow;
+  beforeEach(() => { prevWindow = globalThis.window; });
+  afterEach(() => {
+    if (prevWindow === undefined) delete globalThis.window;
+    else globalThis.window = prevWindow;
+  });
+
+  it('?navidad=1 prende la Navidad en noviembre y guarda la bandera', () => {
+    const store = {};
+    globalThis.window = fakeWindow('?navidad=1', store);
+    expect(isChristmasSeason(new Date(2026, 10, 29))).toBe(true);
+    expect(store[CHRISTMAS_PREVIEW_KEY]).toBe('1');
+  });
+
+  it('la bandera guardada prende sin parámetro', () => {
+    const store = { [CHRISTMAS_PREVIEW_KEY]: '1' };
+    globalThis.window = fakeWindow('', store);
+    expect(isChristmasSeason(new Date(2026, 10, 29))).toBe(true);
+  });
+
+  it('?navidad=0 quita la bandera y noviembre vuelve a estar apagado', () => {
+    const store = { [CHRISTMAS_PREVIEW_KEY]: '1' };
+    globalThis.window = fakeWindow('?navidad=0', store);
+    expect(isChristmasSeason(new Date(2026, 10, 29))).toBe(false);
+    expect(store[CHRISTMAS_PREVIEW_KEY]).toBeUndefined();
+  });
+
+  it('sin bandera ni parámetro, noviembre sigue apagado', () => {
+    globalThis.window = fakeWindow('', {});
+    expect(isChristmasSeason(new Date(2026, 10, 29))).toBe(false);
+  });
+
+  it('la temporada normal no cambia con el override presente', () => {
+    globalThis.window = fakeWindow('', {});
+    expect(isChristmasSeason(new Date(2026, 11, 1))).toBe(true);
+    expect(isChristmasSeason(new Date(2027, 0, 7))).toBe(false);
+  });
+
+  it('los tres efectos preguntan a isChristmasSeason() (el override los prende a todos)', () => {
+    expect(appSrc.split('{isChristmasSeason() && <ChristmasSnow dark={dark} />}').length - 1).toBe(2);
+    expect(heroSrc).toContain('{isChristmasSeason() && <ChristmasSleigh />}');
+    const modalSrc = readFileSync(new URL('../components/modals/EventDetailModal.jsx', import.meta.url), 'utf8');
+    expect(modalSrc).toContain('variant={isChristmasSeason() ? "gold" : "white"}');
   });
 });

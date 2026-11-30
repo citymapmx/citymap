@@ -10,6 +10,7 @@ import { FONT_BIZ } from "../lib/constants.js";
 import { isPaidPlanKey } from "../lib/crearNegocio.js";
 import { isBookingPath, bookingModalApplies } from "../lib/bookingLink.js";
 import GoogleReviewItem from '../components/detail/GoogleReviewItem.jsx';
+import BusinessMapPreview from '../components/detail/BusinessMapPreview.jsx';
 import ReviewAvatar from '../components/ReviewAvatar.jsx';
 import TikTokBlock from '../components/detail/TikTokBlock.jsx';
 import GalleryLayout from '../components/detail/GalleryLayout.jsx';
@@ -89,7 +90,7 @@ export default function DetailView() {
 
   
   
-  const { viewStyle, selected, setView, setFade, navigate, T, favIds, toggleFav, goWhatsApp, goDir, doShare, setReviewStar, setReviewText, setShowReview, biz, showGallery, setShowGallery, callPhone, setMapPin, setShowMenuGallery, goWeb, trackEvent, setSelectedEvent, handleEventTap, showReview, reviewStar, reviewText, postReview, isAdmin, setBiz, setSelected, toggleLikeReview, setClaimBiz, reviewImgFile, setReviewImgFile, reviewImgLoading, city } = ctx;
+  const { viewStyle, selected, setView, setFade, navigate, T, favIds, toggleFav, goWhatsApp, goDir, doShare, setReviewStar, setReviewText, setShowReview, biz, showGallery, setShowGallery, callPhone, setMapPin, setShowMenuGallery, goWeb, trackEvent, setSelectedEvent, handleEventTap, showReview, reviewStar, reviewText, postReview, isAdmin, setBiz, setSelected, toggleLikeReview, setClaimBiz, reviewImgFile, setReviewImgFile, reviewImgLoading, city, cats } = ctx;
   const isOpen = (b) => isOpenNow(b, city?.timezone || "America/Mexico_City");
 
   
@@ -1007,6 +1008,13 @@ export default function DetailView() {
                 </div>
                 <div className="business-address" style={{ color: dSub, paddingLeft: 34 }}>{selected.address}</div>
                 <button onClick={e => goDir(selected, e)} style={{alignSelf:"flex-start",marginLeft:34,minHeight:36,padding:0,background:"transparent",border:0,color:dText,fontSize:13,fontWeight:600,fontFamily:"inherit",cursor:"pointer",textDecoration:"underline",textUnderlineOffset:3}}>{t('como_llegar', 'Cómo llegar')} ↗</button>
+                {/* Preview del mapa (29 nov 2026): imagen guardada en
+                    Storage con el emoji del negocio encima; si el negocio
+                    aún no tiene imagen, el componente no pinta nada y la
+                    ficha queda como hoy. Al tocarla abre Cómo llegar. */}
+                <div style={{ marginLeft: 34 }}>
+                  <BusinessMapPreview business={selected} cats={cats} T={T} onOpenDirections={(e) => goDir(selected, e)} />
+                </div>
               </div>
 
             </div>}
