@@ -18,6 +18,7 @@ import LoyaltyDesigner from './loyalty/LoyaltyDesigner.jsx';
 import MenuStyleDesigner from './store/MenuStyleDesigner.jsx';
 import BizShareHub from './BizShareHub.jsx';
 import ProfileLoyaltyCarousel from './loyalty/ProfileLoyaltyCarousel.jsx';
+import MonthWrapped from './MonthWrapped.jsx';
 import { useTranslation } from '../hooks/useTranslation.js';
 import { privateEventUrl, isPrivateEventHost, deletePrivateEvent, PRIVATE_EVENT_DELETED_EVENT } from '../lib/privateEvents.js';
 import { safeAreaTop } from '../lib/safeArea.js';
@@ -489,6 +490,13 @@ export default function AccountView({
             hamburguesa → «Recompensas». Si no tiene ninguna, el
             componente no renderiza nada y la página queda como antes. */}
         <ProfileLoyaltyCarousel user={user} T={T} dark={dark} />
+
+        {/* ── TU MES EN CITYMAP ── */}
+        {/* Tarjeta-resumen del mes en curso, estilo Wrapped (P2, 29 nov
+            2026, elegido por Jonathan): solo datos reales del usuario;
+            cada bloque sin datos no se muestra. Si el servidor no
+            responde, la tarjeta no aparece (un vacío sería mentira). */}
+        <MonthWrapped user={user} T={T} dark={dark} t={t} toast$={toast$} favIds={favIds} biz={biz} events={events} savedEventIds={savedEventIds} />
 
         {/* ── WALLET ── */}
         {wallet.length > 0 && (

@@ -391,10 +391,14 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
 
   const [typeFilter, setTypeFilter] = useState("all");
   const [themeFilter, setThemeFilter] = useState(null);
-  // Píldoras de categorías: se ocultan al BAJAR y reaparecen al SUBIR
-  // (29 nov 2026, Jonathan: «Al bajar quiero que se oculte las
-  // categorías»). Las DOS filas (tipos y temas) se ocultan juntas.
-  const hidePills = useHideOnScrollDown();
+  // Encabezado UNIFICADO (29 nov 2026, Jonathan: «Las categorías se
+  // sienten despegadas del encabezado... Deben estar unificados»): marca
+  // + las DOS filas de píldoras (tipos y temas) son UNA sola pieza que
+  // se oculta JUNTA al BAJAR y reaparece JUNTA al SUBIR, con UN solo
+  // disparador (este gancho) y UNA sola transición (la del contenedor
+  // pegado). Nada de que la marca se desplace por un lado y las
+  // categorías colapsen después por otro.
+  const hideHeader = useHideOnScrollDown();
   const [searchQ, setSearchQ] = useState("");
   const [visibleCount, setVisibleCount] = useState(6);
   // "Cargar más artículos": índice del primer artículo del lote recién
@@ -520,18 +524,14 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
 
   return (
     <div style={{ paddingBottom: 100, minHeight: "100vh", background: T.bg, fontFamily: "inherit" }}>
-      {/* ── ENCABEZADO DE MARCA (29 nov 2026, captura de Jonathan: al
-          bajar se veía mal) ──
-          Antes este bloque era sticky en top: 0 y quedaba DETRÁS de la
-          barra global fija de App.jsx (zIndex 998, 50px + safe-area):
-          la fila del logo quedaba tapada por la barra y las tarjetas se
-          cortaban a la mitad al deslizarse por debajo de este encabezado
-          tan alto (logo + subtítulo + dos filas de píldoras). Ahora la
-          marca NO es sticky: se desplaza con la página como el hero del
-          inicio, y lo que queda pegado son solo las píldoras, en top
-          igual a la altura de la barra global para que se peguen DEBAJO
-          de ella. ── */}
-      <div style={{ background: T.glassBg, backdropFilter: "blur(24px) saturate(180%)", WebkitBackdropFilter: "blur(24px) saturate(180%)" }}>
+      {/* ── ENCABEZADO UNIFICADO (marca + categorías): UNA sola pieza
+          pegada DEBAJO de la barra global fija de App.jsx (50px +
+          safe-area). Un solo fondo de cristal y una sola costura abajo:
+          sin la marca por un lado y las píldoras por otro. Al bajar,
+          TODO se oculta junto con una sola transición (maxHeight +
+          opacidad del contenedor) y al subir o al volver arriba
+          reaparece junto. ── */}
+      <div style={{ position: "sticky", top: "calc(50px + env(safe-area-inset-top, 0px))", zIndex: 40, background: T.glassBg, backdropFilter: "blur(24px) saturate(180%)", WebkitBackdropFilter: "blur(24px) saturate(180%)", borderBottom: `1px solid ${T.glassBorder}`, overflow: "hidden", maxHeight: hideHeader ? 0 : 280, opacity: hideHeader ? 0 : 1, transition: "max-height 0.3s ease, opacity 0.25s ease", pointerEvents: hideHeader ? "none" : "auto" }}>
         <style>{`
           @keyframes expGradientFlow {
             0% { background-position: 100% center; }
@@ -582,18 +582,11 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
             {t("revista_subtitulo", "Historias, recomendaciones y notas locales de ")}<span className="exp-city-anim">{shortCity}</span>
           </p>
         </div>
-      </div>
 
-      {/* ── PÍLDORAS PEGADAS: sticky DEBAJO de la barra global fija de
-          App.jsx (50px + safe-area), no en top: 0 detrás de ella. Así
-          las píldoras nunca quedan cortadas bajo el encabezado al bajar;
-          solo las tarjetas se deslizan por debajo de esta barra fina. ── */}
-      <div style={{ position: "sticky", top: "calc(50px + env(safe-area-inset-top, 0px))", zIndex: 40, background: T.glassBg, backdropFilter: "blur(24px) saturate(180%)", WebkitBackdropFilter: "blur(24px) saturate(180%)", borderBottom: `1px solid ${T.glassBorder}`, paddingTop: hidePills ? 0 : 8, transition: "padding-top 0.3s ease" }}>
-        {/* ── PÍLDORAS OCULTAS AL BAJAR (29 nov 2026, Jonathan: «Al bajar
-            quiero que se oculte las categorías»): las DOS filas (tipos y
-            temas) colapsan juntas con transición suave y reaparecen al
-            SUBIR o al volver arriba del todo. ── */}
-        <div style={{ maxHeight: hidePills ? 0 : 140, opacity: hidePills ? 0 : 1, overflow: "hidden", transition: "max-height 0.3s ease, opacity 0.25s ease", pointerEvents: hidePills ? "none" : "auto" }}>
+      {/* Píldoras (tipos y temas): dentro del bloque unificado, sin
+          envoltorio propio — se ocultan junto con la marca, con la
+          transición del contenedor. */}
+      <div style={{ paddingTop: 8 }}>
         <style>{`
           @keyframes pillGradientFlow {
             0% { background-position: 0% 50%; }
@@ -628,7 +621,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
             })}
           </SectionCategoryBar>
         )}
-        </div>
+      </div>
       </div>
       <div style={{ padding: "16px 20px" }}>
         {/* Planes de la Comunidad */}

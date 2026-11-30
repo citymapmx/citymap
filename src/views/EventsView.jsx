@@ -60,10 +60,15 @@ export default function EventsView() {
   // scroll vertical con el dedo se perdía en iOS. El corazón de
   // Guardar es hermano de la tarjeta, no hijo: no se ve afectado.
   const tapFor = useTouchTapList();
-  // Píldoras de categorías: se ocultan al BAJAR y reaparecen al SUBIR
-  // (29 nov 2026, Jonathan: «Al bajar quiero que se oculte las
-  // categorías»). El buscador NO se oculta: se queda visible y pegado.
-  const hideCategoryChips = useHideOnScrollDown();
+  // Encabezado UNIFICADO (29 nov 2026, Jonathan: «Las categorías se
+  // sienten despegadas del encabezado... Deben estar unificados» y
+  // «También la barra de búsqueda se debe ocultar junto con las
+  // categorías»): marca + buscador + píldoras son UNA sola pieza que se
+  // oculta JUNTA al BAJAR y reaparece JUNTA al SUBIR, con UN solo
+  // disparador (este gancho) y UNA sola transición (la del contenedor
+  // pegado). Nada de que la marca se desplace por un lado y las
+  // categorías colapsen después por otro.
+  const hideHeader = useHideOnScrollDown();
   // Buscador, filtro rápido por fecha y paginación ("Cargar más")
   const [searchQuery, setSearchQuery] = useState("");
   const [dateFilter, setDateFilter] = useState("todos");
@@ -478,9 +483,27 @@ export default function EventsView() {
           animation: expFadeUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
       `}</style>
+      {/* ── ENCABEZADO UNIFICADO (marca + buscador + categorías): UNA sola
+          pieza pegada DEBAJO de la barra global fija de App.jsx (50px +
+          safe-area), no en top: 0 detrás de ella. Mismo fondo en todo el
+          bloque y una sola costura abajo: sin la marca por un lado y la
+          barra funcional por otro. Al bajar, TODO se oculta junto con
+          una sola transición (maxHeight + opacidad del contenedor) y al
+          subir o al volver arriba reaparece junto. ── */}
       <div style={{
+        position: "sticky",
+        top: "calc(50px + env(safe-area-inset-top, 0px))",
+        zIndex: 40,
         background: T.bg,
         borderBottom: `1px solid ${dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
+        overflow: "hidden",
+        maxHeight: hideHeader ? 0 : 300,
+        opacity: hideHeader ? 0 : 1,
+        transition: "max-height 0.3s ease, opacity 0.25s ease",
+        pointerEvents: hideHeader ? "none" : "auto"
+      }}>
+      <div style={{
+        background: T.bg,
         padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 12px"
       }}>
         {/* CityMap logo + subtitle + under-construction notice */}
@@ -504,20 +527,9 @@ export default function EventsView() {
 
       </div>
 
-      {/* ── BARRA FUNCIONAL PEGADA (buscador + filtros): sticky DEBAJO
-          de la barra global fija de App.jsx (50px + safe-area), no en
-          top: 0 detrás de ella. Así el buscador y las píldoras nunca
-          quedan cortados bajo el encabezado al bajar; solo las tarjetas
-          se deslizan por debajo de esta barra fina y opaca. ── */}
-      <div style={{
-        position: "sticky",
-        top: "calc(50px + env(safe-area-inset-top, 0px))",
-        zIndex: 40,
-        background: T.bg,
-        borderBottom: `1px solid ${dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
-        padding: "12px 20px"
-      }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {/* Buscador + píldoras, dentro del mismo bloque unificado: se
+            ocultan junto con la marca, con la misma transición. */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 12, padding: "12px 20px" }}>
           {/* Buscador por nombre o lugar (sin importar mayúsculas ni acentos) */}
           <div style={{ display: "flex", alignItems: "center", gap: 8, background: dark ? "rgba(255,255,255,0.06)" : "#F1F5F9", border: `1px solid ${T.border}`, borderRadius: 9999, padding: "6px 6px 6px 14px" }}>
             <Icon name="search" size={18} color={T.sub} />
@@ -539,13 +551,10 @@ export default function EventsView() {
             </button>
           </div>
 
-          {/* Piedras de categorías (se quedan en la página): se ocultan
-              al BAJAR con transición suave y reaparecen al SUBIR o al
-              volver arriba del todo; el buscador de arriba no se mueve.
-              El envoltorio colapsa (maxHeight 0 + opacidad 0) en vez de
-              desaparecer de golpe, para que la barra se encoja suave. */}
+          {/* Piedras de categorías: dentro del bloque unificado, sin
+              envoltorio propio — se ocultan junto con la marca y el
+              buscador, con la transición del contenedor. */}
           {visibleEvents.length > 0 && availableCategoryChips.length > 1 && (
-            <div style={{ maxHeight: hideCategoryChips ? 0 : 48, opacity: hideCategoryChips ? 0 : 1, overflow: "hidden", transition: "max-height 0.3s ease, opacity 0.25s ease", pointerEvents: hideCategoryChips ? "none" : "auto" }}>
             <div style={chipRowStyle}>
               {availableCategoryChips.map(chip => {
                 const isSelected = eventCategoryFilter === chip;
@@ -562,7 +571,6 @@ export default function EventsView() {
                   </button>
                 );
               })}
-            </div>
             </div>
           )}
         </div>
