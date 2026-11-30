@@ -20,6 +20,7 @@ import { tourDurationLabel } from "../lib/tours.js";
 import { currencyForCity } from "../lib/domain.js";
 import { getThumbUrl, getThumbSrcSet, SRCSET_CARD, SRCSET_THUMB, METRO_ZONES, isNear } from "../lib/utils.js";
 import { shouldShowCityEmptyState } from "../lib/cityEmptyState.js";
+import { useHideOnScrollDown } from "../lib/useHideOnScrollDown.js";
 import { cascadeDelayS, CASCADE_WINDOW_MS } from "../lib/cascade.js";
 import CityEmptyState from "./CityEmptyState.jsx";
 import * as dbService from "../services/dbService.js";
@@ -390,6 +391,10 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
 
   const [typeFilter, setTypeFilter] = useState("all");
   const [themeFilter, setThemeFilter] = useState(null);
+  // Píldoras de categorías: se ocultan al BAJAR y reaparecen al SUBIR
+  // (29 nov 2026, Jonathan: «Al bajar quiero que se oculte las
+  // categorías»). Las DOS filas (tipos y temas) se ocultan juntas.
+  const hidePills = useHideOnScrollDown();
   const [searchQ, setSearchQ] = useState("");
   const [visibleCount, setVisibleCount] = useState(6);
   // "Cargar más artículos": índice del primer artículo del lote recién
@@ -583,7 +588,12 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
           App.jsx (50px + safe-area), no en top: 0 detrás de ella. Así
           las píldoras nunca quedan cortadas bajo el encabezado al bajar;
           solo las tarjetas se deslizan por debajo de esta barra fina. ── */}
-      <div style={{ position: "sticky", top: "calc(50px + env(safe-area-inset-top, 0px))", zIndex: 40, background: T.glassBg, backdropFilter: "blur(24px) saturate(180%)", WebkitBackdropFilter: "blur(24px) saturate(180%)", borderBottom: `1px solid ${T.glassBorder}`, paddingTop: 8 }}>
+      <div style={{ position: "sticky", top: "calc(50px + env(safe-area-inset-top, 0px))", zIndex: 40, background: T.glassBg, backdropFilter: "blur(24px) saturate(180%)", WebkitBackdropFilter: "blur(24px) saturate(180%)", borderBottom: `1px solid ${T.glassBorder}`, paddingTop: hidePills ? 0 : 8, transition: "padding-top 0.3s ease" }}>
+        {/* ── PÍLDORAS OCULTAS AL BAJAR (29 nov 2026, Jonathan: «Al bajar
+            quiero que se oculte las categorías»): las DOS filas (tipos y
+            temas) colapsan juntas con transición suave y reaparecen al
+            SUBIR o al volver arriba del todo. ── */}
+        <div style={{ maxHeight: hidePills ? 0 : 140, opacity: hidePills ? 0 : 1, overflow: "hidden", transition: "max-height 0.3s ease, opacity 0.25s ease", pointerEvents: hidePills ? "none" : "auto" }}>
         <style>{`
           @keyframes pillGradientFlow {
             0% { background-position: 0% 50%; }
@@ -618,6 +628,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
             })}
           </SectionCategoryBar>
         )}
+        </div>
       </div>
       <div style={{ padding: "16px 20px" }}>
         {/* Planes de la Comunidad */}

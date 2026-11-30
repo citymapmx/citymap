@@ -112,3 +112,84 @@ describe('encabezado de Revista al bajar', () => {
     expect(trips).not.toMatch(/position: "sticky",\s+top: 0,/);
   });
 });
+
+// Píldoras ocultas al bajar (29 nov 2026, Jonathan: «Al bajar quiero que
+// se oculte las categorías»). Por DIRECCIÓN del scroll, no por estar
+// bajado: al bajar se ocultan con transición suave, al subir un poco o
+// al volver arriba del todo reaparecen. En Revista se ocultan las DOS
+// filas (tipos y temas); en Eventos SOLO la fila de categorías — el
+// buscador se queda visible y pegado como hoy. La barra global y el
+// comportamiento de la #518 no cambian.
+describe('useHideOnScrollDown: el gancho compartido', () => {
+  const hook = read('../lib/useHideOnScrollDown.js');
+
+  it('escucha el scroll de la ventana con listener pasivo (mismo patrón que App.jsx)', () => {
+    expect(hook).toContain("window.addEventListener(\"scroll\", onScroll, { passive: true })");
+    expect(hook).toContain("window.removeEventListener(\"scroll\", onScroll)");
+  });
+
+  it('oculta al bajar y muestra al subir, por dirección (compara con la última posición)', () => {
+    expect(hook).toContain('y > lastY');
+    expect(hook).toContain('y < lastY');
+  });
+
+  it('arriba del todo siempre visible (umbral)', () => {
+    expect(hook).toContain('y <= threshold');
+  });
+});
+
+describe('categorías ocultas al bajar en Eventos', () => {
+  const ev = read('../views/EventsView.jsx');
+
+  it('usa el gancho compartido de ocultar al bajar', () => {
+    expect(ev).toContain('useHideOnScrollDown');
+    expect(ev).toContain('hideCategoryChips');
+  });
+
+  it('la fila de categorías colapsa con transición suave (maxHeight + opacidad), no desaparece de golpe', () => {
+    expect(ev).toContain('maxHeight: hideCategoryChips ? 0 : 48');
+    expect(ev).toContain('opacity: hideCategoryChips ? 0 : 1');
+    expect(ev).toContain('transition: "max-height 0.3s ease, opacity 0.25s ease"');
+  });
+
+  it('el buscador NO se oculta: vive fuera del envoltorio que colapsa y antes que él', () => {
+    const search = ev.indexOf('Buscar evento o lugar');
+    const collapse = ev.indexOf('maxHeight: hideCategoryChips ? 0 : 48');
+    const listing = ev.indexOf('EVENT LISTING');
+    expect(search).toBeGreaterThan(-1);
+    expect(collapse).toBeGreaterThan(-1);
+    expect(search).toBeLessThan(collapse);
+    expect(collapse).toBeLessThan(listing);
+  });
+
+  it('el calendario mensual no se oculta con las categorías (va en el listado, fuera de la barra)', () => {
+    const collapse = ev.indexOf('maxHeight: hideCategoryChips ? 0 : 48');
+    const cal = ev.indexOf('<EventMonthCalendar');
+    expect(cal).toBeGreaterThan(collapse);
+  });
+});
+
+describe('categorías ocultas al bajar en Revista', () => {
+  const trips = read('../components/TripsView.jsx');
+
+  it('usa el gancho compartido de ocultar al bajar', () => {
+    expect(trips).toContain('useHideOnScrollDown');
+    expect(trips).toContain('hidePills');
+  });
+
+  it('las DOS filas (tipos y temas) colapsan juntas con transición suave', () => {
+    expect(trips).toContain('maxHeight: hidePills ? 0 : 140');
+    expect(trips).toContain('opacity: hidePills ? 0 : 1');
+    const collapse = trips.indexOf('maxHeight: hidePills ? 0 : 140');
+    const types = trips.indexOf('<SectionCategoryBar dark={dark} selectedKey={typeFilter}');
+    const themes = trips.indexOf('<SectionCategoryBar dark={dark} selectedKey={themeFilter');
+    const content = trips.indexOf('Planes de la Comunidad');
+    expect(types).toBeGreaterThan(collapse);
+    expect(themes).toBeGreaterThan(collapse);
+    expect(themes).toBeLessThan(content);
+  });
+
+  it('el relleno superior de la barra pegada también colapsa, para no dejar una franja de cristal vacía', () => {
+    expect(trips).toContain('paddingTop: hidePills ? 0 : 8');
+  });
+});
