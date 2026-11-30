@@ -498,7 +498,7 @@ export default function GlobalHomeView() {
   const offlineEmpty = !loading && !error && !isOnline() && allCities.length === 0 && biz.length === 0 && events.length === 0 && experiences.length === 0;
 
   return (
-    <div style={{ background: dark ? 'transparent' : '#fff', minHeight: '100vh', paddingBottom: 90 }}>
+    <div style={{ background: dark ? 'transparent' : '#fff', minHeight: '100vh' }}>
       {/* Hero igual que en los inicios de ciudad: logo, saludo con gradiente, buscador y categorías en texto */}
       <div style={{ position: 'relative', padding: 'calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px', display: 'flex', flexDirection: 'column', background: 'transparent' }}>
         <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', flex: 1 }}>

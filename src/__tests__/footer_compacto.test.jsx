@@ -98,6 +98,38 @@ describe('footer compacto en 2 columnas + descarga de la app', () => {
     expect(html).toContain('Todos los derechos reservados.');
   });
 
+  it('el pie llega hasta abajo sin espacio muerto: el hueco inferior es solo la barra + 16px', () => {
+    // 29 nov 2026, captura de Jonathan (modo oscuro): debajo del copyright
+    // quedaba una zona vacía enorme hasta la barra inferior. La fórmula
+    // vieja sumaba un 24 px de más (calc(24px + 57px + ...) ≈ 131 px en
+    // iPhone) encima de la altura de la barra. Ahora el hueco es la altura
+    // de la navegación fija (57 px + safe-area) + 16 px de respiro: al
+    // bajar del todo, solo se ven 16 px de fondo del pie sobre la barra.
+    const src = read('../components/Footer.jsx');
+    expect(src).toContain("paddingBottom: 'calc(57px + env(safe-area-inset-bottom, 8px) + 16px)'");
+    expect(src).not.toContain('calc(24px + 57px');
+    const html = renderFooter();
+    expect(html).toContain('padding-bottom:calc(57px + env(safe-area-inset-bottom, 8px) + 16px)');
+    // El contenido del pie no cambió (copyright y fondo sólido hasta abajo).
+    expect(html).toContain('Todos los derechos reservados.');
+  });
+
+  it('nada transparente debajo del pie: el fondo (aurora) no se cuela entre el pie y la barra', () => {
+    // 29 nov 2026: justo arriba de la barra inferior se asomaba una línea
+    // fina del fondo (la aurora). Causas: el inicio global dejaba 90 px
+    // de padding transparente DEBAJO del pie, y el inicio clásico un div
+    // de 20 px transparente tras el pie. El pie ya despeja la barra con
+    // su propio paddingBottom, así que esos huecos sobraban.
+    const globalHome = read('../views/GlobalHomeView.jsx');
+    expect(globalHome).not.toContain('paddingBottom: 90');
+    const home = read('../views/HomeView.jsx');
+    expect(home).not.toContain('Bottom Spacing');
+    expect(home).not.toContain('<div style={{ height: 20 }} />');
+    // El pie sigue siendo el último elemento con fondo sólido en el inicio.
+    expect(globalHome).toContain('<Footer />');
+    expect(home).toContain('<Footer />');
+  });
+
   it('i18n: la clave menu_descarga_app existe en es y en', async () => {
     await ensureEnglishTranslations();
     expect(TRANSLATIONS.es.menu_descarga_app, 'es').toBe('Descarga la app');

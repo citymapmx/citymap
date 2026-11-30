@@ -1754,17 +1754,20 @@ useEffect(() => {
             alignItems: "center", 
             padding: "env(safe-area-inset-top, 0px) 16px 0", 
             zIndex: 998, 
-            // Cristal en la parte superior en modo oscuro (29 nov 2026,
-            // Jonathan: «la parte superior de arriba en lugar de color gris
-            // sea efecto cristal para que también se note el efecto»): fondo
-            // translúcido + blur, así la aurora se ve Y SE MUEVE detrás de
-            // la barra. En modo claro sigue como antes (sólido al bajar,
-            // transparente arriba). El logo y los iconos son blancos en
-            // oscuro y siguen legibles sobre el cristal.
-            background: dark ? "rgba(6,11,20,0.45)" : (scrolled ? T.bg : "transparent"),
-            backdropFilter: dark ? "blur(16px) saturate(1.3)" : "none",
-            WebkitBackdropFilter: dark ? "blur(16px) saturate(1.3)" : "none",
-            borderBottom: dark ? "1px solid rgba(255,255,255,0.10)" : (scrolled ? "1px solid rgba(0,0,0,0.05)" : "1px solid transparent"),
+            // Cristal SOLO al bajar (29 nov 2026, Jonathan: «la barra solo
+            // debe aparecer si bajo la página»): el cristal siempre de la
+            // #514 se veía arriba como una banda gris manchada sobre el
+            // hero. Ahora fondo, blur y borde dependen de scrolled: arriba
+            // del todo la barra es transparente (sin fondo, sin blur, sin
+            // borde) y el hero se ve completo y limpio con su propio logo
+            // y saludo; al bajar aparece con cristal en oscuro y sólido en
+            // claro, con transición suave (transition: all 0.3s ease). Los
+            // botones de menú y globo siguen visibles arriba (blancos sobre
+            // el hero) porque el hero no tiene los suyos.
+            background: scrolled ? (dark ? "rgba(6,11,20,0.45)" : T.bg) : "transparent",
+            backdropFilter: (dark && scrolled) ? "blur(16px) saturate(1.3)" : "none",
+            WebkitBackdropFilter: (dark && scrolled) ? "blur(16px) saturate(1.3)" : "none",
+            borderBottom: scrolled ? (dark ? "1px solid rgba(255,255,255,0.10)" : "1px solid rgba(0,0,0,0.05)") : "1px solid transparent",
             transition: "all 0.3s ease" 
           }}>
             {/* Left: Menu */}
@@ -1808,7 +1811,11 @@ useEffect(() => {
                   width: 113,
                   objectFit: "contain",
                   cursor: "pointer",
-                  filter: !dark ? "brightness(0)" : "drop-shadow(0 2px 8px rgba(56, 189, 248, 0.3))" 
+                  // /citymap.mx.png es NEGRO: en oscuro hay que invertirlo a
+                  // blanco (mismo patrón que el logo del hero), si no queda
+                  // invisible sobre el cristal oscuro (captura 29 nov: la
+                  // barra en oscuro no mostraba el logo).
+                  filter: dark ? "brightness(0) invert(1) drop-shadow(0 2px 8px rgba(56, 189, 248, 0.3))" : "brightness(0)" 
                 }} 
               />
             </div>
