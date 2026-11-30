@@ -7,7 +7,6 @@ import { bizEmoji, getThumbUrl } from "../lib/utils.js";
 import { selectionZoom } from "../lib/mapCentering.js";
 import { createOverlayMarker } from "../lib/googleOverlayMarker.js";
 import { GMAPS_KEY } from "../lib/supabase.js";
-import { computeRouteOnMap, clearRoutePolylines } from "../lib/route.js";
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function useGMaps() {
@@ -76,7 +75,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   const userPin = useRef(null);
   const radiusCircle = useRef(null);
   const utilityPins = useRef([]);
-  const routePolylines = useRef([]);
+  const activeDirectionsRef = useRef(null);
   const routeSeq = useRef(0);
   const ok = useGMaps();
   const [mapReady, setMapReady] = useState(false);
@@ -90,7 +89,8 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     clusterer.current?.clearMarkers();
     clusterer.current?.setMap(null);
     [...pins.current,...utilityPins.current,userPin.current,radiusCircle.current].filter(Boolean).forEach(pin=>pin.setMap(null));
-    clearRoutePolylines(routePolylines.current);
+    activeDirectionsRef.current?.setMap(null);
+    activeDirectionsRef.current = null;
     infoWin.current?.close();
     if(map.current) window.google?.maps?.event?.clearInstanceListeners(map.current);
   },[]);
@@ -635,8 +635,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
 
     // Al seleccionar un pin, el mapa solo se acerca (mini mapa). La ruta
     // en vivo la dibuja el efecto de ruta (abajo), solo a pantalla
-    // completa y con GPS: antes el servicio viejo de direcciones la
-    // dibujaba aquí, pero se eliminó de la API weekly (v3.66).
+    // completa y con GPS, por las calles con DirectionsService.
     if (selected?.lat && selected?.lng && !showRoute) {
       const dest = { lat: parseFloat(selected.lat), lng: parseFloat(selected.lng) };
       // Mini map mode: just pan to the pin without drawing a route.
@@ -648,52 +647,95 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   }, [ok, businesses, selected, userLocation, showRoute]);
 
   // Ruta en vivo (M1, 29 nov 2026): solo a pantalla completa y con GPS.
-  // Usa la clase Route de la librería "routes" (reemplazo del servicio
-  // viejo de direcciones). La Routes API NO está habilitada para la llave
-  // del sitio (verificado 29 nov 2026: 403 PERMISSION_DENIED), así que
-  // mientras tanto computeRouteOnMap dibuja la línea punteada aproximada;
-  // en cuanto se habilite la Routes API en Google Cloud Console, la
-  // misma llamada devuelve la ruta real sin tocar código.
+  // Se dibuja SOLO por las calles con DirectionsService /
+  // DirectionsRenderer (con el guarda: solo si las clases existen).
+  // La #519 afirmó que esas clases se habían eliminado de la API weekly
+  // (v3.66) y las cambió por la clase Route + una línea recta punteada
+  // «aproximada»; esa afirmación era falsa (verificado en vivo 30 nov
+  // 2026: el archivo weekly SÍ las exporta, el constructor solo avisa
+  // deprecación por consola). La línea punteada se quitó por completo
+  // el 30 nov 2026 (Jonathan: «Eso de la línea punteada quítalo, no es
+  // necesario»): si Directions no existe o la ruta falla, NO se dibuja
+  // ninguna línea, solo se acerca al pin.
   const onRouteInfoRef = useRef(onRouteInfo);
   onRouteInfoRef.current = onRouteInfo;
   useEffect(() => {
-    clearRoutePolylines(routePolylines.current);
-    routePolylines.current = [];
+    // Limpiar la ruta anterior (el renderer quita su polilínea).
+    if (activeDirectionsRef.current) {
+      activeDirectionsRef.current.setMap(null);
+      activeDirectionsRef.current = null;
+    }
     const mySeq = ++routeSeq.current;
     // Sin pin o sin pantalla completa no hay ruta que dibujar.
     if (!ok || !map.current || !showRoute || !selected?.lat || !selected?.lng) {
       onRouteInfoRef.current?.(null);
       return;
     }
+    const dest = { lat: parseFloat(selected.lat), lng: parseFloat(selected.lng) };
     // Sin GPS no hay origen: solo acercar al pin (como el mini mapa).
     if (!userLocation?.lat || !userLocation?.lng) {
-      flyToLocation(map.current, parseFloat(selected.lat), parseFloat(selected.lng), selectionZoom(map.current.getZoom()));
+      flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()));
+      onRouteInfoRef.current?.(null);
+      return;
+    }
+    // Sin las clases no hay ruta por calles: solo acercar al pin.
+    const maps = window.google?.maps;
+    if (!maps || typeof maps.DirectionsService !== 'function'
+      || typeof maps.DirectionsRenderer !== 'function') {
+      flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()));
       onRouteInfoRef.current?.(null);
       return;
     }
     onRouteInfoRef.current?.(null);
-    let cancelled = false;
-    (async () => {
-      const res = await computeRouteOnMap({
-        google: window.google,
-        map: map.current,
+    const directionsService = new maps.DirectionsService();
+    const directionsRenderer = new maps.DirectionsRenderer({
+      suppressMarkers: true,
+      preserveViewport: true,
+      polylineOptions: {
+        strokeColor: "#6366F1",
+        strokeWeight: 5,
+        strokeOpacity: 0.85,
+      },
+    });
+    directionsRenderer.setMap(map.current);
+    activeDirectionsRef.current = directionsRenderer;
+    directionsService.route(
+      {
         origin: { lat: userLocation.lat, lng: userLocation.lng },
-        destination: { lat: parseFloat(selected.lat), lng: parseFloat(selected.lng) },
-        travelMode: routeMode,
-      });
-      if (cancelled || mySeq !== routeSeq.current) {
-        clearRoutePolylines(res.polylines);
-        return;
+        destination: dest,
+        travelMode: maps.TravelMode[routeMode] || maps.TravelMode.DRIVING,
+      },
+      (result, status) => {
+        // Una petición más nueva ya tomó el relevo: no tocar su renderer.
+        if (mySeq !== routeSeq.current) return;
+        if (status === "OK" && result?.routes?.length > 0) {
+          directionsRenderer.setDirections(result);
+          const leg = result.routes[0].legs?.[0];
+          if (leg?.distance?.value != null && leg?.duration?.value != null) {
+            onRouteInfoRef.current?.({
+              mode: routeMode,
+              distanceMeters: leg.distance.value,
+              durationSeconds: leg.duration.value,
+            });
+          }
+          // Ajustar la cámara dejando hueco para la tarjeta del pin.
+          if (result.routes[0].bounds && map.current) {
+            map.current.fitBounds(result.routes[0].bounds, {
+              top: 360,
+              bottom: 60,
+              left: 40,
+              right: 40,
+            });
+          }
+        } else {
+          // La ruta por calles falló: ninguna línea, solo acercar al pin.
+          directionsRenderer.setMap(null);
+          if (activeDirectionsRef.current === directionsRenderer) activeDirectionsRef.current = null;
+          if (map.current) flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()));
+          onRouteInfoRef.current?.(null);
+        }
       }
-      routePolylines.current = res.polylines;
-      onRouteInfoRef.current?.({
-        mode: routeMode,
-        distanceMeters: res.distanceMeters,
-        durationSeconds: res.durationSeconds,
-        approximate: res.approximate,
-      });
-    })();
-    return () => { cancelled = true; };
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ok, mapReady, showRoute, selected, userLocation, routeMode]);
 

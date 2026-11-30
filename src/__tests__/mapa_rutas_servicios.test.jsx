@@ -3,10 +3,8 @@ import { readFileSync } from 'node:fs';
 import {
   ROUTE_MODES,
   getRouteMode,
-  estimateRoute,
   formatRouteDistance,
   formatRouteDuration,
-  parseRouteDuration,
 } from '../lib/route.js';
 
 const gmapSrc = readFileSync(new URL('../components/GMap.jsx', import.meta.url), 'utf8');
@@ -17,12 +15,19 @@ const routeSrc = readFileSync(new URL('../lib/route.js', import.meta.url), 'utf8
 // 29 nov 2026 (Jonathan: «De momento aplica el 1 y 4 en los servicios
 // solo gas y cajeros»): M1 rutas en vivo en el mapa (a pie/en auto/en
 // bici) y M4 filtros de servicios solo gas y cajeros, sin farmacia.
-// OJO: la Routes API NO está habilitada para la llave del sitio
-// (verificado 29 nov 2026: 403 PERMISSION_DENIED en
-// routes.googleapis.com, mientras la Places API (New) con la misma llave
-// responde 200 con gasolineras reales). La ruta real se enciende sola
-// cuando se habilite la Routes API; mientras tanto la ruta es una línea
-// punteada aproximada y el panel lo dice tal cual.
+//
+// CORRECCIÓN 30 nov 2026 (Jonathan tenía razón: antes de la #519 la
+// ruta SÍ seguía las calles): la #519 afirmó que DirectionsService /
+// DirectionsRenderer se habían eliminado de la API weekly (v3.66) y
+// los cambió por la clase Route (Routes API, NO habilitada → 403) con
+// una línea recta punteada «aproximada». Esa afirmación era falsa:
+// verificado en vivo, el archivo weekly SÍ exporta ambas clases (el
+// constructor solo avisa deprecación por consola). La ruta vuelve a
+// dibujarse por las calles con DirectionsService/DirectionsRenderer
+// como ÚNICO camino, y la línea punteada se quitó por completo
+// (Jonathan 30 nov: «Eso de la línea punteada quítalo, no es
+// necesario»): si Directions no existe o la ruta falla, no se dibuja
+// ninguna línea, solo se acerca al pin.
 describe('mapa: rutas en vivo (M1)', () => {
   it('hay tres modos: a pie, en auto y en bici', () => {
     expect(ROUTE_MODES.map((m) => m.id)).toEqual(['DRIVING', 'WALKING', 'BICYCLING']);
@@ -32,58 +37,62 @@ describe('mapa: rutas en vivo (M1)', () => {
     expect(getRouteMode('LOCO').id).toBe('DRIVING');
   });
 
-  it('la estimación usa la distancia en línea recta y la velocidad del modo', () => {
-    // Catedral de Guadalajara -> Andares: ~8,1 km en línea recta.
-    const origin = { lat: 20.6767, lng: -103.3475 };
-    const dest = { lat: 20.7139, lng: -103.4146 };
-    const auto = estimateRoute(origin, dest, 'DRIVING');
-    expect(auto.approximate).toBe(true);
-    expect(auto.distanceMeters).toBeGreaterThan(7500);
-    expect(auto.distanceMeters).toBeLessThan(8700);
-    // En auto ~17 min; a pie ~97 min; en bici ~32 min.
-    expect(auto.durationSeconds).toBeGreaterThan(800);
-    expect(auto.durationSeconds).toBeLessThan(1300);
-    const pie = estimateRoute(origin, dest, 'WALKING');
-    expect(pie.durationSeconds).toBeGreaterThan(5000);
-    expect(pie.durationSeconds).toBeLessThan(7000);
-    const bici = estimateRoute(origin, dest, 'BICYCLING');
-    expect(bici.durationSeconds).toBeGreaterThan(1500);
-    expect(bici.durationSeconds).toBeLessThan(2500);
-    // Misma distancia en los tres modos: solo cambia el tiempo.
-    expect(pie.distanceMeters).toBe(auto.distanceMeters);
-    expect(bici.distanceMeters).toBe(auto.distanceMeters);
-  });
-
   it('el resumen se formatea en español (m/km, min/h)', () => {
     expect(formatRouteDistance(850)).toBe('850 m');
     expect(formatRouteDistance(8100)).toBe('8.1 km');
+    expect(formatRouteDistance(NaN)).toBe('');
     expect(formatRouteDuration(300)).toBe('5 min');
     expect(formatRouteDuration(3600)).toBe('1 h');
     expect(formatRouteDuration(5400)).toBe('1 h 30 min');
-    expect(parseRouteDuration(312)).toBe(312);
-    expect(parseRouteDuration('312s')).toBe(312);
+    expect(formatRouteDuration(NaN)).toBe('');
   });
 
-  it('la ruta real usa la clase Route (no DirectionsService, eliminado en v3.66)', () => {
-    expect(routeSrc).toContain("importLibrary(\"routes\")");
-    expect(routeSrc).toContain('Route.computeRoutes');
-    expect(routeSrc).toContain('createPolylines');
-    expect(routeSrc).toContain('fields: ["path", "duration", "distanceMeters"]');
-    expect(gmapSrc).not.toContain('DirectionsService');
-    expect(gmapSrc).not.toContain('DirectionsRenderer');
-    expect(gmapSrc).not.toContain('_activeRoute');
+  it('la ruta por las calles usa DirectionsService/DirectionsRenderer (con guarda)', () => {
+    // El guarda, como antes de la #519: solo si las clases existen.
+    expect(gmapSrc).toContain("typeof maps.DirectionsService !== 'function'");
+    expect(gmapSrc).toContain("typeof maps.DirectionsRenderer !== 'function'");
+    expect(gmapSrc).toContain('new maps.DirectionsService()');
+    expect(gmapSrc).toContain('new maps.DirectionsRenderer({');
+    expect(gmapSrc).toContain('directionsService.route(');
+    expect(gmapSrc).toContain('directionsRenderer.setDirections(result)');
+    // Polilínea como antes: #6366F1, peso 5, y cámara con hueco arriba
+    // para la tarjeta del pin.
+    expect(gmapSrc).toContain('strokeColor: "#6366F1"');
+    expect(gmapSrc).toContain('strokeWeight: 5');
+    expect(gmapSrc).toContain('top: 360');
+    // El modo de viaje es el del panel (auto/pie/bici), no fijo a auto.
+    expect(gmapSrc).toContain('maps.TravelMode[routeMode]');
+    // La distancia y el tiempo del panel salen de la ruta real (legs).
+    expect(gmapSrc).toContain('leg.distance.value');
+    expect(gmapSrc).toContain('leg.duration.value');
+    // Nada de la clase Route ni de computeRouteOnMap en el mapa ni en route.js.
+    expect(gmapSrc).not.toContain('computeRouteOnMap');
+    expect(gmapSrc).not.toContain('clearRoutePolylines');
+    expect(gmapSrc).not.toContain('Route.computeRoutes');
+    expect(routeSrc).not.toContain('computeRouteOnMap');
+    expect(routeSrc).not.toContain('Route.computeRoutes');
+    expect(routeSrc).not.toContain('importLibrary');
   });
 
-  it('si la ruta real falla, cae a línea punteada aproximada (sin inventar que es real)', () => {
-    expect(routeSrc).toContain('approximate: true');
-    expect(routeSrc).toContain('strokeOpacity: 0');
-    expect(routeSrc).toContain("repeat: \"20px\"");
-    expect(mapSrc).toContain('Ruta aproximada');
+  it('no hay línea punteada aproximada en ningún lado', () => {
+    // Ni el código de la recta ni la etiqueta «Ruta aproximada».
+    expect(routeSrc).not.toContain('approximate');
+    expect(routeSrc).not.toContain('repeat: "20px"');
+    expect(routeSrc).not.toContain('Polyline');
+    expect(gmapSrc).not.toContain('repeat: "20px"');
+    expect(gmapSrc).not.toContain('Ruta aproximada');
+    expect(mapSrc).not.toContain('Ruta aproximada');
+    expect(mapSrc).not.toContain('approximate');
+    // Si Directions no existe o la ruta falla, el efecto solo acerca
+    // al pin (sin dibujar nada) y quita el renderer anterior.
+    expect(gmapSrc).toContain('directionsRenderer.setMap(null)');
+    expect(gmapSrc).toContain('ninguna línea, solo acercar al pin');
     expect(mapSrc).toContain('Calculando ruta');
   });
 
-  it('el mapa precarga también la librería routes', () => {
-    expect(preloadSrc).toContain('libraries=places,marker,routes');
+  it('el mapa ya no precarga la librería routes', () => {
+    expect(preloadSrc).toContain('libraries=places,marker');
+    expect(preloadSrc).not.toContain('libraries=places,marker,routes');
   });
 
   it('la tarjeta del pin tiene botón Ruta y el panel de modos', () => {

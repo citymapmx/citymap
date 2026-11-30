@@ -3,9 +3,12 @@
 // Google eliminó `google.maps.Marker` de la API de JavaScript en el
 // canal weekly (v3.66, referencia oficial actualizada 25 oct 2026: la
 // sección "Marker (deprecated)" aparece tachada, igual que
-// MarkerOptions, PlacesService, DirectionsService y
-// DirectionsRenderer). La app carga el script SIN versión (canal
-// weekly), así que `new google.Marker` lanzaba TypeError.
+// MarkerOptions y PlacesService). OJO (30 nov 2026):
+// DirectionsService y DirectionsRenderer NO se eliminaron — verificado
+// en vivo, el archivo weekly SÍ los exporta (el constructor solo avisa
+// deprecación por consola) y las rutas por las calles los usan. La app
+// carga el script SIN versión (canal weekly), así que `new google.Marker`
+// lanzaba TypeError.
 //
 // El helper `createOverlayMarker` es el mecanismo vigente que usan el
 // mapa principal (GMap.jsx: pin de usuario y pines de utilidades) y el
@@ -51,8 +54,10 @@ function installFakeDocument() {
 }
 
 // ---- google.maps con la forma de la API weekly v3.66 ----
-// OverlayView, Map, LatLngBounds y event SÍ existen; Marker,
-// PlacesService, DirectionsService y DirectionsRenderer NO.
+// OverlayView, Map, LatLngBounds y event SÍ existen; Marker y
+// PlacesService NO. (DirectionsService/DirectionsRenderer SÍ existen
+// en el weekly real — verificado en vivo 30 nov 2026 — pero este
+// simulado solo modela lo que usa el pin OverlayView.)
 function makeV366Google(pane) {
   class FakeOverlayView {
     setMap(map) {
@@ -154,14 +159,17 @@ describe('fuente: el mapa principal y el selector usan OverlayView, no Marker', 
     const src = read('../components/GMap.jsx');
     noMarker(src);
     expect(src).toContain('createOverlayMarker');
-    // Legacy eliminado en v3.66 y ya sin guardas (29 nov 2026, M1/M4):
-    // ni el servicio viejo de direcciones ni el de lugares se
-    // instancian; las rutas usan la clase Route (computeRouteOnMap) y
-    // los servicios la Places API (New) por REST (searchNearby).
-    expect(src).not.toContain('DirectionsService');
-    expect(src).not.toContain('DirectionsRenderer');
+    // Legacy: el servicio viejo de lugares (PlacesService) se eliminó
+    // en v3.66 y ya no se instancia; los servicios usan la Places API
+    // (New) por REST (searchNearby). Las rutas por las calles volvieron a
+    // DirectionsService/DirectionsRenderer (30 nov 2026: la #519 afirmó
+    // que se habían eliminado, era falso — el weekly SÍ los exporta).
+    expect(src).toContain('DirectionsService');
+    expect(src).toContain('DirectionsRenderer');
+    expect(src).toContain('directionsService.route(');
+    expect(src).toContain('directionsRenderer.setDirections(result)');
+    expect(src).not.toContain('computeRouteOnMap');
     expect(src).not.toContain('PlacesService');
-    expect(src).toContain('computeRouteOnMap');
     expect(src).toContain('places.googleapis.com/v1/places:searchNearby');
   });
 
