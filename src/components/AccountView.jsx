@@ -23,6 +23,7 @@ import { privateEventUrl, isPrivateEventHost, deletePrivateEvent, PRIVATE_EVENT_
 import { safeAreaTop } from '../lib/safeArea.js';
 import CheckConfirmacion from './CheckConfirmacion.jsx';
 import NotificationSettings from './NotificationSettings.jsx';
+import MyReservations from './MyReservations.jsx';
 export default function AccountView({
   user, profile, isAdmin, T, dark, favIds, reviews,
   wallet, coupons, claimedCoupons, biz, myBizList,
@@ -555,6 +556,12 @@ export default function AccountView({
             </div>
           ))}
         </div>
+
+        {/* ── MIS RESERVACIONES ── */}
+        {/* 29 Nov 2026 (Jonathan): las reservaciones del cliente en Mi
+            Perfil, próximas arriba y cancelación con confirmación en la
+            propia fila. Las canceladas pasan al historial. */}
+        <MyReservations user={user} biz={biz} T={T} dark={dark} toast$={toast$} />
 
         {/* ── NEGOCIOS PENDIENTES ── */}
         {(myBizList.filter(b => b.status === "pending" || b.status === "needs_changes").length > 0 || myClaims.filter(c => c.status === "pending").length > 0) && (
