@@ -9,7 +9,9 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 // Fondo con aurora en TODO el fondo (29 nov 2026, cambio de alcance de
 // Jonathan: «La aurora es todo el fondo»): reemplaza las bolitas que subían
 // por manchas de verde y azul repartidas de arriba a abajo, que se note
-// bien y se mueva muy despacio. Solo en modo oscuro.
+// bien y se mueva con flujo ondulante visible (29 nov, «Sí, que se mueva
+// más»: antes era un vaivén de ±4% en 32-44 s y casi no se notaba).
+// Solo en modo oscuro.
 //
 // CAUSA RAÍZ de que no se viera nada (verificada 29 nov en navegador limpio,
 // sin caché): la capa tenía zIndex: -1. Con zIndex negativo, el orden de
@@ -71,10 +73,26 @@ describe('fondo con aurora en todo el fondo', () => {
     expect(Math.min(...alphas)).toBeGreaterThanOrEqual(0.18);
   });
 
-  it('se mueve muy despacio (animaciones de 30 s o más)', () => {
-    const durations = [...src.matchAll(/auroraDrift (\d+)s/g)].map((m) => parseInt(m[1], 10));
+  it('se mueve bien: flujo ondulante visible, ciclos de 14-20 s', () => {
+    // Dos keyframes con varios pasos por ciclo (no un simple ir y venir
+    // de 2 pasos): el bucle cierra sin salto (0% y 100% coinciden).
+    expect(src).toContain('@keyframes auroraDrift {');
+    expect(src).toContain('@keyframes auroraDriftAlt {');
+    expect(src).toContain('25% {');
+    expect(src).toContain('50% {');
+    expect(src).toContain('75% {');
+    // Recorrido amplio de lado a lado (±10-11%) con leve inclinación,
+    // no el vaivén tímido de ±4% de antes.
+    expect(src).toMatch(/translateX\(-1[01]%\)/);
+    expect(src).toMatch(/translateX\(1[01]%\)/);
+    expect(src).toContain('skewX(');
+    const durations = [...src.matchAll(/auroraDrift(?:Alt)? (\d+)s/g)].map((m) => parseInt(m[1], 10));
     expect(durations.length).toBeGreaterThanOrEqual(5);
-    expect(Math.min(...durations)).toBeGreaterThanOrEqual(30);
+    // Claramente más rápido que los 32-44 s de antes, sin ser frenético.
+    expect(Math.min(...durations)).toBeGreaterThanOrEqual(14);
+    expect(Math.max(...durations)).toBeLessThanOrEqual(20);
+    // No todas se mueven igual: hay variación entre manchas.
+    expect(new Set(durations).size).toBeGreaterThan(1);
   });
 
   it('respeta prefers-reduced-motion y no tapa el contenido', () => {
