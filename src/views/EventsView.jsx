@@ -421,7 +421,16 @@ export default function EventsView() {
 
   return (
     <div style={{ paddingBottom: 88, ...viewStyle, minHeight: "100vh", display: "flex", flexDirection: "column", overflowAnchor: "none" }}>
-      {/* ── STICKY TOP HEADER ── */}
+      {/* ── ENCABEZADO DE MARCA (29 nov 2026, captura de Jonathan: al
+          bajar se veía mal) ──
+          Antes este bloque era sticky en top: 0 y quedaba DETRÁS de la
+          barra global fija de App.jsx (zIndex 998, 50px + safe-area):
+          la fila del logo quedaba tapada por la barra y el contenido
+          (buscador, tarjetas) se cortaba a la mitad al deslizarse por
+          debajo. Ahora la marca NO es sticky: se desplaza con la página
+          como el hero del inicio, y lo que queda pegado es solo la
+          barra funcional (buscador + filtros), en top igual a la altura
+          de la barra global para que se pegue DEBAJO de ella. ── */}
       <style>{`
         @keyframes expGradientFlow {
           0% { background-position: 0% center; }
@@ -446,9 +455,6 @@ export default function EventsView() {
         }
       `}</style>
       <div style={{
-        position: "sticky",
-        top: 0,
-        zIndex: 40,
         background: T.bg,
         borderBottom: `1px solid ${dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
         padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 12px"
@@ -474,52 +480,68 @@ export default function EventsView() {
 
       </div>
 
+      {/* ── BARRA FUNCIONAL PEGADA (buscador + filtros): sticky DEBAJO
+          de la barra global fija de App.jsx (50px + safe-area), no en
+          top: 0 detrás de ella. Así el buscador y las píldoras nunca
+          quedan cortados bajo el encabezado al bajar; solo las tarjetas
+          se deslizan por debajo de esta barra fina y opaca. ── */}
+      <div style={{
+        position: "sticky",
+        top: "calc(50px + env(safe-area-inset-top, 0px))",
+        zIndex: 40,
+        background: T.bg,
+        borderBottom: `1px solid ${dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
+        padding: "12px 20px"
+      }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {/* Buscador por nombre o lugar (sin importar mayúsculas ni acentos) */}
+          <div style={{ display: "flex", alignItems: "center", gap: 8, background: dark ? "rgba(255,255,255,0.06)" : "#F1F5F9", border: `1px solid ${T.border}`, borderRadius: 9999, padding: "6px 6px 6px 14px" }}>
+            <Icon name="search" size={18} color={T.sub} />
+            <input
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder={t("eventos_buscar_placeholder", "Buscar evento o lugar…")}
+              aria-label={t("eventos_buscar_eventos", "Buscar eventos")}
+              style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", color: T.text, fontSize: 15, fontFamily: "inherit" }}
+            />
+            {searchQuery && (
+              <button onClick={() => setSearchQuery("")} aria-label={t("eventos_limpiar_busqueda", "Limpiar búsqueda")} style={{ border: "none", background: "transparent", color: T.sub, fontSize: 20, lineHeight: 1, cursor: "pointer", padding: 0 }}>×</button>
+            )}
+            <button onClick={openSheet} aria-label={t("eventos_filtros", "Filtros de eventos")} className="press" style={{ position: "relative", flexShrink: 0, width: 36, height: 36, borderRadius: "50%", border: "none", background: T.green, display: "grid", placeItems: "center", cursor: "pointer" }}>
+              <Icon name="sliders" size={18} color={dark ? "#18181B" : "#FFFFFF"} />
+              {activeFilterCount > 0 && (
+                <span style={{ position: "absolute", top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9999, background: "#D94F3D", color: "#FFFFFF", fontSize: 11, fontWeight: 800, display: "grid", placeItems: "center", padding: "0 4px", border: `2px solid ${T.bg}` }}>{activeFilterCount}</span>
+              )}
+            </button>
+          </div>
+
+          {/* Piedras de categorías (se quedan en la página) */}
+          {visibleEvents.length > 0 && availableCategoryChips.length > 1 && (
+            <div style={chipRowStyle}>
+              {availableCategoryChips.map(chip => {
+                const isSelected = eventCategoryFilter === chip;
+                return (
+                  <button
+                    key={chip}
+                    onClick={() => {
+                      haptic();
+                      setEventCategoryFilter(chip);
+                    }}
+                    style={chipStyle(isSelected)}
+                  >
+                    {chip === "Todos" ? t("eventos_filtro_todos", "Todos") : chip}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
       {/* ── EVENT LISTING ── */}
       <div style={{ flex: 1, padding: "16px 20px 24px" }}>
         {(
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            {/* Buscador por nombre o lugar (sin importar mayúsculas ni acentos) */}
-            <div style={{ display: "flex", alignItems: "center", gap: 8, background: dark ? "rgba(255,255,255,0.06)" : "#F1F5F9", border: `1px solid ${T.border}`, borderRadius: 9999, padding: "6px 6px 6px 14px" }}>
-              <Icon name="search" size={18} color={T.sub} />
-              <input
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder={t("eventos_buscar_placeholder", "Buscar evento o lugar…")}
-                aria-label={t("eventos_buscar_eventos", "Buscar eventos")}
-                style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", color: T.text, fontSize: 15, fontFamily: "inherit" }}
-              />
-              {searchQuery && (
-                <button onClick={() => setSearchQuery("")} aria-label={t("eventos_limpiar_busqueda", "Limpiar búsqueda")} style={{ border: "none", background: "transparent", color: T.sub, fontSize: 20, lineHeight: 1, cursor: "pointer", padding: 0 }}>×</button>
-              )}
-              <button onClick={openSheet} aria-label={t("eventos_filtros", "Filtros de eventos")} className="press" style={{ position: "relative", flexShrink: 0, width: 36, height: 36, borderRadius: "50%", border: "none", background: T.green, display: "grid", placeItems: "center", cursor: "pointer" }}>
-                <Icon name="sliders" size={18} color={dark ? "#18181B" : "#FFFFFF"} />
-                {activeFilterCount > 0 && (
-                  <span style={{ position: "absolute", top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9999, background: "#D94F3D", color: "#FFFFFF", fontSize: 11, fontWeight: 800, display: "grid", placeItems: "center", padding: "0 4px", border: `2px solid ${T.bg}` }}>{activeFilterCount}</span>
-                )}
-              </button>
-            </div>
-
-            {/* Piedras de categorías (se quedan en la página) */}
-            {visibleEvents.length > 0 && availableCategoryChips.length > 1 && (
-              <div style={chipRowStyle}>
-                {availableCategoryChips.map(chip => {
-                  const isSelected = eventCategoryFilter === chip;
-                  return (
-                    <button
-                      key={chip}
-                      onClick={() => {
-                        haptic();
-                        setEventCategoryFilter(chip);
-                      }}
-                      style={chipStyle(isSelected)}
-                    >
-                      {chip === "Todos" ? t("eventos_filtro_todos", "Todos") : chip}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
             {/* Event Cards Vertical Stack (Matches Image 1) */}
             {/* Mientras los eventos todavía están cargando, las siluetas
                 de las tarjetas con brillo (demo #3) en vez del "Sin eventos
@@ -545,7 +567,7 @@ export default function EventsView() {
             ) : (
               <div ref={eventListRef} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
                 {monthGroups.map((group, monthIndex) => (
-                  <div key={group.key} id={`mes-${group.key}`} style={{ scrollMarginTop: 120 }}>
+                  <div key={group.key} id={`mes-${group.key}`} style={{ scrollMarginTop: 180 }}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10 }}>
                       <div style={{ display: "flex", alignItems: "baseline", gap: 8, minWidth: 0 }}>
                         <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: T.text, fontFamily: "var(--heading)", letterSpacing: "-0.3px" }}>{group.label}</h3>
