@@ -301,3 +301,61 @@ export function groupEventsByMonth(events) {
   });
   return groups;
 }
+
+// ── Calendario mensual de Eventos (E1, 29 nov 2026) ──
+
+// ¿El evento es un concierto? Misma regla que la píldora «Concierto» de
+// EventsView (matchesCategory): la categoría dice música/dj/rock/en vivo,
+// o el título dice concierto/en vivo.
+export function isConcertEvent(event) {
+  const cat = (event?.event_category || event?.category || '').toLowerCase();
+  const title = (event?.title || '').toLowerCase();
+  return cat.includes('concierto') || cat.includes('músic') || cat.includes('dj')
+    || cat.includes('rock') || cat.includes('en vivo')
+    || title.includes('concierto') || title.includes('en vivo');
+}
+
+// Cuadrícula del mes (lunes primero): array de semanas; cada semana es
+// un array de 7 entradas, null para los huecos fuera del mes o la fecha
+// 'YYYY-MM-DD' del día. `month` es 1–12.
+export function calendarMonthWeeks(year, month) {
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const firstDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay(); // 0 dom
+  const offset = (firstDow + 6) % 7; // lunes = columna 0
+  const pad = n => String(n).padStart(2, '0');
+  const weeks = [];
+  let week = new Array(7).fill(null);
+  let col = offset;
+  for (let day = 1; day <= daysInMonth; day++) {
+    week[col] = `${year}-${pad(month)}-${pad(day)}`;
+    col++;
+    if (col === 7) { weeks.push(week); week = new Array(7).fill(null); col = 0; }
+  }
+  if (col !== 0) weeks.push(week);
+  return weeks;
+}
+
+// Marcas del mes: Map día (1–31) → { concert, free, count }.
+// Un día lleva punto rojo si hay al menos un concierto ese día, y punto
+// verde si hay al menos un evento gratis (según `isFreeEvent`, que pasa
+// el llamador). Un evento de varios días marca todos sus días; un
+// recurrente semanal solo su día de la semana (eventCoversDay). Los
+// eventos sin fecha válida no marcan ningún día — nunca rompen el
+// calendario.
+export function calendarDayMarks(events, year, month, isFreeEvent) {
+  const marks = new Map();
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const pad = n => String(n).padStart(2, '0');
+  (events || []).forEach(ev => {
+    if (!dateOnly(ev?.date)) return;
+    const free = Boolean(isFreeEvent?.(ev));
+    const concert = isConcertEvent(ev);
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dayStr = `${year}-${pad(month)}-${pad(day)}`;
+      if (!eventCoversDay(ev, dayStr)) continue;
+      const prev = marks.get(day) || { concert: false, free: false, count: 0 };
+      marks.set(day, { concert: prev.concert || concert, free: prev.free || free, count: prev.count + 1 });
+    }
+  });
+  return marks;
+}

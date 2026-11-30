@@ -16,6 +16,7 @@ import { getThumbUrl, haptic, SRCSET_CARD } from "../lib/utils";
 import { smoothScrollIntoView } from "../lib/smoothScroll.js";
 import { useFlipList } from "../lib/useFlipList.js";
 import SaveHeartButton from "../components/ui/SaveHeartButton.jsx";
+import EventMonthCalendar from "../components/events/EventMonthCalendar.jsx";
 import EstadoVacio from "../components/EstadoVacio.jsx";
 import { cascadeDelayS, CASCADE_WINDOW_MS } from "../lib/cascade.js";
 import useTimeStore from "../store/useTimeStore.js";
@@ -23,6 +24,7 @@ import { useTranslation } from "../hooks/useTranslation.js";
 import { localizedTitle } from "../lib/i18nContent.js";
 import { EventGridSk } from "../components/ui/Skeleton.jsx";
 import { useTouchTapList } from "../lib/touchTap.js";
+import { useHideOnScrollDown } from "../lib/useHideOnScrollDown.js";
 
 const PAGE_SIZE = 20;
 const DATE_FILTERS = [
@@ -58,6 +60,10 @@ export default function EventsView() {
   // scroll vertical con el dedo se perdía en iOS. El corazón de
   // Guardar es hermano de la tarjeta, no hijo: no se ve afectado.
   const tapFor = useTouchTapList();
+  // Píldoras de categorías: se ocultan al BAJAR y reaparecen al SUBIR
+  // (29 nov 2026, Jonathan: «Al bajar quiero que se oculte las
+  // categorías»). El buscador NO se oculta: se queda visible y pegado.
+  const hideCategoryChips = useHideOnScrollDown();
   // Buscador, filtro rápido por fecha y paginación ("Cargar más")
   const [searchQuery, setSearchQuery] = useState("");
   const [dateFilter, setDateFilter] = useState("todos");
@@ -259,6 +265,24 @@ export default function EventsView() {
   const hasActiveFilters = searchQuery.trim() !== "" || dateFilter !== "todos" || eventCategoryFilter !== "Todos" || priceFilter !== "todos" || sortBy !== "fecha";
   const activeFilterCount = (dateFilter !== "todos" ? 1 : 0) + (eventCategoryFilter !== "Todos" ? 1 : 0) + (priceFilter !== "todos" ? 1 : 0) + (sortBy !== "fecha" ? 1 : 0);
   const clearFilters = () => { setSearchQuery(""); setDateFilter("todos"); setCustomDate(""); setEventCategoryFilter("Todos"); setPriceFilter("todos"); setSortBy("fecha"); };
+
+  // Calendario mensual (E1, 29 nov 2026): tocar un día filtra la lista a
+  // ese día con el filtro de fecha personalizada que ya existe
+  // (eventCoversDay: incluye eventos de varios días y la ocurrencia
+  // semanal del recurrente). Tocar el día ya seleccionado lo quita y
+  // vuelve a «Todos». El día seleccionado se deriva de dateFilter /
+  // customDate, así que la fecha personalizada de la tarjeta de filtros
+  // también se refleja en el calendario.
+  const handleCalendarDay = (day) => {
+    haptic();
+    if (dateFilter === "custom" && customDate === day) {
+      setDateFilter("todos");
+      setCustomDate("");
+    } else {
+      setDateFilter("custom");
+      setCustomDate(day);
+    }
+  };
 
   // La tarjeta abre con los filtros actuales en borrador; "Mostrar eventos" los aplica.
   const openSheet = () => {
@@ -515,8 +539,13 @@ export default function EventsView() {
             </button>
           </div>
 
-          {/* Piedras de categorías (se quedan en la página) */}
+          {/* Piedras de categorías (se quedan en la página): se ocultan
+              al BAJAR con transición suave y reaparecen al SUBIR o al
+              volver arriba del todo; el buscador de arriba no se mueve.
+              El envoltorio colapsa (maxHeight 0 + opacidad 0) en vez de
+              desaparecer de golpe, para que la barra se encoja suave. */}
           {visibleEvents.length > 0 && availableCategoryChips.length > 1 && (
+            <div style={{ maxHeight: hideCategoryChips ? 0 : 48, opacity: hideCategoryChips ? 0 : 1, overflow: "hidden", transition: "max-height 0.3s ease, opacity 0.25s ease", pointerEvents: hideCategoryChips ? "none" : "auto" }}>
             <div style={chipRowStyle}>
               {availableCategoryChips.map(chip => {
                 const isSelected = eventCategoryFilter === chip;
@@ -534,12 +563,29 @@ export default function EventsView() {
                 );
               })}
             </div>
+            </div>
           )}
         </div>
       </div>
 
       {/* ── EVENT LISTING ── */}
       <div style={{ flex: 1, padding: "16px 20px 24px" }}>
+        {/* ── CALENDARIO MENSUAL (E1): al inicio de la sección, arriba
+            de la lista — no la reemplaza. Solo cuando la ciudad tiene
+            eventos; sin eventos, el estado vacío de siempre. Al tocar un
+            día, la lista de abajo muestra solo sus eventos (el filtro
+            de fecha personalizada ya existente). ── */}
+        {visibleEvents.length > 0 && (
+          <EventMonthCalendar
+            events={visibleEvents}
+            selectedDate={dateFilter === "custom" ? customDate : null}
+            today={todayLocal}
+            onSelectDay={handleCalendarDay}
+            T={T}
+            dark={dark}
+            t={t}
+          />
+        )}
         {(
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             {/* Event Cards Vertical Stack (Matches Image 1) */}
