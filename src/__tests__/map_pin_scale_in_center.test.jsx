@@ -14,7 +14,8 @@ describe('map pin detail: scale-in-center entrance', () => {
   // Bloques de cada tarjeta flotante.
   const gps = src.slice(src.indexOf('GPS Overlay'), src.indexOf('Map Pin Card — Evento Centrado'));
   const ev = src.slice(src.indexOf('Map Pin Card — Evento Centrado'), src.indexOf('Map Pin Card — Negocio Centrado'));
-  const biz = src.slice(src.indexOf('Map Pin Card — Negocio Centrado'), src.indexOf('CERCA DE TI en Mapa'));
+  const biz = src.slice(src.indexOf('Map Pin Card — Negocio Centrado'), src.indexOf('Map Pin Card — Servicio'));
+  const util = src.slice(src.indexOf('Map Pin Card — Servicio'), src.indexOf('CERCA DE TI en Mapa'));
 
   it('defines the exact Animista scale-in-center keyframes in index.css', () => {
     expect(css).toContain('@keyframes scale-in-center');
@@ -34,6 +35,10 @@ describe('map pin detail: scale-in-center entrance', () => {
     expect(biz).toContain('className="scale-in-center"');
   });
 
+  it('applies scale-in-center to the utility pin card (M4, gas/cajero)', () => {
+    expect(util).toContain('className="scale-in-center"');
+  });
+
   it('applies scale-in-center to the "¿Qué hay cerca?" floating card', () => {
     expect(gps).toContain('className="scale-in-center"');
   });
@@ -48,6 +53,7 @@ describe('map pin detail: scale-in-center entrance', () => {
     for (const [block, radius, shadow] of [
       [ev, 'borderRadius: 24', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
       [biz, 'borderRadius: 24', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
+      [util, 'borderRadius: 24', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
       [gps, 'borderRadius: 20', 'boxShadow: "0 12px 32px rgba(0,0,0,0.2)"'],
     ]) {
       const animAt = block.indexOf('className="scale-in-center"');
@@ -60,18 +66,20 @@ describe('map pin detail: scale-in-center entrance', () => {
     }
     expect(count(ev, 'borderRadius: 24')).toBe(1);
     expect(count(biz, 'borderRadius: 24')).toBe(1);
+    expect(count(util, 'borderRadius: 24')).toBe(1);
   });
 
   it('replays on every open: each pin card remounts with a key per pin', () => {
     expect(ev).toContain('key={"ev_" + mapPin.id}');
     expect(biz).toContain('key={"biz_" + mapPin.id}');
+    expect(util).toContain('key={"util_" + mapPin.id}');
   });
 
   it('does not fight the old spring entrance: pin cards have no motion entrance', () => {
     // La entrada es la clase CSS del envoltorio interior; el exterior de
     // framer-motion solo centra (x) y anima la salida. Si quedara el
     // initial con scale 0.95 + y -20, habría dos animaciones de entrada.
-    for (const block of [ev, biz]) {
+    for (const block of [ev, biz, util]) {
       expect(block).toContain('initial={false}');
       expect(block).not.toContain('initial={{ opacity: 0, scale: 0.95');
       expect(block).not.toContain('animate={{ opacity: 1, scale: 1');
@@ -82,14 +90,14 @@ describe('map pin detail: scale-in-center entrance', () => {
     // El keyframe CSS (solo scale) sobrescribiría un translate del mismo
     // elemento: el centrado vive en el exterior (x:"-50%") y la animación
     // en el envoltorio interior.
-    for (const block of [ev, biz]) {
+    for (const block of [ev, biz, util]) {
       expect(block).toContain('x: "-50%"');
     }
     expect(gps).toContain('transform: "translate(-50%, -50%)"');
   });
 
   it('keeps the close button and the exit animation on the pin cards', () => {
-    for (const block of [ev, biz]) {
+    for (const block of [ev, biz, util]) {
       expect(block).toContain('exit=');
       expect(block).toContain('setMapPin(null)');
     }
