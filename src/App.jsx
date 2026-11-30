@@ -68,48 +68,6 @@ const ScanView = lazy(() => import("./views/ScanView.jsx"));
 const StoreAdminPanel = lazy(() => import("./components/store/StoreAdminPanel.jsx"));
 const OnboardingModal = lazy(() => import('./components/modals/OnboardingModal.jsx'));
 
-const stardustParticles = [...Array(30)].map((_, i) => ({
-  size: Math.random() * 2 + 1.5,
-  left: Math.random() * 100,
-  animDuration: Math.random() * 8 + 12,
-  delay: Math.random() * 20
-}));
-
-const FloatingParticles = ({ dark }) => {
-  return (
-    <div style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", zIndex: 0, pointerEvents: "none", overflow: "hidden" }}>
-      <style>{`
-        @keyframes stardustFloat {
-          0% { transform: translateY(10vh) scale(0.5); opacity: 0; }
-          10% { opacity: 0.9; }
-          90% { opacity: 0.9; }
-          100% { transform: translateY(-120vh) scale(1.2); opacity: 0; }
-        }
-        .stardust {
-          position: absolute;
-          background: ${dark ? "rgba(255, 255, 255, 0.8)" : "rgba(0, 0, 0, 0.25)"};
-          border-radius: 50%;
-          filter: blur(0.5px);
-          bottom: 0;
-          box-shadow: ${dark ? "0 0 6px rgba(255,255,255,0.6)" : "none"};
-        }
-      `}</style>
-      {stardustParticles.map((p, i) => (
-        <div
-          key={i}
-          className="stardust"
-          style={{
-            width: p.size,
-            height: p.size,
-            left: `${p.left}%`,
-            animation: `stardustFloat ${p.animDuration}s linear infinite`,
-            animationDelay: `-${p.delay}s`,
-          }}
-        />
-      ))}
-    </div>
-  );
-};
 import CountryPickerDropdown from "./components/CountryPickerDropdown.jsx";
 import CosmicBackground from "./components/ui/CosmicBackground.jsx";
 import MaintenanceScreen from "./components/MaintenanceScreen.jsx";
@@ -1758,8 +1716,6 @@ useEffect(() => {
         {/* Main app container */}
         <div style={{ width: "100%", margin: "0 auto", minHeight: "100vh", position: "relative", background: dark ? "transparent" : T.bg }}>
         <style>{css}</style>
-
-        {(!location.pathname.startsWith("/cuenta") && !location.pathname.startsWith("/about") && !location.pathname.startsWith("/privacy") && !location.pathname.startsWith("/terms")) && <FloatingParticles dark={dark} />}
 
         {toast && <div className="tb" style={swUpdateAvailable ? { bottom: 124 } : undefined}>{toast}</div>}
 

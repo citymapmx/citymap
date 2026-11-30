@@ -58,4 +58,19 @@ describe('fondo con aurora tenue solo arriba', () => {
     const app = read('../App.jsx');
     expect(app).toContain('{dark && <CosmicBackground />}');
   });
+
+  // La #509 solo revisaba CosmicBackground.jsx y dejó pasar la segunda capa
+  // de bolitas duplicada en App.jsx (FloatingParticles, zIndex 0, por encima
+  // de la aurora en zIndex -1): Jonathan seguía viendo los puntitos por
+  // toda la pantalla y la aurora no se notaba. Esta prueba cierra ese hueco.
+  it('App.jsx ya no tiene la capa duplicada de bolitas que suben', () => {
+    const app = read('../App.jsx');
+    expect(app).not.toContain('stardustParticles');
+    expect(app).not.toContain('stardustFloat');
+    expect(app).not.toContain('FloatingParticles');
+    expect(app).not.toContain('.stardust');
+    expect(app).not.toContain('stardust');
+    // La aurora (CosmicBackground) sigue siendo el único fondo en oscuro.
+    expect(app).toContain('{dark && <CosmicBackground />}');
+  });
 });
