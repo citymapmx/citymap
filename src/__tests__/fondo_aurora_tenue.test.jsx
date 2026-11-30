@@ -6,12 +6,20 @@ import CosmicBackground from '../components/ui/CosmicBackground.jsx';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-// Fondo con aurora solo arriba (29 nov 2026, elección de Jonathan):
-// reemplaza las bolitas que subían por una franja de verde y azul en la
-// banda superior, que se note bien y se mueva muy despacio. El resto del
-// fondo queda limpio. Intensidad subida el mismo día («Que se note bien»):
-// con opacidad máx. 0.14 no se veía nada en el teléfono.
-describe('fondo con aurora tenue solo arriba', () => {
+// Fondo con aurora en TODO el fondo (29 nov 2026, cambio de alcance de
+// Jonathan: «La aurora es todo el fondo»): reemplaza las bolitas que subían
+// por manchas de verde y azul repartidas de arriba a abajo, que se note
+// bien y se mueva muy despacio. Solo en modo oscuro.
+//
+// CAUSA RAÍZ de que no se viera nada (verificada 29 nov en navegador limpio,
+// sin caché): la capa tenía zIndex: -1. Con zIndex negativo, el orden de
+// pintado de CSS pone la capa DEBAJO del fondo opaco del body (index.css:
+// html, body { background-color: var(--bg) }, #16171d en oscuro), así que
+// la aurora se pintaba pero quedaba tapada por completo por el fondo de la
+// página. No era caché ni intensidad. El arreglo es zIndex: 0: la capa
+// queda por encima del fondo de la página y por debajo del contenido (el
+// contenedor de la app es position: relative y va después en el árbol).
+describe('fondo con aurora en todo el fondo', () => {
   const src = read('../components/ui/CosmicBackground.jsx');
 
   it('ya no hay bolitas que suben', () => {
@@ -22,12 +30,33 @@ describe('fondo con aurora tenue solo arriba', () => {
     expect(src).not.toContain('translateY(-80vh)');
   });
 
-  it('la aurora está confinada a la banda superior', () => {
-    expect(src).toContain('height: "35%"');
+  it('la capa ya NO va con zIndex negativo: queda por encima del fondo de la página', () => {
+    // Se comprueba el HTML renderizado (no la fuente, que menciona el
+    // zIndex viejo en el comentario que documenta la causa raíz): el
+    // zIndex -1 es lo que la dejaba tapada por el fondo opaco del body.
+    const html = renderToStaticMarkup(<CosmicBackground />);
+    expect(html).not.toContain('z-index:-1');
+    expect(html).toContain('z-index:0');
+    // La capa sigue sin bloquear toques.
+    expect(src).toContain('pointerEvents: "none"');
+    // El fondo del body sigue existiendo (no se quitó para "arreglarlo"):
+    // el arreglo es el zIndex, no quitar el fondo de la página.
+    const css = read('../index.css');
+    expect(css).toContain('background-color: var(--bg)');
+  });
+
+  it('la aurora cubre TODO el fondo, no solo la banda superior', () => {
     expect(src).toContain('auroraDrift');
     expect(src).toContain('aurora-blob');
-    // Se disuelve hacia abajo dentro de la banda.
-    expect(src).toContain('maskImage');
+    // Ya no hay banda del 35% ni máscara que la disuelva hacia abajo.
+    expect(src).not.toContain('height: "35%"');
+    expect(src).not.toContain('maskImage');
+    // 5 manchas repartidas de arriba a abajo (arriba, centro y abajo).
+    const blobs = [...src.matchAll(/className="aurora-blob"/g)];
+    expect(blobs.length).toBeGreaterThanOrEqual(5);
+    const tops = [...src.matchAll(/top: "(-?\d+)%"/g)].map((m) => parseInt(m[1], 10));
+    expect(Math.min(...tops)).toBeLessThanOrEqual(0);
+    expect(Math.max(...tops)).toBeGreaterThanOrEqual(60);
   });
 
   it('se nota bien: verde y azul con opacidad claramente visible (0.20–0.30)', () => {
@@ -44,7 +73,7 @@ describe('fondo con aurora tenue solo arriba', () => {
 
   it('se mueve muy despacio (animaciones de 30 s o más)', () => {
     const durations = [...src.matchAll(/auroraDrift (\d+)s/g)].map((m) => parseInt(m[1], 10));
-    expect(durations.length).toBeGreaterThanOrEqual(3);
+    expect(durations.length).toBeGreaterThanOrEqual(5);
     expect(Math.min(...durations)).toBeGreaterThanOrEqual(30);
   });
 
@@ -60,6 +89,10 @@ describe('fondo con aurora tenue solo arriba', () => {
     expect(html).toContain('#060B14');
     const app = read('../App.jsx');
     expect(app).toContain('{dark && <CosmicBackground />}');
+    // El contenedor de la app es transparente en oscuro (la aurora se ve
+    // a través de él) y position: relative después de la capa de aurora
+    // en el árbol, así que el contenido queda por encima de la aurora.
+    expect(app).toContain('background: dark ? "transparent"');
   });
 
   // La #509 solo revisaba CosmicBackground.jsx y dejó pasar la segunda capa
