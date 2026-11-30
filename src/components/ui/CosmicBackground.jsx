@@ -27,22 +27,33 @@ const CosmicBackground = () => {
           {/* Flujo ondulante como aurora de verdad: varias fases por ciclo
               (0% y 100% coinciden para un bucle sin salto), recorrido
               amplio de lado a lado y leve inclinación/ondulación, ciclos
-              de 14-20 s con variación entre manchas para que no se muevan
-              todas igual. Antes era un simple ir y venir de ±4% en 32-44 s
-              y en el teléfono casi no se notaba. */}
+              de 11-15 s con variación entre manchas para que no se muevan
+              todas igual. El PULSO DE OPACIDAD (0.7-1) es lo que hace el
+              movimiento inconfundible a simple vista: 29 nov 20:09
+              Jonathan reportó «no veo que tenga movimiento, se queda fijo
+              los colores» — el paquete nuevo SÍ estaba en vivo (verificado
+              por curl: auroraDriftAlt y skewX en el chunk servido), pero
+              trasladar un degradado suave y borroso apenas se percibe; el
+              brillo que sube y baja sí se nota. Ciclos más cortos y
+              recorrido ±13% por lo mismo. Antes era un simple ir y venir
+              de ±4% en 32-44 s y en el teléfono casi no se notaba.
+              OJO: si en su teléfono sigue fijo puede ser el paquete viejo
+              de la #512 en caché de la app (cerrar por completo y reabrir)
+              o «Reducir movimiento» en iOS (Ajustes > Accesibilidad >
+              Movimiento), que apaga la animación por diseño. */}
           @keyframes auroraDrift {
-            0% { transform: translateX(-11%) translateY(0) skewX(0deg) scale(1); }
-            25% { transform: translateX(3%) translateY(-7%) skewX(-2deg) scale(1.05); }
-            50% { transform: translateX(11%) translateY(3%) skewX(2deg) scale(0.98); }
-            75% { transform: translateX(-3%) translateY(8%) skewX(1deg) scale(1.04); }
-            100% { transform: translateX(-11%) translateY(0) skewX(0deg) scale(1); }
+            0% { transform: translateX(-13%) translateY(0) skewX(0deg) scale(1); opacity: 0.7; }
+            25% { transform: translateX(3%) translateY(-8%) skewX(-2deg) scale(1.05); opacity: 1; }
+            50% { transform: translateX(13%) translateY(3%) skewX(2deg) scale(0.98); opacity: 0.8; }
+            75% { transform: translateX(-3%) translateY(9%) skewX(1deg) scale(1.04); opacity: 1; }
+            100% { transform: translateX(-13%) translateY(0) skewX(0deg) scale(1); opacity: 0.7; }
           }
           @keyframes auroraDriftAlt {
-            0% { transform: translateX(9%) translateY(5%) skewX(1deg) scale(1); }
-            25% { transform: translateX(-5%) translateY(-5%) skewX(-1deg) scale(1.04); }
-            50% { transform: translateX(-11%) translateY(-9%) skewX(-2deg) scale(0.97); }
-            75% { transform: translateX(5%) translateY(3%) skewX(2deg) scale(1.05); }
-            100% { transform: translateX(9%) translateY(5%) skewX(1deg) scale(1); }
+            0% { transform: translateX(11%) translateY(5%) skewX(1deg) scale(1); opacity: 0.8; }
+            25% { transform: translateX(-6%) translateY(-6%) skewX(-1deg) scale(1.04); opacity: 1; }
+            50% { transform: translateX(-13%) translateY(-10%) skewX(-2deg) scale(0.97); opacity: 0.7; }
+            75% { transform: translateX(6%) translateY(4%) skewX(2deg) scale(1.05); opacity: 1; }
+            100% { transform: translateX(11%) translateY(5%) skewX(1deg) scale(1); opacity: 0.8; }
           }
           .aurora-blob {
             position: absolute;
@@ -65,7 +76,7 @@ const CosmicBackground = () => {
             style={{
               top: "-8%", left: "-5%", width: "55%", height: "45%",
               background: "radial-gradient(ellipse, rgba(52,211,153,0.30) 0%, rgba(52,211,153,0) 70%)",
-              animation: "auroraDrift 16s ease-in-out infinite",
+              animation: "auroraDrift 12s ease-in-out infinite",
               animationDelay: "-4s",
             }}
           />
@@ -74,7 +85,7 @@ const CosmicBackground = () => {
             style={{
               top: "12%", left: "32%", width: "50%", height: "45%",
               background: "radial-gradient(ellipse, rgba(56,189,248,0.26) 0%, rgba(56,189,248,0) 70%)",
-              animation: "auroraDriftAlt 19s ease-in-out infinite",
+              animation: "auroraDriftAlt 15s ease-in-out infinite",
               animationDelay: "-11s",
             }}
           />
@@ -83,7 +94,7 @@ const CosmicBackground = () => {
             style={{
               top: "32%", left: "65%", width: "45%", height: "45%",
               background: "radial-gradient(ellipse, rgba(45,212,191,0.20) 0%, rgba(45,212,191,0) 70%)",
-              animation: "auroraDrift 14s ease-in-out infinite",
+              animation: "auroraDrift 11s ease-in-out infinite",
               animationDelay: "-7s",
             }}
           />
@@ -92,7 +103,7 @@ const CosmicBackground = () => {
             style={{
               top: "55%", left: "-8%", width: "55%", height: "45%",
               background: "radial-gradient(ellipse, rgba(56,189,248,0.22) 0%, rgba(56,189,248,0) 70%)",
-              animation: "auroraDriftAlt 18s ease-in-out infinite",
+              animation: "auroraDriftAlt 14s ease-in-out infinite",
               animationDelay: "-2s",
             }}
           />
@@ -101,7 +112,7 @@ const CosmicBackground = () => {
             style={{
               top: "75%", left: "38%", width: "50%", height: "45%",
               background: "radial-gradient(ellipse, rgba(52,211,153,0.20) 0%, rgba(52,211,153,0) 70%)",
-              animation: "auroraDrift 15s ease-in-out infinite",
+              animation: "auroraDrift 13s ease-in-out infinite",
               animationDelay: "-9s",
             }}
           />

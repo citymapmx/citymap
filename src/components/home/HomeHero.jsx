@@ -98,7 +98,17 @@ export default memo(function HomeHero({
           <div ref={bgImgRef} style={{ position: "absolute", left: 0, right: 0, top: "-9%", height: "118%" }}>
             <OptimizedImage src={cityImg} alt="" widthRequest={800} priority srcSetWidths={SRCSET_CARD} sizes="100vw" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
           </div>
-          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0.60) 0%, rgba(0,0,0,0.55) 45%, rgba(0,0,0,0.65) 100%)" }} />
+          {/* Degradado sobre la foto. En modo OSCURO es translúcido
+              (29 nov 2026, Jonathan: «la parte superior de arriba en
+              lugar de color gris sea efecto cristal»): cuando la foto
+              no carga (Supabase restringido) la zona de arriba era un
+              gris sólido y tapaba la aurora; con 0.42/0.34/0.48 la
+              aurora se ve y se mueve detrás del logo y del saludo, y
+              el texto blanco sigue legible (por encima del 0.20 que
+              perdía el saludo en fotos claras). En modo CLARO sigue el
+              degradado fuerte 0.60/0.55/0.65: ahí no hay aurora y el
+              título necesita ese oscurecido sobre fotos claras. */}
+          <div style={{ position: "absolute", inset: 0, background: dark ? "linear-gradient(180deg, rgba(6,11,20,0.42) 0%, rgba(6,11,20,0.34) 45%, rgba(6,11,20,0.48) 100%)" : "linear-gradient(180deg, rgba(0,0,0,0.60) 0%, rgba(0,0,0,0.55) 45%, rgba(0,0,0,0.65) 100%)" }} />
         </div>
       )}
 
@@ -176,7 +186,14 @@ export default memo(function HomeHero({
                 position: absolute;
                 top: 0; left: 0; right: 0; bottom: 0;
                 border-radius: 100px;
-                background: ${dark ? '#2D2D31' : '#F8FAFC'};
+                /* Cristal estilo iOS (29 nov 2026, Jonathan: el buscador
+                   también con efecto vidrio): fondo translúcido en los dos
+                   modos para que la foto de la ciudad (y la aurora en
+                   oscuro) se vean a través; el blur(24px) ya estaba, pero
+                   con el fondo sólido no se notaba nada. Placeholder, lupa
+                   y texto siguen legibles: el velo + blur suavizan la foto
+                   detrás. Solo el buscador: el dado de al lado no se toca. */
+                background: ${dark ? 'rgba(45,45,49,0.55)' : 'rgba(255,255,255,0.55)'};
                 backdrop-filter: blur(24px);
                 -webkit-backdrop-filter: blur(24px);
                 box-shadow: ${dark ? 'inset 0 1px 1px rgba(255,255,255,0.15), 0 4px 12px rgba(0,0,0,0.1)' : 'inset 0 1px 2px rgba(0,0,0,0.03), 0 2px 6px rgba(0,0,0,0.02)'};

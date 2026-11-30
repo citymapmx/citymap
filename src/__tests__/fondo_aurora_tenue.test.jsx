@@ -11,7 +11,12 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 // por manchas de verde y azul repartidas de arriba a abajo, que se note
 // bien y se mueva con flujo ondulante visible (29 nov, «Sí, que se mueva
 // más»: antes era un vaivén de ±4% en 32-44 s y casi no se notaba).
-// Solo en modo oscuro.
+// 29 nov 20:09 Jonathan: «se queda fijo los colores» — el paquete nuevo
+// SÍ estaba en vivo, pero trasladar un degradado suave apenas se percibe:
+// se agregó pulso de opacidad por mancha para que el movimiento sea
+// inconfundible a simple vista. Y la parte superior es cristal en oscuro
+// (29 nov, «efecto cristal»): la aurora se ve y se mueve detrás de la
+// barra y del hero. Solo en modo oscuro.
 //
 // CAUSA RAÍZ de que no se viera nada (verificada 29 nov en navegador limpio,
 // sin caché): la capa tenía zIndex: -1. Con zIndex negativo, el orden de
@@ -73,7 +78,7 @@ describe('fondo con aurora en todo el fondo', () => {
     expect(Math.min(...alphas)).toBeGreaterThanOrEqual(0.18);
   });
 
-  it('se mueve bien: flujo ondulante visible, ciclos de 14-20 s', () => {
+  it('se mueve bien: flujo ondulante visible con pulso de opacidad, ciclos de 11-16 s', () => {
     // Dos keyframes con varios pasos por ciclo (no un simple ir y venir
     // de 2 pasos): el bucle cierra sin salto (0% y 100% coinciden).
     expect(src).toContain('@keyframes auroraDrift {');
@@ -81,18 +86,77 @@ describe('fondo con aurora en todo el fondo', () => {
     expect(src).toContain('25% {');
     expect(src).toContain('50% {');
     expect(src).toContain('75% {');
-    // Recorrido amplio de lado a lado (±10-11%) con leve inclinación,
+    // Recorrido amplio de lado a lado (±13%) con leve inclinación,
     // no el vaivén tímido de ±4% de antes.
-    expect(src).toMatch(/translateX\(-1[01]%\)/);
-    expect(src).toMatch(/translateX\(1[01]%\)/);
+    expect(src).toMatch(/translateX\(-13%\)/);
+    expect(src).toMatch(/translateX\(13%\)/);
     expect(src).toContain('skewX(');
+    // Pulso de opacidad por mancha: trasladar un degradado suave y
+    // borroso apenas se percibe; el brillo que sube y baja (0.7-1) sí
+    // se nota a simple vista (29 nov 20:09: «se queda fijo los colores»).
+    expect(src).toContain('opacity: 0.7');
+    expect(src).toContain('opacity: 1;');
     const durations = [...src.matchAll(/auroraDrift(?:Alt)? (\d+)s/g)].map((m) => parseInt(m[1], 10));
     expect(durations.length).toBeGreaterThanOrEqual(5);
     // Claramente más rápido que los 32-44 s de antes, sin ser frenético.
-    expect(Math.min(...durations)).toBeGreaterThanOrEqual(14);
-    expect(Math.max(...durations)).toBeLessThanOrEqual(20);
+    expect(Math.min(...durations)).toBeGreaterThanOrEqual(11);
+    expect(Math.max(...durations)).toBeLessThanOrEqual(16);
     // No todas se mueven igual: hay variación entre manchas.
     expect(new Set(durations).size).toBeGreaterThan(1);
+  });
+
+  it('la parte superior es cristal en modo oscuro: la aurora se ve y se mueve detrás de la barra', () => {
+    const app = read('../App.jsx');
+    // Barra superior fija: fondo translúcido + blur en oscuro (no el
+    // gris sólido T.bg de antes, que tapaba la aurora arriba).
+    expect(app).toContain('rgba(6,11,20,0.45)');
+    expect(app).toContain('backdropFilter: dark ? "blur(16px) saturate(1.3)"');
+    expect(app).toContain('WebkitBackdropFilter: dark ? "blur(16px) saturate(1.3)"');
+    // En modo claro sigue como antes (sin cristal, la aurora es solo oscura).
+    expect(app).toContain('scrolled ? T.bg : "transparent"');
+  });
+
+  it('el buscador también es cristal estilo iOS: la foto de la ciudad se ve a través, en claro y en oscuro', () => {
+    // El fondo visible del buscador es .hero-search-magic-inner (el input
+    // es transparente): el blur(24px) ya estaba, pero con el fondo sólido
+    // (#2D2D31 / #F8FAFC) no se notaba nada y tapaba la foto del hero.
+    // 29 nov 2026, Jonathan: el buscador también con efecto vidrio.
+    // Mismo cristal en el hero de ciudad (HomeHero) y en el inicio
+    // global (GlobalHomeView). El dado de al lado no se toca.
+    for (const file of ['../components/home/HomeHero.jsx', '../views/GlobalHomeView.jsx']) {
+      const src = read(file);
+      // La regla tiene interpolaciones ${...} con llaves, así que no se
+      // puede recortar con [^}]+: se toma una ventana tras el selector.
+      const at = src.indexOf('.hero-search-magic-inner {');
+      expect(at, `${file} debe tener .hero-search-magic-inner`).toBeGreaterThanOrEqual(0);
+      const block = src.slice(at, at + 900);
+      // Translúcido en los dos modos (no sólido): la foto se ve a través.
+      expect(block).toContain('rgba(45,45,49,0.55)');
+      expect(block).toContain('rgba(255,255,255,0.55)');
+      expect(block).not.toContain('#2D2D31');
+      expect(block).not.toContain('#F8FAFC');
+      // Blur de cristal (con prefijo para iOS Safari).
+      expect(block).toContain('backdrop-filter: blur(24px)');
+      expect(block).toContain('-webkit-backdrop-filter: blur(24px)');
+      // El input sigue transparente (el cristal es la capa de atrás) y
+      // el texto/placeholder siguen con sus colores legibles.
+      expect(src).toContain("background: transparent !important;");
+      expect(src).toContain("color: ${dark ? '#F4F4F5' : '#111'} !important;");
+    }
+  });
+
+  it('el hero en oscuro es translúcido (no gris sólido): la aurora se ve detrás del logo y del saludo', () => {
+    const hero = read('../components/home/HomeHero.jsx');
+    // Overlay del hero en oscuro: 0.42/0.34/0.48 — la aurora se ve a
+    // través cuando la foto no carga, y el texto blanco sigue legible
+    // (por encima del 0.20 que perdía el saludo en fotos claras).
+    expect(hero).toContain('rgba(6,11,20,0.42)');
+    expect(hero).toContain('rgba(6,11,20,0.34)');
+    expect(hero).toContain('rgba(6,11,20,0.48)');
+    // En modo claro sigue el degradado fuerte (legibilidad sobre fotos).
+    expect(hero).toContain('rgba(0,0,0,0.60)');
+    expect(hero).toContain('rgba(0,0,0,0.55)');
+    expect(hero).toContain('rgba(0,0,0,0.65)');
   });
 
   it('respeta prefers-reduced-motion y no tapa el contenido', () => {
