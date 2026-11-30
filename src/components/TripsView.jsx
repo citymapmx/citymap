@@ -515,8 +515,18 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
 
   return (
     <div style={{ paddingBottom: 100, minHeight: "100vh", background: T.bg, fontFamily: "inherit" }}>
-      {/* ── Hero Header ── */}
-      <div style={{ position: "sticky", top: 0, zIndex: 40, background: T.glassBg, backdropFilter: "blur(24px) saturate(180%)", WebkitBackdropFilter: "blur(24px) saturate(180%)", borderBottom: `1px solid ${T.glassBorder}` }}>
+      {/* ── ENCABEZADO DE MARCA (29 nov 2026, captura de Jonathan: al
+          bajar se veía mal) ──
+          Antes este bloque era sticky en top: 0 y quedaba DETRÁS de la
+          barra global fija de App.jsx (zIndex 998, 50px + safe-area):
+          la fila del logo quedaba tapada por la barra y las tarjetas se
+          cortaban a la mitad al deslizarse por debajo de este encabezado
+          tan alto (logo + subtítulo + dos filas de píldoras). Ahora la
+          marca NO es sticky: se desplaza con la página como el hero del
+          inicio, y lo que queda pegado son solo las píldoras, en top
+          igual a la altura de la barra global para que se peguen DEBAJO
+          de ella. ── */}
+      <div style={{ background: T.glassBg, backdropFilter: "blur(24px) saturate(180%)", WebkitBackdropFilter: "blur(24px) saturate(180%)" }}>
         <style>{`
           @keyframes expGradientFlow {
             0% { background-position: 100% center; }
@@ -567,6 +577,13 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
             {t("revista_subtitulo", "Historias, recomendaciones y notas locales de ")}<span className="exp-city-anim">{shortCity}</span>
           </p>
         </div>
+      </div>
+
+      {/* ── PÍLDORAS PEGADAS: sticky DEBAJO de la barra global fija de
+          App.jsx (50px + safe-area), no en top: 0 detrás de ella. Así
+          las píldoras nunca quedan cortadas bajo el encabezado al bajar;
+          solo las tarjetas se deslizan por debajo de esta barra fina. ── */}
+      <div style={{ position: "sticky", top: "calc(50px + env(safe-area-inset-top, 0px))", zIndex: 40, background: T.glassBg, backdropFilter: "blur(24px) saturate(180%)", WebkitBackdropFilter: "blur(24px) saturate(180%)", borderBottom: `1px solid ${T.glassBorder}`, paddingTop: 8 }}>
         <style>{`
           @keyframes pillGradientFlow {
             0% { background-position: 0% 50%; }
