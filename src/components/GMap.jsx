@@ -6,6 +6,8 @@ import { ensureGoogleMapsScript } from "../lib/googleMapsPreload.js";
 import { bizEmoji, getThumbUrl } from "../lib/utils.js";
 import { selectionZoom } from "../lib/mapCentering.js";
 import { createOverlayMarker } from "../lib/googleOverlayMarker.js";
+import { GMAPS_KEY } from "../lib/supabase.js";
+import { computeRouteOnMap, clearRoutePolylines } from "../lib/route.js";
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function useGMaps() {
@@ -56,7 +58,7 @@ function flyToLocation(mapInstance, lat, lng, targetZoom = 15) {
   setTimeout(() => smoothZoom(targetZoom, currentZoom), 200);
 }
 
-const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin, userLocation, onRequestLocation, categories = [], radiusKm, utilityFilter, showRoute = false, dark = false, camera, cityCenter, cityKey }) {
+const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin, userLocation, onRequestLocation, categories = [], radiusKm, utilityFilter, showRoute = false, routeMode = 'DRIVING', onRouteInfo, dark = false, camera, cityCenter, cityKey }) {
   const ref = useRef(); 
   const map = useRef(); 
   const pins = useRef([]); 
@@ -74,6 +76,8 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   const userPin = useRef(null);
   const radiusCircle = useRef(null);
   const utilityPins = useRef([]);
+  const routePolylines = useRef([]);
+  const routeSeq = useRef(0);
   const ok = useGMaps();
   const [mapReady, setMapReady] = useState(false);
 
@@ -86,6 +90,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     clusterer.current?.clearMarkers();
     clusterer.current?.setMap(null);
     [...pins.current,...utilityPins.current,userPin.current,radiusCircle.current].filter(Boolean).forEach(pin=>pin.setMap(null));
+    clearRoutePolylines(routePolylines.current);
     infoWin.current?.close();
     if(map.current) window.google?.maps?.event?.clearInstanceListeners(map.current);
   },[]);
@@ -104,32 +109,45 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
 
   useEffect(() => {
     if (!ok || !map.current) return;
-    
+
     // Clear old utility pins
-     
+
     utilityPins.current.forEach(m => m.setMap(null));
     utilityPins.current = [];
 
     if (!utilityFilter) return;
 
-    // PlacesService se eliminó de la API weekly (v3.66): sin este guarda,
-    // `new PlacesService` lanzaba TypeError y tumbaba el mapa entero al
-    // activar un filtro de utilidades. Sin él, simplemente no hay pines
-    // de utilidades (la migración al Place nuevo queda para después).
-    if (typeof window.google.maps.places?.PlacesService !== 'function') return;
-
-    const service = new window.google.maps.places.PlacesService(map.current);
-    const request = {
-      location: map.current.getCenter(),
-      radius: 5000,
-      type: [utilityFilter]
-    };
-
-    service.nearbySearch(request, (results, status) => {
-      if (status === window.google.maps.places.PlacesServiceStatus.OK && results) {
-        results.forEach(place => {
-          if (!place.geometry || !place.geometry.location) return;
-          const iconStr = utilityFilter === 'gas_station' ? '⛽' : utilityFilter === 'atm' ? '🏧' : '💊';
+    // El servicio viejo de lugares se eliminó de la API weekly (v3.66):
+    // se usa la Places API (New) por REST (searchNearby), que responde con
+    // la llave del sitio (verificado 29 nov 2026: 200 con gasolineras
+    // reales alrededor de Guadalajara). Solo gas y cajeros (decisión de
+    // Jonathan, 29 nov 2026: solo esos dos).
+    let cancelled = false;
+    const center = map.current.getCenter();
+    fetch('https://places.googleapis.com/v1/places:searchNearby', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': GMAPS_KEY,
+        'X-Goog-FieldMask': 'places.id,places.displayName,places.location',
+      },
+      body: JSON.stringify({
+        includedTypes: [utilityFilter],
+        maxResultCount: 10,
+        locationRestriction: {
+          circle: {
+            center: { latitude: center.lat(), longitude: center.lng() },
+            radius: 5000,
+          },
+        },
+      }),
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (cancelled || !data.places) return;
+        data.places.forEach((place) => {
+          if (!place.location) return;
+          const iconStr = utilityFilter === 'gas_station' ? '⛽' : '🏧';
           const content = document.createElement('div');
           content.textContent = iconStr;
           content.style.fontSize = '20px';
@@ -138,14 +156,26 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           // OverlayView, no google.maps.Marker (eliminado en v3.66).
           const marker = createOverlayMarker(window.google, {
             map: map.current,
-            position: place.geometry.location,
-            title: place.name,
+            position: { lat: place.location.latitude, lng: place.location.longitude },
+            title: place.displayName?.text || '',
             content,
+            onClick: () => {
+              if (!onPin) return;
+              onPin({
+                id: `util_${place.id}`,
+                name: place.displayName?.text || (utilityFilter === 'gas_station' ? 'Gasolinera' : 'Cajero'),
+                lat: place.location.latitude,
+                lng: place.location.longitude,
+                _isUtility: true,
+                _utilityType: utilityFilter,
+              });
+            },
           });
           utilityPins.current.push(marker);
         });
-      }
-    });
+      })
+      .catch(() => { /* Sin pines de servicios: el mapa sigue igual. */ });
+    return () => { cancelled = true; };
   }, [ok, mapReady, utilityFilter]);
 
   // Live Geolocation Tracking Effect
@@ -603,72 +633,69 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       });
     }
 
-    // Clear previous route
-    if (map.current._activeRoute) {
-      map.current._activeRoute.setMap(null);
-      map.current._activeRoute = null;
-    }
-
-    // Handle pin selection and route drawing
-    if (selected?.lat && selected?.lng) {
+    // Al seleccionar un pin, el mapa solo se acerca (mini mapa). La ruta
+    // en vivo la dibuja el efecto de ruta (abajo), solo a pantalla
+    // completa y con GPS: antes el servicio viejo de direcciones la
+    // dibujaba aquí, pero se eliminó de la API weekly (v3.66).
+    if (selected?.lat && selected?.lng && !showRoute) {
       const dest = { lat: parseFloat(selected.lat), lng: parseFloat(selected.lng) };
-
-      // DirectionsService/DirectionsRenderer se eliminaron de la API
-      // weekly (v3.66): sin este guarda, `new DirectionsService` lanzaba
-      // TypeError y tumbaba el mapa al pedir ruta con GPS. Sin ellos no
-      // se dibuja la línea de ruta, pero el mapa sigue y solo acerca al
-      // pin (rama else, modo mini mapa).
-      if (showRoute && userLocation?.lat && userLocation?.lng && window.google?.maps
-        && typeof window.google.maps.DirectionsService === 'function'
-        && typeof window.google.maps.DirectionsRenderer === 'function') {
-        // Draw a driving route in fullscreen mode
-        const directionsService = new window.google.maps.DirectionsService();
-        const directionsRenderer = new window.google.maps.DirectionsRenderer({
-          suppressMarkers: true,
-          preserveViewport: true,
-          polylineOptions: {
-            strokeColor: "#6366F1",
-            strokeWeight: 5,
-            strokeOpacity: 0.85,
-          },
-        });
-        directionsRenderer.setMap(map.current);
-        map.current._activeRoute = directionsRenderer;
-
-        directionsService.route(
-          {
-            origin: { lat: userLocation.lat, lng: userLocation.lng },
-            destination: dest,
-            travelMode: window.google.maps.TravelMode.DRIVING,
-          },
-          (result, status) => {
-            if (status === "OK") {
-              directionsRenderer.setDirections(result);
-              
-              // Automatically adjust camera but leave space for the top card (360px padding)
-              if (result.routes && result.routes.length > 0 && result.routes[0].bounds) {
-                map.current.fitBounds(result.routes[0].bounds, {
-                  top: 360,
-                  bottom: 60,
-                  left: 40,
-                  right: 40
-                });
-              }
-            } else {
-              // Fallback: just pan if route fails
-              flyToLocation(map.current, dest.lat, dest.lng, 15);
-            }
-          }
-        );
-      } else {
-        // Mini map mode: just pan to the pin without drawing a route.
-        // Acercar hasta 15 si está lejos, pero nunca alejar si ya está cerca:
-        // antes cada toque forzaba zoom 15 y el mapa se alejaba 2-3 niveles.
-        flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()));
-      }
+      // Mini map mode: just pan to the pin without drawing a route.
+      // Acercar hasta 15 si está lejos, pero nunca alejar si ya está cerca:
+      // antes cada toque forzaba zoom 15 y el mapa se alejaba 2-3 niveles.
+      flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()));
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ok, businesses, selected, userLocation, showRoute]);
+
+  // Ruta en vivo (M1, 29 nov 2026): solo a pantalla completa y con GPS.
+  // Usa la clase Route de la librería "routes" (reemplazo del servicio
+  // viejo de direcciones). La Routes API NO está habilitada para la llave
+  // del sitio (verificado 29 nov 2026: 403 PERMISSION_DENIED), así que
+  // mientras tanto computeRouteOnMap dibuja la línea punteada aproximada;
+  // en cuanto se habilite la Routes API en Google Cloud Console, la
+  // misma llamada devuelve la ruta real sin tocar código.
+  const onRouteInfoRef = useRef(onRouteInfo);
+  onRouteInfoRef.current = onRouteInfo;
+  useEffect(() => {
+    clearRoutePolylines(routePolylines.current);
+    routePolylines.current = [];
+    const mySeq = ++routeSeq.current;
+    // Sin pin o sin pantalla completa no hay ruta que dibujar.
+    if (!ok || !map.current || !showRoute || !selected?.lat || !selected?.lng) {
+      onRouteInfoRef.current?.(null);
+      return;
+    }
+    // Sin GPS no hay origen: solo acercar al pin (como el mini mapa).
+    if (!userLocation?.lat || !userLocation?.lng) {
+      flyToLocation(map.current, parseFloat(selected.lat), parseFloat(selected.lng), selectionZoom(map.current.getZoom()));
+      onRouteInfoRef.current?.(null);
+      return;
+    }
+    onRouteInfoRef.current?.(null);
+    let cancelled = false;
+    (async () => {
+      const res = await computeRouteOnMap({
+        google: window.google,
+        map: map.current,
+        origin: { lat: userLocation.lat, lng: userLocation.lng },
+        destination: { lat: parseFloat(selected.lat), lng: parseFloat(selected.lng) },
+        travelMode: routeMode,
+      });
+      if (cancelled || mySeq !== routeSeq.current) {
+        clearRoutePolylines(res.polylines);
+        return;
+      }
+      routePolylines.current = res.polylines;
+      onRouteInfoRef.current?.({
+        mode: routeMode,
+        distanceMeters: res.distanceMeters,
+        durationSeconds: res.durationSeconds,
+        approximate: res.approximate,
+      });
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ok, mapReady, showRoute, selected, userLocation, routeMode]);
 
   // Recentrar cuando cambia la ciudad. Antes el mapa arrancaba siempre en
   // Tepic porque la cámara guardada conservaba el centro anterior y nada
@@ -763,6 +790,8 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     prev.selected?.id === next.selected?.id &&
     prev.userLocation?.lat === next.userLocation?.lat &&
     prev.userLocation?.lng === next.userLocation?.lng &&
+    prev.showRoute === next.showRoute &&
+    prev.routeMode === next.routeMode &&
     prev.categories === next.categories &&
     prev.utilityFilter === next.utilityFilter &&
     prev.cityKey === next.cityKey &&

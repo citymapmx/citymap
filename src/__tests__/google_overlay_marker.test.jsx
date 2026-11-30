@@ -150,13 +150,19 @@ describe('fuente: el mapa principal y el selector usan OverlayView, no Marker', 
   const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
   const noMarker = (src) => expect(src).not.toMatch(/new\s+(window\.google\.maps\.|google\.)Marker\s*\(/);
 
-  it('GMap: pin de usuario y de utilidades con OverlayView; legacy con guarda', () => {
+  it('GMap: pin de usuario y de utilidades con OverlayView; legacy migrado a las APIs nuevas', () => {
     const src = read('../components/GMap.jsx');
     noMarker(src);
     expect(src).toContain('createOverlayMarker');
-    expect(src).toContain("typeof window.google.maps.places?.PlacesService !== 'function'");
-    expect(src).toContain("typeof window.google.maps.DirectionsService === 'function'");
-    expect(src).toContain("typeof window.google.maps.DirectionsRenderer === 'function'");
+    // Legacy eliminado en v3.66 y ya sin guardas (29 nov 2026, M1/M4):
+    // ni el servicio viejo de direcciones ni el de lugares se
+    // instancian; las rutas usan la clase Route (computeRouteOnMap) y
+    // los servicios la Places API (New) por REST (searchNearby).
+    expect(src).not.toContain('DirectionsService');
+    expect(src).not.toContain('DirectionsRenderer');
+    expect(src).not.toContain('PlacesService');
+    expect(src).toContain('computeRouteOnMap');
+    expect(src).toContain('places.googleapis.com/v1/places:searchNearby');
   });
 
   it('MapPicker usa OverlayView', () => {
