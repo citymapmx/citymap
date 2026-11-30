@@ -505,7 +505,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
   const hasCityExperiences = experiences.some(e => isNear(e, userCoords, activeCity));
   if (!routeSlug && dbReady && shouldShowCityEmptyState({ hasBusinesses: mapPins.length > 0, hasExperiences: hasCityExperiences, hasEvents: false, hasWidget: hasCivitatisWidget })) {
     return (
-      <div style={{ paddingBottom: 84, minHeight: "100vh", display: "flex", flexDirection: "column", background: dark ? "#0a0a0a" : "#F7F8F6" }}>
+      <div style={{ paddingBottom: 84, minHeight: "100vh", display: "flex", flexDirection: "column", background: dark ? "transparent" : "#F7F8F6" }}>
         <div style={{ padding: "16px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", position: "relative" }}>
           <h1 style={{ fontFamily: "var(--heading)", letterSpacing: 0.5, fontSize: 32, color: T.text, margin: 0, lineHeight: 1.15 }}>{t("revista", "Revista")}</h1>
         </div>
@@ -514,15 +514,30 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
     );
   }
 
+  // Fondo en oscuro: TRANSPARENTE (30 nov 2026, Jonathan: «Aún no
+  // tiene la aurora boreal la sección de artículos»). La #520 solo
+  // transparentó el DETALLE (`ExperienceViewer`); la lista seguía con
+  // la raíz opaca `T.bg` (#18181B) y tapaba la aurora en toda la
+  // sección. En Inicio la raíz es transparente en oscuro
+  // (`GlobalHomeView.jsx`: `dark ? 'transparent' : '#fff'`) y por eso
+  // ahí sí se ve. Aquí igual: solo el fondo de la página deja pasar
+  // la aurora; las tarjetas conservan su superficie. En claro nada
+  // cambia.
   return (
-    <div style={{ paddingBottom: 100, minHeight: "100vh", background: T.bg, fontFamily: "inherit" }}>
+    <div style={{ paddingBottom: 100, minHeight: "100vh", background: dark ? "transparent" : T.bg, fontFamily: "inherit" }}>
       {/* ── ENCABEZADO DE MARCA (29 nov 2026, Jonathan: «Fíjate
           primero como funciona el inicio, así está perfecto») ──
           En Inicio el hero completo se desplaza con la página y NADA
           queda pegado salvo la barra global. Aquí igual: la marca NO
           es sticky y se desplaza con la página como el hero del
           inicio. Solo queda la barra global de App.jsx. ── */}
-      <div style={{ background: T.glassBg, backdropFilter: "blur(24px) saturate(180%)", WebkitBackdropFilter: "blur(24px) saturate(180%)" }}>
+      {/* Cristal translúcido en oscuro (30 nov 2026, aurora en
+          Revista): el mismo `rgba(6,11,20,0.45)` de la barra global
+          de App.jsx (#514) para que la aurora se vea también detrás
+          de la marca; con `T.glassBg` (0.92) quedaba tapada. El blur
+          mantiene legible el logo y el subtítulo. En claro nada
+          cambia. */}
+      <div style={{ background: dark ? "rgba(6,11,20,0.45)" : T.glassBg, backdropFilter: "blur(24px) saturate(180%)", WebkitBackdropFilter: "blur(24px) saturate(180%)" }}>
         <style>{`
           @keyframes expGradientFlow {
             0% { background-position: 100% center; }
@@ -582,7 +597,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
           temas) quedan fijas en su lugar dentro de la página y al bajar
           se van con ella, como cualquier contenido — nada de colapso
           rápido con maxHeight/opacidad. Solo queda la barra global. ── */}
-      <div style={{ background: T.glassBg, backdropFilter: "blur(24px) saturate(180%)", WebkitBackdropFilter: "blur(24px) saturate(180%)", borderBottom: `1px solid ${T.glassBorder}`, paddingTop: 8 }}>
+      <div style={{ background: dark ? "rgba(6,11,20,0.45)" : T.glassBg, backdropFilter: "blur(24px) saturate(180%)", WebkitBackdropFilter: "blur(24px) saturate(180%)", borderBottom: `1px solid ${T.glassBorder}`, paddingTop: 8 }}>
         <style>{`
           @keyframes pillGradientFlow {
             0% { background-position: 0% 50%; }
@@ -742,7 +757,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
         {activeCity === "paris" && <TiqetsParisWidget T={T} dark={dark} />}
       </div>
       {routeSlug && !viewingPlan && !lookupFailed && createPortal(
-        <div role="status" aria-label={t("revista_cargando_articulo", "Cargando artículo")} style={{ position: "fixed", inset: 0, bottom: "calc(57px + env(safe-area-inset-bottom, 8px))", zIndex: 40, background: T.bg, display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div role="status" aria-label={t("revista_cargando_articulo", "Cargando artículo")} style={{ position: "fixed", inset: 0, bottom: "calc(57px + env(safe-area-inset-bottom, 8px))", zIndex: 40, background: dark ? "transparent" : T.bg, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <div style={{ width: 32, height: 32, border: `3px solid ${T.border}`, borderTopColor: T.text, borderRadius: "50%", animation: "spin .8s linear infinite" }} />
         </div>, document.body
       )}
@@ -750,7 +765,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
           con salida, mismo patrón que EventNotFound, en vez del spinner
           infinito. */}
       {routeSlug && !viewingPlan && lookupFailed && createPortal(
-        <div role="status" aria-label={t("revista_articulo_no_existe", "Este artículo ya no está disponible")} style={{ position: "fixed", inset: 0, bottom: "calc(57px + env(safe-area-inset-bottom, 8px))", zIndex: 40, background: T.bg, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, padding: 24, textAlign: "center" }}>
+        <div role="status" aria-label={t("revista_articulo_no_existe", "Este artículo ya no está disponible")} style={{ position: "fixed", inset: 0, bottom: "calc(57px + env(safe-area-inset-bottom, 8px))", zIndex: 40, background: dark ? "transparent" : T.bg, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, padding: 24, textAlign: "center" }}>
           <div style={{ fontSize: 44 }}>📰</div>
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 900, color: T.text }}>{t("revista_articulo_no_existe", "Este artículo ya no está disponible")}</h1>
           <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: T.sub, maxWidth: 360 }}>{t("revista_articulo_no_existe_desc", "Puede que se haya eliminado o que el enlace tenga un error.")}</p>
