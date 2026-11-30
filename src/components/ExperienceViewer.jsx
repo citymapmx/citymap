@@ -312,16 +312,17 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
   // página de atrás, y luego el deslizamiento (y 50→0) dejaba ver por unos
   // milisegundos la lista de Revista que queda detrás del visor. El visor
   // aparece ya en su sitio; al cerrar sí conserva el deslizamiento.
-  // Fondo en oscuro: TRANSPARENTE (29 nov 2026, Jonathan: «En el modo
-  // oscuro también debe tener el fondo de aurora los artículos»). Antes
-  // la raíz pintaba `background: T.bg` (opaco #18181B) y tapaba por
-  // completo la aurora fija de App.jsx (`CosmicBackground`, zIndex 0,
-  // detrás de este portal zIndex 40) — mismo patrón que la #512, pero
-  // aquí la capa opaca era el propio visor. En oscuro la aurora de la
-  // app se ve ahora detrás del artículo, igual que en el resto de la
-  // app; el cuerpo del artículo no tiene fondo propio (el texto va
-  // directo sobre la raíz) y las tarjetas conservan sus fondos
-  // translúcidos, así que sigue legible. En claro nada cambia (T.bg).
+  // Fondo en oscuro: CRISTAL OSCURO (30 nov 2026, Jonathan: «se ve
+  // transparente el artículo, arregla eso»). La #520 dejó la raíz
+  // transparente para que se viera la aurora, pero con la raíz
+  // transparente se veía la lista de Revista de atrás y todo se
+  // encimaba (título con las píldoras, tarjeta de reserva con la
+  // tarjeta de la lista). Ahora la raíz lleva `rgba(24,24,27,0.92)`
+  // + blur: la lista queda totalmente oculta (el blur la deshace y el
+  // 0.92 la tapa) y la aurora apenas se insinúa detrás, igual que en
+  // la barra global. El cuerpo del artículo no tiene fondo propio (el
+  // texto va directo sobre la raíz) y las tarjetas conservan sus
+  // fondos translúcidos. En claro nada cambia (T.bg).
   return createPortal(
     <m.div
       data-article-viewer
@@ -329,7 +330,7 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
       animate={{ y: 0 }}
       exit={{ opacity: 0, y: 50 }}
       transition={{ type: "spring", damping: 25, stiffness: 200 }}
-      style={{ position: 'fixed', inset: 0, bottom: 'calc(57px + env(safe-area-inset-bottom, 8px))', zIndex: 40, background: dark ? "transparent" : T.bg, overflowY: "auto", fontFamily: "inherit" }}
+      style={{ position: 'fixed', inset: 0, bottom: 'calc(57px + env(safe-area-inset-bottom, 8px))', zIndex: 40, background: dark ? "rgba(24,24,27,0.92)" : T.bg, backdropFilter: dark ? "blur(20px) saturate(1.2)" : undefined, WebkitBackdropFilter: dark ? "blur(20px) saturate(1.2)" : undefined, overflowY: "auto", fontFamily: "inherit" }}
     >
       <Helmet>
         <title>{metaTitle}</title>
