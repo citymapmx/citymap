@@ -8,6 +8,8 @@ import OptimizedImage from '../ui/OptimizedImage.jsx';
 import { SRCSET_CARD } from '../../lib/utils.js';
 import { Sk } from '../ui/Skeleton.jsx';
 import { getHeroSubtitle } from '../../lib/heroSubtitle.js';
+import ChristmasSleigh from '../ui/ChristmasSleigh.jsx';
+import { isChristmasSeason } from '../../lib/constants.js';
 
 export default memo(function HomeHero({
   dark, T, t, search, setSearch, localizedPlaceholders, phIdx, 
@@ -121,6 +123,11 @@ export default memo(function HomeHero({
           )}
         </div>
       )}
+
+      {/* Trineo de Santa (Navidad, 1 dic–6 ene): cruza el hero por la
+          banda superior sin tapar el buscador; fuera de temporada no se
+          monta. */}
+      {isChristmasSeason() && <ChristmasSleigh />}
 
       {/* Contenido Header (Por encima del fondo) */}
       <div ref={contentRef} style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", flex: 1 }}>

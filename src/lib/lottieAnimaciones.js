@@ -39,10 +39,20 @@
 //    Elegido por Jonathan de la vista previa «Animaciones de corazón»
 //    (13 nov 2026).
 //
+// 9. Trineo de Santa — «Christmas Sleigh», de Manav Shakya. Cruza el
+//    hero de lado a lado cada 45 s, solo en temporada navideña (1 dic–
+//    6 ene, elección de Jonathan 29 nov 2026). Gratuita bajo la Lottie
+//    Simple License. REMOTA (URL de LottieFiles, verificada, con
+//    Access-Control-Allow-Origin: *): el binario local no viaja por el
+//    flujo de PR (push-files solo acepta UTF-8), así que va por URL como
+//    el reloj y el corazón. Si la URL falla o no hay red, LottieAnim se
+//    oculta solo.
+//    https://lottiefiles.com/free-animation/christmas-sleigh-2BIUpg0zLD
+//
 // Las 1-5 son gratuitas bajo la Lottie Simple License y viven en
 // public/lottie/ como archivos .lottie (dotLottie). Los archivos
 // binarios se suben aparte: el flujo de PR no transporta binarios.
-// Las 6-8 son REMOTAS: no hay binario en el repo, se cargan por URL
+// Las 6-8 y la 9 son REMOTAS: no hay binario en el repo, se cargan por URL
 // con el mismo reproductor (DotLottieReact acepta URL remota; el
 // servidor responde Access-Control-Allow-Origin: *, verificado).
 // Si la URL falla o no hay red, LottieAnim se oculta solo.
@@ -57,3 +67,4 @@ export const CHECK_CONFIRMACION_SRC = '/lottie/check-confirmacion.lottie';
 // blanco; el punto de encuentro ahora usa el icono pin estático.
 export const RELOJ_DURACION_SRC = 'https://assets-v2.lottiefiles.com/a/399811bc-1164-11ee-ab46-5f393e5d8bac/9mUqK6fQog.lottie';
 export const CORAZON_LATE_SRC = 'https://assets-v2.lottiefiles.com/a/1b1f4610-1178-11ee-ac0f-df86f528f719/nW2jpdbaX3.lottie';
+export const TRINEO_NAVIDAD_SRC = 'https://assets-v2.lottiefiles.com/a/8247de68-1184-11ee-8d01-db91541cb76a/i5wAh6HzYW.lottie';
