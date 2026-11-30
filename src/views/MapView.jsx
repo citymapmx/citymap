@@ -274,7 +274,7 @@ export default function MapView() {
                       })}
                     </div>
                     <div style={{ marginTop: 8, fontSize: 13, color: T.sub, fontWeight: 600 }}>
-                      {routeInfo ? `${formatRouteDistance(routeInfo.distanceMeters)} • ${formatRouteDuration(routeInfo.durationSeconds)}${routeInfo.approximate ? " • Ruta aproximada" : ""}` : "Calculando ruta…"}
+                      {routeInfo ? `${formatRouteDistance(routeInfo.distanceMeters)} • ${formatRouteDuration(routeInfo.durationSeconds)}` : "Calculando ruta…"}
                     </div>
                   </>
                 )}

@@ -3,8 +3,11 @@
 // POR QUÉ EXISTE ESTE ARCHIVO: Google eliminó `google.maps.Marker` de la
 // API de JavaScript en el canal weekly (v3.66, referencia oficial
 // actualizada 25 oct 2026: la sección "Marker (deprecated)" aparece
-// tachada, igual que MarkerOptions, PlacesService, DirectionsService y
-// DirectionsRenderer). La app carga el script SIN versión (canal weekly),
+// tachada, igual que MarkerOptions y PlacesService). OJO (30 nov 2026):
+// DirectionsService y DirectionsRenderer NO se eliminaron — verificado
+// en vivo, el archivo weekly SÍ los exporta (el constructor solo avisa
+// deprecación por consola) y las rutas por las calles los usan (GMap.jsx).
+// La app carga el script SIN versión (canal weekly),
 // así que la clase `google.maps.Marker` dejó de existir en tiempo de
 // ejecución y montar Mis Favoritos (PR #267) lanzó
 // `TypeError: ... is not a constructor`, que el ErrorBoundary convirtió
