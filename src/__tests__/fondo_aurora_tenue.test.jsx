@@ -6,10 +6,11 @@ import CosmicBackground from '../components/ui/CosmicBackground.jsx';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-// Fondo con aurora tenue solo arriba (29 nov 2026, elección de Jonathan):
-// reemplaza las bolitas que subían por una franja suave de verde y azul
-// en la banda superior, casi transparente y muy despacio. El resto del
-// fondo queda limpio.
+// Fondo con aurora solo arriba (29 nov 2026, elección de Jonathan):
+// reemplaza las bolitas que subían por una franja de verde y azul en la
+// banda superior, que se note bien y se mueva muy despacio. El resto del
+// fondo queda limpio. Intensidad subida el mismo día («Que se note bien»):
+// con opacidad máx. 0.14 no se veía nada en el teléfono.
 describe('fondo con aurora tenue solo arriba', () => {
   const src = read('../components/ui/CosmicBackground.jsx');
 
@@ -29,14 +30,16 @@ describe('fondo con aurora tenue solo arriba', () => {
     expect(src).toContain('maskImage');
   });
 
-  it('es tenue: verde y azul con opacidad baja (máx 0.15)', () => {
+  it('se nota bien: verde y azul con opacidad claramente visible (0.20–0.30)', () => {
     expect(src).toContain('rgba(52,211,153,');
     expect(src).toContain('rgba(56,189,248,');
     const alphas = [...src.matchAll(/rgba\(\d+,\d+,\d+,([0-9.]+)\)/g)]
       .map((m) => parseFloat(m[1]))
       .filter((a) => a > 0);
     expect(alphas.length).toBeGreaterThan(0);
-    expect(Math.max(...alphas)).toBeLessThanOrEqual(0.15);
+    // Suficiente para verse en el teléfono, sin pasarse a chillón.
+    expect(Math.max(...alphas)).toBeLessThanOrEqual(0.32);
+    expect(Math.min(...alphas)).toBeGreaterThanOrEqual(0.18);
   });
 
   it('se mueve muy despacio (animaciones de 30 s o más)', () => {
