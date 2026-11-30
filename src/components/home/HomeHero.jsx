@@ -109,6 +109,16 @@ export default memo(function HomeHero({
               degradado fuerte 0.60/0.55/0.65: ahí no hay aurora y el
               título necesita ese oscurecido sobre fotos claras. */}
           <div style={{ position: "absolute", inset: 0, background: dark ? "linear-gradient(180deg, rgba(6,11,20,0.42) 0%, rgba(6,11,20,0.34) 45%, rgba(6,11,20,0.48) 100%)" : "linear-gradient(180deg, rgba(0,0,0,0.60) 0%, rgba(0,0,0,0.55) 45%, rgba(0,0,0,0.65) 100%)" }} />
+          {/* Degradado inferior solo en OSCURO (29 nov 2026, Jonathan:
+              en oscuro la foto terminaba de golpe con un borde duro
+              contra el fondo): funde la foto con el fondo de la página
+              (T.bg #18181B) en el borde inferior, igual que en claro se
+              funde a blanco. Solo los últimos 80 px y solo con foto: la
+              aurora se sigue viendo detrás del resto del hero y el
+              buscador sigue mostrando la foto a través del cristal. */}
+          {dark && (
+            <div aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 80, background: "linear-gradient(180deg, rgba(24,24,27,0) 0%, rgba(24,24,27,0.55) 55%, rgba(24,24,27,1) 100%)", pointerEvents: "none" }} />
+          )}
         </div>
       )}
 

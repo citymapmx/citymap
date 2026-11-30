@@ -30,7 +30,7 @@ vi.mock('../lib/supabase.js', () => ({
 const { MOCK_CTX } = vi.hoisted(() => ({
   MOCK_CTX: {
     dark: false,
-    darkT: { text: '#F4F4F5', sub: '#A1A1AA', bg: '#18181B', white: '#232326', border: '#3F3F46', green: '#F4F4F5', greenL: '#232326', red: '#F07060', iconBg: '#2D2D31', dark: true },
+    darkT: { text: '#F4F4F5', sub: '#A1A1AA', bg: '#18181B', white: '#1F1F1F', border: '#3F3F46', green: '#F4F4F5', greenL: '#1F1F1F', red: '#F07060', iconBg: '#2D2D31', dark: true },
     lightT: { text: '#0F1A14', sub: '#6B7280', bg: '#FFFFFF', white: '#FFFFFF', border: '#E5E7EB', green: '#000000', greenL: '#F3F4F6', red: '#DC2626', iconBg: '#F1F5F9', dark: false },
   },
 }));
@@ -76,8 +76,8 @@ describe('contraste: los pares que se arreglaron cumplen WCAG', () => {
     expect(ratio('#18181B', '#CD7F32')).toBeGreaterThanOrEqual(4.5);
     expect(ratio('#18181B', '#C0C0C0')).toBeGreaterThanOrEqual(4.5);
     // Texto del tema oscuro sobre tarjeta oscura (sin cambios).
-    expect(ratio('#F4F4F5', '#232326')).toBeGreaterThanOrEqual(4.5);
-    expect(ratio('#A1A1AA', '#232326')).toBeGreaterThanOrEqual(4.5);
+    expect(ratio('#F4F4F5', '#1F1F1F')).toBeGreaterThanOrEqual(4.5);
+    expect(ratio('#A1A1AA', '#1F1F1F')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('los pares rotos de antes quedan documentados como < 3:1', () => {
@@ -140,7 +140,7 @@ describe('AdminDashboardTab: las MetricCard quedan blancas en oscuro como el res
     const html = renderDash(true);
     expect(html).toContain('background:#FFFFFF');
     expect(html).toContain('color:#0F1A14');
-    expect(html).not.toContain('background:#232326');
+    expect(html).not.toContain('background:#1F1F1F');
     expect(html).not.toContain('color:#F4F4F5');
   });
 

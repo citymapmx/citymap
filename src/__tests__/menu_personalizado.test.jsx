@@ -281,7 +281,7 @@ describe('Menú personalizado: vista previa compacta del diseñador', () => {
   });
 
   it('con «Sin estilo» la vista previa es clara aunque el tema de la app sea oscuro', () => {
-    const darkT = { bg: '#18181B', border: '#3F3F46', text: '#F4F4F5', sub: '#A1A1AA', surface: '#232326' };
+    const darkT = { bg: '#18181B', border: '#3F3F46', text: '#F4F4F5', sub: '#A1A1AA', surface: '#1F1F1F' };
     const html = renderToStaticMarkup(
       <MenuStyleDesigner business={CARRITO} onClose={() => {}} onSaved={() => {}} T={darkT} />
     );

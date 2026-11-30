@@ -7,7 +7,7 @@
 // obtenidos, el «0» de Recompensas, «Progreso de tarjeta», la fecha de
 // Última visita, el email y «Sello #1» del historial quedaban
 // invisibles (1.1:1 / 2.56:1). La corrección es `T.surface || T.card`
-// (#232326 en oscuro, #FFFFFF en claro; con la `surface` que añade el
+// (#1F1F1F en oscuro, #FFFFFF en claro; con la `surface` que añade el
 // coordinador queda idéntico).
 //
 // Además: el botón «− Quitar último sello» usaba #DC2626 sobre oscuro
@@ -89,13 +89,13 @@ const renderWizard = (dark, T) => renderToStaticMarkup(
 );
 
 describe('modo oscuro lealtad: el bug de la ficha del cliente', () => {
-  it('en oscuro las tarjetas de la ficha NO son blancas: fondo #232326 y texto legible', () => {
+  it('en oscuro las tarjetas de la ficha NO son blancas: fondo #1F1F1F y texto legible', () => {
     const html = renderDetail(true);
     expect(html).toContain('Sellos obtenidos');
     expect(html).toContain('Progreso de tarjeta');
     expect(html).toContain('Última visita');
-    // cardStyle con T.surface || T.card: #232326 en oscuro.
-    expect(html).toContain('background:#232326');
+    // cardStyle con T.surface || T.card: #1F1F1F en oscuro.
+    expect(html).toContain('background:#1F1F1F');
     expect(html).not.toContain('background:#fff');
     expect(html).not.toContain('background:#FFFFFF');
     // Texto del tema sobre esa tarjeta: #F4F4F5 y #A1A1AA.
@@ -106,7 +106,7 @@ describe('modo oscuro lealtad: el bug de la ficha del cliente', () => {
   it('en claro las tarjetas siguen blancas, pixel a pixel como antes', () => {
     const html = renderDetail(false);
     expect(html).toContain('background:#FFFFFF');
-    expect(html).not.toContain('background:#232326');
+    expect(html).not.toContain('background:#1F1F1F');
     expect(html).toContain('color:#0F1A14');
   });
 
@@ -135,14 +135,14 @@ describe('modo oscuro lealtad: el bug de la ficha del cliente', () => {
     expect(contrast('#F4F4F5', '#FFFFFF')).toBeLessThan(4.5);
     expect(contrast('#A1A1AA', '#FFFFFF')).toBeLessThan(4.5);
     // La corrección: texto del tema sobre T.card oscuro.
-    expect(contrast('#F4F4F5', '#232326')).toBeGreaterThanOrEqual(4.5);
-    expect(contrast('#A1A1AA', '#232326')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#F4F4F5', '#1F1F1F')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#A1A1AA', '#1F1F1F')).toBeGreaterThanOrEqual(4.5);
     // Rojo y verde de las acciones sobre la tarjeta oscura.
-    expect(contrast('#F07060', '#232326')).toBeGreaterThanOrEqual(4.5);
-    expect(contrast('#4ADE80', '#232326')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#F07060', '#1F1F1F')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#4ADE80', '#1F1F1F')).toBeGreaterThanOrEqual(4.5);
     // URL del QR: T.sub sobre T.card (antes sobre T.border, 4.07:1).
     expect(contrast('#A1A1AA', '#3F3F46')).toBeLessThan(4.5);
-    expect(contrast('#A1A1AA', '#232326')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#A1A1AA', '#1F1F1F')).toBeGreaterThanOrEqual(4.5);
   });
 });
 
@@ -156,7 +156,7 @@ describe('modo oscuro lealtad: hoja de confirmación', () => {
 
   it('en oscuro la hoja es oscura con texto del tema; el confirmar sigue en #DC2626', () => {
     const html = renderSheet(getT(true));
-    expect(html).toContain('background:#232326');
+    expect(html).toContain('background:#1F1F1F');
     expect(html).toContain('color:#F4F4F5');
     expect(html).toContain('color:#A1A1AA');
     expect(html).toContain('background:#DC2626');
@@ -180,14 +180,14 @@ describe('modo oscuro lealtad: asistente de creación', () => {
     const html = renderWizard(true, getT(true));
     expect(html).toContain('Elige tus colores');
     expect(html).toContain('background:#18181B');
-    expect(html).toContain('background:#232326');
+    expect(html).toContain('background:#1F1F1F');
     expect(html).not.toContain('background:#fff');
     // «Paso 1 de 3» en azul claro (el #3B82F6 quedaba a 4.26:1).
     expect(html).toContain('color:#60A5FA');
     expect(html).not.toContain('color:#3B82F6');
     // La vista previa NO se toca: sigue con los colores del negocio.
     expect(html).toContain('background:#1B1107');
-    expect(contrast('#60A5FA', '#232326')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#60A5FA', '#1F1F1F')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('en claro y sin T se ve exacto como antes', () => {
@@ -227,7 +227,7 @@ describe('modo oscuro lealtad: diseñador y escaneo (fuente)', () => {
     const src = read('../views/ScanView.jsx');
     expect(src).toContain('#FBBF24');
     expect(src).toContain('T?.surface || T?.card');
-    expect(contrast('#FBBF24', '#232326')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#FBBF24', '#1F1F1F')).toBeGreaterThanOrEqual(4.5);
     expect(contrast('#D97706', '#FEF3C7')).toBeLessThan(4.5);
   });
 

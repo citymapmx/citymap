@@ -61,4 +61,18 @@ describe('degradado del hero sobre la foto de ciudad', () => {
     }
     expect(darkStops.find((s) => s.pos === 45).alpha).toBeGreaterThanOrEqual(0.3);
   });
+
+  it('en oscuro hay degradado inferior que funde la foto con el fondo de la página (T.bg #18181B)', () => {
+    // 29 nov 2026, Jonathan: en oscuro la foto terminaba de golpe con
+    // un borde duro contra el fondo; en claro se funde a blanco. El
+    // degradado inferior va de transparente a #18181B sólido en el
+    // borde inferior, solo en oscuro y solo con foto.
+    const fade = gradientStops(hero, 'rgba(24,24,27,0)');
+    expect(fade).toHaveLength(3);
+    expect(fade.map((s) => s.pos)).toEqual([0, 55, 100]);
+    expect(fade[0].alpha).toBe(0);
+    expect(fade[2].alpha).toBe(1);
+    // Solo en oscuro: el degradado inferior va detrás de un `{dark &&`.
+    expect(hero).toMatch(/\{dark && \(\s*<div[^>]*linear-gradient\(180deg, rgba\(24,24,27,0\)/);
+  });
 });

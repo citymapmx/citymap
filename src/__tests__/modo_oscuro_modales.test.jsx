@@ -15,14 +15,14 @@ import { getT } from '../lib/constants.js';
 //
 // Contrastes medidos (WCAG, texto sobre su fondo en oscuro):
 //   insignia de pestaña (EventDetailModal)  #FFFFFF/#F4F4F5  1.10:1 → #18181B 16.12:1
-//   «Eliminar evento» (EventDetailModal)    #D94F3D/#232326  3.83:1 → T.red #F07060 5.37:1
+//   «Eliminar evento» (EventDetailModal)    #D94F3D/#1F1F1F  4.03:1 → T.red #F07060 5.64:1
 //   WhatsApp (CreateEventModal)             #FFFFFF/#25D366  1.98:1 → #18181B 8.93:1
-//   «¿Ingresar manual?» (CreateEventModal)  #1A7A5E/#232326  2.98:1 → #4ADE80 8.99:1
-//   «Ocultar» (CreateEventModal)            #D94F3D/#232326  3.83:1 → T.red #F07060 5.37:1
+//   «¿Ingresar manual?» (CreateEventModal)  #1A7A5E/#1F1F1F  3.13:1 → #4ADE80 9.46:1
+//   «Ocultar» (CreateEventModal)            #D94F3D/#1F1F1F  4.03:1 → T.red #F07060 5.64:1
 //   aviso plan gratuito (AddBizModal)       #92400E/#1C1C1E  2.40:1 → #FBBF24 10.19:1
 //   día abierto (AddBizModal)               #FFFFFF/#2997FF  3.02:1 → #000000 6.96:1
-//   error IA (SurpriseModal)                #EF4444/#232326  4.16:1 → #F87171 5.67:1
-//   email soporte (Terms)                   #1877F2/#232326  3.70:1 → #60A5FA 6.16:1
+//   error IA (SurpriseModal)                #EF4444/#1F1F1F  4.38:1 → #F87171 5.96:1
+//   email soporte (Terms)                   #1877F2/#1F1F1F  3.89:1 → #60A5FA 6.48:1
 //
 // NO se tocaron las islas fijas legibles en ambos modos (ClaimModal:
 // hoja blanca + texto oscuro; GalleryModals: visor negro + blanco;
@@ -73,13 +73,13 @@ describe('modo oscuro (modales): cada texto corregido pasa de <4.5:1 a ≥4.5:1'
     // [etiqueta, textoAntes, fondoOscuro, textoDespués]
     ['insignia de pestaña inactiva', '#FFFFFF', '#F4F4F5', '#18181B'],
     ['insignia de pestaña activa', '#FFFFFF', blend('rgba(0,0,0,0.18)', '#F4F4F5'), '#18181B'],
-    ['eliminar evento / ocultar', '#D94F3D', '#232326', '#F07060'],
+    ['eliminar evento / ocultar', '#D94F3D', '#1F1F1F', '#F07060'],
     ['botón WhatsApp', '#FFFFFF', '#25D366', '#18181B'],
-    ['¿Ingresar manual?', '#1A7A5E', '#232326', '#4ADE80'],
+    ['¿Ingresar manual?', '#1A7A5E', '#1F1F1F', '#4ADE80'],
     ['aviso plan gratuito', '#92400E', '#1C1C1E', '#FBBF24'],
     ['día abierto', '#FFFFFF', '#2997FF', '#000000'],
-    ['error IA', '#EF4444', '#232326', '#F87171'],
-    ['email de soporte', '#1877F2', '#232326', '#60A5FA'],
+    ['error IA', '#EF4444', '#1F1F1F', '#F87171'],
+    ['email de soporte', '#1877F2', '#1F1F1F', '#60A5FA'],
   ])('%s: antes <4.5:1 y después ≥4.5:1', (_label, before, bg, after) => {
     expect(contrast(before, bg)).toBeLessThan(4.5);
     expect(contrast(after, bg)).toBeGreaterThanOrEqual(4.5);
@@ -144,7 +144,7 @@ describe('render estático: Terms, ScheduleModal, ClaimModal y OnboardingModal',
     const darkHtml = renderToStaticMarkup(React.createElement(Terms, { T: getT(true), onBack: () => {} }));
     expect(darkHtml).toContain('color:#60A5FA');
     expect(darkHtml).not.toContain('color:#1877F2');
-    expect(darkHtml).toContain('background:#232326');
+    expect(darkHtml).toContain('background:#1F1F1F');
     const lightHtml = renderToStaticMarkup(React.createElement(Terms, { T: getT(false), onBack: () => {} }));
     expect(lightHtml).toContain('color:#1877F2');
     expect(lightHtml).not.toContain('color:#60A5FA');
@@ -157,7 +157,7 @@ describe('render estático: Terms, ScheduleModal, ClaimModal y OnboardingModal',
     const darkHtml = renderToStaticMarkup(
       React.createElement(ScheduleModal, { selected, showSchedule: true, setShowSchedule: () => {} }),
     );
-    expect(darkHtml).toContain('background:#232326');
+    expect(darkHtml).toContain('background:#1F1F1F');
     expect(darkHtml).toContain('color:#F4F4F5');
     expect(darkHtml).toContain('color:#F07060');
     expect(darkHtml).toContain('Cerrado');
