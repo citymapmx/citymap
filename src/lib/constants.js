@@ -100,6 +100,23 @@ const EVENT_CATS = EVENT_CATEGORIES;
 // en lugar de todo el contenido. Para quitarla: poner en false (una línea).
 export const MAINTENANCE_MODE = true;
 
+// ─── NAVIDAD ────────────────────────────────────────────────────────────────
+// Temporada navideña (1 dic – 6 ene, elección de Jonathan 29 nov 2026):
+// nieve en toda la app, trineo de Santa en el hero y destellos dorados en
+// el detalle del evento. Una sola bandera + fecha, estilo MAINTENANCE_MODE:
+// en temporada se enciende solo y el 7 de enero se apaga solo, sin tocar
+// código. Fuera de temporada todo queda exactamente como hoy. Para
+// apagarlo antes de tiempo: CHRISTMAS_SEASON_ENABLED = false.
+export const CHRISTMAS_SEASON_ENABLED = true;
+export function isChristmasSeason(fecha = new Date()) {
+  if (!CHRISTMAS_SEASON_ENABLED) return false;
+  const mes = fecha.getMonth(); // 0 = enero, 11 = diciembre
+  const dia = fecha.getDate();
+  if (mes === 11) return true; // diciembre entero
+  if (mes === 0 && dia <= 6) return true; // hasta el Día de Reyes
+  return false;
+}
+
 // ─── THEME ────────────────────────────────────────────────────────────────────
 const getT = dark => dark ? {
   dark: true,

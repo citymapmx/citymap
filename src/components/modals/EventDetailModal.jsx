@@ -2,13 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useCallback, useState, lazy, Suspen
 import { useLocation, useNavigate } from 'react-router-dom';
 import { m, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useUIStore } from '../../store/useUIStore';
-import { getT, FONT_BIZ, CITY_TZ } from '../../lib/constants';
+import { getT, FONT_BIZ, CITY_TZ, isChristmasSeason } from '../../lib/constants';
 import { getThumbUrl } from '../../lib/utils';
 import { eventUrl } from '../../lib/eventUrls';
 import { eventCalendarDay, isPastEvent, upcomingEvents, formatEventCardDate } from '../../lib/eventListing';
 import { sb, cloudUpload, cloudDelete } from '../../lib/supabase';
 import { EVENT_IMAGE_OPTIMIZE, resolveOptimizeOptions, shouldOptimizeImage } from '../../lib/imageOptimize.js';
 import Icon from '../ui/Icon';
+import TwinklingStars from '../ui/TwinklingStars.jsx';
 import AppDownloadBadges from '../AppDownloadBadges.jsx';
 import SaveHeartButton from '../ui/SaveHeartButton.jsx';
 import EventPoster from '../detail/EventPoster.jsx';
@@ -282,7 +283,14 @@ export default function EventDetailModal() {
             transition={reduceMotion ? { type: "tween", duration: 0 } : SPRING_UI}
             style={{ position: "fixed", inset: 0, background: luma ? `linear-gradient(180deg, ${LUMA_TINT_TOP} 0%, #F7FAF8 220px, #FFFFFF 420px)` : T.bg, zIndex: 100000, overflowY: "auto", overflowX: "hidden", WebkitOverflowScrolling: "touch", overscrollBehavior:"contain", outline:"none", fontFamily: "inherit" }}
           >
-            <div style={{ width: "100%", maxWidth: 460, margin: "0 auto", padding: 0, display: "flex", flexDirection: "column", minHeight: "100%" }}>
+            {/* Estrellas titilantes (nov 2026, Jonathan: solo en el
+                detalle del evento, solo en modo oscuro): capa fija
+                detrás del contenido, no se mueve al hacer scroll y no
+                tapa nada (pointer-events: none). En temporada navideña
+                (1 dic–6 ene) los destellos son dorados y rojos, como
+                luces del árbol; fuera de temporada, blancos. */}
+            {dark && <TwinklingStars variant={isChristmasSeason() ? "gold" : "white"} />}
+            <div style={{ position: "relative", zIndex: 1, width: "100%", maxWidth: 460, margin: "0 auto", padding: 0, display: "flex", flexDirection: "column", minHeight: "100%" }}>
               
               {/* --- HERO IMAGE SECTION (solo eventos vigentes; los pasados van sin foto grande) --- */}
               {isPast ? (

@@ -30,7 +30,7 @@ const AuthModal = lazy(() => import('./components/AuthModal.jsx'));
 const GalleryModals = lazy(() => import('./components/GalleryModals.jsx'));
 import { useFavorites } from './hooks/useFavorites.js';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { CITY_TZ, FONT_BIZ, EVENT_CATS, getT, MAINTENANCE_MODE } from './lib/constants.js';
+import { CITY_TZ, FONT_BIZ, EVENT_CATS, getT, MAINTENANCE_MODE, isChristmasSeason } from './lib/constants.js';
 import { searchMatches } from './lib/utils.js';
 import { prefetchLoyaltyEntries, clearPrefetchedLoyaltyEntries } from './lib/loyaltyMemberships.js';
 import { SPRING_UI } from './lib/spring.js';
@@ -70,6 +70,7 @@ const OnboardingModal = lazy(() => import('./components/modals/OnboardingModal.j
 
 import CountryPickerDropdown from "./components/CountryPickerDropdown.jsx";
 import CosmicBackground from "./components/ui/CosmicBackground.jsx";
+import ChristmasSnow from "./components/ui/ChristmasSnow.jsx";
 import MaintenanceScreen from "./components/MaintenanceScreen.jsx";
 import { resolveMaintenanceBypass, setMaintenanceBypass } from "./lib/maintenanceBypass.js";
 
@@ -1675,6 +1676,9 @@ useEffect(() => {
       <AppContext.Provider value={appContextValue}>
         <div style={{ fontFamily: "'DM Sans',system-ui,sans-serif", background: dark ? "transparent" : T.bg, minHeight: "100vh", width: "100%", position: "relative", transition: "background .3s" }}>
           {dark && <CosmicBackground />}
+          {/* Nieve de temporada (Navidad, 1 dic–6 ene): cae sobre toda la
+              app, en claro y en oscuro; fuera de temporada no se monta. */}
+          {isChristmasSeason() && <ChristmasSnow dark={dark} />}
           <Suspense fallback={<LoaderFallback />}>
             <OnboardingModal 
               T={T} 
@@ -1713,6 +1717,9 @@ useEffect(() => {
 
       <div style={{ fontFamily: "'DM Sans',system-ui,sans-serif", background: dark ? "transparent" : T.bg, minHeight: "100vh", width: "100%", position: "relative", transition: "background .3s" }}>
         {dark && <CosmicBackground />}
+        {/* Nieve de temporada (Navidad, 1 dic–6 ene): cae sobre toda la
+            app, en claro y en oscuro; fuera de temporada no se monta. */}
+        {isChristmasSeason() && <ChristmasSnow dark={dark} />}
         {/* Main app container */}
         <div style={{ width: "100%", margin: "0 auto", minHeight: "100vh", position: "relative", background: dark ? "transparent" : T.bg }}>
         <style>{css}</style>
