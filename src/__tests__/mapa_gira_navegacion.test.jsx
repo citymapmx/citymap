@@ -112,13 +112,18 @@ describe('mapa gira en navegación: cableado en la app', () => {
     expect(gmapSrc).toContain('rotate(${mapRotated ? 0 : heading}deg)');
   });
 
-  it('la brújula alterna girado / norte arriba y sigue recentrando', () => {
-    // El tap en la brújula alterna el modo además de recentrar.
-    expect(gmapSrc).toContain('setNavNorthUp((v) => !v)');
+  it('la brújula alterna girado / norte arriba SOLO si el mapa ya está centrado, y sigue recentrando', () => {
+    // El tap en la brújula alterna el modo además de recentrar, pero
+    // solo cuando el mapa ya está centrado en el usuario (30 nov
+    // 2026, Jonathan: no se veía que girara): pulsar para recentrar
+    // con el mapa lejos ya no apaga el giro por accidente.
+    expect(gmapSrc).toContain('if (alreadyCentered) setNavNorthUp((v) => !v)');
+    expect(gmapSrc).toContain('haversineMeters(center.lat(), center.lng(), pos.lat, pos.lng) < 50');
     // Al iniciar la navegación vuelve a girado (por defecto).
     expect(gmapSrc).toContain('setNavNorthUp(false)');
-    // GMap le pasa a la brújula el rumbo aplicado al mapa.
+    // GMap le pasa a la brújula el rumbo aplicado al mapa y el modo.
     expect(gmapSrc).toContain('mapHeading={appliedMapHeading}');
+    expect(gmapSrc).toContain('northUp={navNorthUp}');
   });
 
   it('al salir de navegación el mapa vuelve al norte (objetivo 0)', () => {

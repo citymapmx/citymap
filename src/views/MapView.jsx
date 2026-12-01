@@ -374,14 +374,33 @@ export default function MapView() {
       return;
     }
     const wrap = mapWrapRef.current;
-    const card = wrap?.querySelector(`[data-pin-card="${CSS.escape(mapPin.id)}"]`);
-    if (!wrap || !card) return;
-    const r = card.getBoundingClientRect();
-    const w = wrap.getBoundingClientRect();
-    const off = (r.top - w.top + r.height) / 2;
-    setPinCenterOffset((prev) => (Math.abs(prev - off) > 1 ? off : prev));
-    const bottom = r.bottom - w.top;
-    setPinCardBottom((prev) => (Math.abs(prev - bottom) > 1 ? bottom : prev));
+    if (!wrap) return;
+    const measure = () => {
+      // Al cambiar entre tarjeta completa y compacta (al iniciar la
+      // navegación, o al desplegarla) AnimatePresence deja las DOS en
+      // el DOM durante la animación de salida (0.4 s) con el mismo
+      // data-pin-card: querySelector cogía la primera (la completa,
+      // más alta por la foto) y el panel de maniobra quedaba flotando
+      // a mitad de pantalla con un hueco (30 nov 2026, Jonathan). La
+      // compacta va después en el DOM, así que con tarjeta compacta
+      // se mide la última y si no la primera; cuando solo hay una, es
+      // la misma. Esto también centra el pin con la altura correcta.
+      const cards = wrap.querySelectorAll(`[data-pin-card="${CSS.escape(mapPin.id)}"]`);
+      const card = navCompact ? cards[cards.length - 1] : cards[0];
+      if (!card) return;
+      const r = card.getBoundingClientRect();
+      const w = wrap.getBoundingClientRect();
+      const off = (r.top - w.top + r.height) / 2;
+      setPinCenterOffset((prev) => (Math.abs(prev - off) > 1 ? off : prev));
+      const bottom = r.bottom - w.top;
+      setPinCardBottom((prev) => (Math.abs(prev - bottom) > 1 ? bottom : prev));
+    };
+    measure();
+    // Re-medir al terminar la animación de salida (0.4 s): si la
+    // medida inicial cayó en plena transición, la segunda ya ve solo
+    // la tarjeta actual.
+    const t = setTimeout(measure, 500);
+    return () => clearTimeout(t);
     // Solo cuando cambia algo que mueve la tarjeta (E11, 30 nov 2026,
     // análisis de la sección): antes se medía en CADA render,
     // incluido cada fix GPS en navegación (mide dos veces el layout

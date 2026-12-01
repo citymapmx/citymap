@@ -1171,9 +1171,20 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     // En navegación el tap en la brújula además alterna entre mapa
     // girado al rumbo y norte arriba (30 nov 2026, mapa que gira):
     // al pasar a norte arriba la flecha vuelve a girar con el rumbo;
-    // al volver, el mapa gira al rumbo. Fuera de navegación no hay
-    // nada que alternar.
-    if (navActiveRef.current) setNavNorthUp((v) => !v);
+    // al volver, el mapa gira al rumbo. PERO solo si el mapa ya está
+    // centrado en el usuario (30 nov 2026, Jonathan: no se veía que
+    // girara): pulsar la brújula para recentrar cuando el mapa está
+    // lejos apagaba el giro sin querer y sin ningún indicador. Si el
+    // mapa está lejos, el tap solo recentra y reanuda el seguimiento;
+    // si ya está centrado, alterna el modo. Fuera de navegación no
+    // hay nada que alternar.
+    if (navActiveRef.current) {
+      const center = map.current.getCenter();
+      const alreadyCentered = center
+        && haversineMeters(center.lat(), center.lng(), pos.lat, pos.lng) < 50
+        && (map.current.getZoom() ?? 0) >= 17;
+      if (alreadyCentered) setNavNorthUp((v) => !v);
+    }
     map.current.panTo({ lat: pos.lat, lng: pos.lng });
     lastProgrammaticZoomAtRef.current = Date.now();
     map.current.setZoom(18);
@@ -1204,6 +1215,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         navMode={navActive}
         heading={navHeading}
         mapHeading={appliedMapHeading}
+        northUp={navNorthUp}
         // Con la barra inferior la brújula sube con el resto de
         // botones (30 nov 2026): antes quedaba fija en bottom 82 y el
         // botón de ubicación (bottom 100) la tapaba entera, así que no
@@ -1212,6 +1224,13 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         bottom={bottomBarVisible ? 152 : 82}
         onRecenter={recenterOnUser}
       />
+      {/* Mi Ubicación — SOLO fuera de navegación (30 nov 2026,
+          Jonathan: en navegación ya no es importante y al pulsarlo
+          se alejaba): en navegación la brújula ya recentra (zoom 18
+          y reanuda el seguimiento), y este botón volaba a zoom 15
+          fijo con flyToLocation y además pausaba el seguimiento al
+          interpretarse su zoom como manual. */}
+      {!navActive && (
       <div style={{
         position: "absolute",
         // Con la barra inferior de ruta/navegación, los botones
@@ -1266,6 +1285,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           </svg>
         </button>
       </div>
+      )}
     </div>
   );
 }, (prev, next) => {
