@@ -110,6 +110,11 @@ export default function MapView() {
   // despliega entera y otra chevron la vuelve a compactar.
   const [navCardExpanded, setNavCardExpanded] = useState(false);
   const navCompact = navActive && !navCardExpanded;
+  // Respaldo del logo de la tarjeta compacta (30 nov 2026): la foto
+  // viene de Storage (restringido con 402 hasta el 2 dic) y si falla
+  // al cargar se muestra el emoji en vez del «?» de imagen rota.
+  const [navLogoFailed, setNavLogoFailed] = useState(false);
+  useEffect(() => { setNavLogoFailed(false); }, [mapPin?.id]);
   const routeInfoRef = useRef(routeInfo);
   routeInfoRef.current = routeInfo;
   const navStepIndexRef = useRef(0);
@@ -1187,8 +1192,8 @@ export default function MapView() {
                       : mapPin._isUtility
                         ? null
                         : (mapPin.logo_url || mapPin.photos?.[0]?.url || mapPin.banner_url || null);
-                    if (logoSrc) {
-                      return <img src={getThumbUrl(logoSrc, 200, 200)} alt="" style={{ width: 44, height: 44, borderRadius: 12, objectFit: "cover", flexShrink: 0, background: T.bg }} />;
+                    if (logoSrc && !navLogoFailed) {
+                      return <img src={getThumbUrl(logoSrc, 200, 200)} alt="" onError={() => setNavLogoFailed(true)} style={{ width: 44, height: 44, borderRadius: 12, objectFit: "cover", flexShrink: 0, background: T.bg }} />;
                     }
                     if (mapPin._isEvent) return null;
                     let emojiVal = mapPin._isUtility

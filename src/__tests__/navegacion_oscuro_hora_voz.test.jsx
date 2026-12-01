@@ -171,6 +171,22 @@ describe('voz en navegación: síntesis', () => {
   });
 });
 
+describe('respaldo del logo de la tarjeta compacta ante error de carga', () => {
+  it('imagen que falla → emoji; imagen que carga → imagen (30 nov 2026)', () => {
+    // La foto viene de Storage (restringido con 402 hasta el 2 dic):
+    // si falla al cargar, el onError marca el fallo y la miniatura
+    // cae al mismo respaldo del emoji que cuando no hay imagen.
+    const nav = mapViewSrc.slice(mapViewSrc.indexOf('Tarjeta compacta de navegación'), mapViewSrc.indexOf('Panel de la siguiente maniobra'));
+    expect(nav).toContain('onError={() => setNavLogoFailed(true)}');
+    expect(nav).toContain('if (logoSrc && !navLogoFailed)');
+    // El respaldo es el de siempre: cajita con el emoji del negocio
+    // (o ⛽/🏧 en servicios); en eventos, nada (como sin imagen).
+    expect(nav).toContain('bizEmoji(mapPin, cats.find(c => c.id === mapPin.category)?.icon)');
+    // Al cambiar de pin se reintenta la imagen (el fallo no queda pegado).
+    expect(mapViewSrc).toContain('useEffect(() => { setNavLogoFailed(false); }, [mapPin?.id])');
+  });
+});
+
 describe('voz y hora de llegada: cableado en MapView', () => {
   it('la barra inferior muestra la hora de llegada junto al tiempo', () => {
     expect(mapViewSrc).toContain('formatArrivalTime');
