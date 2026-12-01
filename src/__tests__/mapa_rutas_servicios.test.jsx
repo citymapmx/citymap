@@ -28,12 +28,22 @@ const routeSrc = readFileSync(new URL('../lib/route.js', import.meta.url), 'utf8
 // (Jonathan 30 nov: «Eso de la línea punteada quítalo, no es
 // necesario»): si Directions no existe o la ruta falla, no se dibuja
 // ninguna línea, solo se acerca al pin.
+//
+// 30 nov 2026 (Jonathan, con captura: el panel de modos quedaba
+// tapado detrás de la tarjeta del pin): el panel flotante se quitó
+// por completo y los controles viven DENTRO de la tarjeta del pin
+// (`routeControls` en `MapView.jsx`): solo píldoras Auto / A pie /
+// Bici + distancia y tiempo en texto corto, con ruta activa. El panel
+// quedaba tapado porque la tarjeta pinta con zIndex 100000 por encima
+// del contenedor del mapa (zIndex 99999) y el panel, aunque tenía
+// zIndex 100001, no salía de su propio contexto de apilamiento.
+// Vale para las tres tarjetas (negocio, servicio y evento).
 describe('mapa: rutas en vivo (M1)', () => {
   it('hay tres modos: a pie, en auto y en bici', () => {
     expect(ROUTE_MODES.map((m) => m.id)).toEqual(['DRIVING', 'WALKING', 'BICYCLING']);
     expect(getRouteMode('WALKING').label).toBe('A pie');
-    expect(getRouteMode('DRIVING').label).toBe('En auto');
-    expect(getRouteMode('BICYCLING').label).toBe('En bici');
+    expect(getRouteMode('DRIVING').label).toBe('Auto');
+    expect(getRouteMode('BICYCLING').label).toBe('Bici');
     expect(getRouteMode('LOCO').id).toBe('DRIVING');
   });
 
@@ -95,7 +105,7 @@ describe('mapa: rutas en vivo (M1)', () => {
     expect(preloadSrc).not.toContain('libraries=places,marker,routes');
   });
 
-  it('la tarjeta del pin tiene botón Ruta y el panel de modos', () => {
+  it('la tarjeta del pin tiene botón Ruta y las píldoras de modo dentro (sin panel flotante)', () => {
     expect(mapSrc).toContain('onClick={openRoute}');
     expect(mapSrc).toContain('ROUTE_MODES.map');
     expect(mapSrc).toContain('routeMode={routeMode}');
@@ -103,6 +113,26 @@ describe('mapa: rutas en vivo (M1)', () => {
     // El cambio de modo o de pantalla completa vuelve a dibujar la ruta.
     expect(gmapSrc).toContain('prev.showRoute === next.showRoute');
     expect(gmapSrc).toContain('prev.routeMode === next.routeMode');
+    // No hay panel flotante de ruta: ni su título, ni su X, ni su
+    // posición fija arriba (era lo que quedaba tapado detrás de la
+    // tarjeta). La X de la tarjeta solo cierra el pin (y con él la
+    // ruta); la de «Activar GPS» sigue dentro de la tarjeta.
+    expect(mapSrc).not.toContain('Cerrar ruta');
+    expect(mapSrc).not.toContain('Ruta a {mapPin.name');
+    expect(mapSrc).not.toContain('safeAreaTop(12)');
+    // Las píldoras viven DENTRO de la tarjeta: el helper se usa en
+    // las tres tarjetas (negocio, servicio y evento).
+    expect((mapSrc.match(/\{routeControls\(/g) || []).length).toBe(3);
+    expect(mapSrc).toContain('{routeControls(true)}');
+    // Al tocar una píldora cambia el travelMode (sin abrir el detalle
+    // del evento, cuyo contenedor tiene onClick propio).
+    expect(mapSrc).toContain('e.stopPropagation(); setRouteMode(m.id)');
+    // El resumen corto (distancia • tiempo) vive en la tarjeta, y
+    // sin GPS la tarjeta pide activar la ubicación.
+    expect(mapSrc).toContain('formatRouteDistance(routeInfo.distanceMeters)');
+    expect(mapSrc).toContain('formatRouteDuration(routeInfo.durationSeconds)');
+    expect(mapSrc).toContain('Calculando ruta');
+    expect(mapSrc).toContain('Activa tu ubicación para ver la ruta');
   });
 });
 

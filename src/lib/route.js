@@ -15,13 +15,16 @@
 // la ruta falla, no se dibuja ninguna línea, solo se acerca al pin.
 //
 // Este archivo ya solo guarda los modos de ruta y el formato del
-// resumen que muestra el panel (distancia y tiempo de la ruta real).
+// resumen que muestra la tarjeta del pin (distancia y tiempo de la
+// ruta real). Los controles viven dentro de la tarjeta (`MapView.jsx`,
+// `routeControls`), no en un panel flotante: el panel quedaba tapado
+// detrás de la tarjeta (30 nov 2026).
 
 // Modos de ruta (M1): a pie, en auto y en bici.
 export const ROUTE_MODES = [
-  { id: "DRIVING", label: "En auto", emoji: "🚗", kmh: 28 },
+  { id: "DRIVING", label: "Auto", emoji: "🚗", kmh: 28 },
   { id: "WALKING", label: "A pie", emoji: "🚶", kmh: 5 },
-  { id: "BICYCLING", label: "En bici", emoji: "🚲", kmh: 15 },
+  { id: "BICYCLING", label: "Bici", emoji: "🚲", kmh: 15 },
 ];
 
 export function getRouteMode(id) {
