@@ -77,10 +77,14 @@ export default function MapView() {
   // esta vista (watchPosition propio con alta precisión): NO se escribe
   // en `userCoords` global, porque ese watch (50 m, baja precisión)
   // alimenta media app y cada actualización re-renderizaría todo.
-  // El mapa NO gira (el mapa web de Google no lo permite): solo la
-  // flecha. Sin voz (no pedida) y solo con la app abierta y la
-  // pantalla encendida: en segundo plano el GPS se duerme.
-  const [navActive, setNavActive] = useState(false);
+  // El mapa gira con el rumbo en navegación (vectorial, 30 nov 2026):
+  // la flecha apunta arriba con el mapa girado. Sin voz (no pedida)
+  // y solo con la app abierta y la pantalla encendida: en segundo plano
+  // el GPS se duerme.
+  // navActive vive en useUIStore (no local): App.jsx la lee para
+  // ocultar la píldora «Volver a mantenimiento» en navegación.
+  const navActive = useUIStore(s => s.navActive);
+  const setNavActive = useUIStore(s => s.setNavActive);
   // Baja precisión tras un timeout de GPS (E8, 30 nov 2026, análisis
   // de la sección): antes de avisar de la pérdida de señal, el watch
   // reintenta solo con `enableHighAccuracy: false`.
@@ -140,6 +144,11 @@ export default function MapView() {
   };
   const stopNavigationRef = useRef(stopNavigation);
   stopNavigationRef.current = stopNavigation;
+
+  // Al desmontar la vista, la navegación no queda encendida en el
+  // store: si el usuario cambia de sección navegando, la píldora
+  // «Volver a mantenimiento» seguiría oculta fuera del mapa.
+  useEffect(() => () => { useUIStore.getState().setNavActive(false); }, []);
 
   const startNavigation = (originOverride) => {
     if (!mapPin || !routeInfo?.steps?.length) return;
@@ -660,6 +669,16 @@ export default function MapView() {
                 position: absolute;
                 inset: -8px;
               }
+              /* Chevron de navegación (30 nov 2026, tarjeta del pin):
+                 el padding visible bajó a 2px 0 4px para quitar el
+                 espacio muerto blanco debajo de las píldoras, así que
+                 el ::after crece a 12 px por lado para mantener los
+                 44 px efectivos de E10 (20 px visibles + 24 px). */
+              .nav-chevron::after {
+                content: "";
+                position: absolute;
+                inset: -12px;
+              }
             `}</style>
             <div style={{ padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 10px", background: T.white, textAlign: "center" }}>
               <img
@@ -807,7 +826,7 @@ export default function MapView() {
               }}
               onClick={() => { setOpenedFromMap(true); setSelectedEvent(mapPin); setMapPin(null); }}
             >
-              <div className="scale-in-center" style={{ background: T.white, borderRadius: mapFullScreen ? "0 0 24px 24px" : 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, borderTop: mapFullScreen ? "none" : undefined, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
+              <div className="scale-in-center" style={{ background: T.white, borderRadius: 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
               <div style={{ width: "100%", height: 260, background: "#111", position: "relative" }}>
                 <button onClick={(e) => { e.stopPropagation(); setMapPin(null); }} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
                   <Icon name="x" size={14} color={glassCircleIcon} />
@@ -858,7 +877,7 @@ export default function MapView() {
                   el botón circular de antes se solapaba con el de
                   reducir el mapa arriba a la derecha. */}
               {navActive && (
-                <button onClick={(e) => { e.stopPropagation(); setNavCardExpanded(false); }} aria-label="Compactar tarjeta" className="press glass-touch" style={{ width: "100%", background: "transparent", border: "none", padding: "8px 0 10px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
+                <button onClick={(e) => { e.stopPropagation(); setNavCardExpanded(false); }} aria-label="Compactar tarjeta" className="press glass-touch nav-chevron" style={{ width: "100%", background: "transparent", border: "none", padding: "2px 0 4px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
                   <span style={{ fontSize: 14, fontWeight: 800, color: T.sub, lineHeight: 1 }}>⌃</span>
                 </button>
               )}
@@ -896,7 +915,7 @@ export default function MapView() {
                 zIndex: 100000
               }}
             >
-              <div className="scale-in-center" style={{ background: T.white, borderRadius: mapFullScreen ? "0 0 24px 24px" : 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, borderTop: mapFullScreen ? "none" : undefined, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
+              <div className="scale-in-center" style={{ background: T.white, borderRadius: 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
               {/* Imagen Banner */}
               <div style={{ width: "100%", height: 110, background: T.bg, position: "relative" }}>
                 <button onClick={() => setMapPin(null)} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
@@ -998,7 +1017,7 @@ export default function MapView() {
                   el botón circular de antes se solapaba con el de
                   reducir el mapa arriba a la derecha. */}
               {navActive && (
-                <button onClick={(e) => { e.stopPropagation(); setNavCardExpanded(false); }} aria-label="Compactar tarjeta" className="press glass-touch" style={{ width: "100%", background: "transparent", border: "none", padding: "8px 0 10px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
+                <button onClick={(e) => { e.stopPropagation(); setNavCardExpanded(false); }} aria-label="Compactar tarjeta" className="press glass-touch nav-chevron" style={{ width: "100%", background: "transparent", border: "none", padding: "2px 0 4px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
                   <span style={{ fontSize: 14, fontWeight: 800, color: T.sub, lineHeight: 1 }}>⌃</span>
                 </button>
               )}
@@ -1033,7 +1052,7 @@ export default function MapView() {
                 zIndex: 100000
               }}
             >
-              <div className="scale-in-center" style={{ background: T.white, borderRadius: mapFullScreen ? "0 0 24px 24px" : 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, borderTop: mapFullScreen ? "none" : undefined, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden", padding: "12px 14px 10px", gap: 6 }}>
+              <div className="scale-in-center" style={{ background: T.white, borderRadius: 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden", padding: "12px 14px 6px", gap: 6, textAlign: "left" }}>
                 {/* La X va a la izquierda, como en las de negocio y
                     evento (30 nov 2026, revisión de la sección): a la
                     derecha se solapaba con el botón de reducir el mapa
@@ -1067,7 +1086,7 @@ export default function MapView() {
                     el botón circular de antes se solapaba con el de
                     reducir el mapa arriba a la derecha. */}
                 {navActive && (
-                  <button onClick={(e) => { e.stopPropagation(); setNavCardExpanded(false); }} aria-label="Compactar tarjeta" className="press glass-touch" style={{ width: "100%", background: "transparent", border: "none", padding: "8px 0 10px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
+                  <button onClick={(e) => { e.stopPropagation(); setNavCardExpanded(false); }} aria-label="Compactar tarjeta" className="press glass-touch nav-chevron" style={{ width: "100%", background: "transparent", border: "none", padding: "2px 0 4px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
                     <span style={{ fontSize: 14, fontWeight: 800, color: T.sub, lineHeight: 1 }}>⌃</span>
                   </button>
                 )}
@@ -1100,14 +1119,39 @@ export default function MapView() {
                 zIndex: 100000
               }}
             >
-              <div className="scale-in-center" style={{ background: T.white, borderRadius: mapFullScreen ? "0 0 24px 24px" : 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, borderTop: mapFullScreen ? "none" : undefined, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden", padding: "12px 14px 10px", gap: 6 }}>
+              <div className="scale-in-center" style={{ background: T.white, borderRadius: 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden", padding: "12px 14px 6px", gap: 6, textAlign: "left" }}>
                 {/* La cabecera NO se toca (30 nov 2026, revisión de
                     la sección): la cabecera tocable duplicaba la
                     chevron ⌄ de abajo — dos controles con la misma
                     acción y la misma etiqueta. Solo queda la chevron
                     centrada de abajo, que ya es de ancho completo. */}
-                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+                <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                  {/* Logotipo junto al nombre (30 nov 2026, Jonathan):
+                      44 px con esquinas redondeadas. Negocio: logo o
+                      primera foto; evento: póster; servicio: emoji.
+                      Si no hay imagen, cajita con el emoji. */}
+                  {(() => {
+                    const logoSrc = mapPin._isEvent
+                      ? (mapPin.img_url || mapPin.img || null)
+                      : mapPin._isUtility
+                        ? null
+                        : (mapPin.logo_url || mapPin.photos?.[0]?.url || mapPin.banner_url || null);
+                    if (logoSrc) {
+                      return <img src={getThumbUrl(logoSrc, 200, 200)} alt="" style={{ width: 44, height: 44, borderRadius: 12, objectFit: "cover", flexShrink: 0, background: T.bg }} />;
+                    }
+                    if (mapPin._isEvent) return null;
+                    let emojiVal = mapPin._isUtility
+                      ? (mapPin._utilityType === "gas_station" ? "⛽" : "🏧")
+                      : bizEmoji(mapPin, cats.find(c => c.id === mapPin.category)?.icon);
+                    let cleanEmoji = typeof emojiVal === 'string' ? emojiVal.trim() : emojiVal;
+                    let isImg = typeof cleanEmoji === 'string' && (cleanEmoji.toLowerCase().endsWith('.svg') || cleanEmoji.toLowerCase().endsWith('.png'));
+                    return (
+                      <div style={{ width: 44, height: 44, borderRadius: 12, background: dark ? "rgba(255,255,255,0.06)" : "#F3F4F6", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, flexShrink: 0 }}>
+                        {isImg ? <img src={`/${cleanEmoji}`} alt="" style={{ width: 28, height: 28, objectFit: "contain" }} /> : cleanEmoji}
+                      </div>
+                    );
+                  })()}
+                  <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: 1 }}>
                     <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 17, color: T.text, lineHeight: 1.15 }}>{mapPin.name || mapPin.title}</div>
                     <div style={{ fontSize: 12, color: T.sub, fontWeight: 600 }}>
                       {mapPin._isUtility
@@ -1121,14 +1165,14 @@ export default function MapView() {
                 {userCoords && mapPin.lat && (
                   <div style={{ fontSize: 12, color: T.sub, display: "flex", gap: 5, alignItems: "center", fontWeight: 600 }}>
                     <Icon name="pin" size={11} color={T.sub} />
-                    <span>A {(() => { const d = getKm(userCoords.lat, userCoords.lng, parseFloat(mapPin.lat), parseFloat(mapPin.lng)); return d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`; })()} en línea recta{routeInfo ? ` • ${formatRouteDistance(routeInfo.distanceMeters)} por ruta` : ""}</span>
+                    <span>A {(() => { const d = getKm(userCoords.lat, userCoords.lng, parseFloat(mapPin.lat), parseFloat(mapPin.lng)); return d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`; })()} en línea recta</span>
                   </div>
                 )}
                 {routeControls(false, true)}
                 {/* Chevron centrada en el borde inferior para desplegar
                     (30 nov 2026): el botón circular de antes se
                     solapaba con el de reducir el mapa. */}
-                <button onClick={() => setNavCardExpanded(true)} aria-label="Desplegar tarjeta" className="press glass-touch" style={{ width: "100%", background: "transparent", border: "none", padding: "8px 0 10px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
+                <button onClick={() => setNavCardExpanded(true)} aria-label="Desplegar tarjeta" className="press glass-touch nav-chevron" style={{ width: "100%", background: "transparent", border: "none", padding: "2px 0 4px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
                   <span style={{ fontSize: 14, fontWeight: 800, color: T.sub, lineHeight: 1 }}>⌄</span>
                 </button>
               </div>

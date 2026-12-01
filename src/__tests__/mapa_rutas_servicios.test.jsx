@@ -173,9 +173,12 @@ describe('mapa: rutas en vivo (M1)', () => {
     expect(mapSrc).not.toContain('top: "15%"');
     expect(mapSrc).not.toContain('top: "20%"');
     expect(mapSrc).not.toContain('top: mapFullScreen ? safeAreaTop(72) : 0');
-    // Esquinas redondeadas en las cuatro en incrustado; cuadradas
-    // arriba y redondeadas abajo a pantalla completa, en las tres.
-    expect((mapSrc.match(/borderRadius: mapFullScreen \? "0 0 24px 24px" : 24/g) || []).length).toBe(4);
+    // Esquinas redondeadas en las cuatro, en incrustado y a pantalla
+    // completa (30 nov 2026, Jonathan): la tarjeta no llega hasta
+    // arriba del todo (safe area), así que las de arriba también van
+    // redondeadas; antes eran cuadradas arriba a pantalla completa.
+    expect((mapSrc.match(/borderRadius: 24/g) || []).length).toBe(4);
+    expect(mapSrc).not.toContain('borderRadius: mapFullScreen ? "0 0 24px 24px" : 24');
     // La salida de framer-motion conserva el centrado en incrustado
     // (x/y -50%) y no lo necesita a pantalla completa.
     expect(mapSrc).toContain('x: "-50%", y: "-50%"');
@@ -189,7 +192,9 @@ describe('mapa: rutas en vivo (M1)', () => {
     expect(mapSrc).toContain('height: 260');
     expect(mapSrc).not.toContain('height: 373');
     expect(mapSrc).toContain('padding: "10px 14px 12px"');
-    expect(mapSrc).toContain('padding: "12px 14px 10px"');
+    // Servicio y compacta con el inferior en 6 (30 nov 2026,
+    // tarjeta del pin: quitar el espacio muerto blanco).
+    expect(mapSrc).toContain('padding: "12px 14px 6px"');
   });
 
   it('no hay línea punteada aproximada en ningún lado', () => {
@@ -465,9 +470,11 @@ describe('mapa: tarjeta del pin centrada en incrustado, arriba completa a pantal
     expect(mapSrc).toContain('backdropFilter: "blur(12px)"');
     expect(mapSrc).toContain('background: dark ? "rgba(35,35,38,0.9)" : "rgba(255,255,255,0.9)"');
     expect((mapSrc.match(/\.\.\.glassCircleBtn/g) || []).length).toBe(4);
-    // Nada del viejo 44 del botón de ampliar ni del blur(6px) de las
-    // X sólidas oscuras.
-    expect(mapSrc).not.toContain('width: 44, height: 44');
+    // Nada del viejo 44 del botón de ampliar (círculo de 44) ni del
+    // blur(6px) de las X sólidas oscuras. El 44×44 que queda es el
+    // logotipo de la tarjeta compacta de navegación (borderRadius 12,
+    // no círculo), no un botón.
+    expect(mapSrc).not.toContain('width: 44, height: 44, borderRadius: "50%"');
     expect(mapSrc).not.toContain('blur(6px)');
     // El botón de reducir queda visible por encima de la tarjeta a
     // pantalla completa (la tarjeta va pegada hasta arriba).

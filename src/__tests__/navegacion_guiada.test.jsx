@@ -311,9 +311,10 @@ describe('revisión de toda la sección del mapa: doble chevron, botón Ruta y r
     // la misma esquina que el botón de reducir el mapa — dos
     // círculos de vidrio de 28 casi encima, el doble botón de la
     // captura. Las de negocio y evento ya la tenían a la izquierda;
-    // la de servicio se pone igual. Solo queda un space-between en
-    // la sección: la cabecera de la compacta de navegación.
-    expect((mapSrc.match(/justifyContent: "space-between", gap: 8/g) || []).length).toBe(1);
+    // la de servicio se pone igual. Ya no queda ningún space-between
+    // en las cabeceras: la compacta de navegación ahora es logo +
+    // nombre (gap 10, sin space-between) desde el 30 nov 2026.
+    expect(mapSrc).not.toContain('justifyContent: "space-between", gap: 8');
     // Siguen siendo 4 los botones de vidrio (reducir + 3 X).
     expect((mapSrc.match(/\.\.\.glassCircleBtn/g) || []).length).toBe(4);
   });

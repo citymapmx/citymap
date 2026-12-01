@@ -59,10 +59,10 @@ describe('map pin detail: scale-in-center entrance', () => {
     // exterior, aparecerían antes de la clase o duplicados.
     const count = (block, s) => block.split(s).length - 1;
     for (const [block, radius, shadow] of [
-      [ev, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
-      [biz, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
-      [util, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
-      [nav, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
+      [ev, 'borderRadius: 24', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
+      [biz, 'borderRadius: 24', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
+      [util, 'borderRadius: 24', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
+      [nav, 'borderRadius: 24', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
       [gps, 'borderRadius: 20', 'boxShadow: "0 12px 32px rgba(0,0,0,0.2)"'],
     ]) {
       const animAt = block.indexOf('className="scale-in-center"');
@@ -73,10 +73,10 @@ describe('map pin detail: scale-in-center entrance', () => {
       expect(count(block, shadow)).toBe(1);
       expect(block.indexOf(shadow)).toBeGreaterThan(animAt);
     }
-    expect(count(ev, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24')).toBe(1);
-    expect(count(biz, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24')).toBe(1);
-    expect(count(util, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24')).toBe(1);
-    expect(count(nav, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24')).toBe(1);
+    expect(count(ev, 'borderRadius: 24')).toBe(1);
+    expect(count(biz, 'borderRadius: 24')).toBe(1);
+    expect(count(util, 'borderRadius: 24')).toBe(1);
+    expect(count(nav, 'borderRadius: 24')).toBe(1);
   });
 
   it('applies scale-in-center to the compact navigation card', () => {

@@ -122,6 +122,15 @@ export const useUIStore = create((set) => ({
   mapFullScreen: false,
   setMapFullScreen: (val) => set(s => ({ mapFullScreen: typeof val === 'function' ? val(s.mapFullScreen) : val })),
 
+  // Navegación guiada activa (30 nov 2026): vive aquí y no como
+  // estado local de MapView porque App.jsx la necesita para ocultar
+  // la píldora «Volver a mantenimiento», que a bottom: 84 tapaba el
+  // botón Finalizar de la barra inferior. MapView la escribe al
+  // iniciar/parar y al desmontar (para no dejarla encendida fuera
+  // del mapa); App solo la lee.
+  navActive: false,
+  setNavActive: (val) => set(s => ({ navActive: typeof val === 'function' ? val(s.navActive) : val })),
+
   showAdmin: false,
   setShowAdmin: (val) => set(s => ({ showAdmin: typeof val === 'function' ? val(s.showAdmin) : val })),
 
