@@ -70,6 +70,46 @@ export default function MapView() {
     setMapFullScreen(true);
   };
 
+  // Controles de ruta DENTRO de la tarjeta del pin (30 nov 2026):
+  // el panel flotante quedaba tapado detrás de la tarjeta — la tarjeta
+  // pinta con zIndex 100000 por encima del contenedor del mapa
+  // (zIndex 99999), así que el panel, aunque tenía zIndex 100001, no
+  // salía de su propio contexto de apilamiento. Los modos y el resumen
+  // viven ahora en la propia tarjeta, solo con píldoras para no
+  // hacerla grande. Solo con ruta activa (pantalla completa + pin):
+  // al tocar una píldora cambia el travelMode y GMap recalcula la
+  // ruta por las calles. `onImage` es para la tarjeta de evento, cuyo
+  // fondo es la foto oscura.
+  const routeControls = (onImage) => {
+    if (!mapFullScreen) return null;
+    if (!userCoords) {
+      return (
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ fontSize: 12, color: onImage ? "rgba(255,255,255,0.85)" : T.sub, fontWeight: 600, flex: 1 }}>Activa tu ubicación para ver la ruta</span>
+          <button className="press" onClick={(e) => { e.stopPropagation(); requestLocation(); }} style={{ background: "#0ea5e9", color: "#fff", border: "none", padding: "6px 12px", borderRadius: 9999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 }}>Activar GPS</button>
+        </div>
+      );
+    }
+    return (
+      <>
+        <div style={{ display: "flex", gap: 6 }}>
+          {ROUTE_MODES.map(m => {
+            const isSel = routeMode === m.id;
+            return (
+              <button key={m.id} className="press" aria-pressed={isSel} onClick={(e) => { e.stopPropagation(); setRouteMode(m.id); }} style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", background: isSel ? (onImage ? "#FFFFFF" : (dark ? "#FFFFFF" : "#0F172A")) : (onImage ? "rgba(255,255,255,0.15)" : "transparent"), color: isSel ? (onImage ? "#18181B" : (dark ? "#18181B" : "#FFFFFF")) : (onImage ? "#FFFFFF" : T.sub), border: `1px solid ${isSel ? "transparent" : (onImage ? "rgba(255,255,255,0.35)" : T.border)}`, borderRadius: 9999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+                <span style={{ fontSize: 13 }}>{m.emoji}</span>
+                <span>{m.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div style={{ fontSize: 12, color: onImage ? "rgba(255,255,255,0.85)" : T.sub, fontWeight: 600 }}>
+          {routeInfo ? `${formatRouteDistance(routeInfo.distanceMeters)} • ${formatRouteDuration(routeInfo.durationSeconds)}` : "Calculando ruta…"}
+        </div>
+      </>
+    );
+  };
+
   // La ventana de GPS se puede cerrar: queda oculta por la sesión y vuelve
   // a aparecer al cambiar de ciudad.
   const [gpsDismissed, setGpsDismissed] = useState(false);
@@ -245,42 +285,6 @@ export default function MapView() {
 
             <Suspense fallback={null}><GMap events={(events||[]).filter(e => e.city_slug === activeCity || e.city_slug === 'all')} businesses={displayedPins} selected={mapPin} onPin={b => { setMapPin(p => p?.id === b.id ? null : b); }} userLocation={userCoords} onRequestLocation={requestLocation} categories={cats} radiusKm={null} showRoute={mapFullScreen} routeMode={routeMode} onRouteInfo={setRouteInfo} utilityFilter={utilityFilter} cityCenter={cityCenter} cityKey={activeCity} /></Suspense>
 
-            {/* Panel de ruta en vivo (M1): solo a pantalla completa y con
-                pin seleccionado. Modos a pie/en auto/en bici + distancia
-                y tiempo; si la ruta es aproximada (Routes API aún no
-                habilitada para la llave) se dice tal cual. */}
-            {mapFullScreen && mapPin && (
-              <div style={{ position: "fixed", top: safeAreaTop(12), left: 12, right: 12, zIndex: 100001, background: dark ? "rgba(24,24,27,0.94)" : "rgba(255,255,255,0.96)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", borderRadius: 16, border: `1px solid ${T.border}`, boxShadow: "0 8px 24px rgba(0,0,0,0.2)", padding: "10px 12px" }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: T.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Ruta a {mapPin.name || mapPin.title}</div>
-                  <button type="button" aria-label="Cerrar ruta" onClick={() => { setMapPin(null); setMapFullScreen(false); }} style={{ width: 28, height: 28, borderRadius: "50%", border: 0, background: "transparent", color: T.sub, fontSize: 15, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>✕</button>
-                </div>
-                {!userCoords ? (
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>
-                    <span style={{ fontSize: 12, color: T.sub, fontWeight: 600, flex: 1 }}>Activa tu ubicación para ver la ruta</span>
-                    <button className="press" onClick={() => requestLocation()} style={{ background: "#0ea5e9", color: "#fff", border: "none", padding: "7px 14px", borderRadius: 9999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>Activar GPS</button>
-                  </div>
-                ) : (
-                  <>
-                    <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-                      {ROUTE_MODES.map(m => {
-                        const isSel = routeMode === m.id;
-                        return (
-                          <button key={m.id} className="press" aria-pressed={isSel} onClick={() => setRouteMode(m.id)} style={{ display: "flex", alignItems: "center", gap: 5, padding: "6px 12px", background: isSel ? (dark ? "#FFFFFF" : "#0F172A") : "transparent", color: isSel ? (dark ? "#18181B" : "#FFFFFF") : T.sub, border: `1px solid ${isSel ? "transparent" : T.border}`, borderRadius: 9999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
-                            <span style={{ fontSize: 13 }}>{m.emoji}</span>
-                            <span>{m.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div style={{ marginTop: 8, fontSize: 13, color: T.sub, fontWeight: 600 }}>
-                      {routeInfo ? `${formatRouteDistance(routeInfo.distanceMeters)} • ${formatRouteDuration(routeInfo.durationSeconds)}` : "Calculando ruta…"}
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-
             {/* GPS Overlay — se puede cerrar; al ocultarse deja de tapar el mapa y los pines se pueden tocar.
                 La animación scale-in-center va en la tarjeta interior: si fuera
                 sobre este envoltorio, el keyframe (solo scale) pisaría el
@@ -380,6 +384,7 @@ export default function MapView() {
                     <div style={{ display: "inline-block", background: "#FCD34D", color: "#000", padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2 }}>{t("ver_detalles", "Ver detalles")}</div>
                     <button className="press" onClick={(e) => { e.stopPropagation(); openRoute(); }} style={{ display: "inline-block", background: "#fff", color: "#000", padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2, border: "none", cursor: "pointer", fontFamily: "inherit" }}>Ruta</button>
                   </div>
+                  {routeControls(true)}
                 </div>
               </div>
               </div>
@@ -500,6 +505,7 @@ export default function MapView() {
                   <button className="press" onClick={openRoute} style={{ flex: 1, background: T.bg, border: `1.5px solid ${T.border}`, borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 700, color: T.text, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="map" size={13} color={T.text} /> Ruta</button>
                   <button className="press" onClick={() => window.open(`https://www.google.com/maps/dir/?api=1&destination=${mapPin.lat},${mapPin.lng}`, "_blank")} style={{ flex: 1, background: T.bg, border: `1.5px solid ${T.border}`, borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 700, color: T.text, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="nav" size={13} color={T.text} /> {t("como_llegar", "Cómo llegar")}</button>
                 </div>
+                {routeControls()}
               </div>
               </div>
             </m.div>
@@ -546,6 +552,7 @@ export default function MapView() {
                   <button className="press" onClick={openRoute} style={{ flex: 1, background: T.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: T.bg, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="map" size={13} color={T.bg} /> Ruta</button>
                   <button className="press" onClick={() => window.open(`https://www.google.com/maps/dir/?api=1&destination=${mapPin.lat},${mapPin.lng}`, "_blank")} style={{ flex: 1, background: T.bg, border: `1.5px solid ${T.border}`, borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 700, color: T.text, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="nav" size={13} color={T.text} /> {t("como_llegar", "Cómo llegar")}</button>
                 </div>
+                {routeControls()}
               </div>
             </m.div>
           )}
