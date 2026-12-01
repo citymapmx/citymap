@@ -309,7 +309,7 @@ describe('navegación guiada: brújula, un solo botón y panel sin duplicar (30 
   });
 });
 
-describe('revisión de toda la sección del mapa: doble chevron, botón Ruta y rumbo único (30 nov 2026)', () => {
+describe('revisión de toda la sección del mapa: doble chevron, botón Iniciar ruta y rumbo único (30 nov 2026)', () => {
   it('la X de la tarjeta de servicio va a la izquierda: arriba a la derecha queda un solo botón', () => {
     // Causa raíz (captura de Jonathan antes de navegar, Gasolinera
     // Pemex a pantalla completa): la X de la tarjeta de servicio
@@ -335,20 +335,21 @@ describe('revisión de toda la sección del mapa: doble chevron, botón Ruta y r
     expect(mapSrc).toContain('setNavCardExpanded(true)');
   });
 
-  it('el botón «Ruta» no sale a pantalla completa (ahí ya estás dentro) y vuelve en incrustado', () => {
-    // A pantalla completa el botón no hace nada en ningún caso:
-    // openRoute solo pone mapFullScreen a true, la ruta se pide sola
-    // al ampliar y las píldoras, el resumen, «Ver pasos» y la barra
-    // de «Iniciar ruta» ya la cubren. Antes se ocultaba solo con la
-    // ruta dibujada (routeDrawn) y con la ruta calculándose o fallida
-    // el botón seguía ahí sin hacer nada (revisión del 30 nov 2026).
-    // Vale para las tres tarjetas (negocio, servicio y evento).
+  it('el botón «Iniciar ruta» no sale a pantalla completa (ahí ya estás dentro) y vuelve en incrustado', () => {
+    // A pantalla completa el botón no hace nada en ningún caso: la
+    // ruta se pide sola al ampliar y las píldoras, el resumen,
+    // «Ver pasos» y la barra de «Iniciar ruta» ya la cubren. Antes
+    // era el botón «Ruta» y se ocultaba solo con la ruta dibujada
+    // (routeDrawn); desde el 1 dic 2026 es «Iniciar ruta» y arranca
+    // la navegación en un toque desde la primera tarjeta (revisión
+    // del 30 nov 2026). Vale para las tres tarjetas (negocio,
+    // servicio y evento).
     expect(mapSrc).toContain('const hideRouteButton = mapFullScreen');
     expect((mapSrc.match(/\{!hideRouteButton &&/g) || []).length).toBe(3);
     expect(mapSrc).not.toContain('const routeDrawn');
     // El botón sigue existiendo para cuando no hay ruta activa.
-    expect(mapSrc).toContain('onClick={openRoute}');
-    expect(mapSrc).toContain('>Ruta</button>');
+    expect(mapSrc).toContain('onClick={startRouteFromCard}');
+    expect(mapSrc).toContain('>Iniciar ruta</button>');
   });
 
   it('brújula y flecha: una sola fuente de verdad para el rumbo', () => {

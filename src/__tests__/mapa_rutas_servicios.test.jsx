@@ -218,8 +218,8 @@ describe('mapa: rutas en vivo (M1)', () => {
     expect(preloadSrc).not.toContain('libraries=places,marker,routes');
   });
 
-  it('la tarjeta del pin tiene botón Ruta y las píldoras de modo dentro (sin panel flotante)', () => {
-    expect(mapSrc).toContain('onClick={openRoute}');
+  it('la tarjeta del pin tiene botón Iniciar ruta y las píldoras de modo dentro (sin panel flotante)', () => {
+    expect(mapSrc).toContain('onClick={startRouteFromCard}');
     expect(mapSrc).toContain('ROUTE_MODES.map');
     expect(mapSrc).toContain('routeMode={routeMode}');
     expect(mapSrc).toContain('onRouteInfo={setRouteInfo}');
@@ -490,8 +490,8 @@ describe('mapa: tarjeta del pin centrada en incrustado, arriba completa a pantal
     // lo conserva: eso no es esta sección.
     expect(mapSrc).not.toContain('como_llegar');
     expect(mapSrc).not.toContain('google.com/maps/dir');
-    // Quedan Ver detalles y Ruta (en vivo, dentro de la app).
+    // Quedan Ver detalles e Iniciar ruta (en vivo, dentro de la app).
     expect(mapSrc).toContain('Ver detalles');
-    expect(mapSrc).toContain('onClick={openRoute}');
+    expect(mapSrc).toContain('onClick={startRouteFromCard}');
   });
 });
