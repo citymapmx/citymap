@@ -6,6 +6,9 @@ import {
   nearestOnPolyline,
   splitStepInstruction,
   updateNavigation,
+  routeStartBearing,
+  resolveNavHeading,
+  NAV_GPS_FRESH_MS,
   NAV_OFF_ROUTE_METERS,
   NAV_ARRIVAL_METERS,
   NAV_STEP_ADVANCE_METERS,
@@ -313,13 +316,17 @@ describe('revisión de toda la sección del mapa: doble chevron, botón Ruta y r
     expect(mapSrc).toContain('setNavCardExpanded(true)');
   });
 
-  it('el botón «Ruta» se oculta con la ruta ya dibujada y vuelve sin ella', () => {
-    // Con la ruta puesta (píldoras, resumen, «Ver pasos» y la barra
-    // de «Iniciar ruta» ya visibles) el botón grande «Ruta» no tiene
-    // nada que hacer: solo entra a pantalla completa, donde ya se
-    // está. Vale para las tres tarjetas (negocio, servicio y evento).
-    expect(mapSrc).toContain('const routeDrawn = mapFullScreen && !!routeInfo');
-    expect((mapSrc.match(/\{!routeDrawn &&/g) || []).length).toBe(3);
+  it('el botón «Ruta» no sale a pantalla completa (ahí ya estás dentro) y vuelve en incrustado', () => {
+    // A pantalla completa el botón no hace nada en ningún caso:
+    // openRoute solo pone mapFullScreen a true, la ruta se pide sola
+    // al ampliar y las píldoras, el resumen, «Ver pasos» y la barra
+    // de «Iniciar ruta» ya la cubren. Antes se ocultaba solo con la
+    // ruta dibujada (routeDrawn) y con la ruta calculándose o fallida
+    // el botón seguía ahí sin hacer nada (revisión del 30 nov 2026).
+    // Vale para las tres tarjetas (negocio, servicio y evento).
+    expect(mapSrc).toContain('const hideRouteButton = mapFullScreen');
+    expect((mapSrc.match(/\{!hideRouteButton &&/g) || []).length).toBe(3);
+    expect(mapSrc).not.toContain('const routeDrawn');
     // El botón sigue existiendo para cuando no hay ruta activa.
     expect(mapSrc).toContain('onClick={openRoute}');
     expect(mapSrc).toContain('>Ruta</button>');
@@ -348,5 +355,104 @@ describe('revisión de toda la sección del mapa: doble chevron, botón Ruta y r
     // esconde.
     expect(compassSrc).toContain('Number.isFinite(heading)');
     expect(compassSrc).toContain("overlay.current?.updateHeading(null)");
+  });
+});
+
+describe('rumbo unificado: quieto la flecha apuntaba al norte (30 nov 2026)', () => {
+  // Causa raíz (captura de Jonathan en navegación al ATM BanCoppel,
+  // quieto): el GPS no entrega rumbo sin moverse (coords.heading es
+  // null y no hay desplazamiento para sacar el rumbo), así que el
+  // rumbo único de la #535 se quedaba en 0° (norte) mientras la ruta
+  // salía hacia el sur por C. Río Tlapa. La #535 además había quitado
+  // la orientación del teléfono del cono, así que quieto no había de
+  // dónde sacar hacia dónde estaba volteando. Ahora el rumbo es uno
+  // solo para la flecha, el cono y la aguja, con la cadena completa:
+  // GPS fresco > orientación del teléfono > rumbo de la ruta > último
+  // rumbo > norte.
+
+  it('el rumbo del primer tramo sale de la polilínea, no del norte', () => {
+    // Ruta hacia el sur desde el origen: el primer punto a más de 5 m
+    // está al sur, así que el rumbo es ~180°, no 0°.
+    const southSteps = [{
+      text: 'Dirígete al sur por C. Río Tlapa',
+      path: [{ lat: 20.6, lng: -103.4 }, { lat: 20.599, lng: -103.4 }, { lat: 20.598, lng: -103.4 }],
+    }];
+    expect(routeStartBearing(southSteps, { lat: 20.6, lng: -103.4 })).toBeCloseTo(180, 0);
+    // Ruta hacia el este: ~90°.
+    const eastSteps = [{
+      text: 'Dirígete al este por Río Tamazula',
+      path: [{ lat: 20.6, lng: -103.4 }, { lat: 20.6, lng: -103.399 }, { lat: 20.6, lng: -103.398 }],
+    }];
+    expect(routeStartBearing(eastSteps, { lat: 20.6, lng: -103.4 })).toBeCloseTo(90, 0);
+    // Sin polilínea o sin posición no hay rumbo de ruta.
+    expect(routeStartBearing([{ text: 'x' }], { lat: 20.6, lng: -103.4 })).toBeNull();
+    expect(routeStartBearing(STEPS, null)).toBeNull();
+    expect(routeStartBearing([], { lat: 20.6, lng: -103.4 })).toBeNull();
+  });
+
+  it('la prioridad es GPS fresco, orientación, ruta, último rumbo y norte', () => {
+    const now = 1_000_000;
+    const base = {
+      gpsHeading: 90, gpsHeadingAtMs: now - 1000, deviceHeading: 180,
+      routeBearing: 270, lastHeading: 45, now,
+    };
+    // GPS fresco (hace 1 s) manda sobre todo lo demás.
+    expect(resolveNavHeading(base)).toBe(90);
+    // GPS viejo (hace más de 5 s): cae a la orientación del teléfono.
+    expect(NAV_GPS_FRESH_MS).toBe(5000);
+    expect(resolveNavHeading({ ...base, gpsHeadingAtMs: now - 6000 })).toBe(180);
+    // Sin orientación: el rumbo de la ruta.
+    expect(resolveNavHeading({ ...base, gpsHeadingAtMs: now - 6000, deviceHeading: null })).toBe(270);
+    // Sin ruta: el último rumbo conocido.
+    expect(resolveNavHeading({ ...base, gpsHeadingAtMs: now - 6000, deviceHeading: null, routeBearing: null })).toBe(45);
+    // Sin nada: norte (0°), como antes, pero solo como último recurso.
+    expect(resolveNavHeading({ gpsHeading: null, gpsHeadingAtMs: 0, deviceHeading: null, routeBearing: null, lastHeading: null, now })).toBe(0);
+    // GPS con valor pero sin hora no vale como fresco.
+    expect(resolveNavHeading({ ...base, gpsHeadingAtMs: null })).toBe(180);
+  });
+
+  it('MapView: el GPS registra su rumbo con hora y la orientación solo entra quieto', () => {
+    // El watchPosition guarda el último rumbo de GPS y cuándo llegó.
+    expect(mapSrc).toContain('gpsHeadingRef.current = heading');
+    expect(mapSrc).toContain('gpsHeadingAtRef.current = Date.now()');
+    // La orientación del teléfono vive en un listener propio solo en
+    // navegación (en la brújula su botón es recentrar, así que su
+    // listener nunca se enciende en navegación).
+    expect(mapSrc).toContain('watchCompass(');
+    expect(mapSrc).toContain('if (!navActive) return;');
+    // Solo aplica si el GPS lleva más de 5 s sin rumbo, con zona
+    // muerta de 3° para no re-renderizar por cada grado.
+    expect(mapSrc).toContain('Date.now() - gpsHeadingAtRef.current < NAV_GPS_FRESH_MS');
+    expect(mapSrc).toContain('headingDelta(prev, heading)');
+    // El rumbo resuelto alimenta el mismo estado que la flecha, el
+    // cono y la aguja.
+    expect(mapSrc).toContain('resolveNavHeading({');
+    expect(mapSrc).toContain('gpsHeading: gpsHeadingRef.current');
+    expect(mapSrc).toContain('deviceHeading: heading');
+    expect(mapSrc).toContain('routeBearing: routeBearingRef.current');
+  });
+
+  it('MapView: al iniciar, el rumbo inicial es el primer tramo de la ruta y se pide el permiso de orientación', () => {
+    // Sin rumbo de GPS todavía, la flecha apunta por donde va la ruta
+    // en vez de al norte; el GPS o la orientación la corrigen al llegar.
+    expect(mapSrc).toContain('routeBearingRef.current = routeStartBearing(routeInfo.steps, origin)');
+    expect(mapSrc).toContain('routeBearing: routeBearingRef.current');
+    // iOS exige el permiso dentro del gesto (tap en «Iniciar ruta»).
+    expect(mapSrc).toContain('requestCompassPermission()');
+    // Tras un recálculo, quieto, la flecha vuelve al primer tramo de
+    // la ruta nueva.
+    expect(mapSrc).toContain('routeStartBearing(routeInfo?.steps, pos)');
+  });
+
+  it('la brújula, el cono y la flecha siguen el mismo rumbo unificado', () => {
+    // MapCompass mueve cono y aguja con el rumbo que le pasa MapView;
+    // GMap mueve la flecha con el mismo. Sin cambios de signo: las
+    // tres rotaciones son horarias con 0° en el norte (la aguja
+    // conserva su giro base de -45° de la #535).
+    expect(compassSrc).toContain('overlay.current?.updateHeading(heading ?? null)');
+    expect(compassSrc).toContain('rotate(${heading}deg)');
+    expect(compassSrc).toContain('rotate(-45 12 12)');
+    expect(gmapSrc).toContain('heading={navHeading}');
+    expect(gmapSrc).toContain('rotate(${heading}deg)');
   });
 });

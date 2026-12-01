@@ -9,6 +9,11 @@
 // web de Google, ya explicada a Jonathan y aceptada por él): el mapa
 // queda con el norte arriba y solo gira la flecha.
 //
+// El rumbo es UNO solo para la flecha, el cono y la aguja de la
+// brújula (resolveNavHeading): GPS fresco cuando se mueve, orientación
+// del teléfono cuando se está quieto, rumbo del primer tramo de la
+// ruta al iniciar, último rumbo conocido, y norte solo si no hay nada.
+//
 // Umbrales: se avanza al siguiente paso cuando faltan menos de 15 m
 // para terminar el paso actual; se considera desvío estar a más de
 // 50 m de la polilínea que queda; se considera llegada que queden
@@ -19,6 +24,11 @@ import { haversineMeters } from "./placeIdMatch.js";
 export const NAV_STEP_ADVANCE_METERS = 15;
 export const NAV_OFF_ROUTE_METERS = 50;
 export const NAV_ARRIVAL_METERS = 25;
+
+// Un rumbo de GPS se considera fresco (manda sobre la orientación
+// del teléfono) si llegó hace menos de 5 s: quieto, el GPS deja de
+// entregar rumbo y la orientación del teléfono toma el relevo.
+export const NAV_GPS_FRESH_MS = 5000;
 
 // Rumbo en grados (0 = norte, 90 = este) entre dos puntos.
 export function bearingBetween(a, b) {
@@ -32,6 +42,55 @@ export function bearingBetween(a, b) {
     Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
   const deg = (Math.atan2(y, x) * 180) / Math.PI;
   return (deg + 360) % 360;
+}
+
+// Rumbo del primer tramo de la ruta desde una posición: el rumbo
+// hacia el primer punto de la polilínea que esté a más de 5 m, para
+// que al iniciar la navegación (quieto, sin rumbo de GPS ni de
+// brújula) la flecha apunte por donde va la ruta y no al norte
+// (30 nov 2026, Jonathan: quieto la flecha marcaba el norte mientras
+// la ruta salía hacia el sur por C. Río Tlapa). Si la ruta es más
+// corta que 5 m, el rumbo es hacia su último punto.
+export function routeStartBearing(steps, position) {
+  if (!position || !Number.isFinite(position.lat) || !Number.isFinite(position.lng)) return null;
+  const path = [];
+  for (const s of Array.isArray(steps) ? steps : []) {
+    const p = Array.isArray(s?.path) ? s.path : [];
+    if (p.length > 0) path.push(...p);
+  }
+  if (path.length === 0) return null;
+  for (const pt of path) {
+    if (!Number.isFinite(pt?.lat) || !Number.isFinite(pt?.lng)) continue;
+    if (haversineMeters(position.lat, position.lng, pt.lat, pt.lng) > 5) {
+      return bearingBetween(position, pt);
+    }
+  }
+  const last = path[path.length - 1];
+  if (!Number.isFinite(last?.lat) || !Number.isFinite(last?.lng)) return null;
+  if (haversineMeters(position.lat, position.lng, last.lat, last.lng) < 0.5) return null;
+  return bearingBetween(position, last);
+}
+
+// Rumbo unificado de navegación (30 nov 2026): UNA sola fuente para
+// la flecha azul, el cono y la aguja de la brújula, todos con la misma
+// convención (0° = norte, sentido horario). Prioridad: (1) rumbo del
+// GPS si está fresco (menos de NAV_GPS_FRESH_MS); (2) orientación del
+// teléfono (brújula del dispositivo, que sí sabe hacia dónde se está
+// volteando aunque no se mueva); (3) rumbo del primer tramo de la
+// ruta; (4) último rumbo conocido; (5) norte (0°). Un valor `null`
+// en una fuente significa que esa fuente no tiene rumbo.
+export function resolveNavHeading({ gpsHeading, gpsHeadingAtMs, deviceHeading, routeBearing, lastHeading, now = Date.now() }) {
+  if (
+    Number.isFinite(gpsHeading) &&
+    Number.isFinite(gpsHeadingAtMs) &&
+    now - gpsHeadingAtMs < NAV_GPS_FRESH_MS
+  ) {
+    return gpsHeading;
+  }
+  if (Number.isFinite(deviceHeading)) return deviceHeading;
+  if (Number.isFinite(routeBearing)) return routeBearing;
+  if (Number.isFinite(lastHeading)) return lastHeading;
+  return 0;
 }
 
 // Longitud de una polilínea en metros (suma de haversine tramo a tramo).

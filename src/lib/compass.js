@@ -13,6 +13,23 @@ export function readCompassHeading(event, screenAngle = 0) {
   return null;
 }
 
+// iOS (Safari) exige pedir el permiso de orientación del teléfono
+// dentro de un gesto del usuario: se llama desde el tap en
+// «Iniciar ruta» para que la brújula del dispositivo pueda orientar
+// la flecha cuando se está quieto. En Android no hace falta y no
+// muestra nada. Devuelve true si la orientación está disponible
+// (permiso concedido o no necesario); nunca lanza.
+export async function requestCompassPermission() {
+  try {
+    if (typeof window.DeviceOrientationEvent?.requestPermission === 'function') {
+      return (await window.DeviceOrientationEvent.requestPermission()) === 'granted';
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // No background sampling or network requests. Remove stale bearings and listeners.
 export function watchCompass(onHeading, onStatus, win = window, doc = document) {
   let timer;
