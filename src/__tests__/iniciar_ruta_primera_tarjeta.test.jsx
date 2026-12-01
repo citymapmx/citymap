@@ -40,19 +40,26 @@ describe('iniciar ruta desde la primera tarjeta (1 dic 2026)', () => {
     expect((mapSrc.match(/\{!hideRouteButton &&/g) || []).length).toBe(3);
   });
 
-  it('al tocarlo pide GPS si falta, amplía el mapa y marca arrancar al llegar la ruta', () => {
+  it('al tocarlo pide GPS si falta, amplía el mapa y marca arrancar al llegar la ruta (con GPS)', () => {
     // La ruta solo se pide a pantalla completa (GMap): en incrustado
     // no hay routeInfo todavía, así que el tap no puede arrancar
     // directo — deja la bandera y la navegación arranca sola en
     // cuanto Directions devuelve los pasos.
     expect(mapSrc).toContain('const startRouteFromCard = () => {');
-    expect(mapSrc).toContain('if (!userCoords) requestLocation();');
+    // R1 (1 dic 2026): el permiso de orientación se pide en el tap,
+    // dentro del gesto; el arranque corre después, en un efecto.
+    expect(mapSrc).toContain('askCompassPermissionOnce();');
+    // R2 (1 dic 2026): sin GPS NO se deja la bandera puesta — se
+    // pide la ubicación, se avisa y se amplía a la vista previa; la
+    // navegación solo arranca con otro tap en «Iniciar ruta».
+    expect(mapSrc).toContain('if (!userCoords) {');
+    expect(mapSrc).toContain('toast$("Activa tu ubicación para iniciar la ruta");');
     expect(mapSrc).toContain('startNavWhenReadyRef.current = true;');
     expect(mapSrc).toContain('setMapFullScreen(true);');
     expect(mapSrc).toContain('const startNavWhenReadyRef = useRef(false);');
   });
 
-  it('la navegación arranca sola al llegar la ruta y la bandera se limpia si no hay ruta', () => {
+  it('la navegación arranca sola al llegar la ruta y la bandera se limpia si no hay ruta o no hay GPS', () => {
     // Efecto sobre routeInfo/routeStatus: con pasos, arranca; si
     // Directions falló, se limpia la bandera y queda la vista previa
     // como hoy (tarjeta a pantalla completa con la línea recta).
@@ -60,10 +67,14 @@ describe('iniciar ruta desde la primera tarjeta (1 dic 2026)', () => {
     expect(mapSrc).toContain('if (routeInfo?.steps?.length) {');
     expect(mapSrc).toContain('startNavWhenReadyRef.current = false;\n      startNavigation();');
     expect(mapSrc).toContain('} else if (routeStatus === "error") {');
+    // R2: sin GPS la ruta queda en 'idle' y la bandera tampoco se
+    // quedaría colgada: se limpia para no arrancar sola al conceder
+    // el permiso después.
+    expect(mapSrc).toContain('if (routeStatus === "idle" && !userCoords) { startNavWhenReadyRef.current = false; return; }');
     // Si se cierra el pin o se reduce el mapa antes de que llegue
     // la ruta, la bandera se limpia: no se arranca nada solo.
     expect(mapSrc).toContain('if (!mapPin || !mapFullScreen) { startNavWhenReadyRef.current = false; return; }');
-    expect(mapSrc).toContain('}, [routeInfo, routeStatus, mapPin, mapFullScreen]);');
+    expect(mapSrc).toContain('}, [routeInfo, routeStatus, mapPin, mapFullScreen, userCoords]);');
   });
 
   it('la vista previa sigue existiendo al ampliar el mapa (píldoras, pasos y su propio «Iniciar ruta»)', () => {

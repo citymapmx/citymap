@@ -1018,15 +1018,26 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // sección): antes vivía dentro del efecto de pines y cada cambio de
   // `userLocation` re-corría el diff de marcadores y el clusterer con
   // cientos de pines. Solo se centra una vez, al llegar el primer GPS
-  // y sin pin seleccionado.
+  // y sin pin seleccionado. Con gate de ciudad (1 dic 2026, E-B): el
+  // mismo gate del efecto de ciudad — si el GPS está lejos de la
+  // ciudad activa (p. ej. GPS en Guadalajara con Barcelona activa y
+  // GPS tardío, que llega después del montaje), NO se salta al GPS:
+  // se centra en la ciudad elegida, o no se mueve si no hay centro.
+  // El caso #490 sigue pasando: San Agustín está a ~16 km del centro
+  // de Guadalajara, dentro de los 50 km del gate.
   useEffect(() => {
     if (!ok || !map.current) return;
     if (selected || map.current._hasCentered) return;
     if (!userLocation?.lat || !userLocation?.lng) return;
     map.current._hasCentered = true;
-    map.current.panTo({ lat: userLocation.lat, lng: userLocation.lng });
-    map.current.setZoom(14);
-  }, [ok, mapReady, userLocation, selected]);
+    if (isGpsNearActiveCity(userLocation, cityKey)) {
+      map.current.panTo({ lat: userLocation.lat, lng: userLocation.lng });
+      map.current.setZoom(14);
+    } else if (cityCenter?.lat && cityCenter?.lng) {
+      map.current.panTo(cityCenter);
+      map.current.setZoom(13);
+    }
+  }, [ok, mapReady, userLocation, selected, cityKey, cityCenter]);
 
   // Ruta en vivo (M1, 29 nov 2026): solo a pantalla completa y con GPS.
   // Se dibuja SOLO por las calles con DirectionsService /
@@ -1059,11 +1070,20 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   const pinCenterOffsetRef = useRef(pinCenterOffset);
   pinCenterOffsetRef.current = pinCenterOffset;
   useEffect(() => {
-    // Limpiar la ruta anterior (el renderer quita su polilínea).
-    if (activeDirectionsRef.current) {
-      activeDirectionsRef.current.setMap(null);
-      activeDirectionsRef.current = null;
-    }
+    // La línea vieja solo se quita cuando hay una nueva que ponerla
+    // (R5, 1 dic 2026): antes se quitaba al inicio de cada
+    // re-ejecución, así que en un recálculo fallido en navegación el
+    // mapa quedaba sin línea aunque la ruta vieja siguiera valiendo.
+    const clearOldRoute = () => {
+      if (activeDirectionsRef.current) {
+        activeDirectionsRef.current.setMap(null);
+        activeDirectionsRef.current = null;
+      }
+    };
+    // Renderer de la petición en curso (aún sin ruta): si el efecto
+    // se re-ejecuta o se desmonta antes de que responda, se quita del
+    // mapa para no dejar renderers invisibles acumulados.
+    let pendingRenderer = null;
     if (routeRetryTimerRef.current) {
       clearTimeout(routeRetryTimerRef.current);
       routeRetryTimerRef.current = null;
@@ -1071,6 +1091,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     const mySeq = ++routeSeq.current;
     // Sin pin o sin pantalla completa no hay ruta que dibujar.
     if (!ok || !map.current || !showRoute || !selected?.lat || !selected?.lng) {
+      clearOldRoute();
       onRouteInfoRef.current?.(null);
       onRouteStatusRef.current?.('idle');
       return;
@@ -1085,10 +1106,16 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       ? { lat: navOrigin.lat, lng: navOrigin.lng }
       : userLocationRef.current;
     // Sin GPS no hay origen: solo acercar al pin (como el mini mapa),
-    // centrado en el espacio libre debajo de la tarjeta.
+    // centrado en el espacio libre debajo de la tarjeta. En
+    // navegación la ruta vieja se conserva (R5): el progreso por
+    // proximidad y la llegada siguen con ella, y no se vuela al pin
+    // (flyToLocation pausaba el seguimiento 15 s).
     if (!origin?.lat || !origin?.lng) {
-      flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()), pinCenterOffsetRef.current);
-      onRouteInfoRef.current?.(null);
+      if (!navActive) {
+        clearOldRoute();
+        flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()), pinCenterOffsetRef.current);
+        onRouteInfoRef.current?.(null);
+      }
       onRouteStatusRef.current?.('idle');
       return;
     }
@@ -1096,12 +1123,23 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     const maps = window.google?.maps;
     if (!maps || typeof maps.DirectionsService !== 'function'
       || typeof maps.DirectionsRenderer !== 'function') {
-      flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()), pinCenterOffsetRef.current);
-      onRouteInfoRef.current?.(null);
+      if (!navActive) {
+        clearOldRoute();
+        flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()), pinCenterOffsetRef.current);
+        onRouteInfoRef.current?.(null);
+      }
       onRouteStatusRef.current?.('error');
       return;
     }
-    onRouteInfoRef.current?.(null);
+    // En navegación la ruta vieja se conserva hasta que llegue la
+    // nueva (R5 + E-A): no se vacía routeInfo ni se quita la línea,
+    // así que el panel no se desmonta y el watch sigue calculando el
+    // progreso por proximidad. Fuera de navegación sí se vacía, para
+    // que la tarjeta muestre «Calculando ruta…».
+    if (!navActive) {
+      clearOldRoute();
+      onRouteInfoRef.current?.(null);
+    }
     onRouteStatusRef.current?.('loading');
     const requestRoute = (attempt) => {
       // Una petición más nueva ya tomó el relevo: no pedir otra.
@@ -1117,7 +1155,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         },
       });
       directionsRenderer.setMap(map.current);
-      activeDirectionsRef.current = directionsRenderer;
+      pendingRenderer = directionsRenderer;
       directionsService.route(
         {
           origin: { lat: origin.lat, lng: origin.lng },
@@ -1129,6 +1167,13 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           if (mySeq !== routeSeq.current) return;
           const leg = status === "OK" ? result?.routes?.[0]?.legs?.[0] : null;
           if (leg?.distance?.value != null && leg?.duration?.value != null) {
+            // La línea vieja se quita solo ahora que la nueva ya
+            // está: mientras se recalculaba en navegación, la vieja
+            // seguía visible (R5).
+            if (activeDirectionsRef.current && activeDirectionsRef.current !== directionsRenderer) {
+              activeDirectionsRef.current.setMap(null);
+            }
+            activeDirectionsRef.current = directionsRenderer;
             directionsRenderer.setDirections(result);
             onRouteInfoRef.current?.({
               mode: routeMode,
@@ -1160,13 +1205,26 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
             // «Reintentar» visible: tocar una píldora de modo vuelve
             // a pedir la ruta.
             directionsRenderer.setMap(null);
-            if (activeDirectionsRef.current === directionsRenderer) activeDirectionsRef.current = null;
             if (attempt < 2) {
               routeRetryTimerRef.current = setTimeout(() => requestRoute(attempt + 1), attempt === 0 ? 1500 : 3000);
               return;
             }
+            // Recálculo fallido EN NAVEGACIÓN (R5, 1 dic 2026): la
+            // navegación NO queda muerta. Se conserva la ruta vieja
+            // —línea en el mapa y routeInfo— para que el progreso por
+            // proximidad y la llegada sigan funcionando con ella; si
+            // el usuario sigue fuera de ruta, el watch dispara otro
+            // navRecalcSeq y se vuelve a pedir (con sus 2 reintentos
+            // silenciosos). Sin flyToLocation: su setZoom pausaba el
+            // seguimiento 15 s. Fuera de navegación, como antes:
+            // ninguna línea, solo acercar al pin.
+            if (navActive) {
+              onRouteStatusRef.current?.('error');
+              return;
+            }
             // La ruta por calles falló: ninguna línea, solo acercar al pin,
             // centrado en el espacio libre debajo de la tarjeta.
+            clearOldRoute();
             if (map.current) flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()), pinCenterOffsetRef.current);
             onRouteInfoRef.current?.(null);
             onRouteStatusRef.current?.('error');
@@ -1179,6 +1237,11 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       if (routeRetryTimerRef.current) {
         clearTimeout(routeRetryTimerRef.current);
         routeRetryTimerRef.current = null;
+      }
+      // La petición en curso (aún sin ruta) se quita del mapa: si
+      // llegó a éxito ya es la activa y no se toca.
+      if (pendingRenderer && pendingRenderer !== activeDirectionsRef.current) {
+        pendingRenderer.setMap(null);
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

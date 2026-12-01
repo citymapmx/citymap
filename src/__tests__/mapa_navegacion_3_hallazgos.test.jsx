@@ -69,7 +69,9 @@ describe('navegación: panel de maniobra pegado a la tarjeta', () => {
     // solo borde redondeado) y el anclaje a pinCardBottom ya no existe.
     expect(mapViewSrc).not.toContain('top: pinCardBottom + 8');
     expect(mapViewSrc).not.toContain('pinCardBottom');
-    expect(mapViewSrc).toContain('const navManeuverSection = navActive && navProgress && navNextStep && navNextSplit');
+    // E-A (1 dic 2026): la sección usa la última maniobra guardada
+    // como respaldo, para no desmontarse al recalcular.
+    expect(mapViewSrc).toContain('const navManeuverSection = navActive && maneuverStep && maneuverSplit');
     expect(mapViewSrc).toContain('{navManeuverSection}');
   });
 });
