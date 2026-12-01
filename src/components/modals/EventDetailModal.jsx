@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useCallback, useState, lazy, Suspen
 import { useLocation, useNavigate } from 'react-router-dom';
 import { m, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useUIStore } from '../../store/useUIStore';
-import { getT, FONT_BIZ, CITY_TZ, isChristmasSeason } from '../../lib/constants';
+import { getT, FONT_BIZ, CITY_TZ } from '../../lib/constants';
 import { getThumbUrl } from '../../lib/utils';
 import { eventUrl } from '../../lib/eventUrls';
 import { eventCalendarDay, isPastEvent, upcomingEvents, formatEventCardDate } from '../../lib/eventListing';
@@ -289,7 +289,7 @@ export default function EventDetailModal() {
                 tapa nada (pointer-events: none). En temporada navideña
                 (1 dic–6 ene) los destellos son dorados y rojos, como
                 luces del árbol; fuera de temporada, blancos. */}
-            {dark && <TwinklingStars variant={isChristmasSeason() ? "gold" : "white"} />}
+            {dark && <TwinklingStars />}
             <div style={{ position: "relative", zIndex: 1, width: "100%", maxWidth: 460, margin: "0 auto", padding: 0, display: "flex", flexDirection: "column", minHeight: "100%" }}>
               
               {/* --- HERO IMAGE SECTION (solo eventos vigentes; los pasados van sin foto grande) --- */}

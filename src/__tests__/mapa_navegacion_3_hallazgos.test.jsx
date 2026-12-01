@@ -62,7 +62,14 @@ describe('navegación: panel de maniobra pegado a la tarjeta', () => {
     expect(mapViewSrc).toContain('return () => clearTimeout(t)');
   });
 
-  it('el panel sigue anclado justo debajo de la tarjeta medida', () => {
-    expect(mapViewSrc).toContain('top: pinCardBottom + 8');
+  it('la maniobra ya no es un panel suelto anclado debajo: va fusionada dentro de la tarjeta', () => {
+    // 1 dic 2026, Jonathan: el panel oscuro suelto debajo de la
+    // tarjeta se veía como dos elementos separados. Ahora la sección
+    // de maniobra es el último hijo de la tarjeta (mismo ancho, un
+    // solo borde redondeado) y el anclaje a pinCardBottom ya no existe.
+    expect(mapViewSrc).not.toContain('top: pinCardBottom + 8');
+    expect(mapViewSrc).not.toContain('pinCardBottom');
+    expect(mapViewSrc).toContain('const navManeuverSection = navActive && navProgress && navNextStep && navNextSplit');
+    expect(mapViewSrc).toContain('{navManeuverSection}');
   });
 });

@@ -183,15 +183,20 @@ describe('navegación guiada: los dos estados en la app', () => {
     expect(mapSrc).toContain('bearingBetween(prev, next)');
   });
 
-  it('Estado 2: panel de la siguiente maniobra con calle y metros', () => {
+  it('Estado 2: maniobra con calle y metros, fusionada dentro de la tarjeta', () => {
     expect(mapSrc).toContain('splitStepInstruction(navNextStep.text)');
     expect(mapSrc).toContain('navNextSplit.street');
     expect(mapSrc).toContain('formatRouteDistance(navProgress.metersToTurn)');
     expect(mapSrc).toContain('routeStepManeuverIcon(navNextStep.maneuver)');
     // Fondo azul marino como la referencia.
     expect(mapSrc).toContain('background: "#0F172A"');
-    // Anclado debajo de la tarjeta (medida en vivo).
-    expect(mapSrc).toContain('top: pinCardBottom + 8');
+    // 1 dic 2026: ya no es un panel suelto anclado debajo de la
+    // tarjeta, sino una sección dentro de ella (mismo ancho, un solo
+    // borde redondeado para todo el conjunto).
+    expect(mapSrc).toContain('const navManeuverSection = navActive && navProgress && navNextStep && navNextSplit');
+    expect(mapSrc).toContain('{navManeuverSection}');
+    expect(mapSrc).not.toContain('top: pinCardBottom + 8');
+    expect(mapSrc).not.toContain('pinCardBottom');
   });
 
   it('Estado 2: barra inferior con tiempo/distancia restantes y «Finalizar»', () => {

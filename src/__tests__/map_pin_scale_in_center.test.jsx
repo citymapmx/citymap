@@ -22,8 +22,10 @@ describe('map pin detail: scale-in-center entrance', () => {
   const biz = src.slice(src.indexOf('Map Pin Card — Negocio (centrada en incrustado; arriba'), src.indexOf('Map Pin Card — Servicio'));
   const util = src.slice(src.indexOf('Map Pin Card — Servicio'), src.indexOf('Tarjeta compacta de navegación'));
   // Tarjeta compacta de navegación (30 nov 2026): cuarta tarjeta con
-  // la misma entrada scale-in-center y los mismos visuales.
-  const nav = src.slice(src.indexOf('Tarjeta compacta de navegación'), src.indexOf('Panel de la siguiente maniobra'));
+  // la misma entrada scale-in-center y los mismos visuales. El bloque
+  // llega hasta la barra inferior (1 dic 2026: la maniobra se fusionó
+  // dentro de la tarjeta y el panel suelto ya no existe).
+  const nav = src.slice(src.indexOf('Tarjeta compacta de navegación'), src.indexOf('Barra inferior — Estado 1'));
 
   it('defines the exact Animista scale-in-center keyframes in index.css', () => {
     expect(css).toContain('@keyframes scale-in-center');

@@ -176,7 +176,7 @@ describe('respaldo del logo de la tarjeta compacta ante error de carga', () => {
     // La foto viene de Storage (restringido con 402 hasta el 2 dic):
     // si falla al cargar, el onError marca el fallo y la miniatura
     // cae al mismo respaldo del emoji que cuando no hay imagen.
-    const nav = mapViewSrc.slice(mapViewSrc.indexOf('Tarjeta compacta de navegación'), mapViewSrc.indexOf('Panel de la siguiente maniobra'));
+    const nav = mapViewSrc.slice(mapViewSrc.indexOf('Tarjeta compacta de navegación'), mapViewSrc.indexOf('Barra inferior — Estado 1'));
     expect(nav).toContain('onError={() => setNavLogoFailed(true)}');
     expect(nav).toContain('if (logoSrc && !navLogoFailed)');
     // El respaldo es el de siempre: cajita con el emoji del negocio

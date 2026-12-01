@@ -1,10 +1,12 @@
 // Nieve de temporada (Navidad, 1 dic–6 ene, elección de Jonathan 29 nov
 // 2026): copos cayendo con vaivén sobre toda la app — la misma nieve de
-// la opción NIEVE de la página de fondos. En oscuro cae blanca sobre la
-// aurora; en claro, copos suaves (gris azulado) sobre blanco. CSS puro,
-// pointer-events: none, sin tapar contenido ni toques; respeta
-// prefers-reduced-motion (sin animación si el sistema lo pide).
-// La temporada la decide quien la monta con isChristmasSeason().
+// la opción NIEVE de la página de fondos. SOLO en modo oscuro (1 dic
+// 2026, Jonathan: en claro se veía como puntitos grises sucios sobre el
+// fondo blanco y pidió quitarla; la nieve queda solo en oscuro). En
+// claro el componente no pinta nada. CSS puro, pointer-events: none,
+// sin tapar contenido ni toques; respeta prefers-reduced-motion (sin
+// animación si el sistema lo pide). La temporada la decide quien la
+// monta con isChristmasSeason().
 
 const snowflakes = [...Array(42)].map((_, i) => ({
   size: Math.random() * 3.5 + 2,
@@ -16,6 +18,8 @@ const snowflakes = [...Array(42)].map((_, i) => ({
 }));
 
 const ChristmasSnow = ({ dark }) => {
+  // Solo en oscuro: en claro no hay nieve (1 dic 2026).
+  if (!dark) return null;
   return (
     <div aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: 1, overflow: "hidden", pointerEvents: "none" }}>
       <style>{`
@@ -45,8 +49,8 @@ const ChristmasSnow = ({ dark }) => {
             height: f.size,
             left: `${f.left}%`,
             "--sway": `${f.sway}px`,
-            background: dark ? "rgba(255,255,255,0.9)" : "rgba(100,116,139,0.55)",
-            boxShadow: dark ? "0 0 4px rgba(255,255,255,0.4)" : "none",
+            background: "rgba(255,255,255,0.9)",
+            boxShadow: "0 0 4px rgba(255,255,255,0.4)",
             opacity: f.opacity,
             animationDuration: `${f.duration}s`,
             animationDelay: `-${f.delay}s`,

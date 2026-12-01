@@ -46,10 +46,20 @@ export function getKm(lat1, lon1, lat2, lon2) {
 
 export const METRO_ZONES = {};
 
+// Centros de las ciudades (lat/lng de la tabla cities), para el gate de
+// cercanía de `isNear` (1 dic 2026, Villa Ganz en Barcelona). Se puebla
+// en el mismo `updateMetroZones` que METRO_ZONES, así que también llega
+// con las ciudades en caché cuando la red está caída.
+export const CITY_CENTERS = {};
+
 export const updateMetroZones = (citiesList) => {
   if (!citiesList || !Array.isArray(citiesList)) return;
   Object.keys(METRO_ZONES).forEach(k => delete METRO_ZONES[k]);
+  Object.keys(CITY_CENTERS).forEach(k => delete CITY_CENTERS[k]);
   citiesList.forEach(c => {
+    const clat = Number(c.lat);
+    const clng = Number(c.lng);
+    if (Number.isFinite(clat) && Number.isFinite(clng)) CITY_CENTERS[c.slug] = { lat: clat, lng: clng };
     let metro = c.metro_zone;
     if (c.state && c.state.includes(";")) {
       metro = c.state.split(";")[1];
@@ -65,6 +75,24 @@ export const updateMetroZones = (citiesList) => {
   });
 };
 
+// Radio dentro del cual el GPS se considera «en la zona» de la ciudad
+// activa (1 dic 2026): cubre el área metropolitana (San Agustín está a
+// ~20 km del centro de Guadalajara) con margen; una ciudad lejana queda
+// a miles de km.
+export const NEAR_ACTIVE_CITY_KM = 50;
+
+// ¿Está el GPS dentro de la zona de la ciudad activa? Sin GPS, sin
+// ciudad activa o sin centro conocido de la ciudad, se devuelve true
+// (permisivo): el gate solo recorta cuando SE SABE que el GPS está
+// lejos de la ciudad activa, para no romper ciudades sin coordenadas
+// ni el arranque sin ciudad.
+export function isGpsNearActiveCity(userCoords, activeCity, maxKm = NEAR_ACTIVE_CITY_KM) {
+  if (!userCoords?.lat || !userCoords?.lng || !activeCity) return true;
+  const center = CITY_CENTERS[activeCity];
+  if (!center) return true;
+  return getKm(userCoords.lat, userCoords.lng, center.lat, center.lng) <= maxKm;
+}
+
 export function isNear(item, userCoords, activeCity, maxKm = 20) {
   if (!item) return false;
   
@@ -78,7 +106,14 @@ export function isNear(item, userCoords, activeCity, maxKm = 20) {
   // Si no pertenece a la ciudad seleccionada, pero está muy cerca (ej. municipio conurbado), incluirlo
   if (userCoords && userCoords.lat && userCoords.lng && item.lat && item.lng) {
     const dist = getKm(userCoords.lat, userCoords.lng, parseFloat(item.lat), parseFloat(item.lng));
-    return dist <= maxKm;
+    if (dist > maxKm) return false;
+    // ...pero solo si el GPS está dentro de la zona de la ciudad
+    // activa (1 dic 2026, Villa Ganz en Barcelona): sin este gate,
+    // estando físicamente en Guadalajara con Barcelona activa,
+    // cualquier negocio a ≤20 km del GPS pasaba aunque fuera de otra
+    // ciudad. El caso #490 sigue pasando: San Agustín está a ~20 km
+    // del centro de Guadalajara.
+    return isGpsNearActiveCity(userCoords, activeCity);
   }
   
   return false;
