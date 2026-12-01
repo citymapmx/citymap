@@ -42,11 +42,34 @@ export function useGMaps() {
   return ok;
 }
 
-function flyToLocation(mapInstance, lat, lng, targetZoom = 15) {
+function flyToLocation(mapInstance, lat, lng, targetZoom = 15, yOffsetPx = 0) {
   if (!mapInstance) return;
-  
+
+  // Desplazar el centro de cámara hacia el norte para que el pin quede
+  // yOffsetPx por debajo del centro del mapa (30 nov 2026, Jonathan
+  // aprobó la preview `preview-tarjeta-del-pin`): la tarjeta del pin
+  // ocupa la parte superior del mapa, así que el pin no va al centro
+  // sino centrado en el espacio libre de abajo. El desplazamiento se
+  // calcula en coordenadas de mundo (256 px en zoom 0, como
+  // `latLngToWorldPoint` en mapCentering.js) con el zoom DESTINO: al
+  // hacer zoom el centro se mantiene fijo, así que el pin termina
+  // exactamente donde debe.
+  let dest = { lat, lng };
+  if (yOffsetPx && window.google?.maps) {
+    const proj = mapInstance.getProjection();
+    if (proj) {
+      const scale = Math.pow(2, targetZoom);
+      const point = proj.fromLatLngToPoint(new window.google.maps.LatLng(lat, lng));
+      // La y crece hacia el sur: restar mueve el centro al norte y el
+      // pin queda más abajo en pantalla.
+      point.y -= yOffsetPx / scale;
+      const target = proj.fromPointToLatLng(point);
+      dest = { lat: target.lat(), lng: target.lng() };
+    }
+  }
+
   // Iniciar el paneo suave
-  mapInstance.panTo({ lat, lng });
+  mapInstance.panTo(dest);
   
   const currentZoom = mapInstance.getZoom();
   if (currentZoom === targetZoom) return;
@@ -68,7 +91,7 @@ function flyToLocation(mapInstance, lat, lng, targetZoom = 15) {
   setTimeout(() => smoothZoom(targetZoom, currentZoom), 200);
 }
 
-const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin, userLocation, onRequestLocation, categories = [], radiusKm, showRoute = false, routeMode = 'DRIVING', onRouteInfo, dark = false, camera, cityCenter, cityKey }) {
+const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin, userLocation, onRequestLocation, categories = [], radiusKm, showRoute = false, routeMode = 'DRIVING', onRouteInfo, dark = false, camera, cityCenter, cityKey, pinCenterOffset = 0 }) {
   const ref = useRef(); 
   const map = useRef(); 
   const pins = useRef([]); 
@@ -677,15 +700,19 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     // Al seleccionar un pin, el mapa solo se acerca (mini mapa). La ruta
     // en vivo la dibuja el efecto de ruta (abajo), solo a pantalla
     // completa y con GPS, por las calles con DirectionsService.
+    // El pin queda centrado en el espacio libre debajo de la tarjeta
+    // (30 nov 2026, preview `preview-tarjeta-del-pin`): pinCenterOffset
+    // es la mitad de (alto de la tarjeta + su distancia a la parte
+    // superior del mapa), medida en MapView.
     if (selected?.lat && selected?.lng && !showRoute) {
       const dest = { lat: parseFloat(selected.lat), lng: parseFloat(selected.lng) };
       // Mini map mode: just pan to the pin without drawing a route.
       // Acercar hasta 15 si está lejos, pero nunca alejar si ya está cerca:
       // antes cada toque forzaba zoom 15 y el mapa se alejaba 2-3 niveles.
-      flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()));
+      flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()), pinCenterOffset);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ok, businesses, selected, userLocation, showRoute]);
+  }, [ok, businesses, selected, userLocation, showRoute, pinCenterOffset]);
 
   // Ruta en vivo (M1, 29 nov 2026): solo a pantalla completa y con GPS.
   // Se dibuja SOLO por las calles con DirectionsService /
@@ -700,6 +727,11 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // ninguna línea, solo se acerca al pin.
   const onRouteInfoRef = useRef(onRouteInfo);
   onRouteInfoRef.current = onRouteInfo;
+  // El desplazamiento de la tarjeta en un ref, no en las dependencias:
+  // la tarjeta crece al desplegar los pasos y cada cambio re-pediría
+  // la ruta a Directions; el fallback solo lo lee cuando le toca.
+  const pinCenterOffsetRef = useRef(pinCenterOffset);
+  pinCenterOffsetRef.current = pinCenterOffset;
   useEffect(() => {
     // Limpiar la ruta anterior (el renderer quita su polilínea).
     if (activeDirectionsRef.current) {
@@ -713,9 +745,10 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       return;
     }
     const dest = { lat: parseFloat(selected.lat), lng: parseFloat(selected.lng) };
-    // Sin GPS no hay origen: solo acercar al pin (como el mini mapa).
+    // Sin GPS no hay origen: solo acercar al pin (como el mini mapa),
+    // centrado en el espacio libre debajo de la tarjeta.
     if (!userLocation?.lat || !userLocation?.lng) {
-      flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()));
+      flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()), pinCenterOffsetRef.current);
       onRouteInfoRef.current?.(null);
       return;
     }
@@ -723,7 +756,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     const maps = window.google?.maps;
     if (!maps || typeof maps.DirectionsService !== 'function'
       || typeof maps.DirectionsRenderer !== 'function') {
-      flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()));
+      flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()), pinCenterOffsetRef.current);
       onRouteInfoRef.current?.(null);
       return;
     }
@@ -771,10 +804,11 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
             });
           }
         } else {
-          // La ruta por calles falló: ninguna línea, solo acercar al pin.
+          // La ruta por calles falló: ninguna línea, solo acercar al pin,
+          // centrado en el espacio libre debajo de la tarjeta.
           directionsRenderer.setMap(null);
           if (activeDirectionsRef.current === directionsRenderer) activeDirectionsRef.current = null;
-          if (map.current) flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()));
+          if (map.current) flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()), pinCenterOffsetRef.current);
           onRouteInfoRef.current?.(null);
         }
       }
@@ -877,6 +911,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     prev.userLocation?.lng === next.userLocation?.lng &&
     prev.showRoute === next.showRoute &&
     prev.routeMode === next.routeMode &&
+    prev.pinCenterOffset === next.pinCenterOffset &&
     prev.categories === next.categories &&
     prev.cityKey === next.cityKey &&
     prev.cityCenter?.lat === next.cityCenter?.lat &&
