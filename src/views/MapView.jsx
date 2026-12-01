@@ -4,7 +4,9 @@ import { m, AnimatePresence } from "framer-motion";
 import { FONT_BIZ } from "../lib/constants.js";
 
 import { getThumbUrl, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, categoryEmoji, bizEmoji } from "../lib/utils";
-import { ROUTE_MODES, formatRouteDistance, formatRouteDuration, routeStepManeuverIcon } from "../lib/route.js";
+import { ROUTE_MODES, getRouteMode, formatRouteDistance, formatRouteDuration, routeStepManeuverIcon } from "../lib/route.js";
+import { updateNavigation, splitStepInstruction, bearingBetween } from "../lib/navigation.js";
+import { haversineMeters } from "../lib/placeIdMatch.js";
 import { filterNearbyByActiveCity } from "../lib/nearby.js";
 import { getCityCenter } from "../lib/mapCentering.js";
 import { useAppContext } from "../context/AppContext";
@@ -61,6 +63,135 @@ export default function MapView() {
   // 2026 GMap los carga siempre, 5 más cercanos de cada tipo.)
   const [routeMode, setRouteMode] = useState("DRIVING");
   const [routeInfo, setRouteInfo] = useState(null);
+
+  // Navegación guiada en vivo (30 nov 2026, Jonathan, con 2 capturas
+  // de referencia): al pulsar «Iniciar ruta» el mapa sigue al usuario
+  // con la flecha azul y el panel muestra la siguiente maniobra con
+  // la calle y los metros que faltan. La posición en vivo es LOCAL a
+  // esta vista (watchPosition propio con alta precisión): NO se escribe
+  // en `userCoords` global, porque ese watch (50 m, baja precisión)
+  // alimenta media app y cada actualización re-renderizaría todo.
+  // El mapa NO gira (el mapa web de Google no lo permite): solo la
+  // flecha. Sin voz (no pedida) y solo con la app abierta y la
+  // pantalla encendida: en segundo plano el GPS se duerme.
+  const [navActive, setNavActive] = useState(false);
+  const [navPosition, setNavPosition] = useState(null);
+  const [navHeading, setNavHeading] = useState(null);
+  const [navStepIndex, setNavStepIndex] = useState(0);
+  const [navProgress, setNavProgress] = useState(null);
+  // Origen de la ruta en navegación (al iniciar o al recalcular tras
+  // un desvío) y contador que dispara el recálculo en GMap.
+  const [navOrigin, setNavOrigin] = useState(null);
+  const [navRecalcSeq, setNavRecalcSeq] = useState(0);
+  // En navegación la tarjeta va compacta por defecto (como la
+  // referencia: título, distancia, píldoras y chevron); la chevron la
+  // despliega entera y otra chevron la vuelve a compactar.
+  const [navCardExpanded, setNavCardExpanded] = useState(false);
+  const navCompact = navActive && !navCardExpanded;
+  const routeInfoRef = useRef(routeInfo);
+  routeInfoRef.current = routeInfo;
+  const navStepIndexRef = useRef(0);
+  const navPositionRef = useRef(null);
+
+  const stopNavigation = () => {
+    setNavActive(false);
+    setNavPosition(null);
+    setNavProgress(null);
+    setNavHeading(null);
+    navPositionRef.current = null;
+  };
+  const stopNavigationRef = useRef(stopNavigation);
+  stopNavigationRef.current = stopNavigation;
+
+  const startNavigation = (originOverride) => {
+    if (!mapPin || !routeInfo?.steps?.length) return;
+    const origin = originOverride || userCoords || navPositionRef.current;
+    if (!origin) {
+      // Sin GPS no hay desde dónde navegar: se pide y se arranca
+      // cuando llegue (requestLocation acepta callback).
+      requestLocation((coords) => startNavigation(coords));
+      return;
+    }
+    navStepIndexRef.current = 0;
+    setNavStepIndex(0);
+    setNavOrigin(origin);
+    setNavProgress(null);
+    setNavCardExpanded(false);
+    setNavActive(true);
+  };
+
+  // Seguir al usuario mientras navega: watchPosition propio con alta
+  // precisión. En cada posición se actualiza el rumbo (del GPS si lo
+  // trae; si no, del desplazamiento entre posiciones) y el avance por
+  // los pasos de la ruta. Desvío de más de 50 m de la polilínea:
+  // recálculo solo desde la posición actual hasta el mismo destino y
+  // modo. Llegada (menos de 25 m restantes): se sale de navegación.
+  useEffect(() => {
+    if (!navActive) return;
+    if (!navigator.geolocation) {
+      toast$("Tu dispositivo no permite ubicación");
+      setNavActive(false);
+      return;
+    }
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        let heading = Number.isFinite(pos.coords.heading) ? pos.coords.heading : null;
+        const prev = navPositionRef.current;
+        if (heading == null && prev && haversineMeters(prev.lat, prev.lng, next.lat, next.lng) > 5) {
+          heading = bearingBetween(prev, next);
+        }
+        navPositionRef.current = next;
+        setNavPosition(next);
+        if (heading != null) setNavHeading(heading);
+        const info = routeInfoRef.current;
+        if (!info?.steps?.length) return;
+        const progress = updateNavigation(info.steps, navStepIndexRef.current, next, info.distanceMeters, info.durationSeconds);
+        if (progress.offRoute) {
+          navStepIndexRef.current = 0;
+          setNavStepIndex(0);
+          setNavOrigin(next);
+          setNavRecalcSeq((s) => s + 1);
+          setNavProgress(null);
+          toast$("Recalculando ruta…");
+          return;
+        }
+        navStepIndexRef.current = progress.stepIndex;
+        setNavStepIndex(progress.stepIndex);
+        setNavProgress(progress);
+        if (progress.arrived) {
+          stopNavigationRef.current();
+          toast$("Llegaste a tu destino");
+        }
+      },
+      () => { toast$("Se perdió la señal GPS"); },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
+    );
+    return () => navigator.geolocation.clearWatch(watchId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navActive]);
+
+  // Ruta nueva en navegación (recálculo tras desvío o cambio de modo):
+  // el avance vuelve al primer paso.
+  useEffect(() => {
+    if (!navActive) return;
+    navStepIndexRef.current = 0;
+    setNavStepIndex(0);
+    setNavProgress(null);
+  }, [routeInfo, navActive]);
+
+  // Sin pin o sin pantalla completa no hay navegación que seguir.
+  useEffect(() => {
+    if (navActive && (!mapPin || !mapFullScreen)) stopNavigationRef.current();
+  }, [mapPin, mapFullScreen, navActive]);
+
+  // Siguiente maniobra del panel (la del paso que viene, con lo que
+  // falta del paso actual) y su texto partido en acción + calle.
+  const navSteps = routeInfo?.steps || [];
+  const navNextStep = navActive && navProgress && navSteps.length > 0
+    ? navSteps[Math.min(navProgress.stepIndex + 1, navSteps.length - 1)]
+    : null;
+  const navNextSplit = navNextStep ? splitStepInstruction(navNextStep.text) : null;
   // Lista de pasos desplegable (30 nov 2026): cerrada por defecto
   // para que la tarjeta siga compacta; se cierra sola al cambiar de
   // pin o de modo, porque la ruta (y sus pasos) son otros.
@@ -80,9 +211,15 @@ export default function MapView() {
   // tiene guarda para no re-renderizar por gusto.
   const mapWrapRef = useRef(null);
   const [pinCenterOffset, setPinCenterOffset] = useState(0);
+  // Parte inferior de la tarjeta respecto al envoltorio del mapa: el
+  // panel de la siguiente maniobra se ancla justo debajo de ella en
+  // modo navegación (30 nov 2026). Se mide en el mismo efecto que el
+  // desplazamiento del pin, con la misma guarda.
+  const [pinCardBottom, setPinCardBottom] = useState(0);
   useEffect(() => {
     if (!mapPin) {
       if (pinCenterOffset !== 0) setPinCenterOffset(0);
+      if (pinCardBottom !== 0) setPinCardBottom(0);
       return;
     }
     const wrap = mapWrapRef.current;
@@ -92,6 +229,8 @@ export default function MapView() {
     const w = wrap.getBoundingClientRect();
     const off = (r.top - w.top + r.height) / 2;
     setPinCenterOffset((prev) => (Math.abs(prev - off) > 1 ? off : prev));
+    const bottom = r.bottom - w.top;
+    setPinCardBottom((prev) => (Math.abs(prev - bottom) > 1 ? bottom : prev));
   });
 
   // Abrir la ruta en vivo: pide GPS si falta y pasa el mapa a pantalla
@@ -110,8 +249,9 @@ export default function MapView() {
   // hacerla grande. Solo con ruta activa (pantalla completa + pin):
   // al tocar una píldora cambia el travelMode y GMap recalcula la
   // ruta por las calles. `onImage` es para la tarjeta de evento, cuyo
-  // fondo es la foto oscura.
-  const routeControls = (onImage) => {
+  // fondo es la foto oscura. `hideSteps` es para la tarjeta compacta
+  // de navegación: píldoras y resumen sí, lista de pasos no.
+  const routeControls = (onImage, hideSteps = false) => {
     if (!mapFullScreen) return null;
     if (!userCoords) {
       return (
@@ -141,7 +281,7 @@ export default function MapView() {
             routeInfo (de `leg.steps` de DirectionsService, texto plano
             sin HTML). Desplegable para que la tarjeta siga compacta;
             con desplazamiento propio si la lista es larga. */}
-        {routeInfo?.steps?.length > 0 && (
+        {routeInfo?.steps?.length > 0 && !hideSteps && (
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <button className="press" aria-expanded={showRouteSteps} onClick={(e) => { e.stopPropagation(); setShowRouteSteps(v => !v); }} style={{ alignSelf: "flex-start", background: "transparent", border: "none", padding: 0, fontSize: 12, fontWeight: 700, color: onImage ? "#FFFFFF" : "#0EA5E9", cursor: "pointer", fontFamily: "inherit" }}>
               {showRouteSteps ? "Ocultar pasos" : `Ver pasos (${routeInfo.steps.length})`}
@@ -352,7 +492,7 @@ export default function MapView() {
               <Icon name={mapFullScreen ? "minimize-2" : "maximize-2"} size={14} color={glassCircleIcon} />
             </button>
 
-            <Suspense fallback={null}><GMap events={(events||[]).filter(e => e.city_slug === activeCity || e.city_slug === 'all')} businesses={displayedPins} selected={mapPin} onPin={b => { setMapPin(p => p?.id === b.id ? null : b); }} userLocation={userCoords} onRequestLocation={requestLocation} categories={cats} radiusKm={null} showRoute={mapFullScreen} routeMode={routeMode} onRouteInfo={setRouteInfo} cityCenter={cityCenter} cityKey={activeCity} pinCenterOffset={pinCenterOffset} /></Suspense>
+            <Suspense fallback={null}><GMap events={(events||[]).filter(e => e.city_slug === activeCity || e.city_slug === 'all')} businesses={displayedPins} selected={mapPin} onPin={b => { setMapPin(p => p?.id === b.id ? null : b); }} userLocation={userCoords} onRequestLocation={requestLocation} categories={cats} radiusKm={null} showRoute={mapFullScreen} routeMode={routeMode} onRouteInfo={setRouteInfo} cityCenter={cityCenter} cityKey={activeCity} pinCenterOffset={pinCenterOffset} navActive={navActive} navPosition={navPosition} navHeading={navHeading} navOrigin={navOrigin} navRecalcSeq={navRecalcSeq} bottomBarVisible={mapFullScreen && !!mapPin && (!!routeInfo || navActive)} /></Suspense>
 
             {/* GPS Overlay — se puede cerrar; al ocultarse deja de tapar el mapa y los pines se pueden tocar.
                 La animación scale-in-center va en la tarjeta interior: si fuera
@@ -411,7 +551,7 @@ export default function MapView() {
               porque la tarjeta se remonta con
               key={"ev_" + mapPin.id} al cambiar de pin. */}
           <AnimatePresence>
-          {mapPin && mapPin._isEvent && (
+          {mapPin && mapPin._isEvent && !navCompact && (
             <m.div
               key={"ev_" + mapPin.id}
               data-pin-card={mapPin.id}
@@ -442,6 +582,13 @@ export default function MapView() {
                 <button onClick={(e) => { e.stopPropagation(); setMapPin(null); }} style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
                   <Icon name="x" size={14} color={glassCircleIcon} />
                 </button>
+                {/* En navegación con la tarjeta desplegada, la chevron
+                    la vuelve a compactar (30 nov 2026). */}
+                {navActive && (
+                  <button onClick={(e) => { e.stopPropagation(); setNavCardExpanded(false); }} aria-label="Compactar tarjeta" style={{ ...glassCircleBtn, position: "absolute", top: 12, right: 12, zIndex: 5 }}>
+                    <span style={{ fontSize: 14, fontWeight: 800, color: glassCircleIcon, lineHeight: 1 }}>⌃</span>
+                  </button>
+                )}
                 {/* Sin alto: con alto el servicio recorta el póster a 3:4 en el servidor (resize=cover) y se pierde arriba/abajo; solo con ancho lo escala proporcional (resize=contain) y el póster sale completo. */}
                 <img src={getThumbUrl(mapPin.img_url || mapPin.img, 800)} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
                 {(() => {
@@ -485,7 +632,7 @@ export default function MapView() {
               Se re-dispara en cada apertura por el
               key={"biz_" + mapPin.id}. */}
           <AnimatePresence>
-          {mapPin && !mapPin._isEvent && !mapPin._isUtility && (
+          {mapPin && !mapPin._isEvent && !mapPin._isUtility && !navCompact && (
             <m.div
               key={"biz_" + mapPin.id}
               data-pin-card={mapPin.id}
@@ -512,6 +659,13 @@ export default function MapView() {
                 <button onClick={() => setMapPin(null)} style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
                   <Icon name="x" size={14} color={glassCircleIcon} />
                 </button>
+                {/* En navegación con la tarjeta desplegada, la chevron
+                    la vuelve a compactar (30 nov 2026). */}
+                {navActive && (
+                  <button onClick={() => setNavCardExpanded(false)} aria-label="Compactar tarjeta" style={{ ...glassCircleBtn, position: "absolute", top: 12, right: 12, zIndex: 5 }}>
+                    <span style={{ fontSize: 14, fontWeight: 800, color: glassCircleIcon, lineHeight: 1 }}>⌃</span>
+                  </button>
+                )}
                 {/* Imagen Banner: 800×400. La caja es 320×160 CSS (2:1); a 400×300 el
                     render de Supabase servía 400×300 y en un teléfono DPR 3 se
                     estiraba 2,4× (borroso, medido con la foto real de Eduardo
@@ -610,7 +764,7 @@ export default function MapView() {
               y el botón de ruta (en vivo). Sin «Cómo llegar» (30 nov
               2026, Jonathan: no quiere que salgan de la app). */}
           <AnimatePresence>
-          {mapPin && mapPin._isUtility && (
+          {mapPin && mapPin._isUtility && !navCompact && (
             <m.div
               key={"util_" + mapPin.id}
               data-pin-card={mapPin.id}
@@ -638,9 +792,18 @@ export default function MapView() {
                     <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 17, color: T.text, lineHeight: 1.15 }}>{mapPin.name}</div>
                     <div style={{ fontSize: 12, color: T.sub, fontWeight: 600 }}>{mapPin._utilityType === "gas_station" ? "Gasolinera" : "Cajero automático"}</div>
                   </div>
-                  <button onClick={() => setMapPin(null)} style={{ ...glassCircleBtn }}>
-                    <Icon name="x" size={14} color={glassCircleIcon} />
-                  </button>
+                  <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                    {/* En navegación con la tarjeta desplegada, la
+                        chevron la vuelve a compactar (30 nov 2026). */}
+                    {navActive && (
+                      <button onClick={() => setNavCardExpanded(false)} aria-label="Compactar tarjeta" style={{ ...glassCircleBtn }}>
+                        <span style={{ fontSize: 14, fontWeight: 800, color: glassCircleIcon, lineHeight: 1 }}>⌃</span>
+                      </button>
+                    )}
+                    <button onClick={() => setMapPin(null)} style={{ ...glassCircleBtn }}>
+                      <Icon name="x" size={14} color={glassCircleIcon} />
+                    </button>
+                  </div>
                 </div>
                 {userCoords && mapPin.lat && (
                   <div style={{ fontSize: 12, color: T.sub, display: "flex", gap: 5, alignItems: "center", fontWeight: 600 }}>
@@ -656,6 +819,116 @@ export default function MapView() {
             </m.div>
           )}
           </AnimatePresence>
+
+          {/* Tarjeta compacta de navegación (30 nov 2026, como la
+              referencia): en modo navegación la tarjeta va compacta por
+              defecto — título, tipo, distancia en línea recta y por
+              ruta, píldoras y resumen, sin foto ni botones; la chevron
+              la despliega entera. Vale para los tres tipos de pin. */}
+          <AnimatePresence>
+          {navCompact && mapPin && (
+            <m.div
+              key={"nav_" + mapPin.id}
+              data-pin-card={mapPin.id}
+              initial={false}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: 10 }}
+              transition={reduceMotion ? { duration: 0 } : { type: "spring", bounce: 0.25, duration: 0.4 }}
+              style={{
+                position: "absolute",
+                top: mapFullScreen ? safeAreaTop(0) : "50%",
+                left: mapFullScreen ? 0 : "50%",
+                right: mapFullScreen ? 0 : undefined,
+                x: mapFullScreen ? 0 : "-50%",
+                y: mapFullScreen ? 0 : "-50%",
+                width: mapFullScreen ? undefined : 320,
+                zIndex: 100000
+              }}
+            >
+              <div className="scale-in-center" style={{ background: T.white, borderRadius: mapFullScreen ? "0 0 24px 24px" : 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, borderTop: mapFullScreen ? "none" : undefined, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden", padding: "12px 14px 10px", gap: 6 }}>
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+                    <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 17, color: T.text, lineHeight: 1.15 }}>{mapPin.name || mapPin.title}</div>
+                    <div style={{ fontSize: 12, color: T.sub, fontWeight: 600 }}>
+                      {mapPin._isUtility
+                        ? (mapPin._utilityType === "gas_station" ? "Gasolinera" : "Cajero automático")
+                        : mapPin._isEvent
+                          ? "Evento"
+                          : (cats.find(c => c.id === mapPin.category)?.label || mapPin.category || "")}
+                    </div>
+                  </div>
+                  <button onClick={() => setNavCardExpanded(true)} aria-label="Desplegar tarjeta" style={{ ...glassCircleBtn }}>
+                    <span style={{ fontSize: 14, fontWeight: 800, color: glassCircleIcon, lineHeight: 1 }}>⌄</span>
+                  </button>
+                </div>
+                {userCoords && mapPin.lat && (
+                  <div style={{ fontSize: 12, color: T.sub, display: "flex", gap: 5, alignItems: "center", fontWeight: 600 }}>
+                    <Icon name="pin" size={11} color={T.sub} />
+                    <span>A {(() => { const d = getKm(userCoords.lat, userCoords.lng, parseFloat(mapPin.lat), parseFloat(mapPin.lng)); return d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`; })()} en línea recta{routeInfo ? ` • ${formatRouteDistance(routeInfo.distanceMeters)} por ruta` : ""}</span>
+                  </div>
+                )}
+                {routeControls(false, true)}
+              </div>
+            </m.div>
+          )}
+          </AnimatePresence>
+
+          {/* Panel de la siguiente maniobra (30 nov 2026, como la
+              referencia): fondo azul marino, flecha grande de la
+              maniobra, la instrucción partida en acción + calle y los
+              metros que faltan para girar. Se ancla justo debajo de la
+              tarjeta (pinCardBottom, medido en vivo) y se actualiza
+              solo conforme avanza el usuario. */}
+          {navActive && navProgress && navNextStep && navNextSplit && (
+            <div style={{ position: "absolute", top: pinCardBottom + 8, left: 12, right: 12, zIndex: 100000, background: "#0F172A", borderRadius: 16, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12, boxShadow: "0 8px 24px rgba(0,0,0,0.35)" }}>
+              <span style={{ fontSize: 34, color: "#FFFFFF", fontWeight: 800, lineHeight: 1, flexShrink: 0 }}>{routeStepManeuverIcon(navNextStep.maneuver)}</span>
+              <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 13, color: "rgba(255,255,255,0.85)", fontWeight: 600, lineHeight: 1.2 }}>{navNextSplit.action}</div>
+                <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{navNextSplit.street || navNextSplit.action}</div>
+              </div>
+              <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, fontSize: 24, color: "#FFFFFF", fontWeight: 800, whiteSpace: "nowrap", flexShrink: 0 }}>{formatRouteDistance(navProgress.metersToTurn)}</div>
+            </div>
+          )}
+
+          {/* Barra inferior — Estado 1, vista previa de ruta (30 nov
+              2026, como la referencia): distancia por ruta y tiempo
+              del modo elegido + botón oscuro «Iniciar ruta». */}
+          {mapFullScreen && mapPin && routeInfo && !navActive && (
+            <div style={{ position: "absolute", left: 12, right: 12, bottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)", zIndex: 100000, background: T.white, borderRadius: 16, boxShadow: "0 8px 24px rgba(0,0,0,0.2)", padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
+              <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+                <div>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: T.text, lineHeight: 1.1 }}>{formatRouteDistance(routeInfo.distanceMeters)}</div>
+                  <div style={{ fontSize: 11, color: T.sub, fontWeight: 600 }}>Por la ruta</div>
+                </div>
+                <div style={{ width: 1, alignSelf: "stretch", background: T.border }} />
+                <div>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: T.text, lineHeight: 1.1 }}>{formatRouteDuration(routeInfo.durationSeconds)}</div>
+                  <div style={{ fontSize: 11, color: T.sub, fontWeight: 600 }}>{({ DRIVING: "En auto", WALKING: "Caminando", BICYCLING: "En bici" })[routeMode] || "En auto"}</div>
+                </div>
+              </div>
+              <button className="press" onClick={() => startNavigation()} style={{ background: "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "12px 18px", fontSize: 14, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                <Icon name="nav" size={16} color="#FFFFFF" /> Iniciar ruta
+              </button>
+            </div>
+          )}
+
+          {/* Barra inferior — Estado 2, navegación activa (30 nov 2026,
+              como la referencia): tiempo y distancia restantes + botón
+              oscuro «Finalizar». Al llegar al destino se sale sola. Sin
+              primer fix de GPS todavía, muestra los totales de la ruta
+              para que «Finalizar» siempre esté disponible. */}
+          {mapFullScreen && navActive && (
+            <div style={{ position: "absolute", left: 12, right: 12, bottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)", zIndex: 100000, background: T.white, borderRadius: 16, boxShadow: "0 8px 24px rgba(0,0,0,0.2)", padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
+              <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+                <div>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: T.text, lineHeight: 1.1 }}>{formatRouteDuration(navProgress?.remainingSeconds ?? routeInfo?.durationSeconds)}</div>
+                  <div style={{ fontSize: 11, color: T.sub, fontWeight: 600 }}>{formatRouteDistance(navProgress?.remainingMeters ?? routeInfo?.distanceMeters)} • {getRouteMode(routeMode).label}</div>
+                </div>
+              </div>
+              <button className="press" onClick={stopNavigation} style={{ background: "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "12px 18px", fontSize: 14, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                <Icon name="nav" size={16} color="#FFFFFF" /> Finalizar
+              </button>
+            </div>
+          )}
           </div>
 
           <div style={{ padding: "0 20px 0" }}>

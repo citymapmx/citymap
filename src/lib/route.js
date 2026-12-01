@@ -92,15 +92,44 @@ export function routeStepManeuverIcon(maneuver) {
   return ROUTE_MANEUVER_ICONS[maneuver] || "→";
 }
 
-// `leg.steps` → [{ text, distanceMeters, maneuver }], solo pasos con
-// texto. Distancia nula si el paso no la trae.
+// Navegación guiada (30 nov 2026): los pasos también llevan su
+// geometría (la polilínea del paso) y sus extremos, que es lo que la
+// navegación usa para saber cuánto falta para la siguiente maniobra,
+// si el usuario se desvió y cuánto queda de ruta. Las coordenadas de
+// Google son objetos LatLng con métodos lat()/lng() (no propiedades),
+// así que se leen de las dos formas. Sin geometría el paso queda con
+// `path: []` y la navegación cae a la línea recta inicio→fin.
+function toPlainLatLng(p) {
+  if (!p) return null;
+  const lat = typeof p.lat === "function" ? p.lat() : p.lat;
+  const lng = typeof p.lng === "function" ? p.lng() : p.lng;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng };
+}
+
+// `leg.steps` → [{ text, distanceMeters, maneuver, path,
+// startLocation, endLocation }], solo pasos con texto. Distancia nula
+// si el paso no la trae.
 export function parseRouteSteps(leg) {
   const steps = Array.isArray(leg?.steps) ? leg.steps : [];
   return steps
-    .map((s) => ({
-      text: stripRouteHtml(s?.instructions || ""),
-      distanceMeters: typeof s?.distance?.value === "number" ? s.distance.value : null,
-      maneuver: typeof s?.maneuver === "string" ? s.maneuver : null,
-    }))
+    .map((s) => {
+      const rawPath = Array.isArray(s?.path) ? s.path : [];
+      const path = rawPath.map(toPlainLatLng).filter(Boolean);
+      const startLocation = toPlainLatLng(s?.start_location);
+      const endLocation = toPlainLatLng(s?.end_location);
+      // Sin polilínea pero con extremos, la geometría del paso es la
+      // línea recta inicio→fin: sin ella la navegación no podría medir
+      // nada sobre ese paso.
+      const geom = path.length > 0 ? path : [startLocation, endLocation].filter(Boolean);
+      return {
+        text: stripRouteHtml(s?.instructions || ""),
+        distanceMeters: typeof s?.distance?.value === "number" ? s.distance.value : null,
+        maneuver: typeof s?.maneuver === "string" ? s.maneuver : null,
+        path: geom,
+        startLocation,
+        endLocation,
+      };
+    })
     .filter((s) => s.text);
 }

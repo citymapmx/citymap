@@ -20,7 +20,10 @@ describe('map pin detail: scale-in-center entrance', () => {
   const gps = src.slice(src.indexOf('GPS Overlay'), src.indexOf('Map Pin Card — Evento (centrada en incrustado; arriba'));
   const ev = src.slice(src.indexOf('Map Pin Card — Evento (centrada en incrustado; arriba'), src.indexOf('Map Pin Card — Negocio (centrada en incrustado; arriba'));
   const biz = src.slice(src.indexOf('Map Pin Card — Negocio (centrada en incrustado; arriba'), src.indexOf('Map Pin Card — Servicio'));
-  const util = src.slice(src.indexOf('Map Pin Card — Servicio'), src.indexOf('CERCA DE TI en Mapa'));
+  const util = src.slice(src.indexOf('Map Pin Card — Servicio'), src.indexOf('Tarjeta compacta de navegación'));
+  // Tarjeta compacta de navegación (30 nov 2026): cuarta tarjeta con
+  // la misma entrada scale-in-center y los mismos visuales.
+  const nav = src.slice(src.indexOf('Tarjeta compacta de navegación'), src.indexOf('Panel de la siguiente maniobra'));
 
   it('defines the exact Animista scale-in-center keyframes in index.css', () => {
     expect(css).toContain('@keyframes scale-in-center');
@@ -59,6 +62,7 @@ describe('map pin detail: scale-in-center entrance', () => {
       [ev, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
       [biz, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
       [util, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
+      [nav, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
       [gps, 'borderRadius: 20', 'boxShadow: "0 12px 32px rgba(0,0,0,0.2)"'],
     ]) {
       const animAt = block.indexOf('className="scale-in-center"');
@@ -72,6 +76,11 @@ describe('map pin detail: scale-in-center entrance', () => {
     expect(count(ev, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24')).toBe(1);
     expect(count(biz, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24')).toBe(1);
     expect(count(util, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24')).toBe(1);
+    expect(count(nav, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24')).toBe(1);
+  });
+
+  it('applies scale-in-center to the compact navigation card', () => {
+    expect(nav).toContain('className="scale-in-center"');
   });
 
   it('replays on every open: each pin card remounts with a key per pin', () => {

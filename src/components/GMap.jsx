@@ -90,7 +90,7 @@ function flyToLocation(mapInstance, lat, lng, targetZoom = 15, yOffsetPx = 0) {
   setTimeout(() => smoothZoom(targetZoom, currentZoom), 200);
 }
 
-const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin, userLocation, onRequestLocation, categories = [], radiusKm, showRoute = false, routeMode = 'DRIVING', onRouteInfo, dark = false, camera, cityCenter, cityKey, pinCenterOffset = 0 }) {
+const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin, userLocation, onRequestLocation, categories = [], radiusKm, showRoute = false, routeMode = 'DRIVING', onRouteInfo, dark = false, camera, cityCenter, cityKey, pinCenterOffset = 0, navActive = false, navPosition = null, navHeading = null, navOrigin = null, navRecalcSeq = 0, bottomBarVisible = false }) {
   const ref = useRef(); 
   const map = useRef(); 
   const pins = useRef([]); 
@@ -106,6 +106,12 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   const clusterer = useRef(null);
   const infoWin = useRef(null); 
   const userPin = useRef(null);
+  // Flecha azul de navegación (30 nov 2026): en modo navegación el
+  // punto azul se sustituye por un círculo azul con una flecha blanca
+  // que gira con el rumbo; el mapa NO gira (el mapa web de Google no
+  // lo permite), solo gira la flecha.
+  const navArrow = useRef(null);
+  const lastNavHeading = useRef(0);
   const radiusCircle = useRef(null);
   const utilityPins = useRef([]);
   const activeDirectionsRef = useRef(null);
@@ -122,6 +128,8 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     clusterer.current?.clearMarkers();
     clusterer.current?.setMap(null);
     [...pins.current,...utilityPins.current,userPin.current,radiusCircle.current].filter(Boolean).forEach(pin=>pin.setMap(null));
+    navArrow.current?.marker?.setMap(null);
+    navArrow.current = null;
     activeDirectionsRef.current?.setMap(null);
     activeDirectionsRef.current = null;
     infoWin.current?.close();
@@ -243,7 +251,17 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
 
   // Live Geolocation Tracking Effect
   React.useEffect(() => {
-    if (!ok || !map.current || !Number.isFinite(userLocation?.lat) || !Number.isFinite(userLocation?.lng)) return;
+    if (!ok || !map.current) return;
+    // En modo navegación el punto azul lo sustituye la flecha azul
+    // (efecto de navegación, abajo): se quita el punto para no
+    // pintar los dos encima. Al salir de navegación el efecto
+    // recrea el punto porque userPin.current queda en null.
+    if (navActive) {
+      if (userPin.current) { userPin.current.setMap(null); userPin.current = null; }
+      if (radiusCircle.current) { radiusCircle.current.setMap(null); radiusCircle.current = null; }
+      return;
+    }
+    if (!Number.isFinite(userLocation?.lat) || !Number.isFinite(userLocation?.lng)) return;
 
     if (!userPin.current) {
       const svgUser = `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44">
@@ -290,7 +308,62 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       radiusCircle.current.setMap(null);
       radiusCircle.current = null;
     }
-  }, [ok, mapReady, userLocation, radiusKm]);
+  }, [ok, mapReady, userLocation, radiusKm, navActive]);
+
+  // Flecha de navegación + seguimiento de cámara (30 nov 2026): en
+  // modo navegación el mapa acerca (zoom 18, el máximo) y centra en
+  // la posición del usuario en cada actualización del GPS, y la flecha
+  // gira con el rumbo. El mapa NO gira: solo la flecha. Sin rumbo
+  // (quieto o GPS sin heading) la flecha queda con el último rumbo.
+  useEffect(() => {
+    if (!ok || !map.current) return;
+    if (!navActive || !navPosition?.lat || !navPosition?.lng) {
+      if (navArrow.current) { navArrow.current.marker.setMap(null); navArrow.current = null; }
+      return;
+    }
+    if (!navArrow.current) {
+      const wrap = document.createElement('div');
+      wrap.style.width = '48px';
+      wrap.style.height = '48px';
+      wrap.style.display = 'flex';
+      wrap.style.alignItems = 'center';
+      wrap.style.justifyContent = 'center';
+      const circle = document.createElement('div');
+      circle.style.width = '44px';
+      circle.style.height = '44px';
+      circle.style.borderRadius = '50%';
+      circle.style.background = '#4285F4';
+      circle.style.border = '3px solid #fff';
+      circle.style.boxShadow = '0 2px 10px rgba(0,0,0,0.35)';
+      circle.style.display = 'flex';
+      circle.style.alignItems = 'center';
+      circle.style.justifyContent = 'center';
+      const arrow = document.createElement('div');
+      arrow.style.display = 'flex';
+      arrow.style.transition = 'transform 0.3s linear';
+      arrow.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M12 2 L19 20 L12 16 L5 20 Z"/></svg>';
+      circle.appendChild(arrow);
+      wrap.appendChild(circle);
+      navArrow.current = {
+        marker: createOverlayMarker(window.google, {
+          map: map.current,
+          position: { lat: navPosition.lat, lng: navPosition.lng },
+          title: 'Vas aquí',
+          content: wrap,
+          anchor: 'center',
+          zIndex: 1001,
+        }),
+        arrowEl: arrow,
+      };
+    } else {
+      navArrow.current.marker.setPosition({ lat: navPosition.lat, lng: navPosition.lng });
+    }
+    const heading = Number.isFinite(navHeading) ? navHeading : lastNavHeading.current;
+    lastNavHeading.current = heading;
+    if (navArrow.current.arrowEl) navArrow.current.arrowEl.style.transform = `rotate(${heading}deg)`;
+    map.current.panTo({ lat: navPosition.lat, lng: navPosition.lng });
+    if (map.current.getZoom() < 18) map.current.setZoom(18);
+  }, [ok, mapReady, navActive, navPosition, navHeading]);
 
   useEffect(() => {
     if (!ok || !ref.current) return;
@@ -745,9 +818,17 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       return;
     }
     const dest = { lat: parseFloat(selected.lat), lng: parseFloat(selected.lng) };
+    // Origen de la ruta: en modo navegación es el origen de la
+    // navegación (la posición al iniciar o al recalcular tras un
+    // desvío), no la última posición del GPS global — si no, cada
+    // actualización del GPS re-pediría la ruta. Fuera de navegación
+    // es la ubicación actual, como siempre.
+    const origin = navActive && Number.isFinite(navOrigin?.lat) && Number.isFinite(navOrigin?.lng)
+      ? { lat: navOrigin.lat, lng: navOrigin.lng }
+      : userLocation;
     // Sin GPS no hay origen: solo acercar al pin (como el mini mapa),
     // centrado en el espacio libre debajo de la tarjeta.
-    if (!userLocation?.lat || !userLocation?.lng) {
+    if (!origin?.lat || !origin?.lng) {
       flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()), pinCenterOffsetRef.current);
       onRouteInfoRef.current?.(null);
       return;
@@ -775,7 +856,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     activeDirectionsRef.current = directionsRenderer;
     directionsService.route(
       {
-        origin: { lat: userLocation.lat, lng: userLocation.lng },
+        origin: { lat: origin.lat, lng: origin.lng },
         destination: dest,
         travelMode: maps.TravelMode[routeMode] || maps.TravelMode.DRIVING,
       },
@@ -797,8 +878,10 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           // (a pantalla completa va pegada hasta arriba desde el 30
           // nov 2026: la tarjeta subió 72 px respecto a antes, así que
           // el hueco baja de 320 a 248 para que la ruta no quede
-          // escondida detrás de ella).
-          if (result.routes[0].bounds && map.current) {
+          // escondida detrás de ella). En modo navegación NO se
+          // encuadra: la cámara la lleva el seguimiento del usuario
+          // (efecto de navegación) y el fitBounds la arrancaría de ahí.
+          if (result.routes[0].bounds && map.current && !navActive) {
             map.current.fitBounds(result.routes[0].bounds, {
               top: 248,
               bottom: 60,
@@ -817,7 +900,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       }
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ok, mapReady, showRoute, selected, userLocation, routeMode]);
+  }, [ok, mapReady, showRoute, selected, userLocation, routeMode, navActive, navOrigin, navRecalcSeq]);
 
   // Recentrar cuando cambia la ciudad. Antes el mapa arrancaba siempre en
   // Tepic porque la cámara guardada conservaba el centro anterior y nada
@@ -855,7 +938,10 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       <MapCompass map={mapReady ? map.current : null} location={userLocation} />
       <div style={{
         position: "absolute",
-        bottom: 30,
+        // Con la barra inferior de ruta/navegación, los botones
+        // suben por encima de ella (30 nov 2026): si no, la barra
+        // los tapaba.
+        bottom: bottomBarVisible ? 100 : 30,
         right: 14,
         display: "flex",
         flexDirection: "column",
@@ -915,6 +1001,14 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     prev.showRoute === next.showRoute &&
     prev.routeMode === next.routeMode &&
     prev.pinCenterOffset === next.pinCenterOffset &&
+    prev.navActive === next.navActive &&
+    prev.navPosition?.lat === next.navPosition?.lat &&
+    prev.navPosition?.lng === next.navPosition?.lng &&
+    prev.navHeading === next.navHeading &&
+    prev.navOrigin?.lat === next.navOrigin?.lat &&
+    prev.navOrigin?.lng === next.navOrigin?.lng &&
+    prev.navRecalcSeq === next.navRecalcSeq &&
+    prev.bottomBarVisible === next.bottomBarVisible &&
     prev.categories === next.categories &&
     prev.cityKey === next.cityKey &&
     prev.cityCenter?.lat === next.cityCenter?.lat &&

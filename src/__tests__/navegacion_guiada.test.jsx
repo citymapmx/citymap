@@ -1,0 +1,236 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import {
+  bearingBetween,
+  polylineLength,
+  nearestOnPolyline,
+  splitStepInstruction,
+  updateNavigation,
+  NAV_OFF_ROUTE_METERS,
+  NAV_ARRIVAL_METERS,
+  NAV_STEP_ADVANCE_METERS,
+} from '../lib/navigation.js';
+
+const gmapSrc = readFileSync(new URL('../components/GMap.jsx', import.meta.url), 'utf8');
+const mapSrc = readFileSync(new URL('../views/MapView.jsx', import.meta.url), 'utf8');
+const navSrc = readFileSync(new URL('../lib/navigation.js', import.meta.url), 'utf8');
+
+// 30 nov 2026 (Jonathan, con 2 capturas de referencia): navegación
+// guiada en vivo. Estado 1: barra inferior con distancia/tiempo y
+// botón «Iniciar ruta». Estado 2: el mapa acerca y sigue al usuario
+// con la flecha azul que gira con su rumbo, el panel de la siguiente
+// maniobra (flecha grande, calle y metros) se actualiza solo y abajo
+// quedan tiempo/distancia restantes con «Finalizar». El mapa NO gira
+// (limitación real del mapa web de Google, explicada y aceptada).
+// Todo sale de los pasos de Directions (leg.steps) y de cálculos sobre
+// su polilínea: nada de calles, instrucciones ni distancias inventadas.
+
+// Ruta de prueba: dos pasos en línea recta hacia el norte, de ~111 m
+// cada uno (0.001 grados de latitud ≈ 111 m).
+const stepA = {
+  text: 'Dirígete al norte por C. Lomita',
+  distanceMeters: 111,
+  maneuver: 'straight',
+  path: [{ lat: 20.6, lng: -103.4 }, { lat: 20.601, lng: -103.4 }],
+  startLocation: { lat: 20.6, lng: -103.4 },
+  endLocation: { lat: 20.601, lng: -103.4 },
+};
+const stepB = {
+  text: 'Gira a la derecha en C. Cardenal',
+  distanceMeters: 111,
+  maneuver: 'turn-right',
+  path: [{ lat: 20.601, lng: -103.4 }, { lat: 20.602, lng: -103.4 }],
+  startLocation: { lat: 20.601, lng: -103.4 },
+  endLocation: { lat: 20.602, lng: -103.4 },
+};
+const STEPS = [stepA, stepB];
+const TOTAL_M = 222;
+const TOTAL_S = 360;
+
+describe('navegación guiada: matemática sobre la polilínea', () => {
+  it('el rumbo va de 0 (norte) a 360', () => {
+    // El rumbo inicial de círculo máximo hacia el este no es 90
+    // exacto fuera del ecuador (convergen los meridianos): 89.8.
+    expect(bearingBetween({ lat: 20, lng: -103 }, { lat: 21, lng: -103 })).toBeCloseTo(0, 0);
+    expect(bearingBetween({ lat: 20, lng: -103 }, { lat: 20, lng: -102 })).toBeCloseTo(90, 0);
+    expect(bearingBetween({ lat: 20, lng: -103 }, { lat: 19, lng: -103 })).toBeCloseTo(180, 0);
+    expect(bearingBetween(null, { lat: 20, lng: -103 })).toBeNull();
+  });
+
+  it('la longitud de la polilínea suma los tramos (haversine)', () => {
+    expect(polylineLength(stepA.path)).toBeCloseTo(111, 0);
+    expect(polylineLength([])).toBe(0);
+    expect(polylineLength([{ lat: 20.6, lng: -103.4 }])).toBe(0);
+  });
+
+  it('el punto más cercano da distancia y avance sobre la polilínea', () => {
+    const on = nearestOnPolyline({ lat: 20.6005, lng: -103.4 }, stepA.path);
+    expect(on.distanceMeters).toBeLessThan(1);
+    expect(on.alongMeters).toBeCloseTo(55.5, 0);
+    const off = nearestOnPolyline({ lat: 20.6005, lng: -103.399 }, stepA.path);
+    expect(off.distanceMeters).toBeGreaterThan(90);
+    expect(nearestOnPolyline({ lat: 20.6, lng: -103.4 }, []).distanceMeters).toBe(Infinity);
+  });
+
+  it('la instrucción se parte en acción + calle por la última preposición', () => {
+    expect(splitStepInstruction('Gira a la derecha en C. Lomita')).toEqual({ action: 'Gira a la derecha en', street: 'C. Lomita' });
+    expect(splitStepInstruction('Continúa por Av. Juárez')).toEqual({ action: 'Continúa por', street: 'Av. Juárez' });
+    expect(splitStepInstruction('Dirígete al norte por C. Lomita')).toEqual({ action: 'Dirígete al norte por', street: 'C. Lomita' });
+    expect(splitStepInstruction('Llega a tu destino')).toEqual({ action: 'Llega a tu destino', street: '' });
+    expect(splitStepInstruction('')).toEqual({ action: '', street: '' });
+  });
+
+  it('al inicio faltan los metros del paso actual y queda toda la ruta', () => {
+    const p = updateNavigation(STEPS, 0, { lat: 20.6, lng: -103.4 }, TOTAL_M, TOTAL_S);
+    expect(p.stepIndex).toBe(0);
+    expect(p.metersToTurn).toBeCloseTo(111, 0);
+    expect(p.remainingMeters).toBeCloseTo(222, 0);
+    expect(p.remainingSeconds).toBeCloseTo(360, 0);
+    expect(p.offRoute).toBe(false);
+    expect(p.arrived).toBe(false);
+  });
+
+  it('a mitad del primer paso, los metros a la maniobra bajan y el resto también', () => {
+    const p = updateNavigation(STEPS, 0, { lat: 20.6005, lng: -103.4 }, TOTAL_M, TOTAL_S);
+    expect(p.stepIndex).toBe(0);
+    expect(p.metersToTurn).toBeCloseTo(56, 0);
+    expect(p.remainingMeters).toBeCloseTo(167, 0);
+    expect(p.remainingSeconds).toBeCloseTo(270, 0);
+    expect(p.offRoute).toBe(false);
+    expect(p.arrived).toBe(false);
+  });
+
+  it('al terminar el paso se avanza al siguiente (menos de 15 m para el final)', () => {
+    const p = updateNavigation(STEPS, 0, { lat: 20.60095, lng: -103.4 }, TOTAL_M, TOTAL_S);
+    expect(p.stepIndex).toBe(1);
+    expect(p.metersToTurn).toBeCloseTo(111, 0);
+    expect(p.remainingMeters).toBeCloseTo(111, 0);
+  });
+
+  it('a más de 50 m de la polilínea es desvío (hay que recalcular)', () => {
+    expect(NAV_OFF_ROUTE_METERS).toBe(50);
+    const p = updateNavigation(STEPS, 0, { lat: 20.6005, lng: -103.399 }, TOTAL_M, TOTAL_S);
+    expect(p.offRoute).toBe(true);
+    const near = updateNavigation(STEPS, 0, { lat: 20.6005, lng: -103.4002 }, TOTAL_M, TOTAL_S);
+    expect(near.offRoute).toBe(false);
+  });
+
+  it('a menos de 25 m restantes es llegada', () => {
+    expect(NAV_ARRIVAL_METERS).toBe(25);
+    const p = updateNavigation(STEPS, 1, { lat: 20.6019, lng: -103.4 }, TOTAL_M, TOTAL_S);
+    expect(p.arrived).toBe(true);
+    expect(p.remainingMeters).toBeLessThan(25);
+  });
+
+  it('sin pasos no hay avance ni llegada', () => {
+    const p = updateNavigation([], 0, { lat: 20.6, lng: -103.4 }, 0, 0);
+    expect(p.arrived).toBe(false);
+    expect(p.offRoute).toBe(false);
+    expect(p.remainingMeters).toBeNull();
+  });
+
+  it('los umbrales están documentados', () => {
+    expect(NAV_STEP_ADVANCE_METERS).toBe(15);
+    expect(navSrc).toContain('NAV_OFF_ROUTE_METERS = 50');
+    expect(navSrc).toContain('NAV_ARRIVAL_METERS = 25');
+  });
+});
+
+describe('navegación guiada: los dos estados en la app', () => {
+  it('Estado 1: barra inferior con distancia/tiempo e «Iniciar ruta»', () => {
+    expect(mapSrc).toContain('Iniciar ruta');
+    expect(mapSrc).toContain('Por la ruta');
+    expect(mapSrc).toContain('startNavigation');
+    // Solo con ruta activa a pantalla completa y sin navegar.
+    expect(mapSrc).toContain('mapFullScreen && mapPin && routeInfo && !navActive');
+    // El botón usa la flecha de navegación, no un emoji.
+    expect(mapSrc).toContain('name="nav"');
+  });
+
+  it('Estado 2: watchPosition propio con alta precisión, local a MapView', () => {
+    expect(mapSrc).toContain('navigator.geolocation.watchPosition');
+    expect(mapSrc).toContain('enableHighAccuracy: true');
+    expect(mapSrc).toContain('navigator.geolocation.clearWatch');
+    // La posición en vivo NO se escribe en userCoords global (ese
+    // watch alimenta media app y cada fix re-renderizaría todo).
+    expect(mapSrc).toContain('navPosition');
+    expect(mapSrc).not.toContain('setUserCoords(next)');
+  });
+
+  it('Estado 2: el avance usa los pasos reales y detecta desvío y llegada', () => {
+    expect(mapSrc).toContain('updateNavigation(info.steps');
+    expect(mapSrc).toContain('progress.offRoute');
+    expect(mapSrc).toContain('Recalculando ruta');
+    expect(mapSrc).toContain('setNavRecalcSeq');
+    expect(mapSrc).toContain('progress.arrived');
+    expect(mapSrc).toContain('Llegaste a tu destino');
+    // El rumbo sale del GPS o del desplazamiento entre posiciones.
+    expect(mapSrc).toContain('pos.coords.heading');
+    expect(mapSrc).toContain('bearingBetween(prev, next)');
+  });
+
+  it('Estado 2: panel de la siguiente maniobra con calle y metros', () => {
+    expect(mapSrc).toContain('splitStepInstruction(navNextStep.text)');
+    expect(mapSrc).toContain('navNextSplit.street');
+    expect(mapSrc).toContain('formatRouteDistance(navProgress.metersToTurn)');
+    expect(mapSrc).toContain('routeStepManeuverIcon(navNextStep.maneuver)');
+    // Fondo azul marino como la referencia.
+    expect(mapSrc).toContain('background: "#0F172A"');
+    // Anclado debajo de la tarjeta (medida en vivo).
+    expect(mapSrc).toContain('top: pinCardBottom + 8');
+  });
+
+  it('Estado 2: barra inferior con tiempo/distancia restantes y «Finalizar»', () => {
+    expect(mapSrc).toContain('Finalizar');
+    expect(mapSrc).toContain('navProgress?.remainingSeconds');
+    expect(mapSrc).toContain('navProgress?.remainingMeters');
+    expect(mapSrc).toContain('stopNavigation');
+    // Finalizar siempre disponible, también sin primer fix de GPS.
+    expect(mapSrc).toContain('mapFullScreen && navActive && (');
+  });
+
+  it('Estado 2: la tarjeta va compacta por defecto, con chevron para desplegar', () => {
+    expect(mapSrc).toContain('navCompact');
+    expect(mapSrc).toContain('setNavCardExpanded(true)');
+    expect(mapSrc).toContain('setNavCardExpanded(false)');
+    expect(mapSrc).toContain('routeControls(false, true)');
+    // Sin pin o sin pantalla completa no hay navegación que seguir.
+    expect(mapSrc).toContain('if (navActive && (!mapPin || !mapFullScreen))');
+  });
+
+  it('GMap: flecha azul que gira con el rumbo y sigue al usuario (el mapa no gira)', () => {
+    expect(gmapSrc).toContain('navActive');
+    expect(gmapSrc).toContain('navPosition');
+    expect(gmapSrc).toContain('navHeading');
+    expect(gmapSrc).toContain('rotate(${heading}deg)');
+    expect(gmapSrc).toContain("circle.style.background = '#4285F4'");
+    // Acercar a zoom 18 y centrar en cada fix del GPS.
+    expect(gmapSrc).toContain('setZoom(18)');
+    expect(gmapSrc).toContain('panTo({ lat: navPosition.lat, lng: navPosition.lng })');
+    // En navegación el punto azul se quita (no pintar los dos).
+    expect(gmapSrc).toContain('userPin.current = null');
+    // Sin rotación del mapa: no hay heading ni bearing en el mapa.
+    expect(gmapSrc).not.toContain('map.setHeading');
+    expect(gmapSrc).not.toContain('heading:');
+  });
+
+  it('GMap: en navegación el origen es el de la navegación y el recálculo no re-pide por cada fix', () => {
+    expect(gmapSrc).toContain('navOrigin');
+    expect(gmapSrc).toContain('navRecalcSeq');
+    // En navegación NO se encuadra la ruta: la cámara la lleva el
+    // seguimiento del usuario.
+    expect(gmapSrc).toContain('!navActive');
+    expect(gmapSrc).toContain('fitBounds(result.routes[0].bounds');
+  });
+
+  it('GMap: los botones del mapa suben por encima de la barra inferior', () => {
+    expect(gmapSrc).toContain('bottomBarVisible');
+    expect(gmapSrc).toContain('bottom: bottomBarVisible ? 100 : 30');
+  });
+
+  it('sin voz y con la limitación del segundo plano documentadas', () => {
+    expect(mapSrc).toContain('Sin voz');
+    expect(mapSrc).toContain('segundo plano');
+    expect(navSrc).toContain('El mapa NO gira');
+  });
+});
