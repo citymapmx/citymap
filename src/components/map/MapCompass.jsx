@@ -3,7 +3,7 @@ import useCompass from '../../hooks/useCompass.js';
 import { headingDelta } from '../../lib/compass.js';
 import { useTranslation } from '../../hooks/useTranslation.js';
 
-export default function MapCompass({ map, location, navMode = false, heading = null, mapHeading = 0, bottom = 82, onRecenter }) {
+export default function MapCompass({ map, location, navMode = false, heading = null, mapHeading = 0, bottom = 82, onRecenter, northUp = false }) {
   const { t } = useTranslation();
   const messages = {
     requesting: t('mapa_brujula_permiso', 'Permite el acceso a la orientación del teléfono.'),
@@ -29,6 +29,13 @@ export default function MapCompass({ map, location, navMode = false, heading = n
   const headingRef = useRef(heading);
   headingRef.current = heading;
   const hasLocation = Number.isFinite(location?.lat) && Number.isFinite(location?.lng);
+  // Norte arriba en navegación (30 nov 2026, Jonathan: no se veía
+  // que girara): el tap en la brújula solo alterna el modo cuando el
+  // mapa ya está centrado, pero sin indicador no se sabía en qué modo
+  // se estaba. Con norte arriba el botón se pinta destacado (mismo
+  // azul que la brújula activa fuera de navegación) y su etiqueta
+  // dice que vuelve al mapa girado; girado al rumbo va normal.
+  const northUpActive = navMode && northUp;
   const updateHeading = useCallback(heading => {
     // En navegación la orientación del teléfono NO mueve el cono: lo
     // mueve el rumbo del GPS (efecto de abajo). Si no, con el teléfono
@@ -107,9 +114,9 @@ export default function MapCompass({ map, location, navMode = false, heading = n
     <style>{`.citymap-direction-cone svg{transition:transform 160ms linear;transform-origin:48px 48px}@media(prefers-reduced-motion:reduce){.citymap-direction-cone svg{transition:none}}`}</style>
     {messages[status] && <div role="status" style={{ position: 'absolute', right: 66, bottom, maxWidth: 'min(260px, calc(100% - 85px))', padding: '10px 12px', background: '#fff', color: '#334155', borderRadius: 12, fontSize: 12, lineHeight: 1.4, boxShadow: '0 3px 16px #0002', zIndex: 10 }}>{messages[status]}</div>}
     <button type="button" onClick={navMode ? onRecenter : toggle} disabled={navMode ? !hasLocation : (status === 'requesting' || !hasLocation)}
-      aria-label={navMode ? t('mapa_brujula_centrar', 'Centrar en mi ubicación') : (enabled ? t('mapa_brujula_desactivar', 'Desactivar brújula') : t('mapa_brujula_activar', 'Activar brújula'))} aria-pressed={navMode ? undefined : enabled}
-      title={navMode ? t('mapa_brujula_centrar', 'Centrar en mi ubicación') : (!hasLocation ? t('mapa_brujula_activa_ubicacion', 'Activa tu ubicación para usar la brújula') : enabled ? t('mapa_brujula_desactivar', 'Desactivar brújula') : t('mapa_brujula_activar', 'Activar brújula'))}
-      style={{ position: 'absolute', right: 14, bottom, width: 42, height: 42, display: 'flex', alignItems: 'center', justifyContent: 'center', background: enabled && !navMode ? '#eff6ff' : 'rgba(255,255,255,.95)', border: `1px solid ${enabled && !navMode ? '#93c5fd' : 'rgba(0,0,0,.08)'}`, borderRadius: 14, boxShadow: '0 4px 16px #0002', color: enabled && !navMode ? '#2563eb' : '#1f2937', opacity: hasLocation ? 1 : .5, cursor: hasLocation ? 'pointer' : 'default', zIndex: 10 }}>
+      aria-label={navMode ? (northUpActive ? t('mapa_brujula_volver_giro', 'Volver al mapa girado al rumbo') : t('mapa_brujula_centrar', 'Centrar en mi ubicación')) : (enabled ? t('mapa_brujula_desactivar', 'Desactivar brújula') : t('mapa_brujula_activar', 'Activar brújula'))} aria-pressed={navMode ? undefined : enabled}
+      title={navMode ? (northUpActive ? t('mapa_brujula_volver_giro', 'Volver al mapa girado al rumbo') : t('mapa_brujula_centrar', 'Centrar en mi ubicación')) : (!hasLocation ? t('mapa_brujula_activa_ubicacion', 'Activa tu ubicación para usar la brújula') : enabled ? t('mapa_brujula_desactivar', 'Desactivar brújula') : t('mapa_brujula_activar', 'Activar brújula'))}
+      style={{ position: 'absolute', right: 14, bottom, width: 42, height: 42, display: 'flex', alignItems: 'center', justifyContent: 'center', background: (enabled && !navMode) || northUpActive ? '#eff6ff' : 'rgba(255,255,255,.95)', border: `1px solid ${(enabled && !navMode) || northUpActive ? '#93c5fd' : 'rgba(0,0,0,.08)'}`, borderRadius: 14, boxShadow: '0 4px 16px #0002', color: (enabled && !navMode) || northUpActive ? '#2563eb' : '#1f2937', opacity: hasLocation ? 1 : .5, cursor: hasLocation ? 'pointer' : 'default', zIndex: 10 }}>
       {/* La aguja marca el norte en pantalla (30 nov 2026, mapa que
           gira en navegación): con el mapa girado al rumbo H, el norte
           queda a -H (el mapa gira en sentido horario con el rumbo, así
