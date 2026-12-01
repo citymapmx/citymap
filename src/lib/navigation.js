@@ -1,0 +1,182 @@
+// Navegación guiada en vivo (30 nov 2026, Jonathan, con 2 capturas
+// de referencia): al pulsar «Iniciar ruta» el mapa sigue al usuario,
+// la flecha azul gira con su rumbo y el panel muestra la siguiente
+// maniobra con la calle y los metros que faltan.
+//
+// Todo es matemática pura sobre los pasos de la ruta (los de
+// `parseRouteSteps`, con su polilínea): nada de calles, instrucciones
+// ni distancias inventadas. El mapa NO gira (limitación real del mapa
+// web de Google, ya explicada a Jonathan y aceptada por él): el mapa
+// queda con el norte arriba y solo gira la flecha.
+//
+// Umbrales: se avanza al siguiente paso cuando faltan menos de 15 m
+// para terminar el paso actual; se considera desvío estar a más de
+// 50 m de la polilínea que queda; se considera llegada que queden
+// menos de 25 m de ruta.
+
+import { haversineMeters } from "./placeIdMatch.js";
+
+export const NAV_STEP_ADVANCE_METERS = 15;
+export const NAV_OFF_ROUTE_METERS = 50;
+export const NAV_ARRIVAL_METERS = 25;
+
+// Rumbo en grados (0 = norte, 90 = este) entre dos puntos.
+export function bearingBetween(a, b) {
+  if (!a || !b) return null;
+  const lat1 = (a.lat * Math.PI) / 180;
+  const lat2 = (b.lat * Math.PI) / 180;
+  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
+  const y = Math.sin(dLng) * Math.cos(lat2);
+  const x =
+    Math.cos(lat1) * Math.sin(lat2) -
+    Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+  const deg = (Math.atan2(y, x) * 180) / Math.PI;
+  return (deg + 360) % 360;
+}
+
+// Longitud de una polilínea en metros (suma de haversine tramo a tramo).
+export function polylineLength(path) {
+  if (!Array.isArray(path) || path.length < 2) return 0;
+  let total = 0;
+  for (let i = 1; i < path.length; i++) {
+    total += haversineMeters(path[i - 1].lat, path[i - 1].lng, path[i].lat, path[i].lng);
+  }
+  return total;
+}
+
+// Punto más cercano de una polilínea (proyección equirectangular,
+// válida a la escala de una ruta urbana): distancia mínima en metros
+// y cuántos metros hay desde el inicio de la polilínea hasta ese punto.
+export function nearestOnPolyline(point, path) {
+  if (!point || !Array.isArray(path) || path.length === 0) {
+    return { distanceMeters: Infinity, alongMeters: 0 };
+  }
+  if (path.length === 1) {
+    return {
+      distanceMeters: haversineMeters(point.lat, point.lng, path[0].lat, path[0].lng),
+      alongMeters: 0,
+    };
+  }
+  // Equirectangular: 1 grado de latitud ~111320 m; la longitud se
+  // ajusta por el coseno de la latitud media.
+  const latRef = (point.lat * Math.PI) / 180;
+  const kx = 111320 * Math.cos(latRef);
+  const ky = 111320;
+  const px = point.lng * kx;
+  const py = point.lat * ky;
+  let best = { distanceMeters: Infinity, alongMeters: 0 };
+  let acc = 0;
+  for (let i = 1; i < path.length; i++) {
+    const ax = path[i - 1].lng * kx;
+    const ay = path[i - 1].lat * ky;
+    const bx = path[i].lng * kx;
+    const by = path[i].lat * ky;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const segLen = Math.hypot(dx, dy);
+    const t = segLen === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (segLen * segLen)));
+    const cx = ax + dx * t;
+    const cy = ay + dy * t;
+    const dist = Math.hypot(px - cx, py - cy);
+    if (dist < best.distanceMeters) {
+      best = { distanceMeters: dist, alongMeters: acc + segLen * t };
+    }
+    acc += segLen;
+  }
+  return best;
+}
+
+// La maniobra que se muestra es la del SIGUIENTE paso (la que hay que
+// hacer al terminar el paso actual), y los metros son lo que queda del
+// paso actual. En el último paso no hay siguiente: se muestra el propio
+// paso con lo que falta para llegar.
+// La instrucción de Google viene en una sola frase («Gira a la derecha
+// en C. Lomita»): se parte por la última preposición (en / por /
+// hacia) para que la acción quede arriba en chico y la calle abajo en
+// grande, como en la referencia. Sin preposición, todo es acción.
+export function splitStepInstruction(text) {
+  const clean = String(text || "").trim();
+  if (!clean) return { action: "", street: "" };
+  const matches = [...clean.matchAll(/ (en|por|hacia) /g)];
+  if (matches.length === 0) return { action: clean, street: "" };
+  const last = matches[matches.length - 1];
+  const street = clean.slice(last.index + last[0].length).trim();
+  const action = clean.slice(0, last.index + last[0].length).trim();
+  // Calle demasiado larga para el panel: no se parte, se muestra la
+  // frase entera arriba.
+  if (!street || street.length > 48) return { action: clean, street: "" };
+  return { action, street };
+}
+
+// Lo que queda de un paso desde la posición del usuario: con
+// polilínea, lo que falta de ella desde el punto más cercano; sin
+// polilínea, la distancia entera del paso (no se puede medir el
+// avance dentro de él, y nunca se avanza solo por geometría).
+function stepRemaining(position, step) {
+  const path = Array.isArray(step?.path) ? step.path : [];
+  if (path.length >= 2) {
+    const nearest = nearestOnPolyline(position, path);
+    return Math.max(0, polylineLength(path) - nearest.alongMeters);
+  }
+  return Number.isFinite(step?.distanceMeters) ? step.distanceMeters : 0;
+}
+
+// Avance de la navegación en un instante: dado el paso actual y la
+// posición del usuario, devuelve el paso en el que va, los metros
+// hasta la siguiente maniobra, lo que queda de ruta, si se desvió y
+// si ya llegó. `totalDurationSeconds` es el tiempo total de la ruta
+// (Directions): el tiempo restante se escala por la distancia que
+// queda, porque Directions no da tiempos por tramo.
+export function updateNavigation(steps, stepIndex, position, totalDistanceMeters, totalDurationSeconds) {
+  const list = Array.isArray(steps) ? steps : [];
+  if (list.length === 0 || !position) {
+    return { stepIndex: 0, metersToTurn: null, remainingMeters: null, remainingSeconds: null, offRoute: false, arrived: false };
+  }
+  let idx = Math.max(0, Math.min(stepIndex || 0, list.length - 1));
+
+  // Distancia a la polilínea que queda (paso actual en adelante): si
+  // es más de 50 m, el usuario ya no va por la ruta.
+  const remainingPath = [];
+  for (let i = idx; i < list.length; i++) {
+    const p = Array.isArray(list[i].path) ? list[i].path : [];
+    if (p.length > 0) remainingPath.push(...p);
+  }
+  const offRoute = remainingPath.length > 0
+    ? nearestOnPolyline(position, remainingPath).distanceMeters > NAV_OFF_ROUTE_METERS
+    : false;
+
+  // Avanzar de paso: si ya casi termina el paso actual (menos de 15 m
+  // para su final) se pasa al siguiente; en cadena si los pasos son
+  // muy cortos. Sin desviarse: el avance solo usa la posición sobre
+  // la polilínea del paso, no la distancia en línea recta al final.
+  let current = list[idx];
+  let remainingInStep = stepRemaining(position, current);
+  while (idx < list.length - 1 && remainingInStep < NAV_STEP_ADVANCE_METERS) {
+    idx += 1;
+    current = list[idx];
+    remainingInStep = stepRemaining(position, current);
+  }
+
+  // Lo que queda: lo del paso actual + los pasos enteros que faltan
+  // (su distancia de Directions si la trae, si no su polilínea).
+  let remainingMeters = remainingInStep;
+  for (let i = idx + 1; i < list.length; i++) {
+    const s = list[i];
+    remainingMeters += Number.isFinite(s.distanceMeters) && s.distanceMeters > 0
+      ? s.distanceMeters
+      : polylineLength(Array.isArray(s.path) ? s.path : []);
+  }
+  const remainingSeconds =
+    Number.isFinite(totalDurationSeconds) && Number.isFinite(totalDistanceMeters) && totalDistanceMeters > 0
+      ? Math.max(0, Math.round((totalDurationSeconds * remainingMeters) / totalDistanceMeters))
+      : null;
+
+  return {
+    stepIndex: idx,
+    metersToTurn: Math.round(remainingInStep),
+    remainingMeters: Math.round(remainingMeters),
+    remainingSeconds,
+    offRoute,
+    arrived: remainingMeters < NAV_ARRIVAL_METERS,
+  };
+}

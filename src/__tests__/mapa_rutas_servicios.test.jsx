@@ -100,21 +100,31 @@ describe('mapa: rutas en vivo (M1)', () => {
     expect(stripRouteHtml('Gira &amp; sigue')).toBe('Gira & sigue');
     expect(stripRouteHtml('')).toBe('');
     expect(stripRouteHtml(null)).toBe('');
-    // Los pasos se mapean con texto, distancia y maniobra; sin texto
-    // no hay paso.
+    // Los pasos se mapean con texto, distancia, maniobra y geometría
+    // (polilínea del paso + extremos, para la navegación guiada del
+    // 30 nov 2026); sin texto no hay paso. Sin geometría en la
+    // entrada, el path queda vacío y los extremos en null.
     const steps = parseRouteSteps({
       steps: [
-        { instructions: 'Turn <b>right</b> onto <b>Av. Juárez</b>', distance: { value: 850 }, maneuver: 'turn-right' },
+        { instructions: 'Turn <b>right</b> onto <b>Av. Juárez</b>', distance: { value: 850 }, maneuver: 'turn-right', path: [{ lat: 20.6, lng: -103.4 }, { lat: 20.61, lng: -103.41 }], start_location: { lat: 20.6, lng: -103.4 }, end_location: { lat: 20.61, lng: -103.41 } },
         { instructions: 'Continue <b>straight</b>', distance: { value: 1200 }, maneuver: 'straight' },
         { instructions: '', distance: { value: 10 }, maneuver: 'turn-left' },
         { instructions: '<b>At the roundabout</b>', distance: {}, maneuver: 'roundabout-right' },
       ],
     });
     expect(steps).toEqual([
-      { text: 'Turn right onto Av. Juárez', distanceMeters: 850, maneuver: 'turn-right' },
-      { text: 'Continue straight', distanceMeters: 1200, maneuver: 'straight' },
-      { text: 'At the roundabout', distanceMeters: null, maneuver: 'roundabout-right' },
+      { text: 'Turn right onto Av. Juárez', distanceMeters: 850, maneuver: 'turn-right', path: [{ lat: 20.6, lng: -103.4 }, { lat: 20.61, lng: -103.41 }], startLocation: { lat: 20.6, lng: -103.4 }, endLocation: { lat: 20.61, lng: -103.41 } },
+      { text: 'Continue straight', distanceMeters: 1200, maneuver: 'straight', path: [], startLocation: null, endLocation: null },
+      { text: 'At the roundabout', distanceMeters: null, maneuver: 'roundabout-right', path: [], startLocation: null, endLocation: null },
     ]);
+    // Las coordenadas de Google son objetos LatLng con métodos
+    // lat()/lng(), no propiedades: también se leen así.
+    const latLngSteps = parseRouteSteps({
+      steps: [{ instructions: 'Head north', distance: { value: 100 }, maneuver: 'straight', path: [{ lat: () => 20.6, lng: () => -103.4 }], start_location: { lat: () => 20.6, lng: () => -103.4 }, end_location: { lat: () => 20.61, lng: () => -103.41 } }],
+    });
+    expect(latLngSteps[0].path).toEqual([{ lat: 20.6, lng: -103.4 }]);
+    expect(latLngSteps[0].startLocation).toEqual({ lat: 20.6, lng: -103.4 });
+    expect(latLngSteps[0].endLocation).toEqual({ lat: 20.61, lng: -103.41 });
     expect(parseRouteSteps(null)).toEqual([]);
     expect(parseRouteSteps({})).toEqual([]);
     // Icono de maniobra por paso (glifo de flecha).
@@ -152,19 +162,20 @@ describe('mapa: rutas en vivo (M1)', () => {
     // CENTRADA en la sección del mapa (top/left 50% + x/y -50%, ancho
     // fijo 280 evento / 320 negocio y servicio); a pantalla completa
     // va pegada hasta arriba (top en el safe area, sin franja de mapa
-    // por encima) a todo lo ancho.
-    expect((mapSrc.match(/top: mapFullScreen \? safeAreaTop\(0\) : "50%"/g) || []).length).toBe(3);
-    expect((mapSrc.match(/left: mapFullScreen \? 0 : "50%"/g) || []).length).toBe(3);
-    expect((mapSrc.match(/x: mapFullScreen \? 0 : "-50%"/g) || []).length).toBe(3);
-    expect((mapSrc.match(/y: mapFullScreen \? 0 : "-50%"/g) || []).length).toBe(3);
+    // por encima) a todo lo ancho. Son 4: las tres tarjetas + la
+    // compacta de navegación (30 nov 2026), con el mismo posicionado.
+    expect((mapSrc.match(/top: mapFullScreen \? safeAreaTop\(0\) : "50%"/g) || []).length).toBe(4);
+    expect((mapSrc.match(/left: mapFullScreen \? 0 : "50%"/g) || []).length).toBe(4);
+    expect((mapSrc.match(/x: mapFullScreen \? 0 : "-50%"/g) || []).length).toBe(4);
+    expect((mapSrc.match(/y: mapFullScreen \? 0 : "-50%"/g) || []).length).toBe(4);
     expect(mapSrc).toContain('width: mapFullScreen ? undefined : 280');
-    expect((mapSrc.match(/width: mapFullScreen \? undefined : 320/g) || []).length).toBe(2);
+    expect((mapSrc.match(/width: mapFullScreen \? undefined : 320/g) || []).length).toBe(3);
     expect(mapSrc).not.toContain('top: "15%"');
     expect(mapSrc).not.toContain('top: "20%"');
     expect(mapSrc).not.toContain('top: mapFullScreen ? safeAreaTop(72) : 0');
     // Esquinas redondeadas en las cuatro en incrustado; cuadradas
     // arriba y redondeadas abajo a pantalla completa, en las tres.
-    expect((mapSrc.match(/borderRadius: mapFullScreen \? "0 0 24px 24px" : 24/g) || []).length).toBe(3);
+    expect((mapSrc.match(/borderRadius: mapFullScreen \? "0 0 24px 24px" : 24/g) || []).length).toBe(4);
     // La salida de framer-motion conserva el centrado en incrustado
     // (x/y -50%) y no lo necesita a pantalla completa.
     expect(mapSrc).toContain('x: "-50%", y: "-50%"');
@@ -218,8 +229,9 @@ describe('mapa: rutas en vivo (M1)', () => {
     expect(mapSrc).not.toContain('Ruta a {mapPin.name');
     expect(mapSrc).not.toContain('safeAreaTop(12)');
     // Las píldoras viven DENTRO de la tarjeta: el helper se usa en
-    // las tres tarjetas (negocio, servicio y evento).
-    expect((mapSrc.match(/\{routeControls\(/g) || []).length).toBe(3);
+    // las tres tarjetas (negocio, servicio y evento) + la compacta de
+    // navegación (30 nov 2026).
+    expect((mapSrc.match(/\{routeControls\(/g) || []).length).toBe(4);
     expect(mapSrc).toContain('{routeControls(true)}');
     // Al tocar una píldora cambia el travelMode (sin abrir el detalle
     // del evento, cuyo contenedor tiene onClick propio).
@@ -394,8 +406,9 @@ describe('mapa: tarjeta del pin centrada en incrustado, arriba completa a pantal
 
   it('el pin se centra en el espacio libre debajo de la tarjeta', () => {
     // MapView mide la tarjeta contra el envoltorio y pasa el
-    // desplazamiento a GMap (las tres tarjetas llevan el atributo).
-    expect((mapSrc.match(/data-pin-card=\{mapPin\.id\}/g) || []).length).toBe(3);
+    // desplazamiento a GMap (las tres tarjetas + la compacta de
+    // navegación llevan el atributo, 30 nov 2026).
+    expect((mapSrc.match(/data-pin-card=\{mapPin\.id\}/g) || []).length).toBe(4);
     expect(mapSrc).toContain('pinCenterOffset');
     expect(mapSrc).toContain('querySelector');
     expect(mapSrc).toContain('getBoundingClientRect');
@@ -425,13 +438,15 @@ describe('mapa: tarjeta del pin centrada en incrustado, arriba completa a pantal
     // El botón de ampliar/reducir el mapa y la X de la tarjeta son del
     // mismo tamaño (28, como la X) y el mismo círculo translúcido con
     // desenfoque, estilo iOS, como el botón «Mi ubicación» del mapa:
-    // un solo estilo compartido (glassCircleBtn) para los cuatro
-    // botones (reducir + X de evento, negocio y servicio).
+    // un solo estilo compartido (glassCircleBtn) para los ocho
+    // botones (reducir + X de evento, negocio y servicio + 3 chevrons
+    // para compactar en navegación + 1 chevron para desplegar la
+    // compacta, 30 nov 2026).
     expect(mapSrc).toContain('glassCircleBtn');
     expect(mapSrc).toContain('width: 28, height: 28, borderRadius: "50%"');
     expect(mapSrc).toContain('backdropFilter: "blur(12px)"');
     expect(mapSrc).toContain('background: dark ? "rgba(35,35,38,0.9)" : "rgba(255,255,255,0.9)"');
-    expect((mapSrc.match(/\.\.\.glassCircleBtn/g) || []).length).toBe(4);
+    expect((mapSrc.match(/\.\.\.glassCircleBtn/g) || []).length).toBe(8);
     // Nada del viejo 44 del botón de ampliar ni del blur(6px) de las
     // X sólidas oscuras.
     expect(mapSrc).not.toContain('width: 44, height: 44');
