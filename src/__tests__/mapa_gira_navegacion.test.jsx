@@ -13,8 +13,8 @@ const compassSrc = readFileSync(new URL('../components/map/MapCompass.jsx', impo
 // 30 nov 2026 (Jonathan: que el mapa gire como Google Maps): en
 // navegación el mapa gira con el rumbo unificado y hacia donde vas
 // queda arriba; la flecha apunta arriba y la brújula marca el norte.
-// Solo en mapa vectorial (mapId): en raster (o modo oscuro, sin mapId)
-// no hay giro y la navegación queda con el norte arriba como antes.
+// Solo en mapa vectorial (mapId): en raster (sin mapId) no hay giro
+// y la navegación queda con el norte arriba como antes.
 
 describe('mapa gira en navegación: suavizado del rumbo', () => {
   it('va por el camino corto, sin dar la vuelta entera', () => {
@@ -118,7 +118,10 @@ describe('mapa gira en navegación: cableado en la app', () => {
     // 2026, Jonathan: no se veía que girara): pulsar para recentrar
     // con el mapa lejos ya no apaga el giro por accidente.
     expect(gmapSrc).toContain('if (alreadyCentered) setNavNorthUp((v) => !v)');
-    expect(gmapSrc).toContain('haversineMeters(center.lat(), center.lng(), pos.lat, pos.lng) < 50');
+    // El «ya centrado» se mide contra el destino de cámara al 72%
+    // (navCameraTarget), no contra la posición: el centro del mapa
+    // queda al norte de la flecha en navegación (30 nov 2026).
+    expect(gmapSrc).toContain('haversineMeters(center.lat(), center.lng(), target.lat, target.lng) < 50');
     // Al iniciar la navegación vuelve a girado (por defecto).
     expect(gmapSrc).toContain('setNavNorthUp(false)');
     // GMap le pasa a la brújula el rumbo aplicado al mapa y el modo.

@@ -47,6 +47,17 @@ export function formatRouteDuration(seconds) {
   return m ? `${h} h ${m} min` : `${h} h`;
 }
 
+// Hora estimada de llegada en navegación (30 nov 2026, Jonathan):
+// ahora + tiempo restante, en 12 h como en el resto de la app
+// («11:26 p. m.», mismo formato que los horarios de eventos y
+// reservas). `nowMs` solo existe para poder probarlo con una hora
+// fija; en la app siempre es la hora actual.
+export function formatArrivalTime(seconds, nowMs = Date.now()) {
+  if (!Number.isFinite(seconds)) return "";
+  const arrival = new Date(nowMs + Math.max(0, seconds) * 1000);
+  return arrival.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
+}
+
 // Pasos de la ruta (30 nov 2026): la respuesta de DirectionsService
 // ya trae cada paso en `leg.steps` con `instructions` (HTML),
 // `distance` y `maneuver`. Se quitan las etiquetas y se deja texto

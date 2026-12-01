@@ -4,8 +4,9 @@ import { m, AnimatePresence } from "framer-motion";
 import { FONT_BIZ } from "../lib/constants.js";
 
 import { getThumbUrl, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, categoryEmoji, bizEmoji } from "../lib/utils";
-import { ROUTE_MODES, getRouteMode, formatRouteDistance, formatRouteDuration, routeStepManeuverIcon } from "../lib/route.js";
+import { ROUTE_MODES, getRouteMode, formatRouteDistance, formatRouteDuration, formatArrivalTime, routeStepManeuverIcon } from "../lib/route.js";
 import { updateNavigation, splitStepInstruction, bearingBetween, routeStartBearing, resolveNavHeading, NAV_GPS_FRESH_MS, NAV_OFF_ROUTE_FIXES, nextOffRouteStreak } from "../lib/navigation.js";
+import { speakManeuver, stopNavVoice, speechSupported, maneuverSpeechText } from "../lib/navVoice.js";
 import { watchCompass, requestCompassPermission, headingDelta } from "../lib/compass.js";
 import { haversineMeters } from "../lib/placeIdMatch.js";
 import { filterNearbyByActiveCity } from "../lib/nearby.js";
@@ -89,6 +90,13 @@ export default function MapView() {
   // de la sección): antes de avisar de la pérdida de señal, el watch
   // reintenta solo con `enableHighAccuracy: false`.
   const [navLowAccuracy, setNavLowAccuracy] = useState(false);
+  // Voz en navegación (30 nov 2026, Jonathan): lee la maniobra con la
+  // Web Speech API. Se enciende al iniciar la ruta (si el dispositivo
+  // tiene síntesis de voz); el botón de la barra inferior la silencia
+  // o la vuelve a activar. Sin síntesis no hay botón ni voz, y nada
+  // falla. Se apaga al salir de navegación.
+  const [navVoiceOn, setNavVoiceOn] = useState(false);
+  const navVoiceSupported = useMemo(() => speechSupported(), []);
   const [navPosition, setNavPosition] = useState(null);
   const [navHeading, setNavHeading] = useState(null);
   const [navStepIndex, setNavStepIndex] = useState(0);
@@ -102,6 +110,11 @@ export default function MapView() {
   // despliega entera y otra chevron la vuelve a compactar.
   const [navCardExpanded, setNavCardExpanded] = useState(false);
   const navCompact = navActive && !navCardExpanded;
+  // Respaldo del logo de la tarjeta compacta (30 nov 2026): la foto
+  // viene de Storage (restringido con 402 hasta el 2 dic) y si falla
+  // al cargar se muestra el emoji en vez del «?» de imagen rota.
+  const [navLogoFailed, setNavLogoFailed] = useState(false);
+  useEffect(() => { setNavLogoFailed(false); }, [mapPin?.id]);
   const routeInfoRef = useRef(routeInfo);
   routeInfoRef.current = routeInfo;
   const navStepIndexRef = useRef(0);
@@ -133,6 +146,9 @@ export default function MapView() {
     setNavProgress(null);
     setNavHeading(null);
     setNavLowAccuracy(false);
+    // La voz se calla al pulsar Finalizar o salir de navegación.
+    stopNavVoice();
+    setNavVoiceOn(false);
     navPositionRef.current = null;
     gpsHeadingRef.current = null;
     gpsHeadingAtRef.current = 0;
@@ -183,7 +199,23 @@ export default function MapView() {
       routeBearing: routeBearingRef.current,
       lastHeading: prev,
     }));
+    // La voz se activa al iniciar la ruta (el tap en «Iniciar ruta»
+    // es el gesto del usuario); si el dispositivo no tiene síntesis,
+    // queda apagada y no se muestra el botón.
+    setNavVoiceOn(speechSupported());
     setNavActive(true);
+  };
+
+  // Silenciar o reactivar la voz en navegación: al silenciar se
+  // cancela la locución en curso; al reactivar, el efecto de voz lee
+  // la maniobra actual enseguida.
+  const toggleNavVoice = () => {
+    if (navVoiceOn) {
+      stopNavVoice();
+      setNavVoiceOn(false);
+    } else {
+      setNavVoiceOn(true);
+    }
   };
 
   // Seguir al usuario mientras navega: watchPosition propio con alta
@@ -352,6 +384,30 @@ export default function MapView() {
     ? navSteps[Math.min(navProgress.stepIndex + 1, navSteps.length - 1)]
     : null;
   const navNextSplit = navNextStep ? splitStepInstruction(navNextStep.text) : null;
+  // Hora de llegada (30 nov 2026, Jonathan): ahora + tiempo restante
+  // de la ruta; se actualiza sola con cada fix de GPS, como el tiempo
+  // restante, y desaparece con la barra al salir de navegación. Sin
+  // tiempo restante no hay hora que mostrar.
+  const navRemainingSeconds = navProgress?.remainingSeconds ?? routeInfo?.durationSeconds;
+  const navArrivalTime = formatArrivalTime(navRemainingSeconds);
+  // Voz: lee la maniobra siguiente cuando cambia de paso (30 nov
+  // 2026). La locución anterior se cancela al cambiar (speakManeuver)
+  // y al salir de navegación (cleanup); los metros que faltan son los
+  // del paso actual, que es la distancia hasta esa maniobra. Solo se
+  // habla cuando cambia el paso o se reactiva la voz: el progreso
+  // cambia en cada fix de GPS, pero no está en las dependencias.
+  useEffect(() => {
+    if (!navActive || !navVoiceOn || !navNextStep || !navNextSplit) return;
+    const text = maneuverSpeechText({
+      action: navNextSplit.action,
+      street: navNextSplit.street,
+      metersToTurn: navProgress?.metersToTurn,
+    });
+    if (!text) return;
+    speakManeuver(text);
+    return () => stopNavVoice();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navActive, navVoiceOn, navNextStep?.text, navProgress?.stepIndex]);
   // Lista de pasos desplegable (30 nov 2026): cerrada por defecto
   // para que la tarjeta siga compacta; se cierra sola al cambiar de
   // pin o de modo, porque la ruta (y sus pasos) son otros.
@@ -1136,8 +1192,8 @@ export default function MapView() {
                       : mapPin._isUtility
                         ? null
                         : (mapPin.logo_url || mapPin.photos?.[0]?.url || mapPin.banner_url || null);
-                    if (logoSrc) {
-                      return <img src={getThumbUrl(logoSrc, 200, 200)} alt="" style={{ width: 44, height: 44, borderRadius: 12, objectFit: "cover", flexShrink: 0, background: T.bg }} />;
+                    if (logoSrc && !navLogoFailed) {
+                      return <img src={getThumbUrl(logoSrc, 200, 200)} alt="" onError={() => setNavLogoFailed(true)} style={{ width: 44, height: 44, borderRadius: 12, objectFit: "cover", flexShrink: 0, background: T.bg }} />;
                     }
                     if (mapPin._isEvent) return null;
                     let emojiVal = mapPin._isUtility
@@ -1240,7 +1296,26 @@ export default function MapView() {
                   <div style={{ fontSize: 20, fontWeight: 900, color: T.text, lineHeight: 1.1 }}>{formatRouteDuration(navProgress?.remainingSeconds ?? routeInfo?.durationSeconds)}</div>
                   <div style={{ fontSize: 11, color: T.sub, fontWeight: 600 }}>{formatRouteDistance(navProgress?.remainingMeters ?? routeInfo?.distanceMeters)} • {getRouteMode(routeMode).label}</div>
                 </div>
+                {/* Hora de llegada (30 nov 2026): ahora + tiempo
+                    restante, en 12 h. Solo si hay tiempo restante. */}
+                {navArrivalTime ? (
+                  <>
+                    <div style={{ width: 1, alignSelf: "stretch", background: T.border }} />
+                    <div style={{ flexShrink: 0 }}>
+                      <div style={{ fontSize: 20, fontWeight: 900, color: T.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{navArrivalTime}</div>
+                      <div style={{ fontSize: 11, color: T.sub, fontWeight: 600 }}>{t("mapa_llegada", "Llegas")}</div>
+                    </div>
+                  </>
+                ) : null}
               </div>
+              {/* Voz en navegación (30 nov 2026): lee la maniobra en
+                  voz alta; el botón la silencia o la reactiva. Solo si
+                  el dispositivo tiene síntesis de voz. */}
+              {navVoiceSupported && (
+                <button className="press" onClick={toggleNavVoice} aria-label={navVoiceOn ? t("mapa_voz_silenciar", "Silenciar voz") : t("mapa_voz_activar", "Activar voz")} aria-pressed={navVoiceOn} style={{ width: 44, height: 44, borderRadius: 12, border: `1px solid ${T.border}`, background: navVoiceOn ? "#0F172A" : T.white, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
+                  <Icon name={navVoiceOn ? "volume" : "volume_off"} size={20} color={navVoiceOn ? "#FFFFFF" : T.text} />
+                </button>
+              )}
               <button className="press" onClick={stopNavigation} style={{ background: "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "12px 18px", fontSize: 14, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
                 <Icon name="nav" size={16} color="#FFFFFF" /> Finalizar
               </button>

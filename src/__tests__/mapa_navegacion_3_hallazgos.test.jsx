@@ -27,7 +27,10 @@ describe('navegación: botón Mi ubicación en navegación', () => {
 describe('navegación: el giro no se apaga al recentrar', () => {
   it('recenterOnUser solo alterna girado/norte-arriba si el mapa ya está centrado', () => {
     expect(gmapSrc).toContain('if (alreadyCentered) setNavNorthUp((v) => !v)');
-    expect(gmapSrc).toContain('haversineMeters(center.lat(), center.lng(), pos.lat, pos.lng) < 50');
+    // El «ya centrado» se mide contra el destino de cámara al 72%
+    // (navCameraTarget), no contra la posición: el centro del mapa
+    // queda al norte de la flecha en navegación (30 nov 2026).
+    expect(gmapSrc).toContain('haversineMeters(center.lat(), center.lng(), target.lat, target.lng) < 50');
     expect(gmapSrc).toContain('(map.current.getZoom() ?? 0) >= 17');
     // Y sigue recentrando a zoom 18 y reanudando el seguimiento.
     expect(gmapSrc).toContain('navFollowRef.current = true');
