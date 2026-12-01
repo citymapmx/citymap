@@ -145,12 +145,22 @@ describe('mapa: rutas en vivo (M1)', () => {
     expect(mapSrc).not.toContain('dangerouslySetInnerHTML');
   });
 
-  it('la tarjeta del pin es compacta y no tapa el botón de salir ni el inicio de la ruta', () => {
-    // Anclada debajo del botón de salir de pantalla completa (44 px
-    // desde safeAreaTop(16)): empieza 12 px más abajo, no en 15%/20%.
-    expect((mapSrc.match(/top: safeAreaTop\(72\)/g) || []).length).toBe(3);
+  it('la tarjeta del pin va completa arriba y no tapa el botón de salir (30 nov 2026, preview aprobada)', () => {
+    // A todo lo ancho en la parte superior de la sección del mapa:
+    // en incrustado empieza en el borde superior (top: 0); a pantalla
+    // completa, debajo del botón de salir (44 px desde safeAreaTop(16)).
+    expect((mapSrc.match(/top: mapFullScreen \? safeAreaTop\(72\) : 0/g) || []).length).toBe(3);
     expect(mapSrc).not.toContain('top: "15%"');
     expect(mapSrc).not.toContain('top: "20%"');
+    // Sin centrar con x ni ancho fijo: la tarjeta llena el ancho del mapa.
+    expect(mapSrc).not.toContain('width: 320');
+    expect(mapSrc).not.toContain('width: 280');
+    expect(mapSrc).not.toContain('x: "-50%"');
+    // Esquinas cuadradas arriba y redondeadas abajo, en las tres tarjetas.
+    expect((mapSrc.match(/borderRadius: "0 0 24px 24px"/g) || []).length).toBe(3);
+    // Las tarjetas viven dentro del envoltorio del mapa (su ref ancla
+    // la medición del alto de la tarjeta).
+    expect(mapSrc).toContain('ref={mapWrapRef}');
     // Menos alto vertical: banner de negocio 160 → 110, foto de
     // evento 373 → 260, títulos y rellenos más justos.
     expect(mapSrc).toContain('height: 110');
@@ -271,7 +281,7 @@ describe('mapa: servicios gas y cajeros (M4)', () => {
     expect(mapSrc).toContain('Gasolinera');
   });
 
-  it('la tarjeta del servicio muestra su distancia y Cómo llegar', () => {
+  it('la tarjeta del servicio muestra su distancia (sin Cómo llegar)', () => {
     expect(mapSrc).toContain('de ti');
     expect(mapSrc).toContain('getKm(userCoords.lat, userCoords.lng, parseFloat(mapPin.lat), parseFloat(mapPin.lng))');
   });
@@ -341,5 +351,63 @@ describe('mapa: gasolineras solo de marca conocida (30 nov 2026)', () => {
     // 'atm' la condición `type !== 'gas_station'` ya deja pasar.
     expect(gmapSrc).toContain("type !== 'gas_station' || isKnownGasBrand");
     expect(gmapSrc).not.toContain("type === 'atm' && isKnownGasBrand");
+  });
+});
+
+// Tarjeta del pin arriba completa, sin velo (30 nov 2026, Jonathan
+// aprobó la preview `preview-tarjeta-del-pin`): la tarjeta se abre
+// completa a todo lo ancho en la parte superior de la sección del
+// mapa, sin oscurecerlo, y el pin queda centrado en el espacio libre
+// de abajo. Y sin «Cómo llegar»: no quiere que salgan de la app.
+describe('mapa: tarjeta del pin arriba completa, sin velo (30 nov 2026)', () => {
+  it('no hay velo detrás de la tarjeta: el mapa no se oscurece', () => {
+    expect(mapSrc).not.toContain('key="backdrop"');
+    expect(mapSrc).not.toContain('Backdrop for selected map pin');
+    // Las tarjetas viven dentro del envoltorio del mapa (su ref), no
+    // como hermanas sueltas de la página: el envoltorio abre antes de
+    // la primera tarjeta y cierra después de la última.
+    const wrapAt = mapSrc.indexOf('ref={mapWrapRef}');
+    const firstCardAt = mapSrc.indexOf('data-pin-card={mapPin.id}');
+    const nearbyAt = mapSrc.indexOf('<div style={{ padding: "0 20px 0" }}>');
+    expect(wrapAt).toBeGreaterThan(-1);
+    expect(firstCardAt).toBeGreaterThan(wrapAt);
+    expect(nearbyAt).toBeGreaterThan(mapSrc.lastIndexOf('data-pin-card={mapPin.id}'));
+  });
+
+  it('el pin se centra en el espacio libre debajo de la tarjeta', () => {
+    // MapView mide la tarjeta contra el envoltorio y pasa el
+    // desplazamiento a GMap (las tres tarjetas llevan el atributo).
+    expect((mapSrc.match(/data-pin-card=\{mapPin\.id\}/g) || []).length).toBe(3);
+    expect(mapSrc).toContain('pinCenterOffset');
+    expect(mapSrc).toContain('querySelector');
+    expect(mapSrc).toContain('getBoundingClientRect');
+    expect(mapSrc).toContain('pinCenterOffset={pinCenterOffset}');
+    // GMap desplaza el centro con la proyección de mundo (256 px en
+    // zoom 0, como latLngToWorldPoint): la y crece al sur, restar sube
+    // el centro y el pin baja. Con el zoom destino, no el actual.
+    expect(gmapSrc).toContain('pinCenterOffset = 0');
+    expect(gmapSrc).toContain('fromLatLngToPoint');
+    expect(gmapSrc).toContain('fromPointToLatLng');
+    expect(gmapSrc).toContain('point.y -= yOffsetPx / scale');
+    expect(gmapSrc).toContain('Math.pow(2, targetZoom)');
+    expect(gmapSrc).toContain('prev.pinCenterOffset === next.pinCenterOffset');
+    // Con ruta activa la cámara sigue encuadrando la ruta como hoy
+    // (fitBounds con hueco arriba); el centrado es solo sin ruta.
+    expect(gmapSrc).toContain('top: 320');
+    // Y el efecto de ruta no re-pide Directions cuando la tarjeta
+    // crece: el desplazamiento va por ref, no por dependencia.
+    expect(gmapSrc).toContain('pinCenterOffsetRef');
+    expect(gmapSrc).not.toContain('[ok, mapReady, showRoute, selected, userLocation, routeMode, pinCenterOffset]');
+  });
+
+  it('la tarjeta del pin ya no trae «Cómo llegar» (no salir de la app)', () => {
+    // Ni el botón ni el enlace a Google Maps en la tarjeta del pin
+    // (negocio, servicio y evento). La ficha de detalle (DetailView)
+    // lo conserva: eso no es esta sección.
+    expect(mapSrc).not.toContain('como_llegar');
+    expect(mapSrc).not.toContain('google.com/maps/dir');
+    // Quedan Ver detalles y Ruta (en vivo, dentro de la app).
+    expect(mapSrc).toContain('Ver detalles');
+    expect(mapSrc).toContain('onClick={openRoute}');
   });
 });

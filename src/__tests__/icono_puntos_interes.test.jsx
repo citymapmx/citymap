@@ -38,7 +38,7 @@ describe('emoji 🏛️ para Puntos de interés', () => {
   it('la barra de categorías del mapa usa 🏛️ para lugares, como las demás', () => {
     const src = read('../views/MapView.jsx');
     const barStart = src.indexOf('Category Bar (Above Map)');
-    const barEnd = src.indexOf('Map Container', barStart);
+    const barEnd = src.indexOf('Sección del mapa', barStart);
     expect(barStart).toBeGreaterThan(-1);
     expect(barEnd).toBeGreaterThan(barStart);
     const bar = src.slice(barStart, barEnd);
