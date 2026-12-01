@@ -7,6 +7,7 @@ import { bizEmoji, getThumbUrl } from "../lib/utils.js";
 import { selectionZoom } from "../lib/mapCentering.js";
 import { createOverlayMarker } from "../lib/googleOverlayMarker.js";
 import { haversineMeters } from "../lib/placeIdMatch.js";
+import { isKnownGasBrand } from "../lib/gasBrands.js";
 import { parseRouteSteps } from "../lib/route.js";
 import { GMAPS_KEY } from "../lib/supabase.js";
 
@@ -130,6 +131,14 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // el centro del mapa no está en las dependencias, y `userLocation`
   // tampoco (su cambio continuo re-consultaría en cada actualización
   // del GPS); solo el booleano `hasUserLocation`.
+  // Solo marcas conocidas de gas (30 nov 2026, Jonathan): Google
+  // clasifica como gasolinera lugares que no lo son («Refa Aceite»
+  // en Tepic es una refaccionaria de aceites). Las de gas se filtran
+  // por nombre con la lista mundial de `src/lib/gasBrands.js`; los
+  // cajeros no se filtran. Se piden 20 de gas porque el filtro
+  // descarta las sin marca y hay que poder completar las 5 más
+  // cercanas; la API cobra por consulta, no por resultado, así que
+  // no cuesta más que pedir 5.
   const hasUserLocation = Number.isFinite(userLocation?.lat) && Number.isFinite(userLocation?.lng);
   useEffect(() => {
     if (!ok || !map.current) return;
@@ -153,7 +162,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         },
         body: JSON.stringify({
           includedTypes: [type],
-          maxResultCount: 5,
+          maxResultCount: type === 'gas_station' ? 20 : 5,
           rankPreference: 'DISTANCE',
           locationRestriction: {
             circle: {
@@ -166,10 +175,14 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         .then((r) => r.json())
         .then((data) => {
           if (cancelled || !data.places) return;
-          // La API no garantiza el orden por distancia: ordenar por
-          // haversine desde ti y quedarse solo con las 5 más cercanas.
+          // La API no garantiza el orden por distancia: primero el
+          // filtro de marcas (solo gas; los cajeros pasan tal cual),
+          // luego ordenar por haversine desde ti y quedarse solo
+          // con las 5 más cercanas. Si sobreviven menos de 5, se
+          // muestran menos: no se rellena con gasolineras sin marca.
           const nearest = data.places
             .filter((place) => place.location)
+            .filter((place) => type !== 'gas_station' || isKnownGasBrand(place.displayName?.text))
             .sort((a, b) => haversineMeters(center.lat, center.lng, a.location.latitude, a.location.longitude) - haversineMeters(center.lat, center.lng, b.location.latitude, b.location.longitude))
             .slice(0, 5);
           nearest.forEach((place) => {
