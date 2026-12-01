@@ -50,7 +50,11 @@ export function formatRouteDuration(seconds) {
 // Pasos de la ruta (30 nov 2026): la respuesta de DirectionsService
 // ya trae cada paso en `leg.steps` con `instructions` (HTML),
 // `distance` y `maneuver`. Se quitan las etiquetas y se deja texto
-// plano para la tarjeta: nunca se inyecta ese HTML en el DOM.
+// plano para la tarjeta: nunca se inyecta ese HTML en el DOM. Las
+// instrucciones también traen entidades HTML: se decodifican las
+// numéricas (&#8211;, &#x2013;) y las nombradas latinas más comunes
+// (&eacute;, &ntilde;) para que las calles no salgan con códigos
+// (30 nov 2026, análisis de la sección).
 export function stripRouteHtml(html) {
   if (typeof html !== "string") return "";
   return html
@@ -61,8 +65,40 @@ export function stripRouteHtml(html) {
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#x([0-9a-fA-F]+);/g, (m, h) => decodeNumericEntity(h, 16) ?? m)
+    .replace(/&#(\d+);/g, (m, d) => decodeNumericEntity(d, 10) ?? m)
+    .replace(/&([a-zA-Z]+);/g, (m, name) => NAMED_HTML_ENTITIES[name] ?? m)
     .replace(/\s+/g, " ")
     .trim();
+}
+
+// Entidades HTML nombradas latinas que salen en nombres de calles
+// («José», «Niño», «Cañada»): solo las que Google usa en las
+// instrucciones; el resto se deja tal cual en vez de inventar.
+const NAMED_HTML_ENTITIES = {
+  eacute: "é", Eacute: "É", aacute: "á", Aacute: "Á", iacute: "í", Iacute: "Í",
+  oacute: "ó", Oacute: "Ó", uacute: "ú", Uacute: "Ú", ntilde: "ñ", Ntilde: "Ñ",
+  agrave: "à", Agrave: "À", egrave: "è", Egrave: "È", igrave: "ì", Igrave: "Ì",
+  ograve: "ò", Ograve: "Ò", ugrave: "ù", Ugrave: "Ù", acirc: "â", Acirc: "Â",
+  ecirc: "ê", Ecirc: "Ê", icirc: "î", Icirc: "Î", ocirc: "ô", Ocirc: "Ô",
+  ucirc: "û", Ucirc: "Û", atilde: "ã", Atilde: "Ã", otilde: "õ", Otilde: "Õ",
+  auml: "ä", Auml: "Ä", euml: "ë", Euml: "Ë", iuml: "ï", Iuml: "Ï",
+  ouml: "ö", Ouml: "Ö", uuml: "ü", Uuml: "Ü", yuml: "ÿ", ccedil: "ç", Ccedil: "Ç",
+  szlig: "ß", aelig: "æ", Aelig: "Æ", oslash: "ø", Oslash: "Ø", aring: "å", Aring: "Å",
+  hellip: "…", mdash: "—", ndash: "–", lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”",
+  laquo: "«", raquo: "»", copy: "©", reg: "®", trade: "™", deg: "°", plusmn: "±",
+  frac12: "½", frac14: "¼", frac34: "¾", times: "×", divide: "÷", minus: "−",
+  euro: "€", pound: "£", yen: "¥", cent: "¢",
+};
+
+function decodeNumericEntity(code, base) {
+  const n = parseInt(code, base);
+  if (!Number.isFinite(n) || n < 0 || n > 0x10ffff) return null;
+  try {
+    return String.fromCodePoint(n);
+  } catch {
+    return null;
+  }
 }
 
 // Icono de maniobra para cada paso (glifo de flecha, no emoji).

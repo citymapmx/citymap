@@ -16,14 +16,30 @@
 //
 // Umbrales: se avanza al siguiente paso cuando faltan menos de 15 m
 // para terminar el paso actual; se considera desvío estar a más de
-// 50 m de la polilínea que queda; se considera llegada que queden
-// menos de 25 m de ruta.
+// 50 m de la polilínea que queda (en 2 fixes seguidos con buena
+// precisión); se considera llegada que queden menos de 25 m de ruta
+// o menos de 50 m en línea recta al destino.
 
 import { haversineMeters } from "./placeIdMatch.js";
 
 export const NAV_STEP_ADVANCE_METERS = 15;
 export const NAV_OFF_ROUTE_METERS = 50;
 export const NAV_ARRIVAL_METERS = 25;
+
+// Llegada también por proximidad en línea recta al destino
+// (30 nov 2026, análisis de la sección): si la calle termina a más
+// de 25 m del local (plaza, centro comercial), la llegada por ruta
+// restante no se dispara nunca y solo queda pulsar «Finalizar».
+export const NAV_ARRIVAL_STRAIGHT_METERS = 50;
+
+// Un fix de GPS con precisión peor que esto no es fiable para decir
+// que el usuario se desvió (30 nov 2026, análisis de la sección):
+// entre edificios la precisión baja a 100–200 m y un solo fix malo
+// disparaba «Recalculando ruta…» y reseteaba los pasos.
+export const NAV_BAD_FIX_ACCURACY_METERS = 65;
+// Y aun con buena precisión, el desvío tiene que repetirse en 2
+// fixes seguidos antes de recalcular: un salto aislado no basta.
+export const NAV_OFF_ROUTE_FIXES = 2;
 
 // Un rumbo de GPS se considera fresco (manda sobre la orientación
 // del teléfono) si llegó hace menos de 5 s: quieto, el GPS deja de
@@ -145,6 +161,17 @@ export function nearestOnPolyline(point, path) {
   return best;
 }
 
+// Racha de fixes seguidos fuera de ruta (30 nov 2026, análisis de
+// la sección): un fix con mala precisión (accuracy mayor que
+// NAV_BAD_FIX_ACCURACY_METERS) no cuenta y resetea la racha, porque
+// su posición no es fiable; un fix dentro de ruta también la resetea.
+// Solo con NAV_OFF_ROUTE_FIXES seguidos fuera se recalcula.
+export function nextOffRouteStreak(streak, offRoute, accuracy) {
+  if (Number.isFinite(accuracy) && accuracy > NAV_BAD_FIX_ACCURACY_METERS) return 0;
+  if (!offRoute) return 0;
+  return (Number.isFinite(streak) ? streak : 0) + 1;
+}
+
 // La maniobra que se muestra es la del SIGUIENTE paso (la que hay que
 // hacer al terminar el paso actual), y los metros son lo que queda del
 // paso actual. En el último paso no hay siguiente: se muestra el propio
@@ -158,16 +185,20 @@ export function nearestOnPolyline(point, path) {
 // con dirección a Río Tizapan» parte en acción «Gira a la derecha» y
 // calle «Río Tizapan» (30 nov 2026: antes no se partía y el panel
 // mostraba la frase entera arriba y repetida y truncada abajo).
-// Sin preposición, todo es acción.
+// Fuera de México las instrucciones llegan en el idioma local, así
+// que también se parte por las preposiciones en inglés (onto / on /
+// toward / towards / to / at): «Turn right onto Main St» parte en
+// acción «Turn right onto» y calle «Main St» (30 nov 2026, análisis
+// de la sección). Sin preposición, todo es acción.
 export function splitStepInstruction(text) {
   const clean = String(text || "").trim();
   if (!clean) return { action: "", street: "" };
-  const matches = [...clean.matchAll(/ (con dirección a|en dirección a|dirección a|hacia|en|por) /g)];
+  const matches = [...clean.matchAll(/ (con dirección a|en dirección a|dirección a|hacia|en|por|onto|on|toward|towards|to|at) /gi)];
   if (matches.length === 0) return { action: clean, street: "" };
   const last = matches[matches.length - 1];
   const street = clean.slice(last.index + last[0].length).trim();
   // «dirección a» se quita de la acción; la preposición simple se queda.
-  const action = /dirección a$/.test(last[1])
+  const action = /dirección a$/i.test(last[1])
     ? clean.slice(0, last.index).trim()
     : clean.slice(0, last.index + last[0].length).trim();
   // Calle demasiado larga para el panel: no se parte, se muestra la
@@ -239,12 +270,23 @@ export function updateNavigation(steps, stepIndex, position, totalDistanceMeters
       ? Math.max(0, Math.round((totalDurationSeconds * remainingMeters) / totalDistanceMeters))
       : null;
 
+  // Llegada: por ruta restante (menos de 25 m) o por proximidad en
+  // línea recta al destino (menos de 50 m, 30 nov 2026, análisis de
+  // la sección): si la calle termina antes del local (plaza, centro
+  // comercial), la ruta restante nunca baja de 25 m y el «Llegaste»
+  // automático no saldría nunca.
+  const dest = list.length ? list[list.length - 1]?.endLocation : null;
+  const straightToDest =
+    dest && Number.isFinite(dest?.lat) && Number.isFinite(dest?.lng)
+      ? haversineMeters(position.lat, position.lng, dest.lat, dest.lng)
+      : Infinity;
+
   return {
     stepIndex: idx,
     metersToTurn: Math.round(remainingInStep),
     remainingMeters: Math.round(remainingMeters),
     remainingSeconds,
     offRoute,
-    arrived: remainingMeters < NAV_ARRIVAL_METERS,
+    arrived: remainingMeters < NAV_ARRIVAL_METERS || straightToDest < NAV_ARRIVAL_STRAIGHT_METERS,
   };
 }

@@ -142,17 +142,37 @@ function normalizeGasName(name) {
     .trim();
 }
 
+// Palabras que pueden acompañar a una marca corta sin que el nombre
+// deje de ser una gasolinera («Gasolinera Pemex», «Shell Select»,
+// «76 Station»): todo lo demás hace sospechar que es otro negocio
+// con esa palabra («Arco Iris», «Total Parts», «Ale's»).
+const GAS_CONTEXT_WORDS = new Set([
+  "gas", "gasolinera", "gasolineria", "estacion", "servicio", "servicios",
+  "super", "auto", "express", "station", "energy", "energies", "mart",
+  "food", "stop", "center", "centro", "plaza", "petrol", "fuel", "fuels",
+  "oil", "travel", "go", "plus", "24h", "select", "shop", "mini",
+  "prime", "elite", "premium", "diesel", "magna",
+]);
+
 // ¿El nombre del lugar contiene una marca conocida? La marca tiene
 // que aparecer como palabras completas y seguidas: «La Gas» pasa,
 // pero «La Gasolinera» no (sus palabras son «la» y «gasolinera»).
+// Marcas cortas (5 letras o menos juntando sus palabras: Total,
+// Arco, Jet, Ale, 76, Q8, Shell, Esso…): solo valen si TODO lo demás
+// del nombre es contexto de gas; si no, es otro negocio con esa
+// palabra y pasa el filtro (30 nov 2026, análisis de la sección).
 export function isKnownGasBrand(name) {
   const words = normalizeGasName(name).split(" ").filter(Boolean);
   if (!words.length) return false;
   return GAS_BRANDS.some((brand) => {
     const brandWords = normalizeGasName(brand).split(" ").filter(Boolean);
     if (!brandWords.length) return false;
+    const isShort = brandWords.join("").length <= 5;
     for (let i = 0; i + brandWords.length <= words.length; i++) {
-      if (brandWords.every((w, j) => words[i + j] === w)) return true;
+      if (!brandWords.every((w, j) => words[i + j] === w)) continue;
+      if (!isShort) return true;
+      const rest = [...words.slice(0, i), ...words.slice(i + brandWords.length)];
+      if (rest.every((w) => GAS_CONTEXT_WORDS.has(w) || /^\d+$/.test(w))) return true;
     }
     return false;
   });

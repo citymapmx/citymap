@@ -232,10 +232,17 @@ describe('mapa: rutas en vivo (M1)', () => {
     // las tres tarjetas (negocio, servicio y evento) + la compacta de
     // navegación (30 nov 2026).
     expect((mapSrc.match(/\{routeControls\(/g) || []).length).toBe(4);
-    expect(mapSrc).toContain('{routeControls(true)}');
+    // La tarjeta de evento usa routeControls(false) DEBAJO de la foto
+    // (30 nov 2026, análisis de la sección, E4): dentro del overlay
+    // la lista de pasos tapaba el póster. Las de negocio y servicio
+    // usan routeControls() y la compacta routeControls(false, true).
+    expect(mapSrc).toContain('{routeControls(false)}');
+    expect(mapSrc).not.toContain('{routeControls(true)}');
     // Al tocar una píldora cambia el travelMode (sin abrir el detalle
-    // del evento, cuyo contenedor tiene onClick propio).
-    expect(mapSrc).toContain('e.stopPropagation(); setRouteMode(m.id)');
+    // del evento, cuyo contenedor tiene onClick propio); en navegación
+    // el cambio recalcula desde la posición actual (E6).
+    expect(mapSrc).toContain('e.stopPropagation(); changeRouteMode(m.id)');
+    expect(mapSrc).toContain('changeRouteMode');
     // El resumen corto (distancia • tiempo) vive en la tarjeta, y
     // sin GPS la tarjeta pide activar la ubicación.
     expect(mapSrc).toContain('formatRouteDistance(routeInfo.distanceMeters)');
@@ -288,11 +295,17 @@ describe('mapa: servicios gas y cajeros (M4)', () => {
 
   it('sin GPS no se consultan servicios; la consulta no se repite en cada paneo', () => {
     expect(gmapSrc).toContain('hasUserLocation');
-    expect(gmapSrc).toContain('if (!hasUserLocation) return;');
-    // Las dependencias son el mapa listo, la ciudad y si hay GPS —
-    // ni el centro del mapa ni la ubicación continua están, así que
-    // un paneo (o cada actualización del GPS) no vuelve a consultar.
-    expect(gmapSrc).toContain('[ok, mapReady, cityKey, hasUserLocation]');
+    expect(gmapSrc).toContain('if (!hasUserLocation) {');
+    // Las dependencias son el mapa listo, la ciudad, si hay GPS y la
+    // ubicación (30 nov 2026, análisis de la sección, E13): ni el
+    // centro del mapa está, así que un paneo no vuelve a consultar.
+    // Y `userLocation` SÍ está porque al moverse de zona (más de 1 km
+    // del centro con el que se consultó, guarda servicesCenterRef)
+    // los servicios viejos ya no son los cercanos y se re-consulta;
+    // tocar «Mi ubicación» sin moverse no re-consulta.
+    expect(gmapSrc).toContain('[ok, mapReady, cityKey, hasUserLocation, userLocation]');
+    expect(gmapSrc).toContain('servicesCenterRef');
+    expect(gmapSrc).toContain('< 1000');
   });
 
   it('el pin de servicio abre su tarjeta', () => {

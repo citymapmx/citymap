@@ -39,6 +39,13 @@ export function latLngToWorldPoint(lat, lng) {
   return { x, y };
 }
 
+// NOTA (30 nov 2026, análisis de la sección, E17): el reporte las
+// marcó como código muerto porque ningún componente las llama hoy.
+// Se CONSERVAN (no se borran): `map_centering.test.js` las cubre y
+// son la base del futuro «acercar por pin vecino» — decidir si al
+// tocar un pin conviene acercar el mapa en vez de abrir su tarjeta
+// cuando hay otro pin pegado en pantalla. Borrarlas rompería esos
+// tests y esa opción futura.
 export function screenPixelDistance(a, b, zoom) {
   const pa = latLngToWorldPoint(a.lat, a.lng);
   const pb = latLngToWorldPoint(b.lat, b.lng);

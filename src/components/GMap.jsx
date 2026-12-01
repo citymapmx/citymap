@@ -42,8 +42,24 @@ export function useGMaps() {
   return ok;
 }
 
+// Temporizadores del vuelo suave (30 nov 2026, análisis de la
+// sección): un vuelo nuevo cancela los del anterior (si no, dos
+// vuelos encadenados pelean por el zoom) y al desmontar el mapa se
+// limpian todos para no tocar un mapa que ya no existe.
+let flyTimerIds = [];
+function clearFlyTimers() {
+  flyTimerIds.forEach((id) => clearTimeout(id));
+  flyTimerIds = [];
+}
+export function cancelFlyToLocation() {
+  clearFlyTimers();
+}
+
 function flyToLocation(mapInstance, lat, lng, targetZoom = 15, yOffsetPx = 0) {
   if (!mapInstance) return;
+  // Un vuelo nuevo cancela el anterior: si el usuario toca otro pin
+  // a mitad del vuelo, el zoom suave viejo no sigue peleando.
+  clearFlyTimers();
 
   // Desplazar el centro de cámara hacia el norte para que el pin quede
   // yOffsetPx por debajo del centro del mapa (30 nov 2026): el pin no
@@ -83,14 +99,14 @@ function flyToLocation(mapInstance, lat, lng, targetZoom = 15, yOffsetPx = 0) {
     const dir = currentZ < targetZ ? 1 : -1;
     const nextZoom = dir > 0 ? Math.min(currentZ + 2, targetZ) : Math.max(currentZ - 2, targetZ);
     mapInstance.setZoom(nextZoom);
-    setTimeout(() => smoothZoom(targetZ, nextZoom), 80);
+    flyTimerIds.push(setTimeout(() => smoothZoom(targetZ, nextZoom), 80));
   };
 
   // Esperar un poco para que el paneo inicie y luego ajustar el zoom suavemente
-  setTimeout(() => smoothZoom(targetZoom, currentZoom), 200);
+  flyTimerIds.push(setTimeout(() => smoothZoom(targetZoom, currentZoom), 200));
 }
 
-const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin, userLocation, onRequestLocation, categories = [], radiusKm, showRoute = false, routeMode = 'DRIVING', onRouteInfo, dark = false, camera, cityCenter, cityKey, pinCenterOffset = 0, navActive = false, navPosition = null, navHeading = null, navOrigin = null, navRecalcSeq = 0, bottomBarVisible = false }) {
+const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin, userLocation, onRequestLocation, categories = [], radiusKm, showRoute = false, routeMode = 'DRIVING', onRouteInfo, onRouteStatus, dark = false, camera, cityCenter, cityKey, pinCenterOffset = 0, navActive = false, navPosition = null, navHeading = null, navOrigin = null, navRecalcSeq = 0, bottomBarVisible = false }) {
   const ref = useRef(); 
   const map = useRef(); 
   const pins = useRef([]); 
@@ -112,6 +128,24 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // lo permite), solo gira la flecha.
   const navArrow = useRef(null);
   const lastNavHeading = useRef(0);
+  // Modo «explorar» en navegación (30 nov 2026, análisis de la
+  // sección): si el usuario arrastra el mapa o cambia el zoom a mano,
+  // el seguimiento se pausa para que pueda mirar la ruta que viene;
+  // la flecha sigue moviéndose y girando, solo la cámara se queda
+  // donde la dejó. La brújula (recenterOnUser) lo reanuda, y también
+  // se reanuda solo tras 15 s sin tocar el mapa.
+  const navFollowRef = useRef(true);
+  const navActiveRef = useRef(navActive);
+  navActiveRef.current = navActive;
+  const lastProgrammaticZoomAtRef = useRef(0);
+  const navResumeTimerRef = useRef(null);
+  const pauseNavFollow = () => {
+    navFollowRef.current = false;
+    if (navResumeTimerRef.current) clearTimeout(navResumeTimerRef.current);
+    navResumeTimerRef.current = setTimeout(() => {
+      if (navActiveRef.current) navFollowRef.current = true;
+    }, 15000);
+  };
   const radiusCircle = useRef(null);
   const utilityPins = useRef([]);
   const activeDirectionsRef = useRef(null);
@@ -125,6 +159,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       const center=map.current.getCenter();
       if(center) camera.current={center:{lat:center.lat(),lng:center.lng()},zoom:map.current.getZoom()};
     }
+    cancelFlyToLocation();
     clusterer.current?.clearMarkers();
     clusterer.current?.setMap(null);
     [...pins.current,...utilityPins.current,userPin.current,radiusCircle.current].filter(Boolean).forEach(pin=>pin.setMap(null));
@@ -170,19 +205,41 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // cercanas; la API cobra por consulta, no por resultado, así que
   // no cuesta más que pedir 5.
   const hasUserLocation = Number.isFinite(userLocation?.lat) && Number.isFinite(userLocation?.lng);
+  // Centro con el que se consultaron los servicios por última vez
+  // (30 nov 2026, análisis de la sección): si el usuario se mueve de
+  // zona sin cambiar de ciudad, los servicios viejos ya no son los
+  // cercanos; se re-consulta al alejarse más de 1 km de ese centro.
+  const servicesCenterRef = useRef(null);
+  const servicesRetryTimersRef = useRef([]);
   useEffect(() => {
     if (!ok || !map.current) return;
 
-    // Clear old utility pins
+    if (!hasUserLocation) {
+      utilityPins.current.forEach(m => m.setMap(null));
+      utilityPins.current = [];
+      servicesCenterRef.current = null;
+      return;
+    }
 
+    const center = { lat: userLocation.lat, lng: userLocation.lng };
+    // Ya hay servicios de esta zona: no re-consultar por cada cambio
+    // de `userLocation` (tocar «Mi ubicación» no mueve los servicios).
+    const lastCenter = servicesCenterRef.current;
+    if (
+      lastCenter &&
+      utilityPins.current.length > 0 &&
+      haversineMeters(lastCenter.lat, lastCenter.lng, center.lat, center.lng) < 1000
+    ) {
+      return;
+    }
+
+    // Clear old utility pins
     utilityPins.current.forEach(m => m.setMap(null));
     utilityPins.current = [];
-
-    if (!hasUserLocation) return;
+    servicesCenterRef.current = center;
 
     let cancelled = false;
-    const center = { lat: userLocation.lat, lng: userLocation.lng };
-    UTILITY_TYPES.forEach((type) => {
+    const loadType = (type, attempt) => {
       fetch('https://places.googleapis.com/v1/places:searchNearby', {
         method: 'POST',
         headers: {
@@ -202,7 +259,10 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           },
         }),
       })
-        .then((r) => r.json())
+        .then((r) => {
+          if (!r.ok) throw new Error(`Places ${r.status}`);
+          return r.json();
+        })
         .then((data) => {
           if (cancelled || !data.places) return;
           // La API no garantiza el orden por distancia: primero el
@@ -244,10 +304,22 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
             utilityPins.current.push(marker);
           });
         })
-        .catch(() => { /* Sin pines de servicios: el mapa sigue igual. */ });
-    });
-    return () => { cancelled = true; };
-  }, [ok, mapReady, cityKey, hasUserLocation]);
+        .catch(() => {
+          // Un fallo de red o de cuota no deja sin servicios para
+          // siempre: un reintento silencioso 1,5 s después; si
+          // también falla, el mapa sigue igual, sin aviso.
+          if (cancelled || attempt > 0) return;
+          const timer = setTimeout(() => { if (!cancelled) loadType(type, 1); }, 1500);
+          servicesRetryTimersRef.current.push(timer);
+        });
+    };
+    UTILITY_TYPES.forEach((type) => loadType(type, 0));
+    return () => {
+      cancelled = true;
+      servicesRetryTimersRef.current.forEach((t) => clearTimeout(t));
+      servicesRetryTimersRef.current = [];
+    };
+  }, [ok, mapReady, cityKey, hasUserLocation, userLocation]);
 
   // Live Geolocation Tracking Effect
   React.useEffect(() => {
@@ -361,9 +433,48 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     const heading = Number.isFinite(navHeading) ? navHeading : lastNavHeading.current;
     lastNavHeading.current = heading;
     if (navArrow.current.arrowEl) navArrow.current.arrowEl.style.transform = `rotate(${heading}deg)`;
-    map.current.panTo({ lat: navPosition.lat, lng: navPosition.lng });
-    if (map.current.getZoom() < 18) map.current.setZoom(18);
+    // Solo si se está siguiendo: en modo «explorar» la cámara se
+    // queda donde el usuario la dejó y la flecha se mueve sola.
+    if (navFollowRef.current) {
+      map.current.panTo({ lat: navPosition.lat, lng: navPosition.lng });
+      if (map.current.getZoom() < 18) {
+        lastProgrammaticZoomAtRef.current = Date.now();
+        map.current.setZoom(18);
+      }
+    }
   }, [ok, mapReady, navActive, navPosition, navHeading]);
+
+  // Al iniciar la navegación el seguimiento arranca encendido
+  // (aunque en la navegación anterior se hubiera quedado explorando).
+  useEffect(() => {
+    if (navActive) {
+      navFollowRef.current = true;
+      if (navResumeTimerRef.current) clearTimeout(navResumeTimerRef.current);
+    }
+  }, [navActive]);
+
+  // Pausar el seguimiento al mover el mapa a mano en navegación
+  // (30 nov 2026, análisis de la sección): arrastrar o hacer zoom
+  // entra en modo «explorar». El zoom_changed del seguimiento no
+  // cuenta: el setZoom programático se marca con su hora y se ignora
+  // si fue hace menos de medio segundo.
+  useEffect(() => {
+    if (!ok || !map.current) return;
+    const onDrag = () => { if (navActiveRef.current) pauseNavFollow(); };
+    const onZoom = () => {
+      if (!navActiveRef.current) return;
+      if (Date.now() - lastProgrammaticZoomAtRef.current < 500) return;
+      pauseNavFollow();
+    };
+    const dragListener = map.current.addListener('dragstart', onDrag);
+    const zoomListener = map.current.addListener('zoom_changed', onZoom);
+    return () => {
+      dragListener.remove();
+      zoomListener.remove();
+      if (navResumeTimerRef.current) clearTimeout(navResumeTimerRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ok, mapReady]);
 
   useEffect(() => {
     if (!ok || !ref.current) return;
@@ -419,12 +530,6 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
 
     // Diff logic will handle marker updates automatically, 
     // avoiding unnecessary cluster recalculations and bouncy animations.
-
-    if (!selected && !map.current._hasCentered && userLocation?.lat && userLocation?.lng) {
-      map.current._hasCentered = true;
-      map.current.panTo({ lat: userLocation.lat, lng: userLocation.lng });
-      map.current.setZoom(14);
-    }
 
     // Custom HTML Marker class for rich markers without mapId
     class HTMLMarker extends window.google.maps.OverlayView {
@@ -785,7 +890,21 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()), pinCenterOffset);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ok, businesses, selected, userLocation, showRoute, pinCenterOffset]);
+  }, [ok, businesses, events, selected, showRoute, pinCenterOffset]);
+
+  // Centrado inicial en el usuario (30 nov 2026, análisis de la
+  // sección): antes vivía dentro del efecto de pines y cada cambio de
+  // `userLocation` re-corría el diff de marcadores y el clusterer con
+  // cientos de pines. Solo se centra una vez, al llegar el primer GPS
+  // y sin pin seleccionado.
+  useEffect(() => {
+    if (!ok || !map.current) return;
+    if (selected || map.current._hasCentered) return;
+    if (!userLocation?.lat || !userLocation?.lng) return;
+    map.current._hasCentered = true;
+    map.current.panTo({ lat: userLocation.lat, lng: userLocation.lng });
+    map.current.setZoom(14);
+  }, [ok, mapReady, userLocation, selected]);
 
   // Ruta en vivo (M1, 29 nov 2026): solo a pantalla completa y con GPS.
   // Se dibuja SOLO por las calles con DirectionsService /
@@ -800,6 +919,18 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // ninguna línea, solo se acerca al pin.
   const onRouteInfoRef = useRef(onRouteInfo);
   onRouteInfoRef.current = onRouteInfo;
+  const onRouteStatusRef = useRef(onRouteStatus);
+  onRouteStatusRef.current = onRouteStatus;
+  // El origen fuera de navegación es la ubicación actual, pero NO va
+  // en las dependencias (30 nov 2026, análisis de la sección): cada
+  // cambio de `userLocation` (tocar «Mi ubicación») volvía a pedir la
+  // ruta a Directions y reseteaba el avance de la navegación. El
+  // booleano `hasUserLocation` sí va en las dependencias: al llegar el
+  // primer GPS la ruta se pide; los cambios posteriores de posición
+  // no la re-piden (el origen se lee del ref).
+  const userLocationRef = useRef(userLocation);
+  userLocationRef.current = userLocation;
+  const routeRetryTimerRef = useRef(null);
   // El desplazamiento de la tarjeta en un ref, no en las dependencias:
   // la tarjeta crece al desplegar los pasos y cada cambio re-pediría
   // la ruta a Directions; el fallback solo lo lee cuando le toca.
@@ -811,10 +942,15 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       activeDirectionsRef.current.setMap(null);
       activeDirectionsRef.current = null;
     }
+    if (routeRetryTimerRef.current) {
+      clearTimeout(routeRetryTimerRef.current);
+      routeRetryTimerRef.current = null;
+    }
     const mySeq = ++routeSeq.current;
     // Sin pin o sin pantalla completa no hay ruta que dibujar.
     if (!ok || !map.current || !showRoute || !selected?.lat || !selected?.lng) {
       onRouteInfoRef.current?.(null);
+      onRouteStatusRef.current?.('idle');
       return;
     }
     const dest = { lat: parseFloat(selected.lat), lng: parseFloat(selected.lng) };
@@ -825,12 +961,13 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     // es la ubicación actual, como siempre.
     const origin = navActive && Number.isFinite(navOrigin?.lat) && Number.isFinite(navOrigin?.lng)
       ? { lat: navOrigin.lat, lng: navOrigin.lng }
-      : userLocation;
+      : userLocationRef.current;
     // Sin GPS no hay origen: solo acercar al pin (como el mini mapa),
     // centrado en el espacio libre debajo de la tarjeta.
     if (!origin?.lat || !origin?.lng) {
       flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()), pinCenterOffsetRef.current);
       onRouteInfoRef.current?.(null);
+      onRouteStatusRef.current?.('idle');
       return;
     }
     // Sin las clases no hay ruta por calles: solo acercar al pin.
@@ -839,68 +976,91 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       || typeof maps.DirectionsRenderer !== 'function') {
       flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()), pinCenterOffsetRef.current);
       onRouteInfoRef.current?.(null);
+      onRouteStatusRef.current?.('error');
       return;
     }
     onRouteInfoRef.current?.(null);
-    const directionsService = new maps.DirectionsService();
-    const directionsRenderer = new maps.DirectionsRenderer({
-      suppressMarkers: true,
-      preserveViewport: true,
-      polylineOptions: {
-        strokeColor: "#4285F4",
-        strokeWeight: 5,
-        strokeOpacity: 0.85,
-      },
-    });
-    directionsRenderer.setMap(map.current);
-    activeDirectionsRef.current = directionsRenderer;
-    directionsService.route(
-      {
-        origin: { lat: origin.lat, lng: origin.lng },
-        destination: dest,
-        travelMode: maps.TravelMode[routeMode] || maps.TravelMode.DRIVING,
-      },
-      (result, status) => {
-        // Una petición más nueva ya tomó el relevo: no tocar su renderer.
-        if (mySeq !== routeSeq.current) return;
-        if (status === "OK" && result?.routes?.length > 0) {
-          directionsRenderer.setDirections(result);
-          const leg = result.routes[0].legs?.[0];
+    onRouteStatusRef.current?.('loading');
+    const requestRoute = (attempt) => {
+      // Una petición más nueva ya tomó el relevo: no pedir otra.
+      if (mySeq !== routeSeq.current) return;
+      const directionsService = new maps.DirectionsService();
+      const directionsRenderer = new maps.DirectionsRenderer({
+        suppressMarkers: true,
+        preserveViewport: true,
+        polylineOptions: {
+          strokeColor: "#4285F4",
+          strokeWeight: 5,
+          strokeOpacity: 0.85,
+        },
+      });
+      directionsRenderer.setMap(map.current);
+      activeDirectionsRef.current = directionsRenderer;
+      directionsService.route(
+        {
+          origin: { lat: origin.lat, lng: origin.lng },
+          destination: dest,
+          travelMode: maps.TravelMode[routeMode] || maps.TravelMode.DRIVING,
+        },
+        (result, status) => {
+          // Una petición más nueva ya tomó el relevo: no tocar su renderer.
+          if (mySeq !== routeSeq.current) return;
+          const leg = status === "OK" ? result?.routes?.[0]?.legs?.[0] : null;
           if (leg?.distance?.value != null && leg?.duration?.value != null) {
+            directionsRenderer.setDirections(result);
             onRouteInfoRef.current?.({
               mode: routeMode,
               distanceMeters: leg.distance.value,
               durationSeconds: leg.duration.value,
               steps: parseRouteSteps(leg),
             });
+            onRouteStatusRef.current?.('ok');
+            // Ajustar la cámara dejando hueco para la tarjeta del pin
+            // (a pantalla completa va pegada hasta arriba desde el 30
+            // nov 2026: la tarjeta subió 72 px respecto a antes, así que
+            // el hueco baja de 320 a 248 para que la ruta no quede
+            // escondida detrás de ella). En modo navegación NO se
+            // encuadra: la cámara la lleva el seguimiento del usuario
+            // (efecto de navegación) y el fitBounds la arrancaría de ahí.
+            if (result.routes[0].bounds && map.current && !navActive) {
+              map.current.fitBounds(result.routes[0].bounds, {
+                top: 248,
+                bottom: 60,
+                left: 40,
+                right: 40,
+              });
+            }
+          } else {
+            // La ruta por calles falló: reintento silencioso 2 veces
+            // (a 1,5 s y a 3 s); si sigue fallando, estado de error
+            // para que la tarjeta deje de decir «Calculando ruta…»
+            // (30 nov 2026, análisis de la sección). Sin botón
+            // «Reintentar» visible: tocar una píldora de modo vuelve
+            // a pedir la ruta.
+            directionsRenderer.setMap(null);
+            if (activeDirectionsRef.current === directionsRenderer) activeDirectionsRef.current = null;
+            if (attempt < 2) {
+              routeRetryTimerRef.current = setTimeout(() => requestRoute(attempt + 1), attempt === 0 ? 1500 : 3000);
+              return;
+            }
+            // La ruta por calles falló: ninguna línea, solo acercar al pin,
+            // centrado en el espacio libre debajo de la tarjeta.
+            if (map.current) flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()), pinCenterOffsetRef.current);
+            onRouteInfoRef.current?.(null);
+            onRouteStatusRef.current?.('error');
           }
-          // Ajustar la cámara dejando hueco para la tarjeta del pin
-          // (a pantalla completa va pegada hasta arriba desde el 30
-          // nov 2026: la tarjeta subió 72 px respecto a antes, así que
-          // el hueco baja de 320 a 248 para que la ruta no quede
-          // escondida detrás de ella). En modo navegación NO se
-          // encuadra: la cámara la lleva el seguimiento del usuario
-          // (efecto de navegación) y el fitBounds la arrancaría de ahí.
-          if (result.routes[0].bounds && map.current && !navActive) {
-            map.current.fitBounds(result.routes[0].bounds, {
-              top: 248,
-              bottom: 60,
-              left: 40,
-              right: 40,
-            });
-          }
-        } else {
-          // La ruta por calles falló: ninguna línea, solo acercar al pin,
-          // centrado en el espacio libre debajo de la tarjeta.
-          directionsRenderer.setMap(null);
-          if (activeDirectionsRef.current === directionsRenderer) activeDirectionsRef.current = null;
-          if (map.current) flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()), pinCenterOffsetRef.current);
-          onRouteInfoRef.current?.(null);
         }
+      );
+    };
+    requestRoute(0);
+    return () => {
+      if (routeRetryTimerRef.current) {
+        clearTimeout(routeRetryTimerRef.current);
+        routeRetryTimerRef.current = null;
       }
-    );
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ok, mapReady, showRoute, selected, userLocation, routeMode, navActive, navOrigin, navRecalcSeq]);
+  }, [ok, mapReady, showRoute, selected, hasUserLocation, routeMode, navActive, navOrigin, navRecalcSeq]);
 
   // Recentrar cuando cambia la ciudad. Antes el mapa arrancaba siempre en
   // Tepic porque la cámara guardada conservaba el centro anterior y nada
@@ -924,7 +1084,13 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   const recenterOnUser = () => {
     const pos = navPosition || userLocation;
     if (!map.current || !pos?.lat || !pos?.lng) return;
+    // La brújula reanuda el seguimiento (30 nov 2026, análisis de la
+    // sección): si el usuario estaba explorando el mapa, vuelve a
+    // centrarlo en él a zoom 18 y el seguimiento sigue solo.
+    navFollowRef.current = true;
+    if (navResumeTimerRef.current) clearTimeout(navResumeTimerRef.current);
     map.current.panTo({ lat: pos.lat, lng: pos.lng });
+    lastProgrammaticZoomAtRef.current = Date.now();
     map.current.setZoom(18);
   };
 
@@ -1019,6 +1185,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
 }, (prev, next) => {
   return (
     prev.businesses === next.businesses &&
+    prev.events === next.events &&
     prev.selected?.id === next.selected?.id &&
     prev.userLocation?.lat === next.userLocation?.lat &&
     prev.userLocation?.lng === next.userLocation?.lng &&
