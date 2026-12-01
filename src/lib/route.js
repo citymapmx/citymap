@@ -16,9 +16,10 @@
 //
 // Este archivo ya solo guarda los modos de ruta y el formato del
 // resumen que muestra la tarjeta del pin (distancia y tiempo de la
-// ruta real). Los controles viven dentro de la tarjeta (`MapView.jsx`,
-// `routeControls`), no en un panel flotante: el panel quedaba tapado
-// detrás de la tarjeta (30 nov 2026).
+// ruta real), más los pasos de la ruta (30 nov 2026, Jonathan: lista
+// de pasos en la tarjeta). Los controles viven dentro de la tarjeta
+// (`MapView.jsx`, `routeControls`), no en un panel flotante: el panel
+// quedaba tapado detrás de la tarjeta (30 nov 2026).
 
 // Modos de ruta (M1): a pie, en auto y en bici.
 export const ROUTE_MODES = [
@@ -44,4 +45,62 @@ export function formatRouteDuration(seconds) {
   const h = Math.floor(mins / 60);
   const m = mins % 60;
   return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+// Pasos de la ruta (30 nov 2026): la respuesta de DirectionsService
+// ya trae cada paso en `leg.steps` con `instructions` (HTML),
+// `distance` y `maneuver`. Se quitan las etiquetas y se deja texto
+// plano para la tarjeta: nunca se inyecta ese HTML en el DOM.
+export function stripRouteHtml(html) {
+  if (typeof html !== "string") return "";
+  return html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Icono de maniobra para cada paso (glifo de flecha, no emoji).
+const ROUTE_MANEUVER_ICONS = {
+  "turn-slight-left": "↰",
+  "turn-left": "↰",
+  "turn-sharp-left": "↩",
+  "uturn-left": "↩",
+  "turn-slight-right": "↱",
+  "turn-right": "↱",
+  "turn-sharp-right": "↪",
+  "uturn-right": "↪",
+  straight: "↑",
+  "ramp-left": "↰",
+  "ramp-right": "↱",
+  "fork-left": "↰",
+  "fork-right": "↱",
+  merge: "⤴",
+  "roundabout-left": "↻",
+  "roundabout-right": "↻",
+  ferry: "⛴",
+  "keep-left": "↰",
+  "keep-right": "↱",
+};
+
+export function routeStepManeuverIcon(maneuver) {
+  return ROUTE_MANEUVER_ICONS[maneuver] || "→";
+}
+
+// `leg.steps` → [{ text, distanceMeters, maneuver }], solo pasos con
+// texto. Distancia nula si el paso no la trae.
+export function parseRouteSteps(leg) {
+  const steps = Array.isArray(leg?.steps) ? leg.steps : [];
+  return steps
+    .map((s) => ({
+      text: stripRouteHtml(s?.instructions || ""),
+      distanceMeters: typeof s?.distance?.value === "number" ? s.distance.value : null,
+      maneuver: typeof s?.maneuver === "string" ? s.maneuver : null,
+    }))
+    .filter((s) => s.text);
 }
