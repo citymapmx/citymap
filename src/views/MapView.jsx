@@ -5,7 +5,8 @@ import { FONT_BIZ } from "../lib/constants.js";
 
 import { getThumbUrl, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, categoryEmoji, bizEmoji } from "../lib/utils";
 import { ROUTE_MODES, getRouteMode, formatRouteDistance, formatRouteDuration, routeStepManeuverIcon } from "../lib/route.js";
-import { updateNavigation, splitStepInstruction, bearingBetween } from "../lib/navigation.js";
+import { updateNavigation, splitStepInstruction, bearingBetween, routeStartBearing, resolveNavHeading, NAV_GPS_FRESH_MS } from "../lib/navigation.js";
+import { watchCompass, requestCompassPermission, headingDelta } from "../lib/compass.js";
 import { haversineMeters } from "../lib/placeIdMatch.js";
 import { filterNearbyByActiveCity } from "../lib/nearby.js";
 import { getCityCenter } from "../lib/mapCentering.js";
@@ -92,6 +93,16 @@ export default function MapView() {
   routeInfoRef.current = routeInfo;
   const navStepIndexRef = useRef(0);
   const navPositionRef = useRef(null);
+  // Rumbo unificado (30 nov 2026, Jonathan: quieto la flecha apuntaba
+  // al norte porque el GPS no entrega rumbo sin moverse): el rumbo del
+  // GPS solo vale al moverse; quieto, la orientación del teléfono dice
+  // hacia dónde se está volteando; al iniciar, el primer tramo de la
+  // ruta. Una sola fuente (resolveNavHeading) para la flecha, el cono
+  // y la aguja de la brújula.
+  const gpsHeadingRef = useRef(null); // último rumbo de GPS válido
+  const gpsHeadingAtRef = useRef(0); // cuándo llegó (ms)
+  const routeBearingRef = useRef(null); // rumbo del primer tramo de la ruta
+  const deviceHeadingRef = useRef(null); // última orientación del teléfono aplicada
 
   const stopNavigation = () => {
     setNavActive(false);
@@ -99,6 +110,10 @@ export default function MapView() {
     setNavProgress(null);
     setNavHeading(null);
     navPositionRef.current = null;
+    gpsHeadingRef.current = null;
+    gpsHeadingAtRef.current = 0;
+    routeBearingRef.current = null;
+    deviceHeadingRef.current = null;
   };
   const stopNavigationRef = useRef(stopNavigation);
   stopNavigationRef.current = stopNavigation;
@@ -112,11 +127,27 @@ export default function MapView() {
       requestLocation((coords) => startNavigation(coords));
       return;
     }
+    // iOS exige el permiso de orientación dentro de un gesto: se pide
+    // aquí (tap en «Iniciar ruta») para que la brújula del teléfono
+    // pueda orientar la flecha cuando se está quieto. En Android no
+    // hace falta y no muestra nada. Nunca bloquea el arranque.
+    requestCompassPermission();
     navStepIndexRef.current = 0;
     setNavStepIndex(0);
     setNavOrigin(origin);
     setNavProgress(null);
     setNavCardExpanded(false);
+    // Rumbo inicial por la ruta (quieto, sin rumbo de GPS todavía):
+    // la flecha apunta por el primer tramo en vez de al norte. El
+    // GPS o la orientación del teléfono lo corrigen en cuanto llegan.
+    routeBearingRef.current = routeStartBearing(routeInfo.steps, origin);
+    setNavHeading((prev) => resolveNavHeading({
+      gpsHeading: gpsHeadingRef.current,
+      gpsHeadingAtMs: gpsHeadingAtRef.current,
+      deviceHeading: null,
+      routeBearing: routeBearingRef.current,
+      lastHeading: prev,
+    }));
     setNavActive(true);
   };
 
@@ -143,7 +174,14 @@ export default function MapView() {
         }
         navPositionRef.current = next;
         setNavPosition(next);
-        if (heading != null) setNavHeading(heading);
+        // El rumbo del GPS manda mientras esté fresco: se guarda con
+        // su hora para que la orientación del teléfono solo entre
+        // cuando se está quieto (sin rumbo de GPS reciente).
+        if (heading != null) {
+          gpsHeadingRef.current = heading;
+          gpsHeadingAtRef.current = Date.now();
+          setNavHeading(heading);
+        }
         const info = routeInfoRef.current;
         if (!info?.steps?.length) return;
         const progress = updateNavigation(info.steps, navStepIndexRef.current, next, info.distanceMeters, info.durationSeconds);
@@ -171,6 +209,35 @@ export default function MapView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navActive]);
 
+  // Orientación del teléfono solo en navegación (30 nov 2026,
+  // Jonathan: quieto la flecha apuntaba al norte): el GPS no entrega
+  // rumbo sin moverse, pero el teléfono sí sabe hacia dónde está
+  // volteando. Este listener vive aquí, no en la brújula (en
+  // navegación su botón es recentrar, no alternar la brújula, así que
+  // su listener nunca se enciende). Solo aplica cuando el rumbo del
+  // GPS lleva más de NAV_GPS_FRESH_MS sin llegar —moviéndose manda el
+  // GPS— y con zona muerta de 3° para no re-renderizar por cada grado
+  // que se mueve el teléfono en la mano. Sin orientación disponible
+  // (sin permiso en iOS, sin sensor) no hace nada y queda el rumbo de
+  // la ruta o el último conocido.
+  useEffect(() => {
+    if (!navActive) return;
+    return watchCompass((heading) => {
+      if (heading == null) return;
+      if (Date.now() - gpsHeadingAtRef.current < NAV_GPS_FRESH_MS) return;
+      const prev = deviceHeadingRef.current;
+      if (prev != null && Math.abs(headingDelta(prev, heading)) < 3) return;
+      deviceHeadingRef.current = heading;
+      setNavHeading((last) => resolveNavHeading({
+        gpsHeading: gpsHeadingRef.current,
+        gpsHeadingAtMs: gpsHeadingAtRef.current,
+        deviceHeading: heading,
+        routeBearing: routeBearingRef.current,
+        lastHeading: last,
+      }));
+    }, () => {});
+  }, [navActive]);
+
   // Ruta nueva en navegación (recálculo tras desvío o cambio de modo):
   // el avance vuelve al primer paso.
   useEffect(() => {
@@ -178,6 +245,15 @@ export default function MapView() {
     navStepIndexRef.current = 0;
     setNavStepIndex(0);
     setNavProgress(null);
+    // Tras un recálculo, si no hay rumbo de GPS fresco, la flecha
+    // vuelve a apuntar por el primer tramo de la ruta nueva (quieto,
+    // sin orientación del teléfono, no se queda en el norte).
+    const pos = navPositionRef.current || navOrigin;
+    if (Date.now() - gpsHeadingAtRef.current > NAV_GPS_FRESH_MS) {
+      routeBearingRef.current = routeStartBearing(routeInfo?.steps, pos);
+      if (routeBearingRef.current != null) setNavHeading(routeBearingRef.current);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeInfo, navActive]);
 
   // Sin pin o sin pantalla completa no hay navegación que seguir.
@@ -303,14 +379,15 @@ export default function MapView() {
     );
   };
 
-  // Con la ruta ya dibujada para este pin, el botón «Ruta» no tiene
-  // nada que hacer (30 nov 2026, revisión de la sección): las
-  // píldoras, el resumen, «Ver pasos» y la barra de «Iniciar ruta»
-  // ya lo cubren. Vuelve solo cuando no hay ruta activa para el pin:
-  // sin ruta routeInfo es null (GMap lo pone en null al cambiar de
-  // pin, al salir de pantalla completa y si Directions falla), y en
-  // incrustado siempre es null porque no se dibuja ruta.
-  const routeDrawn = mapFullScreen && !!routeInfo;
+  // El botón «Ruta» no sale a pantalla completa (30 nov 2026,
+  // revisión de la sección): ahí ya estás dentro — la ruta se pide
+  // sola al ampliar y las píldoras, el resumen, «Ver pasos» y la
+  // barra de «Iniciar ruta» ya la cubren. Antes se ocultaba solo con
+  // la ruta dibujada (routeDrawn), pero a pantalla completa el botón
+  // no hace nada en ningún caso: openRoute solo pone mapFullScreen a
+  // true, y si falta el GPS la tarjeta ya trae su propio «Activar
+  // GPS». En incrustado siempre sale: es la entrada a la ruta.
+  const hideRouteButton = mapFullScreen;
 
   // La ventana de GPS se puede cerrar: queda oculta por la sesión y vuelve
   // a aparecer al cambiar de ciudad.
@@ -616,7 +693,7 @@ export default function MapView() {
                   <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 15, color: "#fff", textShadow: "0 2px 8px rgba(0,0,0,0.8)", lineHeight: 1.1 }}>{mapPin.title}</div>
                   <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
                     <div style={{ display: "inline-block", background: "#FCD34D", color: "#000", padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2 }}>{t("ver_detalles", "Ver detalles")}</div>
-                    {!routeDrawn && (<button className="press" onClick={(e) => { e.stopPropagation(); openRoute(); }} style={{ display: "inline-block", background: "#fff", color: "#000", padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2, border: "none", cursor: "pointer", fontFamily: "inherit" }}>Ruta</button>)}
+                    {!hideRouteButton && (<button className="press" onClick={(e) => { e.stopPropagation(); openRoute(); }} style={{ display: "inline-block", background: "#fff", color: "#000", padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2, border: "none", cursor: "pointer", fontFamily: "inherit" }}>Ruta</button>)}
                   </div>
                   {routeControls(true)}
                 </div>
@@ -754,7 +831,7 @@ export default function MapView() {
                     que salgan de la app): solo Ver detalles y Ruta. */}
                 <div style={{ display: "flex", gap: 8 }}>
                   <button className="press" onClick={() => { setOpenedFromMap(true); handleCardTap(mapPin); setMapPin(null); }} style={{ flex: 1, background: T.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: T.bg, cursor: "pointer", fontFamily: "inherit" }}>{t("ver_detalles", "Ver detalles")}</button>
-                  {!routeDrawn && (<button className="press" onClick={openRoute} style={{ flex: 1, background: T.bg, border: `1.5px solid ${T.border}`, borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 700, color: T.text, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="map" size={13} color={T.text} /> Ruta</button>)}
+                  {!hideRouteButton && (<button className="press" onClick={openRoute} style={{ flex: 1, background: T.bg, border: `1.5px solid ${T.border}`, borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 700, color: T.text, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="map" size={13} color={T.text} /> Ruta</button>)}
                 </div>
                 {routeControls()}
               </div>
@@ -821,7 +898,7 @@ export default function MapView() {
                     <span>A {(() => { const d = getKm(userCoords.lat, userCoords.lng, parseFloat(mapPin.lat), parseFloat(mapPin.lng)); return d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`; })()} de ti</span>
                   </div>
                 )}
-                {!routeDrawn && (
+                {!hideRouteButton && (
                 <div style={{ display: "flex", gap: 8 }}>
                   <button className="press" onClick={openRoute} style={{ flex: 1, background: T.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: T.bg, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="map" size={13} color={T.bg} /> Ruta</button>
                 </div>
