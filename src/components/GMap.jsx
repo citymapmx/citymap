@@ -6,8 +6,17 @@ import { ensureGoogleMapsScript } from "../lib/googleMapsPreload.js";
 import { bizEmoji, getThumbUrl } from "../lib/utils.js";
 import { selectionZoom } from "../lib/mapCentering.js";
 import { createOverlayMarker } from "../lib/googleOverlayMarker.js";
+import { haversineMeters } from "../lib/placeIdMatch.js";
 import { parseRouteSteps } from "../lib/route.js";
 import { GMAPS_KEY } from "../lib/supabase.js";
+
+// Servicios cercanos (30 nov 2026, decisión de Jonathan: opción 1
+// sin píldoras): gasolineras y cajeros siempre prendidos, solo las
+// 5 más cercanas de cada tipo. No hay interruptor: las píldoras de
+// Gas y Cajero se quitaron por completo para reducir espacio.
+// Solo esos dos tipos (decisión de Jonathan, 29 nov 2026: sin
+// farmacia).
+const UTILITY_TYPES = ["gas_station", "atm"];
 
 // eslint-disable-next-line react-refresh/only-export-components
 export function useGMaps() {
@@ -58,7 +67,7 @@ function flyToLocation(mapInstance, lat, lng, targetZoom = 15) {
   setTimeout(() => smoothZoom(targetZoom, currentZoom), 200);
 }
 
-const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin, userLocation, onRequestLocation, categories = [], radiusKm, utilityFilter, showRoute = false, routeMode = 'DRIVING', onRouteInfo, dark = false, camera, cityCenter, cityKey }) {
+const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin, userLocation, onRequestLocation, categories = [], radiusKm, showRoute = false, routeMode = 'DRIVING', onRouteInfo, dark = false, camera, cityCenter, cityKey }) {
   const ref = useRef(); 
   const map = useRef(); 
   const pins = useRef([]); 
@@ -108,6 +117,20 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     return () => ro.disconnect();
   }, [ok, mapReady]);
 
+  // Servicios siempre prendidos, solo las 5 más cercanas de cada
+  // tipo (30 nov 2026, decisión de Jonathan). Se consulta uno por
+  // uno con la Places API (New) por REST (searchNearby). El servicio
+  // viejo de lugares se eliminó de la API weekly (v3.66); la llave
+  // del sitio responde (verificado 29 nov 2026: 200 con gasolineras
+  // reales alrededor de Guadalajara). Sin GPS no hay servicios: las
+  // 5 más cercanas son respecto a ti, así que sin ubicación no se
+  // consulta nada (el mapa ya pide la ubicación por su lado). La
+  // consulta se hace al abrir el mapa, al cambiar de ciudad y
+  // cuando se obtiene el GPS por primera vez — nunca en cada paneo:
+  // el centro del mapa no está en las dependencias, y `userLocation`
+  // tampoco (su cambio continuo re-consultaría en cada actualización
+  // del GPS); solo el booleano `hasUserLocation`.
+  const hasUserLocation = Number.isFinite(userLocation?.lat) && Number.isFinite(userLocation?.lng);
   useEffect(() => {
     if (!ok || !map.current) return;
 
@@ -116,68 +139,72 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     utilityPins.current.forEach(m => m.setMap(null));
     utilityPins.current = [];
 
-    if (!utilityFilter) return;
+    if (!hasUserLocation) return;
 
-    // El servicio viejo de lugares se eliminó de la API weekly (v3.66):
-    // se usa la Places API (New) por REST (searchNearby), que responde con
-    // la llave del sitio (verificado 29 nov 2026: 200 con gasolineras
-    // reales alrededor de Guadalajara). Solo gas y cajeros (decisión de
-    // Jonathan, 29 nov 2026: solo esos dos).
     let cancelled = false;
-    const center = map.current.getCenter();
-    fetch('https://places.googleapis.com/v1/places:searchNearby', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Goog-Api-Key': GMAPS_KEY,
-        'X-Goog-FieldMask': 'places.id,places.displayName,places.location',
-      },
-      body: JSON.stringify({
-        includedTypes: [utilityFilter],
-        maxResultCount: 10,
-        locationRestriction: {
-          circle: {
-            center: { latitude: center.lat(), longitude: center.lng() },
-            radius: 5000,
-          },
+    const center = { lat: userLocation.lat, lng: userLocation.lng };
+    UTILITY_TYPES.forEach((type) => {
+      fetch('https://places.googleapis.com/v1/places:searchNearby', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': GMAPS_KEY,
+          'X-Goog-FieldMask': 'places.id,places.displayName,places.location',
         },
-      }),
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        if (cancelled || !data.places) return;
-        data.places.forEach((place) => {
-          if (!place.location) return;
-          const iconStr = utilityFilter === 'gas_station' ? '⛽' : '🏧';
-          const content = document.createElement('div');
-          content.textContent = iconStr;
-          content.style.fontSize = '20px';
-          content.style.lineHeight = '1';
-          content.style.textShadow = '0 1px 3px rgba(0,0,0,.5)';
-          // OverlayView, no google.maps.Marker (eliminado en v3.66).
-          const marker = createOverlayMarker(window.google, {
-            map: map.current,
-            position: { lat: place.location.latitude, lng: place.location.longitude },
-            title: place.displayName?.text || '',
-            content,
-            onClick: () => {
-              if (!onPin) return;
-              onPin({
-                id: `util_${place.id}`,
-                name: place.displayName?.text || (utilityFilter === 'gas_station' ? 'Gasolinera' : 'Cajero'),
-                lat: place.location.latitude,
-                lng: place.location.longitude,
-                _isUtility: true,
-                _utilityType: utilityFilter,
-              });
+        body: JSON.stringify({
+          includedTypes: [type],
+          maxResultCount: 5,
+          rankPreference: 'DISTANCE',
+          locationRestriction: {
+            circle: {
+              center: { latitude: center.lat, longitude: center.lng },
+              radius: 5000,
             },
-          });
-          utilityPins.current.push(marker);
-        });
+          },
+        }),
       })
-      .catch(() => { /* Sin pines de servicios: el mapa sigue igual. */ });
+        .then((r) => r.json())
+        .then((data) => {
+          if (cancelled || !data.places) return;
+          // La API no garantiza el orden por distancia: ordenar por
+          // haversine desde ti y quedarse solo con las 5 más cercanas.
+          const nearest = data.places
+            .filter((place) => place.location)
+            .sort((a, b) => haversineMeters(center.lat, center.lng, a.location.latitude, a.location.longitude) - haversineMeters(center.lat, center.lng, b.location.latitude, b.location.longitude))
+            .slice(0, 5);
+          nearest.forEach((place) => {
+            if (!place.location) return;
+            const iconStr = type === 'gas_station' ? '⛽' : '🏧';
+            const content = document.createElement('div');
+            content.textContent = iconStr;
+            content.style.fontSize = '20px';
+            content.style.lineHeight = '1';
+            content.style.textShadow = '0 1px 3px rgba(0,0,0,.5)';
+            // OverlayView, no google.maps.Marker (eliminado en v3.66).
+            const marker = createOverlayMarker(window.google, {
+              map: map.current,
+              position: { lat: place.location.latitude, lng: place.location.longitude },
+              title: place.displayName?.text || '',
+              content,
+              onClick: () => {
+                if (!onPin) return;
+                onPin({
+                  id: `util_${place.id}`,
+                  name: place.displayName?.text || (type === 'gas_station' ? 'Gasolinera' : 'Cajero'),
+                  lat: place.location.latitude,
+                  lng: place.location.longitude,
+                  _isUtility: true,
+                  _utilityType: type,
+                });
+              },
+            });
+            utilityPins.current.push(marker);
+          });
+        })
+        .catch(() => { /* Sin pines de servicios: el mapa sigue igual. */ });
+    });
     return () => { cancelled = true; };
-  }, [ok, mapReady, utilityFilter]);
+  }, [ok, mapReady, cityKey, hasUserLocation]);
 
   // Live Geolocation Tracking Effect
   React.useEffect(() => {
@@ -838,7 +865,6 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     prev.showRoute === next.showRoute &&
     prev.routeMode === next.routeMode &&
     prev.categories === next.categories &&
-    prev.utilityFilter === next.utilityFilter &&
     prev.cityKey === next.cityKey &&
     prev.cityCenter?.lat === next.cityCenter?.lat &&
     prev.cityCenter?.lng === next.cityCenter?.lng

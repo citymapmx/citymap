@@ -56,10 +56,9 @@ export default function MapView() {
   const [visibleCount, setVisibleCount] = useState(5);
   const scrollRef = useRef(null);
 
-  // M4 (29 nov 2026): filtros de servicios, solo gas y cajeros
-  // (decisión de Jonathan: solo esos dos). M1: modo de ruta y resumen
-  // de la ruta.
-  const [utilityFilter, setUtilityFilter] = useState(null);
+  // M1: modo de ruta y resumen de la ruta. (Los servicios gas y
+  // cajeros ya no tienen píldoras ni estado aquí: desde el 30 nov
+  // 2026 GMap los carga siempre, 5 más cercanos de cada tipo.)
   const [routeMode, setRouteMode] = useState("DRIVING");
   const [routeInfo, setRouteInfo] = useState(null);
   // Lista de pasos desplegable (30 nov 2026): cerrada por defecto
@@ -283,20 +282,6 @@ export default function MapView() {
                    );
                 })}
               </SectionCategoryBar>
-              {/* M4 (29 nov 2026): servicios cercanos, solo gas y cajeros
-                  (decisión de Jonathan: solo esos dos). Al tocar uno, GMap
-                  muestra esos servicios como pines (Places API New). */}
-              <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-                {[{ id: "gas_station", label: "Gas", icon: "⛽" }, { id: "atm", label: "Cajero", icon: "🏧" }].map(s => {
-                  const isSel = utilityFilter === s.id;
-                  return (
-                    <button key={s.id} className="press" aria-pressed={isSel} onClick={() => setUtilityFilter(isSel ? null : s.id)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 14px", background: isSel ? "#0EA5E9" : (dark ? "rgba(255,255,255,0.06)" : "#F3F4F6"), color: isSel ? "#fff" : T.text, border: `1px solid ${isSel ? "#0EA5E9" : T.border}`, borderRadius: 9999, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", transition: "all 0.2s", flexShrink: 0 }}>
-                      <span style={{ fontSize: 14 }}>{s.icon}</span>
-                      <span>{s.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
             </div>
           </div>
 
@@ -310,7 +295,7 @@ export default function MapView() {
               <Icon name={mapFullScreen ? "minimize-2" : "maximize-2"} size={20} color={dark ? "#F4F4F5" : "#0F172A"} />
             </button>
 
-            <Suspense fallback={null}><GMap events={(events||[]).filter(e => e.city_slug === activeCity || e.city_slug === 'all')} businesses={displayedPins} selected={mapPin} onPin={b => { setMapPin(p => p?.id === b.id ? null : b); }} userLocation={userCoords} onRequestLocation={requestLocation} categories={cats} radiusKm={null} showRoute={mapFullScreen} routeMode={routeMode} onRouteInfo={setRouteInfo} utilityFilter={utilityFilter} cityCenter={cityCenter} cityKey={activeCity} /></Suspense>
+            <Suspense fallback={null}><GMap events={(events||[]).filter(e => e.city_slug === activeCity || e.city_slug === 'all')} businesses={displayedPins} selected={mapPin} onPin={b => { setMapPin(p => p?.id === b.id ? null : b); }} userLocation={userCoords} onRequestLocation={requestLocation} categories={cats} radiusKm={null} showRoute={mapFullScreen} routeMode={routeMode} onRouteInfo={setRouteInfo} cityCenter={cityCenter} cityKey={activeCity} /></Suspense>
 
             {/* GPS Overlay — se puede cerrar; al ocultarse deja de tapar el mapa y los pines se pueden tocar.
                 La animación scale-in-center va en la tarjeta interior: si fuera

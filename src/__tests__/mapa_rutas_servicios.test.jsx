@@ -213,11 +213,11 @@ describe('mapa: rutas en vivo (M1)', () => {
 });
 
 describe('mapa: servicios gas y cajeros (M4)', () => {
-  it('solo hay filtros de Gas y Cajero (Jonathan: sin farmacia)', () => {
-    expect(mapSrc).toContain('gas_station');
-    expect(mapSrc).toContain('"atm"');
-    expect(mapSrc).toContain('Gas');
-    expect(mapSrc).toContain('Cajero');
+  it('solo hay servicios de Gas y Cajero (Jonathan: sin farmacia)', () => {
+    expect(gmapSrc).toContain('gas_station');
+    expect(gmapSrc).toContain('"atm"');
+    expect(mapSrc).toContain('Gasolinera');
+    expect(mapSrc).toContain('Cajero automático');
     expect(mapSrc).not.toContain('farmacia');
     expect(mapSrc).not.toContain('Farmacia');
     expect(mapSrc).not.toContain('pharmacy');
@@ -225,18 +225,43 @@ describe('mapa: servicios gas y cajeros (M4)', () => {
     expect(gmapSrc).not.toContain('💊');
   });
 
+  it('no hay píldoras de servicios: se quitaron por completo para reducir espacio', () => {
+    expect(mapSrc).not.toContain('utilityFilter');
+    expect(mapSrc).not.toContain('setUtilityFilter');
+    expect(mapSrc).not.toContain('gas_station", label: "Gas"');
+    expect(gmapSrc).not.toContain('utilityFilter');
+  });
+
   it('los servicios se buscan con la Places API (New), no con PlacesService (eliminado en v3.66)', () => {
     expect(gmapSrc).toContain('https://places.googleapis.com/v1/places:searchNearby');
-    expect(gmapSrc).toContain("includedTypes: [utilityFilter]");
+    expect(gmapSrc).toContain('includedTypes: [type]');
     expect(gmapSrc).toContain("X-Goog-Api-Key");
     expect(gmapSrc).not.toContain('PlacesService');
     expect(gmapSrc).not.toContain('nearbySearch');
   });
 
-  it('el filtro se pasa al mapa y el pin de servicio abre su tarjeta', () => {
-    expect(mapSrc).toContain('utilityFilter={utilityFilter}');
+  it('siempre prendidos: solo las 5 más cercanas de cada tipo, ordenadas por distancia', () => {
+    expect(gmapSrc).toContain('UTILITY_TYPES');
+    expect(gmapSrc).toContain('UTILITY_TYPES.forEach((type)');
+    expect(gmapSrc).toContain('maxResultCount: 5');
+    expect(gmapSrc).toContain("rankPreference: 'DISTANCE'");
+    expect(gmapSrc).toContain('haversineMeters');
+    expect(gmapSrc).toContain('.slice(0, 5)');
+    expect(gmapSrc).not.toContain('maxResultCount: 10');
+  });
+
+  it('sin GPS no se consultan servicios; la consulta no se repite en cada paneo', () => {
+    expect(gmapSrc).toContain('hasUserLocation');
+    expect(gmapSrc).toContain('if (!hasUserLocation) return;');
+    // Las dependencias son el mapa listo, la ciudad y si hay GPS —
+    // ni el centro del mapa ni la ubicación continua están, así que
+    // un paneo (o cada actualización del GPS) no vuelve a consultar.
+    expect(gmapSrc).toContain('[ok, mapReady, cityKey, hasUserLocation]');
+  });
+
+  it('el pin de servicio abre su tarjeta', () => {
     expect(gmapSrc).toContain('_isUtility: true');
-    expect(gmapSrc).toContain("_utilityType: utilityFilter");
+    expect(gmapSrc).toContain('_utilityType: type');
     expect(mapSrc).toContain('mapPin._isUtility');
     expect(mapSrc).toContain('Cajero automático');
     expect(mapSrc).toContain('Gasolinera');
