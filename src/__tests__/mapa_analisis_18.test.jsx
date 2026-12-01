@@ -201,11 +201,18 @@ describe('análisis del mapa: E10 objetivos táctiles de 44 px', () => {
     expect(mapSrc).toContain('position: "relative",');
     // Los 4 botones de vidrio (reducir + X de evento, negocio y servicio)
     // y las 4 chevrons de navegación (3 compactar + 1 desplegar).
-    expect((mapSrc.match(/className="press glass-touch"/g) || []).length).toBe(8);
+    expect((mapSrc.match(/className="press glass-touch/g) || []).length).toBe(8);
     // La ✕ del aviso de GPS también.
     expect(mapSrc).toContain('className="glass-touch"');
-    // Las chevrons con más padding propio: de ~20 px a ~32 px + 8 px del ::after.
-    expect((mapSrc.match(/padding: "8px 0 10px"/g) || []).length).toBe(4);
+    // Las chevrons con padding visible justo (30 nov 2026, tarjeta
+    // del pin: quitar el espacio muerto blanco): ~20 px visibles y
+    // el ::after propio de .nav-chevron (12 px por lado) las deja en
+    // los 44 px efectivos de E10.
+    expect((mapSrc.match(/padding: "2px 0 4px"/g) || []).length).toBe(4);
+    expect((mapSrc.match(/className="press glass-touch nav-chevron"/g) || []).length).toBe(4);
+    expect(mapSrc).toContain('.nav-chevron::after');
+    expect(mapSrc).toContain('inset: -12px;');
+    expect(mapSrc).not.toContain('padding: "8px 0 10px"');
     expect(mapSrc).not.toContain('padding: "2px 0 6px"');
     expect(mapSrc).not.toContain('padding: "2px 0 0"');
   });
