@@ -916,6 +916,18 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     map.current.setZoom(13);
   }, [cityCenter, cityKey, userLocation]);
 
+  // Recentrar en navegación (30 nov 2026, Jonathan: la brújula no se
+  // podía pulsar): el seguimiento ya centra en cada fix del GPS, pero
+  // si el usuario movió el mapa a mano (o está quieto, sin fixes
+  // nuevos) el tap en la brújula lo vuelve a centrar ahora mismo a
+  // zoom 18, y el seguimiento sigue solo en el siguiente fix.
+  const recenterOnUser = () => {
+    const pos = navPosition || userLocation;
+    if (!map.current || !pos?.lat || !pos?.lng) return;
+    map.current.panTo({ lat: pos.lat, lng: pos.lng });
+    map.current.setZoom(18);
+  };
+
   if (!ok) return (
     <div style={{ width: "100%", height: "100%", background: dark ? "#18181B" : "#F2F4F2", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10 }}>
       <div style={{ width: 28, height: 28, border: "2px solid #EAF4F0", borderTop: "2px solid #1A7A5E", borderRadius: "50%", animation: "spin .9s linear infinite" }} />
@@ -935,7 +947,19 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         }
       `}</style>
       <div ref={ref} style={{ width: "100%", height: "100%", background: dark ? "#18181B" : "#f9fafb" }} />
-      <MapCompass map={mapReady ? map.current : null} location={userLocation} />
+      <MapCompass
+        map={mapReady ? map.current : null}
+        location={navActive ? (navPosition || userLocation) : userLocation}
+        navMode={navActive}
+        heading={navHeading}
+        // Con la barra inferior la brújula sube con el resto de
+        // botones (30 nov 2026): antes quedaba fija en bottom 82 y el
+        // botón de ubicación (bottom 100) la tapaba entera, así que no
+        // se veía ni se podía pulsar. 152 = 100 + 42 (alto del botón)
+        // + 10 de separación.
+        bottom={bottomBarVisible ? 152 : 82}
+        onRecenter={recenterOnUser}
+      />
       <div style={{
         position: "absolute",
         // Con la barra inferior de ruta/navegación, los botones

@@ -438,15 +438,16 @@ describe('mapa: tarjeta del pin centrada en incrustado, arriba completa a pantal
     // El botón de ampliar/reducir el mapa y la X de la tarjeta son del
     // mismo tamaño (28, como la X) y el mismo círculo translúcido con
     // desenfoque, estilo iOS, como el botón «Mi ubicación» del mapa:
-    // un solo estilo compartido (glassCircleBtn) para los ocho
-    // botones (reducir + X de evento, negocio y servicio + 3 chevrons
-    // para compactar en navegación + 1 chevron para desplegar la
-    // compacta, 30 nov 2026).
+    // un solo estilo compartido (glassCircleBtn) para los cuatro
+    // botones (reducir + X de evento, negocio y servicio). Las 4
+    // chevrons de navegación salieron el 30 nov 2026: se solapaban
+    // con el botón de reducir arriba a la derecha; el control pasó a
+    // una chevron centrada en el borde inferior de la tarjeta.
     expect(mapSrc).toContain('glassCircleBtn');
     expect(mapSrc).toContain('width: 28, height: 28, borderRadius: "50%"');
     expect(mapSrc).toContain('backdropFilter: "blur(12px)"');
     expect(mapSrc).toContain('background: dark ? "rgba(35,35,38,0.9)" : "rgba(255,255,255,0.9)"');
-    expect((mapSrc.match(/\.\.\.glassCircleBtn/g) || []).length).toBe(8);
+    expect((mapSrc.match(/\.\.\.glassCircleBtn/g) || []).length).toBe(4);
     // Nada del viejo 44 del botón de ampliar ni del blur(6px) de las
     // X sólidas oscuras.
     expect(mapSrc).not.toContain('width: 44, height: 44');

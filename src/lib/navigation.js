@@ -93,15 +93,24 @@ export function nearestOnPolyline(point, path) {
 // La instrucción de Google viene en una sola frase («Gira a la derecha
 // en C. Lomita»): se parte por la última preposición (en / por /
 // hacia) para que la acción quede arriba en chico y la calle abajo en
-// grande, como en la referencia. Sin preposición, todo es acción.
+// grande, como en la referencia. La preposición se queda en la acción
+// («Gira a la derecha en» + «C. Lomita»). «Con dirección a» / «en
+// dirección a» es relleno de Google y NO se queda: «Gira a la derecha
+// con dirección a Río Tizapan» parte en acción «Gira a la derecha» y
+// calle «Río Tizapan» (30 nov 2026: antes no se partía y el panel
+// mostraba la frase entera arriba y repetida y truncada abajo).
+// Sin preposición, todo es acción.
 export function splitStepInstruction(text) {
   const clean = String(text || "").trim();
   if (!clean) return { action: "", street: "" };
-  const matches = [...clean.matchAll(/ (en|por|hacia) /g)];
+  const matches = [...clean.matchAll(/ (con dirección a|en dirección a|dirección a|hacia|en|por) /g)];
   if (matches.length === 0) return { action: clean, street: "" };
   const last = matches[matches.length - 1];
   const street = clean.slice(last.index + last[0].length).trim();
-  const action = clean.slice(0, last.index + last[0].length).trim();
+  // «dirección a» se quita de la acción; la preposición simple se queda.
+  const action = /dirección a$/.test(last[1])
+    ? clean.slice(0, last.index).trim()
+    : clean.slice(0, last.index + last[0].length).trim();
   // Calle demasiado larga para el panel: no se parte, se muestra la
   // frase entera arriba.
   if (!street || street.length > 48) return { action: clean, street: "" };

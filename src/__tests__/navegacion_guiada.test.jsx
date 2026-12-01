@@ -14,6 +14,7 @@ import {
 const gmapSrc = readFileSync(new URL('../components/GMap.jsx', import.meta.url), 'utf8');
 const mapSrc = readFileSync(new URL('../views/MapView.jsx', import.meta.url), 'utf8');
 const navSrc = readFileSync(new URL('../lib/navigation.js', import.meta.url), 'utf8');
+const compassSrc = readFileSync(new URL('../components/map/MapCompass.jsx', import.meta.url), 'utf8');
 
 // 30 nov 2026 (Jonathan, con 2 capturas de referencia): navegación
 // guiada en vivo. Estado 1: barra inferior con distancia/tiempo y
@@ -76,6 +77,11 @@ describe('navegación guiada: matemática sobre la polilínea', () => {
     expect(splitStepInstruction('Gira a la derecha en C. Lomita')).toEqual({ action: 'Gira a la derecha en', street: 'C. Lomita' });
     expect(splitStepInstruction('Continúa por Av. Juárez')).toEqual({ action: 'Continúa por', street: 'Av. Juárez' });
     expect(splitStepInstruction('Dirígete al norte por C. Lomita')).toEqual({ action: 'Dirígete al norte por', street: 'C. Lomita' });
+    // «Con dirección a» es relleno de Google: se quita de la acción
+    // (30 nov 2026, Jonathan: el panel mostraba la frase entera
+    // arriba y repetida y truncada abajo).
+    expect(splitStepInstruction('Gira a la derecha con dirección a Río Tizapan')).toEqual({ action: 'Gira a la derecha', street: 'Río Tizapan' });
+    expect(splitStepInstruction('Gira a la izquierda en dirección a Av. Patria')).toEqual({ action: 'Gira a la izquierda', street: 'Av. Patria' });
     expect(splitStepInstruction('Llega a tu destino')).toEqual({ action: 'Llega a tu destino', street: '' });
     expect(splitStepInstruction('')).toEqual({ action: '', street: '' });
   });
@@ -232,5 +238,51 @@ describe('navegación guiada: los dos estados en la app', () => {
     expect(mapSrc).toContain('Sin voz');
     expect(mapSrc).toContain('segundo plano');
     expect(navSrc).toContain('El mapa NO gira');
+  });
+});
+
+describe('navegación guiada: brújula, un solo botón y panel sin duplicar (30 nov 2026)', () => {
+  it('el panel de maniobra no repite la acción en la línea grande', () => {
+    // Sin calle, la acción va sola en grande: el fallback
+    // (street || action) la repetía truncada con puntos suspensivos.
+    expect(mapSrc).not.toContain('navNextSplit.street || navNextSplit.action');
+    expect(mapSrc).toContain('navNextSplit.street ?');
+  });
+
+  it('en navegación queda un solo botón arriba a la derecha: el de reducir', () => {
+    // Las 4 chevrons circulares (3 ⌃ para compactar + 1 ⌄ para
+    // desplegar) se solapaban con el botón de reducir en la esquina
+    // superior derecha; el control pasó a una chevron centrada en el
+    // borde inferior de la tarjeta (y la cabecera de la compacta
+    // también se toca para desplegar).
+    expect(mapSrc).not.toContain('top: 12, right: 12');
+    expect(mapSrc).toContain('name={mapFullScreen ? "minimize-2" : "maximize-2"}');
+    // Las chevrons siguen existiendo, pero centradas abajo, no en
+    // la esquina, y sin el estilo de círculo de vidrio.
+    expect(mapSrc).toContain('Compactar tarjeta');
+    expect(mapSrc).toContain('Desplegar tarjeta');
+    expect(mapSrc).toContain('setNavCardExpanded(true)');
+    expect(mapSrc).toContain('setNavCardExpanded(false)');
+  });
+
+  it('la brújula sube con la barra inferior y en navegación recentra al usuario', () => {
+    // Causa raíz (captura de Jonathan): la brújula quedaba fija en
+    // bottom 82 y el botón de ubicación (bottom 100 con barra) la
+    // tapaba entera: no se veía ni se podía pulsar.
+    expect(gmapSrc).toContain('bottom={bottomBarVisible ? 152 : 82}');
+    expect(gmapSrc).toContain('navMode={navActive}');
+    expect(gmapSrc).toContain('onRecenter={recenterOnUser}');
+    // Recentrar: paneo a la posición en vivo + zoom 18 (el
+    // seguimiento ya centra en cada fix; el tap lo hace ahora mismo).
+    expect(gmapSrc).toContain('recenterOnUser');
+    expect(gmapSrc).toContain('map.current.panTo({ lat: pos.lat, lng: pos.lng })');
+    // En navegación la brújula recentra en vez de alternar la
+    // brújula del teléfono, y la aguja gira con el rumbo del GPS.
+    expect(compassSrc).toContain('navMode');
+    expect(compassSrc).toContain('onRecenter');
+    expect(compassSrc).toContain('Centrar en mi ubicación');
+    expect(compassSrc).toContain('rotate(${heading}deg)');
+    // Fuera de navegación sigue alternando la brújula como siempre.
+    expect(compassSrc).toContain('onClick={navMode ? onRecenter : toggle}');
   });
 });

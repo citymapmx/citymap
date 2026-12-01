@@ -582,13 +582,6 @@ export default function MapView() {
                 <button onClick={(e) => { e.stopPropagation(); setMapPin(null); }} style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
                   <Icon name="x" size={14} color={glassCircleIcon} />
                 </button>
-                {/* En navegación con la tarjeta desplegada, la chevron
-                    la vuelve a compactar (30 nov 2026). */}
-                {navActive && (
-                  <button onClick={(e) => { e.stopPropagation(); setNavCardExpanded(false); }} aria-label="Compactar tarjeta" style={{ ...glassCircleBtn, position: "absolute", top: 12, right: 12, zIndex: 5 }}>
-                    <span style={{ fontSize: 14, fontWeight: 800, color: glassCircleIcon, lineHeight: 1 }}>⌃</span>
-                  </button>
-                )}
                 {/* Sin alto: con alto el servicio recorta el póster a 3:4 en el servidor (resize=cover) y se pierde arriba/abajo; solo con ancho lo escala proporcional (resize=contain) y el póster sale completo. */}
                 <img src={getThumbUrl(mapPin.img_url || mapPin.img, 800)} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
                 {(() => {
@@ -619,6 +612,15 @@ export default function MapView() {
                   {routeControls(true)}
                 </div>
               </div>
+              {/* En navegación, la chevron centrada en el borde
+                  inferior vuelve a compactar la tarjeta (30 nov 2026):
+                  el botón circular de antes se solapaba con el de
+                  reducir el mapa arriba a la derecha. */}
+              {navActive && (
+                <button onClick={(e) => { e.stopPropagation(); setNavCardExpanded(false); }} aria-label="Compactar tarjeta" className="press" style={{ width: "100%", background: "transparent", border: "none", padding: "2px 0 6px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <span style={{ fontSize: 14, fontWeight: 800, color: T.sub, lineHeight: 1 }}>⌃</span>
+                </button>
+              )}
               </div>
             </m.div>
           )}
@@ -659,13 +661,6 @@ export default function MapView() {
                 <button onClick={() => setMapPin(null)} style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
                   <Icon name="x" size={14} color={glassCircleIcon} />
                 </button>
-                {/* En navegación con la tarjeta desplegada, la chevron
-                    la vuelve a compactar (30 nov 2026). */}
-                {navActive && (
-                  <button onClick={() => setNavCardExpanded(false)} aria-label="Compactar tarjeta" style={{ ...glassCircleBtn, position: "absolute", top: 12, right: 12, zIndex: 5 }}>
-                    <span style={{ fontSize: 14, fontWeight: 800, color: glassCircleIcon, lineHeight: 1 }}>⌃</span>
-                  </button>
-                )}
                 {/* Imagen Banner: 800×400. La caja es 320×160 CSS (2:1); a 400×300 el
                     render de Supabase servía 400×300 y en un teléfono DPR 3 se
                     estiraba 2,4× (borroso, medido con la foto real de Eduardo
@@ -754,6 +749,15 @@ export default function MapView() {
                 </div>
                 {routeControls()}
               </div>
+              {/* En navegación, la chevron centrada en el borde
+                  inferior vuelve a compactar la tarjeta (30 nov 2026):
+                  el botón circular de antes se solapaba con el de
+                  reducir el mapa arriba a la derecha. */}
+              {navActive && (
+                <button onClick={(e) => { e.stopPropagation(); setNavCardExpanded(false); }} aria-label="Compactar tarjeta" className="press" style={{ width: "100%", background: "transparent", border: "none", padding: "2px 0 6px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <span style={{ fontSize: 14, fontWeight: 800, color: T.sub, lineHeight: 1 }}>⌃</span>
+                </button>
+              )}
               </div>
             </m.div>
           )}
@@ -793,13 +797,6 @@ export default function MapView() {
                     <div style={{ fontSize: 12, color: T.sub, fontWeight: 600 }}>{mapPin._utilityType === "gas_station" ? "Gasolinera" : "Cajero automático"}</div>
                   </div>
                   <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-                    {/* En navegación con la tarjeta desplegada, la
-                        chevron la vuelve a compactar (30 nov 2026). */}
-                    {navActive && (
-                      <button onClick={() => setNavCardExpanded(false)} aria-label="Compactar tarjeta" style={{ ...glassCircleBtn }}>
-                        <span style={{ fontSize: 14, fontWeight: 800, color: glassCircleIcon, lineHeight: 1 }}>⌃</span>
-                      </button>
-                    )}
                     <button onClick={() => setMapPin(null)} style={{ ...glassCircleBtn }}>
                       <Icon name="x" size={14} color={glassCircleIcon} />
                     </button>
@@ -815,6 +812,15 @@ export default function MapView() {
                   <button className="press" onClick={openRoute} style={{ flex: 1, background: T.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: T.bg, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="map" size={13} color={T.bg} /> Ruta</button>
                 </div>
                 {routeControls()}
+                {/* En navegación, la chevron centrada en el borde
+                    inferior vuelve a compactar la tarjeta (30 nov 2026):
+                    el botón circular de antes se solapaba con el de
+                    reducir el mapa arriba a la derecha. */}
+                {navActive && (
+                  <button onClick={(e) => { e.stopPropagation(); setNavCardExpanded(false); }} aria-label="Compactar tarjeta" className="press" style={{ width: "100%", background: "transparent", border: "none", padding: "2px 0 6px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <span style={{ fontSize: 14, fontWeight: 800, color: T.sub, lineHeight: 1 }}>⌃</span>
+                  </button>
+                )}
               </div>
             </m.div>
           )}
@@ -845,7 +851,11 @@ export default function MapView() {
               }}
             >
               <div className="scale-in-center" style={{ background: T.white, borderRadius: mapFullScreen ? "0 0 24px 24px" : 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, borderTop: mapFullScreen ? "none" : undefined, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden", padding: "12px 14px 10px", gap: 6 }}>
-                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                {/* La cabecera se toca para desplegar la tarjeta
+                    (30 nov 2026): el botón circular de antes se
+                    solapaba con el de reducir el mapa arriba a la
+                    derecha; arriba queda un solo botón. */}
+                <div onClick={() => setNavCardExpanded(true)} role="button" aria-label="Desplegar tarjeta" style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, cursor: "pointer" }}>
                   <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
                     <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 17, color: T.text, lineHeight: 1.15 }}>{mapPin.name || mapPin.title}</div>
                     <div style={{ fontSize: 12, color: T.sub, fontWeight: 600 }}>
@@ -856,9 +866,6 @@ export default function MapView() {
                           : (cats.find(c => c.id === mapPin.category)?.label || mapPin.category || "")}
                     </div>
                   </div>
-                  <button onClick={() => setNavCardExpanded(true)} aria-label="Desplegar tarjeta" style={{ ...glassCircleBtn }}>
-                    <span style={{ fontSize: 14, fontWeight: 800, color: glassCircleIcon, lineHeight: 1 }}>⌄</span>
-                  </button>
                 </div>
                 {userCoords && mapPin.lat && (
                   <div style={{ fontSize: 12, color: T.sub, display: "flex", gap: 5, alignItems: "center", fontWeight: 600 }}>
@@ -867,6 +874,12 @@ export default function MapView() {
                   </div>
                 )}
                 {routeControls(false, true)}
+                {/* Chevron centrada en el borde inferior para desplegar
+                    (30 nov 2026): el botón circular de antes se
+                    solapaba con el de reducir el mapa. */}
+                <button onClick={() => setNavCardExpanded(true)} aria-label="Desplegar tarjeta" className="press" style={{ width: "100%", background: "transparent", border: "none", padding: "2px 0 0", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <span style={{ fontSize: 14, fontWeight: 800, color: T.sub, lineHeight: 1 }}>⌄</span>
+                </button>
               </div>
             </m.div>
           )}
@@ -882,8 +895,17 @@ export default function MapView() {
             <div style={{ position: "absolute", top: pinCardBottom + 8, left: 12, right: 12, zIndex: 100000, background: "#0F172A", borderRadius: 16, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12, boxShadow: "0 8px 24px rgba(0,0,0,0.35)" }}>
               <span style={{ fontSize: 34, color: "#FFFFFF", fontWeight: 800, lineHeight: 1, flexShrink: 0 }}>{routeStepManeuverIcon(navNextStep.maneuver)}</span>
               <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, color: "rgba(255,255,255,0.85)", fontWeight: 600, lineHeight: 1.2 }}>{navNextSplit.action}</div>
-                <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{navNextSplit.street || navNextSplit.action}</div>
+                {/* Sin calle, la acción va sola en grande: antes la
+                    línea grande repetía la acción con el fallback
+                    (street || action) y salía truncada (30 nov 2026). */}
+                {navNextSplit.street ? (
+                  <>
+                    <div style={{ fontSize: 13, color: "rgba(255,255,255,0.85)", fontWeight: 600, lineHeight: 1.2 }}>{navNextSplit.action}</div>
+                    <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{navNextSplit.street}</div>
+                  </>
+                ) : (
+                  <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15 }}>{navNextSplit.action}</div>
+                )}
               </div>
               <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, fontSize: 24, color: "#FFFFFF", fontWeight: 800, whiteSpace: "nowrap", flexShrink: 0 }}>{formatRouteDistance(navProgress.metersToTurn)}</div>
             </div>
