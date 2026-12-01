@@ -253,8 +253,9 @@ describe('navegación guiada: brújula, un solo botón y panel sin duplicar (30 
     // Las 4 chevrons circulares (3 ⌃ para compactar + 1 ⌄ para
     // desplegar) se solapaban con el botón de reducir en la esquina
     // superior derecha; el control pasó a una chevron centrada en el
-    // borde inferior de la tarjeta (y la cabecera de la compacta
-    // también se toca para desplegar).
+    // borde inferior de la tarjeta. (La cabecera tocable de la
+    // compacta salió en la revisión del 30 nov 2026: duplicaba la
+    // chevron ⌄ con la misma etiqueta y la misma acción.)
     expect(mapSrc).not.toContain('top: 12, right: 12');
     expect(mapSrc).toContain('name={mapFullScreen ? "minimize-2" : "maximize-2"}');
     // Las chevrons siguen existiendo, pero centradas abajo, no en
@@ -284,5 +285,68 @@ describe('navegación guiada: brújula, un solo botón y panel sin duplicar (30 
     expect(compassSrc).toContain('rotate(${heading}deg)');
     // Fuera de navegación sigue alternando la brújula como siempre.
     expect(compassSrc).toContain('onClick={navMode ? onRecenter : toggle}');
+  });
+});
+
+describe('revisión de toda la sección del mapa: doble chevron, botón Ruta y rumbo único (30 nov 2026)', () => {
+  it('la X de la tarjeta de servicio va a la izquierda: arriba a la derecha queda un solo botón', () => {
+    // Causa raíz (captura de Jonathan antes de navegar, Gasolinera
+    // Pemex a pantalla completa): la X de la tarjeta de servicio
+    // estaba a la derecha de su cabecera (space-between) y caía en
+    // la misma esquina que el botón de reducir el mapa — dos
+    // círculos de vidrio de 28 casi encima, el doble botón de la
+    // captura. Las de negocio y evento ya la tenían a la izquierda;
+    // la de servicio se pone igual. Solo queda un space-between en
+    // la sección: la cabecera de la compacta de navegación.
+    expect((mapSrc.match(/justifyContent: "space-between", gap: 8/g) || []).length).toBe(1);
+    // Siguen siendo 4 los botones de vidrio (reducir + 3 X).
+    expect((mapSrc.match(/\.\.\.glassCircleBtn/g) || []).length).toBe(4);
+  });
+
+  it('la cabecera de la compacta ya no duplica la chevron de desplegar', () => {
+    // La cabecera tocable tenía el mismo aria-label y la misma
+    // acción que el botón ⌄ de abajo: dos controles para desplegar
+    // la tarjeta. Solo queda la chevron centrada de abajo, que ya
+    // es de ancho completo.
+    expect(mapSrc).not.toContain('role="button"');
+    expect(mapSrc).toContain('aria-label="Desplegar tarjeta"');
+    expect(mapSrc).toContain('setNavCardExpanded(true)');
+  });
+
+  it('el botón «Ruta» se oculta con la ruta ya dibujada y vuelve sin ella', () => {
+    // Con la ruta puesta (píldoras, resumen, «Ver pasos» y la barra
+    // de «Iniciar ruta» ya visibles) el botón grande «Ruta» no tiene
+    // nada que hacer: solo entra a pantalla completa, donde ya se
+    // está. Vale para las tres tarjetas (negocio, servicio y evento).
+    expect(mapSrc).toContain('const routeDrawn = mapFullScreen && !!routeInfo');
+    expect((mapSrc.match(/\{!routeDrawn &&/g) || []).length).toBe(3);
+    // El botón sigue existiendo para cuando no hay ruta activa.
+    expect(mapSrc).toContain('onClick={openRoute}');
+    expect(mapSrc).toContain('>Ruta</button>');
+  });
+
+  it('brújula y flecha: una sola fuente de verdad para el rumbo', () => {
+    // Causas raíz (captura de Jonathan en navegación): el cono
+    // seguía la orientación del teléfono (useCompass) y la flecha el
+    // rumbo del GPS — con el teléfono girado en la mano marcaban
+    // lados distintos — y la aguja del botón apuntaba al noreste en
+    // reposo (su rombo tiene el eje largo a 45°), 45° más que la
+    // flecha azul y que el cono, que apuntan al norte en 0°. No hay
+    // signo invertido: las tres rotaciones son horarias con 0° en el
+    // norte; lo que fallaba eran las fuentes y la base de la aguja.
+    // En navegación la orientación del teléfono no toca el cono.
+    expect(compassSrc).toContain('if (navModeRef.current) return');
+    // El cono lo mueve el rumbo del GPS, el mismo que la flecha.
+    expect(compassSrc).toContain('overlay.current?.updateHeading(heading ?? null)');
+    // GMap le pasa a la brújula el mismo rumbo que a la flecha.
+    expect(gmapSrc).toContain('heading={navHeading}');
+    expect(gmapSrc).toContain('rotate(${heading}deg)');
+    // La aguja apunta al norte en reposo: giro -45° del rombo.
+    expect(compassSrc).toContain('rotate(-45 12 12)');
+    expect(compassSrc).toContain('rotate(${heading}deg)');
+    // Sin rumbo válido la aguja no gira (norte arriba) y el cono se
+    // esconde.
+    expect(compassSrc).toContain('Number.isFinite(heading)');
+    expect(compassSrc).toContain("overlay.current?.updateHeading(null)");
   });
 });

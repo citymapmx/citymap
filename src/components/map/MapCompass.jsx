@@ -18,8 +18,20 @@ export default function MapCompass({ map, location, navMode = false, heading = n
   // navegación sigue alternando la brújula como siempre.
   const overlay = useRef(null);
   const bearing = useRef(null);
+  // En navegación el rumbo tiene UNA sola fuente de verdad: el rumbo
+  // del GPS (prop `heading`, que MapView saca de coords.heading o del
+  // desplazamiento entre posiciones). Los refs espejan las props
+  // porque los callbacks y el overlay viven fuera del render.
+  const navModeRef = useRef(navMode);
+  navModeRef.current = navMode;
+  const headingRef = useRef(heading);
+  headingRef.current = heading;
   const hasLocation = Number.isFinite(location?.lat) && Number.isFinite(location?.lng);
   const updateHeading = useCallback(heading => {
+    // En navegación la orientación del teléfono NO mueve el cono: lo
+    // mueve el rumbo del GPS (efecto de abajo). Si no, con el teléfono
+    // girado en la mano el cono marcaba un lado y la flecha azul otro.
+    if (navModeRef.current) return;
     bearing.current = heading;
     overlay.current?.updateHeading(heading);
   }, []);
@@ -56,12 +68,31 @@ export default function MapCompass({ map, location, navMode = false, heading = n
     const cone = new DirectionOverlay();
     overlay.current = cone;
     cone.setMap(map);
-    cone.updateHeading(bearing.current);
+    cone.updateHeading(navModeRef.current ? (headingRef.current ?? null) : bearing.current);
     const headingListener = map.addListener('heading_changed', () => cone.updateHeading(bearing.current));
     return () => { headingListener.remove(); cone.setMap(null); overlay.current = null; };
     // Position is updated separately so GPS changes never recreate the cone.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, hasLocation]);
+
+  // Una sola fuente de verdad para el rumbo en navegación (30 nov
+  // 2026, revisión de la sección): el rumbo del GPS (`heading`) mueve
+  // el cono, la aguja de la brújula y la flecha azul con la misma
+  // convención (0° = norte, sentido horario). Antes el cono seguía la
+  // orientación del teléfono (useCompass) y la flecha el rumbo del
+  // GPS: con el teléfono girado en la mano marcaban lados distintos
+  // (eso era la captura de Jonathan). Sin rumbo válido el cono se
+  // esconde y la aguja queda en norte. Al salir de navegación el cono
+  // se esconde y la orientación del teléfono lo vuelve a mover si la
+  // brújula está activada.
+  useEffect(() => {
+    if (!navMode) {
+      overlay.current?.updateHeading(null);
+      return;
+    }
+    bearing.current = heading ?? null;
+    overlay.current?.updateHeading(heading ?? null);
+  }, [navMode, heading]);
 
   useEffect(() => {
     if (overlay.current && hasLocation) {
@@ -77,7 +108,13 @@ export default function MapCompass({ map, location, navMode = false, heading = n
       aria-label={navMode ? t('mapa_brujula_centrar', 'Centrar en mi ubicación') : (enabled ? t('mapa_brujula_desactivar', 'Desactivar brújula') : t('mapa_brujula_activar', 'Activar brújula'))} aria-pressed={enabled}
       title={navMode ? t('mapa_brujula_centrar', 'Centrar en mi ubicación') : (!hasLocation ? t('mapa_brujula_activa_ubicacion', 'Activa tu ubicación para usar la brújula') : enabled ? t('mapa_brujula_desactivar', 'Desactivar brújula') : t('mapa_brujula_activar', 'Activar brújula'))}
       style={{ position: 'absolute', right: 14, bottom, width: 42, height: 42, display: 'flex', alignItems: 'center', justifyContent: 'center', background: enabled && !navMode ? '#eff6ff' : 'rgba(255,255,255,.95)', border: `1px solid ${enabled && !navMode ? '#93c5fd' : 'rgba(0,0,0,.08)'}`, borderRadius: 14, boxShadow: '0 4px 16px #0002', color: enabled && !navMode ? '#2563eb' : '#1f2937', opacity: hasLocation ? 1 : .5, cursor: hasLocation ? 'pointer' : 'default', zIndex: 10 }}>
-      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" style={navMode && Number.isFinite(heading) ? { transform: `rotate(${heading}deg)`, transition: 'transform 160ms linear' } : undefined}><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5"/><path d="m15.5 8.5-2 5-5 2 2-5Z" fill="currentColor"/><path d="M12 1v2" stroke="currentColor" strokeWidth="1.5"/></svg>
+      {/* La aguja apunta al norte en reposo (30 nov 2026, revisión
+          de la sección): el rombo original apuntaba al noreste (su
+          eje largo va de (8.5,15.5) a (15.5,8.5), 45°), así que con
+          rotate(heading) marcaba siempre 45° más que la flecha azul
+          y que el cono, que apuntan al norte en 0°. El giro -45° lo
+          deja en el norte y el rotate(heading) ya es el rumbo exacto. */}
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" style={navMode && Number.isFinite(heading) ? { transform: `rotate(${heading}deg)`, transition: 'transform 160ms linear' } : undefined}><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5"/><g transform="rotate(-45 12 12)"><path d="m15.5 8.5-2 5-5 2 2-5Z" fill="currentColor"/></g><path d="M12 1v2" stroke="currentColor" strokeWidth="1.5"/></svg>
     </button>
     <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }} role="status">{status === 'active' ? t('mapa_brujula_activa', 'Brújula activa. El cono azul indica hacia dónde apunta tu teléfono.') : ''}</span>
   </>;
