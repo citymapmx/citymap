@@ -215,6 +215,34 @@ export default function MapView() {
     setNavActive(true);
   };
 
+  // «Iniciar ruta» desde la primera tarjeta (1 dic 2026, Jonathan:
+  // el segundo paso —la vista previa a pantalla completa— no es
+  // necesario): arranca la navegación en un toque. La ruta solo se
+  // pide a pantalla completa, así que primero se amplía el mapa y la
+  // navegación arranca sola en cuanto Directions devuelve los pasos
+  // (bandera startNavWhenReadyRef + efecto sobre routeInfo). Si
+  // Directions falla, la bandera se limpia y queda la vista previa
+  // como hoy (tarjeta a pantalla completa con la línea recta); si se
+  // cierra el pin o se reduce el mapa antes de que llegue la ruta,
+  // también se limpia: no se arranca nada solo.
+  const startNavWhenReadyRef = useRef(false);
+  const startRouteFromCard = () => {
+    if (!mapPin) return;
+    if (!userCoords) requestLocation();
+    startNavWhenReadyRef.current = true;
+    setMapFullScreen(true);
+  };
+  useEffect(() => {
+    if (!startNavWhenReadyRef.current) return;
+    if (!mapPin || !mapFullScreen) { startNavWhenReadyRef.current = false; return; }
+    if (routeInfo?.steps?.length) {
+      startNavWhenReadyRef.current = false;
+      startNavigation();
+    } else if (routeStatus === "error") {
+      startNavWhenReadyRef.current = false;
+    }
+  }, [routeInfo, routeStatus, mapPin, mapFullScreen]);
+
   // Silenciar o reactivar la voz en navegación: al silenciar se
   // cancela la locución en curso; al reactivar, el efecto de voz lee
   // la maniobra actual enseguida.
@@ -525,13 +553,6 @@ export default function MapView() {
     // por render y lee rects de capas con animaciones).
   }, [mapPin, mapFullScreen, navActive, navCardExpanded, showRouteSteps, routeInfo]);
 
-  // Abrir la ruta en vivo: pide GPS si falta y pasa el mapa a pantalla
-  // completa, donde GMap dibuja la ruta al pin seleccionado.
-  const openRoute = () => {
-    if (!userCoords) requestLocation();
-    setMapFullScreen(true);
-  };
-
   // Controles de ruta DENTRO de la tarjeta del pin (30 nov 2026):
   // el panel flotante quedaba tapado detrás de la tarjeta — la tarjeta
   // pinta con zIndex 100000 por encima del contenedor del mapa
@@ -649,14 +670,14 @@ export default function MapView() {
     );
   };
 
-  // El botón «Ruta» no sale a pantalla completa (30 nov 2026,
+  // El botón «Iniciar ruta» no sale a pantalla completa (30 nov 2026,
   // revisión de la sección): ahí ya estás dentro — la ruta se pide
   // sola al ampliar y las píldoras, el resumen, «Ver pasos» y la
-  // barra de «Iniciar ruta» ya la cubren. Antes se ocultaba solo con
-  // la ruta dibujada (routeDrawn), pero a pantalla completa el botón
-  // no hace nada en ningún caso: openRoute solo pone mapFullScreen a
-  // true, y si falta el GPS la tarjeta ya trae su propio «Activar
-  // GPS». En incrustado siempre sale: es la entrada a la ruta.
+  // barra inferior de «Iniciar ruta» ya la cubren. Antes se ocultaba
+  // solo con la ruta dibujada (routeDrawn), pero a pantalla completa
+  // el botón no hace nada en ningún caso, y si falta el GPS la
+  // tarjeta ya trae su propio «Activar GPS». En incrustado siempre
+  // sale: arranca la navegación en un toque (1 dic 2026).
   const hideRouteButton = mapFullScreen;
 
   // La ventana de GPS se puede cerrar: queda oculta por la sesión y vuelve
@@ -1017,7 +1038,7 @@ export default function MapView() {
                   <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 15, color: "#fff", textShadow: "0 2px 8px rgba(0,0,0,0.8)", lineHeight: 1.1 }}>{mapPin.title}</div>
                   <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
                     <div style={{ display: "inline-block", background: "#FCD34D", color: "#000", padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2 }}>{t("ver_detalles", "Ver detalles")}</div>
-                    {!hideRouteButton && (<button className="press" onClick={(e) => { e.stopPropagation(); openRoute(); }} style={{ display: "inline-block", background: "#fff", color: "#000", padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2, border: "none", cursor: "pointer", fontFamily: "inherit" }}>Ruta</button>)}
+                    {!hideRouteButton && (<button className="press" onClick={(e) => { e.stopPropagation(); startRouteFromCard(); }} style={{ display: "inline-block", background: "#fff", color: "#000", padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2, border: "none", cursor: "pointer", fontFamily: "inherit" }}>Iniciar ruta</button>)}
                   </div>
                 </div>
               </div>
@@ -1167,10 +1188,10 @@ export default function MapView() {
                 })()}
 
                 {/* Sin «Cómo llegar» (30 nov 2026, Jonathan: no quiere
-                    que salgan de la app): solo Ver detalles y Ruta. */}
+                    que salgan de la app): solo Ver detalles e Iniciar ruta. */}
                 <div style={{ display: "flex", gap: 8 }}>
                   <button className="press" onClick={() => { setOpenedFromMap(true); handleCardTap(mapPin); setMapPin(null); }} style={{ flex: 1, background: T.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: T.bg, cursor: "pointer", fontFamily: "inherit" }}>{t("ver_detalles", "Ver detalles")}</button>
-                  {!hideRouteButton && (<button className="press" onClick={openRoute} style={{ flex: 1, background: T.bg, border: `1.5px solid ${T.border}`, borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 700, color: T.text, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="map" size={13} color={T.text} /> Ruta</button>)}
+                  {!hideRouteButton && (<button className="press" onClick={startRouteFromCard} style={{ flex: 1, background: T.bg, border: `1.5px solid ${T.border}`, borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 700, color: T.text, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="nav" size={13} color={T.text} /> Iniciar ruta</button>)}
                 </div>
                 {routeControls()}
               </div>
@@ -1191,7 +1212,7 @@ export default function MapView() {
 
           {/* Map Pin Card — Servicio (M4): gasolinera o cajero de Google
               Places. Sin ficha en citymap: solo nombre, tipo, distancia
-              y el botón de ruta (en vivo). Sin «Cómo llegar» (30 nov
+              y el botón de iniciar ruta (en vivo). Sin «Cómo llegar» (30 nov
               2026, Jonathan: no quiere que salgan de la app). */}
           <AnimatePresence>
           {mapPin && mapPin._isUtility && !navCompact && (
@@ -1240,7 +1261,7 @@ export default function MapView() {
                 )}
                 {!hideRouteButton && (
                 <div style={{ display: "flex", gap: 8 }}>
-                  <button className="press" onClick={openRoute} style={{ flex: 1, background: T.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: T.bg, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="map" size={13} color={T.bg} /> Ruta</button>
+                  <button className="press" onClick={startRouteFromCard} style={{ flex: 1, background: T.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: T.bg, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="nav" size={13} color={T.bg} /> Iniciar ruta</button>
                 </div>
                 )}
                 {routeControls()}
