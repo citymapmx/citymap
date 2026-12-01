@@ -46,11 +46,10 @@ function flyToLocation(mapInstance, lat, lng, targetZoom = 15, yOffsetPx = 0) {
   if (!mapInstance) return;
 
   // Desplazar el centro de cámara hacia el norte para que el pin quede
-  // yOffsetPx por debajo del centro del mapa (30 nov 2026, Jonathan
-  // aprobó la preview `preview-tarjeta-del-pin`): la tarjeta del pin
-  // ocupa la parte superior del mapa, así que el pin no va al centro
-  // sino centrado en el espacio libre de abajo. El desplazamiento se
-  // calcula en coordenadas de mundo (256 px en zoom 0, como
+  // yOffsetPx por debajo del centro del mapa (30 nov 2026): el pin no
+  // va al centro sino centrado en el espacio libre debajo de la
+  // tarjeta (arriba completa a pantalla completa, centrada en
+  // incrustado). El desplazamiento se calcula en coordenadas de mundo (256 px en zoom 0, como
   // `latLngToWorldPoint` en mapCentering.js) con el zoom DESTINO: al
   // hacer zoom el centro se mantiene fijo, así que el pin termina
   // exactamente donde debe.
@@ -701,9 +700,10 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     // en vivo la dibuja el efecto de ruta (abajo), solo a pantalla
     // completa y con GPS, por las calles con DirectionsService.
     // El pin queda centrado en el espacio libre debajo de la tarjeta
-    // (30 nov 2026, preview `preview-tarjeta-del-pin`): pinCenterOffset
-    // es la mitad de (alto de la tarjeta + su distancia a la parte
-    // superior del mapa), medida en MapView.
+    // (30 nov 2026): pinCenterOffset es la mitad de (alto de la
+    // tarjeta + su distancia a la parte superior del mapa), medida en
+    // MapView; la fórmula vale para la tarjeta centrada de incrustado
+    // y para la de arriba completa de pantalla completa.
     if (selected?.lat && selected?.lng && !showRoute) {
       const dest = { lat: parseFloat(selected.lat), lng: parseFloat(selected.lng) };
       // Mini map mode: just pan to the pin without drawing a route.
@@ -794,10 +794,13 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
             });
           }
           // Ajustar la cámara dejando hueco para la tarjeta del pin
-          // (compactada 30 nov 2026: menos alto, hueco menor).
+          // (a pantalla completa va pegada hasta arriba desde el 30
+          // nov 2026: la tarjeta subió 72 px respecto a antes, así que
+          // el hueco baja de 320 a 248 para que la ruta no quede
+          // escondida detrás de ella).
           if (result.routes[0].bounds && map.current) {
             map.current.fitBounds(result.routes[0].bounds, {
-              top: 320,
+              top: 248,
               bottom: 60,
               left: 40,
               right: 40,

@@ -68,16 +68,16 @@ export default function MapView() {
   useEffect(() => { setShowRouteSteps(false); }, [mapPin?.id, routeMode]);
 
   // Medir la tarjeta del pin para centrar el pin en el espacio libre
-  // (30 nov 2026, diseño aprobado en la preview
-  // `preview-tarjeta-del-pin`): la tarjeta ocupa la parte superior
-  // del mapa, así que GMap necesita saber cuánto mide para dejar el
-  // pin centrado en el hueco de abajo. Se mide el rect de la tarjeta
-  // contra el del envoltorio del mapa: (alto de la tarjeta + su
-  // distancia a la parte superior del mapa) / 2 es cuánto hay que
-  // bajar el pin respecto al centro del mapa. Se re-mide en cada
-  // render (la tarjeta crece al desplegar los pasos o al entrar a
-  // pantalla completa); el setState tiene guarda para no re-renderizar
-  // por gusto.
+  // debajo de ella (30 nov 2026): GMap necesita saber cuánto mide
+  // para dejar el pin centrado en el hueco de abajo. Se mide el rect
+  // de la tarjeta contra el del envoltorio del mapa: (alto de la
+  // tarjeta + su distancia a la parte superior del mapa) / 2 es cuánto
+  // hay que bajar el pin respecto al centro del mapa — esa fórmula
+  // centra el pin en el espacio libre de abajo valga donde valga la
+  // tarjeta (arriba completa a pantalla completa o centrada en
+  // incrustado). Se re-mide en cada render (la tarjeta crece al
+  // desplegar los pasos o al entrar a pantalla completa); el setState
+  // tiene guarda para no re-renderizar por gusto.
   const mapWrapRef = useRef(null);
   const [pinCenterOffset, setPinCenterOffset] = useState(0);
   useEffect(() => {
@@ -171,6 +171,23 @@ export default function MapView() {
   // Sin animación de entrada ni de salida si el usuario prefiere reducir
   // movimiento (la clase .scale-in-center ya se apaga sola por CSS).
   const reduceMotion = prefersReducedMotion();
+
+  // Botón circular de vidrio (30 nov 2026, Jonathan): el botón de
+  // ampliar/reducir el mapa y la X de la tarjeta son del mismo tamaño
+  // (28, como la X) y el mismo círculo translúcido con desenfoque,
+  // estilo iOS, como el botón «Mi ubicación» del mapa (fondo
+  // translúcido + blur(12px) + borde + sombra). Nada de un botón
+  // sólido y el otro distinto: solo cambia el icono (⤢ / ✕).
+  const glassCircleBtn = {
+    width: 28, height: 28, borderRadius: "50%",
+    background: dark ? "rgba(35,35,38,0.9)" : "rgba(255,255,255,0.9)",
+    backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
+    border: dark ? "1px solid rgba(255,255,255,0.15)" : "1px solid rgba(0,0,0,0.08)",
+    boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+    display: "flex", alignItems: "center", justifyContent: "center",
+    cursor: "pointer", flexShrink: 0,
+  };
+  const glassCircleIcon = dark ? "#F4F4F5" : "#0F172A";
 
   // Sync URL to /mapa/:city for SEO
   useEffect(() => {
@@ -313,21 +330,26 @@ export default function MapView() {
           </div>
 
           {/* Sección del mapa: el envoltorio relativo ancla la tarjeta
-              del pin a la parte superior del mapa (30 nov 2026,
-              Jonathan aprobó la preview `preview-tarjeta-del-pin`):
-              la tarjeta va completa a todo lo ancho arriba, sin velo
-              que oscurezca el mapa, y el pin queda centrado en el
-              espacio libre de abajo. El recorte (bordes redondeados)
-              vive en el div interior para que la tarjeta pueda
-              desbordar hacia abajo sin recortarse. */}
+              del pin (30 nov 2026, Jonathan: la tarjeta arriba completa
+              no le gustó en vivo): en incrustado la tarjeta es flotante
+              y redondeada, centrada en la sección, con velo; a pantalla
+              completa va pegada hasta arriba a todo lo ancho, sin velo,
+              y el pin queda centrado en el espacio libre de abajo. El
+              recorte (bordes redondeados) vive en el div interior para
+              que la tarjeta pueda desbordar hacia abajo sin recortarse. */}
           <div ref={mapWrapRef} style={mapFullScreen ? {
             position: "fixed", top: 0, left: 0, right: 0, bottom: 0, height: "100dvh", width: "100vw", zIndex: 99999, margin: 0, background: T.bg
           } : { margin: "16px 16px 8px", aspectRatio: "1 / 1.1", position: "relative", zIndex: 1 }}>
             <div style={{ position: "absolute", inset: 0, borderRadius: mapFullScreen ? 0 : 24, overflow: "hidden", boxShadow: mapFullScreen ? "none" : "0 12px 40px rgba(0,0,0,0.12)", border: mapFullScreen ? "none" : `1px solid ${T.border}`, background: T.bg }}>
             
             {/* Full Screen Toggle */}
-            <button onClick={() => setMapFullScreen(!mapFullScreen)} className="press" style={{ position: "absolute", top: mapFullScreen ? safeAreaTop(16) : 16, right: 16, zIndex: 10, width: 44, height: 44, borderRadius: "50%", background: dark ? "rgba(35,35,38,0.9)" : "rgba(255,255,255,0.9)", backdropFilter: "blur(10px)", border: dark ? "1px solid rgba(255,255,255,0.15)" : "1px solid rgba(0,0,0,0.1)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 12px rgba(0,0,0,0.15)", cursor: "pointer" }}>
-              <Icon name={mapFullScreen ? "minimize-2" : "maximize-2"} size={20} color={dark ? "#F4F4F5" : "#0F172A"} />
+            {/* Botón de ampliar/reducir el mapa: mismo círculo de vidrio
+                de 28 que la X de la tarjeta (30 nov 2026, Jonathan) y
+                por encima de ella (zIndex 100001) para que a pantalla
+                completa —con la tarjeta pegada hasta arriba— siga
+                visible y se pueda tocar. */}
+            <button onClick={() => setMapFullScreen(!mapFullScreen)} className="press" style={{ ...glassCircleBtn, position: "absolute", top: mapFullScreen ? safeAreaTop(16) : 16, right: 16, zIndex: 100001 }}>
+              <Icon name={mapFullScreen ? "minimize-2" : "maximize-2"} size={14} color={glassCircleIcon} />
             </button>
 
             <Suspense fallback={null}><GMap events={(events||[]).filter(e => e.city_slug === activeCity || e.city_slug === 'all')} businesses={displayedPins} selected={mapPin} onPin={b => { setMapPin(p => p?.id === b.id ? null : b); }} userLocation={userCoords} onRequestLocation={requestLocation} categories={cats} radiusKm={null} showRoute={mapFullScreen} routeMode={routeMode} onRouteInfo={setRouteInfo} cityCenter={cityCenter} cityKey={activeCity} pinCenterOffset={pinCenterOffset} /></Suspense>
@@ -351,12 +373,34 @@ export default function MapView() {
             )}
             </div>
 
-            {/* Sin velo detrás de la tarjeta (30 nov 2026, Jonathan):
-                el mapa no se oscurece al abrir un pin; la tarjeta va
-                arriba a todo lo ancho y el pin queda visible en el
-                espacio libre de abajo. La tarjeta se cierra con su X. */}
+            {/* Backdrop for selected map pin — SOLO en el mapa incrustado
+                (30 nov 2026, Jonathan: en esta sección la tarjeta
+                vuelve a como estaba, flotante y redondeada): el mapa se
+                oscurece al abrir un pin y tocar fuera cierra la
+                tarjeta. A pantalla completa no hay velo: la tarjeta va
+                pegada hasta arriba y el pin queda visible en el espacio
+                libre de abajo. */}
+          <AnimatePresence>
+            {mapPin && !mapFullScreen && (
+              <m.div
+                key="backdrop"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.3 }}
+                style={{
+                  position: "fixed",
+                  top: 0, left: 0, right: 0, bottom: 0,
+                  background: dark ? "rgba(0,0,0,0.5)" : "rgba(0,0,0,0.2)",
+                  zIndex: 99990
+                }}
+                onClick={() => setMapPin(null)}
+              />
+            )}
+          </AnimatePresence>
 
-          {/* Map Pin Card — Evento (arriba, a todo lo ancho).
+          {/* Map Pin Card — Evento (centrada en incrustado; arriba
+              completa a pantalla completa).
               Entrada con scale-in-center (Animista, .scale-in-center en
               index.css): el elemento animado ES la tarjeta visual completa
               (fondo, bordes, sombra, borde) — antes la clase estaba en un
@@ -372,28 +416,31 @@ export default function MapView() {
               key={"ev_" + mapPin.id}
               data-pin-card={mapPin.id}
               initial={false}
-              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: 10 }}
+              exit={reduceMotion ? { opacity: 0 } : (mapFullScreen ? { opacity: 0, scale: 0.9, y: 10 } : { opacity: 0, scale: 0.9, x: "-50%", y: "-50%" })}
               transition={reduceMotion ? { duration: 0 } : { type: "spring", bounce: 0.25, duration: 0.4 }}
               style={{
                 position: "absolute",
-                // Completa a todo lo ancho en la parte superior de la
-                // sección del mapa (30 nov 2026, Jonathan aprobó la
-                // preview `preview-tarjeta-del-pin`): en incrustado
-                // empieza en el borde superior del mapa; a pantalla
-                // completa, debajo del botón de salir (44 px desde
-                // safeAreaTop(16)), para no taparlo.
-                top: mapFullScreen ? safeAreaTop(72) : 0,
-                left: 0,
-                right: 0,
+                // 30 nov 2026 (Jonathan: la tarjeta arriba completa no
+                // le gustó en vivo): en incrustado la tarjeta es
+                // flotante y redondeada, CENTRADA en la sección del
+                // mapa; a pantalla completa va pegada hasta arriba
+                // (top en el safe area, sin franja de mapa por encima)
+                // a todo lo ancho, con el botón de reducir por encima.
+                top: mapFullScreen ? safeAreaTop(0) : "50%",
+                left: mapFullScreen ? 0 : "50%",
+                right: mapFullScreen ? 0 : undefined,
+                x: mapFullScreen ? 0 : "-50%",
+                y: mapFullScreen ? 0 : "-50%",
+                width: mapFullScreen ? undefined : 280,
                 zIndex: 100000,
                 cursor: "pointer"
               }}
               onClick={() => { setOpenedFromMap(true); setSelectedEvent(mapPin); setMapPin(null); }}
             >
-              <div className="scale-in-center" style={{ background: T.white, borderRadius: "0 0 24px 24px", boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, borderTop: "none", display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
+              <div className="scale-in-center" style={{ background: T.white, borderRadius: mapFullScreen ? "0 0 24px 24px" : 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, borderTop: mapFullScreen ? "none" : undefined, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
               <div style={{ width: "100%", height: 260, background: "#111", position: "relative" }}>
-                <button onClick={(e) => { e.stopPropagation(); setMapPin(null); }} style={{ position: "absolute", top: 12, left: 12, zIndex: 5, width: 28, height: 28, borderRadius: "50%", background: "rgba(0,0,0,0.5)", backdropFilter: "blur(6px)", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <Icon name="x" size={14} color="#fff" />
+                <button onClick={(e) => { e.stopPropagation(); setMapPin(null); }} style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
+                  <Icon name="x" size={14} color={glassCircleIcon} />
                 </button>
                 {/* Sin alto: con alto el servicio recorta el póster a 3:4 en el servidor (resize=cover) y se pierde arriba/abajo; solo con ancho lo escala proporcional (resize=contain) y el póster sale completo. */}
                 <img src={getThumbUrl(mapPin.img_url || mapPin.img, 800)} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
@@ -430,7 +477,8 @@ export default function MapView() {
           )}
           </AnimatePresence>
 
-          {/* Map Pin Card — Negocio (arriba, a todo lo ancho).
+          {/* Map Pin Card — Negocio (centrada en incrustado; arriba
+              completa a pantalla completa).
               Misma entrada scale-in-center que la de evento: el elemento
               animado es la tarjeta visual completa (fondo, bordes, sombra,
               borde); el exterior solo posiciona y anima la salida.
@@ -442,24 +490,27 @@ export default function MapView() {
               key={"biz_" + mapPin.id}
               data-pin-card={mapPin.id}
               initial={false}
-              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: 10 }}
+              exit={reduceMotion ? { opacity: 0 } : (mapFullScreen ? { opacity: 0, scale: 0.9, y: 10 } : { opacity: 0, scale: 0.9, x: "-50%", y: "-50%" })}
               transition={reduceMotion ? { duration: 0 } : { type: "spring", bounce: 0.25, duration: 0.4 }}
               style={{
                 position: "absolute",
-                // Igual que la de evento: completa arriba a todo lo
-                // ancho; a pantalla completa, debajo del botón de salir
-                // (30 nov 2026).
-                top: mapFullScreen ? safeAreaTop(72) : 0,
-                left: 0,
-                right: 0,
+                // Igual que la de evento: centrada y redondeada en
+                // incrustado; pegada hasta arriba a todo lo ancho a
+                // pantalla completa (30 nov 2026).
+                top: mapFullScreen ? safeAreaTop(0) : "50%",
+                left: mapFullScreen ? 0 : "50%",
+                right: mapFullScreen ? 0 : undefined,
+                x: mapFullScreen ? 0 : "-50%",
+                y: mapFullScreen ? 0 : "-50%",
+                width: mapFullScreen ? undefined : 320,
                 zIndex: 100000
               }}
             >
-              <div className="scale-in-center" style={{ background: T.white, borderRadius: "0 0 24px 24px", boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, borderTop: "none", display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
+              <div className="scale-in-center" style={{ background: T.white, borderRadius: mapFullScreen ? "0 0 24px 24px" : 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, borderTop: mapFullScreen ? "none" : undefined, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
               {/* Imagen Banner */}
               <div style={{ width: "100%", height: 110, background: T.bg, position: "relative" }}>
-                <button onClick={() => setMapPin(null)} style={{ position: "absolute", top: 12, left: 12, zIndex: 5, width: 28, height: 28, borderRadius: "50%", background: "rgba(0,0,0,0.3)", backdropFilter: "blur(6px)", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <Icon name="x" size={14} color="#fff" />
+                <button onClick={() => setMapPin(null)} style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
+                  <Icon name="x" size={14} color={glassCircleIcon} />
                 </button>
                 {/* Imagen Banner: 800×400. La caja es 320×160 CSS (2:1); a 400×300 el
                     render de Supabase servía 400×300 y en un teléfono DPR 3 se
@@ -564,28 +615,31 @@ export default function MapView() {
               key={"util_" + mapPin.id}
               data-pin-card={mapPin.id}
               initial={false}
-              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: 10 }}
+              exit={reduceMotion ? { opacity: 0 } : (mapFullScreen ? { opacity: 0, scale: 0.9, y: 10 } : { opacity: 0, scale: 0.9, x: "-50%", y: "-50%" })}
               transition={reduceMotion ? { duration: 0 } : { type: "spring", bounce: 0.25, duration: 0.4 }}
               style={{
                 position: "absolute",
-                // Igual que las demás: completa arriba a todo lo ancho;
-                // a pantalla completa, debajo del botón de salir
-                // (30 nov 2026).
-                top: mapFullScreen ? safeAreaTop(72) : 0,
-                left: 0,
-                right: 0,
+                // Igual que las demás: centrada y redondeada en
+                // incrustado; pegada hasta arriba a todo lo ancho a
+                // pantalla completa (30 nov 2026).
+                top: mapFullScreen ? safeAreaTop(0) : "50%",
+                left: mapFullScreen ? 0 : "50%",
+                right: mapFullScreen ? 0 : undefined,
+                x: mapFullScreen ? 0 : "-50%",
+                y: mapFullScreen ? 0 : "-50%",
+                width: mapFullScreen ? undefined : 320,
                 zIndex: 100000
               }}
             >
-              <div className="scale-in-center" style={{ background: T.white, borderRadius: "0 0 24px 24px", boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, borderTop: "none", display: "flex", flexDirection: "column", width: "100%", overflow: "hidden", padding: "12px 14px 10px", gap: 6 }}>
+              <div className="scale-in-center" style={{ background: T.white, borderRadius: mapFullScreen ? "0 0 24px 24px" : 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, borderTop: mapFullScreen ? "none" : undefined, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden", padding: "12px 14px 10px", gap: 6 }}>
                 <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
                   <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
                     <span style={{ fontSize: 22, lineHeight: 1 }}>{mapPin._utilityType === "gas_station" ? "⛽" : "🏧"}</span>
                     <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 17, color: T.text, lineHeight: 1.15 }}>{mapPin.name}</div>
                     <div style={{ fontSize: 12, color: T.sub, fontWeight: 600 }}>{mapPin._utilityType === "gas_station" ? "Gasolinera" : "Cajero automático"}</div>
                   </div>
-                  <button onClick={() => setMapPin(null)} style={{ width: 28, height: 28, borderRadius: "50%", background: dark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                    <Icon name="x" size={14} color={T.text} />
+                  <button onClick={() => setMapPin(null)} style={{ ...glassCircleBtn }}>
+                    <Icon name="x" size={14} color={glassCircleIcon} />
                   </button>
                 </div>
                 {userCoords && mapPin.lat && (
