@@ -303,6 +303,15 @@ export default function MapView() {
     );
   };
 
+  // Con la ruta ya dibujada para este pin, el botón «Ruta» no tiene
+  // nada que hacer (30 nov 2026, revisión de la sección): las
+  // píldoras, el resumen, «Ver pasos» y la barra de «Iniciar ruta»
+  // ya lo cubren. Vuelve solo cuando no hay ruta activa para el pin:
+  // sin ruta routeInfo es null (GMap lo pone en null al cambiar de
+  // pin, al salir de pantalla completa y si Directions falla), y en
+  // incrustado siempre es null porque no se dibuja ruta.
+  const routeDrawn = mapFullScreen && !!routeInfo;
+
   // La ventana de GPS se puede cerrar: queda oculta por la sesión y vuelve
   // a aparecer al cambiar de ciudad.
   const [gpsDismissed, setGpsDismissed] = useState(false);
@@ -607,7 +616,7 @@ export default function MapView() {
                   <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 15, color: "#fff", textShadow: "0 2px 8px rgba(0,0,0,0.8)", lineHeight: 1.1 }}>{mapPin.title}</div>
                   <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
                     <div style={{ display: "inline-block", background: "#FCD34D", color: "#000", padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2 }}>{t("ver_detalles", "Ver detalles")}</div>
-                    <button className="press" onClick={(e) => { e.stopPropagation(); openRoute(); }} style={{ display: "inline-block", background: "#fff", color: "#000", padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2, border: "none", cursor: "pointer", fontFamily: "inherit" }}>Ruta</button>
+                    {!routeDrawn && (<button className="press" onClick={(e) => { e.stopPropagation(); openRoute(); }} style={{ display: "inline-block", background: "#fff", color: "#000", padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2, border: "none", cursor: "pointer", fontFamily: "inherit" }}>Ruta</button>)}
                   </div>
                   {routeControls(true)}
                 </div>
@@ -745,7 +754,7 @@ export default function MapView() {
                     que salgan de la app): solo Ver detalles y Ruta. */}
                 <div style={{ display: "flex", gap: 8 }}>
                   <button className="press" onClick={() => { setOpenedFromMap(true); handleCardTap(mapPin); setMapPin(null); }} style={{ flex: 1, background: T.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: T.bg, cursor: "pointer", fontFamily: "inherit" }}>{t("ver_detalles", "Ver detalles")}</button>
-                  <button className="press" onClick={openRoute} style={{ flex: 1, background: T.bg, border: `1.5px solid ${T.border}`, borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 700, color: T.text, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="map" size={13} color={T.text} /> Ruta</button>
+                  {!routeDrawn && (<button className="press" onClick={openRoute} style={{ flex: 1, background: T.bg, border: `1.5px solid ${T.border}`, borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 700, color: T.text, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="map" size={13} color={T.text} /> Ruta</button>)}
                 </div>
                 {routeControls()}
               </div>
@@ -790,16 +799,20 @@ export default function MapView() {
               }}
             >
               <div className="scale-in-center" style={{ background: T.white, borderRadius: mapFullScreen ? "0 0 24px 24px" : 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, borderTop: mapFullScreen ? "none" : undefined, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden", padding: "12px 14px 10px", gap: 6 }}>
-                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+                {/* La X va a la izquierda, como en las de negocio y
+                    evento (30 nov 2026, revisión de la sección): a la
+                    derecha se solapaba con el botón de reducir el mapa
+                    a pantalla completa — dos círculos de vidrio de 28
+                    en la misma esquina, y en la captura se veía el
+                    doble botón arriba a la derecha. */}
+                <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+                  <button onClick={() => setMapPin(null)} style={{ ...glassCircleBtn }}>
+                    <Icon name="x" size={14} color={glassCircleIcon} />
+                  </button>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: 1 }}>
                     <span style={{ fontSize: 22, lineHeight: 1 }}>{mapPin._utilityType === "gas_station" ? "⛽" : "🏧"}</span>
                     <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 17, color: T.text, lineHeight: 1.15 }}>{mapPin.name}</div>
                     <div style={{ fontSize: 12, color: T.sub, fontWeight: 600 }}>{mapPin._utilityType === "gas_station" ? "Gasolinera" : "Cajero automático"}</div>
-                  </div>
-                  <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-                    <button onClick={() => setMapPin(null)} style={{ ...glassCircleBtn }}>
-                      <Icon name="x" size={14} color={glassCircleIcon} />
-                    </button>
                   </div>
                 </div>
                 {userCoords && mapPin.lat && (
@@ -808,9 +821,11 @@ export default function MapView() {
                     <span>A {(() => { const d = getKm(userCoords.lat, userCoords.lng, parseFloat(mapPin.lat), parseFloat(mapPin.lng)); return d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`; })()} de ti</span>
                   </div>
                 )}
+                {!routeDrawn && (
                 <div style={{ display: "flex", gap: 8 }}>
                   <button className="press" onClick={openRoute} style={{ flex: 1, background: T.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: T.bg, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="map" size={13} color={T.bg} /> Ruta</button>
                 </div>
+                )}
                 {routeControls()}
                 {/* En navegación, la chevron centrada en el borde
                     inferior vuelve a compactar la tarjeta (30 nov 2026):
@@ -851,11 +866,12 @@ export default function MapView() {
               }}
             >
               <div className="scale-in-center" style={{ background: T.white, borderRadius: mapFullScreen ? "0 0 24px 24px" : 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, borderTop: mapFullScreen ? "none" : undefined, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden", padding: "12px 14px 10px", gap: 6 }}>
-                {/* La cabecera se toca para desplegar la tarjeta
-                    (30 nov 2026): el botón circular de antes se
-                    solapaba con el de reducir el mapa arriba a la
-                    derecha; arriba queda un solo botón. */}
-                <div onClick={() => setNavCardExpanded(true)} role="button" aria-label="Desplegar tarjeta" style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, cursor: "pointer" }}>
+                {/* La cabecera NO se toca (30 nov 2026, revisión de
+                    la sección): la cabecera tocable duplicaba la
+                    chevron ⌄ de abajo — dos controles con la misma
+                    acción y la misma etiqueta. Solo queda la chevron
+                    centrada de abajo, que ya es de ancho completo. */}
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
                   <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
                     <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 17, color: T.text, lineHeight: 1.15 }}>{mapPin.name || mapPin.title}</div>
                     <div style={{ fontSize: 12, color: T.sub, fontWeight: 600 }}>
