@@ -212,7 +212,7 @@ describe('navegación guiada: los dos estados en la app', () => {
     expect(mapSrc).toContain('navCompact');
     expect(mapSrc).toContain('setNavCardExpanded(true)');
     expect(mapSrc).toContain('setNavCardExpanded(false)');
-    expect(mapSrc).toContain('routeControls(false, true)');
+    expect(mapSrc).toContain('routeControls(false, true, (');
     // Sin pin o sin pantalla completa no hay navegación que seguir.
     expect(mapSrc).toContain('if (navActive && (!mapPin || !mapFullScreen))');
   });

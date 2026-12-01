@@ -207,11 +207,18 @@ describe('análisis del mapa: E10 objetivos táctiles de 44 px', () => {
     // Las chevrons con padding visible justo (30 nov 2026, tarjeta
     // del pin: quitar el espacio muerto blanco): ~20 px visibles y
     // el ::after propio de .nav-chevron (12 px por lado) las deja en
-    // los 44 px efectivos de E10.
-    expect((mapSrc.match(/padding: "2px 0 4px"/g) || []).length).toBe(4);
-    expect((mapSrc.match(/className="press glass-touch nav-chevron"/g) || []).length).toBe(4);
+    // los 44 px efectivos de E10. Son 3 desde el 1 dic 2026: la ⌄ de
+    // la compacta va en línea con el resumen, sin padding visible
+    // (su ::after propio es de 15 px por lado, mismo 44 px).
+    expect((mapSrc.match(/padding: "2px 0 4px"/g) || []).length).toBe(3);
+    // Son 3 con la clase exacta: la ⌄ de la compacta lleva además
+    // nav-chevron-inline (ver el ::after propio de 15 px arriba).
+    expect((mapSrc.match(/className="press glass-touch nav-chevron"/g) || []).length).toBe(3);
+    expect((mapSrc.match(/className="press glass-touch nav-chevron nav-chevron-inline"/g) || []).length).toBe(1);
     expect(mapSrc).toContain('.nav-chevron::after');
     expect(mapSrc).toContain('inset: -12px;');
+    expect(mapSrc).toContain('.nav-chevron-inline::after');
+    expect(mapSrc).toContain('inset: -15px;');
     expect(mapSrc).not.toContain('padding: "8px 0 10px"');
     expect(mapSrc).not.toContain('padding: "2px 0 6px"');
     expect(mapSrc).not.toContain('padding: "2px 0 0"');

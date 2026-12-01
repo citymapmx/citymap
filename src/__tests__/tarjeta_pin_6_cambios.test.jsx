@@ -21,12 +21,17 @@ describe('tarjeta del pin en navegación: 6 cambios (30 nov 2026)', () => {
   it('1. espacio muerto debajo de las píldoras: chevron y padding inferior justos (E10 intacto)', () => {
     // La banda blanca debajo de la chevron era ~20 px (padding del
     // botón 8+10 + padding inferior de la tarjeta 10): ahora 2+4 y 6.
-    expect((mapSrc.match(/padding: "2px 0 4px"/g) || []).length).toBe(4);
+    // Son 3 botones con ese padding desde el 1 dic 2026: la ⌄ de la
+    // compacta va en línea con el resumen, sin padding visible.
+    expect((mapSrc.match(/padding: "2px 0 4px"/g) || []).length).toBe(3);
     expect((mapSrc.match(/padding: "12px 14px 6px"/g) || []).length).toBe(2);
     expect(mapSrc).not.toContain('padding: "8px 0 10px"');
     // El área táctil sigue en 44 px (E10): 20 px visibles + 12 px
-    // por lado del ::after propio de las chevrons.
-    expect((mapSrc.match(/className="press glass-touch nav-chevron"/g) || []).length).toBe(4);
+    // por lado del ::after propio de las chevrons. Son 3 con la clase
+    // exacta desde el 1 dic 2026: la ⌄ de la compacta lleva además
+    // la clase nav-chevron-inline (su ::after es de 15 px por lado).
+    expect((mapSrc.match(/className="press glass-touch nav-chevron"/g) || []).length).toBe(3);
+    expect((mapSrc.match(/className="press glass-touch nav-chevron nav-chevron-inline"/g) || []).length).toBe(1);
     expect(mapSrc).toContain('.nav-chevron::after');
     expect(mapSrc).toContain('inset: -12px;');
   });
@@ -51,13 +56,21 @@ describe('tarjeta del pin en navegación: 6 cambios (30 nov 2026)', () => {
     expect(nav).toContain('aria-label="Desplegar tarjeta"');
   });
 
-  it('4. la distancia por ruta no se repite: arriba solo línea recta, abajo ruta + tiempo', () => {
+  it('4. la distancia por ruta no se repite: la fila «en línea recta» ya no está en la compacta (1 dic 2026, Jonathan)', () => {
     // Antes arriba decía «A 6.3 km en línea recta • 8.1 km por ruta»
-    // y abajo «8.1 km • 1 h 55 min»: el 8.1 km salía dos veces.
-    expect(nav).toContain('en línea recta');
+    // y abajo «8.1 km • 1 h 55 min»: el 8.1 km salía dos veces. La #540
+    // dejó arriba solo la línea recta; el 1 dic Jonathan eligió
+    // quitarla: en navegación no sirve, lo que importa es la ruta.
+    // La compacta ya no trae la fila: ni el texto ni el icono pin.
+    expect(nav).not.toContain('en línea recta');
     expect(nav).not.toContain('por ruta');
     // Abajo se queda la distancia por ruta y el tiempo del modo.
     expect(mapSrc).toContain('${formatRouteDistance(routeInfo.distanceMeters)} • ${formatRouteDuration(routeInfo.durationSeconds)}');
+    // La línea recta sobrevive SOLO como respaldo cuando Directions
+    // falla (E2): sin ruta por carretera es la única distancia que
+    // hay. No se borra el helper.
+    expect(mapSrc).toContain('routeErrorText');
+    expect(mapSrc).toContain('en línea recta');
   });
 
   it('5. la píldora «Volver a mantenimiento» se oculta en navegación y vuelve al salir', () => {
