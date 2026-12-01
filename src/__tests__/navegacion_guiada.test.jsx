@@ -221,9 +221,10 @@ describe('navegación guiada: los dos estados en la app', () => {
     // gira con el rumbo como antes.
     expect(gmapSrc).toContain('rotate(${mapRotated ? 0 : heading}deg)');
     expect(gmapSrc).toContain("circle.style.background = '#4285F4'");
-    // Acercar a zoom 18 y centrar en cada fix del GPS.
+    // Acercar a zoom 18 y centrar en cada fix del GPS, con la flecha
+    // al 72% del alto para ver más ruta por delante (30 nov 2026).
     expect(gmapSrc).toContain('setZoom(18)');
-    expect(gmapSrc).toContain('panTo({ lat: navPosition.lat, lng: navPosition.lng })');
+    expect(gmapSrc).toContain('navCameraTarget(map.current, ref.current, navPosition.lat, navPosition.lng)');
     // En navegación el punto azul se quita (no pintar los dos).
     expect(gmapSrc).toContain('userPin.current = null');
     // El giro es por código (setHeading) y solo en mapa vectorial.
