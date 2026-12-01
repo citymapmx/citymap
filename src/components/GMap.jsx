@@ -9,7 +9,26 @@ import { createOverlayMarker } from "../lib/googleOverlayMarker.js";
 import { haversineMeters } from "../lib/placeIdMatch.js";
 import { isKnownGasBrand } from "../lib/gasBrands.js";
 import { parseRouteSteps } from "../lib/route.js";
+import { smoothMapHeading, pinOffsetForHeading, NAV_MAP_HEADING_DEAD_ZONE_DEG } from "../lib/navigation.js";
+import { headingDelta } from "../lib/compass.js";
 import { GMAPS_KEY } from "../lib/supabase.js";
+
+// Solo el mapa vectorial (WebGL, con mapId) acepta giro por código
+// (30 nov 2026, mapa que gira en navegación): en raster `setHeading`
+// no hace nada. En producción el mapId NO está puesto (bundle en
+// vivo: `mapId:void 0`), así que el mapa en vivo es raster hasta poner
+// VITE_GMAPS_MAP_ID en Vercel; el código guarda el giro para no
+// hacer nada en ese caso y la navegación queda con el norte arriba.
+function isVectorMap(mapInstance) {
+  try {
+    const maps = window.google?.maps;
+    return !!mapInstance && typeof mapInstance.getRenderingType === "function"
+      && maps?.RenderingType?.VECTOR != null
+      && mapInstance.getRenderingType() === maps.RenderingType.VECTOR;
+  } catch {
+    return false;
+  }
+}
 
 // Servicios cercanos (30 nov 2026, decisión de Jonathan: opción 1
 // sin píldoras): gasolineras y cajeros siempre prendidos, solo las
@@ -61,23 +80,27 @@ function flyToLocation(mapInstance, lat, lng, targetZoom = 15, yOffsetPx = 0) {
   // a mitad del vuelo, el zoom suave viejo no sigue peleando.
   clearFlyTimers();
 
-  // Desplazar el centro de cámara hacia el norte para que el pin quede
-  // yOffsetPx por debajo del centro del mapa (30 nov 2026): el pin no
-  // va al centro sino centrado en el espacio libre debajo de la
-  // tarjeta (arriba completa a pantalla completa, centrada en
-  // incrustado). El desplazamiento se calcula en coordenadas de mundo (256 px en zoom 0, como
-  // `latLngToWorldPoint` en mapCentering.js) con el zoom DESTINO: al
-  // hacer zoom el centro se mantiene fijo, así que el pin termina
-  // exactamente donde debe.
+  // Desplazar el centro de cámara para que el pin quede yOffsetPx por
+  // debajo del centro del mapa (30 nov 2026): el pin no va al centro
+  // sino centrado en el espacio libre debajo de la tarjeta (arriba
+  // completa a pantalla completa, centrada en incrustado). El
+  // desplazamiento se calcula en coordenadas de mundo (256 px en zoom
+  // 0, como `latLngToWorldPoint` en mapCentering.js) con el zoom
+  // DESTINO: al hacer zoom el centro se mantiene fijo, así que el pin
+  // termina exactamente donde debe. Con el mapa girado (navegación),
+  // el «abajo» de la pantalla ya no es el sur: el vector se rota con
+  // el rumbo del mapa (pinOffsetForHeading); fuera de navegación el
+  // rumbo es 0 y queda igual que antes.
   let dest = { lat, lng };
   if (yOffsetPx && window.google?.maps) {
     const proj = mapInstance.getProjection();
     if (proj) {
       const scale = Math.pow(2, targetZoom);
       const point = proj.fromLatLngToPoint(new window.google.maps.LatLng(lat, lng));
-      // La y crece hacia el sur: restar mueve el centro al norte y el
-      // pin queda más abajo en pantalla.
-      point.y -= yOffsetPx / scale;
+      const headingDeg = Number.isFinite(mapInstance.getHeading?.()) ? mapInstance.getHeading() : 0;
+      const { dx, dy } = pinOffsetForHeading(yOffsetPx, headingDeg);
+      point.x += dx / scale;
+      point.y += dy / scale;
       const target = proj.fromPointToLatLng(point);
       dest = { lat: target.lat(), lng: target.lng() };
     }
@@ -123,11 +146,21 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   const infoWin = useRef(null); 
   const userPin = useRef(null);
   // Flecha azul de navegación (30 nov 2026): en modo navegación el
-  // punto azul se sustituye por un círculo azul con una flecha blanca
-  // que gira con el rumbo; el mapa NO gira (el mapa web de Google no
-  // lo permite), solo gira la flecha.
+  // punto azul se sustituye por un círculo azul con una flecha blanca.
+  // Con el mapa girado al rumbo (vectorial), la flecha apunta arriba
+  // sin rotación CSS: el mapa gira debajo de ella; con norte arriba
+  // (o mapa raster, sin giro) la flecha gira con el rumbo como antes.
   const navArrow = useRef(null);
   const lastNavHeading = useRef(0);
+  // Mapa girado o norte arriba en navegación (30 nov 2026, Jonathan:
+  // que el mapa gire como Google Maps): por defecto girado al rumbo;
+  // el tap en la brújula alterna a norte arriba (y la flecha vuelve a
+  // girar con el rumbo). Solo en mapa vectorial; en raster u oscuro
+  // (sin mapId) no hay giro y este estado no hace nada.
+  const [navNorthUp, setNavNorthUp] = useState(false);
+  // Rumbo aplicado al mapa (para la aguja de la brújula: el norte en
+  // pantalla queda a -rumbo).
+  const [appliedMapHeading, setAppliedMapHeading] = useState(0);
   // Modo «explorar» en navegación (30 nov 2026, análisis de la
   // sección): si el usuario arrastra el mapa o cambia el zoom a mano,
   // el seguimiento se pausa para que pueda mirar la ruta que viene;
@@ -384,9 +417,11 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
 
   // Flecha de navegación + seguimiento de cámara (30 nov 2026): en
   // modo navegación el mapa acerca (zoom 18, el máximo) y centra en
-  // la posición del usuario en cada actualización del GPS, y la flecha
-  // gira con el rumbo. El mapa NO gira: solo la flecha. Sin rumbo
-  // (quieto o GPS sin heading) la flecha queda con el último rumbo.
+  // la posición del usuario en cada actualización del GPS. Con el mapa
+  // girado al rumbo, la flecha apunta arriba (sin rotación CSS: el
+  // mapa gira debajo de ella); con norte arriba (o mapa raster, sin
+  // giro) la flecha gira con el rumbo como antes. Sin rumbo (quieto o
+  // GPS sin heading) la flecha queda con el último rumbo.
   useEffect(() => {
     if (!ok || !map.current) return;
     if (!navActive || !navPosition?.lat || !navPosition?.lng) {
@@ -432,7 +467,10 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     }
     const heading = Number.isFinite(navHeading) ? navHeading : lastNavHeading.current;
     lastNavHeading.current = heading;
-    if (navArrow.current.arrowEl) navArrow.current.arrowEl.style.transform = `rotate(${heading}deg)`;
+    // Mapa girado al rumbo: la flecha apunta arriba (0°); si no hay
+    // giro (norte arriba o mapa raster), gira con el rumbo como antes.
+    const mapRotated = isVectorMap(map.current) && !navNorthUp;
+    if (navArrow.current.arrowEl) navArrow.current.arrowEl.style.transform = `rotate(${mapRotated ? 0 : heading}deg)`;
     // Solo si se está siguiendo: en modo «explorar» la cámara se
     // queda donde el usuario la dejó y la flecha se mueve sola.
     if (navFollowRef.current) {
@@ -442,14 +480,55 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         map.current.setZoom(18);
       }
     }
-  }, [ok, mapReady, navActive, navPosition, navHeading]);
+  }, [ok, mapReady, navActive, navPosition, navHeading, navNorthUp]);
+
+  // Giro del mapa con el rumbo en navegación (30 nov 2026, Jonathan:
+  // que el mapa gire como Google Maps): en mapa vectorial,
+  // `setHeading` gira el mapa para que hacia donde vas quede arriba;
+  // la flecha apunta arriba y la brújula marca el norte. El objetivo
+  // es el rumbo unificado (o 0 con norte arriba, por el tap en la
+  // brújula); al salir de navegación el objetivo es 0 y el mapa
+  // vuelve al norte con la misma transición suave. Suavizado por el
+  // camino corto (smoothMapHeading, máx 20° por paso y zona muerta de
+  // 4°) en un intervalo de 60 ms: el giro llega a su objetivo aunque
+  // el rumbo no cambie (quieto), sin dar vueltas completas ni
+  // temblar. Sin mapa vectorial (raster, o modo oscuro sin mapId) no
+  // se llama a setHeading y la navegación queda con el norte arriba.
+  useEffect(() => {
+    if (!ok || !map.current) return;
+    if (!isVectorMap(map.current)) return;
+    const target = navActive
+      ? (navNorthUp ? 0 : (Number.isFinite(navHeading) ? navHeading : lastNavHeading.current))
+      : 0;
+    const tick = () => {
+      const m = map.current;
+      if (!m) return;
+      const cur = Number.isFinite(m.getHeading?.()) ? m.getHeading() : 0;
+      const next = smoothMapHeading(cur, target);
+      if (next !== cur) m.setHeading(next);
+      setAppliedMapHeading(next);
+      if (Math.abs(headingDelta(next, target)) <= NAV_MAP_HEADING_DEAD_ZONE_DEG) {
+        if (next !== target) {
+          m.setHeading(target);
+          setAppliedMapHeading(target);
+        }
+        clearInterval(id);
+      }
+    };
+    tick();
+    const id = setInterval(tick, 60);
+    return () => clearInterval(id);
+  }, [ok, mapReady, navActive, navHeading, navNorthUp]);
 
   // Al iniciar la navegación el seguimiento arranca encendido
-  // (aunque en la navegación anterior se hubiera quedado explorando).
+  // (aunque en la navegación anterior se hubiera quedado explorando)
+  // y el mapa vuelve a girar al rumbo (aunque antes se hubiera puesto
+  // norte arriba con la brújula).
   useEffect(() => {
     if (navActive) {
       navFollowRef.current = true;
       if (navResumeTimerRef.current) clearTimeout(navResumeTimerRef.current);
+      setNavNorthUp(false);
     }
   }, [navActive]);
 
@@ -1089,6 +1168,12 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     // centrarlo en él a zoom 18 y el seguimiento sigue solo.
     navFollowRef.current = true;
     if (navResumeTimerRef.current) clearTimeout(navResumeTimerRef.current);
+    // En navegación el tap en la brújula además alterna entre mapa
+    // girado al rumbo y norte arriba (30 nov 2026, mapa que gira):
+    // al pasar a norte arriba la flecha vuelve a girar con el rumbo;
+    // al volver, el mapa gira al rumbo. Fuera de navegación no hay
+    // nada que alternar.
+    if (navActiveRef.current) setNavNorthUp((v) => !v);
     map.current.panTo({ lat: pos.lat, lng: pos.lng });
     lastProgrammaticZoomAtRef.current = Date.now();
     map.current.setZoom(18);
@@ -1118,6 +1203,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         location={navActive ? (navPosition || userLocation) : userLocation}
         navMode={navActive}
         heading={navHeading}
+        mapHeading={appliedMapHeading}
         // Con la barra inferior la brújula sube con el resto de
         // botones (30 nov 2026): antes quedaba fija en bottom 82 y el
         // botón de ubicación (bottom 100) la tapaba entera, así que no

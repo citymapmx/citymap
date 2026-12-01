@@ -427,12 +427,16 @@ describe('mapa: tarjeta del pin centrada en incrustado, arriba completa a pantal
     expect(mapSrc).toContain('getBoundingClientRect');
     expect(mapSrc).toContain('pinCenterOffset={pinCenterOffset}');
     // GMap desplaza el centro con la proyección de mundo (256 px en
-    // zoom 0, como latLngToWorldPoint): la y crece al sur, restar sube
-    // el centro y el pin baja. Con el zoom destino, no el actual.
+    // zoom 0, como latLngToWorldPoint): con el mapa girado (navegación)
+    // el «abajo» de la pantalla ya no es el sur y el vector se rota
+    // con el rumbo del mapa (pinOffsetForHeading); con rumbo 0 es la
+    // y sola hacia el sur, como antes. Con el zoom destino, no el actual.
     expect(gmapSrc).toContain('pinCenterOffset = 0');
     expect(gmapSrc).toContain('fromLatLngToPoint');
     expect(gmapSrc).toContain('fromPointToLatLng');
-    expect(gmapSrc).toContain('point.y -= yOffsetPx / scale');
+    expect(gmapSrc).toContain('pinOffsetForHeading(yOffsetPx, headingDeg)');
+    expect(gmapSrc).toContain('point.x += dx / scale');
+    expect(gmapSrc).toContain('point.y += dy / scale');
     expect(gmapSrc).toContain('Math.pow(2, targetZoom)');
     expect(gmapSrc).toContain('prev.pinCenterOffset === next.pinCenterOffset');
     // Con ruta activa la cámara sigue encuadrando la ruta como hoy
