@@ -3,7 +3,7 @@ import useCompass from '../../hooks/useCompass.js';
 import { headingDelta } from '../../lib/compass.js';
 import { useTranslation } from '../../hooks/useTranslation.js';
 
-export default function MapCompass({ map, location, navMode = false, heading = null, bottom = 82, onRecenter }) {
+export default function MapCompass({ map, location, navMode = false, heading = null, mapHeading = 0, bottom = 82, onRecenter }) {
   const { t } = useTranslation();
   const messages = {
     requesting: t('mapa_brujula_permiso', 'Permite el acceso a la orientación del teléfono.'),
@@ -13,9 +13,11 @@ export default function MapCompass({ map, location, navMode = false, heading = n
   };
   // En navegación (30 nov 2026, Jonathan: la brújula no se podía
   // pulsar) el botón NO alterna la brújula del teléfono: recentra el
-  // mapa en el usuario (zoom 18) y reanuda el seguimiento, y la aguja
-  // gira con el rumbo del GPS (norte arriba sin rumbo). Fuera de
-  // navegación sigue alternando la brújula como siempre.
+  // mapa en el usuario (zoom 18) y reanuda el seguimiento, y además
+  // alterna entre mapa girado al rumbo y norte arriba. La aguja marca
+  // el norte en pantalla: con el mapa girado al rumbo H, el norte
+  // queda a -H; con norte arriba (o mapa raster, sin giro) queda
+  // arriba. Fuera de navegación sigue alternando la brújula como siempre.
   const overlay = useRef(null);
   const bearing = useRef(null);
   // En navegación el rumbo tiene UNA sola fuente de verdad: el rumbo
@@ -108,13 +110,16 @@ export default function MapCompass({ map, location, navMode = false, heading = n
       aria-label={navMode ? t('mapa_brujula_centrar', 'Centrar en mi ubicación') : (enabled ? t('mapa_brujula_desactivar', 'Desactivar brújula') : t('mapa_brujula_activar', 'Activar brújula'))} aria-pressed={navMode ? undefined : enabled}
       title={navMode ? t('mapa_brujula_centrar', 'Centrar en mi ubicación') : (!hasLocation ? t('mapa_brujula_activa_ubicacion', 'Activa tu ubicación para usar la brújula') : enabled ? t('mapa_brujula_desactivar', 'Desactivar brújula') : t('mapa_brujula_activar', 'Activar brújula'))}
       style={{ position: 'absolute', right: 14, bottom, width: 42, height: 42, display: 'flex', alignItems: 'center', justifyContent: 'center', background: enabled && !navMode ? '#eff6ff' : 'rgba(255,255,255,.95)', border: `1px solid ${enabled && !navMode ? '#93c5fd' : 'rgba(0,0,0,.08)'}`, borderRadius: 14, boxShadow: '0 4px 16px #0002', color: enabled && !navMode ? '#2563eb' : '#1f2937', opacity: hasLocation ? 1 : .5, cursor: hasLocation ? 'pointer' : 'default', zIndex: 10 }}>
-      {/* La aguja apunta al norte en reposo (30 nov 2026, revisión
-          de la sección): el rombo original apuntaba al noreste (su
-          eje largo va de (8.5,15.5) a (15.5,8.5), 45°), así que con
-          rotate(heading) marcaba siempre 45° más que la flecha azul
-          y que el cono, que apuntan al norte en 0°. El giro -45° lo
-          deja en el norte y el rotate(heading) ya es el rumbo exacto. */}
-      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" style={navMode && Number.isFinite(heading) ? { transform: `rotate(${heading}deg)`, transition: 'transform 160ms linear' } : undefined}><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5"/><g transform="rotate(-45 12 12)"><path d="m15.5 8.5-2 5-5 2 2-5Z" fill="currentColor"/></g><path d="M12 1v2" stroke="currentColor" strokeWidth="1.5"/></svg>
+      {/* La aguja marca el norte en pantalla (30 nov 2026, mapa que
+          gira en navegación): con el mapa girado al rumbo H, el norte
+          queda a -H (el mapa gira en sentido horario con el rumbo, así
+          que el norte se mueve en sentido contrario en pantalla); con
+          norte arriba (o mapa raster, sin giro) el norte queda arriba
+          y la aguja no gira. La flecha azul y el cono ya apuntan hacia
+          donde vas; la aguja no es otro rumbo, es el norte. El giro
+          -45° del rombo lo deja en el norte en reposo (su eje largo va
+          de (8.5,15.5) a (15.5,8.5), 45°): sin él marcaba 45° de más. */}
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" style={navMode ? { transform: `rotate(${-mapHeading}deg)`, transition: 'transform 160ms linear' } : undefined}><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5"/><g transform="rotate(-45 12 12)"><path d="m15.5 8.5-2 5-5 2 2-5Z" fill="currentColor"/></g><path d="M12 1v2" stroke="currentColor" strokeWidth="1.5"/></svg>
     </button>
     <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }} role="status">{status === 'active' ? t('mapa_brujula_activa', 'Brújula activa. El cono azul indica hacia dónde apunta tu teléfono.') : ''}</span>
   </>;

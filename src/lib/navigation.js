@@ -5,9 +5,13 @@
 //
 // Todo es matemática pura sobre los pasos de la ruta (los de
 // `parseRouteSteps`, con su polilínea): nada de calles, instrucciones
-// ni distancias inventadas. El mapa NO gira (limitación real del mapa
-// web de Google, ya explicada a Jonathan y aceptada por él): el mapa
-// queda con el norte arriba y solo gira la flecha.
+// ni distancias inventadas. El mapa SÍ gira en navegación (30 nov
+// 2026, Jonathan: que el mapa gire como Google Maps): en mapa
+// vectorial (mapId) `map.setHeading` gira el mapa con el rumbo y la
+// flecha apunta arriba; con norte arriba (tap en la brújula) o en
+// mapa raster / oscuro (sin vector) la flecha gira con el rumbo como
+// antes. Sin mapa vectorial el giro no hace nada: el código lo guarda
+// con `getRenderingType() === 'VECTOR'`.
 //
 // El rumbo es UNO solo para la flecha, el cono y la aguja de la
 // brújula (resolveNavHeading): GPS fresco cuando se mueve, orientación
@@ -21,6 +25,39 @@
 // o menos de 50 m en línea recta al destino.
 
 import { haversineMeters } from "./placeIdMatch.js";
+import { normalizeHeading, headingDelta } from "./compass.js";
+
+// Paso máximo del giro del mapa por actualización (grados) y zona
+// muerta (grados): el mapa gira suave hacia el rumbo sin dar vueltas
+// completas ni temblar con cada grado que cambia el GPS.
+export const NAV_MAP_HEADING_STEP_DEG = 20;
+export const NAV_MAP_HEADING_DEAD_ZONE_DEG = 4;
+
+// Paso suave del rumbo del mapa hacia el objetivo por el camino corto
+// (30 nov 2026, mapa que gira en navegación): de 350° a 10° son +20°
+// por el 0, no -340°; de 10° a 350° son -20°. Dentro de la zona muerta
+// no se mueve (no tiembla); si el paso alcanza, llega al objetivo.
+// Sin objetivo válido se queda donde está.
+export function smoothMapHeading(current, target, maxStepDeg = NAV_MAP_HEADING_STEP_DEG, deadZoneDeg = NAV_MAP_HEADING_DEAD_ZONE_DEG) {
+  if (!Number.isFinite(target)) return Number.isFinite(current) ? normalizeHeading(current) : 0;
+  if (!Number.isFinite(current)) return normalizeHeading(target);
+  const delta = headingDelta(current, target);
+  if (Math.abs(delta) <= deadZoneDeg) return normalizeHeading(current);
+  if (Math.abs(delta) <= maxStepDeg) return normalizeHeading(target);
+  return normalizeHeading(current + Math.sign(delta) * maxStepDeg);
+}
+
+// Desplazamiento del pin con el mapa girado (30 nov 2026): el pin va
+// yOffsetPx debajo del centro de la pantalla. Con rumbo 0 ese «abajo»
+// es el sur en el mundo (dx 0, dy -yOffset, como siempre); con el mapa
+// girado H, el «abajo» de la pantalla es el rumbo 180 + H en el
+// mundo: (sin H * yOffset, -cos H * yOffset). Devuelve el vector en
+// las mismas unidades que yOffsetPx (el llamador lo divide por la
+// escala del zoom destino, como hacía antes con la y sola).
+export function pinOffsetForHeading(yOffsetPx, headingDeg) {
+  const rad = (normalizeHeading(Number.isFinite(headingDeg) ? headingDeg : 0) * Math.PI) / 180;
+  return { dx: Math.sin(rad) * yOffsetPx, dy: -Math.cos(rad) * yOffsetPx };
+}
 
 export const NAV_STEP_ADVANCE_METERS = 15;
 export const NAV_OFF_ROUTE_METERS = 50;

@@ -22,12 +22,15 @@ const compassSrc = readFileSync(new URL('../components/map/MapCompass.jsx', impo
 // 30 nov 2026 (Jonathan, con 2 capturas de referencia): navegación
 // guiada en vivo. Estado 1: barra inferior con distancia/tiempo y
 // botón «Iniciar ruta». Estado 2: el mapa acerca y sigue al usuario
-// con la flecha azul que gira con su rumbo, el panel de la siguiente
-// maniobra (flecha grande, calle y metros) se actualiza solo y abajo
-// quedan tiempo/distancia restantes con «Finalizar». El mapa NO gira
-// (limitación real del mapa web de Google, explicada y aceptada).
-// Todo sale de los pasos de Directions (leg.steps) y de cálculos sobre
-// su polilínea: nada de calles, instrucciones ni distancias inventadas.
+// con la flecha azul, el panel de la siguiente maniobra (flecha
+// grande, calle y metros) se actualiza solo y abajo quedan
+// tiempo/distancia restantes con «Finalizar». El mapa SÍ gira en
+// navegación (30 nov 2026, Jonathan: que gire como Google Maps): en
+// mapa vectorial gira con el rumbo y hacia donde vas queda arriba;
+// con norte arriba (tap en la brújula) o en raster, la flecha gira
+// con el rumbo como antes. Todo sale de los pasos de Directions
+// (leg.steps) y de cálculos sobre su polilínea: nada de calles,
+// instrucciones ni distancias inventadas.
 
 // Ruta de prueba: dos pasos en línea recta hacia el norte, de ~111 m
 // cada uno (0.001 grados de latitud ≈ 111 m).
@@ -209,20 +212,24 @@ describe('navegación guiada: los dos estados en la app', () => {
     expect(mapSrc).toContain('if (navActive && (!mapPin || !mapFullScreen))');
   });
 
-  it('GMap: flecha azul que gira con el rumbo y sigue al usuario (el mapa no gira)', () => {
+  it('GMap: con el mapa girado la flecha apunta arriba; con norte arriba gira con el rumbo (el mapa gira en navegación)', () => {
     expect(gmapSrc).toContain('navActive');
     expect(gmapSrc).toContain('navPosition');
     expect(gmapSrc).toContain('navHeading');
-    expect(gmapSrc).toContain('rotate(${heading}deg)');
+    // Mapa vectorial: gira con el rumbo y la flecha apunta arriba
+    // (sin rotación CSS); con norte arriba o en raster, la flecha
+    // gira con el rumbo como antes.
+    expect(gmapSrc).toContain('rotate(${mapRotated ? 0 : heading}deg)');
     expect(gmapSrc).toContain("circle.style.background = '#4285F4'");
     // Acercar a zoom 18 y centrar en cada fix del GPS.
     expect(gmapSrc).toContain('setZoom(18)');
     expect(gmapSrc).toContain('panTo({ lat: navPosition.lat, lng: navPosition.lng })');
     // En navegación el punto azul se quita (no pintar los dos).
     expect(gmapSrc).toContain('userPin.current = null');
-    // Sin rotación del mapa: no hay heading ni bearing en el mapa.
-    expect(gmapSrc).not.toContain('map.setHeading');
-    expect(gmapSrc).not.toContain('heading:');
+    // El giro es por código (setHeading) y solo en mapa vectorial.
+    expect(gmapSrc).toContain('m.setHeading(next)');
+    expect(gmapSrc).toContain('getRenderingType()');
+    expect(gmapSrc).toContain('RenderingType.VECTOR');
   });
 
   it('GMap: en navegación el origen es el de la navegación y el recálculo no re-pide por cada fix', () => {
@@ -242,7 +249,8 @@ describe('navegación guiada: los dos estados en la app', () => {
   it('sin voz y con la limitación del segundo plano documentadas', () => {
     expect(mapSrc).toContain('Sin voz');
     expect(mapSrc).toContain('segundo plano');
-    expect(navSrc).toContain('El mapa NO gira');
+    // El mapa SÍ gira en navegación (30 nov 2026, Jonathan).
+    expect(navSrc).toContain('El mapa SÍ gira');
   });
 });
 
@@ -283,11 +291,13 @@ describe('navegación guiada: brújula, un solo botón y panel sin duplicar (30 
     expect(gmapSrc).toContain('recenterOnUser');
     expect(gmapSrc).toContain('map.current.panTo({ lat: pos.lat, lng: pos.lng })');
     // En navegación la brújula recentra en vez de alternar la
-    // brújula del teléfono, y la aguja gira con el rumbo del GPS.
+    // brújula del teléfono, y además alterna entre mapa girado al
+    // rumbo y norte arriba; la aguja marca el norte en pantalla
+    // (-rumbo del mapa).
     expect(compassSrc).toContain('navMode');
     expect(compassSrc).toContain('onRecenter');
     expect(compassSrc).toContain('Centrar en mi ubicación');
-    expect(compassSrc).toContain('rotate(${heading}deg)');
+    expect(compassSrc).toContain('rotate(${-mapHeading}deg)');
     // Fuera de navegación sigue alternando la brújula como siempre.
     expect(compassSrc).toContain('onClick={navMode ? onRecenter : toggle}');
   });
@@ -340,22 +350,26 @@ describe('revisión de toda la sección del mapa: doble chevron, botón Ruta y r
     // rumbo del GPS — con el teléfono girado en la mano marcaban
     // lados distintos — y la aguja del botón apuntaba al noreste en
     // reposo (su rombo tiene el eje largo a 45°), 45° más que la
-    // flecha azul y que el cono, que apuntan al norte en 0°. No hay
-    // signo invertido: las tres rotaciones son horarias con 0° en el
-    // norte; lo que fallaba eran las fuentes y la base de la aguja.
+    // flecha azul y que el cono, que apuntan al norte en 0°. Con el
+    // mapa girado (30 nov 2026) la flecha apunta arriba, la aguja
+    // marca el norte en pantalla (-rumbo del mapa) y el cono
+    // descuenta el rumbo del mapa; con norte arriba (o raster) la
+    // flecha gira con el rumbo como antes.
     // En navegación la orientación del teléfono no toca el cono.
     expect(compassSrc).toContain('if (navModeRef.current) return');
     // El cono lo mueve el rumbo del GPS, el mismo que la flecha.
     expect(compassSrc).toContain('overlay.current?.updateHeading(heading ?? null)');
     // GMap le pasa a la brújula el mismo rumbo que a la flecha.
     expect(gmapSrc).toContain('heading={navHeading}');
-    expect(gmapSrc).toContain('rotate(${heading}deg)');
-    // La aguja apunta al norte en reposo: giro -45° del rombo.
+    // Con el mapa girado la flecha apunta arriba; con norte arriba
+    // (o raster) gira con el rumbo.
+    expect(gmapSrc).toContain('rotate(${mapRotated ? 0 : heading}deg)');
+    // La aguja marca el norte en pantalla (-rumbo del mapa) y apunta
+    // al norte en reposo: giro -45° del rombo.
     expect(compassSrc).toContain('rotate(-45 12 12)');
-    expect(compassSrc).toContain('rotate(${heading}deg)');
-    // Sin rumbo válido la aguja no gira (norte arriba) y el cono se
-    // esconde.
-    expect(compassSrc).toContain('Number.isFinite(heading)');
+    expect(compassSrc).toContain('rotate(${-mapHeading}deg)');
+    // Sin rumbo válido el cono se esconde (y la aguja queda en norte,
+    // porque el mapa no gira).
     expect(compassSrc).toContain("overlay.current?.updateHeading(null)");
   });
 });
@@ -448,13 +462,15 @@ describe('rumbo unificado: quieto la flecha apuntaba al norte (30 nov 2026)', ()
 
   it('la brújula, el cono y la flecha siguen el mismo rumbo unificado', () => {
     // MapCompass mueve cono y aguja con el rumbo que le pasa MapView;
-    // GMap mueve la flecha con el mismo. Sin cambios de signo: las
-    // tres rotaciones son horarias con 0° en el norte (la aguja
-    // conserva su giro base de -45° de la #535).
+    // GMap mueve la flecha y gira el mapa con el mismo. Con el mapa
+    // girado al rumbo, la flecha apunta arriba (0°) y la aguja marca
+    // el norte en pantalla (-rumbo del mapa); el cono ya descuenta el
+    // rumbo del mapa (heading - map.getHeading()). La aguja conserva
+    // su giro base de -45° de la #535.
     expect(compassSrc).toContain('overlay.current?.updateHeading(heading ?? null)');
-    expect(compassSrc).toContain('rotate(${heading}deg)');
+    expect(compassSrc).toContain('rotate(${-mapHeading}deg)');
     expect(compassSrc).toContain('rotate(-45 12 12)');
     expect(gmapSrc).toContain('heading={navHeading}');
-    expect(gmapSrc).toContain('rotate(${heading}deg)');
+    expect(gmapSrc).toContain('rotate(${mapRotated ? 0 : heading}deg)');
   });
 });
