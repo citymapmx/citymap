@@ -5,6 +5,9 @@ import {
   getRouteMode,
   formatRouteDistance,
   formatRouteDuration,
+  stripRouteHtml,
+  parseRouteSteps,
+  routeStepManeuverIcon,
 } from '../lib/route.js';
 
 const gmapSrc = readFileSync(new URL('../components/GMap.jsx', import.meta.url), 'utf8');
@@ -65,11 +68,13 @@ describe('mapa: rutas en vivo (M1)', () => {
     expect(gmapSrc).toContain('new maps.DirectionsRenderer({');
     expect(gmapSrc).toContain('directionsService.route(');
     expect(gmapSrc).toContain('directionsRenderer.setDirections(result)');
-    // Polilínea como antes: #6366F1, peso 5, y cámara con hueco arriba
-    // para la tarjeta del pin.
-    expect(gmapSrc).toContain('strokeColor: "#6366F1"');
+    // Polilínea azul Google #4285F4 (30 nov 2026, Jonathan: «la línea
+    // de la ruta va en azul como la de Google»), peso 5, y cámara con
+    // hueco arriba para la tarjeta del pin (compactada: 320).
+    expect(gmapSrc).toContain('strokeColor: "#4285F4"');
+    expect(gmapSrc).not.toContain('strokeColor: "#6366F1"');
     expect(gmapSrc).toContain('strokeWeight: 5');
-    expect(gmapSrc).toContain('top: 360');
+    expect(gmapSrc).toContain('top: 320');
     // El modo de viaje es el del panel (auto/pie/bici), no fijo a auto.
     expect(gmapSrc).toContain('maps.TravelMode[routeMode]');
     // La distancia y el tiempo del panel salen de la ruta real (legs).
@@ -82,6 +87,77 @@ describe('mapa: rutas en vivo (M1)', () => {
     expect(routeSrc).not.toContain('computeRouteOnMap');
     expect(routeSrc).not.toContain('Route.computeRoutes');
     expect(routeSrc).not.toContain('importLibrary');
+  });
+
+  it('la lista de pasos sale de leg.steps (texto plano, sin HTML)', () => {
+    // Las instrucciones de Google vienen con HTML: se quitan las
+    // etiquetas y se dejan en texto plano, sin inyectar HTML en el DOM.
+    expect(stripRouteHtml('Turn <b>right</b> onto <b>Av. Niños Héroes</b>')).toBe('Turn right onto Av. Niños Héroes');
+    expect(stripRouteHtml('Head <b>south</b> on <b>C. Cardenal</b>')).toBe('Head south on C. Cardenal');
+    expect(stripRouteHtml('Gira &amp; sigue')).toBe('Gira & sigue');
+    expect(stripRouteHtml('')).toBe('');
+    expect(stripRouteHtml(null)).toBe('');
+    // Los pasos se mapean con texto, distancia y maniobra; sin texto
+    // no hay paso.
+    const steps = parseRouteSteps({
+      steps: [
+        { instructions: 'Turn <b>right</b> onto <b>Av. Juárez</b>', distance: { value: 850 }, maneuver: 'turn-right' },
+        { instructions: 'Continue <b>straight</b>', distance: { value: 1200 }, maneuver: 'straight' },
+        { instructions: '', distance: { value: 10 }, maneuver: 'turn-left' },
+        { instructions: '<b>At the roundabout</b>', distance: {}, maneuver: 'roundabout-right' },
+      ],
+    });
+    expect(steps).toEqual([
+      { text: 'Turn right onto Av. Juárez', distanceMeters: 850, maneuver: 'turn-right' },
+      { text: 'Continue straight', distanceMeters: 1200, maneuver: 'straight' },
+      { text: 'At the roundabout', distanceMeters: null, maneuver: 'roundabout-right' },
+    ]);
+    expect(parseRouteSteps(null)).toEqual([]);
+    expect(parseRouteSteps({})).toEqual([]);
+    // Icono de maniobra por paso (glifo de flecha).
+    expect(routeStepManeuverIcon('turn-left')).toBe('↰');
+    expect(routeStepManeuverIcon('turn-right')).toBe('↱');
+    expect(routeStepManeuverIcon('straight')).toBe('↑');
+    expect(routeStepManeuverIcon('roundabout-right')).toBe('↻');
+    expect(routeStepManeuverIcon('loco')).toBe('→');
+    // GMap pasa los pasos por el mismo canal que el resumen.
+    expect(gmapSrc).toContain('parseRouteSteps(leg)');
+    expect(gmapSrc).toContain('steps: parseRouteSteps(leg)');
+  });
+
+  it('la tarjeta muestra la lista de pasos desplegable (sin ruta no hay lista)', () => {
+    // Desplegable «Ver pasos (N)» / «Ocultar pasos», cerrada por
+    // defecto, con desplazamiento propio si es larga.
+    expect(mapSrc).toContain('Ver pasos (${routeInfo.steps.length})');
+    expect(mapSrc).toContain('Ocultar pasos');
+    expect(mapSrc).toContain('routeInfo?.steps?.length > 0');
+    expect(mapSrc).toContain('routeStepManeuverIcon(s.maneuver)');
+    expect(mapSrc).toContain('maxHeight: 180');
+    expect(mapSrc).toContain('overflowY: "auto"');
+    // Cada paso con su texto y su distancia.
+    expect(mapSrc).toContain('{s.text}');
+    expect(mapSrc).toContain('formatRouteDistance(s.distanceMeters)');
+    // La lista se cierra sola al cambiar de pin o de modo.
+    expect(mapSrc).toContain('setShowRouteSteps(false)');
+    expect(mapSrc).toContain('[mapPin?.id, routeMode]');
+    // Sin inyectar HTML: el texto del paso va como hijo React.
+    expect(mapSrc).not.toContain('dangerouslySetInnerHTML');
+  });
+
+  it('la tarjeta del pin es compacta y no tapa el botón de salir ni el inicio de la ruta', () => {
+    // Anclada debajo del botón de salir de pantalla completa (44 px
+    // desde safeAreaTop(16)): empieza 12 px más abajo, no en 15%/20%.
+    expect((mapSrc.match(/top: safeAreaTop\(72\)/g) || []).length).toBe(3);
+    expect(mapSrc).not.toContain('top: "15%"');
+    expect(mapSrc).not.toContain('top: "20%"');
+    // Menos alto vertical: banner de negocio 160 → 110, foto de
+    // evento 373 → 260, títulos y rellenos más justos.
+    expect(mapSrc).toContain('height: 110');
+    expect(mapSrc).not.toContain('height: 160');
+    expect(mapSrc).toContain('height: 260');
+    expect(mapSrc).not.toContain('height: 373');
+    expect(mapSrc).toContain('padding: "10px 14px 12px"');
+    expect(mapSrc).toContain('padding: "12px 14px 10px"');
   });
 
   it('no hay línea punteada aproximada en ningún lado', () => {

@@ -4,7 +4,7 @@ import { m, AnimatePresence } from "framer-motion";
 import { FONT_BIZ } from "../lib/constants.js";
 
 import { getThumbUrl, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, categoryEmoji, bizEmoji } from "../lib/utils";
-import { ROUTE_MODES, formatRouteDistance, formatRouteDuration } from "../lib/route.js";
+import { ROUTE_MODES, formatRouteDistance, formatRouteDuration, routeStepManeuverIcon } from "../lib/route.js";
 import { filterNearbyByActiveCity } from "../lib/nearby.js";
 import { getCityCenter } from "../lib/mapCentering.js";
 import { useAppContext } from "../context/AppContext";
@@ -62,6 +62,11 @@ export default function MapView() {
   const [utilityFilter, setUtilityFilter] = useState(null);
   const [routeMode, setRouteMode] = useState("DRIVING");
   const [routeInfo, setRouteInfo] = useState(null);
+  // Lista de pasos desplegable (30 nov 2026): cerrada por defecto
+  // para que la tarjeta siga compacta; se cierra sola al cambiar de
+  // pin o de modo, porque la ruta (y sus pasos) son otros.
+  const [showRouteSteps, setShowRouteSteps] = useState(false);
+  useEffect(() => { setShowRouteSteps(false); }, [mapPin?.id, routeMode]);
 
   // Abrir la ruta en vivo: pide GPS si falta y pasa el mapa a pantalla
   // completa, donde GMap dibuja la ruta al pin seleccionado.
@@ -106,6 +111,28 @@ export default function MapView() {
         <div style={{ fontSize: 12, color: onImage ? "rgba(255,255,255,0.85)" : T.sub, fontWeight: 600 }}>
           {routeInfo ? `${formatRouteDistance(routeInfo.distanceMeters)} • ${formatRouteDuration(routeInfo.durationSeconds)}` : "Calculando ruta…"}
         </div>
+        {/* Lista de pasos (30 nov 2026): los pasos ya vienen en
+            routeInfo (de `leg.steps` de DirectionsService, texto plano
+            sin HTML). Desplegable para que la tarjeta siga compacta;
+            con desplazamiento propio si la lista es larga. */}
+        {routeInfo?.steps?.length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <button className="press" aria-expanded={showRouteSteps} onClick={(e) => { e.stopPropagation(); setShowRouteSteps(v => !v); }} style={{ alignSelf: "flex-start", background: "transparent", border: "none", padding: 0, fontSize: 12, fontWeight: 700, color: onImage ? "#FFFFFF" : "#0EA5E9", cursor: "pointer", fontFamily: "inherit" }}>
+              {showRouteSteps ? "Ocultar pasos" : `Ver pasos (${routeInfo.steps.length})`}
+            </button>
+            {showRouteSteps && (
+              <ol style={{ listStyle: "none", margin: 0, padding: 6, display: "flex", flexDirection: "column", gap: 2, maxHeight: 180, overflowY: "auto", borderRadius: 10, background: onImage ? "rgba(0,0,0,0.45)" : (dark ? "rgba(255,255,255,0.06)" : "#F3F4F6") }}>
+                {routeInfo.steps.map((s, i) => (
+                  <li key={i} style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 12, lineHeight: 1.35, color: onImage ? "#FFFFFF" : T.text, padding: "4px 2px" }}>
+                    <span style={{ flexShrink: 0, width: 16, textAlign: "center", fontWeight: 800 }}>{routeStepManeuverIcon(s.maneuver)}</span>
+                    <span style={{ flex: 1 }}>{s.text}</span>
+                    {Number.isFinite(s.distanceMeters) && <span style={{ flexShrink: 0, color: onImage ? "rgba(255,255,255,0.8)" : T.sub, fontWeight: 600, whiteSpace: "nowrap" }}>{formatRouteDistance(s.distanceMeters)}</span>}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        )}
       </>
     );
   };
@@ -343,7 +370,12 @@ export default function MapView() {
               transition={reduceMotion ? { duration: 0 } : { type: "spring", bounce: 0.25, duration: 0.4 }}
               style={{
                 position: "absolute",
-                top: "20%",
+                // Anclada debajo del botón de salir de pantalla completa
+                // (30 nov 2026, Jonathan: la tarjeta tapaba el botón de
+                // atrás y el inicio de la ruta): el botón mide 44 px
+                // desde safeAreaTop(16), así que la tarjeta empieza 12
+                // px más abajo, y al ser más baja deja ver la ruta.
+                top: safeAreaTop(72),
                 left: "50%",
                 x: "-50%",
                 width: 280,
@@ -353,7 +385,7 @@ export default function MapView() {
               onClick={() => { setOpenedFromMap(true); setSelectedEvent(mapPin); setMapPin(null); }}
             >
               <div className="scale-in-center" style={{ background: T.white, borderRadius: 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
-              <div style={{ width: "100%", height: 373, background: "#111", position: "relative" }}>
+              <div style={{ width: "100%", height: 260, background: "#111", position: "relative" }}>
                 <button onClick={(e) => { e.stopPropagation(); setMapPin(null); }} style={{ position: "absolute", top: 12, left: 12, zIndex: 5, width: 28, height: 28, borderRadius: "50%", background: "rgba(0,0,0,0.5)", backdropFilter: "blur(6px)", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <Icon name="x" size={14} color="#fff" />
                 </button>
@@ -379,7 +411,7 @@ export default function MapView() {
                 
                 <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "50%", background: "linear-gradient(to top, rgba(0,0,0,0.8), transparent)", pointerEvents: "none" }} />
                 <div style={{ position: "absolute", bottom: 16, left: 12, right: 12, zIndex: 2, textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-                  <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 16, color: "#fff", textShadow: "0 2px 8px rgba(0,0,0,0.8)", lineHeight: 1.1 }}>{mapPin.title}</div>
+                  <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 15, color: "#fff", textShadow: "0 2px 8px rgba(0,0,0,0.8)", lineHeight: 1.1 }}>{mapPin.title}</div>
                   <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
                     <div style={{ display: "inline-block", background: "#FCD34D", color: "#000", padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2 }}>{t("ver_detalles", "Ver detalles")}</div>
                     <button className="press" onClick={(e) => { e.stopPropagation(); openRoute(); }} style={{ display: "inline-block", background: "#fff", color: "#000", padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2, border: "none", cursor: "pointer", fontFamily: "inherit" }}>Ruta</button>
@@ -407,7 +439,10 @@ export default function MapView() {
               transition={reduceMotion ? { duration: 0 } : { type: "spring", bounce: 0.25, duration: 0.4 }}
               style={{
                 position: "absolute",
-                top: "15%",
+                // Igual que la de evento: debajo del botón de salir de
+                // pantalla completa, para no taparlo ni tapar el
+                // inicio de la ruta (30 nov 2026).
+                top: safeAreaTop(72),
                 left: "50%",
                 x: "-50%",
                 width: 320,
@@ -416,7 +451,7 @@ export default function MapView() {
             >
               <div className="scale-in-center" style={{ background: T.white, borderRadius: 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
               {/* Imagen Banner */}
-              <div style={{ width: "100%", height: 160, background: T.bg, position: "relative" }}>
+              <div style={{ width: "100%", height: 110, background: T.bg, position: "relative" }}>
                 <button onClick={() => setMapPin(null)} style={{ position: "absolute", top: 12, left: 12, zIndex: 5, width: 28, height: 28, borderRadius: "50%", background: "rgba(0,0,0,0.3)", backdropFilter: "blur(6px)", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <Icon name="x" size={14} color="#fff" />
                 </button>
@@ -443,8 +478,8 @@ export default function MapView() {
               </div>
 
               {/* Contenido compacto */}
-              <div style={{ padding: "12px 14px 14px", display: "flex", flexDirection: "column", gap: 6, textAlign: "left" }}>
-                <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 20, color: T.text, lineHeight: 1.1, marginBottom: 2, textAlign: "left" }}>{mapPin.name}</div>
+              <div style={{ padding: "10px 14px 12px", display: "flex", flexDirection: "column", gap: 5, textAlign: "left" }}>
+                <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 18, color: T.text, lineHeight: 1.1, marginBottom: 2, textAlign: "left" }}>{mapPin.name}</div>
                 <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", minWidth: 0 }}>
                   {!getScheduleStatus(mapPin, isOpen(mapPin)).hidden && <span style={{ fontSize: 11, color: getScheduleStatus(mapPin, isOpen(mapPin)).color, fontWeight: 700, whiteSpace: "nowrap" }}>{t(getScheduleStatus(mapPin, isOpen(mapPin)).text)}</span>}
                   {mapPin.review_count > 0 && (<>
@@ -524,18 +559,20 @@ export default function MapView() {
               transition={reduceMotion ? { duration: 0 } : { type: "spring", bounce: 0.25, duration: 0.4 }}
               style={{
                 position: "absolute",
-                top: "15%",
+                // Igual que las demás: debajo del botón de salir de
+                // pantalla completa (30 nov 2026).
+                top: safeAreaTop(72),
                 left: "50%",
                 x: "-50%",
                 width: 320,
                 zIndex: 100000
               }}
             >
-              <div className="scale-in-center" style={{ background: T.white, borderRadius: 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden", padding: "16px 16px 14px", gap: 8 }}>
+              <div className="scale-in-center" style={{ background: T.white, borderRadius: 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${T.border}`, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden", padding: "12px 14px 10px", gap: 6 }}>
                 <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
                   <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-                    <span style={{ fontSize: 26, lineHeight: 1 }}>{mapPin._utilityType === "gas_station" ? "⛽" : "🏧"}</span>
-                    <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 19, color: T.text, lineHeight: 1.15 }}>{mapPin.name}</div>
+                    <span style={{ fontSize: 22, lineHeight: 1 }}>{mapPin._utilityType === "gas_station" ? "⛽" : "🏧"}</span>
+                    <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 17, color: T.text, lineHeight: 1.15 }}>{mapPin.name}</div>
                     <div style={{ fontSize: 12, color: T.sub, fontWeight: 600 }}>{mapPin._utilityType === "gas_station" ? "Gasolinera" : "Cajero automático"}</div>
                   </div>
                   <button onClick={() => setMapPin(null)} style={{ width: 28, height: 28, borderRadius: "50%", background: dark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>

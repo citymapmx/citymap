@@ -6,6 +6,7 @@ import { ensureGoogleMapsScript } from "../lib/googleMapsPreload.js";
 import { bizEmoji, getThumbUrl } from "../lib/utils.js";
 import { selectionZoom } from "../lib/mapCentering.js";
 import { createOverlayMarker } from "../lib/googleOverlayMarker.js";
+import { parseRouteSteps } from "../lib/route.js";
 import { GMAPS_KEY } from "../lib/supabase.js";
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -692,7 +693,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       suppressMarkers: true,
       preserveViewport: true,
       polylineOptions: {
-        strokeColor: "#6366F1",
+        strokeColor: "#4285F4",
         strokeWeight: 5,
         strokeOpacity: 0.85,
       },
@@ -716,12 +717,14 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
               mode: routeMode,
               distanceMeters: leg.distance.value,
               durationSeconds: leg.duration.value,
+              steps: parseRouteSteps(leg),
             });
           }
-          // Ajustar la cámara dejando hueco para la tarjeta del pin.
+          // Ajustar la cámara dejando hueco para la tarjeta del pin
+          // (compactada 30 nov 2026: menos alto, hueco menor).
           if (result.routes[0].bounds && map.current) {
             map.current.fitBounds(result.routes[0].bounds, {
-              top: 360,
+              top: 320,
               bottom: 60,
               left: 40,
               right: 40,
