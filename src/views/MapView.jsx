@@ -126,6 +126,13 @@ export default function MapView() {
   useEffect(() => { setNavLogoFailed(false); }, [mapPin?.id]);
   const routeInfoRef = useRef(routeInfo);
   routeInfoRef.current = routeInfo;
+  // Última maniobra conocida (E-A, 1 dic 2026): al recalcular
+  // (cambio de modo o desvío) routeInfo se vuelve null y navNextStep
+  // también, así que la sección oscura se desmontaba y la tarjeta se
+  // acortaba ~70 px hasta que Directions respondía. Se guarda la
+  // última maniobra con sus metros y se sigue mostrando hasta que
+  // llegue la nueva: la tarjeta no cambia de alto en el recálculo.
+  const lastNavManeuverRef = useRef(null);
   const navStepIndexRef = useRef(0);
   const navPositionRef = useRef(null);
   // Rumbo unificado (30 nov 2026, Jonathan: quieto la flecha apuntaba
@@ -165,6 +172,7 @@ export default function MapView() {
     deviceHeadingRef.current = null;
     offRouteStreakRef.current = 0;
     routeSignatureRef.current = null;
+    lastNavManeuverRef.current = null;
     gpsErrorToastedRef.current.clear();
   };
   const stopNavigationRef = useRef(stopNavigation);
@@ -174,6 +182,17 @@ export default function MapView() {
   // store: si el usuario cambia de sección navegando, la píldora
   // «Volver a mantenimiento» seguiría oculta fuera del mapa.
   useEffect(() => () => { useUIStore.getState().setNavActive(false); }, []);
+
+  // Permiso de orientación pedido una sola vez por sesión (R1, 1 dic
+  // 2026): iOS solo lo concede dentro de un gesto, y pedirlo en cada
+  // arranque es ruido. Se pide en el tap de «Iniciar ruta» (gesto) y
+  // los arranques posteriores ya no lo vuelven a pedir.
+  const compassPermissionAskedRef = useRef(false);
+  const askCompassPermissionOnce = () => {
+    if (compassPermissionAskedRef.current) return;
+    compassPermissionAskedRef.current = true;
+    requestCompassPermission();
+  };
 
   const startNavigation = (originOverride) => {
     if (!mapPin || !routeInfo?.steps?.length) return;
@@ -187,8 +206,11 @@ export default function MapView() {
     // iOS exige el permiso de orientación dentro de un gesto: se pide
     // aquí (tap en «Iniciar ruta») para que la brújula del teléfono
     // pueda orientar la flecha cuando se está quieto. En Android no
-    // hace falta y no muestra nada. Nunca bloquea el arranque.
-    requestCompassPermission();
+    // hace falta y no muestra nada. Nunca bloquea el arranque. Una
+    // sola vez por sesión (R1): el flujo #544 arranca en un efecto,
+    // fuera de gesto, así que el permiso se pide además en el tap de
+    // la primera tarjeta.
+    askCompassPermissionOnce();
     navStepIndexRef.current = 0;
     setNavStepIndex(0);
     setNavOrigin(origin);
@@ -228,20 +250,38 @@ export default function MapView() {
   const startNavWhenReadyRef = useRef(false);
   const startRouteFromCard = () => {
     if (!mapPin) return;
-    if (!userCoords) requestLocation();
+    // Permiso de orientación DENTRO del gesto del tap (R1): el
+    // arranque corre después, en un efecto fuera de gesto, y en iOS
+    // ahí ya no se puede pedir. Una sola vez por sesión.
+    askCompassPermissionOnce();
+    // Sin GPS no hay desde dónde navegar (R2): se pide la ubicación
+    // y se amplía el mapa a la vista previa, pero NO se deja la
+    // bandera puesta — si quedara, al conceder el permiso después la
+    // navegación arrancaría sola. Se arranca solo con otro tap en
+    // «Iniciar ruta» (barra de vista previa).
+    if (!userCoords) {
+      requestLocation();
+      toast$("Activa tu ubicación para iniciar la ruta");
+      setMapFullScreen(true);
+      return;
+    }
     startNavWhenReadyRef.current = true;
     setMapFullScreen(true);
   };
   useEffect(() => {
     if (!startNavWhenReadyRef.current) return;
     if (!mapPin || !mapFullScreen) { startNavWhenReadyRef.current = false; return; }
+    // Red de seguridad (R2): sin GPS la ruta queda en 'idle' y la
+    // bandera no se limpiaría nunca; se limpia aquí para que no
+    // arranque sola cuando el GPS llegue después.
+    if (routeStatus === "idle" && !userCoords) { startNavWhenReadyRef.current = false; return; }
     if (routeInfo?.steps?.length) {
       startNavWhenReadyRef.current = false;
       startNavigation();
     } else if (routeStatus === "error") {
       startNavWhenReadyRef.current = false;
     }
-  }, [routeInfo, routeStatus, mapPin, mapFullScreen]);
+  }, [routeInfo, routeStatus, mapPin, mapFullScreen, userCoords]);
 
   // Silenciar o reactivar la voz en navegación: al silenciar se
   // cancela la locución en curso; al reactivar, el efecto de voz lee
@@ -434,6 +474,16 @@ export default function MapView() {
     ? navSteps[Math.min(navProgress.stepIndex + 1, navSteps.length - 1)]
     : null;
   const navNextSplit = navNextStep ? splitStepInstruction(navNextStep.text) : null;
+  // Última maniobra conocida (E-A): mientras se recalcula, routeInfo
+  // es null y navNextStep también; se muestra la guardada para no
+  // desmontar la sección. Al llegar la ruta nueva se actualiza sola
+  // (y GMap ya no vacía routeInfo en navegación, R5).
+  if (navActive && navNextStep && navNextSplit && navProgress) {
+    lastNavManeuverRef.current = { step: navNextStep, split: navNextSplit, metersToTurn: navProgress.metersToTurn };
+  }
+  const maneuverStep = navNextStep ?? lastNavManeuverRef.current?.step;
+  const maneuverSplit = navNextSplit ?? lastNavManeuverRef.current?.split;
+  const maneuverMeters = navProgress?.metersToTurn ?? lastNavManeuverRef.current?.metersToTurn;
   // Hora de llegada (30 nov 2026, Jonathan): ahora + tiempo restante
   // de la ruta; se actualiza sola con cada fix de GPS, como el tiempo
   // restante, y desaparece con la barra al salir de navegación. Sin
@@ -481,20 +531,20 @@ export default function MapView() {
   // (la tarjeta de evento abre el detalle al tocarla). El contenido
   // es el mismo panel de antes (flecha, acción + calle, metros) con
   // su `aria-live`.
-  const navManeuverSection = navActive && navProgress && navNextStep && navNextSplit ? (
+  const navManeuverSection = navActive && maneuverStep && maneuverSplit ? (
     <div aria-live="polite" onClick={(e) => e.stopPropagation()} style={{ background: "#0F172A", margin: "0 -14px -6px", padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
-      <span style={{ fontSize: 34, color: "#FFFFFF", fontWeight: 800, lineHeight: 1, flexShrink: 0 }}>{routeStepManeuverIcon(navNextStep.maneuver)}</span>
+      <span style={{ fontSize: 34, color: "#FFFFFF", fontWeight: 800, lineHeight: 1, flexShrink: 0 }}>{routeStepManeuverIcon(maneuverStep.maneuver)}</span>
       <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, flex: 1, minWidth: 0 }}>
-        {navNextSplit.street ? (
+        {maneuverSplit.street ? (
           <>
-            <div style={{ fontSize: 13, color: "rgba(255,255,255,0.85)", fontWeight: 600, lineHeight: 1.2 }}>{navNextSplit.action}</div>
-            <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{navNextSplit.street}</div>
+            <div style={{ fontSize: 13, color: "rgba(255,255,255,0.85)", fontWeight: 600, lineHeight: 1.2 }}>{maneuverSplit.action}</div>
+            <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{maneuverSplit.street}</div>
           </>
         ) : (
-          <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15 }}>{navNextSplit.action}</div>
+          <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15 }}>{maneuverSplit.action}</div>
         )}
       </div>
-      <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, fontSize: 24, color: "#FFFFFF", fontWeight: 800, whiteSpace: "nowrap", flexShrink: 0 }}>{formatRouteDistance(navProgress.metersToTurn)}</div>
+      <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, fontSize: 24, color: "#FFFFFF", fontWeight: 800, whiteSpace: "nowrap", flexShrink: 0 }}>{formatRouteDistance(maneuverMeters)}</div>
     </div>
   ) : null;
   // Lista de pasos desplegable (30 nov 2026): cerrada por defecto

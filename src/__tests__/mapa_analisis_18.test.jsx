@@ -233,7 +233,10 @@ describe('análisis del mapa: E11 el efecto de medición solo corre cuando cambi
 
 describe('análisis del mapa: E12 el efecto de pines ya no se re-ejecuta con cada userCoords', () => {
   it('el centrado inicial vive en su propio efecto y el de pines no depende de userLocation', () => {
-    expect(gmapSrc).toContain('}, [ok, mapReady, userLocation, selected]);');
+    // E-B (1 dic 2026): el efecto lleva además el gate de ciudad
+    // (cityKey + cityCenter) para no saltar al GPS lejos de la ciudad
+    // activa; sigue siendo un efecto propio, una sola vez.
+    expect(gmapSrc).toContain('}, [ok, mapReady, userLocation, selected, cityKey, cityCenter]);');
     expect(gmapSrc).toContain('map.current._hasCentered = true;');
     expect(gmapSrc).not.toContain('[ok, businesses, selected, userLocation, showRoute, pinCenterOffset]');
   });

@@ -91,7 +91,9 @@ describe('2. barra inferior sin partirse', () => {
 
 describe('3. tarjeta fusionada con la maniobra', () => {
   it('una sola sección de maniobra, dentro de la tarjeta, en las 4 tarjetas', () => {
-    expect(mapViewSrc).toContain('const navManeuverSection = navActive && navProgress && navNextStep && navNextSplit');
+    // E-A (1 dic 2026): la sección usa la última maniobra guardada
+    // como respaldo, para no desmontarse al recalcular.
+    expect(mapViewSrc).toContain('const navManeuverSection = navActive && maneuverStep && maneuverSplit');
     const uses = mapViewSrc.split('{navManeuverSection}').length - 1;
     expect(uses).toBe(4);
   });
@@ -99,9 +101,9 @@ describe('3. tarjeta fusionada con la maniobra', () => {
   it('la sección es oscura, a sangre hasta el borde, con el mismo contenido y aria-live', () => {
     expect(mapViewSrc).toContain('background: "#0F172A", margin: "0 -14px -6px"');
     expect(mapViewSrc).toContain('aria-live="polite"');
-    expect(mapViewSrc).toContain('routeStepManeuverIcon(navNextStep.maneuver)');
-    expect(mapViewSrc).toContain('navNextSplit.street');
-    expect(mapViewSrc).toContain('formatRouteDistance(navProgress.metersToTurn)');
+    expect(mapViewSrc).toContain('routeStepManeuverIcon(maneuverStep.maneuver)');
+    expect(mapViewSrc).toContain('maneuverSplit.street');
+    expect(mapViewSrc).toContain('formatRouteDistance(maneuverMeters)');
     // El click en la sección no abre la ficha (la tarjeta de evento sí).
     expect(mapViewSrc).toContain('onClick={(e) => e.stopPropagation()}');
   });

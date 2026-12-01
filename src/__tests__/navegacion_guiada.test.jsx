@@ -185,15 +185,16 @@ describe('navegación guiada: los dos estados en la app', () => {
 
   it('Estado 2: maniobra con calle y metros, fusionada dentro de la tarjeta', () => {
     expect(mapSrc).toContain('splitStepInstruction(navNextStep.text)');
-    expect(mapSrc).toContain('navNextSplit.street');
-    expect(mapSrc).toContain('formatRouteDistance(navProgress.metersToTurn)');
-    expect(mapSrc).toContain('routeStepManeuverIcon(navNextStep.maneuver)');
+    expect(mapSrc).toContain('maneuverSplit.street');
+    expect(mapSrc).toContain('formatRouteDistance(maneuverMeters)');
+    expect(mapSrc).toContain('routeStepManeuverIcon(maneuverStep.maneuver)');
     // Fondo azul marino como la referencia.
     expect(mapSrc).toContain('background: "#0F172A"');
     // 1 dic 2026: ya no es un panel suelto anclado debajo de la
     // tarjeta, sino una sección dentro de ella (mismo ancho, un solo
-    // borde redondeado para todo el conjunto).
-    expect(mapSrc).toContain('const navManeuverSection = navActive && navProgress && navNextStep && navNextSplit');
+    // borde redondeado para todo el conjunto). E-A: usa la última
+    // maniobra guardada para no desmontarse al recalcular.
+    expect(mapSrc).toContain('const navManeuverSection = navActive && maneuverStep && maneuverSplit');
     expect(mapSrc).toContain('{navManeuverSection}');
     expect(mapSrc).not.toContain('top: pinCardBottom + 8');
     expect(mapSrc).not.toContain('pinCardBottom');
@@ -265,7 +266,7 @@ describe('navegación guiada: brújula, un solo botón y panel sin duplicar (30 
     // Sin calle, la acción va sola en grande: el fallback
     // (street || action) la repetía truncada con puntos suspensivos.
     expect(mapSrc).not.toContain('navNextSplit.street || navNextSplit.action');
-    expect(mapSrc).toContain('navNextSplit.street ?');
+    expect(mapSrc).toContain('maneuverSplit.street ?');
   });
 
   it('en navegación queda un solo botón arriba a la derecha: el de reducir', () => {
