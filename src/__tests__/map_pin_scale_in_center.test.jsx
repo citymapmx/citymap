@@ -8,17 +8,18 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 // presionar un negocio o un evento en el mapa, su ventana entra creciendo
 // desde el centro (scale 0 → 1, 0.5 s, easeOutQuad, sin fade). Lo mismo
 // para la tarjeta flotante "¿Qué hay cerca?".
-// 30 nov 2026 (Jonathan aprobó la preview `preview-tarjeta-del-pin`):
-// la tarjeta ya no va centrada con x:"-50%" ni ancho fijo: va completa
-// a todo lo ancho en la parte superior de la sección del mapa, sin velo.
-// La animación scale-in-center sigue en el elemento visual completo.
+// 30 nov 2026 (Jonathan: la tarjeta arriba completa no le gustó en
+// vivo): en incrustado la tarjeta vuelve a ir centrada con x:"-50%"
+// e y:"-50%" y ancho fijo, con velo; a pantalla completa va completa
+// a todo lo ancho pegada hasta arriba, sin velo. La animación
+// scale-in-center sigue en el elemento visual completo.
 describe('map pin detail: scale-in-center entrance', () => {
   const css = read('../index.css');
   const src = read('../views/MapView.jsx');
   // Bloques de cada tarjeta flotante.
-  const gps = src.slice(src.indexOf('GPS Overlay'), src.indexOf('Map Pin Card — Evento (arriba, a todo lo ancho)'));
-  const ev = src.slice(src.indexOf('Map Pin Card — Evento (arriba, a todo lo ancho)'), src.indexOf('Map Pin Card — Negocio (arriba, a todo lo ancho)'));
-  const biz = src.slice(src.indexOf('Map Pin Card — Negocio (arriba, a todo lo ancho)'), src.indexOf('Map Pin Card — Servicio'));
+  const gps = src.slice(src.indexOf('GPS Overlay'), src.indexOf('Map Pin Card — Evento (centrada en incrustado; arriba'));
+  const ev = src.slice(src.indexOf('Map Pin Card — Evento (centrada en incrustado; arriba'), src.indexOf('Map Pin Card — Negocio (centrada en incrustado; arriba'));
+  const biz = src.slice(src.indexOf('Map Pin Card — Negocio (centrada en incrustado; arriba'), src.indexOf('Map Pin Card — Servicio'));
   const util = src.slice(src.indexOf('Map Pin Card — Servicio'), src.indexOf('CERCA DE TI en Mapa'));
 
   it('defines the exact Animista scale-in-center keyframes in index.css', () => {
@@ -55,9 +56,9 @@ describe('map pin detail: scale-in-center entrance', () => {
     // exterior, aparecerían antes de la clase o duplicados.
     const count = (block, s) => block.split(s).length - 1;
     for (const [block, radius, shadow] of [
-      [ev, 'borderRadius: "0 0 24px 24px"', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
-      [biz, 'borderRadius: "0 0 24px 24px"', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
-      [util, 'borderRadius: "0 0 24px 24px"', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
+      [ev, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
+      [biz, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
+      [util, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24', 'boxShadow: "0 16px 40px rgba(0,0,0,0.3)"'],
       [gps, 'borderRadius: 20', 'boxShadow: "0 12px 32px rgba(0,0,0,0.2)"'],
     ]) {
       const animAt = block.indexOf('className="scale-in-center"');
@@ -68,9 +69,9 @@ describe('map pin detail: scale-in-center entrance', () => {
       expect(count(block, shadow)).toBe(1);
       expect(block.indexOf(shadow)).toBeGreaterThan(animAt);
     }
-    expect(count(ev, 'borderRadius: "0 0 24px 24px"')).toBe(1);
-    expect(count(biz, 'borderRadius: "0 0 24px 24px"')).toBe(1);
-    expect(count(util, 'borderRadius: "0 0 24px 24px"')).toBe(1);
+    expect(count(ev, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24')).toBe(1);
+    expect(count(biz, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24')).toBe(1);
+    expect(count(util, 'borderRadius: mapFullScreen ? "0 0 24px 24px" : 24')).toBe(1);
   });
 
   it('replays on every open: each pin card remounts with a key per pin', () => {
@@ -90,16 +91,19 @@ describe('map pin detail: scale-in-center entrance', () => {
     }
   });
 
-  it('the motion wrapper no longer centers with x: the card is full-width at the top (30 nov 2026)', () => {
-    // Antes la tarjeta iba centrada (left 50% + x:"-50%") y el keyframe
-    // CSS (solo scale) no podía vivir en el mismo elemento que el
-    // translate; ahora la tarjeta va a todo lo ancho arriba (left: 0,
-    // right: 0) y el centrado ya no existe. La tarjeta flotante de GPS
-    // sigue centrada con su translate propio.
+  it('the motion wrapper centers in embedded and goes full-width at the top in fullscreen (30 nov 2026)', () => {
+    // En incrustado la tarjeta vuelve a ser flotante y centrada (left
+    // 50% + x:"-50%", top 50% + y:"-50%", ancho fijo); a pantalla
+    // completa va pegada hasta arriba a todo lo ancho (left: 0,
+    // right: 0). El keyframe CSS (solo scale) no puede vivir en el
+    // mismo elemento que el translate; por eso la animación va en el
+    // hijo y el exterior de framer-motion solo posiciona. La tarjeta
+    // flotante de GPS sigue centrada con su translate propio.
     for (const block of [ev, biz, util]) {
-      expect(block).not.toContain('x: "-50%"');
-      expect(block).toContain('left: 0,');
-      expect(block).toContain('right: 0,');
+      expect(block).toContain('top: mapFullScreen ? safeAreaTop(0) : "50%"');
+      expect(block).toContain('left: mapFullScreen ? 0 : "50%"');
+      expect(block).toContain('x: mapFullScreen ? 0 : "-50%"');
+      expect(block).toContain('y: mapFullScreen ? 0 : "-50%"');
     }
     expect(gps).toContain('transform: "translate(-50%, -50%)"');
   });
