@@ -563,7 +563,7 @@ export default function MapView() {
     return "Ruta no disponible por ahora";
   };
 
-  const routeControls = (onImage, hideSteps = false) => {
+  const routeControls = (onImage, hideSteps = false, expandChevron = null) => {
     if (!mapFullScreen) return null;
     if (!userCoords) {
       return (
@@ -596,13 +596,33 @@ export default function MapView() {
             </button>
           )}
         </div>
-        <div style={{ fontSize: 12, color: onImage ? "rgba(255,255,255,0.85)" : T.sub, fontWeight: 600 }}>
-          {routeInfo
+        {/* Resumen de ruta: distancia por ruta + tiempo del modo (o
+            la línea recta si Directions falló, E2). La compacta de
+            navegación pasa su chevron ⌄ como `expandChevron` (1 dic
+            2026, Jonathan): va en la misma fila que el resumen, sin
+            fila propia — entre el resumen y la sección oscura quedaba
+            mucho blanco alrededor de la flecha. Sin chevron (las
+            tarjetas completas) el resumen queda igual que antes. */}
+        {(() => {
+          const summaryText = routeInfo
             ? `${formatRouteDistance(routeInfo.distanceMeters)} • ${formatRouteDuration(routeInfo.durationSeconds)}`
             : routeStatus === "error"
               ? routeErrorText()
-              : "Calculando ruta…"}
-        </div>
+              : "Calculando ruta…";
+          if (!expandChevron) {
+            return (
+              <div style={{ fontSize: 12, color: onImage ? "rgba(255,255,255,0.85)" : T.sub, fontWeight: 600 }}>
+                {summaryText}
+              </div>
+            );
+          }
+          return (
+            <div style={{ fontSize: 12, color: onImage ? "rgba(255,255,255,0.85)" : T.sub, fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={{ flex: 1, minWidth: 0 }}>{summaryText}</span>
+              {expandChevron}
+            </div>
+          );
+        })()}
         {/* Lista de pasos (30 nov 2026): los pasos ya vienen en
             routeInfo (de `leg.steps` de DirectionsService, texto plano
             sin HTML). Desplegable para que la tarjeta siga compacta;
@@ -809,6 +829,16 @@ export default function MapView() {
                 content: "";
                 position: absolute;
                 inset: -12px;
+              }
+              /* Chevron en línea (1 dic 2026, Jonathan): la ⌄ de la
+                 tarjeta compacta va en la misma fila que el resumen de
+                 ruta, sin padding visible y sin fila propia. El glifo
+                 mide ~14 px, así que el ::after crece a 15 px por lado
+                 para mantener los 44 px efectivos de E10. */
+              .nav-chevron-inline::after {
+                content: "";
+                position: absolute;
+                inset: -15px;
               }
             `}</style>
             <div style={{ padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 10px", background: T.white, textAlign: "center" }}>
@@ -1231,9 +1261,11 @@ export default function MapView() {
 
           {/* Tarjeta compacta de navegación (30 nov 2026, como la
               referencia): en modo navegación la tarjeta va compacta por
-              defecto — título, tipo, distancia en línea recta y por
-              ruta, píldoras y resumen, sin foto ni botones; la chevron
-              la despliega entera. Vale para los tres tipos de pin. */}
+              defecto — título, tipo, píldoras y resumen de la ruta,
+              sin foto ni botones; la chevron la despliega entera. La fila
+              de distancia directa se quitó el 1 dic 2026 (Jonathan,
+              opción A): en navegación no sirve, lo que importa es la
+              ruta. Vale para los tres tipos de pin. */}
           <AnimatePresence>
           {navCompact && mapPin && (
             <m.div
@@ -1296,19 +1328,16 @@ export default function MapView() {
                     </div>
                   </div>
                 </div>
-                {userCoords && mapPin.lat && (
-                  <div style={{ fontSize: 12, color: T.sub, display: "flex", gap: 5, alignItems: "center", fontWeight: 600 }}>
-                    <Icon name="pin" size={11} color={T.sub} />
-                    <span>A {(() => { const d = getKm(userCoords.lat, userCoords.lng, parseFloat(mapPin.lat), parseFloat(mapPin.lng)); return d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`; })()} en línea recta</span>
-                  </div>
-                )}
-                {routeControls(false, true)}
-                {/* Chevron centrada en el borde inferior para desplegar
-                    (30 nov 2026): el botón circular de antes se
-                    solapaba con el de reducir el mapa. */}
-                <button onClick={() => setNavCardExpanded(true)} aria-label="Desplegar tarjeta" className="press glass-touch nav-chevron" style={{ width: "100%", background: "transparent", border: "none", padding: "2px 0 4px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
-                  <span style={{ fontSize: 14, fontWeight: 800, color: T.sub, lineHeight: 1 }}>⌄</span>
-                </button>
+                {/* Chevron ⌄ en la misma fila que el resumen de ruta
+                    (1 dic 2026, Jonathan): con fila propia quedaba
+                    mucho blanco entre el resumen y la sección oscura.
+                    Sin padding visible; el área táctil sigue en 44 px
+                    por el ::after propio (.nav-chevron-inline). */}
+                {routeControls(false, true, (
+                  <button onClick={() => setNavCardExpanded(true)} aria-label="Desplegar tarjeta" className="press glass-touch nav-chevron nav-chevron-inline" style={{ background: "transparent", border: "none", padding: 0, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative", flexShrink: 0 }}>
+                    <span style={{ fontSize: 14, fontWeight: 800, color: T.sub, lineHeight: 1 }}>⌄</span>
+                  </button>
+                ))}
                 {navManeuverSection}
               </div>
             </m.div>
