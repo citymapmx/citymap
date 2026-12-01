@@ -9,7 +9,7 @@ import { updateNavigation, splitStepInstruction, bearingBetween, routeStartBeari
 import { speakManeuver, stopNavVoice, speechSupported, maneuverSpeechText } from "../lib/navVoice.js";
 import { watchCompass, requestCompassPermission, headingDelta } from "../lib/compass.js";
 import { haversineMeters } from "../lib/placeIdMatch.js";
-import { filterNearbyByActiveCity } from "../lib/nearby.js";
+import { filterNearbyByActiveCity, belongsToActiveCity } from "../lib/nearby.js";
 import { getCityCenter } from "../lib/mapCentering.js";
 import { useAppContext } from "../context/AppContext";
 import { useUIStore } from "../store/useUIStore.js";
@@ -92,15 +92,24 @@ export default function MapView() {
   const [navLowAccuracy, setNavLowAccuracy] = useState(false);
   // Voz en navegación (30 nov 2026, Jonathan): lee la maniobra con la
   // Web Speech API. Se enciende al iniciar la ruta (si el dispositivo
-  // tiene síntesis de voz); el botón de la barra inferior la silencia
-  // o la vuelve a activar. Sin síntesis no hay botón ni voz, y nada
-  // falla. Se apaga al salir de navegación.
+  // tiene síntesis de voz); el botón junto a las píldoras de modo la
+  // silencia o la vuelve a activar (1 dic 2026: en la barra inferior
+  // se veía mal y apretaba el tiempo y la distancia). Sin síntesis no
+  // hay botón ni voz, y nada falla. Se apaga al salir de navegación.
   const [navVoiceOn, setNavVoiceOn] = useState(false);
   const navVoiceSupported = useMemo(() => speechSupported(), []);
   const [navPosition, setNavPosition] = useState(null);
   const [navHeading, setNavHeading] = useState(null);
   const [navStepIndex, setNavStepIndex] = useState(0);
   const [navProgress, setNavProgress] = useState(null);
+  // Reloj de la llegada (1 dic 2026, Jonathan: la hora no se movía):
+  // `formatArrivalTime` se calcula en el render con Date.now(); sin
+  // re-render no se recalcula, y quieto iOS entrega pocos fixes de
+  // GPS o ninguno. Este estado lo mueve un tick cada 20 s mientras
+  // navega, así la llegada avanza con el reloj aunque no lleguen
+  // fixes (quieto, llegarás más tarde; en marcha, el tiempo
+  // restante manda).
+  const [navNowMs, setNavNowMs] = useState(() => Date.now());
   // Origen de la ruta en navegación (al iniciar o al recalcular tras
   // un desvío) y contador que dispara el recálculo en GMap.
   const [navOrigin, setNavOrigin] = useState(null);
@@ -359,6 +368,19 @@ export default function MapView() {
     routeSignatureRef.current = sig;
     navStepIndexRef.current = 0;
     setNavStepIndex(0);
+    // El progreso se recalcula AQUÍ MISMO con la ruta nueva (1 dic
+    // 2026, Jonathan: la hora de llegada no se movía): antes solo se
+    // recalculaba en el siguiente fix de GPS, así que al cambiar de
+    // modo navegando el tiempo restante —y la llegada, que depende
+    // de él— se quedaban con los valores de la ruta vieja hasta que
+    // llegara un fix; quieto, nunca. Con la posición actual (o el
+    // origen si aún no hay fixes) el avance queda al día en el acto.
+    // Si no hay posición todavía, el siguiente fix lo calcula (E14:
+    // no se vacía el progreso con setNavProgress(null)).
+    const posNow = navPositionRef.current || navOrigin;
+    if (posNow && routeInfo?.steps?.length) {
+      setNavProgress(updateNavigation(routeInfo.steps, 0, posNow, routeInfo.distanceMeters, routeInfo.durationSeconds));
+    }
     // El panel conserva el último progreso hasta que llegue el nuevo
     // (E14): no se vacía con setNavProgress(null).
     // Tras un recálculo, si no hay rumbo de GPS fresco, la flecha
@@ -389,7 +411,7 @@ export default function MapView() {
   // restante, y desaparece con la barra al salir de navegación. Sin
   // tiempo restante no hay hora que mostrar.
   const navRemainingSeconds = navProgress?.remainingSeconds ?? routeInfo?.durationSeconds;
-  const navArrivalTime = formatArrivalTime(navRemainingSeconds);
+  const navArrivalTime = formatArrivalTime(navRemainingSeconds, navNowMs);
   // Voz: lee la maniobra siguiente cuando cambia de paso (30 nov
   // 2026). La locución anterior se cancela al cambiar (speakManeuver)
   // y al salir de navegación (cleanup); los metros que faltan son los
@@ -408,6 +430,45 @@ export default function MapView() {
     return () => stopNavVoice();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navActive, navVoiceOn, navNextStep?.text, navProgress?.stepIndex]);
+  // Tick de la llegada (1 dic 2026): sin re-render la hora no se
+  // mueve (ver comentario de navNowMs). Cada 20 s mientras navega.
+  useEffect(() => {
+    if (!navActive) return;
+    setNavNowMs(Date.now());
+    const id = setInterval(() => setNavNowMs(Date.now()), 20000);
+    return () => clearInterval(id);
+  }, [navActive]);
+  // Sección de la siguiente maniobra DENTRO de la tarjeta (1 dic 2026,
+  // Jonathan: el panel oscuro suelto debajo de la tarjeta se veía como
+  // dos elementos separados): la sección blanca del negocio/evento/
+  // servicio arriba y la oscura de la maniobra abajo, pegadas, con el
+  // mismo ancho y un solo borde redondeado (24) para todo el conjunto
+  // — el `overflow: hidden` de la tarjeta recorta las esquinas
+  // inferiores de la sección oscura al radio de la tarjeta. Solo
+  // mientras navega y hay paso actual; fuera de navegación la tarjeta
+  // queda como antes. El `margin` negativo la lleva a sangre hasta el
+  // borde de la tarjeta (las de servicio y compacta tienen padding
+  // 12px 14px 6px; en las de evento y negocio, sin padding, el
+  // sobrante lo recorta el overflow hidden). El click no abre la ficha
+  // (la tarjeta de evento abre el detalle al tocarla). El contenido
+  // es el mismo panel de antes (flecha, acción + calle, metros) con
+  // su `aria-live`.
+  const navManeuverSection = navActive && navProgress && navNextStep && navNextSplit ? (
+    <div aria-live="polite" onClick={(e) => e.stopPropagation()} style={{ background: "#0F172A", margin: "0 -14px -6px", padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
+      <span style={{ fontSize: 34, color: "#FFFFFF", fontWeight: 800, lineHeight: 1, flexShrink: 0 }}>{routeStepManeuverIcon(navNextStep.maneuver)}</span>
+      <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, flex: 1, minWidth: 0 }}>
+        {navNextSplit.street ? (
+          <>
+            <div style={{ fontSize: 13, color: "rgba(255,255,255,0.85)", fontWeight: 600, lineHeight: 1.2 }}>{navNextSplit.action}</div>
+            <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{navNextSplit.street}</div>
+          </>
+        ) : (
+          <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15 }}>{navNextSplit.action}</div>
+        )}
+      </div>
+      <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, fontSize: 24, color: "#FFFFFF", fontWeight: 800, whiteSpace: "nowrap", flexShrink: 0 }}>{formatRouteDistance(navProgress.metersToTurn)}</div>
+    </div>
+  ) : null;
   // Lista de pasos desplegable (30 nov 2026): cerrada por defecto
   // para que la tarjeta siga compacta; se cierra sola al cambiar de
   // pin o de modo, porque la ruta (y sus pasos) son otros.
@@ -427,15 +488,9 @@ export default function MapView() {
   // tiene guarda para no re-renderizar por gusto.
   const mapWrapRef = useRef(null);
   const [pinCenterOffset, setPinCenterOffset] = useState(0);
-  // Parte inferior de la tarjeta respecto al envoltorio del mapa: el
-  // panel de la siguiente maniobra se ancla justo debajo de ella en
-  // modo navegación (30 nov 2026). Se mide en el mismo efecto que el
-  // desplazamiento del pin, con la misma guarda.
-  const [pinCardBottom, setPinCardBottom] = useState(0);
   useEffect(() => {
     if (!mapPin) {
       if (pinCenterOffset !== 0) setPinCenterOffset(0);
-      if (pinCardBottom !== 0) setPinCardBottom(0);
       return;
     }
     const wrap = mapWrapRef.current;
@@ -457,8 +512,6 @@ export default function MapView() {
       const w = wrap.getBoundingClientRect();
       const off = (r.top - w.top + r.height) / 2;
       setPinCenterOffset((prev) => (Math.abs(prev - off) > 1 ? off : prev));
-      const bottom = r.bottom - w.top;
-      setPinCardBottom((prev) => (Math.abs(prev - bottom) > 1 ? bottom : prev));
     };
     measure();
     // Re-medir al terminar la animación de salida (0.4 s): si la
@@ -522,7 +575,7 @@ export default function MapView() {
     }
     return (
       <>
-        <div style={{ display: "flex", gap: 6 }}>
+        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
           {ROUTE_MODES.map(m => {
             const isSel = routeMode === m.id;
             return (
@@ -532,6 +585,16 @@ export default function MapView() {
               </button>
             );
           })}
+          {/* Bocina junto a las píldoras (1 dic 2026, Jonathan: en la
+              barra inferior se veía mal y apretaba el tiempo y la
+              distancia): solo en navegación y si el dispositivo tiene
+              síntesis de voz. Mismo toggle que antes; no se mueve a la
+              sección oscura de la maniobra. */}
+          {navActive && navVoiceSupported && (
+            <button className="press" onClick={(e) => { e.stopPropagation(); toggleNavVoice(); }} aria-label={navVoiceOn ? t("mapa_voz_silenciar", "Silenciar voz") : t("mapa_voz_activar", "Activar voz")} aria-pressed={navVoiceOn} style={{ width: 36, height: 36, borderRadius: 12, border: `1px solid ${onImage ? "rgba(255,255,255,0.35)" : T.border}`, background: navVoiceOn ? "#0F172A" : (onImage ? "rgba(255,255,255,0.15)" : T.white), display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
+              <Icon name={navVoiceOn ? "volume" : "volume_off"} size={18} color={navVoiceOn ? "#FFFFFF" : (onImage ? "#FFFFFF" : T.text)} />
+            </button>
+          )}
         </div>
         <div style={{ fontSize: 12, color: onImage ? "rgba(255,255,255,0.85)" : T.sub, fontWeight: 600 }}>
           {routeInfo
@@ -626,7 +689,16 @@ export default function MapView() {
   // loader re-evalúe cuando llegan los pines de la ciudad completa.
   useEffect(() => { if (userCoords) loadNearbyBusinesses(userCoords.lat, userCoords.lng); }, [userCoords, cityPinsFull.length, loadNearbyBusinesses]);
 
-  const pinPool = cityPinsFull.length ? cityPinsFull : mapPins;
+  // Solo pines de la ciudad activa (1 dic 2026, Villa Ganz en
+  // Barcelona): al cambiar de ciudad los pines viejos se ven un
+  // instante (loadCityPins no vacía el pool hasta que llega la ciudad
+  // nueva) y con la red caída (402) la ciudad nueva no llega nunca;
+  // sin este gate los pines de la ciudad del GPS se quedan pintados
+  // bajo la ciudad nueva. El pool YA debería ser de la ciudad activa;
+  // esto solo saca lo que se coló por datos viejos (por `city_slug`,
+  // sin rama de distancia: el caso #490 sigue pasando porque sus
+  // negocios están registrados como Guadalajara).
+  const pinPool = (cityPinsFull.length ? cityPinsFull : mapPins).filter(b => belongsToActiveCity(b, activeCity));
   // Memoizados: antes cada render de MapView (y de App) armaba arrays
   // nuevos y el memo de GMap (que exige businesses por identidad)
   // siempre fallaba, así que el mapa se re-corría entero por gusto.
@@ -658,10 +730,13 @@ export default function MapView() {
   // resultados cuando el usuario filtra por una categoría sin cercanos.
   // Solo en la ciudad activa (29 nov 2026): el loader es por GPS y sin
   // este filtro, al cambiar a Madrid, se pintaban los negocios de
-  // Guadalajara; al quedar vacía entra el fallback allNearby, que sí es
-  // de la ciudad activa.
+  // Guadalajara. El fallback TAMBIÉN pasa por el gate estricto
+  // (1 dic 2026, Villa Ganz en Barcelona): allNearby se arma con isNear,
+  // cuya rama de distancia dejaba pasar negocios de Guadalajara cerca
+  // del GPS con Barcelona activa; el comentario anterior afirmaba que
+  // el fallback era de la ciudad activa, y era FALSO por esa rama.
   const nearbyFiltered = filterNearbyByActiveCity(nearbyBusinesses, activeCity).filter(b => (activeCat === "todas" || activeCat === "explorar" || b.category === activeCat) && (nearbyFilter !== "open" || isOpen(b)));
-  const filteredNearby = nearbyFiltered.length > 0 ? nearbyFiltered : allNearby.filter(b => displayedPinIds.has(b.id));
+  const filteredNearby = nearbyFiltered.length > 0 ? nearbyFiltered : filterNearbyByActiveCity(allNearby.filter(b => displayedPinIds.has(b.id)), activeCity);
   const renderedNearby = filteredNearby.slice(0, visibleCount);
 
   const [prevFilters, setPrevFilters] = useState([nearbyRadius, nearbyFilter, activeCat]);
@@ -937,6 +1012,7 @@ export default function MapView() {
                   <span style={{ fontSize: 14, fontWeight: 800, color: T.sub, lineHeight: 1 }}>⌃</span>
                 </button>
               )}
+              {navManeuverSection}
               </div>
             </m.div>
           )}
@@ -1077,6 +1153,7 @@ export default function MapView() {
                   <span style={{ fontSize: 14, fontWeight: 800, color: T.sub, lineHeight: 1 }}>⌃</span>
                 </button>
               )}
+              {navManeuverSection}
               </div>
             </m.div>
           )}
@@ -1146,6 +1223,7 @@ export default function MapView() {
                     <span style={{ fontSize: 14, fontWeight: 800, color: T.sub, lineHeight: 1 }}>⌃</span>
                   </button>
                 )}
+                {navManeuverSection}
               </div>
             </m.div>
           )}
@@ -1231,54 +1309,29 @@ export default function MapView() {
                 <button onClick={() => setNavCardExpanded(true)} aria-label="Desplegar tarjeta" className="press glass-touch nav-chevron" style={{ width: "100%", background: "transparent", border: "none", padding: "2px 0 4px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
                   <span style={{ fontSize: 14, fontWeight: 800, color: T.sub, lineHeight: 1 }}>⌄</span>
                 </button>
+                {navManeuverSection}
               </div>
             </m.div>
           )}
           </AnimatePresence>
 
-          {/* Panel de la siguiente maniobra (30 nov 2026, como la
-              referencia): fondo azul marino, flecha grande de la
-              maniobra, la instrucción partida en acción + calle y los
-              metros que faltan para girar. Se ancla justo debajo de la
-              tarjeta (pinCardBottom, medido en vivo) y se actualiza
-              solo conforme avanza el usuario. */}
-          {navActive && navProgress && navNextStep && navNextSplit && (
-            <div aria-live="polite" style={{ position: "absolute", top: pinCardBottom + 8, left: 12, right: 12, zIndex: 100000, background: "#0F172A", borderRadius: 16, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12, boxShadow: "0 8px 24px rgba(0,0,0,0.35)" }}>
-              <span style={{ fontSize: 34, color: "#FFFFFF", fontWeight: 800, lineHeight: 1, flexShrink: 0 }}>{routeStepManeuverIcon(navNextStep.maneuver)}</span>
-              <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, flex: 1, minWidth: 0 }}>
-                {/* Sin calle, la acción va sola en grande: antes la
-                    línea grande repetía la acción con el fallback
-                    (street || action) y salía truncada (30 nov 2026). */}
-                {navNextSplit.street ? (
-                  <>
-                    <div style={{ fontSize: 13, color: "rgba(255,255,255,0.85)", fontWeight: 600, lineHeight: 1.2 }}>{navNextSplit.action}</div>
-                    <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{navNextSplit.street}</div>
-                  </>
-                ) : (
-                  <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15 }}>{navNextSplit.action}</div>
-                )}
-              </div>
-              <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, fontSize: 24, color: "#FFFFFF", fontWeight: 800, whiteSpace: "nowrap", flexShrink: 0 }}>{formatRouteDistance(navProgress.metersToTurn)}</div>
-            </div>
-          )}
-
           {/* Barra inferior — Estado 1, vista previa de ruta (30 nov
               2026, como la referencia): distancia por ruta y tiempo
               del modo elegido + botón oscuro «Iniciar ruta». */}
           {mapFullScreen && mapPin && routeInfo && !navActive && (
-            <div style={{ position: "absolute", left: 12, right: 12, bottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)", zIndex: 100000, background: T.white, borderRadius: 16, boxShadow: "0 8px 24px rgba(0,0,0,0.2)", padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ position: "absolute", left: 12, right: 12, bottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)", zIndex: 100000, background: T.white, borderRadius: 16, boxShadow: "0 8px 24px rgba(0,0,0,0.2)", padding: "10px 12px", display: "flex", alignItems: "center", gap: 10 }}>
               <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
-                <div>
-                  <div style={{ fontSize: 20, fontWeight: 900, color: T.text, lineHeight: 1.1 }}>{formatRouteDistance(routeInfo.distanceMeters)}</div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: T.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatRouteDistance(routeInfo.distanceMeters)}</div>
                   <div style={{ fontSize: 11, color: T.sub, fontWeight: 600 }}>Por la ruta</div>
                 </div>
                 <div style={{ width: 1, alignSelf: "stretch", background: T.border }} />
-                <div>
-                  <div style={{ fontSize: 20, fontWeight: 900, color: T.text, lineHeight: 1.1 }}>{formatRouteDuration(routeInfo.durationSeconds)}</div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: T.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatRouteDuration(routeInfo.durationSeconds)}</div>
                   <div style={{ fontSize: 11, color: T.sub, fontWeight: 600 }}>{({ DRIVING: "En auto", WALKING: "Caminando", BICYCLING: "En bici" })[routeMode] || "En auto"}</div>
                 </div>
               </div>
-              <button className="press" onClick={() => startNavigation()} style={{ background: "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "12px 18px", fontSize: 14, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+              <button className="press" onClick={() => startNavigation()} style={{ background: "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
                 <Icon name="nav" size={16} color="#FFFFFF" /> Iniciar ruta
               </button>
             </div>
@@ -1290,11 +1343,11 @@ export default function MapView() {
               primer fix de GPS todavía, muestra los totales de la ruta
               para que «Finalizar» siempre esté disponible. */}
           {mapFullScreen && navActive && (
-            <div style={{ position: "absolute", left: 12, right: 12, bottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)", zIndex: 100000, background: T.white, borderRadius: 16, boxShadow: "0 8px 24px rgba(0,0,0,0.2)", padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ position: "absolute", left: 12, right: 12, bottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)", zIndex: 100000, background: T.white, borderRadius: 16, boxShadow: "0 8px 24px rgba(0,0,0,0.2)", padding: "10px 12px", display: "flex", alignItems: "center", gap: 10 }}>
               <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
-                <div>
-                  <div style={{ fontSize: 20, fontWeight: 900, color: T.text, lineHeight: 1.1 }}>{formatRouteDuration(navProgress?.remainingSeconds ?? routeInfo?.durationSeconds)}</div>
-                  <div style={{ fontSize: 11, color: T.sub, fontWeight: 600 }}>{formatRouteDistance(navProgress?.remainingMeters ?? routeInfo?.distanceMeters)} • {getRouteMode(routeMode).label}</div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 20, fontWeight: 900, color: T.text, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{formatRouteDuration(navProgress?.remainingSeconds ?? routeInfo?.durationSeconds)}</div>
+                  <div style={{ fontSize: 11, color: T.sub, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{formatRouteDistance(navProgress?.remainingMeters ?? routeInfo?.distanceMeters)} • {getRouteMode(routeMode).label}</div>
                 </div>
                 {/* Hora de llegada (30 nov 2026): ahora + tiempo
                     restante, en 12 h. Solo si hay tiempo restante. */}
@@ -1302,21 +1355,13 @@ export default function MapView() {
                   <>
                     <div style={{ width: 1, alignSelf: "stretch", background: T.border }} />
                     <div style={{ flexShrink: 0 }}>
-                      <div style={{ fontSize: 20, fontWeight: 900, color: T.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{navArrivalTime}</div>
+                      <div style={{ fontSize: 18, fontWeight: 900, color: T.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{navArrivalTime}</div>
                       <div style={{ fontSize: 11, color: T.sub, fontWeight: 600 }}>{t("mapa_llegada", "Llegas")}</div>
                     </div>
                   </>
                 ) : null}
               </div>
-              {/* Voz en navegación (30 nov 2026): lee la maniobra en
-                  voz alta; el botón la silencia o la reactiva. Solo si
-                  el dispositivo tiene síntesis de voz. */}
-              {navVoiceSupported && (
-                <button className="press" onClick={toggleNavVoice} aria-label={navVoiceOn ? t("mapa_voz_silenciar", "Silenciar voz") : t("mapa_voz_activar", "Activar voz")} aria-pressed={navVoiceOn} style={{ width: 44, height: 44, borderRadius: 12, border: `1px solid ${T.border}`, background: navVoiceOn ? "#0F172A" : T.white, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
-                  <Icon name={navVoiceOn ? "volume" : "volume_off"} size={20} color={navVoiceOn ? "#FFFFFF" : T.text} />
-                </button>
-              )}
-              <button className="press" onClick={stopNavigation} style={{ background: "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "12px 18px", fontSize: 14, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+              <button className="press" onClick={stopNavigation} style={{ background: "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
                 <Icon name="nav" size={16} color="#FFFFFF" /> Finalizar
               </button>
             </div>

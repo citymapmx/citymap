@@ -67,4 +67,3 @@ export const CHECK_CONFIRMACION_SRC = '/lottie/check-confirmacion.lottie';
 // blanco; el punto de encuentro ahora usa el icono pin estático.
 export const RELOJ_DURACION_SRC = 'https://assets-v2.lottiefiles.com/a/399811bc-1164-11ee-ab46-5f393e5d8bac/9mUqK6fQog.lottie';
 export const CORAZON_LATE_SRC = 'https://assets-v2.lottiefiles.com/a/1b1f4610-1178-11ee-ac0f-df86f528f719/nW2jpdbaX3.lottie';
-export const TRINEO_NAVIDAD_SRC = 'https://assets-v2.lottiefiles.com/a/8247de68-1184-11ee-8d01-db91541cb76a/i5wAh6HzYW.lottie';

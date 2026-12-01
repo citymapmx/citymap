@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from "react";
 import MapCompass from "./map/MapCompass.jsx";
 import { MarkerClusterer } from "@googlemaps/markerclusterer";
 import { ensureGoogleMapsScript } from "../lib/googleMapsPreload.js";
-import { bizEmoji, getThumbUrl } from "../lib/utils.js";
+import { bizEmoji, getThumbUrl, isGpsNearActiveCity } from "../lib/utils.js";
 import { selectionZoom } from "../lib/mapCentering.js";
 import { createOverlayMarker } from "../lib/googleOverlayMarker.js";
 import { haversineMeters } from "../lib/placeIdMatch.js";
@@ -1186,14 +1186,20 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
 
   // Recentrar cuando cambia la ciudad. Antes el mapa arrancaba siempre en
   // Tepic porque la cámara guardada conservaba el centro anterior y nada
-  // lo movía a la ciudad activa. En la primera carga con GPS, el GPS manda.
+  // lo movía a la ciudad activa. En la primera carga con GPS, el GPS manda
+  // (si está cerca de la ciudad activa; si está lejos, manda la ciudad).
   const lastCenteredCity = useRef(null);
   useEffect(() => {
     if (!map.current || !cityCenter) return;
     if (lastCenteredCity.current === cityKey) return;
     const firstRun = lastCenteredCity.current === null;
     lastCenteredCity.current = cityKey;
-    if (firstRun && userLocation?.lat && userLocation?.lng) return;
+    // Solo si el GPS está cerca de la ciudad activa (1 dic 2026, Villa
+    // Ganz en Barcelona: con Barcelona activa y el GPS en Guadalajara,
+    // el mapa se quedaba en Guadalajara porque el primer montaje
+    // consumía el guard sin centrar nunca en la ciudad elegida). Si el
+    // GPS está lejos de la ciudad activa, se centra en la ciudad.
+    if (firstRun && userLocation?.lat && userLocation?.lng && isGpsNearActiveCity(userLocation, cityKey)) return;
     map.current.panTo(cityCenter);
     map.current.setZoom(13);
   }, [cityCenter, cityKey, userLocation]);

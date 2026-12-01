@@ -13,9 +13,9 @@ const listSrc = readFileSync(new URL('../views/EventsView.jsx', import.meta.url)
 // de la página de opciones de fondos): estrellas titilantes solo en la
 // ficha del evento, solo en modo oscuro. La lista de eventos y el resto
 // de la app quedan con las bolitas que suben (CosmicBackground); el
-// detalle del tour no se toca. En temporada navideña (1 dic–6 ene) los
-// destellos son dorados y rojos (variante gold); fuera de temporada,
-// blancos.
+// detalle del tour no se toca. Siempre blancas: la variante dorada de
+// Navidad se retiró el 1 dic 2026 (Jonathan: «quita el trineo y los
+// destellos dorados»).
 describe('detalle de evento: estrellas titilantes', () => {
   it('las estrellas son puntitos blancos que titilan (pulso de opacidad), sin subir', () => {
     const html = renderToStaticMarkup(<TwinklingStars />);
@@ -41,26 +41,26 @@ describe('detalle de evento: estrellas titilantes', () => {
 
   it('el modal del evento pinta las estrellas solo en modo oscuro', () => {
     expect(modalSrc).toContain("import TwinklingStars from '../ui/TwinklingStars.jsx';");
-    expect(modalSrc).toContain('{dark && <TwinklingStars variant={isChristmasSeason() ? "gold" : "white"} />}');
+    expect(modalSrc).toContain('{dark && <TwinklingStars />}');
     // Una sola aparición y con el gate de oscuro: en modo claro las
     // estrellas blancas no se verían sobre el fondo claro.
-    expect(modalSrc.split('<TwinklingStars variant=').length - 1).toBe(1);
+    expect(modalSrc.split('<TwinklingStars />').length - 1).toBe(1);
   });
 
-  it('en temporada navideña los destellos son dorados; fuera, blancos', () => {
-    const htmlGold = renderToStaticMarkup(<TwinklingStars variant="gold" />);
-    expect(htmlGold).toContain('#FFD166');
-    expect(htmlGold).toContain('#F87171');
-    expect(htmlGold).toContain('twinkle-star-gold');
-    const htmlWhite = renderToStaticMarkup(<TwinklingStars />);
-    expect(htmlWhite).not.toContain('#FFD166');
-    expect(htmlWhite).not.toContain('#F87171');
+  it('siempre blancas, sin variante dorada (retirada el 1 dic 2026)', () => {
+    const html = renderToStaticMarkup(<TwinklingStars />);
+    expect(html).not.toContain('#FFD166');
+    expect(html).not.toContain('#F87171');
+    expect(html).not.toContain('twinkle-star-gold');
+    expect(html).not.toContain('twinkle-star-red');
+    expect(starsSrc).not.toContain('gold');
+    expect(starsSrc).not.toContain('GOLD_DOT');
   });
 
   it('el contenido del modal queda por encima de las estrellas', () => {
     // La capa de estrellas es el primer hijo del modal (zIndex 0) y el
     // contenedor del contenido va con position relative y zIndex 1.
-    expect(modalSrc.indexOf('<TwinklingStars variant=')).toBeLessThan(modalSrc.indexOf('maxWidth: 460'));
+    expect(modalSrc.indexOf('<TwinklingStars />')).toBeLessThan(modalSrc.indexOf('maxWidth: 460'));
     expect(modalSrc).toContain('position: "relative", zIndex: 1, width: "100%", maxWidth: 460');
   });
 

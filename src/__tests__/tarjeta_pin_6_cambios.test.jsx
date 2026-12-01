@@ -13,8 +13,10 @@ describe('tarjeta del pin en navegación: 6 cambios (30 nov 2026)', () => {
   const appSrc = read('../App.jsx');
   const storeSrc = read('../store/useUIStore.js');
   const gmapSrc = read('../components/GMap.jsx');
-  // Tarjeta compacta de navegación: del comentario al panel de maniobra.
-  const nav = mapSrc.slice(mapSrc.indexOf('Tarjeta compacta de navegación'), mapSrc.indexOf('Panel de la siguiente maniobra'));
+  // Tarjeta compacta de navegación: del comentario a la barra inferior
+  // (1 dic 2026: la maniobra se fusionó dentro de la tarjeta y el
+  // panel suelto ya no existe).
+  const nav = mapSrc.slice(mapSrc.indexOf('Tarjeta compacta de navegación'), mapSrc.indexOf('Barra inferior — Estado 1'));
 
   it('1. espacio muerto debajo de las píldoras: chevron y padding inferior justos (E10 intacto)', () => {
     // La banda blanca debajo de la chevron era ~20 px (padding del

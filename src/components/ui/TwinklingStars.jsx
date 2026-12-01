@@ -6,13 +6,8 @@
 // tapar el contenido ni los botones; respeta prefers-reduced-motion
 // (sin animación si el sistema lo pide), igual que la página de opciones.
 //
-// Variante `gold` (Navidad, 1 dic–6 ene, elección de Jonathan 29 nov
-// 2026): los destellos son dorados y rojos, como luces del árbol, un poco
-// más grandes. Fuera de temporada sigue el blanco de siempre
-// (`variant="white"`, el valor por defecto).
-
-const GOLD_DOT = "#FFD166";
-const RED_DOT = "#F87171";
+// La variante dorada de Navidad se retiró el 1 dic 2026 (Jonathan:
+// «quita el trineo y los destellos dorados»): siempre blancas.
 
 const twinkleStars = [...Array(42)].map((_, i) => ({
   size: Math.random() * 1.8 + 1,
@@ -22,8 +17,7 @@ const twinkleStars = [...Array(42)].map((_, i) => ({
   delay: Math.random() * 5,
 }));
 
-const TwinklingStars = ({ variant = "white" }) => {
-  const gold = variant === "gold";
+const TwinklingStars = () => {
   return (
     <div aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: 0, overflow: "hidden", pointerEvents: "none" }}>
       <style>{`
@@ -38,30 +32,22 @@ const TwinklingStars = ({ variant = "white" }) => {
           box-shadow: 0 0 6px rgba(255, 255, 255, 0.5);
           animation: twinkleStar 3s ease-in-out infinite;
         }
-        .twinkle-star-gold {
-          box-shadow: 0 0 8px rgba(255, 209, 102, 0.65);
-        }
-        .twinkle-star-red {
-          box-shadow: 0 0 8px rgba(248, 113, 113, 0.65);
-        }
         @media (prefers-reduced-motion: reduce) {
           .twinkle-star { animation: none; opacity: 0.5; }
         }
       `}</style>
       {twinkleStars.map((s, i) => {
-        const isRed = gold && i % 3 === 2;
         return (
           <span
             key={i}
-            className={"twinkle-star" + (gold ? (isRed ? " twinkle-star-red" : " twinkle-star-gold") : "")}
+            className="twinkle-star"
             style={{
-              width: gold ? s.size + 1 : s.size,
-              height: gold ? s.size + 1 : s.size,
+              width: s.size,
+              height: s.size,
               left: `${s.left}%`,
               top: `${s.top}%`,
               animationDuration: `${s.duration}s`,
               animationDelay: `-${s.delay}s`,
-              ...(gold ? { background: isRed ? RED_DOT : GOLD_DOT } : {}),
             }}
           />
         );
