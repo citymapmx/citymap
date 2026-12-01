@@ -9,6 +9,7 @@ import {
   parseRouteSteps,
   routeStepManeuverIcon,
 } from '../lib/route.js';
+import { GAS_BRANDS, isKnownGasBrand } from '../lib/gasBrands.js';
 
 const gmapSrc = readFileSync(new URL('../components/GMap.jsx', import.meta.url), 'utf8');
 const mapSrc = readFileSync(new URL('../views/MapView.jsx', import.meta.url), 'utf8');
@@ -243,7 +244,10 @@ describe('mapa: servicios gas y cajeros (M4)', () => {
   it('siempre prendidos: solo las 5 más cercanas de cada tipo, ordenadas por distancia', () => {
     expect(gmapSrc).toContain('UTILITY_TYPES');
     expect(gmapSrc).toContain('UTILITY_TYPES.forEach((type)');
-    expect(gmapSrc).toContain('maxResultCount: 5');
+    // Gas pide 20 porque el filtro de marcas descarta las sin marca
+    // y hay que poder completar las 5; la API cobra por consulta,
+    // no por resultado. Cajeros siguen pidiendo 5.
+    expect(gmapSrc).toContain("maxResultCount: type === 'gas_station' ? 20 : 5");
     expect(gmapSrc).toContain("rankPreference: 'DISTANCE'");
     expect(gmapSrc).toContain('haversineMeters');
     expect(gmapSrc).toContain('.slice(0, 5)');
@@ -270,5 +274,72 @@ describe('mapa: servicios gas y cajeros (M4)', () => {
   it('la tarjeta del servicio muestra su distancia y Cómo llegar', () => {
     expect(mapSrc).toContain('de ti');
     expect(mapSrc).toContain('getKm(userCoords.lat, userCoords.lng, parseFloat(mapPin.lat), parseFloat(mapPin.lng))');
+  });
+});
+
+describe('mapa: gasolineras solo de marca conocida (30 nov 2026)', () => {
+  it('Refa Aceite queda fuera: es una refaccionaria, no una gasolinera', () => {
+    expect(isKnownGasBrand('Refa Aceite')).toBe(false);
+    expect(isKnownGasBrand('Refaccionaria Zapata')).toBe(false);
+    expect(isKnownGasBrand('Aceites y Lubricantes Sam')).toBe(false);
+  });
+
+  it('las marcas conocidas pasan, de México y del mundo', () => {
+    expect(isKnownGasBrand('Pemex')).toBe(true);
+    expect(isKnownGasBrand('Gasolinera Pemex')).toBe(true);
+    expect(isKnownGasBrand('Shell')).toBe(true);
+    expect(isKnownGasBrand('TotalEnergies Las Conchitas')).toBe(true);
+    expect(isKnownGasBrand('Repsol')).toBe(true);
+    expect(isKnownGasBrand('Oxxo Gas')).toBe(true);
+    expect(isKnownGasBrand('BP')).toBe(true);
+    expect(isKnownGasBrand('Cepsa')).toBe(true);
+    expect(isKnownGasBrand('YPF')).toBe(true);
+    expect(isKnownGasBrand('Copec')).toBe(true);
+    expect(isKnownGasBrand('7-Eleven')).toBe(true);
+    expect(isKnownGasBrand("Sam's Club")).toBe(true);
+  });
+
+  it('una independiente sin marca queda fuera', () => {
+    expect(isKnownGasBrand('Gasolinera Vásquez')).toBe(false);
+    expect(isKnownGasBrand('Gasolinera El Cien')).toBe(false);
+    expect(isKnownGasBrand('Gasolinera')).toBe(false);
+    expect(isKnownGasBrand('La Gasolinera')).toBe(false);
+    expect(isKnownGasBrand('')).toBe(false);
+    expect(isKnownGasBrand(null)).toBe(false);
+  });
+
+  it('la comparación ignora mayúsculas y acentos', () => {
+    expect(isKnownGasBrand('PEMEX')).toBe(true);
+    expect(isKnownGasBrand('TOTALENERGIES')).toBe(true);
+    expect(isKnownGasBrand('Súper Servicio')).toBe(true);
+    expect(isKnownGasBrand('La Gas')).toBe(true);
+  });
+
+  it('la lista es mundial y amplia, no solo de México', () => {
+    expect(GAS_BRANDS.length).toBeGreaterThan(50);
+    for (const brand of ['Shell', 'Pemex', 'Repsol', 'Cepsa', 'YPF', 'Copec', 'Ipiranga', 'Petro-Canada', 'Eneos', 'Aramco']) {
+      expect(GAS_BRANDS).toContain(brand);
+    }
+  });
+
+  it('el filtro se aplica solo a gasolineras, antes de ordenar y recortar a 5', () => {
+    expect(gmapSrc).toContain('isKnownGasBrand');
+    expect(gmapSrc).toContain("type !== 'gas_station' || isKnownGasBrand(place.displayName?.text)");
+    // El filtro vive antes de ordenar por haversine y del recorte.
+    const filterAt = gmapSrc.indexOf("type !== 'gas_station' || isKnownGasBrand");
+    const sortAt = gmapSrc.indexOf('.sort((a, b) => haversineMeters');
+    const sliceAt = gmapSrc.indexOf('.slice(0, 5)');
+    expect(filterAt).toBeGreaterThan(-1);
+    expect(sortAt).toBeGreaterThan(filterAt);
+    expect(sliceAt).toBeGreaterThan(sortAt);
+    // Y la lista de marcas vive en su propio módulo, fácil de ampliar.
+    expect(gmapSrc).toContain("from \"../lib/gasBrands.js\"");
+  });
+
+  it('los cajeros no se filtran por marca: pasan tal cual vengan', () => {
+    // El filtro solo se aplica cuando el tipo es gas_station; para
+    // 'atm' la condición `type !== 'gas_station'` ya deja pasar.
+    expect(gmapSrc).toContain("type !== 'gas_station' || isKnownGasBrand");
+    expect(gmapSrc).not.toContain("type === 'atm' && isKnownGasBrand");
   });
 });
