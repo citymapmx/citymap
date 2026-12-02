@@ -67,6 +67,11 @@ export default function DetailView() {
   const toast$ = useUIStore(s => s.toast$);
   const openedFromMap = useUIStore(s => s.openedFromMap);
   const setOpenedFromMap = useUIStore(s => s.setOpenedFromMap);
+  // Pantalla completa del mapa (2 dic 2026, Jonathan: «Sí, a pantalla
+  // completa»): el tap en la preview abre el mapa directo a pantalla
+  // completa con el pin y la ruta, con el mismo setter del store que ya
+  // usan el botón ⤢ y «Iniciar ruta».
+  const setMapFullScreen = useUIStore(s => s.setMapFullScreen);
 
   
   const dbReady = useDataStore(s => s.dbReady);
@@ -1014,13 +1019,17 @@ export default function DetailView() {
                     ficha queda como hoy. Al tocarla abre nuestro mapa
                     (2 dic 2026, Jonathan). */}
                 <div style={{ marginLeft: 34 }}>
-                  {/* El tap abre NUESTRO mapa centrado en el negocio
-                      con su pin abierto (2 dic 2026, Jonathan): GMap ya
-                      vuela al pin seleccionado y ningún efecto borra
-                      `mapPin` al ir a /mapa, así que basta con poner el
-                      pin y navegar. «Cómo llegar» de abajo sigue siendo
-                      el que abre Google Maps. */}
-                  <BusinessMapPreview business={selected} cats={cats} T={T} onOpenMap={() => { setMapPin(selected); navigate("map"); }} />
+                  {/* El tap abre NUESTRO mapa a PANTALLA COMPLETA con el
+                      negocio centrado y su pin abierto (2 dic 2026,
+                      Jonathan: «Sí, a pantalla completa»): GMap ya vuela
+                      al pin seleccionado y ningún efecto borra `mapPin`
+                      al ir a /mapa, así que basta con poner el pin,
+                      ampliar y navegar. Al ampliar, `showRoute` pasa a
+                      true y la ruta (Auto por defecto) se pide sola con
+                      el GPS; sin GPS solo se acerca al pin, como al
+                      ampliar con ⤢ hoy. «Cómo llegar» de abajo sigue
+                      siendo el que abre Google Maps. */}
+                  <BusinessMapPreview business={selected} cats={cats} T={T} onOpenMap={() => { setMapPin(selected); setMapFullScreen(true); navigate("map"); }} />
                 </div>
               </div>
 
