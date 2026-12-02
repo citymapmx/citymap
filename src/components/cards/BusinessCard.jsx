@@ -75,13 +75,10 @@ const renderRatingRow = (b, realFavs, hideReviews, hideFavs, T, starStyle = {}, 
           {disp.source === "google" && (
             <img src="/googlelogo.svg" alt="Google" style={{ width: 12, height: 12, objectFit: "contain" }} />
           )}
-          {!hideFavs && realFavs > 0 && (
-            <>
-              <span style={{ fontSize: 10, color: T.dark ? "#71717A" : T.border, margin: "0 2px" }}>·</span>
-              <Icon name="heart" size={11} color={T.sub} />
-              <span style={{ fontSize: 11, fontWeight: 700, color: T.sub, marginLeft: 2, ...textStyle }}>{realFavs}</span>
-            </>
-          )}
+          {/* Sin conteo del corazón (2 dic 2026, Jonathan, propuesta 4):
+          casi ningún negocio tiene favoritos y el «♡ 1» se veía vacío;
+          además su ancho empujaba la fila a dos líneas (SSAM/Xokol). El
+          botón de guardar (corazón arriba a la derecha) no se toca. */}
           {priceLabel && (
             <>
               <span style={{ fontSize: 10, color: T.dark ? "#71717A" : T.border, margin: "0 2px" }}>·</span>
@@ -527,12 +524,10 @@ export default memo(function BusinessCard({
                     googleRatings
                   )
                 ) : (
-                  realFavs > 0 ? (
-                    <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
-                      <Icon name="heart" size={12} color="rgba(255,255,255,.8)" />
-                      <span style={{ fontSize: 12, color: "rgba(255,255,255,.8)", fontWeight: 600 }}>{realFavs}</span>
-                    </div>
-                  ) : (
+                  // Sin conteo del corazón (2 dic 2026, propuesta 4): si hay
+                  // favoritos no se pinta nada; sin favoritos queda la
+                  // invitación «Sé el primero en apoyar».
+                  realFavs > 0 ? null : (
                      <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                        <span style={{ fontSize: 13, opacity: 0.4 }}>🤍</span>
                        <span style={{ fontSize: 11, color: "rgba(255,255,255,.6)", fontStyle: "italic", fontWeight: 500 }}>{t("primer_apoyo", "Sé el primero en apoyar")}</span>
@@ -569,36 +564,10 @@ export default memo(function BusinessCard({
                     <img src="/whatsapp.svg" alt="WhatsApp" width={24} height={24} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain", filter: "drop-shadow(0 2px 8px rgba(0,0,0,0.4))" }} />
                   </button>
                 )}
-                {(b.instagram || b.social_links?.instagram) && (
-                  <button aria-label={t("card_ver_instagram", "Ver Instagram")} onClick={(e) => { 
-                    e.stopPropagation(); 
-                    const ig = b.instagram || b.social_links?.instagram;
-                    window.open(`https://instagram.com/${ig.replace("@","")}`, "_blank"); 
-                  }} style={{ width: 36, height: 36, borderRadius: "50%", background: "transparent", border: "none", padding: 6, cursor: "pointer", transition: "transform 0.2s", display: "flex", alignItems: "center", justifyContent: "center" }} onMouseEnter={e => e.currentTarget.style.transform = "scale(1.1)"} onMouseLeave={e => e.currentTarget.style.transform = "scale(1)"}>
-                    <img src="/instagram.svg" alt="Instagram" width={24} height={24} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain", filter: "drop-shadow(0 2px 8px rgba(0,0,0,0.4))" }} />
-                  </button>
-                )}
-                {(b.facebook || b.social_links?.facebook) && (
-                  <button aria-label={t("card_ver_facebook", "Ver Facebook")} onClick={(e) => { 
-                    e.stopPropagation(); 
-                    const fb = b.facebook || b.social_links?.facebook;
-                    window.open(fb.includes("http") ? fb : `https://facebook.com/${fb}`, "_blank"); 
-                  }} style={{ width: 36, height: 36, borderRadius: "50%", background: "transparent", border: "none", padding: 6, cursor: "pointer", transition: "transform 0.2s" }} onMouseEnter={e => e.currentTarget.style.transform = "scale(1.1)"} onMouseLeave={e => e.currentTarget.style.transform = "scale(1)"}>
-                    <svg viewBox="0 0 24 24" fill="none" style={{ width: "100%", height: "100%", filter: "drop-shadow(0 2px 8px rgba(0,0,0,0.4))" }}>
-                      <circle cx="12" cy="12" r="12" fill="#1877F2"/>
-                      <path d="M15.4 12H13v8.5h-3.5V12H8v-3h1.5V7.1c0-2.3 1-3.6 3.8-3.6h2.5v3h-1.8c-1.1 0-1.3.4-1.3 1.3V9h3l-.4 3z" fill="#FFF"/>
-                    </svg>
-                  </button>
-                )}
-                {b.social_links?.youtube && (
-                  <button aria-label={t("card_ver_youtube", "Ver YouTube")} onClick={(e) => { 
-                    e.stopPropagation(); 
-                    const yt = b.social_links?.youtube;
-                    window.open(yt.includes("http") ? yt : `https://youtube.com/${yt.startsWith('@') ? '' : '@'}${yt}`, "_blank"); 
-                  }} style={{ width: 36, height: 36, borderRadius: "50%", background: "transparent", border: "none", padding: 6, cursor: "pointer", transition: "transform 0.2s" }} onMouseEnter={e => e.currentTarget.style.transform = "scale(1.1)"} onMouseLeave={e => e.currentTarget.style.transform = "scale(1)"}>
-                    <img src="/youtube.svg" alt="YouTube" width={24} height={24} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain", filter: "drop-shadow(0 2px 8px rgba(0,0,0,0.4))" }} />
-                  </button>
-                )}
+                {/* Solo WhatsApp en la tarjeta (2 dic 2026, Jonathan,
+                propuesta 4): Instagram, Facebook y YouTube salen de la
+                tarjeta — con los 3 iconos la fila no cabía en una línea
+                (SSAM/Xokol). La ficha del negocio conserva sus enlaces. */}
               </div>
             </div>
           </div>

@@ -96,15 +96,16 @@ describe('BusinessCard: estrellas vacías y separadores «·»', () => {
     expect(htmlCon).toContain('color:#E5E7EB');
   });
 
-  it('fuente: los 6 sitios usan la variante oscura y ninguno queda con T.border como color', () => {
+  it('fuente: los 5 sitios usan la variante oscura y ninguno queda con T.border como color', () => {
     const src = read('../components/cards/BusinessCard.jsx');
-    // 6 sitios en total: 4 dentro de renderRatingRow (usa T.dark, es
-    // función aparte sin `dark` en alcance: separador de favoritos,
-    // estrellas vacías y los 2 separadores «·» del rango de precios,
-    // 28 nov 2026) y 2 en el componente (usa `dark`).
-    expect(src.split('"#71717A" : T.border').length - 1).toBe(6);
-    expect(src.split('T.dark ? "#71717A" : T.border').length - 1).toBe(4);
-    expect(src.split('dark ? "#71717A" : T.border').length - 1).toBe(6);
+    // 5 sitios en total: 3 dentro de renderRatingRow (usa T.dark, es
+    // función aparte sin `dark` en alcance: estrellas vacías y los 2
+    // separadores «·» del rango de precios, 28 nov 2026) y 2 en el
+    // componente (usa `dark`). Eran 6: el separador de favoritos salió
+    // con el conteo del corazón (2 dic 2026, propuesta 4).
+    expect(src.split('"#71717A" : T.border').length - 1).toBe(5);
+    expect(src.split('T.dark ? "#71717A" : T.border').length - 1).toBe(3);
+    expect(src.split('dark ? "#71717A" : T.border').length - 1).toBe(5);
     expect(src).not.toContain('color: T.border');
     expect(src).not.toContain('color={T.border}');
   });
