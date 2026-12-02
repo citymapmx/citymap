@@ -5,11 +5,10 @@ import { FONT_BIZ } from "../lib/constants.js";
 
 import { getThumbUrl, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, categoryEmoji, bizEmoji } from "../lib/utils";
 import { ROUTE_MODES, getRouteMode, formatRouteDistance, formatRouteDuration, formatArrivalTime, routeStepManeuverIcon } from "../lib/route.js";
-import { updateNavigation, splitStepInstruction, bearingBetween, routeStartBearing, resolveNavHeading, NAV_GPS_FRESH_MS, NAV_OFF_ROUTE_FIXES, nextOffRouteStreak } from "../lib/navigation.js";
+import { updateNavigation, splitStepInstruction, bearingFromAnchor, routeStartBearing, resolveNavHeading, NAV_GPS_FRESH_MS, NAV_OFF_ROUTE_FIXES, nextOffRouteStreak } from "../lib/navigation.js";
 import { speakManeuver, stopNavVoice, speechSupported, maneuverSpeechText } from "../lib/navVoice.js";
 import { snapNavPosition } from "../lib/navSmoothing.js";
 import { watchCompass, requestCompassPermission, headingDelta } from "../lib/compass.js";
-import { haversineMeters } from "../lib/placeIdMatch.js";
 import { filterNearbyByActiveCity, belongsToActiveCity } from "../lib/nearby.js";
 import { getCityCenter } from "../lib/mapCentering.js";
 import { useAppContext } from "../context/AppContext";
@@ -160,6 +159,11 @@ export default function MapView() {
   const gpsHeadingAtRef = useRef(0); // cuándo llegó (ms)
   const routeBearingRef = useRef(null); // rumbo del primer tramo de la ruta
   const deviceHeadingRef = useRef(null); // última orientación del teléfono aplicada
+  // Ancla del rumbo por desplazamiento (2 dic 2026, giro en Chrome
+  // Android): última posición con rumbo conocido; el desplazamiento
+  // se acumula desde ella hasta pasar 5 m (bearingFromAnchor), así
+  // el rumbo sale también yendo despacio por ciudad.
+  const headingAnchorRef = useRef(null);
   // Racha de fixes seguidos fuera de ruta con buena precisión (E3):
   // un solo fix GPS malo no dispara el recálculo.
   const offRouteStreakRef = useRef(0);
@@ -185,6 +189,7 @@ export default function MapView() {
     gpsHeadingAtRef.current = 0;
     routeBearingRef.current = null;
     deviceHeadingRef.current = null;
+    headingAnchorRef.current = null;
     offRouteStreakRef.current = 0;
     routeSignatureRef.current = null;
     lastNavManeuverRef.current = null;
@@ -238,6 +243,9 @@ export default function MapView() {
     // la flecha apunta por el primer tramo en vez de al norte. El
     // GPS o la orientación del teléfono lo corrigen en cuanto llegan.
     routeBearingRef.current = routeStartBearing(routeInfo.steps, origin);
+    // El ancla del rumbo por desplazamiento arranca en el origen:
+    // el primer rumbo por desplazamiento se mide desde aquí.
+    headingAnchorRef.current = origin;
     setNavHeading((prev) => resolveNavHeading({
       gpsHeading: gpsHeadingRef.current,
       gpsHeadingAtMs: gpsHeadingAtRef.current,
@@ -330,10 +338,19 @@ export default function MapView() {
         // interior, salto de torre) no cuenta para el desvío.
         const accuracy = Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null;
         let heading = Number.isFinite(pos.coords.heading) ? pos.coords.heading : null;
-        const prev = navPositionRef.current;
-        if (heading == null && prev && haversineMeters(prev.lat, prev.lng, next.lat, next.lng) > 5) {
-          heading = bearingBetween(prev, next);
+        // Sin rumbo del GPS, rumbo por desplazamiento ACUMULADO desde
+        // el ancla (2 dic 2026, giro en Chrome Android): el respaldo
+        // viejo pedía >5 m entre dos fixes seguidos y a menos de
+        // ~18 km/h nunca salía rumbo; con ancla el desplazamiento se
+        // acumula entre fixes. Parado o con precisión mala no se
+        // calcula (el jitter giraría el mapa solo).
+        if (heading == null) {
+          const speed = Number.isFinite(pos.coords.speed) ? pos.coords.speed : null;
+          heading = bearingFromAnchor(headingAnchorRef.current, next, { speed, accuracy });
         }
+        // Cada fix con rumbo mueve el ancla a la posición actual: el
+        // desplazamiento del siguiente rumbo se mide desde aquí.
+        if (heading != null) headingAnchorRef.current = next;
         navPositionRef.current = next;
         // El rumbo del GPS manda mientras esté fresco: se guarda con
         // su hora para que la orientación del teléfono solo entre
@@ -1124,8 +1141,8 @@ export default function MapView() {
                 <div style={{ position: "absolute", bottom: 16, left: 12, right: 12, zIndex: 2, textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
                   <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 15, color: "#fff", textShadow: "0 2px 8px rgba(0,0,0,0.8)", lineHeight: 1.1 }}>{mapPin.title}</div>
                   <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
-                    <div style={{ display: "inline-block", background: navT.text, color: navT.bg, padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2 }}>{t("ver_detalles", "Ver detalles")}</div>
-                    {!hideRouteButton && (<button className="press" onClick={(e) => { e.stopPropagation(); startRouteFromCard(); }} style={{ display: "inline-block", background: navT.text, color: navT.bg, padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2, border: "none", cursor: "pointer", fontFamily: "inherit" }}>Iniciar ruta</button>)}
+                    <div style={{ display: "inline-block", background: "#FCD34D", color: "#000", padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2 }}>{t("ver_detalles", "Ver detalles")}</div>
+                    {!hideRouteButton && (<button className="press" onClick={(e) => { e.stopPropagation(); startRouteFromCard(); }} style={{ display: "inline-block", background: "#fff", color: "#000", padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2, border: "none", cursor: "pointer", fontFamily: "inherit" }}>Iniciar ruta</button>)}
                   </div>
                 </div>
               </div>
@@ -1275,14 +1292,10 @@ export default function MapView() {
                 })()}
 
                 {/* Sin «Cómo llegar» (30 nov 2026, Jonathan: no quiere
-                    que salgan de la app): solo Ver detalles e Iniciar ruta.
-                    Los dos botones del mismo color en cada modo (2 dic 2026,
-                    Jonathan: mismo peso visual — blancos en oscuro, negros
-                    en claro): «Iniciar ruta» usa el mismo fondo invertido
-                    que «Ver detalles» (navT.text sobre navT.bg). */}
+                    que salgan de la app): solo Ver detalles e Iniciar ruta. */}
                 <div style={{ display: "flex", gap: 8 }}>
                   <button className="press" onClick={() => { setOpenedFromMap(true); handleCardTap(mapPin); setMapPin(null); }} style={{ flex: 1, background: navT.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: navT.bg, cursor: "pointer", fontFamily: "inherit" }}>{t("ver_detalles", "Ver detalles")}</button>
-                  {!hideRouteButton && (<button className="press" onClick={startRouteFromCard} style={{ flex: 1, background: navT.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: navT.bg, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="nav" size={13} color={navT.bg} /> Iniciar ruta</button>)}
+                  {!hideRouteButton && (<button className="press" onClick={startRouteFromCard} style={{ flex: 1, background: navT.bg, border: `1.5px solid ${navT.border}`, borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 700, color: navT.text, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="nav" size={13} color={navT.text} /> Iniciar ruta</button>)}
                 </div>
                 {routeControls()}
               </div>
