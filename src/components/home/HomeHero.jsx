@@ -98,17 +98,18 @@ export default memo(function HomeHero({
           <div ref={bgImgRef} style={{ position: "absolute", left: 0, right: 0, top: "-9%", height: "118%" }}>
             <OptimizedImage src={cityImg} alt="" widthRequest={800} priority srcSetWidths={SRCSET_CARD} sizes="100vw" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
           </div>
-          {/* Degradado sobre la foto. En modo OSCURO es translúcido
-              (29 nov 2026, Jonathan: «la parte superior de arriba en
-              lugar de color gris sea efecto cristal»): cuando la foto
-              no carga (Supabase restringido) la zona de arriba era un
-              gris sólido y tapaba la aurora; con 0.42/0.34/0.48 la
-              aurora se ve y se mueve detrás del logo y del saludo, y
-              el texto blanco sigue legible (por encima del 0.20 que
-              perdía el saludo en fotos claras). En modo CLARO sigue el
-              degradado fuerte 0.60/0.55/0.65: ahí no hay aurora y el
-              título necesita ese oscurecido sobre fotos claras. */}
-          <div style={{ position: "absolute", inset: 0, background: dark ? "linear-gradient(180deg, rgba(6,11,20,0.42) 0%, rgba(6,11,20,0.34) 45%, rgba(6,11,20,0.48) 100%)" : "linear-gradient(180deg, rgba(0,0,0,0.60) 0%, rgba(0,0,0,0.55) 45%, rgba(0,0,0,0.65) 100%)" }} />
+          {/* Degradado sobre la foto: negro ligero y parejo (2 dic 2026,
+              Jonathan: «el degradado de la imagen de la ciudad debe ser
+              negro ligero, ahorita es gris»): el velo negro 0.55–0.65
+              sobre una foto clara se veía gris; con negro puro ligero
+              (0.40–0.48 en claro) la foto respira y el velo se lee
+              negro, no gris. En oscuro se cambia el azul marino
+              (6,11,20), que daba el tinte gris-azulado, por negro puro
+              ligero (0.32–0.42) para que la aurora se siga viendo
+              detrás. Parejo y SIN aclararse en la banda del título
+              (lección 29 nov: con 0.20 al 45% el saludo se perdía sobre
+              fotos claras como la de Tlaquepaque). */}
+          <div style={{ position: "absolute", inset: 0, background: dark ? "linear-gradient(180deg, rgba(0,0,0,0.40) 0%, rgba(0,0,0,0.32) 45%, rgba(0,0,0,0.42) 100%)" : "linear-gradient(180deg, rgba(0,0,0,0.48) 0%, rgba(0,0,0,0.40) 45%, rgba(0,0,0,0.48) 100%)" }} />
           {/* Degradado inferior solo en OSCURO (29 nov 2026, Jonathan:
               en oscuro la foto terminaba de golpe con un borde duro
               contra el fondo): funde la foto con el fondo de la página
@@ -196,19 +197,18 @@ export default memo(function HomeHero({
                 position: absolute;
                 top: 0; left: 0; right: 0; bottom: 0;
                 border-radius: 100px;
-                /* Cristal estilo iOS (29 nov 2026, Jonathan: el buscador
-                   también con efecto vidrio): fondo translúcido en los dos
-                   modos para que la foto de la ciudad (y la aurora en
-                   oscuro) se vean a través; el blur(24px) ya estaba, pero
-                   con el fondo sólido no se notaba nada. Placeholder, lupa
-                   y texto siguen legibles: el velo + blur suavizan la foto
-                   detrás. Solo el buscador: el dado de al lado no se toca. */
-                background: ${dark ? 'rgba(45,45,49,0.55)' : 'rgba(255,255,255,0.55)'};
+                /* Cristal negro como el buscador del selector de ciudad
+                   (2 dic 2026, Jonathan): mismo fondo negro del selector
+                   hecho cristal — rgba(45,45,49,0.55) + blur(24px) —,
+                   borde rgba(255,255,255,0.14), texto #F4F4F5, pista
+                   #A1A1AA + ciudad #60A5FA y lupa #A1A1AA, en los DOS
+                   modos, sobre la foto. El dado no se toca. */
+                background: rgba(45,45,49,0.55);
                 backdrop-filter: blur(24px);
                 -webkit-backdrop-filter: blur(24px);
-                box-shadow: ${dark ? 'inset 0 1px 1px rgba(255,255,255,0.15), 0 4px 12px rgba(0,0,0,0.1)' : 'inset 0 1px 2px rgba(0,0,0,0.03), 0 2px 6px rgba(0,0,0,0.02)'};
+                box-shadow: inset 0 1px 1px rgba(255,255,255,0.15), 0 4px 12px rgba(0,0,0,0.1);
                 z-index: 2;
-                border: ${dark ? '1px solid #3F3F46' : '1px solid #ECEFF2'};
+                border: 1px solid rgba(255,255,255,0.14);
               }
               .hero-search-input {
                 position: relative;
@@ -216,16 +216,16 @@ export default memo(function HomeHero({
                 -webkit-appearance: none !important;
                 appearance: none !important;
                 background: transparent !important;
-                color: ${dark ? '#F4F4F5' : '#111'} !important;
+                color: #F4F4F5 !important;
               }
               .hero-search-input::placeholder {
-                color: ${dark ? '#A1A1AA' : '#6B7280'} !important;
-                -webkit-text-fill-color: ${dark ? '#A1A1AA' : '#6B7280'} !important;
+                color: #A1A1AA !important;
+                -webkit-text-fill-color: #A1A1AA !important;
                 opacity: 1;
                 letter-spacing: 0.2px;
               }
               .hero-search-input:focus {
-                outline: 2px solid ${dark ? '#A1A1AA' : '#71717A'} !important;
+                outline: 2px solid #A1A1AA !important;
                 outline-offset: 2px;
                 box-shadow: none !important;
               }

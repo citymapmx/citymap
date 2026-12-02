@@ -72,12 +72,22 @@ export default function DebouncedSearchBar({ initialValue, onSearch, dark }) {
         onChange={event => setLocalSearch(event.target.value)}
         onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submit(event.currentTarget.value.trim()); } }}
       />
-      {!localSearch && <span aria-hidden="true" style={{gridArea:'1 / 1',alignSelf:'center',minWidth:0,maxWidth:'100%',padding:'8px 16px 8px 44px',zIndex:4,pointerEvents:'none',fontSize:'clamp(14px, 3.8vw, 16px)',fontWeight:500,lineHeight:'20px',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',textAlign:'left',color:dark?'#A1A1AA':'#6B7280'}}>{focusedPlaceholder ?? animatedHint}<span className="typewriter-caret" aria-hidden="true">▏</span></span>}
+      {/* Pista partida como el buscador del selector de ciudad
+          (CountryPickerDropdown.jsx, 2 dic 2026, Jonathan: letras
+          blancas con azul, como el selector): «Buscar » en #A1A1AA y
+          la palabra en azul #60A5FA — los valores oscuros del
+          selector, porque la píldora del hero ahora es negra en los
+          dos modos. El texto tecleado va en blanco #F4F4F5 (regla
+          .hero-search-input). Este componente se comparte con el muro,
+          así que el cambio lo alcanza también ahí. */}
+      {!localSearch && (() => { const hint = focusedPlaceholder ?? animatedHint; return (
+        <span aria-hidden="true" style={{gridArea:'1 / 1',alignSelf:'center',minWidth:0,maxWidth:'100%',padding:'8px 16px 8px 44px',zIndex:4,pointerEvents:'none',fontSize:'clamp(14px, 3.8vw, 16px)',fontWeight:500,lineHeight:'20px',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',textAlign:'left',color:'#A1A1AA'}}>{hint.slice(0, 7)}<span style={{ color: '#60A5FA' }}>{hint.slice(7)}</span><span className="typewriter-caret" aria-hidden="true">▏</span></span>
+      ); })()}
       <span style={{ position: "absolute", left: 18, top: "50%", transform: "translateY(-50%)", zIndex: 5, pointerEvents: "none", display: "flex" }}>
-        <Icon name="search" size={19} color={dark ? "#A1A1AA" : "#6B7280"} />
+        <Icon name="search" size={19} color="#A1A1AA" />
       </span>
       {localSearch && <button type="button" aria-label={t("home_borrar_busqueda", "Borrar búsqueda")} onClick={handleClear}
-        style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", zIndex: 5, display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, border: 0, borderRadius: "50%", background: "transparent", color: dark ? "#F4F4F5" : "#18181B", cursor: "pointer" }}>
+        style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", zIndex: 5, display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, border: 0, borderRadius: "50%", background: "transparent", color: "#F4F4F5", cursor: "pointer" }}>
         <Icon name="x" size={18} color="currentColor" />
       </button>}
     </div>
