@@ -146,42 +146,54 @@ describe('fondo con aurora en todo el fondo', () => {
     // es transparente): el blur(24px) ya estaba, pero con el fondo sólido
     // (#2D2D31 / #F8FAFC) no se notaba nada y tapaba la foto del hero.
     // 29 nov 2026, Jonathan: el buscador también con efecto vidrio.
-    // Mismo cristal en el hero de ciudad (HomeHero) y en el inicio
-    // global (GlobalHomeView). El dado de al lado no se toca.
-    for (const file of ['../components/home/HomeHero.jsx', '../views/GlobalHomeView.jsx']) {
+    // 2 dic 2026, Jonathan: el del hero es NEGRO con cristal, como el
+    // buscador del selector de ciudad; el del inicio global
+    // (GlobalHomeView) NO se toca y sigue como estaba. El dado de al lado
+    // no se toca.
+    const checkGlass = (file, { blackOnly }) => {
       const src = read(file);
       // La regla tiene interpolaciones ${...} con llaves, así que no se
-      // puede recortar con [^}]+: se toma una ventana tras el selector.
+      // puede recortar con [^}]+: se toma una ventana tras el selector
+      // (1400: el comentario de la regla es largo y el borde va al final).
       const at = src.indexOf('.hero-search-magic-inner {');
       expect(at, `${file} debe tener .hero-search-magic-inner`).toBeGreaterThanOrEqual(0);
-      const block = src.slice(at, at + 900);
-      // Translúcido en los dos modos (no sólido): la foto se ve a través.
+      const block = src.slice(at, at + 1400);
+      // Translúcido (no sólido): la foto se ve a través.
       expect(block).toContain('rgba(45,45,49,0.55)');
-      expect(block).toContain('rgba(255,255,255,0.55)');
+      if (blackOnly) {
+        expect(block).not.toContain('rgba(255,255,255,0.55)');
+        expect(block).toContain('1px solid rgba(255,255,255,0.14)');
+        expect(src).toContain("color: #F4F4F5 !important;");
+      } else {
+        expect(block).toContain('rgba(255,255,255,0.55)');
+        expect(src).toContain("color: ${dark ? '#F4F4F5' : '#111'} !important;");
+      }
       expect(block).not.toContain('#2D2D31');
       expect(block).not.toContain('#F8FAFC');
       // Blur de cristal (con prefijo para iOS Safari).
       expect(block).toContain('backdrop-filter: blur(24px)');
       expect(block).toContain('-webkit-backdrop-filter: blur(24px)');
-      // El input sigue transparente (el cristal es la capa de atrás) y
-      // el texto/placeholder siguen con sus colores legibles.
+      // El input sigue transparente (el cristal es la capa de atrás).
       expect(src).toContain("background: transparent !important;");
-      expect(src).toContain("color: ${dark ? '#F4F4F5' : '#111'} !important;");
-    }
+    };
+    checkGlass('../components/home/HomeHero.jsx', { blackOnly: true });
+    checkGlass('../views/GlobalHomeView.jsx', { blackOnly: false });
   });
 
   it('el hero en oscuro es translúcido (no gris sólido): la aurora se ve detrás del logo y del saludo', () => {
     const hero = read('../components/home/HomeHero.jsx');
-    // Overlay del hero en oscuro: 0.42/0.34/0.48 — la aurora se ve a
-    // través cuando la foto no carga, y el texto blanco sigue legible
-    // (por encima del 0.20 que perdía el saludo en fotos claras).
-    expect(hero).toContain('rgba(6,11,20,0.42)');
-    expect(hero).toContain('rgba(6,11,20,0.34)');
-    expect(hero).toContain('rgba(6,11,20,0.48)');
-    // En modo claro sigue el degradado fuerte (legibilidad sobre fotos).
-    expect(hero).toContain('rgba(0,0,0,0.60)');
-    expect(hero).toContain('rgba(0,0,0,0.55)');
-    expect(hero).toContain('rgba(0,0,0,0.65)');
+    // Overlay del hero en oscuro: negro puro ligero 0.40/0.32/0.42
+    // (2 dic 2026, Jonathan: degradado negro ligero, el azul marino
+    // daba tinte gris) — la aurora se ve a través cuando la foto no
+    // carga, y el texto blanco sigue legible (por encima del 0.20 que
+    // perdía el saludo en fotos claras).
+    expect(hero).toContain('rgba(0,0,0,0.40)');
+    expect(hero).toContain('rgba(0,0,0,0.32)');
+    expect(hero).toContain('rgba(0,0,0,0.42)');
+    expect(hero).not.toContain('rgba(6,11,20');
+    // En modo claro el degradado es negro ligero (legibilidad sobre fotos).
+    expect(hero).toContain('rgba(0,0,0,0.48)');
+    expect(hero).toContain('rgba(0,0,0,0.40)');
   });
 
   it('respeta prefers-reduced-motion y no tapa el contenido', () => {
