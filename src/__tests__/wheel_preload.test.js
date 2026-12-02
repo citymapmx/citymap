@@ -118,7 +118,10 @@ describe('wheelPreload: enlace de precarga', () => {
 
 describe('loadData: eventos en paralelo con refreshCities', () => {
   const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
-  const eventRow = { ...ev('ev-1', '2026-11-20'), img_url: IMG, website: null };
+  // Una fecha futura para que selectHomeEvents no filtre el evento:
+  // la fecha vieja (2026-11-20) ya pasó el 2 dic 2026 y los tests
+  // dejaron de ver el evento (rendimiento gama baja).
+  const eventRow = { ...ev('ev-1', '2027-06-20'), img_url: IMG, website: null };
 
   let get;
   let doc;

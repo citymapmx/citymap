@@ -80,7 +80,7 @@ describe('A11: conteos de popularidad con caché de 6 h', () => {
   });
 });
 
-describe('A10: eventos/experiencias se piden UNA vez en arranque en frío', () => {
+describe('A10: eventos/experiencias en arranque en frío (revertido 2 dic 2026, rendimiento gama baja)', () => {
   const CITIES = [
     { slug: 'guadalajara', name: 'Guadalajara', state: 'Jalisco', lat: 20.6597, lng: -103.3496 },
     { slug: 'zapopan', name: 'Zapopan', state: 'Jalisco;guadalajara', lat: 20.7214, lng: -103.3918 },
@@ -111,14 +111,32 @@ describe('A10: eventos/experiencias se piden UNA vez en arranque en frío', () =
   const eventCalls = () => get.mock.calls.filter(([t]) => t === 'events');
   const expCalls = () => get.mock.calls.filter(([t]) => t === 'experiences');
 
-  it('en frío: una sola consulta de eventos, ya con la zona metropolitana', async () => {
+  // D2 (2 dic 2026, rendimiento gama baja): A10 se revierte en frío.
+  // El serial de A10 dejaba ~1 s muerto antes de que empezara ninguna
+  // descarga grande (el hueco hero → listas del Android de Jonathan).
+  // Ahora el early fetch sale en frío, estrecho, y el refetch de zona
+  // cubre la zona ancha: 2 consultas en la primera carga en frío, con
+  // el estado final igual al de antes (eventos de toda la zona).
+  it('en frío: el early fetch sale estrecho y el refetch de zona completa (2 consultas, estado final con la zona)', async () => {
+    const gdlEvent = { id: 'ev-gdl', title: 'GDL', date: '2027-06-20', status: 'approved', city_slug: 'guadalajara' };
+    const zapEvent = { id: 'ev-zap', title: 'ZAP', date: '2027-06-21', status: 'approved', city_slug: 'zapopan' };
+    get.mockImplementation(async (table, query = '') => {
+      if (table === 'cities') return CITIES;
+      if (table === 'events') return query.includes('zapopan') ? [gdlEvent, zapEvent] : [gdlEvent];
+      if (table === 'experiences') return [];
+      return [];
+    });
     await useDataStore.getState().loadData('guadalajara');
     const ev = eventCalls();
-    expect(ev).toHaveLength(1);
-    // El filtro ancho incluye Zapopan y Tlaquepaque (antes el early
-    // fetch salía estrecho y se repetía con la zona).
-    expect(ev[0][1]).toContain('zapopan');
-    expect(expCalls()).toHaveLength(1);
+    expect(ev).toHaveLength(2);
+    // La primera salió estrecha (antes de que resolvieran las ciudades)
+    // y la segunda ya con la zona metropolitana.
+    expect(ev[0][1]).not.toContain('zapopan');
+    expect(ev[1][1]).toContain('zapopan');
+    expect(ev[1][1]).toContain('tlaquepaque');
+    expect(expCalls()).toHaveLength(2);
+    // El estado final es el mismo que con A10: eventos de toda la zona.
+    expect(useDataStore.getState().events.map((e) => e.id).sort()).toEqual(['ev-gdl', 'ev-zap']);
   });
 
   it('en caliente (ciudades en caché): el paralelo se mantiene y tampoco se repite', async () => {

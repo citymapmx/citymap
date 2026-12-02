@@ -34,12 +34,12 @@ describe('zona metropolitana de eventos (carrera del early fetch)', () => {
   });
 
   it('en la primera carga en frío, Guadalajara trae también los eventos de Zapopan', async () => {
-    // A10 (21 nov 2026): en frío ya no hay refetch. Antes el early fetch
-    // salía estrecho (solo Guadalajara) y se repetía con la zona (2
-    // consultas); ahora, sin ciudades conocidas, no se dispara en
-    // paralelo y fetchSecondary pide UNA sola vez, ya con la zona
-    // poblada por refreshCities. El arreglo del bug de Maná sigue:
-    // la única consulta trae también Zapopan.
+    // D2 (2 dic 2026, rendimiento gama baja): A10 se revierte en frío.
+    // El serial de A10 dejaba ~1 s muerto antes de que empezara ninguna
+    // descarga grande. Ahora el early fetch sale en frío, estrecho
+    // (solo Guadalajara), y el refetch de zona cubre Zapopan y
+    // Tlaquepaque: 2 consultas en la primera carga en frío. El arreglo
+    // del bug de Maná sigue: el estado final trae también Zapopan.
     const getSpy = vi.spyOn(sb, 'get').mockImplementation(async (table, query = '') => {
       if (table === 'cities') return CITIES;
       if (table === 'events') return String(query).includes('zapopan') ? [gdlEvent, zapopanEvent] : [gdlEvent];
@@ -52,10 +52,12 @@ describe('zona metropolitana de eventos (carrera del early fetch)', () => {
       const ids = useDataStore.getState().events.map(e => e.id);
       expect(ids).toContain('gdl-1');
       expect(ids).toContain('zap-1');
-      // Una sola consulta de eventos, con el filtro ancho (zona).
+      // Dos consultas: la estrecha (antes de que resolvieran las
+      // ciudades) y la ancha con la zona metropolitana.
       const eventCalls = getSpy.mock.calls.filter(([t]) => t === 'events');
-      expect(eventCalls).toHaveLength(1);
-      expect(eventCalls[0][1]).toContain('zapopan');
+      expect(eventCalls).toHaveLength(2);
+      expect(eventCalls[0][1]).not.toContain('zapopan');
+      expect(eventCalls[1][1]).toContain('zapopan');
     } finally {
       getSpy.mockRestore();
       rpc.mockRestore();

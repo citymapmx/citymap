@@ -33,7 +33,9 @@ describe('fluidez del mapa: hallazgos chicos 6, 7 y 8', () => {
 
   it('si la precarga falla, los pines se limpian solo si sigue siendo la ciudad pedida', () => {
     const store = readSource('../store/useDataStore.js');
-    expect(store).toContain('if (requestId === cityPinsLoadId && get().cityPinsCity === targetCity)');
+    // 2 dic 2026 (rendimiento gama baja, arreglo 4): en refetch de zona
+    // el fallo NO vacía nada (los pines estrechos siguen siendo válidos).
+    expect(store).toContain('if (!refetchZone && requestId === cityPinsLoadId && get().cityPinsCity === targetCity)');
     expect(store).toContain('set({ cityPins: [] });');
   });
 
