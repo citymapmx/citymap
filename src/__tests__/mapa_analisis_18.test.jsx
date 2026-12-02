@@ -109,15 +109,17 @@ describe('análisis del mapa: E4 «Ver pasos» no tapa el póster en la tarjeta 
 });
 
 describe('análisis del mapa: E5 en navegación se puede alejar y mover el mapa (modo explorar)', () => {
-  it('arrastrar o hacer zoom a mano pausa el seguimiento; la brújula y 15 s lo reanudan', () => {
+  it('arrastrar pausa el seguimiento; el zoom manual NO lo pausa ni se revierte (2 dic 2026, zoom libre)', () => {
     expect(gmapSrc).toContain('navFollowRef');
     expect(gmapSrc).toContain('pauseNavFollow');
     expect(gmapSrc).toContain("map.current.addListener('dragstart'");
-    expect(gmapSrc).toContain("map.current.addListener('zoom_changed'");
     expect(gmapSrc).toContain('}, 15000);');
-    // El zoom programático del seguimiento no se confunde con uno manual.
-    expect(gmapSrc).toContain('lastProgrammaticZoomAtRef');
-    expect(gmapSrc).toContain('Date.now() - lastProgrammaticZoomAtRef.current < 500');
+    // El zoom es libre en navegación: no hay listener de zoom_changed
+    // que pause el seguimiento, y el zoom 18 solo se pone una vez al
+    // iniciar (el seguimiento solo mueve el centro, nunca el zoom).
+    expect(gmapSrc).not.toContain("addListener('zoom_changed'");
+    expect(gmapSrc).not.toContain('lastProgrammaticZoomAtRef');
+    expect((gmapSrc.match(/getZoom\(\) < 18/g) || []).length).toBe(1);
     // La cámara solo sigue si se está siguiendo; la flecha se mueve siempre.
     expect(gmapSrc).toContain('if (navFollowRef.current) {');
     // Al iniciar la navegación el seguimiento arranca encendido.

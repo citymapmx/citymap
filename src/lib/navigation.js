@@ -135,6 +135,29 @@ export function routeStartBearing(steps, position) {
   return bearingBetween(position, last);
 }
 
+// Rumbo por desplazamiento ACUMULADO desde un ancla (2 dic 2026,
+// Jonathan: en Chrome Android el mapa no giraba al doblar en ciudad):
+// el GPS no entrega rumbo parado o despacio y el `coords.heading`
+// de Chrome es null a baja velocidad. El respaldo viejo pedía más
+// de 5 m entre DOS fixes seguidos (~1 s), así que a menos de
+// ~18 km/h nunca salía rumbo y el mapa se quedaba en el rumbo
+// inicial, sin girar en las esquinas. Con ancla, el desplazamiento
+// se acumula entre fixes hasta pasar los 5 m y el rumbo sale aunque
+// se vaya despacio; el llamador mueve el ancla a la posición actual
+// cada vez que hay rumbo (del GPS o de aquí), así que el ancla no
+// se queda atrás. Parado (velocidad conocida <0,5 m/s) o con
+// precisión mala no se calcula: el jitter del GPS giraría el mapa
+// solo. Sin ancla o sin posición, null.
+export const NAV_BEARING_MIN_METERS = 5;
+export const NAV_BEARING_MIN_SPEED_MPS = 0.5;
+export function bearingFromAnchor(anchor, next, { speed = null, accuracy = null } = {}) {
+  if (!anchor || !next) return null;
+  if (Number.isFinite(speed) && speed < NAV_BEARING_MIN_SPEED_MPS) return null;
+  if (Number.isFinite(accuracy) && accuracy > NAV_BAD_FIX_ACCURACY_METERS) return null;
+  if (haversineMeters(anchor.lat, anchor.lng, next.lat, next.lng) < NAV_BEARING_MIN_METERS) return null;
+  return bearingBetween(anchor, next);
+}
+
 // Rumbo unificado de navegación (30 nov 2026): UNA sola fuente para
 // la flecha azul, el cono y la aguja de la brújula, todos con la misma
 // convención (0° = norte, sentido horario). Prioridad: (1) rumbo del
