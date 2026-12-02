@@ -204,15 +204,15 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // pantalla queda a -rumbo).
   const [appliedMapHeading, setAppliedMapHeading] = useState(0);
   // Modo «explorar» en navegación (30 nov 2026, análisis de la
-  // sección): si el usuario arrastra el mapa o cambia el zoom a mano,
-  // el seguimiento se pausa para que pueda mirar la ruta que viene;
-  // la flecha sigue moviéndose y girando, solo la cámara se queda
-  // donde la dejó. La brújula (recenterOnUser) lo reanuda, y también
-  // se reanuda solo tras 15 s sin tocar el mapa.
+  // sección): si el usuario arrastra el mapa, el seguimiento se pausa
+  // para que pueda mirar la ruta que viene; la flecha sigue
+  // moviéndose y girando, solo la cámara se queda donde la dejó. El
+  // zoom a mano NO pausa el seguimiento (2 dic 2026, Jonathan:
+  // zoom libre en navegación). La brújula (recenterOnUser) lo
+  // reanuda, y también se reanuda solo tras 15 s sin tocar el mapa.
   const navFollowRef = useRef(true);
   const navActiveRef = useRef(navActive);
   navActiveRef.current = navActive;
-  const lastProgrammaticZoomAtRef = useRef(0);
   const navResumeTimerRef = useRef(null);
   const pauseNavFollow = () => {
     navFollowRef.current = false;
@@ -526,12 +526,12 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     // giro (norte arriba o mapa raster), gira con el rumbo como antes.
     const mapRotated = isVectorMap(map.current) && !navNorthUp;
     if (navArrow.current.arrowEl) navArrow.current.arrowEl.style.transform = `rotate(${mapRotated ? 0 : heading}deg)`;
-    // Acercar a zoom 18 una sola vez (discreto, no por frame): si ya
-    // está a 18 no hace nada.
-    if (map.current.getZoom() < 18) {
-      lastProgrammaticZoomAtRef.current = Date.now();
-      map.current.setZoom(18);
-    }
+    // El zoom NO se toca aquí (2 dic 2026, Jonathan: el mapa tenía
+    // como un candado): antes cada fix de GPS volvía a poner zoom 18
+    // y el pellizco para alejar se revertía solo. El zoom 18 se pone
+    // una sola vez al iniciar la navegación (efecto de navActive) y
+    // después es del usuario: si aleja, el zoom alejado se queda y
+    // el seguimiento solo mueve el centro.
   }, [ok, mapReady, navActive, navPosition, navHeading, navNorthUp]);
 
   // Loop de deslizamiento de la flecha + cámara con easing (1 dic
@@ -624,33 +624,36 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // Al iniciar la navegación el seguimiento arranca encendido
   // (aunque en la navegación anterior se hubiera quedado explorando)
   // y el mapa vuelve a girar al rumbo (aunque antes se hubiera puesto
-  // norte arriba con la brújula).
+  // norte arriba con la brújula). El zoom 18 se pone UNA sola vez
+  // aquí (2 dic 2026, Jonathan: zoom libre en navegación): antes lo
+  // ponía cada fix de GPS y el pellizco para alejar se revertía solo.
   useEffect(() => {
     if (navActive) {
       navFollowRef.current = true;
       if (navResumeTimerRef.current) clearTimeout(navResumeTimerRef.current);
       setNavNorthUp(false);
+      if (map.current && map.current.getZoom() < 18) {
+        map.current.setZoom(18);
+      }
     }
   }, [navActive]);
 
   // Pausar el seguimiento al mover el mapa a mano en navegación
-  // (30 nov 2026, análisis de la sección): arrastrar o hacer zoom
-  // entra en modo «explorar». El zoom_changed del seguimiento no
-  // cuenta: el setZoom programático se marca con su hora y se ignora
-  // si fue hace menos de medio segundo.
+  // (30 nov 2026, análisis de la sección): arrastrar entra en modo
+  // «explorar» para mirar la ruta que viene. El zoom a mano NO pausa
+  // el seguimiento (2 dic 2026, Jonathan: poder alejar sin candado):
+  // antes un cambio de zoom pausaba el seguimiento 15 s y la cámara
+  // dejaba de ajustarse aunque ya se estuviera moviendo; ahora el
+  // zoom es libre y el seguimiento sigue centrando en el usuario
+  // con el zoom que él eligió. La brújula (recenterOnUser) reanuda
+  // el seguimiento tras arrastrar, y también se reanuda solo tras
+  // 15 s sin tocar el mapa.
   useEffect(() => {
     if (!ok || !map.current) return;
     const onDrag = () => { if (navActiveRef.current) pauseNavFollow(); };
-    const onZoom = () => {
-      if (!navActiveRef.current) return;
-      if (Date.now() - lastProgrammaticZoomAtRef.current < 500) return;
-      pauseNavFollow();
-    };
     const dragListener = map.current.addListener('dragstart', onDrag);
-    const zoomListener = map.current.addListener('zoom_changed', onZoom);
     return () => {
       dragListener.remove();
-      zoomListener.remove();
       if (navResumeTimerRef.current) clearTimeout(navResumeTimerRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1365,7 +1368,9 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     } else {
       map.current.panTo({ lat: pos.lat, lng: pos.lng });
     }
-    lastProgrammaticZoomAtRef.current = Date.now();
+    // El tap en la brújula sí recentra a zoom 18 a propósito (acción
+    // explícita del usuario, no el seguimiento): vuelve a centrarlo
+    // en él a zoom 18 y el seguimiento sigue solo.
     map.current.setZoom(18);
   };
 

@@ -172,8 +172,9 @@ describe('cableado: snap en MapView, loop en GMap, cruda para la lógica', () =>
     // updateNavigation recibe `next` (cruda), no la pegada.
     expect(mapSrc).toContain('updateNavigation(info.steps, navStepIndexRef.current, next, info.distanceMeters, info.durationSeconds)');
     expect(mapSrc).toContain('setNavOrigin(next)');
-    // El rumbo del GPS también sale del desplazamiento crudo.
-    expect(mapSrc).toContain('bearingBetween(prev, next)');
+    // El rumbo del GPS también sale del desplazamiento crudo, acumulado
+    // desde un ancla (2 dic 2026, giro en Chrome Android).
+    expect(mapSrc).toContain('bearingFromAnchor(headingAnchorRef.current, next, { speed, accuracy })');
   });
 
   it('GMap anima la flecha con requestAnimationFrame y limpia el loop', () => {

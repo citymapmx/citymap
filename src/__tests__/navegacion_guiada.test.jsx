@@ -178,9 +178,11 @@ describe('navegación guiada: los dos estados en la app', () => {
     expect(mapSrc).toContain('setNavRecalcSeq');
     expect(mapSrc).toContain('progress.arrived');
     expect(mapSrc).toContain('Llegaste a tu destino');
-    // El rumbo sale del GPS o del desplazamiento entre posiciones.
+    // El rumbo sale del GPS o del desplazamiento acumulado desde un
+    // ancla (2 dic 2026, giro en Chrome Android: entre fixes seguidos
+    // no llegaba a 5 m yendo despacio). El GPS manda cuando lo trae.
     expect(mapSrc).toContain('pos.coords.heading');
-    expect(mapSrc).toContain('bearingBetween(prev, next)');
+    expect(mapSrc).toContain('bearingFromAnchor(headingAnchorRef.current, next, { speed, accuracy })');
   });
 
   it('Estado 2: maniobra con calle y metros, fusionada dentro de la tarjeta', () => {
