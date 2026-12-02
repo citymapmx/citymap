@@ -44,7 +44,7 @@ import { shouldReloadOnResume, claimResumeReload } from './lib/loadRecovery.js';
 import Icon from './components/ui/Icon.jsx';
 import BrandSplash from './components/ui/BrandSplash.jsx';
 
-import { getEventStatus, CAT_EMOJI, isOpenNow, createSlug, parseMenuUrls, cleanCityPrefix, isNear } from './lib/utils.js';
+import { getEventStatus, CAT_EMOJI, isOpenNow, createSlug, parseMenuUrls, cleanCityPrefix, isNear, whatsappLink } from './lib/utils.js';
 import { bizToForm } from './lib/bizForm.js';
 const ClaimModal = lazy(() => import('./components/ClaimModal.jsx'));
 const PlanPaymentModal = lazy(() => import('./components/PlanPaymentModal.jsx'));
@@ -1064,7 +1064,13 @@ useEffect(() => {
   // BusinessStore.jsx); si tampoco hay dirección, no se abre nada.
   const goDir = useCallback((b, e) => { if (e) e.stopPropagation(); trackEvent(b.id, "maps"); const hasCoords = b && Number.isFinite(Number(b.lat)) && Number.isFinite(Number(b.lng)); const destination = hasCoords ? `${b.lat},${b.lng}` : encodeURIComponent([b?.address, b?.name].filter(Boolean).join(', ')); if (!destination) return; window.open(`https://www.google.com/maps/dir/?api=1&destination=${destination}`, "_blank"); }, [trackEvent]);
   const callPhone = useCallback((b, e) => { if (e) e.stopPropagation(); trackEvent(b.id, "phone"); window.open(`tel:${b.phone}`); }, [trackEvent]);
-  const goWhatsApp = useCallback((b, e) => { if (e) e.stopPropagation(); trackEvent(b.id, "whatsapp"); window.open(`https://wa.me/${(b.whatsapp || b.phone || "").replace(/\D/g, "")}`, "_blank"); }, [trackEvent]);
+  // E2, auditoría de secciones (1 dic 2026): la ficha abría
+  // `wa.me/3326505110` sin código de país (enlace roto). Desde el 25 nov
+  // los números se guardan a 10 dígitos, así que el 52 va siempre: se usa
+  // el mismo `whatsappLink` del carrito y de las tarjetas, que antepone el
+  // 52 y no lo duplica si el número ya lo trajera. Sin número no se abre
+  // nada (antes abría `wa.me/` vacío).
+  const goWhatsApp = useCallback((b, e) => { if (e) e.stopPropagation(); trackEvent(b.id, "whatsapp"); const url = whatsappLink(b.whatsapp || b.phone); if (url) window.open(url, "_blank"); }, [trackEvent]);
   const goWeb = useCallback((b, e) => { if (e) e.stopPropagation(); trackEvent(b.id, "website"); const url = (b.website.startsWith('http://') || b.website.startsWith('https://')) ? b.website : `https://${b.website}`; window.open(url, "_blank"); }, [trackEvent]);
   const doShare = useCallback((b, e) => {
     if (e) e.stopPropagation();
@@ -1615,7 +1621,7 @@ useEffect(() => {
   // updateCollection y deleteCollection son useCallback en useFavorites, y
   // requestWebNotifications es useCallback en useWebPush.
   const appContextValue = useMemo(() => ({
-    businessListReady, businessListError, requestWebNotifications, viewStyle, cityImg, locating, detectCity, setShowCountryPicker, city, isAdmin, setShowAdmin, search, setSearch, user, setShowAuth, toast$, setShowAddBiz, dbReady, dark, cats, activeCat, setActiveCat, T, mapPins, activeCity, banners: filteredBanners, displayList, userCoords, getKm, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, isOpen, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, globalFavCounts, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, coupons, biz: filteredBiz, AutoSlider, CAT_EMOJI, FONT_BIZ, detectedTown, detectedState,
+    businessListReady, businessListError, requestWebNotifications, viewStyle, cityImg, locating, detectCity, handleCitySelect, setShowCountryPicker, city, isAdmin, setShowAdmin, search, setSearch, user, setShowAuth, toast$, setShowAddBiz, dbReady, dark, cats, activeCat, setActiveCat, T, mapPins, activeCity, banners: filteredBanners, displayList, userCoords, getKm, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, isOpen, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, globalFavCounts, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, coupons, biz: filteredBiz, AutoSlider, CAT_EMOJI, FONT_BIZ, detectedTown, detectedState,
     // From MapView
     mapPin, setMapPin, requestLocation, allNearby,
     // From FavsView
@@ -1626,7 +1632,7 @@ useEffect(() => {
     selected, setView: noopSetView, setFade, showGallery, setShowGallery, reviews, promos, wallet, setWallet, parseMenuUrls, setShowMenuGallery, goWeb, showReview, setShowReview, reviewStar, setReviewStar, reviewText, setReviewText, reviewImgFile, setReviewImgFile, reviewImgLoading, postReview, postExperienceReview, loadExperienceReviews, sb, setReviews, setBiz: setMapPins, toggleLikeReview, setClaimBiz, callPhone,
     // Globals
     LoaderFallback, GMap
-  }), [businessListReady, businessListError, requestWebNotifications, viewStyle, cityImg, locating, detectCity, setShowCountryPicker, city, isAdmin, setShowAdmin, search, setSearch, user, setShowAuth, toast$, setShowAddBiz, dbReady, dark, cats, activeCat, setActiveCat, T, mapPins, activeCity, filteredBanners, displayList, userCoords, getKm, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, isOpen, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, globalFavCounts, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, coupons, filteredBiz, detectedTown, detectedState, mapPin, setMapPin, requestLocation, allNearby, collections, activeCollection, setActiveCollection, newColModal, setNewColModal, newColForm, setNewColForm, createCollection, updateCollection, deleteCollection, setMovingBiz, movingBiz, setCollections, filteredEvents, savedEventIds, toggleSaveEvent, selectedEvent, setSelectedEvent, setShowCreateEvent, setSavedEventIds, savedExpIds, setSavedExpIds, selected, setFade, showGallery, setShowGallery, reviews, promos, wallet, setWallet, setShowMenuGallery, goWeb, showReview, setShowReview, reviewStar, setReviewStar, reviewText, setReviewText, reviewImgFile, setReviewImgFile, reviewImgLoading, postReview, postExperienceReview, loadExperienceReviews, setReviews, setMapPins, toggleLikeReview, setClaimBiz, callPhone]);
+  }), [businessListReady, businessListError, requestWebNotifications, viewStyle, cityImg, locating, detectCity, handleCitySelect, setShowCountryPicker, city, isAdmin, setShowAdmin, search, setSearch, user, setShowAuth, toast$, setShowAddBiz, dbReady, dark, cats, activeCat, setActiveCat, T, mapPins, activeCity, filteredBanners, displayList, userCoords, getKm, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, isOpen, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, globalFavCounts, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, coupons, filteredBiz, detectedTown, detectedState, mapPin, setMapPin, requestLocation, allNearby, collections, activeCollection, setActiveCollection, newColModal, setNewColModal, newColForm, setNewColForm, createCollection, updateCollection, deleteCollection, setMovingBiz, movingBiz, setCollections, filteredEvents, savedEventIds, toggleSaveEvent, selectedEvent, setSelectedEvent, setShowCreateEvent, setSavedEventIds, savedExpIds, setSavedExpIds, selected, setFade, showGallery, setShowGallery, reviews, promos, wallet, setWallet, setShowMenuGallery, goWeb, showReview, setShowReview, reviewStar, setReviewStar, reviewText, setReviewText, reviewImgFile, setReviewImgFile, reviewImgLoading, postReview, postExperienceReview, loadExperienceReviews, setReviews, setMapPins, toggleLikeReview, setClaimBiz, callPhone]);
 
   useThirdPartyScripts(!requireCitySelection && homeCoreCity===activeCity && homeSecondaryCity===activeCity);
   // M18: precarga de Google Maps en segundo plano, con la misma condición

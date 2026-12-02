@@ -70,9 +70,15 @@ describe('imagenes: entrega más rápida sin bajar la calidad', () => {
     expect(events).toContain('srcSetWidths={SRCSET_CARD}');
     expect(events).toContain("objectFit:'cover'");
     expect(events).not.toContain("objectFit:'contain'");
-    // Sin fondo difuminado (PR #153: la regla contain + blur del PR #132
-    // queda anulada por decisión de Jonathan).
-    expect(events).not.toContain('blur(24px)');
+    // Sin fondo difuminado en el póster (PR #153: la regla contain +
+    // blur del PR #132 queda anulada por decisión de Jonathan). El
+    // `backdrop-filter` de las bandas del encabezado NO es fondo
+    // difuminado: es el cristal de la barra global y de la #524, así
+    // que se excluye de esta aserción (E-A aurora, 1 dic 2026).
+    const sinCristal = events
+      .replace(/backdropFilter:[^,}]+,?/g, '')
+      .replace(/WebkitBackdropFilter:[^,}]+,?/g, '');
+    expect(sinCristal).not.toContain('blur(24px)');
   });
 
   it('Tarjetas de negocio: srcset en las tres variantes (ProgressiveImage)', () => {

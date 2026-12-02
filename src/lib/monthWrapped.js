@@ -23,30 +23,101 @@
 //   actividad del negocio, anónima), así que no se puede atribuir una
 //   visita al usuario.
 //
-// Todo en fecha LOCAL (como businessAnalytics.js): una reseña de las
-// 22:47 en Tepic cuenta en ese día, aunque en UTC sea el día siguiente.
-import { ymdLocal } from "./businessAnalytics.js";
+// Todo en fecha LOCAL de la ciudad (America/Mexico_City), NUNCA en UTC ni
+// en la fecha del dispositivo: una reseña de las 22:47 en Tepic cuenta en
+// ese día, aunque en UTC sea el día siguiente (y una del 1º a las 02:00
+// local NO cae en el mes anterior, como pasaba cortando el ISO a UTC).
+// E-B, auditoría de secciones, 1 dic 2026: la atribución de mes de las
+// reseñas era por fecha UTC y las ~6 h del cambio de mes caían en el mes
+// equivocado. La zona es fija (la ciudad es México) aunque el teléfono
+// esté en otro huso horario.
+export const MX_TIME_ZONE = "America/Mexico_City";
 
-// Rango del mes en curso: { start, end, label, monthKey }.
+const MONTH_NAMES_ES = [
+  "enero", "febrero", "marzo", "abril", "mayo", "junio",
+  "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
+];
+
+// Partes (año, mes, día, hora, minuto, segundo) de un instante en la zona.
+function partsInTimeZone(instant, timeZone) {
+  const dtf = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+  const parts = {};
+  for (const p of dtf.formatToParts(instant)) {
+    if (p.type !== "literal") parts[p.type] = Number(p.value);
+  }
+  return parts;
+}
+
+// Desfase de la zona en un instante, en ms (local − UTC). Para
+// Mexico_City es −6 h; el signo se maneja solo.
+function tzOffsetMs(instant, timeZone) {
+  const p = partsInTimeZone(instant, timeZone);
+  const asUTC = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+  return asUTC - Math.floor(instant.getTime() / 1000) * 1000;
+}
+
+// Instante UTC de la medianoche local de una fecha civil en la zona.
+function localMidnightUTC(year, monthIndex, day, timeZone) {
+  const wallAsUTC = Date.UTC(year, monthIndex, day);
+  return new Date(wallAsUTC - tzOffsetMs(new Date(wallAsUTC), timeZone));
+}
+
+// Fecha local `YYYY-MM-DD` de un valor. Las fechas civiles (`YYYY-MM-DD`,
+// como `date`/`end_date` de eventos) ya son locales y se devuelven tal
+// cual; los ISO con hora (`created_at`) se convierten a la zona.
+export function localYMD(dateValue) {
+  if (!dateValue) return "";
+  const s = String(dateValue);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return s.slice(0, 10);
+  const p = partsInTimeZone(d, MX_TIME_ZONE);
+  const mm = String(p.month).padStart(2, "0");
+  const dd = String(p.day).padStart(2, "0");
+  return `${p.year}-${mm}-${dd}`;
+}
+
+// Rango del mes en curso: { start, end, startISO, endISO, label, monthKey }.
 // start = 'YYYY-MM-01' del mes; end = 'YYYY-MM-01' del mes siguiente
 // (límite exclusivo, para comparar con created_at ISO y con fechas
-// 'YYYY-MM-DD'). label = «noviembre de 2026».
+// 'YYYY-MM-DD'). startISO/endISO = los mismos límites como instantes UTC
+// (la medianoche local del 1º en Mexico_City), para las consultas a la
+// base: con UTC la ventana empezaba a las 18:00 del día anterior en hora
+// local y metía reseñas del mes pasado. label = «noviembre de 2026».
 export function currentMonthRange(now = new Date()) {
-  const start = new Date(now.getFullYear(), now.getMonth(), 1);
-  const end = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const p = partsInTimeZone(now, MX_TIME_ZONE);
+  const y = p.year;
+  const m = p.month; // 1..12
+  const mm = String(m).padStart(2, "0");
+  const start = `${y}-${mm}-01`;
+  const next = m === 12 ? { y: y + 1, m: 1 } : { y, m: m + 1 };
+  const end = `${next.y}-${String(next.m).padStart(2, "0")}-01`;
   return {
-    start: ymdLocal(start),
-    end: ymdLocal(end),
-    label: start.toLocaleDateString("es-MX", { month: "long", year: "numeric" }),
-    monthKey: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}`,
+    start,
+    end,
+    startISO: localMidnightUTC(y, m - 1, 1, MX_TIME_ZONE).toISOString(),
+    endISO: localMidnightUTC(next.y, next.m - 1, 1, MX_TIME_ZONE).toISOString(),
+    label: `${MONTH_NAMES_ES[m - 1]} de ${y}`,
+    monthKey: `${y}-${mm}`,
   };
 }
 
-// ¿La fecha 'YYYY-MM-DD' (o ISO) cae dentro del rango del mes?
+// ¿La fecha 'YYYY-MM-DD' (o ISO) cae dentro del rango del mes? La
+// comparación es por fecha LOCAL (America/Mexico_City), no por la fecha
+// UTC del ISO.
 export function inMonthRange(dateValue, range) {
   if (!dateValue || !range?.start || !range?.end) return false;
-  const ymd = String(dateValue).slice(0, 10);
-  return ymd >= range.start && ymd < range.end;
+  const ymd = localYMD(dateValue);
+  return Boolean(ymd) && ymd >= range.start && ymd < range.end;
 }
 
 // ¿El evento cae en el mes? Su fecha, o su rango si dura varios días y
@@ -56,8 +127,8 @@ export function eventInMonth(ev, range) {
   if (!ev?.date || !range) return false;
   if (inMonthRange(ev.date, range)) return true;
   if (!ev.end_date) return false;
-  const start = String(ev.date).slice(0, 10);
-  const end = String(ev.end_date).slice(0, 10);
+  const start = localYMD(ev.date);
+  const end = localYMD(ev.end_date);
   return start < range.end && end >= range.start;
 }
 
@@ -69,7 +140,7 @@ const VISITED_RESERVATION_STATUSES = new Set(["confirmed", "completed"]);
 // hoy sí cuenta (ya es el día de la visita).
 export function visitedBizIds({ reservations, reviews, range, todayYMD }) {
   const out = new Set();
-  const today = todayYMD || ymdLocal(new Date());
+  const today = todayYMD || localYMD(new Date());
   for (const r of reservations || []) {
     if (!r?.biz_id || !r?.date) continue;
     if (!VISITED_RESERVATION_STATUSES.has(r.status)) continue;
@@ -110,7 +181,7 @@ export function topFavoriteCategories(favIds, businesses, limit = 3) {
 // hasData: hay al menos un bloque con algo que mostrar.
 export function buildMonthSummary({ reservations, reviews, savedEvents, favorites, businesses, now = new Date() }) {
   const range = currentMonthRange(now);
-  const todayYMD = ymdLocal(now);
+  const todayYMD = localYMD(now);
   const visited = visitedBizIds({ reservations: reservations || [], reviews: reviews || [], range, todayYMD });
   const savedInMonth = (savedEvents || []).filter((ev) => eventInMonth(ev, range));
   const reviewsInMonth = (reviews || []).filter((r) => r?.created_at && inMonthRange(r.created_at, range));

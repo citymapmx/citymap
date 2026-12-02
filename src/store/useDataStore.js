@@ -15,7 +15,7 @@ const getCityFilterEq = (city) => {
   return zone ? `city_slug=in.(${zone.join(',')})` : `city_slug=eq.${city}`;
 };
 
-const getCityFilterOr = (city) => {
+export const getCityFilterOr = (city) => {
   const zone = METRO_ZONES[city];
   return zone ? zone.map(z => `city_slug.ilike.*${z}*`).join(',') : `city_slug.ilike.*${city}*`;
 };

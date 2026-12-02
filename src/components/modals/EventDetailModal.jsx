@@ -5,7 +5,8 @@ import { useUIStore } from '../../store/useUIStore';
 import { getT, FONT_BIZ, CITY_TZ } from '../../lib/constants';
 import { getThumbUrl } from '../../lib/utils';
 import { eventUrl } from '../../lib/eventUrls';
-import { eventCalendarDay, isPastEvent, upcomingEvents, formatEventCardDate } from '../../lib/eventListing';
+import { eventCalendarDay, isPastEvent, upcomingEvents, formatEventCardDate, eventsDateFilterOr } from '../../lib/eventListing';
+import { getCityFilterOr } from '../../store/useDataStore';
 import { sb, cloudUpload, cloudDelete } from '../../lib/supabase';
 import { EVENT_IMAGE_OPTIMIZE, resolveOptimizeOptions, shouldOptimizeImage } from '../../lib/imageOptimize.js';
 import Icon from '../ui/Icon';
@@ -186,7 +187,17 @@ export default function EventDetailModal() {
   useEffect(() => {
     if (!selectedEvent?.id) { setUpcoming([]); return; }
     let cancelled = false;
-    sb.get('events', '?select=id,title,title_en,description_en,slug,date,end_date,time,end_time,venue_name,venue_address,lat,lng,city_slug,img_url,img,status,description,event_category,is_recurring,biz_id,price,price_type,currency,website,visibility,active&status=eq.approved&order=date.asc&limit=40')
+    // R1, auditoría de secciones (1 dic 2026): pedía los 40 aprobados
+    // más antiguos sin filtro de fecha ni ciudad, así que en una ciudad
+    // con eventos viejos la lista salía vacía en silencio. Ahora solo
+    // próximos (`eventsDateFilterOr`) de la ciudad del evento
+    // (`getCityFilterOr`, el mismo filtro del resto de la lista),
+    // ordenados por fecha ascendente: los 40 más cercanos, no los 40
+    // más viejos. Verificación en vivo pendiente al 2 dic (Supabase
+    // restringido, 402): la verificación por tests es la que manda hoy.
+    const eventCity = String(selectedEvent.city_slug || "").split(",")[0].trim();
+    const cityFilter = eventCity ? `&or=(city_slug.eq.all,${getCityFilterOr(eventCity)})` : "";
+    sb.get('events', `?select=id,title,title_en,description_en,slug,date,end_date,time,end_time,venue_name,venue_address,lat,lng,city_slug,img_url,img,status,description,event_category,is_recurring,biz_id,price,price_type,currency,website,visibility,active&status=eq.approved${cityFilter}&${eventsDateFilterOr(todayLocal)}&order=date.asc&limit=40`)
       .then(rows => { if (!cancelled) setUpcoming(upcomingEvents(Array.isArray(rows) ? rows : [], selectedEvent, todayLocal, 4)); })
       .catch(() => { if (!cancelled) setUpcoming([]); });
     return () => { cancelled = true; };

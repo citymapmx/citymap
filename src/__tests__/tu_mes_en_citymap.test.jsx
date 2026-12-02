@@ -44,6 +44,35 @@ describe('currentMonthRange: el mes en curso, en fecha local', () => {
   });
 });
 
+describe('E-B (1 dic 2026): la atribución de mes es por fecha LOCAL (America/Mexico_City), no UTC', () => {
+  const DEC = currentMonthRange(new Date(2026, 11, 5, 12, 0, 0));
+
+  it('la ventana del mes empieza a las 00:00 locales, no a las 18:00 del día anterior', () => {
+    expect(RANGE.startISO).toBe('2026-11-01T06:00:00.000Z');
+    expect(RANGE.endISO).toBe('2026-12-01T06:00:00.000Z');
+    expect(DEC.startISO).toBe('2026-12-01T06:00:00.000Z');
+    expect(DEC.endISO).toBe('2027-01-01T06:00:00.000Z');
+  });
+
+  it('una reseña del 30 nov a las 22:47 local (1 dic 04:47 UTC) cae en noviembre, no en diciembre', () => {
+    expect(inMonthRange('2026-12-01T04:47:00Z', RANGE)).toBe(true);
+    expect(inMonthRange('2026-12-01T04:47:00Z', DEC)).toBe(false);
+  });
+
+  it('una reseña del 1 dic a las 02:00 local (08:00 UTC) cae en diciembre, no en noviembre', () => {
+    expect(inMonthRange('2026-12-01T08:00:00Z', DEC)).toBe(true);
+    expect(inMonthRange('2026-12-01T08:00:00Z', RANGE)).toBe(false);
+  });
+
+  it('buildMonthSummary cuenta esa reseña en noviembre y no en diciembre', () => {
+    const reviews = [{ id: 'r', biz_id: 'g', created_at: '2026-12-01T04:47:00Z' }];
+    const nov = buildMonthSummary({ reservations: [], reviews, savedEvents: [], favorites: [], businesses: [], now: NOW });
+    expect(nov.reviewsCount).toBe(1);
+    const dec = buildMonthSummary({ reservations: [], reviews, savedEvents: [], favorites: [], businesses: [], now: new Date(2026, 11, 5, 12, 0, 0) });
+    expect(dec.reviewsCount).toBe(0);
+  });
+});
+
 describe('eventInMonth: eventos guardados que caen en el mes', () => {
   it('la fecha dentro del mes cuenta; fuera, no; sin fecha no se puede ubicar', () => {
     expect(eventInMonth({ date: '2026-11-12' }, RANGE)).toBe(true);
@@ -215,6 +244,11 @@ describe('MonthWrapped: el componente solo usa datos reales del usuario', () => 
     expect(src).toContain('created_at=gte.');
     expect(src).toContain('created_at=lt.');
     expect(src).toContain('sb.get("events"');
+  });
+
+  it('E-B (1 dic 2026): la consulta de reseñas usa la ventana en instantes UTC locales (startISO/endISO)', () => {
+    expect(src).toContain('created_at=gte.${range.startISO}');
+    expect(src).toContain('created_at=lt.${range.endISO}');
   });
 
   it('si una consulta falla, ese dato queda como no verificable (null), no como cero inventado', () => {

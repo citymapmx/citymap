@@ -27,7 +27,11 @@ export default function MonthWrapped({ user, T, dark, t, toast$, favIds, biz, ev
       .then((rows) => { if (!cancelled) setReservations(Array.isArray(rows) ? rows : []); })
       .catch(() => { if (!cancelled) setReservations(null); });
     // Reseñas propias creadas en el mes.
-    sb.get("reviews", `?user_id=eq.${user.id}&select=id,biz_id,experience_id,created_at&created_at=gte.${range.start}&created_at=lt.${range.end}&limit=200`)
+    // Ventana en instantes UTC de la medianoche local (E-B, 1 dic 2026):
+    // con `range.start`/`range.end` (fechas civiles) la ventana empezaba
+    // a las 18:00 del día anterior en hora local y metía reseñas del mes
+    // pasado; con startISO/endISO empieza a las 00:00 locales del 1º.
+    sb.get("reviews", `?user_id=eq.${user.id}&select=id,biz_id,experience_id,created_at&created_at=gte.${range.startISO}&created_at=lt.${range.endISO}&limit=200`)
       .then((rows) => { if (!cancelled) setReviews(Array.isArray(rows) ? rows : []); })
       .catch(() => { if (!cancelled) setReviews(null); });
     // Eventos guardados: sus fechas reales desde el servidor.

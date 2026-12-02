@@ -7,13 +7,13 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUIStore } from '../../store/useUIStore';
-import { useDataStore } from '../../store/useDataStore';
+import { useDataStore, getCityFilterOr } from '../../store/useDataStore';
 import { useTranslation } from '../../hooks/useTranslation.js';
 import { getT, CITY_TZ } from '../../lib/constants';
 import { getThumbUrl } from '../../lib/utils';
 import { eventUrl } from '../../lib/eventUrls';
 import { localizedTitle } from '../../lib/i18nContent.js';
-import { eventCalendarDay, upcomingEvents, formatEventCardDate } from '../../lib/eventListing';
+import { eventCalendarDay, upcomingEvents, formatEventCardDate, eventsDateFilterOr } from '../../lib/eventListing';
 import { sb } from '../../lib/supabase';
 import Icon from '../ui/Icon';
 import AppDownloadBadges from '../AppDownloadBadges.jsx';
@@ -47,7 +47,13 @@ export default function EventNotFound() {
   useEffect(() => {
     if (!eventNotFound) { setUpcoming([]); return; }
     let cancelled = false;
-    sb.get('events', '?select=id,title,title_en,description_en,slug,date,end_date,time,end_time,venue_name,venue_address,lat,lng,city_slug,img_url,img,status,description,event_category,is_recurring,biz_id,price,price_type,currency,website,visibility,active&status=eq.approved&order=date.asc&limit=40')
+    // R1, auditoría de secciones (1 dic 2026): igual que en la ficha —
+    // pedía los 40 aprobados más antiguos sin filtro de fecha ni ciudad.
+    // Ahora solo próximos de la ciudad activa (o de todas si no hay
+    // ciudad), ordenados por fecha ascendente. Verificación en vivo
+    // pendiente al 2 dic (Supabase restringido, 402).
+    const cityFilter = effCity ? `&or=(city_slug.eq.all,${getCityFilterOr(effCity)})` : "";
+    sb.get('events', `?select=id,title,title_en,description_en,slug,date,end_date,time,end_time,venue_name,venue_address,lat,lng,city_slug,img_url,img,status,description,event_category,is_recurring,biz_id,price,price_type,currency,website,visibility,active&status=eq.approved${cityFilter}&${eventsDateFilterOr(todayLocal)}&order=date.asc&limit=40`)
       .then(rows => { if (!cancelled) setUpcoming(upcomingEvents(Array.isArray(rows) ? rows : [], { city_slug: effCity || 'all' }, todayLocal, 4)); })
       .catch(() => { if (!cancelled) setUpcoming([]); });
     return () => { cancelled = true; };
