@@ -56,9 +56,17 @@ describe('imagen del negocio al abrirlo (popup del mapa)', () => {
     expect(url).toContain('resize=contain');
   });
 
-  it('DetailView: la ficha sigue pidiendo su banner a 1200×900 (sin tocar)', () => {
+  it('DetailView: la ficha sigue pidiendo su banner a 1200×900 de fallback, con srcset 400/800/1200 (ficha lenta S3)', () => {
     const src = read('../views/DetailView.jsx');
-    expect(src).toContain('getThumbUrl(selected.photos?.find(photo => photo?.url)?.url || selected.banner_url || selected.logo_url, 1200, 900)');
+    expect(src).toContain('const heroUrl = selected.photos?.find(photo => photo?.url)?.url || selected.banner_url || selected.logo_url;');
+    expect(src).toContain('getThumbUrl(heroUrl, 1200, 900)');
+    expect(src).toContain('getThumbSrcSet(heroUrl, SRCSET_BANNER, 900)');
+    expect(src).toContain('sizes="(max-width: 600px) 100vw, 600px"');
+    expect(src).toContain('SRCSET_BANNER');
+    // Sin loading: el hero es la imagen LCP, sigue eager.
+    const heroTag = src.slice(src.indexOf('getThumbUrl(heroUrl, 1200, 900)')).split('/>')[0];
+    expect(heroTag).not.toContain('loading=');
+    expect(heroTag).toContain('decoding="async"');
   });
 
   it('BusinessStore: el banner del MENÚ sigue a 800 de ancho (PR #312, sin tocar)', () => {

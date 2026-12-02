@@ -123,9 +123,13 @@ describe('portada del menú: mismo encuadre que la ficha', () => {
     expect(bannerBlock).not.toContain('heightRequest={340}');
     expect(bannerBlock).not.toContain('1200, 900');
     const detail = read('../views/DetailView.jsx');
+    // El hero de la ficha sigue a 1200×900 (4:3, cover): la URL vive
+    // en heroUrl desde la S3 (ficha lenta) y el <img> pide
+    // getThumbUrl(heroUrl, 1200, 900) con srcset 400/800/1200.
     expect(detail).toContain(
-      'getThumbUrl(selected.photos?.find(photo => photo?.url)?.url || selected.banner_url || selected.logo_url, 1200, 900)',
+      'const heroUrl = selected.photos?.find(photo => photo?.url)?.url || selected.banner_url || selected.logo_url;',
     );
+    expect(detail).toContain('getThumbUrl(heroUrl, 1200, 900)');
     expect(detail).toContain("objectFit: \"cover\"");
   });
 });
