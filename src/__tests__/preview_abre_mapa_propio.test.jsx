@@ -58,9 +58,15 @@ describe('el tap en la preview abre nuestro mapa', () => {
     expect(detail).toContain("t('como_llegar', 'Cómo llegar')");
   });
 
-  it('sin imagen guardada la preview sigue sin pintar nada', () => {
+  it('sin imagen guardada la preview sigue sin pintar nada (solo onError la esconde)', () => {
     expect(preview).toContain('if (!business || !url || failed) return null');
-    expect(preview).toContain("display: loaded ? 'block' : 'none'");
+    expect(preview).toContain('onError={() => setFailed(true)}');
+    // Nunca más el callejón sin salida de la #523: display:none + lazy.
+    // (El comentario del componente cita el código viejo, así que el
+    // "nunca lazy" se verifica sobre la etiqueta <img> misma.)
+    expect(preview).not.toContain("display: loaded ? 'block' : 'none'");
+    const imgTag = preview.split('<img')[1].split('/>')[0];
+    expect(imgTag).not.toContain('loading');
   });
 });
 
