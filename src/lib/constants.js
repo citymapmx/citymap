@@ -98,7 +98,9 @@ const EVENT_CATS = EVENT_CATEGORIES;
 // Storage; la cuota se resetea el 2 dic 2026 o se paga Pro). Mientras esté en
 // true, la app muestra SOLO la pantalla de mantenimiento (MaintenanceScreen)
 // en lugar de todo el contenido. Para quitarla: poner en false (una línea).
-export const MAINTENANCE_MODE = true;
+// Supabase volvió el 1 dic 2026 23:23 (cuota reseteada antes de lo esperado;
+// PostgREST 200: events 404, businesses 814) — se apagó.
+export const MAINTENANCE_MODE = false;
 
 // ─── NAVIDAD ────────────────────────────────────────────────────────────────
 // Temporada navideña (1 dic – 6 ene, elección de Jonathan 29 nov 2026):

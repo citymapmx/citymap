@@ -15,9 +15,9 @@ describe('pantalla de mantenimiento', () => {
   const screen = read('../components/MaintenanceScreen.jsx');
   const constants = read('../lib/constants.js');
 
-  it('la bandera de mantenimiento está activa', () => {
-    expect(MAINTENANCE_MODE).toBe(true);
-    expect(constants).toContain('export const MAINTENANCE_MODE = true');
+  it('la bandera de mantenimiento está apagada (Supabase volvió el 1 dic 2026 23:23)', () => {
+    expect(MAINTENANCE_MODE).toBe(false);
+    expect(constants).toContain('export const MAINTENANCE_MODE = false');
   });
 
   it('App.jsx pinta la pantalla de mantenimiento antes del onboarding y del inicio', () => {
