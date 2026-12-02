@@ -27,6 +27,7 @@ import {
   wheelShouldAutoRotate,
 } from '../../lib/wheelMotion.js';
 import EventPosterFallback from './EventPosterFallback.jsx';
+import { whenFirstScreenReady } from '../../lib/homeReadiness.js';
 import { faceBrightness, normalizeAngleDeg, springSettled, springStep } from '../../lib/spring.js';
 import { useTranslation } from '../../hooks/useTranslation.js';
 
@@ -72,7 +73,7 @@ function WheelFacePlaceholder({ title, dark }) {
   );
 }
 
-export default function EventWheel3D({ events, onSelect, cityName, pillLabel, heading, datePill, T = {} }) {
+export default function EventWheel3D({ events, onSelect, cityName, citySlug = null, pillLabel, heading, datePill, T = {} }) {
   const { t } = useTranslation();
   // Título por defecto en t(): el llamador puede pasar su propio heading
   // (la página de ciudad pasa el suyo); si no, se traduce aquí. Sin
@@ -205,11 +206,33 @@ export default function EventWheel3D({ events, onSelect, cityName, pillLabel, he
   // por ref para no re-dispararse en cada fotograma del giro.
   const itemsRef = useRef(items);
   useEffect(() => { itemsRef.current = items; });
+  // 2 dic 2026 (rendimiento gama baja): la precarga de las vecinas caía
+  // en la misma ráfaga que las ~26 fotos de la primera pantalla. En la
+  // página de ciudad (con citySlug) espera a que la primera pantalla
+  // esté pintada con fotos (tope 8 s): las caras 4–7 tardan ~13 s en
+  // llegar al frente, así que hay margen. Sin citySlug (muro global)
+  // sigue como antes: precarga inmediata.
+  const wheelWarmupRef = useRef(null);
+  // Al cambiar de ciudad la espera se cancela y vuelve a empezar: la
+  // primera pantalla de la ciudad nueva aún no está pintada.
+  useEffect(() => () => {
+    if (typeof wheelWarmupRef.current === 'function') wheelWarmupRef.current();
+    wheelWarmupRef.current = null;
+  }, [citySlug]);
   useEffect(() => {
     const s = loadedFacesRef.current;
     wheelNearFaces(frontIdx, n).forEach((i) => s.add(i));
-    prefetchWheelFaces(itemsRef.current, frontIdx);
-  }, [frontIdx, n]);
+    if (wheelWarmupRef.current === 'ready' || !citySlug || typeof document === 'undefined') {
+      prefetchWheelFaces(itemsRef.current, frontIdx);
+      return;
+    }
+    if (!wheelWarmupRef.current) {
+      wheelWarmupRef.current = whenFirstScreenReady(document, citySlug, () => {
+        wheelWarmupRef.current = 'ready';
+        prefetchWheelFaces(itemsRef.current, wheelFrontIndex(rotationRef.current, stepRef.current, nRef.current));
+      }, { maxWaitMs: 8000 });
+    }
+  }, [frontIdx, n, citySlug]);
 
   const setPausedBoth = useCallback((v) => {
     pausedRef.current = v;
