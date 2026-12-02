@@ -118,7 +118,7 @@ describe('la ficha con la preview', () => {
 
   it('DetailView monta la preview en la fila de Ubicación', () => {
     expect(detail).toContain('BusinessMapPreview');
-    expect(detail).toContain("business={selected} cats={cats} T={T} onOpenDirections={(e) => goDir(selected, e)}");
+    expect(detail).toContain('business={selected} cats={cats} T={T} onOpenMap={() => { setMapPin(selected); navigate("map"); }}');
   });
 
   it('la preview usa el mismo emoji que el pin del mapa', () => {
@@ -132,8 +132,10 @@ describe('la ficha con la preview', () => {
     expect(preview).toContain('if (!business || !url || failed) return null');
   });
 
-  it('tocar la preview abre Cómo llegar', () => {
-    expect(preview).toContain('onClick={(e) => onOpenDirections?.(e)}');
+  it('tocar la preview abre NUESTRO mapa, no Cómo llegar', () => {
+    expect(preview).toContain('onClick={(e) => onOpenMap?.(e)}');
+    expect(preview).not.toContain('onOpenDirections');
+    expect(preview).not.toContain('goDir');
   });
 
   it('el cliente nunca pide nada a Google para la preview', () => {
