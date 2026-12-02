@@ -62,7 +62,11 @@ describe('flecha baja en navegación', () => {
   });
 
   it('el seguimiento y la brújula usan el destino con el desplazamiento', () => {
-    expect(gmapSrc).toContain('navCameraTarget(map.current, ref.current, navPosition.lat, navPosition.lng)');
+    // 1 dic 2026 (Jonathan: sin jaloneos): el seguimiento ya no es
+    // panTo por fix, sino el loop rAF que desliza la flecha y centra
+    // con setCenter sobre el destino al 72%. La brújula (recenter)
+    // sigue midiendo contra ese destino con la posición.
+    expect(gmapSrc).toContain('map.current.setCenter(cam)');
     expect(gmapSrc).toContain('navCameraTarget(map.current, ref.current, pos.lat, pos.lng)');
     // El «ya centrado» de la brújula se mide contra ese destino (no
     // contra la posición): con la flecha al 72%, el centro queda

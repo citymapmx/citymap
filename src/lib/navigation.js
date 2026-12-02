@@ -168,14 +168,20 @@ export function polylineLength(path) {
 }
 
 // Punto más cercano de una polilínea (proyección equirectangular,
-// válida a la escala de una ruta urbana): distancia mínima en metros
-// y cuántos metros hay desde el inicio de la polilínea hasta ese punto.
-export function nearestOnPolyline(point, path) {
+// válida a la escala de una ruta urbana): el punto proyectado sobre
+// la polilínea, su distancia en metros y cuántos metros hay desde el
+// inicio de la polilínea hasta ese punto. Es la base del map matching
+// de la flecha (1 dic 2026, Jonathan: que no se sientan jaloneos):
+// la flecha se muestra sobre la calle, no sobre el punto crudo del
+// GPS con sus metros de ruido.
+export function projectOnPolyline(point, path) {
   if (!point || !Array.isArray(path) || path.length === 0) {
-    return { distanceMeters: Infinity, alongMeters: 0 };
+    return { lat: null, lng: null, distanceMeters: Infinity, alongMeters: 0 };
   }
   if (path.length === 1) {
     return {
+      lat: path[0].lat,
+      lng: path[0].lng,
       distanceMeters: haversineMeters(point.lat, point.lng, path[0].lat, path[0].lng),
       alongMeters: 0,
     };
@@ -187,7 +193,7 @@ export function nearestOnPolyline(point, path) {
   const ky = 111320;
   const px = point.lng * kx;
   const py = point.lat * ky;
-  let best = { distanceMeters: Infinity, alongMeters: 0 };
+  let best = { lat: null, lng: null, distanceMeters: Infinity, alongMeters: 0 };
   let acc = 0;
   for (let i = 1; i < path.length; i++) {
     const ax = path[i - 1].lng * kx;
@@ -202,11 +208,18 @@ export function nearestOnPolyline(point, path) {
     const cy = ay + dy * t;
     const dist = Math.hypot(px - cx, py - cy);
     if (dist < best.distanceMeters) {
-      best = { distanceMeters: dist, alongMeters: acc + segLen * t };
+      best = { lat: cy / ky, lng: cx / kx, distanceMeters: dist, alongMeters: acc + segLen * t };
     }
     acc += segLen;
   }
   return best;
+}
+
+// Distancia mínima a una polilínea y metros hasta ese punto (misma
+// proyección que projectOnPolyline, sin el punto).
+export function nearestOnPolyline(point, path) {
+  const p = projectOnPolyline(point, path);
+  return { distanceMeters: p.distanceMeters, alongMeters: p.alongMeters };
 }
 
 // Racha de fixes seguidos fuera de ruta (30 nov 2026, análisis de

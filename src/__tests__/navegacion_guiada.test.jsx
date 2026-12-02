@@ -227,10 +227,14 @@ describe('navegación guiada: los dos estados en la app', () => {
     // gira con el rumbo como antes.
     expect(gmapSrc).toContain('rotate(${mapRotated ? 0 : heading}deg)');
     expect(gmapSrc).toContain("circle.style.background = '#4285F4'");
-    // Acercar a zoom 18 y centrar en cada fix del GPS, con la flecha
-    // al 72% del alto para ver más ruta por delante (30 nov 2026).
+    // Acercar a zoom 18 y centrar con la flecha al 72% del alto para
+    // ver más ruta por delante (30 nov 2026). 1 dic 2026 (Jonathan:
+    // sin jaloneos): el seguimiento ya no es panTo por fix (cada
+    // panTo reinterrumpía la animación anterior y rebotaba), sino un
+    // loop rAF que desliza la flecha y la cámara con setCenter.
     expect(gmapSrc).toContain('setZoom(18)');
-    expect(gmapSrc).toContain('navCameraTarget(map.current, ref.current, navPosition.lat, navPosition.lng)');
+    expect(gmapSrc).toContain('requestAnimationFrame(tick)');
+    expect(gmapSrc).toContain('map.current.setCenter(cam)');
     // En navegación el punto azul se quita (no pintar los dos).
     expect(gmapSrc).toContain('userPin.current = null');
     // El giro es por código (setHeading) y solo en mapa vectorial.

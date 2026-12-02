@@ -7,6 +7,7 @@ import { getThumbUrl, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, cat
 import { ROUTE_MODES, getRouteMode, formatRouteDistance, formatRouteDuration, formatArrivalTime, routeStepManeuverIcon } from "../lib/route.js";
 import { updateNavigation, splitStepInstruction, bearingBetween, routeStartBearing, resolveNavHeading, NAV_GPS_FRESH_MS, NAV_OFF_ROUTE_FIXES, nextOffRouteStreak } from "../lib/navigation.js";
 import { speakManeuver, stopNavVoice, speechSupported, maneuverSpeechText } from "../lib/navVoice.js";
+import { snapNavPosition } from "../lib/navSmoothing.js";
 import { watchCompass, requestCompassPermission, headingDelta } from "../lib/compass.js";
 import { haversineMeters } from "../lib/placeIdMatch.js";
 import { filterNearbyByActiveCity, belongsToActiveCity } from "../lib/nearby.js";
@@ -98,6 +99,10 @@ export default function MapView() {
   // hay botón ni voz, y nada falla. Se apaga al salir de navegación.
   const [navVoiceOn, setNavVoiceOn] = useState(false);
   const navVoiceSupported = useMemo(() => speechSupported(), []);
+  // navPosition es la posición que se MUESTRA (flecha y cámara):
+  // el fix crudo pegado a la ruta (snapNavPosition, 1 dic 2026,
+  // Jonathan: sin jaloneos). La cruda vive en navPositionRef y es
+  // la que manda en progreso, desvío y llegada.
   const [navPosition, setNavPosition] = useState(null);
   const [navHeading, setNavHeading] = useState(null);
   const [navStepIndex, setNavStepIndex] = useState(0);
@@ -320,7 +325,6 @@ export default function MapView() {
           heading = bearingBetween(prev, next);
         }
         navPositionRef.current = next;
-        setNavPosition(next);
         // El rumbo del GPS manda mientras esté fresco: se guarda con
         // su hora para que la orientación del teléfono solo entre
         // cuando se está quieto (sin rumbo de GPS reciente).
@@ -329,9 +333,20 @@ export default function MapView() {
           gpsHeadingAtRef.current = Date.now();
           setNavHeading(heading);
         }
+        // La posición que se MUESTRA (flecha y cámara) es la pegada a
+        // la ruta (1 dic 2026, Jonathan: sin jaloneos): se proyecta
+        // el fix crudo sobre la polilínea que queda desde el paso
+        // actual (antes de actualizarlo, así incluye el paso que se
+        // está terminando). El progreso, la desviación y la llegada
+        // de abajo siguen usando `next` (la cruda): medirlos con la
+        // pegada escondería el desvío (la proyección siempre cae
+        // sobre la ruta). Sin ruta todavía, se muestra la cruda.
+        // Fuera de ruta (más de 50 m) el snap devuelve la cruda, así
+        // que al desviarse la flecha vuelve sola a su posición real.
         const info = routeInfoRef.current;
-        if (!info?.steps?.length) return;
+        if (!info?.steps?.length) { setNavPosition(next); return; }
         const progress = updateNavigation(info.steps, navStepIndexRef.current, next, info.distanceMeters, info.durationSeconds);
+        setNavPosition(snapNavPosition(next, info.steps, navStepIndexRef.current));
         // Un solo fix fuera de ruta no dispara el recálculo: hacen
         // falta 2 fixes seguidos con buena precisión (E3).
         offRouteStreakRef.current = nextOffRouteStreak(offRouteStreakRef.current, progress.offRoute, accuracy);
