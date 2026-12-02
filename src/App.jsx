@@ -1638,7 +1638,7 @@ useEffect(() => {
   // M18: precarga de Google Maps en segundo plano, con la misma condición
   // que los scripts de terceros (ciudad cargada, nunca durante la
   // selección de ciudad).
-  useGoogleMapsPreload(!requireCitySelection && homeCoreCity===activeCity && homeSecondaryCity===activeCity);
+  useGoogleMapsPreload(!requireCitySelection && homeCoreCity===activeCity && homeSecondaryCity===activeCity, activeCity);
   const cityPicker = (
 <Suspense fallback={null}>
           <CountryPickerDropdown 
