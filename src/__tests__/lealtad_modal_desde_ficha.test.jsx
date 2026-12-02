@@ -72,6 +72,16 @@ describe('tarjeta de lealtad en modal desde la ficha', () => {
     expect(detail).toContain('getPrefetchedLoyaltyEntries(user)');
   });
 
+  it('la tarjeta se pide UNA sola vez: hasLoyalty se deriva de loyaltyDetailQuery (ficha lenta S4.1)', () => {
+    // Antes había una segunda query ['loyalty'] con su propio
+    // loyalty_cards?limit=1 (React Query no deduplica por queryKey
+    // distinto): 1 GET menos por apertura.
+    expect(detail).not.toContain("queryKey: ['loyalty',");
+    const calls = detail.match(/sb\.get\("loyalty_cards"/g) || [];
+    expect(calls).toHaveLength(1);
+    expect(detail).toContain('const hasLoyalty = !!loyaltyDetailQuery.data?.card;');
+  });
+
   it('la ruta /lealtad/:bizId sigue existiendo para enlaces directos', () => {
     const router = read('../router/AppRouter.jsx');
     expect(router).toContain('path="/lealtad/:bizId"');

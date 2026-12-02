@@ -217,6 +217,16 @@ describe('DetailView: la ficha carga reseñas por vía directa (bypass 17 Nov 20
     expect(reviewsCall[1]).toContain('order=created_at.desc');
   });
 
+  it('fetchFullBusiness ya no trae reviews(*) embebidas y las reseñas tienen límite (ficha lenta S4.2)', () => {
+    const db = read('../services/dbService.js');
+    expect(db).not.toContain('reviews(*)');
+    expect(db).toContain('?id=eq.${bizId}&select=*');
+    const bizReviews = db.slice(db.indexOf('export const getBusinessReviews'));
+    expect(bizReviews.split('};')[0]).toContain('limit=100');
+    const expReviews = db.slice(db.indexOf('export const getExperienceReviews'));
+    expect(expReviews.split('};')[0]).toContain('limit=100');
+  });
+
   it('DetailView carga por vía directa y la consulta embebida ya no pisa las reseñas', () => {
     const src = read('../views/DetailView.jsx');
     // Efecto sobre el id del negocio, vía directa enriquecida.

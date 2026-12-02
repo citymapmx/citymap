@@ -6,16 +6,21 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig({
   plugins: [
     {
-      // 2 dic 2026 (rendimiento gama baja): el index no precarga App ni
-      // HomeView y la cascada index → App → HomeView se pagaba en
-      // serie (cada salto ~1 s de TTFB). Inyecta modulepreload de los
-      // chunks de entrada para que el navegador los pida junto con el
-      // index. En dev no hay bundle: no hace nada.
+      // 2 dic 2026 (rendimiento gama baja): el index no precarga App y
+      // la cascada index → App se pagaba en serie (cada salto ~1 s de
+      // TTFB). Inyecta modulepreload del chunk de entrada para que el
+      // navegador lo pida junto con el index. En dev no hay bundle: no
+      // hace nada.
+      // HomeView NO se precarga (2 dic 2026, ficha lenta S2): el HTML
+      // es el mismo para / y para la ficha, así que cada ficha fría
+      // descargaba 47 KB de home en vano; con AppRouter montando
+      // HomeView detrás del detalle solo con background, la home se
+      // descarga bajo demanda al volver (lazy + Suspense fallback).
       name: 'preload-app-chunks',
       transformIndexHtml(html, ctx) {
         const bundle = ctx?.bundle;
         if (!bundle) return html;
-        const wanted = ['App', 'HomeView'];
+        const wanted = ['App'];
         const tags = [];
         for (const [fileName, chunk] of Object.entries(bundle)) {
           if (chunk.type !== 'chunk') continue;

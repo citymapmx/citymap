@@ -174,6 +174,10 @@ async function uploadToStorage(fileName, webpBuf) {
       Authorization: `Bearer ${token}`,
       apikey: ANON_KEY || token,
       'Content-Type': 'image/webp',
+      // El caché ya es correcto (2 dic 2026, ficha lenta S5): con GET
+      // real sirve `Cache-Control: public, max-age=31536000` y
+      // CF-Cache-Status HIT. NO verificar con HEAD (`curl -I`):
+      // responde `private, no-cache` y parece bug sin serlo.
       'cache-control': 'max-age=31536000',
       'x-upsert': 'true',
     },
