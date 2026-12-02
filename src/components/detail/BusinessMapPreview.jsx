@@ -2,12 +2,25 @@
 // «Imagen guardada con el emoji encima»).
 //
 // Pinta la imagen estática guardada en Storage
-// (`media/cityguide/<slug>-map.webp`) con el emoji del negocio encima
-// — el MISMO emoji que usa su pin en el mapa (`bizEmoji`, igual que en
-// `GMap.jsx`). Al tocarla abre NUESTRO mapa centrado en el negocio con
-// su pin abierto (`onOpenMap`, 2 dic 2026, Jonathan: el tap abre nuestro
-// mapa, no Cómo llegar — «Cómo llegar» de abajo sigue abriendo Google
-// Maps).
+// (`media/cityguide/<slug>-map.webp`) con el pin del negocio encima —
+// el MISMO pin que usa en el mapa (`GMap.jsx`, ver abajo). Al tocarla
+// abre NUESTRO mapa centrado en el negocio con su pin abierto
+// (`onOpenMap`, 2 dic 2026, Jonathan: el tap abre nuestro mapa, no
+// Cómo llegar — «Cómo llegar» de abajo sigue abriendo Google Maps).
+//
+// El pin espeja el mapa (2 dic 2026, Jonathan, sobre la captura de
+// Wendy's: el emoji sin círculo blanco, y con logo, la insignia del
+// mapa):
+// - Plan de pago + `logo_url` → insignia circular blanca con el logo
+//   dentro (48 px, como el círculo anterior; fondo blanco, borde,
+//   sombra; logo con `getThumbUrl(..., 100, 100)`, `objectFit: cover`,
+//   circular). Si el logo falla, se cae al emoji SIN círculo, nunca a
+//   un círculo vacío.
+// - Sin logo → el emoji DIRECTO sobre el mapa, sin círculo ni fondo,
+//   con la sombra del mapa (`textShadow`); si `bizEmoji` devuelve una
+//   ruta `.svg`/`.png`, se pinta la imagen con `drop-shadow` como en
+//   el mapa. Tamaño 28 px: el del pin seleccionado del mapa (la preview
+//   abre el mapa con el pin seleccionado).
 //
 // Si el negocio aún no tiene imagen guardada, NO se muestra nada
 // (`onError`, 404 de Storage → null): la ficha se ve como hoy, sin
@@ -24,18 +37,30 @@
 // de opacidad 0→1, y solo `onError` esconde el bloque entero.
 import { useState } from 'react';
 import { SUPABASE_URL } from '../../lib/supabase.js';
-import { bizEmoji } from '../../lib/utils.js';
+import { bizEmoji, getThumbUrl } from '../../lib/utils.js';
 import { mapPreviewUrl } from '../../lib/businessMapPreview.js';
+
+// Misma regla que el pin del mapa (`GMap.jsx`): plan de pago + logo.
+const PAID_PLANS_WITH_LOGO = ['premium', 'elite', 'fideliza', 'destacado', 'pro'];
 
 export default function BusinessMapPreview({ business, cats, T, onOpenMap }) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [logoLoaded, setLogoLoaded] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
 
   const url = mapPreviewUrl(business, SUPABASE_URL);
   if (!business || !url || failed) return null;
 
   const emoji = bizEmoji(business, cats?.find((c) => c.id === business.category)?.icon);
   const border = T?.border || 'rgba(0,0,0,0.12)';
+
+  // Insignia con logo solo como en el mapa: plan de pago + logo_url.
+  const hasLogoBadge = PAID_PLANS_WITH_LOGO.includes(business.plan) && business.logo_url && !logoFailed;
+  // ¿El «emoji» es en realidad una ruta de imagen de la categoría?
+  // Igual que el mapa: `.svg`/`.png` se pinta como <img>, no como texto.
+  const cleanEmoji = typeof emoji === 'string' ? emoji.trim() : emoji;
+  const isEmojiImg = typeof cleanEmoji === 'string' && (cleanEmoji.toLowerCase().endsWith('.svg') || cleanEmoji.toLowerCase().endsWith('.png'));
 
   return (
     <button
@@ -76,22 +101,56 @@ export default function BusinessMapPreview({ business, cats, T, onOpenMap }) {
           left: '50%',
           top: '50%',
           transform: 'translate(-50%, -50%)',
-          width: 48,
-          height: 48,
-          borderRadius: '50%',
-          background: '#FFFFFF',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          fontSize: 26,
-          lineHeight: 1,
-          boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
           pointerEvents: 'none',
           opacity: loaded ? 1 : 0,
           transition: 'opacity 300ms ease',
         }}
       >
-        {emoji}
+        {hasLogoBadge ? (
+          // Insignia circular blanca con el logo, como el pin del mapa
+          // (mismo fondo, borde y sombra). Solo se ve cuando el logo
+          // ya cargó: nunca un círculo vacío.
+          <span
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: '50%',
+              background: '#FFFFFF',
+              border: '1px solid #e5e7eb',
+              boxShadow: '0 3px 6px rgba(0,0,0,0.4)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: logoLoaded ? 1 : 0,
+              transition: 'opacity 200ms',
+            }}
+          >
+            <img
+              src={getThumbUrl(business.logo_url, 100, 100)}
+              alt=""
+              onLoad={() => setLogoLoaded(true)}
+              onError={() => setLogoFailed(true)}
+              style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%', padding: 1, boxSizing: 'border-box' }}
+            />
+          </span>
+        ) : isEmojiImg ? (
+          // Ruta de imagen de la categoría: <img> con drop-shadow,
+          // como en el mapa (nunca el texto de la ruta).
+          <img
+            src={`/${cleanEmoji}`}
+            alt=""
+            style={{ width: 28, height: 28, objectFit: 'contain', filter: 'drop-shadow(0 3px 6px rgba(0,0,0,0.4))' }}
+          />
+        ) : (
+          // Emoji directo sobre el mapa, SIN círculo ni fondo blanco:
+          // solo el emoji con la sombra del mapa.
+          <span style={{ fontSize: 28, lineHeight: 1, textShadow: '0 3px 6px rgba(0,0,0,0.4)' }}>
+            {emoji}
+          </span>
+        )}
       </span>
     </button>
   );
