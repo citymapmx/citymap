@@ -194,6 +194,17 @@ export default function GlobalHomeView() {
           ? `&or=(${worldSlugs.map((s) => `city_slug.like.*${s}*`).join(',')})`
           : '';
         const bizFilter = hostSlugs.length > 0 ? `&city_slug=in.(${hostSlugs.join(',')})` : '';
+        // D4 (2 dic 2026, rendimiento gama baja): la visita va a
+        // redirigir a la ciudad guardada y el muro se desmonta en
+        // milisegundos (o queda tapado por el splash): no se descargan
+        // sus ~490 KB. Solo cuando la ciudad guardada existe de verdad
+        // en la lista: si ya no existe no hay redirect y el muro sí
+        // tiene que cargar.
+        const savedCity = typeof localStorage !== 'undefined' ? localStorage.getItem('cg_city_slug') : null;
+        if (savedCity && isPlainRootWithSavedCity(window.location.pathname, window.location.search, window.location.hash, savedCity) && cityList.some((c) => c.slug === savedCity)) {
+          if (!cancelled) setLoading(false);
+          return;
+        }
         const [bizRes, evRes, exRes, placesRes, toursRes] = await Promise.all([
           sb.get('businesses', `?select=id,name,slug,category,emoji,logo_url,banner_url,photos,rating,review_count,city_slug,status,address,is_place,type,tagline,plan,created_at,price&status=eq.approved&plan=neq.menu&order=plan.desc,rating.desc.nullslast,id.desc&limit=${BIZ_PAGE}&offset=0${bizFilter}`).catch(() => []),
           sb.get('events', `?select=id,title,title_en,description_en,slug,date,end_date,time,end_time,venue_name,venue_address,lat,lng,city_slug,img_url,img,status,description,event_category,is_recurring,biz_id,price,price_type,currency,website&status=eq.approved${eventsDateFilter}&order=date.asc&limit=60${IS_WORLD ? likeFilter : ''}`).catch(() => []),
@@ -203,7 +214,10 @@ export default function GlobalHomeView() {
           // dependa de que aparezcan en la paginación de negocios.
           sb.get('businesses', `?select=id,name,slug,category,emoji,logo_url,banner_url,photos,rating,review_count,city_slug,status,address,is_place,type,tagline,plan,created_at,price&status=eq.approved&plan=neq.menu&or=(category.eq.lugares,category.eq.unidad%20deportiva,category.eq.playa,is_place.eq.true)&order=plan.desc,rating.desc.nullslast,id.desc&limit=60${bizFilter}`).catch(() => []),
           // Tours para la sección "Tours por ciudad": solo tipo Tour, todas las ciudades.
-          sb.get('experiences', `?select=id,title,title_en,description_en,city_slug,price,duration,gallery,booking_config,created_at&activity_type=eq.Tour&status=eq.approved&active=eq.true&order=created_at.desc&limit=200${IS_WORLD ? likeFilter : ''}`).catch(() => []),
+          // Tope 60 como el resto del muro (2 dic 2026, rendimiento
+          // gama baja): con el tope viejo esta era la consulta más
+          // pesada de toda la app (338 KB).
+          sb.get('experiences', `?select=id,title,title_en,description_en,city_slug,price,duration,gallery,booking_config,created_at&activity_type=eq.Tour&status=eq.approved&active=eq.true&order=created_at.desc&limit=60${IS_WORLD ? likeFilter : ''}`).catch(() => []),
         ]);
         if (cancelled) return;
         const bizRows = Array.isArray(bizRes) ? bizRes : [];

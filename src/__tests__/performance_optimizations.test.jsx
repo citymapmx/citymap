@@ -195,7 +195,10 @@ describe('Performance Optimizations - Banner & Event Loading', () => {
       await new Promise(r => setTimeout(r, 25));
       expect(useDataStore.getState().events.length).toBe(1);
       expect(useDataStore.getState().raffles).toEqual([]);
-      expect(useDataStore.getState().homeSecondaryCity).toBe(null);
+      // 2 dic 2026 (rendimiento gama baja, arreglo 1a): la rueda ya no
+      // espera a rifas/promos/cupones, así que homeSecondaryCity se fija
+      // con eventos+experiencias aunque esas tres sigan pendientes.
+      expect(useDataStore.getState().homeSecondaryCity).toBe('guadalajara');
 
       // Al resolver el resto, todo completa sin romper nada.
       resolveSlowRest([{ id: 'x-1' }]);

@@ -5,6 +5,28 @@ import { VitePWA } from 'vite-plugin-pwa'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
+    {
+      // 2 dic 2026 (rendimiento gama baja): el index no precarga App ni
+      // HomeView y la cascada index → App → HomeView se pagaba en
+      // serie (cada salto ~1 s de TTFB). Inyecta modulepreload de los
+      // chunks de entrada para que el navegador los pida junto con el
+      // index. En dev no hay bundle: no hace nada.
+      name: 'preload-app-chunks',
+      transformIndexHtml(html, ctx) {
+        const bundle = ctx?.bundle;
+        if (!bundle) return html;
+        const wanted = ['App', 'HomeView'];
+        const tags = [];
+        for (const [fileName, chunk] of Object.entries(bundle)) {
+          if (chunk.type !== 'chunk') continue;
+          const name = chunk.name || fileName.replace(/^assets\//, '').replace(/\.[^.]+$/, '');
+          if (!wanted.includes(name)) continue;
+          const href = fileName.startsWith('/') ? fileName : `/${fileName}`;
+          tags.push({ tag: 'link', attrs: { rel: 'modulepreload', href, crossorigin: '' } });
+        }
+        return tags.length ? { html, tags } : html;
+      },
+    },
     react({
       babel: {
         plugins: [
