@@ -1141,10 +1141,16 @@ export default function MapView() {
                 <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "50%", background: "linear-gradient(to top, rgba(0,0,0,0.8), transparent)", pointerEvents: "none" }} />
                 <div style={{ position: "absolute", bottom: 16, left: 12, right: 12, zIndex: 2, textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
                   <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 15, color: "#fff", textShadow: "0 2px 8px rgba(0,0,0,0.8)", lineHeight: 1.1 }}>{mapPin.title}</div>
+                  {/* Sin «Ver detalles» a pantalla completa (2 dic 2026,
+                      Jonathan): ahí sobra — se llega desde la ficha y la
+                      tarjeta entera ya abre el evento al tocarla. En
+                      incrustado la fila sigue: es la entrada a la ficha. */}
+                  {!mapFullScreen && (
                   <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
                     <div style={{ display: "inline-block", background: navT.text, color: navT.bg, padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2 }}>{t("ver_detalles", "Ver detalles")}</div>
                     {!hideRouteButton && (<button className="press" onClick={(e) => { e.stopPropagation(); startRouteFromCard(); }} style={{ display: "inline-block", background: navT.text, color: navT.bg, padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2, border: "none", cursor: "pointer", fontFamily: "inherit" }}>Iniciar ruta</button>)}
                   </div>
+                  )}
                 </div>
               </div>
               {/* Controles de ruta DEBAJO de la foto (E4, 30 nov 2026,
@@ -1299,11 +1305,17 @@ export default function MapView() {
                     en claro): «Iniciar ruta» usa el mismo fondo invertido
                     que «Ver detalles» (navT.text sobre navT.bg).
                     Restaurado en la PR del azul Facebook: la fusión de la
-                    #551 lo había revertido a la versión anterior. */}
+                    #551 lo había revertido a la versión anterior.
+                    A pantalla completa la fila no se pinta (2 dic 2026,
+                    Jonathan): «Ver detalles» sobra — se llega desde la
+                    ficha — e «Iniciar ruta» ya vive en la barra inferior.
+                    En incrustado la fila sigue intacta. */}
+                {!mapFullScreen && (
                 <div style={{ display: "flex", gap: 8 }}>
                   <button className="press" onClick={() => { setOpenedFromMap(true); handleCardTap(mapPin); setMapPin(null); }} style={{ flex: 1, background: navT.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: navT.bg, cursor: "pointer", fontFamily: "inherit" }}>{t("ver_detalles", "Ver detalles")}</button>
                   {!hideRouteButton && (<button className="press" onClick={startRouteFromCard} style={{ flex: 1, background: navT.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: navT.bg, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="nav" size={13} color={navT.bg} /> Iniciar ruta</button>)}
                 </div>
+                )}
                 {/* «Abrir en Google Maps» (2 dic 2026, Jonathan: abrir
                     con Maps en algunas partes): enlace de texto bajo los
                     dos botones — NO un tercer botón, para no romper el
