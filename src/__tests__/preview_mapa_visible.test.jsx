@@ -7,8 +7,11 @@
 // la preview quedaba invisible PARA SIEMPRE, en todos los negocios —
 // aunque la imagen existiera en Storage (caso Restaurante Casa Luna).
 // El arreglo: el botón siempre se renderiza y reserva el espacio 16/9,
-// la imagen carga ansiosa y entra con fundido 0→1, y solo `onError`
-// (404) esconde el bloque entero.
+// la imagen entra con fundido 0→1, y solo `onError`
+// (404) esconde el bloque entero. Con el botón siempre visible el lazy
+// es seguro (2 dic 2026, ficha lenta S1): la imagen se descarga al
+// acercarse al viewport y `onLoad` se dispara; el bug era
+// display:none + lazy, no el lazy solo.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
@@ -22,11 +25,18 @@ describe('la preview del mapa se ve (bug display:none + lazy de la #523)', () =>
     expect(preview).toContain("display: 'block'");
   });
 
-  it('la imagen no es lazy: carga ansiosa para que onLoad se dispare', () => {
+  it('la imagen es lazy: se descarga al acercarse al viewport (ficha lenta S1)', () => {
     // El comentario del componente cita el código viejo, así que se
     // verifica sobre la etiqueta <img> misma, no sobre todo el archivo.
-    const imgTag = preview.split('<img')[1].split('/>')[0];
-    expect(imgTag).not.toContain('loading');
+    // (El comentario menciona `<img>` en texto, así que se busca el
+    // <img> real por su src={url}, no el primer `<img` del archivo.)
+    // El lazy es seguro porque el botón siempre se renderiza con su
+    // 16/9 (nunca display:none): la imagen intersecta el viewport y
+    // onLoad se dispara. El bug de la #523 era display:none + lazy.
+    const imgStart = preview.lastIndexOf('<img', preview.indexOf('src={url}'));
+    const imgTag = preview.slice(imgStart, preview.indexOf('/>', imgStart));
+    expect(imgTag).toContain('loading="lazy"');
+    expect(imgTag).toContain('decoding="async"');
     expect(preview).toContain('onLoad={() => setLoaded(true)}');
   });
 

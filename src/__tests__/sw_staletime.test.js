@@ -145,6 +145,17 @@ describe('MenuView: staleTime del menú subido (5 → 30 min)', () => {
     const detail = readSource('../../src/views/DetailView.jsx');
     expect(detail).toContain('staleTime: 5 * 60 * 1000');
   });
+
+  it('DetailView: loyaltyDetail 15 min y hasMenu 30 min (ficha lenta S4.3)', () => {
+    const detail = readSource('../../src/views/DetailView.jsx');
+    expect(detail).toContain('LOYALTY_DETAIL_STALE_TIME = 15 * 60 * 1000');
+    expect(detail).toContain('HAS_MENU_STALE_TIME = 30 * 60 * 1000');
+    expect(detail).toContain('staleTime: LOYALTY_DETAIL_STALE_TIME');
+    expect(detail).toContain('staleTime: HAS_MENU_STALE_TIME');
+    // fullBusiness conserva su 5 min explícito (lo exige este mismo
+    // archivo): el global ya es 5 min, pero no se toca.
+    expect(detail).toContain('staleTime: 5 * 60 * 1000');
+  });
 });
 
 describe('DetailView: prefetch de la ruta del menú al abrir la ficha', () => {

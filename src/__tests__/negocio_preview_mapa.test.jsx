@@ -125,17 +125,22 @@ describe('la ficha con la preview', () => {
     expect(preview).toContain('bizEmoji(business');
   });
 
-  it('sin imagen guardada no pinta nada: solo onError la esconde (null); nunca display:none + lazy', () => {
+  it('sin imagen guardada no pinta nada: solo onError la esconde (null); nunca display:none, la imagen sí es lazy (S1)', () => {
     // Bug de la #523 (2 dic 2026): `display: none` hasta onLoad con la
     // imagen en lazy = la imagen nunca se descarga y la preview queda
     // invisible para siempre. El botón siempre se renderiza y la
-    // imagen entra con fundido; solo el fallo la esconde.
+    // imagen entra con fundido; solo el fallo la esconde. El lazy es
+    // seguro ahora (ficha lenta S1): el botón nunca es display:none,
+    // así que la imagen intersecta el viewport al hacer scroll.
     expect(preview).not.toContain("display: loaded ? 'block' : 'none'");
     // El comentario explica el bug citando el código viejo, así que el
-    // "nunca lazy" se verifica sobre la etiqueta <img> misma, no sobre
-    // todo el archivo.
-    const imgTag = preview.split('<img')[1].split('/>')[0];
-    expect(imgTag).not.toContain('loading');
+    // lazy se verifica sobre la etiqueta <img> misma, no sobre
+    // todo el archivo. (El comentario menciona `<img>` en texto, así
+    // que se busca el <img> real por su src={url}.)
+    const imgStart = preview.lastIndexOf('<img', preview.indexOf('src={url}'));
+    const imgTag = preview.slice(imgStart, preview.indexOf('/>', imgStart));
+    expect(imgTag).toContain('loading="lazy"');
+    expect(imgTag).toContain('decoding="async"');
     expect(preview).toContain("display: 'block'");
     expect(preview).toContain('opacity: loaded ? 1 : 0');
     expect(preview).toContain('onLoad={() => setLoaded(true)}');

@@ -39,7 +39,7 @@ import StarRow from "../components/ui/StarRow.jsx";
 import { ErrorBoundary } from "../components/ErrorBoundary.jsx";
 import { haptic } from "../lib/utils.js";
 import { useTranslation } from "../hooks/useTranslation.js";
-import { CAT_EMOJI, createSlug, formatPriceRange, getEventStatus, isOpenNow, getThumbUrl, getCategoryDescription, parseMenuUrls, getScheduleStatus, getSmartScheduleInfo } from "../lib/utils";
+import { CAT_EMOJI, createSlug, formatPriceRange, getEventStatus, isOpenNow, getThumbUrl, getThumbSrcSet, SRCSET_BANNER, getCategoryDescription, parseMenuUrls, getScheduleStatus, getSmartScheduleInfo } from "../lib/utils";
 
 const MapPicker = lazy(() => import('../components/map/MapPicker.jsx'));
 const Gallery = lazy(() => import('../components/Gallery.jsx'));
@@ -50,7 +50,12 @@ import BusinessStore from '../components/store/BusinessStore.jsx';
 import MercadoLibreShowcase from '../components/MercadoLibreShowcase.jsx';
 import { Helmet } from 'react-helmet-async';
 
-
+// staleTime de las consultas de la ficha (2 dic 2026, ficha lenta
+// S4.3): el default global ya es 5 min (main.jsx); estos dos se
+// alargan porque casi no cambian (la tarjeta de lealtad y si el
+// negocio tiene menú), como hace MenuView con MENU_STALE_TIME.
+const LOYALTY_DETAIL_STALE_TIME = 15 * 60 * 1000;
+const HAS_MENU_STALE_TIME = 30 * 60 * 1000;
 
 export default function DetailView() {
   const { t, lang } = useTranslation();
@@ -99,21 +104,14 @@ export default function DetailView() {
   const isOpen = (b) => isOpenNow(b, city?.timezone || "America/Mexico_City");
 
   
-  const { data: hasLoyalty = false } = useQuery({
-    queryKey: ['loyalty', selected?.id],
-    queryFn: async () => {
-      const res = await sb.get("loyalty_cards", `?biz_id=eq.${selected.id}&active=eq.true&limit=1`);
-      return !!res?.[0];
-    },
-    enabled: !!selected?.id
-  });
-
   // Tarjeta + membresía para el modal de lealtad (nov 2026): el botón
   // «Tarjeta Lealtad» ya no navega a /lealtad/:bizId, abre el modal en
   // la ficha, así que la tarjeta y la membresía se cargan al abrir la
   // ficha, igual que LoyaltyCardView. La tarjeta siempre se consulta
   // (un no-miembro también debe ver el formulario de alta); para la
   // membresía sirve de atajo la precarga del perfil, si ya la trae.
+  // staleTime 15 min (2 dic 2026, ficha lenta S4.3): la tarjeta casi no
+  // cambia; al volver a la ficha no se vuelve a pedir.
   const loyaltyDetailQuery = useQuery({
     queryKey: ['loyaltyDetail', selected?.id, user?.id],
     queryFn: async () => {
@@ -133,8 +131,16 @@ export default function DetailView() {
       }
       return { card, member };
     },
-    enabled: !!selected?.id
+    enabled: !!selected?.id,
+    staleTime: LOYALTY_DETAIL_STALE_TIME
   });
+
+  // 2 dic 2026 (ficha lenta S4.1): la píldora «Tarjeta Lealtad» se
+  // deriva de loyaltyDetailQuery en vez de pedir loyalty_cards una
+  // segunda vez con otro queryKey (React Query no deduplica): 1 GET
+  // menos por apertura. La píldora sale en falso hasta que resuelve
+  // la consulta, igual que antes con la query propia.
+  const hasLoyalty = !!loyaltyDetailQuery.data?.card;
 
   const { data: hasMenu = false } = useQuery({
     queryKey: ['hasMenu', selected?.id],
@@ -142,7 +148,8 @@ export default function DetailView() {
       const res = await sb.get("store_categories", `?business_id=eq.${selected.id}&limit=1&select=id`);
       return !!(res && res.length > 0);
     },
-    enabled: !!selected?.id && ["premium", "elite", "fideliza"].includes(selected?.plan)
+    enabled: !!selected?.id && ["premium", "elite", "fideliza"].includes(selected?.plan),
+    staleTime: HAS_MENU_STALE_TIME
   });
   const now = useTimeStore(s => s.now);
 
@@ -275,10 +282,10 @@ export default function DetailView() {
       const res = await dbService.fetchFullBusiness(selected.id);
       if (res && res.length > 0) {
         const fullData = { ...selected, ...res[0], _fullFetched: true };
-        // Las reseñas ya NO se cargan por esta consulta: la vía directa
-        // (efecto sobre selected.id, abajo) es la única fuente. Si esta
-        // consulta falla, la sección no se queda vacía. Se quitan del
-        // objeto para no colarlas en `selected`.
+        // Guarda: fetchFullBusiness ya no trae reviews embebidas
+        // (ficha lenta S4.2), pero una copia vieja en caché sí puede
+        // traerlas; se quitan para no colarlas en `selected` (la vía
+        // directa es la única fuente de reseñas).
         delete fullData.reviews;
         setSelected(fullData);
         return fullData;
@@ -360,6 +367,10 @@ export default function DetailView() {
   }, [selected?.video_url]);
 
   if (!selected) return null;
+  // Hero de la ficha (2 dic 2026, ficha lenta S3): la URL se extrae una
+  // sola vez para el src (fallback 1200×900, sin tocar) y el srcset
+  // 400/800/1200. Sin `loading` (eager: es la imagen LCP).
+  const heroUrl = selected.photos?.find(photo => photo?.url)?.url || selected.banner_url || selected.logo_url;
   const isElite = false; // Desactivado por petición del usuario
           const dText = T.text;
           const dSub = dark ? '#B0B7C3' : '#5F6B7A';
@@ -394,7 +405,7 @@ export default function DetailView() {
       >
         {/* Header Image Full Bleed */}
             <div style={{ height: (selected.banner_url || selected.photos?.[0]?.url || selected.logo_url) ? (isElite ? "40vh" : 220) : 64, position: "relative", background: dark ? "#232326" : "#E5E7EB", overflow: "hidden", flexShrink: 0 }}>
-              {(selected.banner_url || selected.photos?.[0]?.url || selected.logo_url) && <img src={getThumbUrl(selected.photos?.find(photo => photo?.url)?.url || selected.banner_url || selected.logo_url, 1200, 900)} alt={t('detalle_foto_de', 'Foto de {nombre}').replace('{nombre}', selected.name)} style={{ width: "100%", height: "100%", objectFit: "cover", backgroundColor: "transparent" }} />}
+              {(selected.banner_url || selected.photos?.[0]?.url || selected.logo_url) && <img src={getThumbUrl(heroUrl, 1200, 900)} srcSet={getThumbSrcSet(heroUrl, SRCSET_BANNER, 900)} sizes="(max-width: 600px) 100vw, 600px" decoding="async" alt={t('detalle_foto_de', 'Foto de {nombre}').replace('{nombre}', selected.name)} style={{ width: "100%", height: "100%", objectFit: "cover", backgroundColor: "transparent" }} />}
               {isElite && <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "50%", background: "linear-gradient(to top, #111111 0%, rgba(17,17,17,0) 100%)" }} />}
               <div style={{ position: "absolute", top: safeAreaTop(12), left: 16, right: 16, display: "flex", justifyContent: "space-between", alignItems: "center", zIndex: 20 }}>
                 <button aria-label={t('comun_volver', 'Volver')} className="press" onClick={() => {

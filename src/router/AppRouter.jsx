@@ -136,7 +136,17 @@ export default function AppRouter(props) {
   const contentLocation = background || location;
   // Keep the actual source screen mounted under a detail, rather than loading
   // an unrelated HomeView when opening an event from Plans or a business from Map.
-  const showHomeView = isHomePath(contentLocation.pathname) && !isEventDetailPath(contentLocation.pathname);
+  // 2 dic 2026 (ficha lenta S2): en enlace frío (detalle SIN background)
+  // HomeView NO se monta detrás: su chunk (47 KB) no se descarga hasta
+  // volver a la home, donde navigate("home") dispara el lazy() con el
+  // fallback de Suspense. Con background (tap en tarjeta desde la home)
+  // se monta como siempre: el atrás es instantáneo y no hay remontaje.
+  // Una ficha fría ES home path y detalle a la vez (isHomePath la
+  // acepta), así que sin esta guarda quitar el preload de vite.config
+  // solo no ahorraría nada: el chunk se descargaría al montar igual.
+  const showHomeView = (showDetail && !background)
+    ? false
+    : isHomePath(contentLocation.pathname) && !isEventDetailPath(contentLocation.pathname);
   // La raíz "/" es el muro global (todas las ciudades); "/:ciudad" sigue siendo el inicio de esa ciudad.
   const isGlobalHome = contentLocation.pathname === '/';
 
@@ -159,6 +169,11 @@ export default function AppRouter(props) {
             Always kept mounted when on home or detail paths.
             This avoids the React.lazy remount / Suspense white-screen
             bug that occurred when pressing back from a detail view.
+            EXCEPCIÓN (2 dic 2026, ficha lenta S2): en enlace frío
+            (detalle sin background) HomeView NO se monta detrás, para
+            no descargar su chunk (47 KB) en vano; al cerrar la ficha,
+            navigate("home") dispara el lazy() con el fallback de
+            Suspense. Con background se monta como siempre.
         ──────────────────────────────────────────────────────────────── */}
         {showHomeView && (isGlobalHome ? <GlobalHomeView /> : <div inert={showDetail || undefined}><HomeView isBackground={showDetail} /></div>)}
 

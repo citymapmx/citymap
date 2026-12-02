@@ -52,12 +52,15 @@ export const enrichReviewsWithAvatars = async (reviews) => {
 };
 
 export const getBusinessReviews = async (bizId) => {
-  const rows = await sb.get("reviews", `?biz_id=eq.${bizId}&order=created_at.desc`);
+  // limit=100 (2 dic 2026, ficha lenta S4.2): sin límite latente; la
+  // tabla tiene 387 filas y máx. 6 por negocio, pero la ficha solo
+  // pinta 3 (o todas con «ver más») y el contador es de Google.
+  const rows = await sb.get("reviews", `?biz_id=eq.${bizId}&order=created_at.desc&limit=100`);
   return enrichReviewsWithAvatars(rows);
 };
 
 export const getExperienceReviews = async (expId) => {
-  const rows = await sb.get("reviews", `?experience_id=eq.${expId}&order=created_at.desc`);
+  const rows = await sb.get("reviews", `?experience_id=eq.${expId}&order=created_at.desc&limit=100`);
   return enrichReviewsWithAvatars(rows);
 };
 
@@ -89,7 +92,11 @@ export const updateBusinessStats = async (bizId, updates) => {
 
 export const fetchFullBusiness = async (bizId) => {
   try {
-    const res = await sb.get("businesses", `?id=eq.${bizId}&select=*,reviews(*)`);
+    // select=* (2 dic 2026, ficha lenta S4.2): ya no se trae la tabla
+    // reviews embebida; las reseñas llegan por vía directa
+    // (getBusinessReviews) y DetailView las borraba del objeto para
+    // no colarlas en selected.
+    const res = await sb.get("businesses", `?id=eq.${bizId}&select=*`);
     if (Array.isArray(res) && res.length > 0) saveBizCache(bizId, res[0]);
     return res;
   } catch (err) {

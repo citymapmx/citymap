@@ -33,8 +33,15 @@
 // descarga (no tiene caja, nunca intersecta el viewport), así que
 // `onLoad` nunca se dispara y la preview queda invisible para siempre.
 // Por eso el botón siempre se renderiza (reserva el espacio 16/9 para
-// no mover el contenido), la imagen carga ansiosa y entra con un fundido
-// de opacidad 0→1, y solo `onError` esconde el bloque entero.
+// no mover el contenido) y solo `onError` esconde el bloque entero.
+//
+// El lazy ES seguro ahora (2 dic 2026, ficha lenta S1): el botón
+// siempre se renderiza con su 16/9, nunca `display: none`, así que la
+// imagen intersecta el viewport al hacer scroll y `onLoad` se dispara.
+// No revertir a eager creyendo que revive la #523: el bug era
+// display:none + lazy, no el lazy solo. Matiz: un negocio sin imagen
+// guardada colapsa el bloque al acercarse al viewport en vez de al
+// montar (aceptado: hay 806 previews guardadas).
 import { useState } from 'react';
 import { SUPABASE_URL } from '../../lib/supabase.js';
 import { bizEmoji, getThumbUrl } from '../../lib/utils.js';
@@ -89,6 +96,8 @@ export default function BusinessMapPreview({ business, cats, T, onOpenMap }) {
       <img
         src={url}
         alt={`Mapa de ${business.name || 'el negocio'}`}
+        loading="lazy"
+        decoding="async"
         onLoad={() => setLoaded(true)}
         onError={() => setFailed(true)}
         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: loaded ? 1 : 0, transition: 'opacity 300ms ease' }}
@@ -131,6 +140,8 @@ export default function BusinessMapPreview({ business, cats, T, onOpenMap }) {
             <img
               src={getThumbUrl(business.logo_url, 100, 100)}
               alt=""
+              loading="lazy"
+              decoding="async"
               onLoad={() => setLogoLoaded(true)}
               onError={() => setLogoFailed(true)}
               style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%', padding: 1, boxSizing: 'border-box' }}

@@ -376,12 +376,23 @@ describe('rendimiento: arreglo 5 — muro en / con ciudad guardada + tours a 60'
 });
 
 describe('rendimiento: arreglo 3 — modulepreload y ráfaga de la rueda', () => {
-  it('vite.config.js inyecta modulepreload de App y HomeView', () => {
+  it('vite.config.js inyecta modulepreload solo de App: HomeView ya no se precarga en fichas (ficha lenta S2)', () => {
     const src = readFileSync(new URL('../../vite.config.js', import.meta.url), 'utf8');
     expect(src).toContain('modulepreload');
     expect(src).toContain('transformIndexHtml');
     expect(src).toContain("'App'");
-    expect(src).toContain("'HomeView'");
+    expect(src).not.toContain("'HomeView'");
+  });
+
+  it('AppRouter monta HomeView detrás del detalle solo con background (ficha lenta S2)', () => {
+    const src = readFileSync(new URL('../router/AppRouter.jsx', import.meta.url), 'utf8');
+    // Enlace frío (detalle sin background): HomeView no se monta, su
+    // chunk no se descarga hasta volver a la home.
+    expect(src).toContain('showDetail && !background');
+    // Con background (tap desde la home) se monta como siempre.
+    expect(src).toContain('isHomePath(contentLocation.pathname)');
+    // isHomePath no se toca: una ficha fría sigue siendo home path.
+    expect(src).toContain('function isHomePath(pathname)');
   });
 
   it('la rueda difiere su precarga hasta la primera pantalla y HomeEvents le pasa la ciudad', () => {
