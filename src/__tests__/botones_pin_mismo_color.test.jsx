@@ -56,11 +56,12 @@ describe('botones de la tarjeta del pin del mismo color por modo (2 dic 2026)', 
     expect((mapSrc.match(/<Icon name="nav" size=\{13\} color=\{navT\.bg\} \/> Iniciar ruta<\/button>/g) || []).length).toBe(2);
   });
 
-  it('la barra inferior de vista previa y «Finalizar» no se tocan (estilo propio oscuro fijo)', () => {
+  it('la barra inferior de vista previa y «Finalizar» son azul Facebook (mismo estilo, otro color)', () => {
     // El «Iniciar ruta» de la barra inferior NO comparte el estilo
-    // de la tarjeta: es #0F172A fijo con texto blanco, y así se
-    // queda a propósito — la regla es solo para las tarjetas.
-    expect(mapSrc).toContain('style={{ background: "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>');
+    // de la tarjeta: es #1877F2 fijo con texto blanco (2 dic 2026,
+    // Jonathan: azul Facebook en lugar del marino #0F172A) — la
+    // regla de los botones del mismo color es solo para las tarjetas.
+    expect(mapSrc).toContain('style={{ background: "#1877F2", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>');
     expect(mapSrc).toContain('onClick={stopNavigation}');
   });
 });
