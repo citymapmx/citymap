@@ -42,8 +42,8 @@ describe('el tap en la preview abre nuestro mapa', () => {
   const detail = read('../views/DetailView.jsx');
   const preview = read('../components/detail/BusinessMapPreview.jsx');
 
-  it('DetailView pone el pin y navega al mapa', () => {
-    expect(detail).toContain('onOpenMap={() => { setMapPin(selected); navigate("map"); }}');
+  it('DetailView pone el pin, amplía el mapa y navega a él', () => {
+    expect(detail).toContain('onOpenMap={() => { setMapPin(selected); setMapFullScreen(true); navigate("map"); }}');
   });
 
   it('la preview llama onOpenMap y ya no menciona direcciones', () => {
