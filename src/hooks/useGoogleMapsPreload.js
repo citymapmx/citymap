@@ -6,9 +6,14 @@ import { scheduleGoogleMapsPreload } from '../lib/googleMapsPreload.js';
 // vez que se toca. Mismo patrón que useThirdPartyScripts (idle con tope
 // de 2 s) y misma condición de activación: nunca durante la selección
 // de ciudad, solo cuando el contenido de la ciudad ya está listo.
-export default function useGoogleMapsPreload(enabled = true) {
+//
+// 2 dic 2026 (rendimiento gama baja): con la ciudad conocida, la
+// precarga espera además a que la primera pantalla esté pintada CON
+// fotos (tope 10 s) y se salta con ahorro de datos o conexión lenta.
+// Sin ciudad no hay primera pantalla que esperar: camino viejo.
+export default function useGoogleMapsPreload(enabled = true, citySlug = null) {
   useEffect(() => {
     if (!enabled) return;
-    return scheduleGoogleMapsPreload();
-  }, [enabled]);
+    return scheduleGoogleMapsPreload(window, document, { citySlug });
+  }, [enabled, citySlug]);
 }

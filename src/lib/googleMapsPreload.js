@@ -1,4 +1,5 @@
 import { GMAPS_KEY } from './supabase.js';
+import { whenFirstScreenReady } from './homeReadiness.js';
 
 // El script de Google Maps, en UN solo lugar (M18, 21 nov 2026): lo usan
 // tanto la precarga como los dos useGMaps (el mapa principal y el del
@@ -24,13 +25,60 @@ export function ensureGoogleMapsScript(doc = document) {
   return el;
 }
 
+// ¿Conviene saltarse la precarga en este dispositivo? Con ahorro de
+// datos activado o conexión lenta (2G/3G) la descarga de 426 KB roba
+// ancho de banda a las fotos de la primera pantalla y el usuario quizá
+// ni abra el mapa: en ese caso el script se baja solo al abrir el mapa
+// (useGMaps), nunca en segundo plano. Sin Network Information API no se
+// salta nada (escritorio y navegadores sin la API siguen como antes).
+export function shouldSkipMapsPreload(win = typeof window !== 'undefined' ? window : undefined) {
+  const conn = win?.navigator?.connection;
+  if (!conn) return false;
+  if (conn.saveData) return true;
+  return conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g' || conn.effectiveType === '3g';
+}
+
 // Inyecta el script de Google Maps en segundo plano, cuando el navegador
 // está en reposo (o a los 2 s como tope), para que el mapa abra casi al
 // instante la primera vez que se toca. No calienta tiles (dependen del
 // viewport) ni los logos de los pines. Costo: la descarga ocurre aunque
 // el usuario nunca abra el mapa; el script queda cacheado entre
 // sesiones, así que en visitas repetidas es casi gratis.
-export function scheduleGoogleMapsPreload(win = window, doc = document) {
+//
+// 2 dic 2026 (rendimiento gama baja): la precarga caía a los 2–4 s del
+// arranque, justo cuando la rueda empezaba a pedir sus imágenes (426 KB
+// compitiendo con ~26 fotos a ~1 s de TTFB). Ahora espera a que la
+// primera pantalla esté pintada CON fotos (cuando hay ciudad: señal
+// `visual==='ready'` del splash, con tope de 10 s) y se salta con
+// ahorro de datos o conexión lenta. Sin ciudad (o sin DOM, en pruebas)
+// sigue el camino viejo de 2 s + reposo. El trueque aceptado por
+// Jonathan: el mapa tarda un poco más solo la primera vez que se abre.
+export function scheduleGoogleMapsPreload(win = window, doc = document, opts = {}) {
+  if (shouldSkipMapsPreload(win)) return () => {};
+  const { citySlug = null, maxWaitMs = 10000 } = opts || {};
+  if (citySlug && doc && typeof doc.querySelectorAll === 'function') {
+    let cancelWait = null;
+    let cancelIdle = null;
+    let fired = false;
+    const fire = () => {
+      if (fired) return;
+      fired = true;
+      if (win.requestIdleCallback) {
+        const idle = win.requestIdleCallback(() => ensureGoogleMapsScript(doc), { timeout: 2000 });
+        cancelIdle = () => win.cancelIdleCallback?.(idle);
+      } else {
+        ensureGoogleMapsScript(doc);
+      }
+    };
+    cancelWait = whenFirstScreenReady(doc, citySlug, fire, {
+      maxWaitMs,
+      viewport: { width: win.innerWidth || 0, height: win.innerHeight || 0 },
+    });
+    return () => {
+      cancelWait?.();
+      cancelIdle?.();
+    };
+  }
   let idle;
   const timer = win.setTimeout(() => {
     if (win.requestIdleCallback) idle = win.requestIdleCallback(() => ensureGoogleMapsScript(doc), { timeout: 2000 });

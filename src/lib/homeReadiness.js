@@ -19,6 +19,45 @@ export function getHomeVisualState(doc,citySlug,viewport={width:0,height:0}) {
   return 'ready';
 }
 
+// Espera a que la primera pantalla esté pintada con fotos (o al tope):
+// sondea getHomeVisualState cada `pollMs` y dispara `onReady` cuando el
+// estado es 'ready' o 'error' (una foto rota no debe bloquear la espera),
+// o cuando se cumple `maxWaitMs`. La precarga de Google Maps y la
+// precarga de las caras vecinas de la rueda usan la misma señal para no
+// competir con las fotos de la primera pantalla (2 dic 2026,
+// rendimiento gama baja). Sin documento o sin ciudad no hay nada que
+// esperar: no se programa nada y se devuelve un cancelador vacío.
+// Devuelve una función para cancelar la espera.
+export function whenFirstScreenReady(doc, citySlug, onReady, { maxWaitMs = 8000, pollMs = 500, viewport } = {}) {
+  if (!doc || typeof doc.querySelectorAll !== 'function' || !citySlug || typeof onReady !== 'function') return () => {};
+  const view = viewport || (typeof window !== 'undefined' && window.innerWidth
+    ? { width: window.innerWidth, height: window.innerHeight }
+    : { width: 0, height: 0 });
+  const startedAt = Date.now();
+  let timer = null;
+  let done = false;
+  const check = () => {
+    if (done) return;
+    let visual = 'loading';
+    try {
+      visual = getHomeVisualState(doc, citySlug, view);
+    } catch {
+      visual = 'error';
+    }
+    if (visual === 'ready' || visual === 'error' || Date.now() - startedAt >= maxWaitMs) {
+      done = true;
+      onReady();
+      return;
+    }
+    timer = setTimeout(check, pollMs);
+  };
+  timer = setTimeout(check, pollMs);
+  return () => {
+    done = true;
+    if (timer) clearTimeout(timer);
+  };
+}
+
 // Salida del splash de llegada: la ciudad se muestra en cuanto los datos
 // están listos y la primera pantalla está presentable. El mínimo evita un
 // parpadeo al cambiar de ciudad; el tope evita que una foto lenta o rota

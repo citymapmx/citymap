@@ -86,6 +86,14 @@ const updateCityCache = (key, updates) => {
 
 let businessLoadId = 0;
 let cityPinsLoadId = 0;
+// Reintento único de loadData tras fallar los pines (2 dic 2026,
+// rendimiento gama baja): el auto-reintento del splash solo cubre su
+// propia ventana; si el fallo llega tarde (timeout a los 15 s) el splash
+// ya salió y nadie reintenta. Una sola vez por ciudad hasta que los
+// pines vuelvan a cargar bien: si el reintento vuelve a fallar no se
+// insiste (el botón manual del splash sigue ahí cuando aplica).
+let pinsRetryCity = null;
+let pinsRetryTimer = null;
 let cityPinsPromise = null;
 let cityPinsPromiseCity = null;
 const highlightRequests = new Map();
@@ -195,24 +203,35 @@ export const useDataStore = create((set, get) => ({
   // en loadData, igual que nearbyBusinesses/nearbyBusinessesKey.
   nearbyBusinessesPool: null,
 
-  loadMapPins: async (targetCity) => {
+  loadMapPins: async (targetCity, opts = {}) => {
     if (!targetCity) return;
+    // Refetch de zona (arreglo 4): la primera carga salió con el filtro
+    // estrecho (solo la ciudad) en paralelo con refreshCities; al
+    // resolverse las ciudades la zona es más ancha y se vuelve a pedir
+    // con el filtro ancho. No se resetea el estado: los pines estrechos
+    // ya pintaron y el splash ya salió con ellos; vaciarlos volvería a
+    // poner initialBizCount en null y la home en esqueleto.
+    const refetchZone = Boolean(opts.refetchZone);
     const requestId = ++businessLoadId;
     const cacheKey = `cg_mapPins_${targetCity}`;
-    set({ mapPinsCity: targetCity, initialBizCount: null, mapPins: [], homeHighlights: [], highlightsCity: null, topLugares: [], topLugaresCity: null });
+    if (!refetchZone) {
+      set({ mapPinsCity: targetCity, initialBizCount: null, mapPins: [], homeHighlights: [], highlightsCity: null, topLugares: [], topLugaresCity: null });
+    }
     try {
       // Old caches may contain the entire city. Restore only the first page.
-      const cached = typeof localStorage !== 'undefined' ? localStorage.getItem(cacheKey) : null;
-      if (cached) {
-        try {
-          const rows = JSON.parse(cached);
-          if (Array.isArray(rows)) {
-            const restored = rows.slice(0, 20);
-            // Sin internet el fetch falla y el conteo quedaba en null:
-            // el splash no salía aunque los pines sí estaban en caché.
-            set({ mapPins: restored, initialBizCount: restored.length });
-          }
-        } catch { /* Invalid caches are replaced by the network response. */ }
+      if (!refetchZone) {
+        const cached = typeof localStorage !== 'undefined' ? localStorage.getItem(cacheKey) : null;
+        if (cached) {
+          try {
+            const rows = JSON.parse(cached);
+            if (Array.isArray(rows)) {
+              const restored = rows.slice(0, 20);
+              // Sin internet el fetch falla y el conteo quedaba en null:
+              // el splash no salía aunque los pines sí estaban en caché.
+              set({ mapPins: restored, initialBizCount: restored.length });
+            }
+          } catch { /* Invalid caches are replaced by the network response. */ }
+        }
       }
       // booking_config VA en el select (nov 2026, botón Reservar
       // intermitente): la ficha decide si muestra «Reservar» con
@@ -244,10 +263,35 @@ export const useDataStore = create((set, get) => ({
       if (requestId !== businessLoadId) return;
       const initialPins = processBatch(firstBatch);
       set({ mapPins: initialPins, initialBizCount: initialPins.length });
+      pinsRetryCity = null;
       if (typeof localStorage !== 'undefined') safeSetItem(cacheKey, JSON.stringify(initialPins));
       // Further rows are requested only by pagination or the map viewport.
     } catch (e) {
       console.warn("Error fetching map pins", e);
+      if (requestId !== businessLoadId) return;
+      // En refetch de zona el fallo no toca nada: los pines estrechos
+      // siguen visibles y ya se pintaron.
+      if (refetchZone) return;
+      // Sin pines, initialBizCount se quedaba en null y el splash (y la
+      // lista) no salían nunca del estado de carga: fijarlo a lo que
+      // haya en memoria (la caché restaurada, o 0) deja salir el splash
+      // y la home pinta con lo que hay; homeCoreError abre el mensaje
+      // con «Reintentar» del splash cuando no hay caché que mostrar.
+      set({ initialBizCount: get().mapPins.length, homeCoreError: true });
+      // Reintento único de loadData: el auto-reintento del splash solo
+      // cubre su propia ventana; si el fallo llega tarde (timeout a los
+      // 15 s) el splash ya salió y nadie reintenta. Solo si sigue sin
+      // haber pines y solo una vez por ciudad hasta que carguen bien.
+      if (get().mapPins.length === 0 && pinsRetryCity !== targetCity) {
+        pinsRetryCity = targetCity;
+        pinsRetryTimer = setTimeout(() => {
+          pinsRetryTimer = null;
+          if (get().mapPinsCity === targetCity && get().initialBizCount === 0 && get().mapPins.length === 0) {
+            get().loadData();
+          }
+        }, 4000);
+        pinsRetryTimer.unref?.();
+      }
     }
   },
 
@@ -275,10 +319,18 @@ export const useDataStore = create((set, get) => ({
   // Se cachea por ciudad en memoria: no se re-pide para la misma ciudad
   // en la sesión; al cambiar de ciudad se vuelve a pedir. Llamadas
   // concurrentes para la misma ciudad comparten la misma promesa.
-  loadCityPins: async (targetCity) => {
+  loadCityPins: async (targetCity, opts = {}) => {
     if (!targetCity) return;
-    if (get().cityPinsCity === targetCity && get().cityPins.length > 0) return;
-    if (cityPinsPromise && cityPinsPromiseCity === targetCity) return cityPinsPromise;
+    // Refetch de zona (arreglo 4): como loadMapPins, la primera carga
+    // salió estrecha en paralelo con refreshCities y se repite con el
+    // filtro ancho. El resultado ancho es autoritativo (mismo orden,
+    // superconjunto): reemplaza los pines estrechos. Si el refetch
+    // falla, los estrechos se quedan: no se vacía nada.
+    const refetchZone = Boolean(opts.refetchZone);
+    if (!refetchZone) {
+      if (get().cityPinsCity === targetCity && get().cityPins.length > 0) return;
+      if (cityPinsPromise && cityPinsPromiseCity === targetCity) return cityPinsPromise;
+    }
     const requestId = ++cityPinsLoadId;
     const request = (async () => {
       // No vaciar los pines al cambiar de ciudad: antes el mapa se
@@ -308,8 +360,9 @@ export const useDataStore = create((set, get) => ({
       } catch (e) {
         console.warn("Error fetching city pins", e);
         // Si falló y nadie más pidió otra ciudad, limpiar para no
-        // dejar los pines de la ciudad anterior.
-        if (requestId === cityPinsLoadId && get().cityPinsCity === targetCity) {
+        // dejar los pines de la ciudad anterior. En refetch de zona no
+        // se vacía: los pines estrechos siguen siendo válidos.
+        if (!refetchZone && requestId === cityPinsLoadId && get().cityPinsCity === targetCity) {
           set({ cityPins: [] });
         }
       }
@@ -649,22 +702,27 @@ export const useDataStore = create((set, get) => ({
         // vuelve a pedir con la zona ya poblada: el PR #166 introdujo
         // esa carrera (los 37 eventos de Zapopan faltaban en Guadalajara).
         const earlyZoneReady = earlyCity ? Boolean(METRO_ZONES[earlyCity]) : false;
-        // A10 (21 nov 2026): en arranque en frío las ciudades aún no se
-        // conocen y la zona tampoco; disparar el early fetch en paralelo
-        // sale estrecho y luego se repite con la zona (2 consultas de
-        // más: eventos y experiencias). En frío no se dispara en
-        // paralelo: fetchSecondary pide una sola vez, ya con la zona
-        // poblada por refreshCities. En caliente las ciudades vienen de
-        // la caché y el paralelo se mantiene (LCP de la rueda).
-        // `cities` no vacío = la restauración de caché ya corrió
-        // updateMetroZones, así que la zona es conocida (una ciudad sin
-        // zona simplemente no tiene entrada y el filtro estrecho es
-        // igual al ancho: no hay nada que repetir).
-        const citiesKnown = (get().cities?.length || 0) > 0;
-        const earlySecondary = (earlyCity && citiesKnown) ? Promise.all([
+        // D2 (2 dic 2026, rendimiento gama baja): en frío las ciudades
+        // aún no se conocen y la zona tampoco — y A10 (21 nov 2026)
+        // decidió NO disparar el early fetch en paralelo para no pagar
+        // 2 consultas de más. Medido después: ese serial dejaba ~1 s
+        // muerto antes de que empezara NINGUNA descarga grande (el
+        // hueco hero → listas del Android de Jonathan). Se revierte
+        // A10: el early fetch sale siempre que se conozca la ciudad
+        // (URL o guardada), estrecho, y el refetch de zona con
+        // mergeById que ya existe cubre la zona ancha. El costo son 2
+        // consultas estrechas de más solo en la primera carga en frío.
+        const earlySecondary = earlyCity ? Promise.all([
           sb.get("events", `?select=${EVENTS_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(earlyCity)})&${eventsDateFilterOr(localTodayStr())}`).catch(() => null),
           sb.get("experiences", `?select=${EXPERIENCES_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(earlyCity)})`).catch(() => null),
         ]) : null;
+        // Las descargas grandes tampoco dependen de la lista de
+        // ciudades, solo del slug: pines y precarga ligera salen en
+        // paralelo con refreshCities, con el filtro estrecho (la zona
+        // aún no se conoce). Si al resolver las ciudades aparece una
+        // zona más ancha, se repiten con el filtro ancho (ver abajo).
+        const pPinsEarly = earlyCity ? get().loadMapPins(earlyCity) : null;
+        if (earlyCity) get().loadCityPins(earlyCity);
 
         const currentCities = await get().refreshCities();
 
@@ -675,11 +733,18 @@ export const useDataStore = create((set, get) => ({
         }
         
         const cacheKey = `cg_data_${targetCity}_v5`;
-        const pPins = get().loadMapPins(targetCity);
+        const pPins = (pPinsEarly && earlyCity === targetCity) ? pPinsEarly : get().loadMapPins(targetCity);
         // La precarga ligera de la ciudad corre en fondo con la lista
         // pesada: así el mapa y «Lo más cerca de ti» ya tienen la ciudad
         // completa cuando el usuario los abre.
         get().loadCityPins(targetCity);
+        // Zona más ancha que la ciudad sola: los pines salieron
+        // estrechos y se repiten con el filtro ancho, sin resetear el
+        // estado (lo estrecho ya pintó; el refetch solo completa).
+        if (METRO_ZONES[targetCity] && METRO_ZONES[targetCity].some((s) => s !== targetCity)) {
+          get().loadMapPins(targetCity, { refetchZone: true });
+          get().loadCityPins(targetCity, { refetchZone: true });
+        }
         // El pool por horario ya no se pide aparte: se deriva de
         // loadCityPins (arriba), que trae la ciudad completa ligera
         // (A12). La ficha usa el objeto de la lista en su primer render
@@ -751,6 +816,12 @@ export const useDataStore = create((set, get) => ({
             // La rueda va a pintarse con estos eventos: precargar la
             // primera imagen ahora, antes del re-render.
             preloadWheelFirstImage(updates.events || [], targetCity);
+            // 2 dic 2026 (rendimiento gama baja): la rueda no espera a
+            // rifas/promos/cupones. Esas tres consultas devuelven 0
+            // filas y su ronda secuencial dejaba la rueda en esqueleto
+            // hasta 30 s (15 s + 15 s de timeout). Rifas/promos/cupones
+            // actualizan el estado cuando resuelvan, sin bloquearla.
+            updates.homeSecondaryCity = targetCity;
             set(updates);
             if (Object.keys(cacheUpdates).length > 0) {
               updateCityCache(cacheKey, cacheUpdates);
@@ -865,7 +936,7 @@ export const useDataStore = create((set, get) => ({
         } catch (cacheErr) { console.error(cacheErr); }
       }
 
-      if(get().mapPinsCity===targetCity)set({ dbReady: true, dbError: coreError, homeCoreCity:targetCity,homeCoreError:coreError });
+      if(get().mapPinsCity===targetCity)set({ dbReady: true, dbError: coreError, homeCoreCity:targetCity,homeCoreError:coreError || get().homeCoreError });
     } catch (err) {
       console.warn("loadData error", err);
       set({ dbError: true, dbReady: true,homeCoreError:true });
