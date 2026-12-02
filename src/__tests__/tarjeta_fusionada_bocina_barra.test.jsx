@@ -98,8 +98,8 @@ describe('3. tarjeta fusionada con la maniobra', () => {
     expect(uses).toBe(4);
   });
 
-  it('la sección es oscura, a sangre hasta el borde, con el mismo contenido y aria-live', () => {
-    expect(mapViewSrc).toContain('background: "#0F172A", margin: "0 -14px -6px"');
+  it('la sección es azul Facebook, a sangre hasta el borde, con el mismo contenido y aria-live', () => {
+    expect(mapViewSrc).toContain('background: "#1877F2", margin: "0 -14px -6px"');
     expect(mapViewSrc).toContain('aria-live="polite"');
     expect(mapViewSrc).toContain('routeStepManeuverIcon(maneuverStep.maneuver)');
     expect(mapViewSrc).toContain('maneuverSplit.street');

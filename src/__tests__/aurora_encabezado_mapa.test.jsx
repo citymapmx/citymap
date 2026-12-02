@@ -69,9 +69,9 @@ describe('Tarjetas de navegación siempre claras en oscuro (1 dic 2026, Jonathan
   it('los controles de ruta usan la paleta clara en navegación (píldoras, bocina, resumen, pasos)', () => {
     const map = src();
     expect(map).toContain('const cDark = dark && !navActive;');
-    expect(map).toContain('(cDark ? "#FFFFFF" : "#0F172A")');
+    expect(map).toContain('(cDark ? "#FFFFFF" : "#1877F2")');
     expect(map).toContain('(cDark ? "#18181B" : "#FFFFFF")');
-    expect(map).toContain('background: navVoiceOn ? "#0F172A" : (onImage ? "rgba(255,255,255,0.15)" : navT.white)');
+    expect(map).toContain('background: navVoiceOn ? "#1877F2" : (onImage ? "rgba(255,255,255,0.15)" : navT.white)');
     expect(map).toContain('(cDark ? "rgba(255,255,255,0.06)" : "#F3F4F6")');
   });
 
@@ -84,9 +84,9 @@ describe('Tarjetas de navegación siempre claras en oscuro (1 dic 2026, Jonathan
     expect(map).toContain('{t("mapa_llegada", "Llegas")}</div>');
   });
 
-  it('la sección de maniobra sigue azul oscura (#0F172A) y los botones Finalizar / Iniciar ruta también', () => {
+  it('la sección de maniobra es azul Facebook (#1877F2) y los botones Finalizar / Iniciar ruta también', () => {
     const map = src();
-    expect(map).toContain('style={{ background: "#0F172A", margin: "0 -14px -6px"');
+    expect(map).toContain('style={{ background: "#1877F2", margin: "0 -14px -6px"');
     expect(map).toContain('> Finalizar');
     expect(map).toContain('> Iniciar ruta');
   });

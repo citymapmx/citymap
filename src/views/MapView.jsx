@@ -127,8 +127,9 @@ export default function MapView() {
   // modo oscuro la tarjeta del pin y la barra inferior se perdían
   // contra el mapa oscuro): en navegación usan la paleta clara —
   // blancas con el azul — aunque el tema sea oscuro. En claro NAVT es
-  // idéntica a T, así que ahí nada cambia. La sección de maniobra ya
-  // es #0F172A fija y no se toca. `navT` es la paleta de las tarjetas
+  // idéntica a T, así que ahí nada cambia. La sección de maniobra es
+  // azul Facebook #1877F2 fija (2 dic 2026, Jonathan: no le gusta el
+  // azul marino #0F172A). `navT` es la paleta de las tarjetas
   // del pin (clara solo navegando); las dos barras inferiores son
   // superficies de ruta y usan NAVT siempre.
   const NAVT = { ...T, bg: "#FFFFFF", white: "#FFFFFF", text: "#0F1A14", sub: "#6B7280", border: "#E5E7EB" };
@@ -561,7 +562,7 @@ export default function MapView() {
   // Sección de la siguiente maniobra DENTRO de la tarjeta (1 dic 2026,
   // Jonathan: el panel oscuro suelto debajo de la tarjeta se veía como
   // dos elementos separados): la sección blanca del negocio/evento/
-  // servicio arriba y la oscura de la maniobra abajo, pegadas, con el
+  // servicio arriba y la azul Facebook de la maniobra abajo, pegadas, con el
   // mismo ancho y un solo borde redondeado (24) para todo el conjunto
   // — el `overflow: hidden` de la tarjeta recorta las esquinas
   // inferiores de la sección oscura al radio de la tarjeta. Solo
@@ -574,7 +575,7 @@ export default function MapView() {
   // es el mismo panel de antes (flecha, acción + calle, metros) con
   // su `aria-live`.
   const navManeuverSection = navActive && maneuverStep && maneuverSplit ? (
-    <div aria-live="polite" onClick={(e) => e.stopPropagation()} style={{ background: "#0F172A", margin: "0 -14px -6px", padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
+    <div aria-live="polite" onClick={(e) => e.stopPropagation()} style={{ background: "#1877F2", margin: "0 -14px -6px", padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
       <span style={{ fontSize: 34, color: "#FFFFFF", fontWeight: 800, lineHeight: 1, flexShrink: 0 }}>{routeStepManeuverIcon(maneuverStep.maneuver)}</span>
       <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, flex: 1, minWidth: 0 }}>
         {maneuverSplit.street ? (
@@ -696,7 +697,7 @@ export default function MapView() {
           {ROUTE_MODES.map(m => {
             const isSel = routeMode === m.id;
             return (
-              <button key={m.id} className="press" aria-pressed={isSel} onClick={(e) => { e.stopPropagation(); changeRouteMode(m.id); }} style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", background: isSel ? (onImage ? "#FFFFFF" : (cDark ? "#FFFFFF" : "#0F172A")) : (onImage ? "rgba(255,255,255,0.15)" : "transparent"), color: isSel ? (onImage ? "#18181B" : (cDark ? "#18181B" : "#FFFFFF")) : (onImage ? "#FFFFFF" : navT.sub), border: `1px solid ${isSel ? "transparent" : (onImage ? "rgba(255,255,255,0.35)" : navT.border)}`, borderRadius: 9999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+              <button key={m.id} className="press" aria-pressed={isSel} onClick={(e) => { e.stopPropagation(); changeRouteMode(m.id); }} style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", background: isSel ? (onImage ? "#FFFFFF" : (cDark ? "#FFFFFF" : "#1877F2")) : (onImage ? "rgba(255,255,255,0.15)" : "transparent"), color: isSel ? (onImage ? "#18181B" : (cDark ? "#18181B" : "#FFFFFF")) : (onImage ? "#FFFFFF" : navT.sub), border: `1px solid ${isSel ? "transparent" : (onImage ? "rgba(255,255,255,0.35)" : navT.border)}`, borderRadius: 9999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
                 <span style={{ fontSize: 13 }}>{m.emoji}</span>
                 <span>{m.label}</span>
               </button>
@@ -708,7 +709,7 @@ export default function MapView() {
               síntesis de voz. Mismo toggle que antes; no se mueve a la
               sección oscura de la maniobra. */}
           {navActive && navVoiceSupported && (
-            <button className="press" onClick={(e) => { e.stopPropagation(); toggleNavVoice(); }} aria-label={navVoiceOn ? t("mapa_voz_silenciar", "Silenciar voz") : t("mapa_voz_activar", "Activar voz")} aria-pressed={navVoiceOn} style={{ width: 36, height: 36, borderRadius: 12, border: `1px solid ${onImage ? "rgba(255,255,255,0.35)" : navT.border}`, background: navVoiceOn ? "#0F172A" : (onImage ? "rgba(255,255,255,0.15)" : navT.white), display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
+            <button className="press" onClick={(e) => { e.stopPropagation(); toggleNavVoice(); }} aria-label={navVoiceOn ? t("mapa_voz_silenciar", "Silenciar voz") : t("mapa_voz_activar", "Activar voz")} aria-pressed={navVoiceOn} style={{ width: 36, height: 36, borderRadius: 12, border: `1px solid ${onImage ? "rgba(255,255,255,0.35)" : navT.border}`, background: navVoiceOn ? "#1877F2" : (onImage ? "rgba(255,255,255,0.15)" : navT.white), display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
               <Icon name={navVoiceOn ? "volume" : "volume_off"} size={18} color={navVoiceOn ? "#FFFFFF" : (onImage ? "#FFFFFF" : navT.text)} />
             </button>
           )}
@@ -1141,8 +1142,8 @@ export default function MapView() {
                 <div style={{ position: "absolute", bottom: 16, left: 12, right: 12, zIndex: 2, textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
                   <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 15, color: "#fff", textShadow: "0 2px 8px rgba(0,0,0,0.8)", lineHeight: 1.1 }}>{mapPin.title}</div>
                   <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
-                    <div style={{ display: "inline-block", background: "#FCD34D", color: "#000", padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2 }}>{t("ver_detalles", "Ver detalles")}</div>
-                    {!hideRouteButton && (<button className="press" onClick={(e) => { e.stopPropagation(); startRouteFromCard(); }} style={{ display: "inline-block", background: "#fff", color: "#000", padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2, border: "none", cursor: "pointer", fontFamily: "inherit" }}>Iniciar ruta</button>)}
+                    <div style={{ display: "inline-block", background: navT.text, color: navT.bg, padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2 }}>{t("ver_detalles", "Ver detalles")}</div>
+                    {!hideRouteButton && (<button className="press" onClick={(e) => { e.stopPropagation(); startRouteFromCard(); }} style={{ display: "inline-block", background: navT.text, color: navT.bg, padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2, border: "none", cursor: "pointer", fontFamily: "inherit" }}>Iniciar ruta</button>)}
                   </div>
                 </div>
               </div>
@@ -1292,10 +1293,16 @@ export default function MapView() {
                 })()}
 
                 {/* Sin «Cómo llegar» (30 nov 2026, Jonathan: no quiere
-                    que salgan de la app): solo Ver detalles e Iniciar ruta. */}
+                    que salgan de la app): solo Ver detalles e Iniciar ruta.
+                    Los dos botones del mismo color en cada modo (2 dic 2026,
+                    Jonathan: mismo peso visual — blancos en oscuro, negros
+                    en claro): «Iniciar ruta» usa el mismo fondo invertido
+                    que «Ver detalles» (navT.text sobre navT.bg).
+                    Restaurado en la PR del azul Facebook: la fusión de la
+                    #551 lo había revertido a la versión anterior. */}
                 <div style={{ display: "flex", gap: 8 }}>
                   <button className="press" onClick={() => { setOpenedFromMap(true); handleCardTap(mapPin); setMapPin(null); }} style={{ flex: 1, background: navT.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: navT.bg, cursor: "pointer", fontFamily: "inherit" }}>{t("ver_detalles", "Ver detalles")}</button>
-                  {!hideRouteButton && (<button className="press" onClick={startRouteFromCard} style={{ flex: 1, background: navT.bg, border: `1.5px solid ${navT.border}`, borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 700, color: navT.text, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="nav" size={13} color={navT.text} /> Iniciar ruta</button>)}
+                  {!hideRouteButton && (<button className="press" onClick={startRouteFromCard} style={{ flex: 1, background: navT.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: navT.bg, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="nav" size={13} color={navT.bg} /> Iniciar ruta</button>)}
                 </div>
                 {routeControls()}
               </div>
@@ -1485,7 +1492,7 @@ export default function MapView() {
                   <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600 }}>{({ DRIVING: "En auto", WALKING: "Caminando", BICYCLING: "En bici" })[routeMode] || "En auto"}</div>
                 </div>
               </div>
-              <button className="press" onClick={() => startNavigation()} style={{ background: "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+              <button className="press" onClick={() => startNavigation()} style={{ background: "#1877F2", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
                 <Icon name="nav" size={16} color="#FFFFFF" /> Iniciar ruta
               </button>
             </div>
@@ -1515,7 +1522,7 @@ export default function MapView() {
                   </>
                 ) : null}
               </div>
-              <button className="press" onClick={stopNavigation} style={{ background: "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+              <button className="press" onClick={stopNavigation} style={{ background: "#1877F2", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
                 <Icon name="nav" size={16} color="#FFFFFF" /> Finalizar
               </button>
             </div>
