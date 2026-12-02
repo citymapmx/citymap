@@ -25,10 +25,15 @@ describe('Fila inferior de la tarjeta destacada', () => {
     expect(src).toContain('justifyContent: "space-between", flexWrap: "wrap", rowGap: 6');
   });
 
-  it('los botones de redes siguen condicionados a los datos del negocio', () => {
+  it('solo WhatsApp queda en la tarjeta (2 dic 2026, propuesta 4): Instagram/Facebook/YouTube salen', () => {
     expect(src).toContain('{b.whatsapp && (');
-    expect(src).toContain("(b.instagram || b.social_links?.instagram) && (");
-    expect(src).toContain("(b.facebook || b.social_links?.facebook) && (");
+    expect(src).not.toContain("(b.instagram || b.social_links?.instagram) && (");
+    expect(src).not.toContain("(b.facebook || b.social_links?.facebook) && (");
+    expect(src).not.toContain('b.social_links?.youtube');
+    expect(src).not.toContain('alt="Instagram"');
+    expect(src).not.toContain('alt="Facebook"');
+    expect(src).not.toContain('alt="YouTube"');
+    expect(src).toContain('alt="WhatsApp"');
   });
 
   it('la distancia va pegada al horario y nunca queda sola en una línea', () => {
