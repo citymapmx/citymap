@@ -446,6 +446,7 @@ export default function HomeView({ isBackground }) {
               T={T}
               dark={dark}
               category={categoryLabel}
+              onSelectCity={ctx.handleCitySelect}
             />
           )}
 
@@ -772,6 +773,7 @@ export default function HomeView({ isBackground }) {
                     cities={cities}
                     T={T}
                     dark={dark}
+                    onSelectCity={ctx.handleCitySelect}
                   />
                 ) : selectedSubcat !== "todas" ? (
                   <div style={{ textAlign: "center", padding: "32px 0", color: T.sub }}>

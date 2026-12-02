@@ -471,7 +471,9 @@ export default function EventsView() {
         }
       `}</style>
       <div style={{
-        background: T.bg,
+        background: dark ? "rgba(6,11,20,0.45)" : T.bg,
+        backdropFilter: dark ? "blur(24px) saturate(180%)" : undefined,
+        WebkitBackdropFilter: dark ? "blur(24px) saturate(180%)" : undefined,
         borderBottom: `1px solid ${dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
         padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 12px"
       }}>
@@ -504,7 +506,9 @@ export default function EventsView() {
           marca + buscador + categorías se van con la página como
           cualquier contenido. Solo queda la barra global de App.jsx. ── */}
       <div style={{
-        background: T.bg,
+        background: dark ? "rgba(6,11,20,0.45)" : T.bg,
+        backdropFilter: dark ? "blur(24px) saturate(180%)" : undefined,
+        WebkitBackdropFilter: dark ? "blur(24px) saturate(180%)" : undefined,
         borderBottom: `1px solid ${dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
         padding: "12px 20px"
       }}>

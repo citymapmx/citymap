@@ -509,7 +509,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
         <div style={{ padding: "16px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", position: "relative" }}>
           <h1 style={{ fontFamily: "var(--heading)", letterSpacing: 0.5, fontSize: 32, color: T.text, margin: 0, lineHeight: 1.15 }}>{t("revista", "Revista")}</h1>
         </div>
-        <CityEmptyState activeCity={activeCity} userCoords={userCoords} cities={cities} T={T} dark={dark} />
+        <CityEmptyState activeCity={activeCity} userCoords={userCoords} cities={cities} T={T} dark={dark} onSelectCity={ctx?.handleCitySelect} />
       </div>
     );
   }

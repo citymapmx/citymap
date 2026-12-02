@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAppContext } from "../context/AppContext";
 import { useUIStore } from "../store/useUIStore.js";
 import { useDataStore } from "../store/useDataStore.js";
@@ -10,11 +11,12 @@ import FavoritosMapa from "../components/favoritos/FavoritosMapa.jsx";
 import EstadoVacio from "../components/EstadoVacio.jsx";
 import TrofeoLogro from "../components/TrofeoLogro.jsx";
 import AgendaEventos from "../components/favoritos/AgendaEventos.jsx";
+import ArticulosGuardados from "../components/favoritos/ArticulosGuardados.jsx";
 import { ordenarAgendaEventos } from "../lib/countdownEvento.js";
 import { loadVisitados, saveVisitados, loadAlertasCalendario, saveAlertasCalendario, toggleIdInList } from "../lib/favoritosLocales.js";
 import { getEventCalendarUrl } from "../lib/eventCalendar.js";
 import { useShallow } from 'zustand/react/shallow';
-import { getThumbUrl, getLocalIsoDate } from "../lib/utils.js";
+import { getThumbUrl, getLocalIsoDate, createSlug } from "../lib/utils.js";
 import { useTranslation } from "../hooks/useTranslation.js";
 import { safeAreaTop } from "../lib/safeArea.js";
 import { useTouchTapList } from "../lib/touchTap.js";
@@ -23,6 +25,8 @@ import { useTouchTapList } from "../lib/touchTap.js";
 // 26 nov 2026): las mismas que el store usa para pines y eventos.
 const FAV_BIZ_SELECT = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,schedule,plan,city_slug,status,address,created_at,slug,is_place,type,tagline,whatsapp,phone,social_links,hide_location,tags,banner_url,is_catalog,booking_config";
 const FAV_EVENTS_SELECT = "id,title,title_en,description_en,slug,date,end_date,time,end_time,venue_name,venue_address,lat,lng,city_slug,img_url,img,status,description,event_category,is_recurring,biz_id,price,price_type,currency,website,visibility,active";
+// Artículos: las mismas columnas que el store usa para experiencias.
+const FAV_EXP_SELECT = "id,slug,title,title_en,city_slug,price,duration,gallery,activity_type,theme,people,created_at,languages,booking_config";
 
 export default function FavsView({ hideHeader }) {
   const { t, lang } = useTranslation();
@@ -31,9 +35,10 @@ export default function FavsView({ hideHeader }) {
   // botones anidados y no deben abrir la ficha al tocarlos.
   const tapFor = useTouchTapList();
   const ctx = useAppContext();
+  const routerNavigate = useNavigate();
   const { dark, activeCity, toast$ } = useUIStore(useShallow(s => ({ dark: s.dark, activeCity: s.activeCity, toast$: s.toast$ })));
-  const { mapPins, events } = useDataStore(useShallow(s => ({ mapPins: s.mapPins, events: s.events })));
-  const { viewStyle, T, favIds, toggleFav, biz, navigate, setSelected, trackEvent, userCoords, getKm, collections, activeCollection, setActiveCollection, newColModal, setNewColModal, newColForm, setNewColForm, createCollection, updateCollection, deleteCollection, savedEventIds, setCollections, FONT_BIZ, goDir, setMovingBiz, setSelectedEvent, handleEventTap, movingBiz } = ctx;
+  const { mapPins, events, experiences } = useDataStore(useShallow(s => ({ mapPins: s.mapPins, events: s.events, experiences: s.experiences })));
+  const { viewStyle, T, favIds, toggleFav, biz, navigate, setSelected, trackEvent, userCoords, getKm, collections, activeCollection, setActiveCollection, newColModal, setNewColModal, newColForm, setNewColForm, createCollection, updateCollection, deleteCollection, savedEventIds, setCollections, FONT_BIZ, goDir, setMovingBiz, setSelectedEvent, handleEventTap, movingBiz, savedExpIds, setSavedExpIds } = ctx;
   // Mis Favoritos, propuesta C: filtro de la lista, lugar seleccionado,
   // lugares marcados como visitados y eventos con alerta de calendario
   // (estos dos últimos viven en localStorage de este dispositivo).
@@ -51,10 +56,15 @@ export default function FavsView({ hideHeader }) {
   // el store) para que se vean de verdad al cambiar de ciudad.
   const [extraBiz, setExtraBiz] = useState([]);
   const [extraEvents, setExtraEvents] = useState([]);
+  // E-B Revista (1 dic 2026): igual que los lugares y los eventos, los
+  // artículos guardados de otras ciudades no están en `experiences` (que
+  // es solo de la ciudad activa): los que faltan se traen por id.
+  const [extraExps, setExtraExps] = useState([]);
   useEffect(() => {
     const missingBizIds = (favIds || []).filter(id => !mapPins.some(b => b.id === id));
     const missingEvIds = (savedEventIds || []).filter(id => !events.some(e => e.id === id));
-    if (!missingBizIds.length && !missingEvIds.length) { setExtraBiz([]); setExtraEvents([]); return; }
+    const missingExpIds = (savedExpIds || []).filter(id => !experiences.some(e => e.id === id));
+    if (!missingBizIds.length && !missingEvIds.length && !missingExpIds.length) { setExtraBiz([]); setExtraEvents([]); setExtraExps([]); return; }
     let cancelled = false;
     const fetchByIds = async (table, select, ids, extra = '') => {
       const out = [];
@@ -67,18 +77,20 @@ export default function FavsView({ hideHeader }) {
     };
     (async () => {
       try {
-        const [bizRows, evRows] = await Promise.all([
+        const [bizRows, evRows, expRows] = await Promise.all([
           missingBizIds.length ? fetchByIds('businesses', FAV_BIZ_SELECT, missingBizIds, '&status=eq.approved') : Promise.resolve([]),
           missingEvIds.length ? fetchByIds('events', FAV_EVENTS_SELECT, missingEvIds, `&status=eq.approved&${eventsDateFilterOr(localTodayStr())}`) : Promise.resolve([]),
+          missingExpIds.length ? fetchByIds('experiences', FAV_EXP_SELECT, missingExpIds, '&status=eq.approved') : Promise.resolve([]),
         ]);
         if (cancelled) return;
         const parseJSON = useDataStore.getState().parseJSON;
         setExtraBiz(bizRows.map(b => ({ ...b, schedule: parseJSON(b.schedule), social_links: parseJSON(b.social_links), photos: parseJSON(b.photos) })));
         setExtraEvents(evRows);
-      } catch { if (!cancelled) { setExtraBiz([]); setExtraEvents([]); } }
+        setExtraExps(expRows);
+      } catch { if (!cancelled) { setExtraBiz([]); setExtraEvents([]); setExtraExps([]); } }
     })();
     return () => { cancelled = true; };
-  }, [favIds, savedEventIds, mapPins, events]);
+  }, [favIds, savedEventIds, savedExpIds, mapPins, events, experiences]);
 
   return (
     <div style={hideHeader ? { paddingBottom: 20 } : { paddingBottom: 84, ...viewStyle, display: "flex", flexDirection: "column", minHeight: "100vh" }}>
@@ -104,7 +116,15 @@ export default function FavsView({ hideHeader }) {
               const evById = new Map();
               [...events, ...extraEvents].forEach(e => { if (!evById.has(e.id)) evById.set(e.id, e); });
               const savedEv = [...evById.values()].filter(e => savedEventIds.includes(e.id));
-              const hasFavs = allSavedBiz.length > 0 || savedEv.length > 0;
+              // E-B Revista (1 dic 2026): los artículos guardados, con
+              // el mismo patrón que lugares y eventos (sin duplicar por
+              // id). Un artículo guardado solo también cuenta como
+              // favorito: sin él, la vista caía en «Aún no hay favoritos»
+              // aunque hubiera artículos guardados.
+              const expById = new Map();
+              [...experiences, ...extraExps].forEach(e => { if (!expById.has(e.id)) expById.set(e.id, e); });
+              const savedExps = [...expById.values()].filter(e => (savedExpIds || []).includes(e.id));
+              const hasFavs = allSavedBiz.length > 0 || savedEv.length > 0 || savedExps.length > 0;
               // Propuesta C: lista de lugares guardados y agenda de
               // eventos guardados. La fecha de hoy es la local del
               // dispositivo, como la cuenta atrás del artefacto.
@@ -255,6 +275,24 @@ export default function FavsView({ hideHeader }) {
                     alertIds={alertasCal}
                     onOpen={(ev) => handleEventTap(ev)}
                     onBell={handleBell}
+                  />
+                )}
+
+                {/* E-B Revista (1 dic 2026): los artículos guardados
+                    ya tienen destino. Al tocar uno se abre el artículo
+                    (misma URL que la tarjeta de Revista); el corazón lo
+                    quita de guardados, con la misma clave de
+                    localStorage que el resto de la app. */}
+                {savedExps.length > 0 && (
+                  <ArticulosGuardados
+                    T={T} t={t} lang={lang}
+                    articles={savedExps}
+                    onOpen={(exp) => routerNavigate(`/revista/${exp.city_slug || activeCity}/${createSlug(exp.title)}`, { state: { articleOrigin: true } })}
+                    onToggleSave={(exp) => {
+                      const nw = (savedExpIds || []).filter(x => x !== exp.id);
+                      setSavedExpIds(nw);
+                      try { localStorage.setItem("cg_saved_exp", JSON.stringify(nw)); } catch { /* sin almacenamiento: el estado en memoria manda */ }
+                    }}
                   />
                 )}
 

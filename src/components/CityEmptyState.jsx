@@ -5,11 +5,17 @@ import { useAuthStore } from '../store/useAuthStore.js';
 import { useShallow } from 'zustand/react/shallow';
 import { getKm } from '../lib/utils.js';
 
-export default function CityEmptyState({ activeCity, userCoords, cities, T, dark, category = null }) {
+// Aviso de ciudad vacía (E1, auditoría de secciones, 1 dic 2026): el botón
+// «Explorar {cercana}» pasaba por el setter crudo + `pushState`: el nombre
+// de ciudad cambiaba pero el contenido nunca llegaba (sin `loadData`, sin
+// router, sin reseteo de vista). Ahora recibe `onSelectCity` — el mismo
+// `handleCitySelect` del selector de ciudad — y pasa por ese camino
+// completo (reseteo de vista + `loadData` + aviso al router). HomeView y
+// TripsView se lo pasan desde el contexto.
+export default function CityEmptyState({ activeCity, userCoords, cities, T, dark, category = null, onSelectCity }) {
   const { t } = useTranslation();
-  const { setShowCountryPicker, setActiveCity, setShowAddBiz, toast$ } = useUIStore(useShallow(s => ({
+  const { setShowCountryPicker, setShowAddBiz, toast$ } = useUIStore(useShallow(s => ({
     setShowCountryPicker: s.setShowCountryPicker,
-    setActiveCity: s.setActiveCity,
     setShowAddBiz: s.setShowAddBiz,
     toast$: s.toast$
   })));
@@ -55,7 +61,7 @@ export default function CityEmptyState({ activeCity, userCoords, cities, T, dark
           <button 
             className="press"
             style={{ width: "100%", padding: 16, borderRadius: 16, fontSize: 15, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, background: dark ? '#fff' : '#000', color: dark ? '#000' : '#fff', border: "none" }}
-            onClick={() => { setActiveCity(nearest.slug); window.history.pushState(null, "", `/${nearest.slug}`); }}
+            onClick={() => onSelectCity?.(nearest)}
           >
             <Icon name="pin" size={16} color={dark ? "#000" : "#fff"} /> {t('comun_explorar', 'Explorar {nombre}').replace('{nombre}', nearest.name)}
           </button>
