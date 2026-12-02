@@ -1011,9 +1011,16 @@ export default function DetailView() {
                 {/* Preview del mapa (29 nov 2026): imagen guardada en
                     Storage con el emoji del negocio encima; si el negocio
                     aún no tiene imagen, el componente no pinta nada y la
-                    ficha queda como hoy. Al tocarla abre Cómo llegar. */}
+                    ficha queda como hoy. Al tocarla abre nuestro mapa
+                    (2 dic 2026, Jonathan). */}
                 <div style={{ marginLeft: 34 }}>
-                  <BusinessMapPreview business={selected} cats={cats} T={T} onOpenDirections={(e) => goDir(selected, e)} />
+                  {/* El tap abre NUESTRO mapa centrado en el negocio
+                      con su pin abierto (2 dic 2026, Jonathan): GMap ya
+                      vuela al pin seleccionado y ningún efecto borra
+                      `mapPin` al ir a /mapa, así que basta con poner el
+                      pin y navegar. «Cómo llegar» de abajo sigue siendo
+                      el que abre Google Maps. */}
+                  <BusinessMapPreview business={selected} cats={cats} T={T} onOpenMap={() => { setMapPin(selected); navigate("map"); }} />
                 </div>
               </div>
 
