@@ -69,8 +69,14 @@ describe('map pin detail: scale-in-center entrance', () => {
     ]) {
       const animAt = block.indexOf('className="scale-in-center"');
       expect(animAt).toBeGreaterThan(-1);
-      expect(count(block, 'background: T.white')).toBe(1);
-      expect(block.indexOf('background: T.white')).toBeGreaterThan(animAt);
+      // (1 dic 2026, tarjetas de navegación siempre claras): las
+      // cuatro tarjetas del pin usan navT.white (blanca en navegación);
+      // el aviso de GPS sigue con T.white. El elemento animado lleva
+      // el fondo en un solo sitio, sea cual sea la variable.
+      const bgCount = count(block, 'background: navT.white') + count(block, 'background: T.white');
+      expect(bgCount).toBe(1);
+      const bgAt = Math.max(block.indexOf('background: navT.white'), block.indexOf('background: T.white'));
+      expect(bgAt).toBeGreaterThan(animAt);
       expect(block.indexOf(radius)).toBeGreaterThan(animAt);
       expect(count(block, shadow)).toBe(1);
       expect(block.indexOf(shadow)).toBeGreaterThan(animAt);
