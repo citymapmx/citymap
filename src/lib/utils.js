@@ -36,6 +36,18 @@ export function whatsappLink(value) {
   return d ? `https://wa.me/52${d}` : "";
 }
 
+// URL de Google Maps (direcciones) para un negocio o lugar: misma
+// regla que goDir en App.jsx (coordenadas si las hay; si no, dirección
+// + nombre). La usa el enlace «Abrir en Google Maps» de la tarjeta del
+// pin; «Cómo llegar» de la ficha ya abre esta misma URL vía goDir.
+export function googleMapsDirectionsUrl(b) {
+  if (!b) return "";
+  const hasCoords = Number.isFinite(Number(b.lat)) && Number.isFinite(Number(b.lng));
+  const destination = hasCoords ? `${b.lat},${b.lng}` : encodeURIComponent([b?.address, b?.name].filter(Boolean).join(", "));
+  if (!destination) return "";
+  return `https://www.google.com/maps/dir/?api=1&destination=${destination}`;
+}
+
 export function getKm(lat1, lon1, lat2, lon2) {
   if (!lat1 || !lon1 || !lat2 || !lon2) return 9999;
   const p = 0.017453292519943295;

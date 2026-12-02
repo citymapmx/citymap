@@ -4,7 +4,10 @@
 // Pinta la imagen estática guardada en Storage
 // (`media/cityguide/<slug>-map.webp`) con el emoji del negocio encima
 // — el MISMO emoji que usa su pin en el mapa (`bizEmoji`, igual que en
-// `GMap.jsx`). Al tocarla abre Cómo llegar (`onOpenDirections`).
+// `GMap.jsx`). Al tocarla abre NUESTRO mapa centrado en el negocio con
+// su pin abierto (`onOpenMap`, 2 dic 2026, Jonathan: el tap abre nuestro
+// mapa, no Cómo llegar — «Cómo llegar» de abajo sigue abriendo Google
+// Maps).
 //
 // Si el negocio aún no tiene imagen guardada, NO se muestra nada: el
 // bloque empieza oculto y solo aparece cuando la imagen carga bien
@@ -16,7 +19,7 @@ import { SUPABASE_URL } from '../../lib/supabase.js';
 import { bizEmoji } from '../../lib/utils.js';
 import { mapPreviewUrl } from '../../lib/businessMapPreview.js';
 
-export default function BusinessMapPreview({ business, cats, T, onOpenDirections }) {
+export default function BusinessMapPreview({ business, cats, T, onOpenMap }) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -30,7 +33,7 @@ export default function BusinessMapPreview({ business, cats, T, onOpenDirections
     <button
       type="button"
       aria-label="Ver ubicación en el mapa"
-      onClick={(e) => onOpenDirections?.(e)}
+      onClick={(e) => onOpenMap?.(e)}
       className="press"
       style={{
         // Oculto hasta que la imagen cargue: sin imagen no hay preview

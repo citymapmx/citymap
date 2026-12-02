@@ -3,7 +3,7 @@ import { Suspense, useEffect, useMemo, useState, useRef } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { FONT_BIZ } from "../lib/constants.js";
 
-import { getThumbUrl, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, categoryEmoji, bizEmoji } from "../lib/utils";
+import { getThumbUrl, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, categoryEmoji, bizEmoji, googleMapsDirectionsUrl } from "../lib/utils";
 import { ROUTE_MODES, getRouteMode, formatRouteDistance, formatRouteDuration, formatArrivalTime, routeStepManeuverIcon } from "../lib/route.js";
 import { updateNavigation, splitStepInstruction, bearingFromAnchor, routeStartBearing, resolveNavHeading, NAV_GPS_FRESH_MS, NAV_OFF_ROUTE_FIXES, nextOffRouteStreak } from "../lib/navigation.js";
 import { speakManeuver, stopNavVoice, speechSupported, maneuverSpeechText } from "../lib/navVoice.js";
@@ -1304,6 +1304,20 @@ export default function MapView() {
                   <button className="press" onClick={() => { setOpenedFromMap(true); handleCardTap(mapPin); setMapPin(null); }} style={{ flex: 1, background: navT.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: navT.bg, cursor: "pointer", fontFamily: "inherit" }}>{t("ver_detalles", "Ver detalles")}</button>
                   {!hideRouteButton && (<button className="press" onClick={startRouteFromCard} style={{ flex: 1, background: navT.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: navT.bg, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="nav" size={13} color={navT.bg} /> Iniciar ruta</button>)}
                 </div>
+                {/* «Abrir en Google Maps» (2 dic 2026, Jonathan: abrir
+                    con Maps en algunas partes): enlace de texto bajo los
+                    dos botones — NO un tercer botón, para no romper el
+                    diseño de la #550. Es la misma URL de direcciones
+                    que «Cómo llegar» de la ficha (goDir). El panel de
+                    ruta (routeControls) vive dentro de esta misma
+                    tarjeta, así que un segundo enlace ahí duplicaría. */}
+                {(() => {
+                  const gmapsUrl = googleMapsDirectionsUrl(mapPin);
+                  if (!gmapsUrl) return null;
+                  return (
+                    <a href={gmapsUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} style={{ alignSelf: "center", fontSize: 12, fontWeight: 700, color: "#0EA5E9", textDecoration: "none", padding: "2px 0", fontFamily: "inherit" }}>{t("mapa_abrir_google_maps", "Abrir en Google Maps")} ↗</a>
+                  );
+                })()}
                 {routeControls()}
               </div>
               {/* En navegación, la chevron centrada en el borde
@@ -1375,6 +1389,17 @@ export default function MapView() {
                   <button className="press" onClick={startRouteFromCard} style={{ flex: 1, background: navT.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: navT.bg, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="nav" size={13} color={navT.bg} /> Iniciar ruta</button>
                 </div>
                 )}
+                {/* «Abrir en Google Maps» (2 dic 2026, Jonathan): mismo
+                    enlace de texto que en la tarjeta de negocio — la
+                    gasolinera o el cajero también se pueden abrir en
+                    Google Maps desde aquí. */}
+                {(() => {
+                  const gmapsUrl = googleMapsDirectionsUrl(mapPin);
+                  if (!gmapsUrl) return null;
+                  return (
+                    <a href={gmapsUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} style={{ alignSelf: "center", fontSize: 12, fontWeight: 700, color: "#0EA5E9", textDecoration: "none", padding: "2px 0", fontFamily: "inherit" }}>{t("mapa_abrir_google_maps", "Abrir en Google Maps")} ↗</a>
+                  );
+                })()}
                 {routeControls()}
                 {/* En navegación, la chevron centrada en el borde
                     inferior vuelve a compactar la tarjeta (30 nov 2026):
