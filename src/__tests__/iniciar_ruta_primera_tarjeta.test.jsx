@@ -24,8 +24,10 @@ describe('iniciar ruta desde la primera tarjeta (1 dic 2026)', () => {
     // icono; negocio y servicio con icono nav, como la barra de la
     // vista previa).
     expect((mapSrc.match(/Iniciar ruta<\/button>/g) || []).length).toBe(3);
-    expect(mapSrc).toContain('<Icon name="nav" size={13} color={T.text} /> Iniciar ruta</button>');
-    expect(mapSrc).toContain('<Icon name="nav" size={13} color={T.bg} /> Iniciar ruta</button>');
+    // (1 dic 2026, tarjetas de navegación siempre claras): los iconos
+    // usan navT, la paleta de la tarjeta (clara en navegación).
+    expect(mapSrc).toContain('<Icon name="nav" size={13} color={navT.text} /> Iniciar ruta</button>');
+    expect(mapSrc).toContain('<Icon name="nav" size={13} color={navT.bg} /> Iniciar ruta</button>');
     // Ya no queda ningún botón «Ruta» ni el viejo openRoute.
     expect(mapSrc).not.toContain('>Ruta</button>');
     expect(mapSrc).not.toContain('onClick={openRoute}');
