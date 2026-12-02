@@ -9,11 +9,19 @@
 // mapa, no Cómo llegar — «Cómo llegar» de abajo sigue abriendo Google
 // Maps).
 //
-// Si el negocio aún no tiene imagen guardada, NO se muestra nada: el
-// bloque empieza oculto y solo aparece cuando la imagen carga bien
-// (`onLoad`); si falla (`onError`, 404 de Storage), la ficha se ve como
-// hoy, sin hueco roto ni placeholder. La imagen NUNCA se pide a Google
+// Si el negocio aún no tiene imagen guardada, NO se muestra nada
+// (`onError`, 404 de Storage → null): la ficha se ve como hoy, sin
+// hueco roto ni placeholder. La imagen NUNCA se pide a Google
 // desde el cliente: solo la guardada.
+//
+// OJO (2 dic 2026, bug de la #523): el botón NO puede empezar en
+// `display: none` esperando a `onLoad` con la imagen en `loading="lazy"`:
+// una imagen lazy dentro de un subárbol `display: none` nunca se
+// descarga (no tiene caja, nunca intersecta el viewport), así que
+// `onLoad` nunca se dispara y la preview queda invisible para siempre.
+// Por eso el botón siempre se renderiza (reserva el espacio 16/9 para
+// no mover el contenido), la imagen carga ansiosa y entra con un fundido
+// de opacidad 0→1, y solo `onError` esconde el bloque entero.
 import { useState } from 'react';
 import { SUPABASE_URL } from '../../lib/supabase.js';
 import { bizEmoji } from '../../lib/utils.js';
@@ -36,9 +44,11 @@ export default function BusinessMapPreview({ business, cats, T, onOpenMap }) {
       onClick={(e) => onOpenMap?.(e)}
       className="press"
       style={{
-        // Oculto hasta que la imagen cargue: sin imagen no hay preview
-        // y la ficha queda exactamente como hoy.
-        display: loaded ? 'block' : 'none',
+        // Siempre visible: reserva el espacio 16/9 para no mover el
+        // contenido mientras carga. NUNCA `display: none` antes de
+        // cargar (ver el OJO de arriba: la imagen lazy dentro de un
+        // subárbol oculto no se descarga jamás).
+        display: 'block',
         width: '100%',
         padding: 0,
         marginTop: 12,
@@ -46,7 +56,7 @@ export default function BusinessMapPreview({ business, cats, T, onOpenMap }) {
         borderRadius: 16,
         overflow: 'hidden',
         cursor: 'pointer',
-        background: 'transparent',
+        background: 'rgba(127, 127, 127, 0.12)',
         position: 'relative',
         aspectRatio: '16 / 9',
       }}
@@ -54,10 +64,9 @@ export default function BusinessMapPreview({ business, cats, T, onOpenMap }) {
       <img
         src={url}
         alt={`Mapa de ${business.name || 'el negocio'}`}
-        loading="lazy"
         onLoad={() => setLoaded(true)}
         onError={() => setFailed(true)}
-        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+        style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: loaded ? 1 : 0, transition: 'opacity 300ms ease' }}
       />
       {/* Pin con el emoji del negocio, igual que en el mapa. */}
       <span
@@ -78,6 +87,8 @@ export default function BusinessMapPreview({ business, cats, T, onOpenMap }) {
           lineHeight: 1,
           boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
           pointerEvents: 'none',
+          opacity: loaded ? 1 : 0,
+          transition: 'opacity 300ms ease',
         }}
       >
         {emoji}

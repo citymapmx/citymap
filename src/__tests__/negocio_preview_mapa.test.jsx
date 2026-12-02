@@ -125,8 +125,19 @@ describe('la ficha con la preview', () => {
     expect(preview).toContain('bizEmoji(business');
   });
 
-  it('sin imagen guardada no pinta nada: oculta hasta onLoad, null en onError', () => {
-    expect(preview).toContain("display: loaded ? 'block' : 'none'");
+  it('sin imagen guardada no pinta nada: solo onError la esconde (null); nunca display:none + lazy', () => {
+    // Bug de la #523 (2 dic 2026): `display: none` hasta onLoad con la
+    // imagen en lazy = la imagen nunca se descarga y la preview queda
+    // invisible para siempre. El botón siempre se renderiza y la
+    // imagen entra con fundido; solo el fallo la esconde.
+    expect(preview).not.toContain("display: loaded ? 'block' : 'none'");
+    // El comentario explica el bug citando el código viejo, así que el
+    // "nunca lazy" se verifica sobre la etiqueta <img> misma, no sobre
+    // todo el archivo.
+    const imgTag = preview.split('<img')[1].split('/>')[0];
+    expect(imgTag).not.toContain('loading');
+    expect(preview).toContain("display: 'block'");
+    expect(preview).toContain('opacity: loaded ? 1 : 0');
     expect(preview).toContain('onLoad={() => setLoaded(true)}');
     expect(preview).toContain('onError={() => setFailed(true)}');
     expect(preview).toContain('if (!business || !url || failed) return null');
