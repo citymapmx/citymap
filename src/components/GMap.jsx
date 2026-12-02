@@ -10,6 +10,7 @@ import { haversineMeters } from "../lib/placeIdMatch.js";
 import { isKnownGasBrand } from "../lib/gasBrands.js";
 import { parseRouteSteps } from "../lib/route.js";
 import { smoothMapHeading, pinOffsetForHeading, navArrowOffsetPx, NAV_MAP_HEADING_DEAD_ZONE_DEG } from "../lib/navigation.js";
+import { smoothNavStep } from "../lib/navSmoothing.js";
 import { headingDelta } from "../lib/compass.js";
 import { GMAPS_KEY } from "../lib/supabase.js";
 
@@ -182,6 +183,17 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // (o mapa raster, sin giro) la flecha gira con el rumbo como antes.
   const navArrow = useRef(null);
   const lastNavHeading = useRef(0);
+  // Deslizamiento de la flecha (1 dic 2026, Jonathan: sin jaloneos):
+  // navDisplayRef es la posición MOSTRADA (interpolada por el loop
+  // rAF de abajo) y navTargetRef el objetivo (navPosition, ya pegada
+  // a la ruta en MapView). El loop mueve el marcador y la cámara; la
+  // posición animada vive en refs, no en estado, para no re-renderizar
+  // por cada frame.
+  const navDisplayRef = useRef(null);
+  const navTargetRef = useRef(null);
+  // Destino actual de la cámara (el centro que se está mostrando):
+  // se desliza hacia navCameraTarget igual que la flecha.
+  const navCameraRef = useRef(null);
   // Mapa girado o norte arriba en navegación (30 nov 2026, Jonathan:
   // que el mapa gire como Google Maps): por defecto girado al rumbo;
   // el tap en la brújula alterna a norte arriba (y la flecha vuelve a
@@ -447,17 +459,24 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
 
   // Flecha de navegación + seguimiento de cámara (30 nov 2026): en
   // modo navegación el mapa acerca (zoom 18, el máximo) y centra en
-  // la posición del usuario en cada actualización del GPS, con la
-  // flecha al 72% del alto (navCameraTarget) para ver más ruta por
-  // delante. Con el mapa girado al rumbo, la flecha apunta arriba (sin
+  // la posición del usuario, con la flecha al 72% del alto
+  // (navCameraTarget) para ver más ruta por delante. Con el mapa
   // girado al rumbo, la flecha apunta arriba (sin rotación CSS: el
   // mapa gira debajo de ella); con norte arriba (o mapa raster, sin
-  // giro) la flecha gira con el rumbo como antes. Sin rumbo (quieto o
-  // GPS sin heading) la flecha queda con el último rumbo.
+  // giro) la flecha gira con el rumbo como antes. Sin rumbo (quieto
+  // o GPS sin heading) la flecha queda con el último rumbo.
+  // La POSICIÓN no se mueve aquí: este efecto solo crea el marcador
+  // y gira la flecha; el deslizamiento (marcador + cámara) lo hace
+  // el loop rAF de abajo con smoothNavStep (1 dic 2026, Jonathan:
+  // sin jaloneos). Antes, cada fix hacía setPosition + panTo y cada
+  // panTo reinterrumpía la animación anterior: de ahí el rebote.
   useEffect(() => {
     if (!ok || !map.current) return;
     if (!navActive || !navPosition?.lat || !navPosition?.lng) {
       if (navArrow.current) { navArrow.current.marker.setMap(null); navArrow.current = null; }
+      navDisplayRef.current = null;
+      navTargetRef.current = null;
+      navCameraRef.current = null;
       return;
     }
     if (!navArrow.current) {
@@ -483,6 +502,8 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       arrow.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M12 2 L19 20 L12 16 L5 20 Z"/></svg>';
       circle.appendChild(arrow);
       wrap.appendChild(circle);
+      navDisplayRef.current = { lat: navPosition.lat, lng: navPosition.lng };
+      navTargetRef.current = navDisplayRef.current;
       navArrow.current = {
         marker: createOverlayMarker(window.google, {
           map: map.current,
@@ -495,7 +516,9 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         arrowEl: arrow,
       };
     } else {
-      navArrow.current.marker.setPosition({ lat: navPosition.lat, lng: navPosition.lng });
+      // Nuevo objetivo para el loop: la flecha se desliza hasta él,
+      // no salta. El marcador lo mueve el loop, no este efecto.
+      navTargetRef.current = { lat: navPosition.lat, lng: navPosition.lng };
     }
     const heading = Number.isFinite(navHeading) ? navHeading : lastNavHeading.current;
     lastNavHeading.current = heading;
@@ -503,17 +526,62 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     // giro (norte arriba o mapa raster), gira con el rumbo como antes.
     const mapRotated = isVectorMap(map.current) && !navNorthUp;
     if (navArrow.current.arrowEl) navArrow.current.arrowEl.style.transform = `rotate(${mapRotated ? 0 : heading}deg)`;
-    // Solo si se está siguiendo: en modo «explorar» la cámara se
-    // queda donde el usuario la dejó y la flecha se mueve sola. La
-    // flecha queda al 72% del alto (navCameraTarget), no al centro.
-    if (navFollowRef.current) {
-      map.current.panTo(navCameraTarget(map.current, ref.current, navPosition.lat, navPosition.lng));
-      if (map.current.getZoom() < 18) {
-        lastProgrammaticZoomAtRef.current = Date.now();
-        map.current.setZoom(18);
-      }
+    // Acercar a zoom 18 una sola vez (discreto, no por frame): si ya
+    // está a 18 no hace nada.
+    if (map.current.getZoom() < 18) {
+      lastProgrammaticZoomAtRef.current = Date.now();
+      map.current.setZoom(18);
     }
   }, [ok, mapReady, navActive, navPosition, navHeading, navNorthUp]);
+
+  // Loop de deslizamiento de la flecha + cámara con easing (1 dic
+  // 2026, Jonathan: sin jaloneos): cada frame la posición mostrada
+  // se acerca al objetivo con smoothNavStep (tau 350 ms) y la cámara
+  // la sigue con setCenter sobre el destino al 72% (navCameraTarget).
+  // setCenter por frame es movimiento continuo: panTo por fix
+  // reinterrumpía su propia animación y rebotaba. La cámara también
+  // se desliza (mismo suavizado, sin teletransporte): al recentrar
+  // desde lejos vuela suave hasta la flecha en vez de saltar. Solo
+  // si se está siguiendo: en modo «explorar» la cámara se queda
+  // donde el usuario la dejó y la flecha se mueve sola. Se cancela
+  // al salir de navegación y al desmontar; sin fugas ni trabajo en
+  // segundo plano.
+  useEffect(() => {
+    if (!ok || !map.current || !navActive) return;
+    let rafId = 0;
+    let lastMs = 0;
+    const tick = (nowMs) => {
+      const dt = lastMs ? Math.max(0, nowMs - lastMs) : 0;
+      lastMs = nowMs;
+      const target = navTargetRef.current;
+      const marker = navArrow.current?.marker;
+      if (target && marker && navDisplayRef.current && map.current) {
+        const next = smoothNavStep(navDisplayRef.current, target, dt);
+        navDisplayRef.current = next;
+        marker.setPosition({ lat: next.lat, lng: next.lng });
+        if (navFollowRef.current) {
+          const camTarget = navCameraTarget(map.current, ref.current, next.lat, next.lng);
+          const center = map.current.getCenter();
+          if (!navCameraRef.current && center) {
+            navCameraRef.current = { lat: center.lat(), lng: center.lng() };
+          }
+          const cam = smoothNavStep(navCameraRef.current ?? camTarget, camTarget, dt, Infinity);
+          navCameraRef.current = cam;
+          map.current.setCenter(cam);
+        } else {
+          // En modo explorar la cámara no se toca, pero su referencia
+          // se sincroniza con el centro real: al reanudar el
+          // seguimiento el deslizamiento arranca desde donde está el
+          // mapa, no desde donde estaba.
+          const center = map.current.getCenter();
+          if (center) navCameraRef.current = { lat: center.lat(), lng: center.lng() };
+        }
+      }
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [ok, mapReady, navActive]);
 
   // Giro del mapa con el rumbo en navegación (30 nov 2026, Jonathan:
   // que el mapa gire como Google Maps): en mapa vectorial,
@@ -1291,7 +1359,9 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         && haversineMeters(center.lat(), center.lng(), target.lat, target.lng) < 50
         && (map.current.getZoom() ?? 0) >= 17;
       if (alreadyCentered) setNavNorthUp((v) => !v);
-      map.current.panTo(target);
+      // Sin panTo: el loop rAF desliza la cámara hasta la flecha
+      // (1 dic 2026, sin jaloneos). Un panTo aquí pelearía con el
+      // setCenter por frame del loop y el recentrado saltaría.
     } else {
       map.current.panTo({ lat: pos.lat, lng: pos.lng });
     }
