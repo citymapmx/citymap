@@ -13,8 +13,8 @@ import LoadFailureView from '../components/LoadFailureView.jsx';
 import { isOnline } from '../lib/loadRecovery.js';
 import SaveHeartButton from '../components/ui/SaveHeartButton.jsx';
 import DebouncedSearchBar from '../components/home/DebouncedSearchBar.jsx';
-import EventWheel3D from '../components/home/EventWheel3D.jsx';
-import { CoverflowSk } from '../components/ui/Skeleton.jsx';
+import EventPeekCarousel from '../components/home/EventPeekCarousel.jsx';
+import { EventsCarouselSk } from '../components/ui/Skeleton.jsx';
 import StoryStrip from '../components/home/StoryStrip.jsx';
 import TravelAffiliateRow from '../components/home/TravelAffiliateRow.jsx';
 import Footer from '../components/Footer.jsx';
@@ -228,18 +228,18 @@ export default function GlobalHomeView() {
           if (!ev || !ev.date) return false;
           if (ev.visibility === 'private') return false;
           // Recurrente semanal (is_recurring, píldora «Cada semana»):
-          // fuera de la rueda (26 nov 2026, Jonathan) — se repite cada
+          // fuera del carrusel (26 nov 2026, Jonathan) — se repite cada
           // semana y el carrusel parecía no actualizarse.
           if (ev.is_recurring) return false;
           if (!hostIncludesCityList(ev.city_slug, cityList)) return false;
           // Vigente "hoy" en la zona horaria de SU ciudad (no en la del
-          // teléfono): la misma regla que la rueda de cada ciudad.
+          // teléfono): la misma regla que el carrusel de cada ciudad.
           return isEventUpcoming(ev, today, CITY_TZ);
         });
         // Sin recorte: el filtro de fecha ya viene del servidor, así que
         // estos son los próximos (hasta 60) y la hilera "Próximos
-        // eventos" carga de 5 en 5; la rueda muestra los 10 más próximos
-        // (MAX_FACES en EventWheel3D, igual que en la ciudad).
+        // eventos" carga de 5 en 5; el carrusel muestra los 10 más próximos
+        // (MAX_EVENTS en EventPeekCarousel, igual que en la ciudad).
         setEvents(evRows);
         setExperiences((Array.isArray(exRes) ? exRes : []).filter((x) => hostIncludesCityList(x.city_slug, cityList)));
         setTours((Array.isArray(toursRes) ? toursRes : []).filter((x) => hostIncludesCityList(x.city_slug, cityList)));
@@ -438,12 +438,12 @@ export default function GlobalHomeView() {
   // Secciones del muro (opción A): cada una con sus propios items, sin mezclar.
   // Eventos por fecha (los más cercanos primero); lugares y restaurantes por
   // calificación (los mejores primero).
-  // Píldora de fecha de la rueda: «Hoy», «Mañana» o día de la semana +
+  // Píldora de fecha del carrusel: «Hoy», «Mañana» o día de la semana +
   // número («Martes 27»), juzgada en la zona horaria de LA CIUDAD de
   // cada evento, no en la del dispositivo (misma regla que
   // isEventUpcoming): un evento de Tijuana que terminó ayer en hora de
   // Cancún puede seguir siendo hoy en Tijuana. Antes era el día local
-  // del dispositivo para toda la rueda, así que un visitante en otra
+  // del dispositivo para todo el carrusel, así que un visitante en otra
   // zona horaria veía «ES HOY» donde no tocaba (hallazgo A8, 21 nov 2026).
   const datePillFor = useCallback((item) => {
     const ev = item.raw || item;
@@ -580,13 +580,13 @@ export default function GlobalHomeView() {
                 ))}
               </div>
             </section>
-            {/* Esqueleto de la rueda con SU medida (355 px en el teléfono,
-               399 px en escritorio + 32 px abajo, igual que EventWheel3D):
-               la rueda no tenía hueco reservado y al llegar los eventos la
-               sección aparecía de golpe empujando todo lo de abajo. Mismo
-               esqueleto que /tepic (Fase 2, PR #203): si mide distinto que
-               la rueda, la página salta al llegar los datos. */}
-            <CoverflowSk dark={dark} />
+            {/* Esqueleto del carrusel con SU medida (igual que
+               EventPeekCarousel): el carrusel no tenía hueco reservado y
+               al llegar los eventos la sección aparecía de golpe
+               empujando todo lo de abajo. Mismo esqueleto que /tepic
+               (Fase 2, PR #203): si mide distinto que el carrusel, la
+               página salta al llegar los datos. */}
+            <EventsCarouselSk dark={dark} />
             {/* Esqueletos de las secciones del muro con sus mismas medidas:
                sin ellos el pie de página se movía cuando el contenido aparecía
                (casi todo el CLS 0.44 del reporte nuevo) */}
@@ -733,13 +733,17 @@ export default function GlobalHomeView() {
               </section>
             )}
 
-            {/* Próximos eventos: rueda 3D que gira sola, con el diseño claro del carrusel de ciudad */}
+            {/* Próximos eventos: carrusel B (2 dic 2026, Jonathan, opción B):
+                fila horizontal que se desliza con el dedo, con la
+                siguiente tarjeta asomándose; sin giro automático ni 3D
+                (la rueda 3D se quitó). */}
             {upcomingEvents.length > 0 && (
-              <EventWheel3D
+              <EventPeekCarousel
                 events={upcomingEvents}
                 onSelect={(item) => openItem(item)}
                 cityName={(slug) => cityBySlug.get(slug)?.name || ''}
                 datePill={datePillFor}
+                lang={lang}
                 T={T}
               />
             )}
