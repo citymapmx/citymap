@@ -41,18 +41,19 @@ describe('inicio global: el carrusel tiene su esqueleto mientras carga', () => {
     expect(wallSk).toBeGreaterThan(carouselSk);
   });
 
-  it('EventsCarouselSk mide como el carrusel real (~555 px en el teléfono, +16 px)', () => {
+  it('EventsCarouselSk mide como el carrusel real (~275 px en el teléfono, +16 px)', () => {
     const html = renderToStaticMarkup(<EventsCarouselSk dark={false} />);
     // Encabezado de una línea (26 px) + tarjeta con imagen 3/4 (a 390 px
-    // la tarjeta mide ~304 px de ancho y ~405 px de alto) + título en
-    // dos líneas (15 px) + meta (13 px) = ~555 px en el teléfono, con
-    // margin 0 0 16px. El carrusel real mide ~555 px a 390 px (medido
-    // en el render real).
+    // la tarjeta mide ~109 px de ancho y ~146 px de alto) + título en
+    // dos líneas (12 px) + meta (11 px) = ~275 px en el teléfono, con
+    // margin 0 0 16px. El carrusel real mide ~275 px a 390 px (medido
+    // en el render real). Son 4 tarjetas de esqueleto: 3 completas + el
+    // adelanto de la 4.ª, como el carrusel real.
     expect(html).toContain('height:26px');
     expect(html).toContain('aspect-ratio:3 / 4');
-    expect(html).toMatch(/min\(78%, ?300px\)/);
-    expect(html).toContain('height:15px');
-    expect(html).toContain('height:13px');
+    expect(html).toMatch(/min\(28%, ?300px\)/);
+    expect(html).toContain('height:12px');
+    expect(html).toContain('height:14px');
     expect(html).toContain('margin:0 0 16px');
     // Sin tambor de la rueda ni pie de puntos.
     expect(html).not.toContain('coverflow-sk-drum');
@@ -64,7 +65,7 @@ describe('inicio global: el carrusel tiene su esqueleto mientras carga', () => {
     // El esqueleto vive dentro del bloque {loading && ...}: cuando la
     // carga termina, desaparece con los demás esqueletos. El carrusel solo
     // se pinta si hay eventos, así que sin eventos no queda un hueco
-    // vacío de ~555 px en la página cargada.
+    // vacío de ~275 px en la página cargada.
     const src = read('../views/GlobalHomeView.jsx');
     expect(src).toContain('{upcomingEvents.length > 0 && (');
     const carouselRender = src.indexOf('{upcomingEvents.length > 0 && (');

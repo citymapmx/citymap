@@ -109,10 +109,10 @@ export function EventSk({ dark }) {
 }
 
 // Esqueleto con la MISMA altura que el carrusel de eventos (EventPeekCarousel):
-// encabezado de una línea + tarjeta (póster 3/4 a min(78%, 300px) + título
+// encabezado de una línea + tarjeta (póster 3/4 a min(28%, 300px) + título
 // a 2 líneas + fecha·lugar) + 16 px abajo. Medido en vivo en /tepic
-// (412 px): el carrusel real mide ~555 px = encabezado 26 + margen 16 +
-// póster 405 + cuerpo 92 + 16 abajo. El esqueleto anterior medía 432 px
+// (412 px): el carrusel real mide ~280 px = encabezado 26 + margen 16 +
+// póster ~154 + cuerpo 69 + 16 abajo. El esqueleto anterior medía 432 px
 // en el teléfono (tambor 306, encabezado de dos líneas y pie con
 // subtítulo): al llegar los eventos la sección se encogía 77 px y todo lo
 // de abajo saltaba (CLS 0.129 + 0.076 en Lighthouse).
@@ -120,26 +120,31 @@ export function EventsCarouselSk({ dark }) {
   // Misma geometría que EventPeekCarousel (encabezado + tarjeta + 16 px
   // abajo): si el esqueleto mide distinto que el carrusel, la página
   // salta al llegar los eventos. La imagen usa el mismo aspect-ratio 3/4
-  // y el mismo ancho min(78%, 300px) que la tarjeta real, así que el alto
-  // se sigue solo, en teléfono y en escritorio.
+  // y el mismo ancho min(28%, 300px) que la tarjeta real, así que el alto
+  // se sigue solo, en teléfono y en escritorio. Son 4 tarjetas de
+  // esqueleto: 3 completas + el adelanto de la 4.ª, como el carrusel real
+  // (a 390 px el total es ~275 px: encabezado 26 + 16 + póster ~145 +
+  // cuerpo 72 + margen 16).
   return (
     <div style={{ margin: '0 0 16px' }}>
       <div style={{ margin: '0 20px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
         <Sk w="60%" h={26} r={6} dark={dark} />
       </div>
       <div style={{ display: 'flex', gap: 12, overflow: 'hidden', margin: '0 -20px', padding: '0 20px 16px' }}>
-        <div style={{ flex: '0 0 min(78%, 300px)' }}>
-          <Sk w="100%" r={16} dark={dark} style={{ aspectRatio: '3 / 4' }} />
-          <div style={{ padding: '12px 14px 16px' }}>
-            <Sk w="85%" h={15} r={6} dark={dark} />
-            <div style={{ marginTop: 6 }}>
-              <Sk w="70%" h={15} r={6} dark={dark} />
-            </div>
-            <div style={{ marginTop: 8 }}>
-              <Sk w="60%" h={13} r={6} dark={dark} />
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} style={{ flex: '0 0 min(28%, 300px)' }}>
+            <Sk w="100%" r={16} dark={dark} style={{ aspectRatio: '3 / 4' }} />
+            <div style={{ padding: '8px 10px 12px' }}>
+              <Sk w="85%" h={12} r={6} dark={dark} />
+              <div style={{ marginTop: 6 }}>
+                <Sk w="70%" h={12} r={6} dark={dark} />
+              </div>
+              <div style={{ marginTop: 8 }}>
+                <Sk w="60%" h={14} r={6} dark={dark} />
+              </div>
             </div>
           </div>
-        </div>
+        ))}
       </div>
     </div>
   );

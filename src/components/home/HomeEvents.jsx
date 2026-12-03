@@ -41,7 +41,7 @@ export default memo(function HomeEvents({events = [], activeCity, cities = [], u
     // Sin eventos todavía: el esqueleto mientras falte CUALQUIER carga
     // (la principal o la secundaria, que trae los eventos). Antes, al
     // hacerse dbReady=true con los eventos aún en camino, se pintaba un
-    // instante el estado vacío (~123 px) y luego el carrusel (~555 px): la
+    // instante el estado vacío (~123 px) y luego el carrusel (~275 px): la
     // tarjeta de abajo saltaba dos veces (CLS 0.129 + 0.076).
     if (!dbReady || !secondaryReady) return <EventsCarouselSk dark={dark}/>;
     // Sin eventos de verdad: la sección «Próximos eventos» NO se monta

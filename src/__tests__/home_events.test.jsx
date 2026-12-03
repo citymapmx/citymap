@@ -56,7 +56,7 @@ describe('Vite home events (carrusel B, como el inicio global)', () => {
     expect(html).toContain(tagDate(singleDate));
     expect(html).toContain(`HASTA ${tagDate(longEnd)}`);
     // Una línea de meta (fecha · lugar) por tarjeta.
-    expect(html.match(/font-size:13px/g)).toHaveLength(2);
+    expect(html.match(/font-size:11px/g)).toHaveLength(2);
     expect(html).toContain('Teatro Diana');
     expect(html).toContain('Expo Guadalajara');
   });
@@ -75,7 +75,7 @@ describe('Vite home events (carrusel B, como el inicio global)', () => {
     expect(html).toContain('font-size:8px');
     expect(html).toContain('top:6px');
     // La píldora del pie sigue con su fecha/rango en las 2 tarjetas.
-    expect(html.match(/font-size:13px/g)).toHaveLength(2);
+    expect(html.match(/font-size:11px/g)).toHaveLength(2);
     expect(html).toContain('Teatro Diana');
     expect(html).toContain('Expo Guadalajara');
     // Sin enlace «Ver todos los eventos» encima del carrusel.

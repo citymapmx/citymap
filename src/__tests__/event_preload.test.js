@@ -61,9 +61,9 @@ describe('eventPreload: primer evento del carrusel', () => {
     expect(firstEventImageUrl([ev('otra-ciudad', '2026-11-11', 'guadalajara')], 'tepic', TODAY)).toBeNull();
   });
 
-  it('la primera imagen va a 800 px con los sizes de la tarjeta del carrusel', () => {
-    expect(EVENT_IMG_W).toBe(800);
-    expect(EVENT_PRELOAD_SIZES).toBe('(max-width: 640px) 78vw, 300px');
+  it('la primera imagen va a 400 px con los sizes de la tarjeta del carrusel', () => {
+    expect(EVENT_IMG_W).toBe(400);
+    expect(EVENT_PRELOAD_SIZES).toBe('(max-width: 640px) 28vw, 300px');
   });
 });
 
@@ -78,17 +78,20 @@ describe('eventPreload: enlace de precarga', () => {
     expect(link.attrs.as).toBe('image');
     expect(link.attrs.fetchpriority).toBe('high');
     expect(link.attrs['data-event-preload']).toBe(IMG);
-    // href = candidato mayor (800w, igual que el src del <img>).
+    // href = candidato de 400 px (igual que el src del <img>): la
+    // tarjeta ahora mide ~109 px en teléfono (~330 px de dispositivo
+    // a 3x), así que 400 sobra.
     expect(link.attrs.href).toContain('/render/image/public/media/cityguide/poster.jpg');
-    expect(link.attrs.href).toContain('width=800');
+    expect(link.attrs.href).toContain('width=400');
     // imagesrcset = los mismos candidatos del srcset de la tarjeta
-    // (SRCSET_CARD: 400 y 800; el 600 de la rueda ya no existe).
+    // (SRCSET_CARD: 400 y 800; el 600 de la rueda ya no existe). El 800w
+    // sigue ahí para la tarjeta de 300 px de escritorio.
     expect(link.attrs.imagesrcset).toContain('width=400');
     expect(link.attrs.imagesrcset).toContain('width=800');
     expect(link.attrs.imagesrcset).not.toContain('width=600');
     expect(link.attrs.imagesrcset).toContain('400w');
     expect(link.attrs.imagesrcset).toContain('800w');
-    expect(link.attrs.imagesizes).toBe('(max-width: 640px) 78vw, 300px');
+    expect(link.attrs.imagesizes).toBe('(max-width: 640px) 28vw, 300px');
   });
 
   it('no duplica el enlace si la primera imagen es la misma', () => {

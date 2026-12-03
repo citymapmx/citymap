@@ -2,13 +2,14 @@ import { CITY_TZ } from './constants.js';
 import { eventDayKey, selectHomeEvents } from './homeEventSelection.js';
 import { getThumbSrcSet, getThumbUrl, isNear, SRCSET_CARD } from './utils.js';
 
-// Tamaño que el carrusel de eventos muestra en la primera tarjeta: 300 px
-// CSS (a 3x en teléfono son ~900 px de dispositivo), así que el póster va
-// a 800 px (SRCSET_CARD), con el mismo srcset y sizes que el <img>, para
-// que la precarga y el <img> pidan el mismo candidato y el navegador no
-// descargue la imagen dos veces.
-export const EVENT_IMG_W = 800;
-export const EVENT_PRELOAD_SIZES = '(max-width: 640px) 78vw, 300px';
+// Tamaño que el carrusel de eventos muestra en la primera tarjeta: ~110 px
+// CSS en teléfono (3 dic 2026, Jonathan: tarjetas chicas, min(28%, 300px)),
+// ~330 px de dispositivo a 3x, así que el póster va a 400 px (SRCSET_CARD),
+// con el mismo srcset y sizes que el <img>, para que la precarga y el <img>
+// pidan el mismo candidato y el navegador no descargue la imagen dos veces.
+// En escritorio la tarjeta llega a 300 px y el srcset sigue ofreciendo 800w.
+export const EVENT_IMG_W = 400;
+export const EVENT_PRELOAD_SIZES = '(max-width: 640px) 28vw, 300px';
 
 // El primer evento del carrusel, con la misma selección que HomeEvents:
 // eventos de la ciudad (o su zona metropolitana), ordenados por fecha.
