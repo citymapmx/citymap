@@ -245,6 +245,38 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     return () => ro.disconnect();
   }, [ok, mapReady]);
 
+  // Recarga de mosaicos tras un giro/cambio de zoom o al volver la
+  // conexión (2 dic 2026, Jonathan: huecos blancos tras tocar la
+  // brújula en navegación): si un mosaico falló sin conexión o llegó
+  // tarde, el renderizador no lo reintenta solo una vez la cámara
+  // converge — el setCenter por frame del loop deja de mover el
+  // mapa y nada vuelve a pedir esos mosaicos. El 'resize' obliga al
+  // renderizador a re-evaluar el viewport y el micro-desplazamiento
+  // del centro (1e-6 grados, ~10 cm, imperceptible) fuerza la
+  // re-petición de los que faltan. En navegación el loop vuelve a
+  // centrar solo en el siguiente frame; fuera de navegación el mapa
+  // queda 10 cm desplazado, invisible.
+  const refreshMapTiles = () => {
+    const m = map.current;
+    if (!m) return;
+    window.google?.maps?.event?.trigger(m, 'resize');
+    const center = m.getCenter?.();
+    if (center) {
+      m.setCenter({ lat: center.lat() + 0.000001, lng: center.lng() });
+    }
+  };
+
+  // Al volver la conexión, recargar los mosaicos que fallaron sin
+  // ella (2 dic 2026, Jonathan: huecos blancos que no se iban al
+  // recuperar la señal): sin este refresh el mapa se queda con los
+  // huecos hasta que la cámara se mueva de forma apreciable.
+  useEffect(() => {
+    const onOnline = () => { if (map.current) refreshMapTiles(); };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Servicios siempre prendidos, solo las 5 más cercanas de cada
   // tipo (30 nov 2026, decisión de Jonathan). Se consulta uno por
   // uno con la Places API (New) por REST (searchNearby). El servicio
@@ -468,17 +500,17 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     }
     if (!navArrow.current) {
       const wrap = document.createElement('div');
-      wrap.style.width = '48px';
-      wrap.style.height = '48px';
+      wrap.style.width = '40px';
+      wrap.style.height = '40px';
       wrap.style.display = 'flex';
       wrap.style.alignItems = 'center';
       wrap.style.justifyContent = 'center';
       const circle = document.createElement('div');
-      circle.style.width = '44px';
-      circle.style.height = '44px';
+      circle.style.width = '36px';
+      circle.style.height = '36px';
       circle.style.borderRadius = '50%';
       circle.style.background = '#4285F4';
-      circle.style.border = '3px solid #fff';
+      circle.style.border = '2.5px solid #fff';
       circle.style.boxShadow = '0 2px 10px rgba(0,0,0,0.35)';
       circle.style.display = 'flex';
       circle.style.alignItems = 'center';
@@ -486,7 +518,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       const arrow = document.createElement('div');
       arrow.style.display = 'flex';
       arrow.style.transition = 'transform 0.3s linear';
-      arrow.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M12 2 L19 20 L12 16 L5 20 Z"/></svg>';
+      arrow.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M12 2 L19 20 L12 16 L5 20 Z"/></svg>';
       circle.appendChild(arrow);
       wrap.appendChild(circle);
       navDisplayRef.current = { lat: navPosition.lat, lng: navPosition.lng };
@@ -603,8 +635,15 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         clearInterval(id);
       }
     };
-    tick();
+    // El intervalo se crea ANTES del primer tick (2 dic 2026,
+    // Jonathan: el mapa no giraba): el tick llama a clearInterval(id)
+    // al llegar al objetivo, y con el orden viejo (tick() antes de
+    // crear el intervalo) ese primer tick síncrono lanzaba
+    // ReferenceError si el mapa ya estaba en el objetivo — p. ej. con
+    // cada cambio pequeño de rumbo caminando recto, o con cada cambio
+    // de rumbo en norte arriba — y el giro se quedaba congelado.
     const id = setInterval(tick, 60);
+    tick();
     return () => clearInterval(id);
   }, [ok, mapReady, navActive, navHeading, navNorthUp]);
 
@@ -1330,25 +1369,24 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // si el usuario movió el mapa a mano (o está quieto, sin fixes
   // nuevos) el tap en la brújula lo vuelve a centrar ahora mismo a
   // zoom 18, y el seguimiento sigue solo en el siguiente fix.
+  // Cada tap alterna ADEMÁS entre mapa girado al rumbo y norte
+  // arriba (2 dic 2026, Jonathan: un tap norte arriba, otro tap
+  // vuelve a seguir el rumbo, como Google Maps): antes solo
+  // alternaba si el mapa ya estaba centrado, así que un segundo tap
+  // durante el giro o el deslizamiento de la cámara no hacía nada y
+  // el mapa se quedaba en norte arriba para el resto de la
+  // navegación. La brújula reanuda el seguimiento (30 nov 2026,
+  // análisis de la sección): si el usuario estaba explorando el
+  // mapa, vuelve a centrarlo en él a zoom 18 y el seguimiento sigue
+  // solo. En navegación la flecha queda al 72% del alto
+  // (navCameraTarget), no al centro.
   const recenterOnUser = () => {
     const pos = navPosition || userLocation;
     if (!map.current || !pos?.lat || !pos?.lng) return;
-    // La brújula reanuda el seguimiento (30 nov 2026, análisis de la
-    // sección): si el usuario estaba explorando el mapa, vuelve a
-    // centrarlo en él a zoom 18 y el seguimiento sigue solo. En
-    // navegación la flecha queda al 72% del alto (navCameraTarget), no
-    // al centro: el «ya centrado» se mide contra ese destino, no
-    // contra la posición, porque el centro del mapa queda ~100 m al
-    // norte de la flecha a zoom 18.
     navFollowRef.current = true;
     if (navResumeTimerRef.current) clearTimeout(navResumeTimerRef.current);
     if (navActiveRef.current) {
-      const target = navCameraTarget(map.current, ref.current, pos.lat, pos.lng);
-      const center = map.current.getCenter();
-      const alreadyCentered = center
-        && haversineMeters(center.lat(), center.lng(), target.lat, target.lng) < 50
-        && (map.current.getZoom() ?? 0) >= 17;
-      if (alreadyCentered) setNavNorthUp((v) => !v);
+      setNavNorthUp((v) => !v);
       // Sin panTo: el loop rAF desliza la cámara hasta la flecha
       // (1 dic 2026, sin jaloneos). Un panTo aquí pelearía con el
       // setCenter por frame del loop y el recentrado saltaría.
@@ -1359,6 +1397,12 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     // explícita del usuario, no el seguimiento): vuelve a centrarlo
     // en él a zoom 18 y el seguimiento sigue solo.
     map.current.setZoom(18);
+    // Recarga de mosaicos tras el giro y el cambio de zoom (2 dic
+    // 2026, Jonathan: huecos blancos tras tocar la brújula): el giro
+    // expone zonas nuevas y si sus mosaicos fallan (sin conexión o
+    // lentos) el renderizador no los reintenta una vez la cámara
+    // converge.
+    refreshMapTiles();
   };
 
   if (!ok) return (
