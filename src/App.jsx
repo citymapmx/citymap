@@ -1638,7 +1638,15 @@ useEffect(() => {
   // M18: precarga de Google Maps en segundo plano, con la misma condición
   // que los scripts de terceros (ciudad cargada, nunca durante la
   // selección de ciudad).
-  useGoogleMapsPreload(!requireCitySelection && homeCoreCity===activeCity && homeSecondaryCity===activeCity, activeCity);
+  // S6 (2 dic 2026, imprescindible): pausada mientras una ficha está
+  // abierta (detalle de negocio o de evento). Sin esto, en enlace frío
+  // la precarga disparaba el script a los 10 s y la deferencia de la
+  // ficha no ahorraba nada. isBusinessDetailPath es el equivalente en
+  // lib de isDetailPath del router; /evento/ cubre la ficha de evento.
+  // Al cerrar la ficha la condición vuelve a cumplirse y la precarga se
+  // reactiva sola (el hook cancela la espera pendiente al desactivarse).
+  const isDetailOpen = isBusinessDetailPath(location.pathname, IS_WORLD) || location.pathname.startsWith('/evento/');
+  useGoogleMapsPreload(!isDetailOpen && !requireCitySelection && homeCoreCity===activeCity && homeSecondaryCity===activeCity, activeCity);
   const cityPicker = (
 <Suspense fallback={null}>
           <CountryPickerDropdown 
