@@ -56,11 +56,18 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
     const id = setTimeout(() => setDebouncedSearch(menuSearch), 180);
     return () => clearTimeout(id);
   }, [menuSearch]);
-  const [viewMode, setViewMode] = useState(() => localStorage.getItem('cg_menu_view') || 'list');
+  // Vista del menú: lista por defecto (2 dic 2026, Jonathan: la lista es
+  // la predeterminada y la cuadrícula la segunda opción). La clave se
+  // versionó a `cg_menu_view_v2` para olvidar el 'grid' que muchos
+  // teléfonos ya tenían guardado bajo la clave vieja (`cg_menu_view`):
+  // con la clave vieja el menú abría en cuadrícula aunque el código
+  // dijera lista por defecto. La elección del usuario se sigue
+  // recordando, ahora bajo la clave nueva.
+  const [viewMode, setViewMode] = useState(() => localStorage.getItem('cg_menu_view_v2') || 'list');
   
   useEffect(() => {
      
-    localStorage.setItem('cg_menu_view', viewMode);
+    localStorage.setItem('cg_menu_view_v2', viewMode);
   }, [viewMode]);
   const [showToast, setShowToast] = useState(false);
   const [toastName, setToastName] = useState('');
@@ -662,19 +669,21 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
             {menuSearch && <button aria-label="Borrar búsqueda de productos" onClick={() => { setMenuSearch(''); setDebouncedSearch(''); }} style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="x" size={16} color={dark ? '#A1A1AA' : '#6B7280'} /></button>}
           </div>
           <div style={{ display: 'flex', background: dark ? '#232326' : '#F3F4F6', borderRadius: 12, padding: 4 }}>
-            <button 
-              aria-label="Ver productos en cuadrícula" aria-pressed={viewMode === 'grid'}
-              onClick={() => setViewMode('grid')}
-              style={{ background: viewMode === 'grid' ? (dark ? '#3F3F46' : '#FFFFFF') : 'transparent', border: 'none', width: 44, height: 44, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: viewMode === 'grid' ? '0 2px 4px rgba(0,0,0,0.05)' : 'none', transition: 'all 0.2s', color: viewMode === 'grid' ? (dark ? '#FFFFFF' : '#111111') : '#A1A1AA' }}
-            >
-              <Icon name="grid" size={18} color="currentColor" />
-            </button>
+            {/* Lista primero (2 dic 2026): es la vista predeterminada; la
+                cuadrícula queda como segunda opción. */}
             <button 
               aria-label="Ver productos en lista" aria-pressed={viewMode === 'list'}
               onClick={() => setViewMode('list')}
               style={{ background: viewMode === 'list' ? (dark ? '#3F3F46' : '#FFFFFF') : 'transparent', border: 'none', width: 44, height: 44, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: viewMode === 'list' ? '0 2px 4px rgba(0,0,0,0.05)' : 'none', transition: 'all 0.2s', color: viewMode === 'list' ? (dark ? '#FFFFFF' : '#111111') : '#A1A1AA' }}
             >
               <Icon name="list" size={18} color="currentColor" />
+            </button>
+            <button 
+              aria-label="Ver productos en cuadrícula" aria-pressed={viewMode === 'grid'}
+              onClick={() => setViewMode('grid')}
+              style={{ background: viewMode === 'grid' ? (dark ? '#3F3F46' : '#FFFFFF') : 'transparent', border: 'none', width: 44, height: 44, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: viewMode === 'grid' ? '0 2px 4px rgba(0,0,0,0.05)' : 'none', transition: 'all 0.2s', color: viewMode === 'grid' ? (dark ? '#FFFFFF' : '#111111') : '#A1A1AA' }}
+            >
+              <Icon name="grid" size={18} color="currentColor" />
             </button>
           </div>
         </div>
