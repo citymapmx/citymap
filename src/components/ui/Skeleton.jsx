@@ -108,39 +108,38 @@ export function EventSk({ dark }) {
   );
 }
 
-// Esqueleto con la MISMA altura que el carrusel de eventos (EventWheel3D):
-// encabezado de una línea + tambor (306 px en escritorio, 262 px en el
-// teléfono, igual que .event-wheel-viewport) + pie (puntos + nombre).
-// Medido en vivo en /tepic (412 px): rueda real 355 px = encabezado 26 +
-// margen 16 + tambor 262 + pie 51 (12 + puntos 8 + 10 + nombre 21).
-// El esqueleto anterior medía 432 px en el teléfono (tambor 306, encabezado
-// de dos líneas y pie con subtítulo): al llegar los eventos la sección se
-// encogía 77 px y todo lo de abajo saltaba (CLS 0.129 + 0.076 en Lighthouse).
-export function CoverflowSk({ dark }) {
-  // Misma geometría que EventWheel3D (encabezado + tambor + pie + 16 px
-  // abajo): si el esqueleto mide distinto que la rueda, la página salta al
-  // llegar los eventos. El tambor cambia con el mismo punto de corte que
-  // EventWheel3D.css (max-width:640px): 306 px en escritorio, 262 px en
-  // el teléfono.
+// Esqueleto con la MISMA altura que el carrusel de eventos (EventPeekCarousel):
+// encabezado de una línea + tarjeta (póster 3/4 a min(78%, 300px) + título
+// a 2 líneas + fecha·lugar) + 16 px abajo. Medido en vivo en /tepic
+// (412 px): el carrusel real mide ~555 px = encabezado 26 + margen 16 +
+// póster 405 + cuerpo 92 + 16 abajo. El esqueleto anterior medía 432 px
+// en el teléfono (tambor 306, encabezado de dos líneas y pie con
+// subtítulo): al llegar los eventos la sección se encogía 77 px y todo lo
+// de abajo saltaba (CLS 0.129 + 0.076 en Lighthouse).
+export function EventsCarouselSk({ dark }) {
+  // Misma geometría que EventPeekCarousel (encabezado + tarjeta + 16 px
+  // abajo): si el esqueleto mide distinto que el carrusel, la página
+  // salta al llegar los eventos. La imagen usa el mismo aspect-ratio 3/4
+  // y el mismo ancho min(78%, 300px) que la tarjeta real, así que el alto
+  // se sigue solo, en teléfono y en escritorio.
   return (
     <div style={{ margin: '0 0 16px' }}>
-      <style>{`
-        .coverflow-sk-drum { height: 306px; }
-        @media (max-width: 640px) {
-          .coverflow-sk-drum { height: 262px; }
-        }
-      `}</style>
       <div style={{ margin: '0 20px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
         <Sk w="60%" h={26} r={6} dark={dark} />
       </div>
-      <div className="coverflow-sk-drum" style={{ padding: '0 20px' }}>
-        <Sk w="100%" h="100%" r={14} dark={dark} />
-      </div>
-      <div style={{ marginTop: 12, display: 'flex', justifyContent: 'center' }}>
-        <Sk w={80} h={8} r={999} dark={dark} />
-      </div>
-      <div style={{ marginTop: 10, display: 'flex', justifyContent: 'center' }}>
-        <Sk w="60%" h={21} r={6} dark={dark} />
+      <div style={{ display: 'flex', gap: 12, overflow: 'hidden', margin: '0 -20px', padding: '0 20px 16px' }}>
+        <div style={{ flex: '0 0 min(78%, 300px)' }}>
+          <Sk w="100%" r={16} dark={dark} style={{ aspectRatio: '3 / 4' }} />
+          <div style={{ padding: '12px 14px 16px' }}>
+            <Sk w="85%" h={15} r={6} dark={dark} />
+            <div style={{ marginTop: 6 }}>
+              <Sk w="70%" h={15} r={6} dark={dark} />
+            </div>
+            <div style={{ marginTop: 8 }}>
+              <Sk w="60%" h={13} r={6} dark={dark} />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

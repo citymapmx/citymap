@@ -3,7 +3,7 @@ import { deriveEventBooking } from '../lib/eventDetails.js';
 import { eventsDateFilterOr, localTodayStr } from '../lib/eventListing.js';
 import { create } from 'zustand';
 import { sb } from '../lib/supabase.js';
-import { preloadWheelFirstImage } from '../lib/wheelPreload.js';
+import { preloadFirstEventImage } from '../lib/eventPreload.js';
 
 import { METRO_ZONES, updateMetroZones } from '../lib/utils.js';
 import { boundingBox, nearbyCacheKey, nearbyPoolKind, shouldRecomputeNearby, sortNearbyBusinesses, NEARBY_DEFAULT_RADIUS_KM } from '../lib/nearby.js';
@@ -649,9 +649,9 @@ export const useDataStore = create((set, get) => ({
               return ev.date >= todayStr;
             });
             set({ events: validCachedEvents });
-            // La primera imagen de la rueda ya se conoce: precargarla
-            // ahora, antes de que React pinte la rueda con el caché.
-            preloadWheelFirstImage(validCachedEvents, rawTarget);
+            // La primera imagen del carrusel ya se conoce: precargarla
+            // ahora, antes de que React pinte el carrusel con el caché.
+            preloadFirstEventImage(validCachedEvents, rawTarget);
           }
           if (c.ex) set({ experiences: c.ex.filter(Boolean) });
           if (c.p) set({ promos: c.p.filter(Boolean) });
@@ -813,9 +813,9 @@ export const useDataStore = create((set, get) => ({
           // El muro ya tiene eventos y experiencias: publicarlos ahora,
           // sin esperar a rifas, promos y cupones.
           if (get().mapPinsCity === targetCity) {
-            // La rueda va a pintarse con estos eventos: precargar la
+            // El carrusel va a pintarse con estos eventos: precargar la
             // primera imagen ahora, antes del re-render.
-            preloadWheelFirstImage(updates.events || [], targetCity);
+            preloadFirstEventImage(updates.events || [], targetCity);
             // 2 dic 2026 (rendimiento gama baja): la rueda no espera a
             // rifas/promos/cupones. Esas tres consultas devuelven 0
             // filas y su ronda secuencial dejaba la rueda en esqueleto
