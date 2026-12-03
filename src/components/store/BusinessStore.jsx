@@ -23,13 +23,12 @@ import { FONT_BIZ, CITY_TZ } from '../../lib/constants.js';
 import { getProductDisplayPrice, getProductPriceLabel } from '../../lib/menuPricing.js';
 import { isCategoryVisibleNow, categoryHasSchedule, categoryScheduleLabel12h, offHoursMessage, menuTimeKey } from '../../lib/menuCategoryHours.js';
 import { resolveMenuTheme, menuHexAlpha, textOnMenuSurface } from '../../lib/menuColorStyles.js';
-import { fetchStoreCategories } from '../../lib/storeCategories.js';
 import { resolveMenuIntent, readSavedMenuIntent } from '../../lib/menuIntent.js';
-import MenuLoadingScreen from './MenuLoadingScreen.jsx';
+import MenuLoadingScreen, { MenuSectionSkeleton } from './MenuLoadingScreen.jsx';
 import { safeAreaTop } from '../../lib/safeArea.js';
 import { useTouchTapList } from '../../lib/touchTap.js';
 
-export default function BusinessStore({ business, T, isElite, inline = false, onBack, initialIntent = null, initialCategories = null }) {
+export default function BusinessStore({ business, T, isElite, inline = false, onBack, initialIntent = null, initialCategories = null, initialPromotions = null, onCategoryNear = null, onNeedAllProducts = null }) {
   const navigate = useNavigate();
   // Toque en el menú (27 nov 2026, cacería nº 1): fila de producto y
   // pestañas de categoría solo tenían `onClick` dentro de listas con
@@ -38,13 +37,15 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
   const tapFor = useTouchTapList();
   const isCatalog = isCatalogBusiness(business);
   const storeLabel = isCatalog ? 'catálogo' : 'menú';
-  // Categorías: MenuView ya las trae (carga única del menú, hallazgo
-  // #2) y se pasan por prop; sin prop (ficha del negocio) se piden
-  // aquí como siempre. La prop manda y no se vuelve a pedir.
-  const [fetchedCategories, setFetchedCategories] = useState([]);
-  const [fetching, setFetching] = useState(!initialCategories);
-  const categories = initialCategories ?? fetchedCategories;
-  const loading = initialCategories ? false : fetching;
+  // Categorías: MenuView las trae (S7, ficha lenta) y se pasan por
+  // prop; este componente ya no pide nada. Cada categoría trae
+  // `store_products` (los ya cargados) y `_productsState`:
+  // 'pending' (aún no pedida), 'loading' (pidiéndose) o 'ready'
+  // (productos listos). Sin `_productsState` (árbol completo, como en
+  // los tests) se trata como 'ready'. Sin prop no hay datos: pantalla
+  // de carga en inline, nada en la ficha (como antes de pedir).
+  const categories = useMemo(() => initialCategories ?? [], [initialCategories]);
+  const loading = !initialCategories;
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [menuSearch, setMenuSearch] = useState('');
   // Búsqueda con debounce (hallazgo #8): el input reacciona al instante
@@ -169,18 +170,12 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
     return success;
   }, [addItem]);
 
-  // Sin prop (ficha del negocio) las categorías se piden aquí; con
-  // prop (MenuView, carga única) ya vienen y no se vuelve a pedir.
-  useEffect(() => {
-    if (!business?.id || initialCategories) return;
-    let cancelled = false;
-    fetchStoreCategories(business.id).then((data) => {
-      if (cancelled) return;
-      setFetchedCategories(data);
-      setFetching(false);
-    });
-    return () => { cancelled = true; };
-  }, [business?.id, initialCategories]);
+  // S7: este componente ya no pide categorías. MenuView pasa siempre
+  // initialCategories (nombres + productos por categoría, cargados por
+  // categoría); la descarga completa que hacía este efecto al montar
+  // en la ficha (~272 KB en Barbarella) desaparece con el montaje en
+  // la ficha, que ya no existe (la franja del carrito vive ahora en
+  // CartStrip.jsx).
 
   // Hora actual en la zona horaria del negocio: las secciones con horario se
   // re-evalúan cada minuto para que el menú cambie solo al llegar la hora,
@@ -214,13 +209,35 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
   // nov 2026): siempre se muestran, atenuadas, y al tocar avisan que están
   // fuera de servicio. Una sección sin horario siempre está en horario.
   const isCatOffHours = useCallback((c) => categoryHasSchedule(c) && !isCategoryVisibleNow(c, { now, timeZone }), [now, timeZone]);
-  const activeCategories = useMemo(() => categories.filter(c => c.store_products && c.store_products.length > 0), [categories]);
+  // Estado de carga de los productos de una categoría (S7): sin marca
+  // (árbol completo) es 'ready'. Una sección pendiente o cargando se
+  // sigue mostrando —con skeleton— para que las pestañas y el scroll
+  // existan desde el primer pintado; solo desaparece si, ya cargada,
+  // no tiene productos (como antes).
+  const productsStateOf = (c) => c._productsState || 'ready';
+  const activeCategories = useMemo(() => categories.filter(c => {
+    if (productsStateOf(c) !== 'ready') return true;
+    return c.store_products && c.store_products.length > 0;
+  }), [categories]);
+  // Todas las categorías con productos listos (para no cantar «sin
+  // resultados» mientras la búsqueda aún está cargando categorías).
+  const allProductsReady = useMemo(() => categories.every(c => productsStateOf(c) === 'ready'), [categories]);
 
   // Lista filtrada memoizada (hallazgo #8): el map/filter sobre todas
   // las categorías ya no corre en cada render; solo cuando cambian las
   // categorías o la búsqueda ya con debounce. Va antes de los retornos
   // tempranos porque los hooks no pueden ser condicionales.
   const searchLower = debouncedSearch.toLowerCase().trim();
+  // Búsqueda (S7): el filtro corre sobre el árbol en memoria, así que
+  // buscar exige tener TODAS las categorías cargadas. Decisión: al
+  // buscar se piden todas las que falten (una sola vez por búsqueda)
+  // en vez de una consulta de texto al servidor — el filtro en memoria
+  // ya existe y es exacto (nombre, disponibilidad), y la búsqueda es el
+  // uso menos frecuente del menú. Mientras cargan, el «sin resultados»
+  // espera a allProductsReady (abajo).
+  useEffect(() => {
+    if (searchLower && onNeedAllProducts) onNeedAllProducts();
+  }, [searchLower, onNeedAllProducts]);
   const filteredCategories = useMemo(() => (
     searchLower
       ? activeCategories.map(cat => ({
@@ -235,9 +252,18 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
   // Productos para las promos memoizados (hallazgo #8): el flatMap ya no
   // corre en cada render. El onSelect estable (useCallback) deja que
   // StorePromotions memoizado no se vuelva a pintar con cada tecla.
-  const promotionProducts = useMemo(() => (
+  // S7: las promos ya no esperan a todas las categorías: MenuView las
+  // trae con su propia consulta ligera (initialPromotions) y aquí se
+  // mezclan con las de las categorías ya cargadas (sin duplicar por
+  // id). Si la consulta de promos falla, las promos aparecen igual en
+  // cuanto su categoría carga.
+  const promotionProducts = useMemo(() => {
+    const byId = new Map();
+    (initialPromotions || []).forEach((product) => { if (product?.id) byId.set(product.id, product); });
     activeCategories.flatMap(cat => (cat.store_products || []).map(product => ({ ...product, cat_name: cat.name })))
-  ), [activeCategories]);
+      .forEach((product) => { if (!byId.has(product.id)) byId.set(product.id, product); });
+    return [...byId.values()];
+  }, [initialPromotions, activeCategories]);
   const handlePromotionSelect = useCallback((p) => {
     // Una promoción de una sección fuera de horario no abre el modal: avisa.
     const cat = categories.find((c) => c.id === p.category_id);
@@ -292,6 +318,33 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
 
     return () => observer.disconnect();
   }, [activeCategories, debouncedSearch]);
+
+  // Carga por categoría (S7): cuando una sección se acerca al viewport
+  // (~700 px, el mismo margen que la ficha usa para Google Maps) se
+  // avisa al padre para que pida sus productos. La primera categoría
+  // la pide MenuView al montar; al tocar una pestaña también se avisa
+  // (activateTab, abajo). Sin IntersectionObserver (navegador viejo)
+  // se piden todas: mejor gastar la descarga que dejar el menú vacío.
+  useEffect(() => {
+    if (!onCategoryNear && !onNeedAllProducts) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      if (onNeedAllProducts) onNeedAllProducts();
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting && onCategoryNear) {
+          onCategoryNear(entry.target.getAttribute('data-catid'));
+        }
+      });
+    }, { rootMargin: '0px 0px 700px 0px' });
+
+    Object.values(categoryRefs.current).forEach((el) => {
+      if (el) observer.observe(el);
+    });
+
+    return () => observer.disconnect();
+  }, [activeCategories, debouncedSearch, onCategoryNear, onNeedAllProducts]);
 
   if (loading) {
     // Una sola pantalla de carga del menú (hallazgo #2): la misma que
@@ -638,6 +691,9 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
                 const activateTab = () => {
                   setMenuSearch('');
                   setActiveTabId(cat.id);
+                  // S7: tocar una pestaña pide sus productos si aún no
+                  // están (la sección puede no haberse acercado nunca).
+                  if (cat.id !== 'all' && onCategoryNear) onCategoryNear(cat.id);
                   isClickScrolling.current = true;
 
                   if (cat.id === 'all') {
@@ -680,15 +736,34 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
         )}
       </div>
 
-      {filteredCategories.length === 0 && searchLower && (
+      {filteredCategories.length === 0 && searchLower && allProductsReady && (
         <div style={{ padding: '40px 20px', textAlign: 'center' }}>
           <Icon name="search" size={32} color={menuT.border} />
           <p style={{ marginTop: 12, fontSize: 17, color: menuT.sub, fontWeight: 600 }}>No se encontraron productos para "{debouncedSearch}"</p>
         </div>
       )}
 
+      {/* Buscando: las categorías aún cargan (S7) — skeleton en vez del
+          «sin resultados», que solo sale cuando todo está listo. */}
+      {searchLower && filteredCategories.length === 0 && !allProductsReady && (
+        <div style={{ paddingTop: 16 }}>
+          <MenuSectionSkeleton dark={dark} />
+        </div>
+      )}
+
       <div style={{ paddingTop: 16 }}>
       {(searchLower ? filteredCategories : activeCategories).map(cat => {
+        // Sección sin productos todavía (S7): skeleton con el nombre de
+        // la categoría y la altura reservada (3 filas de 84 px), con el
+        // mismo data-catid y ref que la sección real, para que el
+        // scroll-spy y el observador de proximidad la vean igual.
+        if (productsStateOf(cat) !== 'ready') {
+          return (
+            <div key={cat.id} data-catid={cat.id} ref={el => categoryRefs.current[cat.id] = el} style={{ scrollMarginTop: '160px' }}>
+              <MenuSectionSkeleton title={cat.name} dark={dark} />
+            </div>
+          );
+        }
         const availableProducts = cat.store_products.filter(p => p.is_available);
         // Sección fuera de horario: se muestra atenuada con su horario y
         // al tocar avisa que está fuera de servicio (opción A, nov 2026).

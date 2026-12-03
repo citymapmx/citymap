@@ -85,6 +85,18 @@ export default function StoreAdminPanel({ business, onClose, T, dataClient = sb 
             }
           });
         setCategories(data);
+        // S7: cada guardado de las pestañas termina llamando a loadData,
+        // así que invalidar aquí cubre crear/editar/borrar categorías,
+        // productos, opciones y promos. Sin esto el menú público
+        // seguiría sirviendo la caché de 30 min y el dueño vería su
+        // menú viejo. El prefijo ['store-products', bizId] invalida
+        // todas las categorías; ['hasMenu'] cubre que el botón
+        // «VER MENÚ» aparezca al crear la primera categoría (o se
+        // esconda al borrar la última).
+        queryClient.invalidateQueries({ queryKey: ['store-category-names', business.id] });
+        queryClient.invalidateQueries({ queryKey: ['store-products', business.id] });
+        queryClient.invalidateQueries({ queryKey: ['store-promotions', business.id] });
+        queryClient.invalidateQueries({ queryKey: ['hasMenu', business.id] });
       }
     } catch (error) {
       console.error("Error loading categories", error);
