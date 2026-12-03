@@ -215,7 +215,7 @@ describe('navegación guiada: los dos estados en la app', () => {
     expect(mapSrc).toContain('navCompact');
     expect(mapSrc).toContain('setNavCardExpanded(true)');
     expect(mapSrc).toContain('setNavCardExpanded(false)');
-    expect(mapSrc).toContain('routeControls(false, true, (');
+    expect(mapSrc).toContain('routeControls(false, (');
     // Sin pin o sin pantalla completa no hay navegación que seguir.
     expect(mapSrc).toContain('if (navActive && (!mapPin || !mapFullScreen))');
   });
@@ -344,8 +344,8 @@ describe('revisión de toda la sección del mapa: doble chevron, botón Iniciar 
 
   it('el botón «Iniciar ruta» no sale a pantalla completa (ahí ya estás dentro) y vuelve en incrustado', () => {
     // A pantalla completa el botón no hace nada en ningún caso: la
-    // ruta se pide sola al ampliar y las píldoras, el resumen,
-    // «Ver pasos» y la barra de «Iniciar ruta» ya la cubren. Antes
+    // ruta se pide sola al ampliar y las píldoras y la barra de
+    // «Iniciar ruta» ya la cubren. Antes
     // era el botón «Ruta» y se ocultaba solo con la ruta dibujada
     // (routeDrawn); desde el 1 dic 2026 es «Iniciar ruta» y arranca
     // la navegación en un toque desde la primera tarjeta (revisión

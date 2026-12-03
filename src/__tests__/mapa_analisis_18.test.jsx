@@ -98,7 +98,7 @@ describe('análisis del mapa: E3 un fix GPS malo no dispara el recálculo', () =
   });
 });
 
-describe('análisis del mapa: E4 «Ver pasos» no tapa el póster en la tarjeta de evento', () => {
+describe('análisis del mapa: E4 los controles de ruta van debajo de la foto en la tarjeta de evento (antes: «Ver pasos» tapaba el póster; la lista se quitó el 2 dic 2026)', () => {
   it('los controles de ruta van DEBAJO de la foto en la tarjeta de evento, no en su overlay', () => {
     expect(mapSrc).not.toContain('{routeControls(true)}');
     // Siguen siendo 4 usos de routeControls: evento, negocio, servicio y compacta.
@@ -229,7 +229,10 @@ describe('análisis del mapa: E10 objetivos táctiles de 44 px', () => {
 
 describe('análisis del mapa: E11 el efecto de medición solo corre cuando cambia la tarjeta', () => {
   it('getBoundingClientRect ya no corre en cada render', () => {
-    expect(mapSrc).toContain('}, [mapPin, mapFullScreen, navActive, navCardExpanded, showRouteSteps, routeInfo]);');
+    // Sin showRouteSteps en las dependencias (2 dic 2026: «Ver
+    // pasos» fuera, el estado ya no existe).
+    expect(mapSrc).toContain('}, [mapPin, mapFullScreen, navActive, navCardExpanded, routeInfo]);');
+    expect(mapSrc).not.toContain('showRouteSteps');
   });
 });
 
