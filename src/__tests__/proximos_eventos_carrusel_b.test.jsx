@@ -1,0 +1,219 @@
+import React from 'react';
+import { describe, expect, it } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { readFileSync } from 'node:fs';
+import EventPeekCarousel, { MAX_EVENTS } from '../components/home/EventPeekCarousel.jsx';
+import { EVENT_IMG_W } from '../lib/eventPreload.js';
+
+function makeEvent(i) {
+  return {
+    key: `e-${i}`,
+    kind: 'eventos',
+    title: `Evento ${i + 1}`,
+    subtitle: `2026-11-${10 + i} · Recinto ${i + 1} · Guadalajara`,
+    img: `https://example.supabase.co/poster-${i + 1}.jpg`,
+    date: `2026-11-${10 + i}`,
+    citySlug: 'guadalajara',
+    raw: { id: i + 1, venue_name: `Recinto ${i + 1}` },
+  };
+}
+
+const events = Array.from({ length: 12 }, (_, i) => makeEvent(i));
+
+function renderCarousel(props = {}) {
+  return renderToStaticMarkup(
+    <EventPeekCarousel
+      events={events}
+      onSelect={() => {}}
+      cityName={() => 'Guadalajara'}
+      T={{ text: '#111', sub: '#666', border: '#ddd', card: '#fff' }}
+      {...props}
+    />,
+  );
+}
+
+describe('próximos eventos: carrusel B (sin movimiento, con peek)', () => {
+  it('renders one card per event, capped at the next 10', () => {
+    const html = renderCarousel();
+    expect(MAX_EVENTS).toBe(10);
+    expect(html.match(/<article/g)).toHaveLength(10);
+    expect(html).toContain('>Evento 1</h3>');
+    expect(html).toContain('>Evento 10</h3>');
+    // The 11th and 12th events stay out of the carousel.
+    expect(html).not.toContain('Evento 11');
+    expect(html).not.toContain('Evento 12');
+  });
+
+  it('the row scrolls with the finger: native scroll-snap, no auto-rotate, no 3D', () => {
+    const html = renderCarousel();
+    expect(html).toContain('scroll-snap-type:x mandatory');
+    expect(html).toContain('overflow-x:auto');
+    expect(html).toContain('scroll-snap-align:start');
+    // Sin tambor, sin puntos, sin pie con el nombre del evento de enfrente.
+    expect(html).not.toContain('event-wheel-drum');
+    expect(html).not.toContain('event-wheel-dot');
+    expect(html).not.toContain('event-wheel-front-name');
+    expect(html).not.toContain('event-wheel-face');
+    expect(html).not.toContain('event-wheel-shade');
+    // Nada de 3D en el render: ni rotaciones ni perspectiva.
+    expect(html).not.toContain('rotateY');
+    expect(html).not.toContain('perspective');
+    // Y nada de eso en el fuente: sin bucle requestAnimationFrame, sin
+    // intervalo de auto-avance, sin observador de visibilidad, sin resortes.
+    const src = readFileSync(new URL('../components/home/EventPeekCarousel.jsx', import.meta.url), 'utf8');
+    expect(src).not.toContain('requestAnimationFrame');
+    expect(src).not.toContain('setInterval');
+    expect(src).not.toContain('IntersectionObserver');
+    expect(src).not.toContain('rotateY');
+    expect(src).not.toContain('perspective');
+    expect(src).not.toContain('spring');
+    expect(src).not.toContain('autoRotate');
+    expect(src).not.toContain('AUTO_');
+  });
+
+  it('the next card peeks: the current card takes most of the width', () => {
+    const html = renderCarousel();
+    // Tarjeta a min(78%, 300px): en un teléfono de 390 px la tarjeta
+    // mide ~304 px y se asoma la siguiente (~54 px + el hueco de 12 px).
+    expect(html).toMatch(/min\(78%, ?300px\)/);
+    expect(html).toContain('gap:12px');
+    expect(html).not.toContain('0 0 170px');
+  });
+
+  it('each card shows photo, title, date and venue', () => {
+    const html = renderCarousel({ events: events.slice(0, 3), pillLabel: () => '4 DIC' });
+    expect(html.match(/<article/g)).toHaveLength(3);
+    expect(html).toContain('poster-1.jpg');
+    expect(html).toContain('>Evento 1</h3>');
+    // Fecha (la etiqueta que pasa el llamador) + recinto.
+    expect(html).toContain('4 DIC · Recinto 1');
+    expect(html).toContain('4 DIC · Recinto 2');
+    expect(html).toContain('4 DIC · Recinto 3');
+    // Sin pillLabel la fecha sale corta del evento («10 de nov», es-MX) + recinto.
+    const plain = renderCarousel({ events: events.slice(0, 1) });
+    expect(plain).toMatch(/10 de nov/i);
+    expect(plain).toContain('Recinto 1');
+    // Sin recinto, el lugar es la ciudad.
+    const noVenue = renderCarousel({ events: [{ ...makeEvent(0), raw: { id: 1 } }] });
+    expect(noVenue).toContain('Guadalajara');
+  });
+
+  it('shows the heading without a subheading, same size as the other section titles', () => {
+    const html = renderCarousel();
+    expect(html).toContain('Próximos eventos');
+    // Sin subtítulo (PR #196): ni el de ciudad ni el global aparecen.
+    expect(html).not.toContain('Los eventos que vienen en tu ciudad');
+    expect(html).not.toContain('Los eventos que vienen en todas las ciudades');
+    // Título de sección unificado: 22 px como «Para cerrar el día» y
+    // «Los 5 imperdibles», en mayúsculas y centrado.
+    expect(html).toContain('font-size:22px');
+    expect(html).toContain('text-transform:uppercase');
+    expect(html).toContain('text-align:center');
+  });
+
+  it('does not render the «Ver todos los eventos» link above the carousel', () => {
+    // 27 nov 2026, Jonathan: el enlace se quita de encima del carrusel;
+    // la lista completa sigue en la pestaña Eventos. Aunque se pase la
+    // prop vieja, no se pinta nada.
+    const html = renderCarousel({ seeAllHref: '/eventos' });
+    expect(html).toContain('Próximos eventos');
+    expect(html).not.toContain('Ver todos los eventos');
+    expect(html).not.toContain('/eventos');
+  });
+
+  it('shows the compact date pill on every card (Hoy / Mañana / weekday+day), never «ES HOY»', () => {
+    // Sin datePill no hay píldora.
+    expect(renderCarousel()).not.toContain('background:#111111');
+    const labels = { 'e-1': 'Hoy', 'e-2': 'Mañana', 'e-3': 'Martes 27' };
+    const html = renderCarousel({ datePill: (item) => labels[item.key] || 'Viernes 30' });
+    expect(html.match(/>Hoy</g)).toHaveLength(1);
+    expect(html.match(/>Mañana</g)).toHaveLength(1);
+    expect(html.match(/>Martes 27</g)).toHaveLength(1);
+    expect(html.match(/>Viernes 30</g)).toHaveLength(7);
+    // Una píldora por tarjeta, en la parte superior y centrada.
+    expect(html.match(/background:#111111/g)).toHaveLength(10);
+    expect(html).not.toContain('Es hoy');
+    expect(html).not.toContain('🎉');
+    // Compacta (8 px, 3px 8px, radio 8, top 6), igual que en la rueda.
+    expect(html).toContain('font-size:8px');
+    expect(html).toContain('padding:3px 8px');
+    expect(html).toContain('border-radius:8px');
+    expect(html).toContain('top:6px');
+    // Sin mayúsculas: las etiquetas ya vienen con mayúscula inicial.
+    const pills = [...html.matchAll(/<span aria-hidden="true" style="([^"]*)">(Hoy|Mañana|Martes 27|Viernes 30)<\/span>/g)];
+    expect(pills).toHaveLength(10);
+    expect(pills.every((m) => !m[1].includes('text-transform'))).toBe(true);
+  });
+
+  it('shows the black fallback with the title for events without a poster', () => {
+    const noImg = [{ ...makeEvent(0), img: null }, ...events.slice(1)];
+    const html = renderCarousel({ events: noImg });
+    expect(html).toContain('Evento 1');
+    expect(html.match(/<article/g)).toHaveLength(10);
+  });
+
+  it('never shows a bare black card while a poster loads: shimmer + title placeholder', () => {
+    const html = renderCarousel();
+    // Un placeholder por tarjeta con póster (10): el shimmer del repo más
+    // el título del evento, debajo del <img> que lo tapa al cargar.
+    expect(html.match(/skel-shimmer/g)).toHaveLength(10);
+    expect(html).toContain('Evento 5');
+    expect(html).toContain('Evento 6');
+    expect(html).toContain('Evento 7');
+  });
+
+  it('the first card image is eager at 800 px, the rest lazy', () => {
+    expect(EVENT_IMG_W).toBe(800);
+    const sb = (n) => `https://dpkjxhjkzdlkvyotoeai.supabase.co/storage/v1/object/public/media/cityguide/poster-${n}.jpg`;
+    const sbEvents = Array.from({ length: 10 }, (_, i) => ({ ...makeEvent(i), img: sb(i + 1) }));
+    const html = renderCarousel({ events: sbEvents });
+    const imgs = [...html.matchAll(/<img[^>]*>/g)].map((m) => m[0]);
+    expect(imgs).toHaveLength(10);
+    // La primera tarjeta es el LCP de la página de ciudad: eager + alta
+    // prioridad, a 800 px (SRCSET_CARD). A 400 se veía blanda (PR #264).
+    expect(imgs[0]).toContain('loading="eager"');
+    expect(imgs[0]).toContain('fetchPriority="high"');
+    expect(imgs[0]).toContain('width=800');
+    expect(imgs[0]).toContain('800w');
+    // Las demás, lazy.
+    expect(imgs.slice(1).every((t) => t.includes('loading="lazy"'))).toBe(true);
+    expect(imgs.every((t) => t.includes('width=800') || t.includes('width=400'))).toBe(true);
+  });
+
+  it('tapping a card opens the event (onSelect wired on the card)', () => {
+    const src = readFileSync(new URL('../components/home/EventPeekCarousel.jsx', import.meta.url), 'utf8');
+    expect(src).toContain('onClick={() => onSelect?.(item)}');
+    // Y los dos montajes pasan su abridor: el global openItem y el de
+    // ciudad handleEventTap.
+    expect(readFileSync(new URL('../views/GlobalHomeView.jsx', import.meta.url), 'utf8')).toContain('onSelect={(item) => openItem(item)}');
+    expect(readFileSync(new URL('../components/home/HomeEvents.jsx', import.meta.url), 'utf8')).toContain('onSelect={handleEventTap}');
+  });
+
+  it('with 1 event the card is centered, not stuck to the left', () => {
+    // El estilo de la fila (no todo el HTML: los placeholders de las
+    // tarjetas también llevan justify-content:center y ensuciarían la
+    // aserción).
+    const rowStyle = (html) => {
+      const m = html.match(/event-peek-row[^>]*style="([^"]*)"/);
+      return m ? m[1] : '';
+    };
+    const html = renderCarousel({ events: events.slice(0, 1) });
+    // Captura de Jonathan (21 Nov 2026): con un solo evento la tarjeta
+    // quedaba pegada a la izquierda con todo el hueco vacío a la derecha.
+    expect(rowStyle(html)).toContain('justify-content:center');
+    expect(html).toContain('scroll-snap-align:center');
+    // Con 2 eventos la fila sigue alineada a la izquierda: centrar con
+    // overflow cortaría el contenido por la izquierda y no se alcanzaría.
+    const two = renderCarousel({ events: events.slice(0, 2) });
+    expect(rowStyle(two)).not.toContain('justify-content');
+    expect(two).toContain('scroll-snap-align:start');
+    // Con 3 tampoco se centra.
+    const three = renderCarousel({ events: events.slice(0, 3) });
+    expect(rowStyle(three)).not.toContain('justify-content');
+    expect(three).toContain('scroll-snap-align:start');
+  });
+
+  it('renders nothing without events', () => {
+    expect(renderCarousel({ events: [] })).toBe('');
+  });
+});

@@ -1,14 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { firstWheelEvent, prefetchWheelFaces, preloadWheelFirstImage, wheelFirstImageUrl, wheelFrontIndex, wheelNearFaces, WHEEL_NEAR_RADIUS } from '../lib/wheelPreload.js';
+import { firstHomeEvent, firstEventImageUrl, preloadFirstEventImage, EVENT_IMG_W, EVENT_PRELOAD_SIZES } from '../lib/eventPreload.js';
 import { useDataStore } from '../store/useDataStore.js';
 import { sb } from '../lib/supabase.js';
 
-// La rueda de eventos (EventWheel3D) es el LCP de la página de ciudad:
-// su primera imagen no se descubría hasta que llegaban los datos, porque
-// la consulta de eventos esperaba a refreshCities y la imagen solo se
-// pedía al pintar la rueda. Estas pruebas cubren las dos partes del
-// arreglo: precargar la primera imagen en cuanto se conocen los datos, y
-// disparar la consulta de eventos en paralelo con refreshCities.
+// El carrusel de próximos eventos (EventPeekCarousel) es el LCP de la
+// página de ciudad: su primera imagen no se descubría hasta que llegaban
+// los datos, porque la consulta de eventos esperaba a refreshCities y la
+// imagen solo se pedía al pintar el carrusel. Estas pruebas cubren las
+// dos partes del arreglo: precargar la primera imagen en cuanto se
+// conocen los datos, y disparar la consulta de eventos en paralelo con
+// refreshCities. (3 dic 2026: la rueda 3D se quitó y el carrusel B tomó
+// su lugar; la precarga es la misma, solo que el srcset ya es SRCSET_CARD
+// [400, 800] y los sizes los de la tarjeta del carrusel.)
 
 const IMG = 'https://dpkjxhjkzdlkvyotoeai.supabase.co/storage/v1/object/public/media/cityguide/poster.jpg';
 const IMG2 = 'https://dpkjxhjkzdlkvyotoeai.supabase.co/storage/v1/object/public/media/cityguide/poster-2.jpg';
@@ -41,7 +44,7 @@ function makeDoc() {
   };
 }
 
-describe('wheelPreload: primera cara de la rueda', () => {
+describe('eventPreload: primer evento del carrusel', () => {
   it('elige el evento próximo más cercano de la ciudad, como HomeEvents', () => {
     const events = [
       ev('pasado', '2026-11-01'),
@@ -49,69 +52,74 @@ describe('wheelPreload: primera cara de la rueda', () => {
       ev('pronto', '2026-11-12'),
       ev('otra-ciudad', '2026-11-11', 'guadalajara'),
     ];
-    expect(firstWheelEvent(events, 'tepic', TODAY).id).toBe('pronto');
-    expect(wheelFirstImageUrl(events, 'tepic', TODAY)).toBe(IMG);
+    expect(firstHomeEvent(events, 'tepic', TODAY).id).toBe('pronto');
+    expect(firstEventImageUrl(events, 'tepic', TODAY)).toBe(IMG);
   });
 
   it('no elige nada sin eventos próximos de la ciudad', () => {
-    expect(firstWheelEvent([ev('pasado', '2026-11-01')], 'tepic', TODAY)).toBeNull();
-    expect(wheelFirstImageUrl([ev('otra-ciudad', '2026-11-11', 'guadalajara')], 'tepic', TODAY)).toBeNull();
+    expect(firstHomeEvent([ev('pasado', '2026-11-01')], 'tepic', TODAY)).toBeNull();
+    expect(firstEventImageUrl([ev('otra-ciudad', '2026-11-11', 'guadalajara')], 'tepic', TODAY)).toBeNull();
+  });
+
+  it('la primera imagen va a 800 px con los sizes de la tarjeta del carrusel', () => {
+    expect(EVENT_IMG_W).toBe(800);
+    expect(EVENT_PRELOAD_SIZES).toBe('(max-width: 640px) 78vw, 300px');
   });
 });
 
-describe('wheelPreload: enlace de precarga', () => {
-  it('inyecta un preload con el mismo srcset que usará el <img> de la rueda', () => {
+describe('eventPreload: enlace de precarga', () => {
+  it('inyecta un preload con el mismo srcset que usará el <img> del carrusel', () => {
     const doc = makeDoc();
     const events = [ev('pronto', '2026-11-12')];
-    expect(preloadWheelFirstImage(events, 'tepic', doc, TODAY)).toBe(true);
+    expect(preloadFirstEventImage(events, 'tepic', doc, TODAY)).toBe(true);
     expect(doc.links).toHaveLength(1);
     const link = doc.links[0];
     expect(link.attrs.rel).toBe('preload');
     expect(link.attrs.as).toBe('image');
     expect(link.attrs.fetchpriority).toBe('high');
-    expect(link.attrs['data-wheel-preload']).toBe(IMG);
+    expect(link.attrs['data-event-preload']).toBe(IMG);
     // href = candidato mayor (800w, igual que el src del <img>).
     expect(link.attrs.href).toContain('/render/image/public/media/cityguide/poster.jpg');
     expect(link.attrs.href).toContain('width=800');
-    // imagesrcset = los mismos candidatos del srcset de la rueda.
+    // imagesrcset = los mismos candidatos del srcset de la tarjeta
+    // (SRCSET_CARD: 400 y 800; el 600 de la rueda ya no existe).
     expect(link.attrs.imagesrcset).toContain('width=400');
-    expect(link.attrs.imagesrcset).toContain('width=600');
     expect(link.attrs.imagesrcset).toContain('width=800');
+    expect(link.attrs.imagesrcset).not.toContain('width=600');
     expect(link.attrs.imagesrcset).toContain('400w');
-    expect(link.attrs.imagesrcset).toContain('600w');
     expect(link.attrs.imagesrcset).toContain('800w');
-    expect(link.attrs.imagesizes).toBe('(max-width: 640px) 50vw, 300px');
+    expect(link.attrs.imagesizes).toBe('(max-width: 640px) 78vw, 300px');
   });
 
   it('no duplica el enlace si la primera imagen es la misma', () => {
     const doc = makeDoc();
     const events = [ev('pronto', '2026-11-12')];
-    preloadWheelFirstImage(events, 'tepic', doc, TODAY);
-    expect(preloadWheelFirstImage(events, 'tepic', doc, TODAY)).toBe(true);
+    preloadFirstEventImage(events, 'tepic', doc, TODAY);
+    expect(preloadFirstEventImage(events, 'tepic', doc, TODAY)).toBe(true);
     expect(doc.links).toHaveLength(1);
   });
 
   it('reemplaza el enlace si cambia la primera imagen (cambio de ciudad)', () => {
     const doc = makeDoc();
-    preloadWheelFirstImage([ev('a', '2026-11-12', 'tepic', IMG)], 'tepic', doc, TODAY);
-    preloadWheelFirstImage([ev('b', '2026-11-12', 'tepic', IMG2)], 'tepic', doc, TODAY);
+    preloadFirstEventImage([ev('a', '2026-11-12', 'tepic', IMG)], 'tepic', doc, TODAY);
+    preloadFirstEventImage([ev('b', '2026-11-12', 'tepic', IMG2)], 'tepic', doc, TODAY);
     expect(doc.links).toHaveLength(1);
-    expect(doc.links[0].attrs['data-wheel-preload']).toBe(IMG2);
+    expect(doc.links[0].attrs['data-event-preload']).toBe(IMG2);
   });
 
-  it('no inyecta nada sin imagen en la primera cara o sin documento', () => {
+  it('no inyecta nada sin imagen en el primer evento o sin documento', () => {
     const doc = makeDoc();
-    expect(preloadWheelFirstImage([ev('sin-foto', '2026-11-12', 'tepic', null)], 'tepic', doc, TODAY)).toBe(false);
-    expect(preloadWheelFirstImage([], 'tepic', doc, TODAY)).toBe(false);
-    expect(preloadWheelFirstImage([ev('a', '2026-11-12')], 'tepic', null, TODAY)).toBe(false);
+    expect(preloadFirstEventImage([ev('sin-foto', '2026-11-12', 'tepic', null)], 'tepic', doc, TODAY)).toBe(false);
+    expect(preloadFirstEventImage([], 'tepic', doc, TODAY)).toBe(false);
+    expect(preloadFirstEventImage([ev('a', '2026-11-12')], 'tepic', null, TODAY)).toBe(false);
     expect(doc.links).toHaveLength(0);
   });
 
   it('quita el enlace si ya no hay primera imagen', () => {
     const doc = makeDoc();
-    preloadWheelFirstImage([ev('a', '2026-11-12')], 'tepic', doc, TODAY);
+    preloadFirstEventImage([ev('a', '2026-11-12')], 'tepic', doc, TODAY);
     expect(doc.links).toHaveLength(1);
-    expect(preloadWheelFirstImage([], 'tepic', doc, TODAY)).toBe(false);
+    expect(preloadFirstEventImage([], 'tepic', doc, TODAY)).toBe(false);
     expect(doc.links).toHaveLength(0);
   });
 });
@@ -167,7 +175,7 @@ describe('loadData: eventos en paralelo con refreshCities', () => {
     expect(useDataStore.getState().dbReady).toBe(true);
     // Y la primera imagen quedó precargada antes del re-render.
     expect(doc.links).toHaveLength(1);
-    expect(doc.links[0].attrs['data-wheel-preload']).toBe(IMG);
+    expect(doc.links[0].attrs['data-event-preload']).toBe(IMG);
     expect(doc.links[0].attrs.imagesrcset).toContain('width=800');
   });
 
@@ -180,9 +188,9 @@ describe('loadData: eventos en paralelo con refreshCities', () => {
     });
     const loading = useDataStore.getState().loadData('tepic');
     // Sin esperar a la red: el caché ya restauró los eventos y el
-    // preload está puesto (la rueda lo descubriría al pintar).
+    // preload está puesto (el carrusel lo descubriría al pintar).
     expect(doc.links).toHaveLength(1);
-    expect(doc.links[0].attrs['data-wheel-preload']).toBe(IMG);
+    expect(doc.links[0].attrs['data-event-preload']).toBe(IMG);
     expect(doc.links[0].attrs.fetchpriority).toBe('high');
     citiesGate.resolve([{ id: 'c1', slug: 'tepic', name: 'Tepic' }]);
     await loading;
@@ -199,97 +207,5 @@ describe('loadData: eventos en paralelo con refreshCities', () => {
     await useDataStore.getState().loadData();
     expect(get.mock.calls.filter(([t]) => t === 'events')).toHaveLength(1);
     expect(useDataStore.getState().events.map((e) => e.id)).toContain('ev-1');
-  });
-});
-
-describe('wheelPreload: caras diferidas (rendimiento teléfono)', () => {
-  it('la cara del frente es la 0 con rotation 0 y avanza al bajar la rotación', () => {
-    expect(wheelFrontIndex(0, 36, 10)).toBe(0);
-    expect(wheelFrontIndex(-36, 36, 10)).toBe(1);
-    expect(wheelFrontIndex(-72, 36, 10)).toBe(2);
-    expect(wheelFrontIndex(-360, 36, 10)).toBe(0);
-    expect(wheelFrontIndex(-396, 36, 10)).toBe(1);
-    expect(wheelFrontIndex(36, 36, 10)).toBe(9);
-  });
-
-  it('redondea a la cara más cercana a mitad de giro', () => {
-    expect(wheelFrontIndex(-20, 36, 10)).toBe(1);
-    expect(wheelFrontIndex(-17, 36, 10)).toBe(0);
-  });
-
-  it('las cercanas al frente son el frente y 3 a cada lado, en círculo', () => {
-    expect(WHEEL_NEAR_RADIUS).toBe(3);
-    expect(wheelNearFaces(0, 10)).toEqual([7, 8, 9, 0, 1, 2, 3]);
-    expect(wheelNearFaces(9, 10)).toEqual([6, 7, 8, 9, 0, 1, 2]);
-    expect(wheelNearFaces(0, 6)).toEqual([3, 4, 5, 0, 1, 2, 3]);
-    expect(wheelNearFaces(0, 3)).toEqual([0, 1, 2, 0, 1, 2, 0]);
-    expect(wheelNearFaces(0, 1)).toEqual([0, 0, 0, 0, 0, 0, 0]);
-    expect(wheelNearFaces(0, 0)).toEqual([]);
-  });
-});
-
-describe('wheelPreload: precarga por adelantado de las caras que entran', () => {
-  // Image falsa (la suite no tiene DOM): registra lo que se le pide.
-  class FakeImage {
-    static instances = [];
-    constructor() {
-      FakeImage.instances.push(this);
-      this.srcset = '';
-      this.sizes = '';
-      this.src = '';
-      this.decoding = '';
-    }
-  }
-
-  const items = Array.from({ length: 10 }, (_, i) => ({
-    id: `e${i}`,
-    img_url: `https://dpkjxhjkzdlkvyotoeai.supabase.co/storage/v1/object/public/media/cityguide/poster-${i}.jpg`,
-  }));
-
-  it('precarga la nítida (800) de las vecinas y la base (400) de las siguientes', () => {
-    FakeImage.instances = [];
-    const seen = new Set();
-    const started = prefetchWheelFaces(items, 0, FakeImage, seen);
-    // Vecinas (frente ±1): 800; a distancia radio+1 (4): base 400.
-    expect(started).toBe(4);
-    expect(FakeImage.instances).toHaveLength(4);
-    const bySrc = (w) => FakeImage.instances.filter((im) => im.src.includes(`width=${w}`));
-    expect(bySrc(800)).toHaveLength(2);
-    expect(bySrc(400)).toHaveLength(2);
-    // La nítida usa el mismo srcset/sizes que el <img> de frente...
-    const sharp = bySrc(800);
-    expect(sharp.every((im) => im.srcset.includes('800w') && im.sizes === '(max-width: 640px) 50vw, 300px')).toBe(true);
-    // ...y la base los mismos que el <img> base de la rueda.
-    const base = bySrc(400);
-    expect(base.every((im) => im.srcset.includes('400w') && im.sizes === '(max-width: 640px) 140px, 200px')).toBe(true);
-    // Las vecinas son las caras 1 y 9; las siguientes, las 4 y 6.
-    expect(sharp.map((im) => im.src)).toEqual(expect.arrayContaining([
-      expect.stringContaining('poster-1.jpg'),
-      expect.stringContaining('poster-9.jpg'),
-    ]));
-    expect(base.map((im) => im.src)).toEqual(expect.arrayContaining([
-      expect.stringContaining('poster-4.jpg'),
-      expect.stringContaining('poster-6.jpg'),
-    ]));
-  });
-
-  it('no repite las URLs ya pedidas', () => {
-    FakeImage.instances = [];
-    const seen = new Set();
-    expect(prefetchWheelFaces(items, 0, FakeImage, seen)).toBe(4);
-    expect(prefetchWheelFaces(items, 0, FakeImage, seen)).toBe(0);
-    expect(FakeImage.instances).toHaveLength(4);
-    // Al avanzar el frente se piden las nuevas (vecinas 2 y 0, siguientes 5 y 7).
-    expect(prefetchWheelFaces(items, 1, FakeImage, seen)).toBe(4);
-    expect(FakeImage.instances).toHaveLength(8);
-  });
-
-  it('no hace nada sin Image, sin items o con menos de 3 caras', () => {
-    expect(prefetchWheelFaces(items, 0, null, new Set())).toBe(0);
-    expect(prefetchWheelFaces([], 0, FakeImage, new Set())).toBe(0);
-    expect(prefetchWheelFaces(items.slice(0, 2), 0, FakeImage, new Set())).toBe(0);
-    // Sin imagen en el evento no se pide nada por esa cara.
-    const noImg = items.map((it) => ({ ...it, img_url: null }));
-    expect(prefetchWheelFaces(noImg, 0, FakeImage, new Set())).toBe(0);
   });
 });

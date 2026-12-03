@@ -15,7 +15,7 @@ function dayKey(offset) {
 }
 const tagDate = value => new Date(`${value}T12:00:00Z`).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace('.', '').toUpperCase();
 const WEEKDAY_ES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-// Etiqueta que pinta la rueda: día de la semana + número («Martes 27»).
+// Etiqueta que pinta el carrusel: día de la semana + número («Martes 27»).
 const dayLabel = value => `${WEEKDAY_ES[new Date(`${value}T12:00:00Z`).getUTCDay()]} ${Number(value.slice(8, 10))}`;
 const shortDate = value => new Date(`${value}T12:00:00Z`).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
@@ -28,31 +28,37 @@ const events = [
   { id: 'largo', title: 'Festival Largo', date: longStart, end_date: longEnd, city_slug: 'guadalajara', status: 'approved', venue_name: 'Expo Guadalajara', img_url: 'https://example.supabase.co/poster-largo.jpg' },
 ];
 
-describe('Vite home events (rueda 3D, como el inicio global)', () => {
+describe('Vite home events (carrusel B, como el inicio global)', () => {
   it('merges long-duration events into the row and drops their section', () => {
     const html = renderToStaticMarkup(
       <HomeEvents events={events} activeCity="guadalajara" userCoords={null} dbReady dark={false} handleEventTap={() => {}} T={T} />,
     );
     // Un solo carrusel con el título de siempre, sin la sección aparte.
     // Con 2 eventos es fila deslizable (opción B, 13 Nov 2026), no rueda.
-    expect(html.match(/Próximos eventos/g)).toHaveLength(1);
+    // El título va en el <h2> y en el aria-label de la sección (2 menciones).
+    expect(html.match(/>Próximos eventos<\/h2>/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Próximos eventos"');
     expect(html).not.toContain('event-wheel-drum');
-    expect(html).toContain('event-wheel-row');
+    expect(html).toContain('event-peek-row');
     // Sin subtítulo (PR #196): el encabezado es solo el título de sección.
     expect(html).not.toContain('Los eventos que vienen en tu ciudad');
     expect(html).not.toContain('Eventos de larga duración');
     expect(html).not.toContain('Carrusel de eventos de larga duración');
-    // La rueda no tiene ficha con fecha/lugar debajo ni aria-label del coverflow.
+    // El carrusel sí lleva fecha/lugar debajo de la foto (meta), pero no
+    // el aria-label del coverflow ni el «Hasta el» del pie viejo.
     expect(html).not.toContain('aria-label="Eventos destacados"');
     expect(html).not.toContain('Hasta el ');
-    // Los dos eventos están en la rueda, ordenados por fecha de inicio.
+    // Los dos eventos están en el carrusel, ordenados por fecha de inicio.
     expect(html).toContain('Concierto Corto');
     expect(html).toContain('Festival Largo');
     expect(html.indexOf('Festival Largo')).toBeLessThan(html.indexOf('Concierto Corto'));
     // El de un día lleva su fecha en la píldora; el largo lleva el rango (ya empezó).
     expect(html).toContain(tagDate(singleDate));
     expect(html).toContain(`HASTA ${tagDate(longEnd)}`);
-    expect(html.match(/event-wheel-city/g)).toHaveLength(2);
+    // Una línea de meta (fecha · lugar) por tarjeta.
+    expect(html.match(/font-size:13px/g)).toHaveLength(2);
+    expect(html).toContain('Teatro Diana');
+    expect(html).toContain('Expo Guadalajara');
   });
   it('shows the date pill on every card (Hoy for today, weekday+day for later ones)', () => {
     const html = renderToStaticMarkup(
@@ -69,8 +75,10 @@ describe('Vite home events (rueda 3D, como el inicio global)', () => {
     expect(html).toContain('font-size:8px');
     expect(html).toContain('top:6px');
     // La píldora del pie sigue con su fecha/rango en las 2 tarjetas.
-    expect(html.match(/event-wheel-city/g)).toHaveLength(2);
-    // Sin enlace «Ver todos los eventos» encima de la rueda.
+    expect(html.match(/font-size:13px/g)).toHaveLength(2);
+    expect(html).toContain('Teatro Diana');
+    expect(html).toContain('Expo Guadalajara');
+    // Sin enlace «Ver todos los eventos» encima del carrusel.
     expect(html).not.toContain('Ver todos los eventos');
   });
   it('con lang en muestra el título en inglés cuando hay title_en (fase 2 i18n)', () => {

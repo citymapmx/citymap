@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
-import { CoverflowSk } from '../components/ui/Skeleton.jsx';
+import { EventsCarouselSk } from '../components/ui/Skeleton.jsx';
 import { TRANSLATIONS, ensureEnglishTranslations } from '../lib/i18n.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -11,35 +11,35 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 // Rendimiento 68, LCP lab 8.1 s, CLS 0.23, JS sin usar 133 KiB, caché
 // 467 KiB). Cada cambio con su número medido está en su prueba.
 
-describe('rendimiento teléfono: el esqueleto de la rueda mide como la rueda (CLS)', () => {
-  it('CoverflowSk tiene la geometría de EventWheel3D (encabezado + tambor + pie + 16 px)', () => {
-    const html = renderToStaticMarkup(<CoverflowSk dark={false} />);
-    // Tambor con la misma altura que .event-wheel-viewport: 306 px en
-    // escritorio y 262 px en el teléfono (mismo punto de corte, 640 px).
-    // Medido en vivo en /tepic (412 px): la rueda real mide 355 px
-    // (encabezado 26 + 16 + tambor 262 + pie 51); el esqueleto anterior
-    // medía 432 px y la página saltaba 77 px al llegar los eventos.
-    expect(html).toContain('.coverflow-sk-drum');
-    expect(html).toContain('height: 306px');
-    expect(html).toContain('height: 262px');
+describe('rendimiento teléfono: el esqueleto del carrusel mide como el carrusel (CLS)', () => {
+  it('EventsCarouselSk tiene la geometría de EventPeekCarousel (encabezado + tarjeta 3/4 + título + meta + 16 px)', () => {
+    const html = renderToStaticMarkup(<EventsCarouselSk dark={false} />);
+    // Tarjeta a min(78%, 300px) con imagen 3/4: en un teléfono de 390 px
+    // la tarjeta mide ~304 px de ancho y ~405 px de alto; el esqueleto
+    // reserva esa misma altura para que la página no salte al llegar los
+    // eventos. Medido en el render real a 390 px: el carrusel mide ~555 px
+    // (encabezado 26 + 16 + tarjeta 405 + título 15+15 + meta 13 + 16 de
+    // margen inferior, con los huecos de 8 px entre bloques).
+    expect(html).toContain('aspect-ratio:3 / 4');
+    expect(html).toMatch(/min\(78%, ?300px\)/);
     expect(html).toContain('margin:0 0 16px');
-    // El pie de la rueda (puntos + nombre del evento) también va en el
-    // esqueleto, con su misma altura, para que no salte al llegar.
-    expect(html).toContain('width:80px');
-    expect(html).toContain('height:8px');
-    expect(html).toContain('height:21px');
-    // El encabezado es UNA línea (26 px, como el h2 de la rueda): la
-    // rueda ya no tiene subtítulo desde el PR #196, y el esqueleto
-    // llevaba dos líneas (19 + 18 px), 16 px de más.
+    // El encabezado es UNA línea (26 px, como el h2 del carrusel).
     expect(html).toContain('height:26px');
     expect(html).not.toContain('height:19px');
     expect(html).not.toContain('height:12px');
-    expect(html).not.toContain('clamp(240px');
+    // Título en dos líneas (15 px) + meta (13 px).
+    expect(html).toContain('height:15px');
+    expect(html).toContain('height:13px');
+    // Sin tambor de la rueda ni pie de puntos: el carrusel no tiene
+    // puntos ni nombre del evento de enfrente.
+    expect(html).not.toContain('coverflow-sk-drum');
+    expect(html).not.toContain('height:8px');
+    expect(html).not.toContain('height:21px');
     const headerPos = html.indexOf('height:26px');
-    const blockPos = html.indexOf('class="coverflow-sk-drum"');
+    const cardPos = html.indexOf('aspect-ratio:3 / 4');
     expect(headerPos).toBeGreaterThan(-1);
-    expect(blockPos).toBeGreaterThan(-1);
-    expect(headerPos).toBeLessThan(blockPos);
+    expect(cardPos).toBeGreaterThan(-1);
+    expect(headerPos).toBeLessThan(cardPos);
   });
 });
 

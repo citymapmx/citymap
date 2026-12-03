@@ -95,9 +95,10 @@ describe('Performance Optimizations - Banner & Event Loading', () => {
       );
 
       // Should render the event cards and NOT the skeleton loader!
-      // (La rueda 3D del PR #192 reemplazó la lista vieja: el encabezado
-      // es "Próximos eventos", no "Eventos en guadalajara"; con 2 eventos
-      // es hilera simple, sin prioridad en las imágenes.)
+      // (El carrusel B del 3 dic 2026 reemplazó a la rueda 3D del PR #192:
+      // el encabezado es "Próximos eventos", no "Eventos en guadalajara";
+      // con 2 eventos la primera imagen sí tiene prioridad: es el LCP
+      // de la página de ciudad.)
       expect(html).toContain('Próximos eventos');
       expect(html).toContain('Festival Gourmet');
       expect(html).not.toContain('skel-block');
@@ -116,8 +117,8 @@ describe('Performance Optimizations - Banner & Event Loading', () => {
         />
       );
 
-      // Skeleton should be rendered (CoverflowSk del PR #188, geometría
-      // corregida en la Fase 2); la sección ya no se monta cuando la
+      // Skeleton should be rendered (EventsCarouselSk del PR #188,
+      // geometría corregida en la Fase 2); la sección ya no se monta cuando la
       // secundaria resolvió sin eventos (decisión 13 Nov 2026).
       expect(html).toContain('skel-block');
       expect(html).not.toContain('todavía no hay eventos');
@@ -195,7 +196,7 @@ describe('Performance Optimizations - Banner & Event Loading', () => {
       await new Promise(r => setTimeout(r, 25));
       expect(useDataStore.getState().events.length).toBe(1);
       expect(useDataStore.getState().raffles).toEqual([]);
-      // 2 dic 2026 (rendimiento gama baja, arreglo 1a): la rueda ya no
+      // 2 dic 2026 (rendimiento gama baja, arreglo 1a): el carrusel ya no
       // espera a rifas/promos/cupones, así que homeSecondaryCity se fija
       // con eventos+experiencias aunque esas tres sigan pendientes.
       expect(useDataStore.getState().homeSecondaryCity).toBe('guadalajara');

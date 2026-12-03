@@ -6,7 +6,7 @@ import { scheduleGoogleMapsPreload, shouldSkipMapsPreload } from '../lib/googleM
 import { whenFirstScreenReady } from '../lib/homeReadiness.js';
 import { isPlainRootWithSavedCity } from '../lib/arranque.js';
 
-// Los 5 arreglos de rendimiento gama baja (2 dic 2026): la rueda no
+// Los 5 arreglos de rendimiento gama baja (2 dic 2026): el carrusel no
 // espera a rifas/promos/cupones, el fallo de pines ya no es un callejón
 // sin salida, la precarga de Maps espera a la primera pantalla, las
 // descargas grandes salen en paralelo con refreshCities y el muro no se
@@ -26,7 +26,7 @@ function biz(id, city, lat = 20.6, lng = -103.3) {
 }
 
 // Documento falso (la suite no tiene jsdom): solo lo que usa el store
-// para precargar la primera imagen de la rueda.
+// para precargar la primera imagen del carrusel.
 function makeDoc() {
   const links = [];
   const head = {
@@ -89,7 +89,7 @@ function makeWin({ saveData = false, effectiveType = '4g' } = {}) {
   };
 }
 
-describe('rendimiento: arreglo 1a — la rueda no espera a rifas/promos/cupones', () => {
+describe('rendimiento: arreglo 1a — el carrusel no espera a rifas/promos/cupones', () => {
   const eventRow = { ...ev('ev-1', '2027-06-20'), website: null };
   let get;
   beforeEach(() => {
@@ -121,11 +121,11 @@ describe('rendimiento: arreglo 1a — la rueda no espera a rifas/promos/cupones'
     const loading = useDataStore.getState().loadData('tepic');
     await tick();
     await tick();
-    // Las tres consultas vacías siguen pendientes, pero la rueda ya salió.
+    // Las tres consultas vacías siguen pendientes, pero el carrusel ya salió.
     expect(get.mock.calls.filter(([t]) => t === 'raffles' || t === 'promos' || t === 'coupons')).toHaveLength(3);
     expect(useDataStore.getState().homeSecondaryCity).toBe('tepic');
     expect(useDataStore.getState().events.map((e) => e.id)).toContain('ev-1');
-    // Cuando resuelven con 0 filas, la rueda sigue fuera del esqueleto.
+    // Cuando resuelven con 0 filas, el carrusel sigue fuera del esqueleto.
     round2.resolve([]);
     await loading;
     await tick();
@@ -319,7 +319,7 @@ describe('rendimiento: arreglo 2 — precarga de Google Maps tras la primera pan
   });
 });
 
-describe('rendimiento: whenFirstScreenReady (señal compartida por Maps y por la rueda)', () => {
+describe('rendimiento: whenFirstScreenReady (señal que usa la precarga de Maps)', () => {
   afterEach(() => { vi.useRealTimers(); });
 
   it('dispara en el primer sondeo si la pantalla ya está lista', async () => {
@@ -375,7 +375,7 @@ describe('rendimiento: arreglo 5 — muro en / con ciudad guardada + tours a 60'
   });
 });
 
-describe('rendimiento: arreglo 3 — modulepreload y ráfaga de la rueda', () => {
+describe('rendimiento: arreglo 3 — modulepreload', () => {
   it('vite.config.js inyecta modulepreload solo de App: HomeView ya no se precarga en fichas (ficha lenta S2)', () => {
     const src = readFileSync(new URL('../../vite.config.js', import.meta.url), 'utf8');
     expect(src).toContain('modulepreload');
@@ -395,12 +395,9 @@ describe('rendimiento: arreglo 3 — modulepreload y ráfaga de la rueda', () =>
     expect(src).toContain('function isHomePath(pathname)');
   });
 
-  it('la rueda difiere su precarga hasta la primera pantalla y HomeEvents le pasa la ciudad', () => {
-    const wheel = readFileSync(new URL('../components/home/EventWheel3D.jsx', import.meta.url), 'utf8');
-    expect(wheel).toContain('whenFirstScreenReady');
-    expect(wheel).toContain('citySlug');
-    expect(wheel).toContain('maxWaitMs: 8000');
-    const home = readFileSync(new URL('../components/home/HomeEvents.jsx', import.meta.url), 'utf8');
-    expect(home).toContain('citySlug={activeCity}');
-  });
+  // La rueda 3D difería la precarga de sus caras vecinas hasta la
+  // primera pantalla (whenFirstScreenReady, maxWaitMs 8000) y HomeEvents
+  // le pasaba la ciudad. El carrusel B no precarga vecinas: no hay
+  // nada que diferir. La única precarga que queda es la de la primera
+  // imagen, en la tienda al cargar los datos (ver event_preload.test.js).
 });
