@@ -71,13 +71,24 @@ describe('próximos eventos: carrusel B (sin movimiento, con peek)', () => {
     expect(src).not.toContain('AUTO_');
   });
 
-  it('the next card peeks: the current card takes most of the width', () => {
+  it('the next card peeks: at least 3 full cards fit on a 390 px phone', () => {
     const html = renderCarousel();
-    // Tarjeta a min(78%, 300px): en un teléfono de 390 px la tarjeta
-    // mide ~304 px y se asoma la siguiente (~54 px + el hueco de 12 px).
-    expect(html).toMatch(/min\(78%, ?300px\)/);
+    // Tarjetas chicas (3 dic 2026, Jonathan: «se ven al menos 3
+    // tarjetas»): min(28%, 300px). En un teléfono de 390 px la tarjeta
+    // mide ~109 px: 3 completas (3×109 + 2×12 de hueco = 351 px) y se
+    // asoma la siguiente (~26 px + el hueco de 12 px). En escritorio el
+    // tope de 300 px queda igual que antes.
+    expect(html).toMatch(/min\(28%, ?300px\)/);
     expect(html).toContain('gap:12px');
     expect(html).not.toContain('0 0 170px');
+    // Sin velo scroll-fade-x en la fila: su degradado de 48 px a la
+    // derecha se comería el adelanto de 26 px; el adelanto mismo es la
+    // señal de que hay más para deslizar.
+    expect(html).not.toContain('scroll-fade-x');
+    // scroll-padding para que el primer punto de snap sea 0: sin él el
+    // snap obligatorio dejaba el scroll en 20 px al cargar y la primera
+    // tarjeta quedaba recortada (heredado de la rueda, #569).
+    expect(html).toContain('scroll-padding:0 20px');
   });
 
   it('each card shows photo, title, date and venue', () => {
@@ -162,22 +173,25 @@ describe('próximos eventos: carrusel B (sin movimiento, con peek)', () => {
     expect(html).toContain('Evento 7');
   });
 
-  it('the first card image is eager at 800 px, the rest lazy', () => {
-    expect(EVENT_IMG_W).toBe(800);
+  it('the first card image is eager at 400 px, the rest lazy', () => {
+    expect(EVENT_IMG_W).toBe(400);
     const sb = (n) => `https://dpkjxhjkzdlkvyotoeai.supabase.co/storage/v1/object/public/media/cityguide/poster-${n}.jpg`;
     const sbEvents = Array.from({ length: 10 }, (_, i) => ({ ...makeEvent(i), img: sb(i + 1) }));
     const html = renderCarousel({ events: sbEvents });
     const imgs = [...html.matchAll(/<img[^>]*>/g)].map((m) => m[0]);
     expect(imgs).toHaveLength(10);
     // La primera tarjeta es el LCP de la página de ciudad: eager + alta
-    // prioridad, a 800 px (SRCSET_CARD). A 400 se veía blanda (PR #264).
+    // prioridad. La tarjeta ahora mide ~109 px en teléfono (~330 px de
+    // dispositivo a 3x), así que 400 px sobra (SRCSET_CARD); el 800w
+    // sigue en el srcset para la tarjeta de 300 px de escritorio.
     expect(imgs[0]).toContain('loading="eager"');
     expect(imgs[0]).toContain('fetchPriority="high"');
-    expect(imgs[0]).toContain('width=800');
+    expect(imgs[0]).toContain('width=400');
+    expect(imgs[0]).toContain('400w');
     expect(imgs[0]).toContain('800w');
     // Las demás, lazy.
     expect(imgs.slice(1).every((t) => t.includes('loading="lazy"'))).toBe(true);
-    expect(imgs.every((t) => t.includes('width=800') || t.includes('width=400'))).toBe(true);
+    expect(imgs.every((t) => t.includes('width=400') || t.includes('width=800'))).toBe(true);
   });
 
   it('tapping a card opens the event (onSelect wired on the card)', () => {

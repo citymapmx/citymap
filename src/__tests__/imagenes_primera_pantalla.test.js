@@ -23,12 +23,17 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 // primera tarjeta mide min(78%, 300px) — en un teléfono de 390 px son
 // ~304 px CSS, ~912 px de dispositivo a 3x — así que la imagen sigue
 // a 800 px (SRCSET_CARD) y la primera tarjeta sigue con prioridad.
+//
+// 3 dic 2026 (tarjetas chicas, Jonathan): la tarjeta pasa a
+// min(28%, 300px) — ~109 px CSS en teléfono, ~330 px de dispositivo
+// a 3x — así que la primera imagen baja a 400 px (SRCSET_CARD); el
+// 800w sigue en el srcset para la tarjeta de 300 px de escritorio.
 const POSTER_SB = 'https://dpkjxhjkzdlkvyotoeai.supabase.co/storage/v1/object/public/media/cityguide/poster.jpg';
 const POSTER_CLOUD = 'https://res.cloudinary.com/demo/image/upload/sample.jpg';
 
-describe('primera pantalla: primera tarjeta del carrusel a 800 px, decodificación asíncrona', () => {
-  it('EVENT_IMG_W es 800', () => {
-    expect(EVENT_IMG_W).toBe(800);
+describe('primera pantalla: primera tarjeta del carrusel a 400 px, decodificación asíncrona', () => {
+  it('EVENT_IMG_W es 400', () => {
+    expect(EVENT_IMG_W).toBe(400);
   });
 
   it('getThumbUrl: pedir 600 sirve un archivo de 600 (bucket nuevo)', () => {
@@ -50,7 +55,7 @@ describe('primera pantalla: primera tarjeta del carrusel a 800 px, decodificaci�
     expect(srcset).toContain('800w');
   });
 
-  it('EventPeekCarousel: la primera imagen va a 800 con prioridad y el resto lazy', () => {
+  it('EventPeekCarousel: la primera imagen va a 400 con prioridad y el resto lazy', () => {
     const src = read('../components/home/EventPeekCarousel.jsx');
     expect(src).toContain('widthRequest={EVENT_IMG_W}');
     expect(src).toContain('priority={i === 0}');
