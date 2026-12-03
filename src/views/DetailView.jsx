@@ -5,7 +5,7 @@ import BusinessHours from '../components/detail/BusinessHours.jsx';
 import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { bookingButtonState } from "../lib/bookingButtonState.js";
 import { useQuery } from "@tanstack/react-query";
-import useGMaps from "../components/map/useGMaps.js";
+import { useGMapsStatus } from "../components/map/useGMaps.js";
 import { FONT_BIZ } from "../lib/constants.js";
 import { isPaidPlanKey } from "../lib/crearNegocio.js";
 import { isBookingPath, bookingModalApplies } from "../lib/bookingLink.js";
@@ -153,10 +153,70 @@ export default function DetailView() {
   });
   const now = useTimeStore(s => s.now);
 
-  const mapsOk = useGMaps();
   const [googleData, setGoogleData] = useState(null);
+  const [googleReviewsLoading, setGoogleReviewsLoading] = useState(false);
+  const [googleReviewsSettled, setGoogleReviewsSettled] = useState(false);
   // Reseñas de Google solo en negocios de pago (regla 12 nov 2026).
   const showGoogleReviews = businessShowsGoogleRating(selected);
+  const googlePlaceId = selected?.social_links?.google_place_id;
+  // S6 (2 dic 2026): el script de Google Maps (~426 KB) ya no se descarga
+  // al montar la ficha. Doble puerta: (1) elegibilidad — plan de pago +
+  // place_id, datos que la ficha ya tiene — y (2) proximidad: el usuario
+  // se acerca a la sección de reseñas. Sin las dos, no se inyecta nada.
+  const eligibleForGoogleReviews = showGoogleReviews && !!googlePlaceId;
+  const [reviewsNear, setReviewsNear] = useState(false);
+  const [mapsRetry, setMapsRetry] = useState(0);
+  const { ok: mapsOk, loading: mapsLoading, failed: mapsFailed } = useGMapsStatus({ enabled: eligibleForGoogleReviews && reviewsNear, retryKey: mapsRetry });
+  const googleReviewsSentinelRef = useRef(null);
+  // Al cambiar de negocio (place_id distinto), las reseñas viejas no
+  // deben quedarse bajo el nombre nuevo ni un fotograma (defecto
+  // preexistente: el getDetails del negocio nuevo tarda ~1 s y la
+  // deferencia alarga esa ventana). Reset DURANTE el render (patrón
+  // «adjusting state during render» de React): el componente vuelve a
+  // renderizar antes de pintar, así que nunca se ve el texto viejo.
+  const [googlePlaceIdRendered, setGooglePlaceIdRendered] = useState(googlePlaceId);
+  if (googlePlaceId !== googlePlaceIdRendered) {
+    setGooglePlaceIdRendered(googlePlaceId);
+    setGoogleData(null);
+    setGoogleReviewsLoading(false);
+    setGoogleReviewsSettled(false);
+  }
+
+  // S6: observador de proximidad sobre el centinela de la sección de
+  // reseñas (justo antes del bloque :1051). El scroll de la ficha es un
+  // div interno con overflowY auto, pero el observador con root por
+  // defecto (viewport) dispara igual porque la sección se desplaza
+  // dentro del viewport al hacer scroll (verificado en render real,
+  // R8). rootMargin ~700 px por abajo: los 426 KB + getDetails tienen
+  // tiempo de resolverse antes de que el usuario llegue a la sección.
+  // Sin IntersectionObserver (navegador viejo): cargar al montar solo
+  // si se cumple la puerta 1 (comportamiento actual restringido a
+  // elegibles). Tras un fallo del script, volver a acercar el centinela
+  // (pasar de no visible a visible) reintenta una vez: el elemento
+  // #gms fallido ya se quitó del DOM, así que el reintento inyecta un
+  // script nuevo en vez de devolver el muerto.
+  const googleSentinelWasVisibleRef = useRef(false);
+  useEffect(() => {
+    if (!eligibleForGoogleReviews || mapsOk) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setReviewsNear(true);
+      return;
+    }
+    const sentinel = googleReviewsSentinelRef.current;
+    if (!sentinel) return;
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries.some((e) => e.isIntersecting);
+      if (visible && !googleSentinelWasVisibleRef.current && mapsFailed) {
+        setMapsRetry((k) => k + 1);
+      }
+      googleSentinelWasVisibleRef.current = visible;
+      if (visible) {
+        setReviewsNear(true);
+      }
+    }, { rootMargin: "0px 0px 700px 0px" });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [eligibleForGoogleReviews, mapsOk, mapsFailed]);
   const [asyncEmbedUrl, setAsyncEmbedUrl] = useState(null);
   const [showBooking, setShowBooking] = useState(false);
   const [showLoyalty, setShowLoyalty] = useState(false);
@@ -250,14 +310,24 @@ export default function DetailView() {
   useEffect(() => {
     // Reseñas de Google (textos) solo en negocios de pago (regla 12 nov
     // 2026): en gratuitos ni se piden a la API de Maps (también gastan
-    // cuota) ni se muestra la sección.
-    if (!mapsOk || !selected?.social_links?.google_place_id || !showGoogleReviews) return;
+    // cuota) ni se muestra la sección. Con la S6, además, solo se piden
+    // cuando el script ya cargó (puerta 2: el usuario se acercó).
+    // `googleData` ya se reseteó durante el render al cambiar el
+    // place_id; aquí solo se marca el vuelo para el skeleton y el
+    // colapso silencioso (sin reseñas o con fallo, la sección no se
+    // pinta, como hoy). Sin reintento en bucle.
+    setGoogleReviewsLoading(false);
+    setGoogleReviewsSettled(false);
+    if (!mapsOk || !googlePlaceId || !showGoogleReviews) return;
+    setGoogleReviewsLoading(true);
     try {
       const service = new window.google.maps.places.PlacesService(document.createElement('div'));
       service.getDetails({
-        placeId: selected.social_links.google_place_id,
+        placeId: googlePlaceId,
         fields: ['name', 'rating', 'reviews', 'user_ratings_total']
       }, (place, status) => {
+        setGoogleReviewsLoading(false);
+        setGoogleReviewsSettled(true);
         if (status === window.google.maps.places.PlacesServiceStatus.OK && place) {
           setGoogleData({
             rating: place.rating,
@@ -268,8 +338,10 @@ export default function DetailView() {
       });
     } catch (e) {
       console.error("Error fetching Google Reviews:", e);
+      setGoogleReviewsLoading(false);
+      setGoogleReviewsSettled(true);
     }
-  }, [mapsOk, selected?.social_links?.google_place_id, showGoogleReviews]);
+  }, [mapsOk, googlePlaceId, showGoogleReviews]);
 
   // La ficha depende de esta consulta para saber si el negocio tiene
   // reserva (booking_config). Antes era un useQuery sin capturar: si
@@ -1046,6 +1118,63 @@ export default function DetailView() {
 
             </div>}
           </div>
+
+          {/* Centinela S6: el IntersectionObserver lo vigila y dispara la
+              carga del script de Google Maps cuando el usuario se acerca
+              a las reseñas (~700 px antes). Solo existe en negocios
+              elegibles (pago + place_id); en el resto, cero peticiones. */}
+          {showGoogleReviews && selected.social_links?.google_place_id && (
+            <div ref={googleReviewsSentinelRef} aria-hidden="true" style={{ height: 1 }} />
+          )}
+
+          {/* Skeleton S6: mientras el script + getDetails están en vuelo
+              tras el disparo del centinela, la cáscara reserva la altura
+              de la sección (cabecera + 3 reseñas + botón) para que al
+              llegar el contenido no empuje las reseñas internas. Si el
+              script falla o no hay reseñas, colapso silencioso como hoy. */}
+          {showGoogleReviews && selected.social_links?.google_place_id && reviewsNear && !mapsFailed && (mapsLoading || googleReviewsLoading || (mapsOk && !googleReviewsSettled)) && (
+            <div style={{ padding: "32px 20px 0" }} aria-hidden="true">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <img src="/googlelogo.svg" alt="" style={{ width: 20, height: 20, objectFit: "contain" }} />
+                  <span className="business-section-title" style={{ color: dText }}>{t('detalle_resenas_google', 'Reseñas en Google')}</span>
+                </div>
+                <div style={{ width: 72, height: 14, borderRadius: 7, background: T.border }} />
+              </div>
+              <div style={{ background: isElite ? dCard : T.card, borderRadius: 16, padding: "16px", border: "none", display: "flex", flexDirection: "column", gap: 16 }}>
+                {/* Fila esqueleto con la MISMA geometría que GoogleReviewItem
+                    (medido a 390 px: fila real 148 px): cabecera 41 px
+                    (avatar 32 + nombre/fecha) + texto 4 líneas a 15 px
+                    lh 1.65 (~99 px, el tope de 140 caracteres). Si la
+                    reseña real es más corta, queda un pequeño salto
+                    residual; si es larga, la altura ya está reservada. */}
+                {[0, 1, 2].map((i) => (
+                  <React.Fragment key={i}>
+                    <div>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", height: 41, marginBottom: 8 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
+                          <div style={{ width: 32, height: 32, borderRadius: "50%", background: T.border, flexShrink: 0 }} />
+                          <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                            <div style={{ width: 110, height: 14, borderRadius: 6, background: T.border }} />
+                            <div style={{ width: 70, height: 12, borderRadius: 6, background: T.border }} />
+                          </div>
+                        </div>
+                        <div style={{ width: 60, height: 12, borderRadius: 6, background: T.border }} />
+                      </div>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 13 }}>
+                        <div style={{ width: "100%", height: 14, borderRadius: 6, background: T.border }} />
+                        <div style={{ width: "96%", height: 14, borderRadius: 6, background: T.border }} />
+                        <div style={{ width: "88%", height: 14, borderRadius: 6, background: T.border }} />
+                        <div style={{ width: "60%", height: 14, borderRadius: 6, background: T.border }} />
+                      </div>
+                    </div>
+                    {i < 2 && <div style={{ height: 1, background: T.border }} />}
+                  </React.Fragment>
+                ))}
+                <div style={{ width: "100%", height: 44, borderRadius: 12, background: T.border, opacity: 0.6 }} />
+              </div>
+            </div>
+          )}
 
           {/* Reseñas de Google Maps (solo en negocios de pago, regla 12 nov 2026) */}
           {showGoogleReviews && selected.social_links?.google_place_id && googleData && googleData.reviews && googleData.reviews.length > 0 && (
