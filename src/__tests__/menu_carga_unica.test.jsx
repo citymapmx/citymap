@@ -216,19 +216,35 @@ describe('carga única del menú (hallazgo #2)', () => {
     });
   });
 
-  describe('MenuView: negocio + categorías en una sola carga', () => {
-    it('pide las categorías en paralelo al negocio y las pasa a BusinessStore', () => {
+  describe('MenuView: negocio + nombres de categoría en la primera carga (S7)', () => {
+    it('pide solo los nombres de categoría en paralelo al negocio y los pasa a BusinessStore', () => {
       const src = read('../views/MenuView.jsx');
-      expect(src).toContain("queryKey: ['store-categories', biz?.id]");
-      expect(src).toContain('fetchStoreCategories(biz.id)');
-      expect(src).toContain('initialCategories={categoriesData || []}');
+      expect(src).toContain("queryKey: ['store-category-names', biz?.id]");
+      expect(src).toContain('fetchStoreCategoryNames(biz.id)');
+      expect(src).toContain('initialCategories={categoriesData}');
+      // La primera carga NO trae productos: sin store_products en el
+      // select de nombres (~5 KB en Barbarella frente a ~272 KB).
+      const helper = read('../lib/storeCategories.js');
+      expect(helper).toContain("const SELECT_NAMES = 'id,name,sort_order,image_url,available_from,available_to'");
+      expect(helper).not.toContain("SELECT_NAMES = 'id,name,sort_order,image_url,available_from,available_to,store_products");
     });
 
-    it('mientras negocio o categorías cargan muestra UNA sola MenuLoadingScreen', () => {
+    it('los productos llegan por categoría (useQueries) con prefetch de la siguiente', () => {
       const src = read('../views/MenuView.jsx');
-      expect(src).toContain('if (loading || (biz && categoriesLoading))');
+      expect(src).toContain("queryKey: ['store-products', biz?.id, catId]");
+      expect(src).toContain('fetchStoreProductsByCategory(biz.id, catId)');
+      expect(src).toContain('prefetchQuery');
+      expect(src).toContain("queryKey: ['store-promotions', biz?.id]");
+      expect(src).toContain('fetchStorePromotions(biz.id)');
+      expect(src).toContain('onCategoryNear={requestCategory}');
+      expect(src).toContain('onNeedAllProducts={requestAllCategories}');
+    });
+
+    it('mientras negocio o nombres cargan muestra UNA sola MenuLoadingScreen', () => {
+      const src = read('../views/MenuView.jsx');
+      expect(src).toContain('if (loading || (biz && namesLoading))');
       expect(src).toContain('<MenuLoadingScreen business={biz || null} storeLabel="menú" dark={dark} />');
-      // Sin menú (no elite) no se piden categorías: va directo al landing.
+      // Sin menú (no elite) no se piden nombres: va directo al landing.
       expect(src).toContain('enabled: !!biz?.id && isElite');
     });
   });
@@ -270,12 +286,13 @@ describe('carga única del menú (hallazgo #2)', () => {
       expect(html).not.toContain(PLUS_SVG);
     });
 
-    it('con initialCategories NO vuelve a pedir las categorías (carga única)', () => {
+    it('con initialCategories NO vuelve a pedir nada (S7: BusinessStore ya no pide categorías)', () => {
       renderStore();
       expect(sb.get).not.toHaveBeenCalled();
       const store = read('../components/store/BusinessStore.jsx');
       expect(store).toContain('initialCategories = null');
-      expect(store).toContain('const categories = initialCategories ?? fetchedCategories;');
+      expect(store).toContain('const categories = useMemo(() => initialCategories ?? [], [initialCategories]);');
+      expect(store).not.toContain('fetchStoreCategories');
       expect(store).not.toContain('menuIntent === null');
     });
 

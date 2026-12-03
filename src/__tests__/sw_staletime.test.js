@@ -132,10 +132,15 @@ describe('MenuView: staleTime del menú subido (5 → 30 min)', () => {
     expect(src).toContain('MENU_GC_TIME = 60 * 60 * 1000');
   });
 
-  it('las dos consultas del menú usan los nuevos valores', () => {
+  // S7 (ficha lenta, menú por categoría): ya no son dos consultas, son
+  // cinco usos de staleTime (negocio, nombres de categoría, productos
+  // por categoría, prefetch de la siguiente y promos) y cuatro de gcTime
+  // (el prefetch no fija gcTime, usa el default). Los valores siguen
+  // siendo 30 min / 60 min.
+  it('las consultas del menú usan los nuevos valores', () => {
     const src = readSource('../../src/views/MenuView.jsx');
-    expect(src.match(/staleTime: MENU_STALE_TIME/g)).toHaveLength(2);
-    expect(src.match(/gcTime: MENU_GC_TIME/g)).toHaveLength(2);
+    expect(src.match(/staleTime: MENU_STALE_TIME/g)).toHaveLength(5);
+    expect(src.match(/gcTime: MENU_GC_TIME/g)).toHaveLength(4);
     expect(src).not.toContain('staleTime: 5 * 60 * 1000');
   });
 

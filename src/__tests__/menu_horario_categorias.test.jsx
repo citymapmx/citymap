@@ -107,10 +107,13 @@ describe('Cableado de la visibilidad por horario', () => {
   it('el menú público ya no oculta secciones fuera de horario: las atenúa y avisa', () => {
     const store = read('../components/store/BusinessStore.jsx');
     expect(store).toContain('isCategoryVisibleNow');
-    // La consulta vive en el helper compartido (carga única, hallazgo
-    // #2): BusinessStore la usa vía fetchStoreCategories, no en línea.
-    expect(store).toContain('fetchStoreCategories');
+    // La consulta vive en el helper compartido (S7): BusinessStore ya
+    // no pide categorías — MenuView las trae por categoría con
+    // fetchStoreCategoryNames / fetchStoreProductsByCategory.
+    expect(store).not.toContain('fetchStoreCategories');
     const helper = read('../lib/storeCategories.js');
+    expect(helper).toContain('fetchStoreCategoryNames');
+    expect(helper).toContain('fetchStoreProductsByCategory');
     expect(helper).toContain('available_from,available_to');
     expect(store).toContain('setInterval');
     expect(store).toContain('activeCategories.flatMap');
