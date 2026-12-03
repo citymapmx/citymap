@@ -46,7 +46,7 @@ const Gallery = lazy(() => import('../components/Gallery.jsx'));
 const BookingModal = lazy(() => import('../components/BookingModal.jsx'));
 const LoyaltyCardModal = lazy(() => import('../views/LoyaltyCardModal.jsx'));
 const ShareCardSheet = lazy(() => import('../components/ShareCardSheet.jsx'));
-import BusinessStore from '../components/store/BusinessStore.jsx';
+import CartStrip from '../components/store/CartStrip.jsx';
 import MercadoLibreShowcase from '../components/MercadoLibreShowcase.jsx';
 import { Helmet } from 'react-helmet-async';
 
@@ -258,11 +258,12 @@ export default function DetailView() {
 
   // El menú se precarga al abrir la ficha (hallazgo #5, nov 2026): la ruta
   // /:ciudad/:slug/menu es lazy (MenuView en AppRouter) y sin esto al tocar
-  // «VER MENÚ» primero hay que descargar su chunk. BusinessStore ya viene
-  // con la ficha (import estático arriba), así que lo que se calienta aquí
-  // es MenuView. Se hace en idle para no competir con la carga de la ficha
-  // (reseñas, fullBusiness); el import es el mismo módulo que el lazy de
-  // AppRouter, así que el navegador lo descarga una sola vez.
+  // «VER MENÚ» primero hay que descargar su chunk. S7: BusinessStore ya
+  // no viene con la ficha (solo CartStrip), así que lo que se calienta
+  // aquí es MenuView (con BusinessStore dentro). Se hace en idle para no
+  // competir con la carga de la ficha (reseñas, fullBusiness); el import
+  // es el mismo módulo que el lazy de AppRouter, así que el navegador lo
+  // descarga una sola vez.
   useEffect(() => {
     let idle = null;
     let timer = null;
@@ -836,8 +837,11 @@ export default function DetailView() {
             />
           )}
 
-                    {/* Menú/Catálogo Store Module (Sólo Premium) */}
-          {["premium", "elite", "fideliza"].includes(selected.plan) && <BusinessStore business={selected} T={T} isElite={isElite} /> }
+                    {/* Franja del carrito (Sólo Premium, S7): lo único que
+                        dejaba el BusinessStore incrustado — el menú en la
+                        ficha nunca se veía y pedía ~272 KB al montar.
+                        CartStrip lee useCart sin pedir categorías. */}
+          {["premium", "elite", "fideliza"].includes(selected.plan) && <CartStrip business={selected} T={T} /> }
 
           {/* PRODUCTOS AFILIADOS */}
           {Array.isArray(selected.affiliate_products) && selected.affiliate_products.length > 0 && (
