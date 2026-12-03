@@ -3,7 +3,7 @@
 // muestran su esqueleto en vez de los datos de la ciudad anterior.
 // Antes, la limpieza de loadData leía la ciudad de localStorage, pero
 // setActiveCity ya había persistido la nueva, así que la condición nunca
-// se cumplía (código muerto) y la rueda mostraba ~15 s los eventos viejos.
+// se cumplía (código muerto) y el carrusel mostraba ~15 s los eventos viejos.
 // La limpieza es solo del store en memoria: la caché de localStorage no
 // se toca y la ciudad nueva se hidrata de ella si la tiene.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -233,14 +233,15 @@ describe('cambio de ciudad: el store viejo se vacía en el acto', () => {
   });
 });
 
-describe('rueda: esqueleto mientras carga la ciudad nueva', () => {
+describe('carrusel: esqueleto mientras carga la ciudad nueva', () => {
   const T = { text: '#111', sub: '#666', bg: '#fff', border: '#ddd' };
 
   it('sin eventos y sin carga lista, muestra el esqueleto (no el vacío)', () => {
     const html = renderToStaticMarkup(
       <HomeEvents events={[]} activeCity="guadalajara" userCoords={null} dbReady={false} secondaryReady={false} dark={false} handleEventTap={() => {}} T={T} />,
     );
-    expect(html).toContain('coverflow-sk-drum');
+    // El esqueleto del carrusel: tarjeta con imagen 3/4 (sin tambor).
+    expect(html).toContain('aspect-ratio:3 / 4');
     expect(html).not.toContain('Próximos eventos');
   });
 
