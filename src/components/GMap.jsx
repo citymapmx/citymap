@@ -2,7 +2,6 @@ import {useUIStore} from '../store/useUIStore.js';
 import React, { useState, useEffect, useRef } from "react";
 import MapCompass from "./map/MapCompass.jsx";
 import { MarkerClusterer } from "@googlemaps/markerclusterer";
-import { ensureGoogleMapsScript } from "../lib/googleMapsPreload.js";
 import { bizEmoji, getThumbUrl, isGpsNearActiveCity } from "../lib/utils.js";
 import { selectionZoom } from "../lib/mapCentering.js";
 import { createOverlayMarker } from "../lib/googleOverlayMarker.js";
@@ -42,28 +41,16 @@ function isVectorMap(mapInstance) {
 // farmacia).
 const UTILITY_TYPES = ["gas_station", "atm"];
 
+// useGMaps vive en un solo lugar (S6, 2 dic 2026): la implementación
+// es src/components/map/useGMaps.js. Se importa para uso local y se
+// re-exporta para no romper los imports de AdminPanel/AdminBizTab.
+// Antes había dos copias idénticas; el test google_maps_preload.test.js
+// fija la invariante. (OJO: un `export { X } from ...` solo NO crea el
+// binding local: sin el import, GMap rompía en runtime con
+// «useGMaps is not defined».)
+import useGMaps from "./map/useGMaps.js";
 // eslint-disable-next-line react-refresh/only-export-components
-export function useGMaps() {
-  const [ok, setOk] = useState(!!window.google?.maps);
-  useEffect(() => { 
-    if (window.google?.maps) {
-      setOk(true);
-      return; 
-    }
-    // El script es el mismo de la precarga (M18): si ya se creó en
-    // segundo plano, se reutiliza; si no, se crea aquí. La URL lleva
-    // `marker` y `v=weekly` (las necesita el mapa principal); la copia
-    // del admin solo pedía `places`, que va incluida.
-    const s = ensureGoogleMapsScript();
-    
-    const onLoad = () => setOk(true);
-    s.addEventListener("load", onLoad);
-    if (window.google?.maps) setOk(true);
-    
-    return () => s.removeEventListener("load", onLoad);
-  }, []);
-  return ok;
-}
+export { useGMaps };
 
 // Temporizadores del vuelo suave (30 nov 2026, análisis de la
 // sección): un vuelo nuevo cancela los del anterior (si no, dos

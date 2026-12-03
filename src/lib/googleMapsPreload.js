@@ -25,7 +25,53 @@ export function ensureGoogleMapsScript(doc = document) {
   return el;
 }
 
-// ¿Conviene saltarse la precarga en este dispositivo? Con ahorro de
+// Carga bajo demanda con promesa compartida (S6, 2 dic 2026): la ficha
+// de negocio ya no descarga el script al montar, solo cuando el usuario
+// se acerca a las reseñas de Google. A diferencia de
+// ensureGoogleMapsScript (singleton solo de elemento), aquí el singleton
+// es la PROMESA: dos llamadores concurrentes comparten la misma descarga
+// y ambos resuelven en `load`. La promesa se clavea por documento (en
+// producción solo hay uno): así cada documento tiene su propia carga.
+//
+// Manejo de error + reintento: si el script falla (sin internet,
+// bloqueo), el elemento `#gms` se quita del DOM y la promesa se limpia,
+// así un reintento posterior vuelve a inyectarlo. Sin esto el elemento
+// fallido bloqueaba cualquier reintento en la sesión. La promesa
+// rechaza para que el llamador pueda colapsar en silencio (ficha) o
+// mostrar reintento (mapa, pendiente).
+const sharedMapsPromises = new WeakMap();
+
+export function loadGoogleMapsScript(doc = document) {
+  if (typeof window !== 'undefined' && window.google?.maps) return Promise.resolve();
+  const shared = sharedMapsPromises.get(doc);
+  if (shared) return shared;
+  const el = ensureGoogleMapsScript(doc);
+  const promise = new Promise((resolve, reject) => {
+    const onLoad = () => {
+      cleanup();
+      resolve();
+    };
+    const onError = () => {
+      cleanup();
+      // Quitar el elemento fallido: si quedara, ensureGoogleMapsScript
+      // lo devolvería en el reintento y nunca se descargaría de nuevo.
+      if (typeof el.remove === 'function') el.remove();
+      else if (el.parentNode && typeof el.parentNode.removeChild === 'function') el.parentNode.removeChild(el);
+      sharedMapsPromises.delete(doc);
+      reject(new Error('Google Maps script failed to load'));
+    };
+    const cleanup = () => {
+      el.removeEventListener('load', onLoad);
+      el.removeEventListener('error', onError);
+    };
+    el.addEventListener('load', onLoad);
+    el.addEventListener('error', onError);
+    // Si otro camino creó el elemento y ya cargó entre medias.
+    if (typeof window !== 'undefined' && window.google?.maps) onLoad();
+  });
+  sharedMapsPromises.set(doc, promise);
+  return promise;
+}
 // datos activado o conexión lenta (2G/3G) la descarga de 426 KB roba
 // ancho de banda a las fotos de la primera pantalla y el usuario quizá
 // ni abra el mapa: en ese caso el script se baja solo al abrir el mapa
@@ -64,10 +110,14 @@ export function scheduleGoogleMapsPreload(win = window, doc = document, opts = {
       if (fired) return;
       fired = true;
       if (win.requestIdleCallback) {
-        const idle = win.requestIdleCallback(() => ensureGoogleMapsScript(doc), { timeout: 2000 });
+        // Por la carga con promesa (S6): si el script falla, el
+        // elemento fallido se quita y un reintento posterior puede
+        // volver a inyectarlo; el .catch evita una promesa rechazada
+        // sin manejar en la precarga, que es fuego y olvido.
+        const idle = win.requestIdleCallback(() => { loadGoogleMapsScript(doc).catch(() => {}); }, { timeout: 2000 });
         cancelIdle = () => win.cancelIdleCallback?.(idle);
       } else {
-        ensureGoogleMapsScript(doc);
+        loadGoogleMapsScript(doc).catch(() => {});
       }
     };
     cancelWait = whenFirstScreenReady(doc, citySlug, fire, {
@@ -81,8 +131,8 @@ export function scheduleGoogleMapsPreload(win = window, doc = document, opts = {
   }
   let idle;
   const timer = win.setTimeout(() => {
-    if (win.requestIdleCallback) idle = win.requestIdleCallback(() => ensureGoogleMapsScript(doc), { timeout: 2000 });
-    else ensureGoogleMapsScript(doc);
+    if (win.requestIdleCallback) idle = win.requestIdleCallback(() => { loadGoogleMapsScript(doc).catch(() => {}); }, { timeout: 2000 });
+    else loadGoogleMapsScript(doc).catch(() => {});
   }, 2000);
   return () => {
     win.clearTimeout(timer);
