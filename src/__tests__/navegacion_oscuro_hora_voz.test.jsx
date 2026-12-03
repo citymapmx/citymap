@@ -61,18 +61,19 @@ describe('flecha baja en navegación', () => {
     expect(navArrowOffsetPx(undefined)).toBe(0);
   });
 
-  it('el seguimiento y la brújula usan el destino con el desplazamiento', () => {
+  it('el seguimiento usa el destino con el desplazamiento; la brújula alterna en cada tap', () => {
     // 1 dic 2026 (Jonathan: sin jaloneos): el seguimiento ya no es
     // panTo por fix, sino el loop rAF que desliza la flecha y centra
-    // con setCenter sobre el destino al 72%. La brújula (recenter)
-    // sigue midiendo contra ese destino con la posición.
+    // con setCenter sobre el destino al 72%.
     expect(gmapSrc).toContain('map.current.setCenter(cam)');
-    expect(gmapSrc).toContain('navCameraTarget(map.current, ref.current, pos.lat, pos.lng)');
-    // El «ya centrado» de la brújula se mide contra ese destino (no
-    // contra la posición): con la flecha al 72%, el centro queda
-    // ~100 m al norte y compararlo con la posición rompería el
-    // alternar girado/norte arriba de la #539.
-    expect(gmapSrc).toContain('target.lat, target.lng) < 50');
+    expect(gmapSrc).toContain('navCameraTarget(map.current, ref.current, next.lat, next.lng)');
+    // 2 dic 2026 (Jonathan: el mapa no giraba): la brújula ya NO
+    // mide «ya centrado» contra ese destino — cada tap alterna
+    // girado/norte arriba, como Google Maps. El gate hacía que un
+    // segundo tap durante el giro no hiciera nada y el mapa se
+    // quedara en norte arriba.
+    expect(gmapSrc).not.toContain('alreadyCentered');
+    expect(gmapSrc).toContain('setNavNorthUp((v) => !v)');
   });
 });
 

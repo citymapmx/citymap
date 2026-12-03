@@ -25,13 +25,16 @@ describe('navegación: botón Mi ubicación en navegación', () => {
 });
 
 describe('navegación: el giro no se apaga al recentrar', () => {
-  it('recenterOnUser solo alterna girado/norte-arriba si el mapa ya está centrado', () => {
-    expect(gmapSrc).toContain('if (alreadyCentered) setNavNorthUp((v) => !v)');
-    // El «ya centrado» se mide contra el destino de cámara al 72%
-    // (navCameraTarget), no contra la posición: el centro del mapa
-    // queda al norte de la flecha en navegación (30 nov 2026).
-    expect(gmapSrc).toContain('haversineMeters(center.lat(), center.lng(), target.lat, target.lng) < 50');
-    expect(gmapSrc).toContain('(map.current.getZoom() ?? 0) >= 17');
+  it('recenterOnUser alterna girado/norte-arriba en CADA tap (2 dic 2026)', () => {
+    // Antes solo alternaba si el mapa ya estaba centrado: un segundo
+    // tap durante el giro o el deslizamiento de la cámara no hacía
+    // nada y el mapa se quedaba en norte arriba para el resto de la
+    // navegación (Jonathan, 2 dic 2026, caminando a Pastelería
+    // Esperanza). Ahora cada tap alterna, como Google Maps: un tap
+    // norte arriba, otro tap vuelve a seguir el rumbo.
+    expect(gmapSrc).toContain('setNavNorthUp((v) => !v)');
+    expect(gmapSrc).not.toContain('alreadyCentered');
+    expect(gmapSrc).not.toContain('if (alreadyCentered)');
     // Y sigue recentrando a zoom 18 y reanudando el seguimiento.
     expect(gmapSrc).toContain('navFollowRef.current = true');
     expect(gmapSrc).toContain('map.current.setZoom(18)');
