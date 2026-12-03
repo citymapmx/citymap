@@ -41,7 +41,10 @@ export function mapPreviewUrl(business, supabaseUrl) {
 // URL de la Static Maps API para generar la imagen de un negocio.
 // La usa SOLO el script de generación (lado operador), nunca el cliente.
 // `key` es la llave del sitio (misma que el mapa principal). Un evento
-// de Static Maps por llamada; el marcador rojo va en el centro.
+// de Static Maps por llamada. SIN marcador: la imagen se genera sin pin
+// (2 dic 2026, Jonathan, captura de El Tacote — el pin rojo venía
+// horneado en la imagen y se asomaba detrás del emoji que pinta la
+// ficha encima); el único marcador es el emoji del componente.
 export function buildStaticMapUrl({ lat, lng, key, width = 640, height = 360, zoom = 16, scale = 2 } = {}) {
   // OJO: Number(null) es 0 y Number('') es 0 — un negocio sin coordenadas
   // NO es (0, 0). Se rechazan null/undefined/'' antes de convertir.
@@ -57,7 +60,6 @@ export function buildStaticMapUrl({ lat, lng, key, width = 640, height = 360, zo
     size: `${width}x${height}`,
     scale: String(scale),
     maptype: 'roadmap',
-    markers: `color:red|${center}`,
     key: String(key),
   });
   return `https://maps.googleapis.com/maps/api/staticmap?${params.toString()}`;

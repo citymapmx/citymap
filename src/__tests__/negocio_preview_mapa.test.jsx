@@ -48,11 +48,11 @@ describe('nombre y URL de la imagen guardada', () => {
 });
 
 describe('URL de Static Maps (solo la usa el script, nunca el cliente)', () => {
-  it('lleva centro, marcador rojo, zoom y tamaño', () => {
+  it('lleva centro, zoom y tamaño, SIN marcador (el pin rojo se asomaba detrás del emoji)', () => {
     const url = buildStaticMapUrl({ lat: 20.6597, lng: -103.3496, key: 'TESTKEY' });
     expect(url).toContain('maps.googleapis.com/maps/api/staticmap');
     expect(url).toContain('center=20.6597%2C-103.3496');
-    expect(url).toContain('markers=color%3Ared');
+    expect(url).not.toContain('markers');
     expect(url).toContain('zoom=16');
     expect(url).toContain('size=640x360');
   });
