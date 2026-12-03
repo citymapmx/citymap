@@ -30,11 +30,12 @@ export default function MapCompass({ map, location, navMode = false, heading = n
   headingRef.current = heading;
   const hasLocation = Number.isFinite(location?.lat) && Number.isFinite(location?.lng);
   // Norte arriba en navegación (30 nov 2026, Jonathan: no se veía
-  // que girara): el tap en la brújula solo alterna el modo cuando el
-  // mapa ya está centrado, pero sin indicador no se sabía en qué modo
-  // se estaba. Con norte arriba el botón se pinta destacado (mismo
-  // azul que la brújula activa fuera de navegación) y su etiqueta
-  // dice que vuelve al mapa girado; girado al rumbo va normal.
+  // que girara): cada tap en la brújula alterna el modo (2 dic 2026,
+  // Jonathan: un tap norte arriba, otro tap vuelve a seguir el
+  // rumbo), y sin indicador no se sabía en qué modo se estaba. Con
+  // norte arriba el botón se pinta destacado (mismo azul que la
+  // brújula activa fuera de navegación) y su etiqueta dice que vuelve
+  // al mapa girado; girado al rumbo va normal.
   const northUpActive = navMode && northUp;
   const updateHeading = useCallback(heading => {
     // En navegación la orientación del teléfono NO mueve el cono: lo
