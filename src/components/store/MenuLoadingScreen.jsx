@@ -56,3 +56,26 @@ export default function MenuLoadingScreen({ business = null, storeLabel = 'menú
     </div>
   );
 }
+
+// Skeleton de UNA sección del menú (S7, ficha lenta): las mismas filas
+// de 84 px de la pantalla de carga, con el título de la categoría y la
+// altura reservada, para que al cargar los productos por categoría la
+// sección no brinque: el skeleton ocupa lo mismo que ~3 productos y se
+// sustituye por el contenido real sin mover el resto de la página.
+// Sin logo ni fondo de pantalla completa: vive dentro del menú.
+export function MenuSectionSkeleton({ title = null, dark = false }) {
+  const bar = dark ? '#232326' : '#F4F4F5';
+  return (
+    <div role="status" aria-label={title ? `Cargando ${title}…` : 'Cargando productos…'} style={{ marginBottom: 24 }}>
+      <style>{`@keyframes menuSkeletonPulse { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }`}</style>
+      {title && (
+        <div style={{ margin: '0 16px 12px 16px', display: 'flex', alignItems: 'center' }}>
+          <h3 style={{ fontSize: 21, fontWeight: 800, color: dark ? '#F87171' : '#EF4444', margin: 0, letterSpacing: '-0.5px', textTransform: 'uppercase' }}>{title}</h3>
+        </div>
+      )}
+      {[1, 2, 3].map((row) => (
+        <div key={row} aria-hidden="true" style={{ height: 84, borderRadius: 14, margin: '0 16px 12px 16px', background: bar, animation: 'menuSkeletonPulse 1.4s ease-in-out infinite' }} />
+      ))}
+    </div>
+  );
+}
