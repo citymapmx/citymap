@@ -64,8 +64,14 @@ describe('tarjeta del pin en navegación: 6 cambios (30 nov 2026)', () => {
     // La compacta ya no trae la fila: ni el texto ni el icono pin.
     expect(nav).not.toContain('en línea recta');
     expect(nav).not.toContain('por ruta');
-    // Abajo se queda la distancia por ruta y el tiempo del modo.
-    expect(mapSrc).toContain('${formatRouteDistance(routeInfo.distanceMeters)} • ${formatRouteDuration(routeInfo.durationSeconds)}');
+    // El resumen «8.1 km • 1 h 55 min» de la tarjeta se quitó el
+    // 2 dic 2026 (Jonathan): la distancia por ruta y el tiempo del
+    // modo viven solo en la barra inferior (Estado 1: vista previa;
+    // Estado 2: restantes en navegación). La plantilla combinada
+    // ya no existe en el fuente.
+    expect(mapSrc).not.toContain('${formatRouteDistance(routeInfo.distanceMeters)} • ${formatRouteDuration(routeInfo.durationSeconds)}');
+    expect(mapSrc).toContain('{formatRouteDistance(routeInfo.distanceMeters)}');
+    expect(mapSrc).toContain('{formatRouteDuration(routeInfo.durationSeconds)}');
     // La línea recta sobrevive SOLO como respaldo cuando Directions
     // falla (E2): sin ruta por carretera es la única distancia que
     // hay. No se borra el helper.

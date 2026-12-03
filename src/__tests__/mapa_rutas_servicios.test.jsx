@@ -138,21 +138,22 @@ describe('mapa: rutas en vivo (M1)', () => {
     expect(gmapSrc).toContain('steps: parseRouteSteps(leg)');
   });
 
-  it('la tarjeta muestra la lista de pasos desplegable (sin ruta no hay lista)', () => {
-    // Desplegable «Ver pasos (N)» / «Ocultar pasos», cerrada por
-    // defecto, con desplazamiento propio si es larga.
-    expect(mapSrc).toContain('Ver pasos (${routeInfo.steps.length})');
-    expect(mapSrc).toContain('Ocultar pasos');
-    expect(mapSrc).toContain('routeInfo?.steps?.length > 0');
-    expect(mapSrc).toContain('routeStepManeuverIcon(s.maneuver)');
-    expect(mapSrc).toContain('maxHeight: 180');
-    expect(mapSrc).toContain('overflowY: "auto"');
-    // Cada paso con su texto y su distancia.
-    expect(mapSrc).toContain('{s.text}');
-    expect(mapSrc).toContain('formatRouteDistance(s.distanceMeters)');
-    // La lista se cierra sola al cambiar de pin o de modo.
-    expect(mapSrc).toContain('setShowRouteSteps(false)');
-    expect(mapSrc).toContain('[mapPin?.id, routeMode]');
+  it('la tarjeta ya NO muestra la lista de pasos desplegable (2 dic 2026, Jonathan: fuera «Ver pasos») — los pasos siguen en routeInfo y en la maniobra', () => {
+    // «Ver pasos (N)» / «Ocultar pasos» fuera de la tarjeta: era la
+    // única forma de ver los pasos antes de arrancar, pero una vez
+    // navegando el panel de maniobra dice cada giro. La lista, su
+    // botón, su estado y el parámetro hideSteps ya no existen.
+    expect(mapSrc).not.toContain('Ver pasos (${routeInfo.steps.length})');
+    expect(mapSrc).not.toContain('Ocultar pasos');
+    expect(mapSrc).not.toContain('showRouteSteps');
+    expect(mapSrc).not.toContain('hideSteps');
+    expect(mapSrc).not.toContain('maxHeight: 180');
+    expect(mapSrc).not.toContain('routeStepManeuverIcon(s.maneuver)');
+    // Los pasos siguen llegando en routeInfo (de leg.steps) y la
+    // maniobra de navegación los sigue usando: el parseo y los
+    // iconos por maniobra no se tocan.
+    expect(mapSrc).toContain('routeInfo?.steps?.length');
+    expect(mapSrc).toContain('routeStepManeuverIcon(maneuverStep.maneuver)');
     // Sin inyectar HTML: el texto del paso va como hijo React.
     expect(mapSrc).not.toContain('dangerouslySetInnerHTML');
   });
@@ -240,7 +241,7 @@ describe('mapa: rutas en vivo (M1)', () => {
     // La tarjeta de evento usa routeControls(false) DEBAJO de la foto
     // (30 nov 2026, análisis de la sección, E4): dentro del overlay
     // la lista de pasos tapaba el póster. Las de negocio y servicio
-    // usan routeControls() y la compacta routeControls(false, true).
+    // usan routeControls() y la compacta routeControls(false, chevron).
     expect(mapSrc).toContain('{routeControls(false)}');
     expect(mapSrc).not.toContain('{routeControls(true)}');
     // Al tocar una píldora cambia el travelMode (sin abrir el detalle
@@ -248,8 +249,9 @@ describe('mapa: rutas en vivo (M1)', () => {
     // el cambio recalcula desde la posición actual (E6).
     expect(mapSrc).toContain('e.stopPropagation(); changeRouteMode(m.id)');
     expect(mapSrc).toContain('changeRouteMode');
-    // El resumen corto (distancia • tiempo) vive en la tarjeta, y
-    // sin GPS la tarjeta pide activar la ubicación.
+    // La distancia y el tiempo por ruta viven en la barra inferior
+    // (2 dic 2026: el resumen de la tarjeta se quitó); sin GPS la
+    // tarjeta pide activar la ubicación.
     expect(mapSrc).toContain('formatRouteDistance(routeInfo.distanceMeters)');
     expect(mapSrc).toContain('formatRouteDuration(routeInfo.durationSeconds)');
     expect(mapSrc).toContain('Calculando ruta');

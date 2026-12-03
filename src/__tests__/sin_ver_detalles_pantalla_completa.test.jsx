@@ -12,7 +12,7 @@
 // la tarjeta entera ya abre el evento al tocarla. La de servicio
 // no tiene «Ver detalles» y no se toca. El resto de la tarjeta
 // (foto, nombre, dirección, «Abrir en Google Maps», píldoras,
-// distancia/tiempo, «Ver pasos», barra «Iniciar ruta») sigue igual.
+// barra «Iniciar ruta») sigue igual.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
@@ -44,8 +44,7 @@ describe('sin «Ver detalles» en la tarjeta del pin a pantalla completa', () =>
   it('el resto de la tarjeta sigue intacto en los dos modos', () => {
     // «Abrir en Google Maps» bajo los botones (negocio y servicio).
     expect(mapSrc).toContain('{t("mapa_abrir_google_maps", "Abrir en Google Maps")} ↗</a>');
-    // Controles de ruta dentro de la tarjeta (píldoras, distancia
-    // y tiempo, «Ver pasos») y barra inferior «Iniciar ruta».
+    // Controles de ruta dentro de la tarjeta (píldoras) y barra inferior «Iniciar ruta».
     expect(mapSrc).toContain('{routeControls()}');
     expect(mapSrc).toContain('bottomBarVisible={mapFullScreen && !!mapPin && (!!routeInfo || navActive)}');
     // La X para cerrar sigue: el fondo del incrustado, la X de la

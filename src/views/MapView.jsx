@@ -590,11 +590,9 @@ export default function MapView() {
       <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, fontSize: 24, color: "#FFFFFF", fontWeight: 800, whiteSpace: "nowrap", flexShrink: 0 }}>{formatRouteDistance(maneuverMeters)}</div>
     </div>
   ) : null;
-  // Lista de pasos desplegable (30 nov 2026): cerrada por defecto
-  // para que la tarjeta siga compacta; se cierra sola al cambiar de
-  // pin o de modo, porque la ruta (y sus pasos) son otros.
-  const [showRouteSteps, setShowRouteSteps] = useState(false);
-  useEffect(() => { setShowRouteSteps(false); }, [mapPin?.id, routeMode]);
+  // Sin «Ver pasos» (2 dic 2026, Jonathan): la lista de pasos ya
+  // no se despliega desde la tarjeta — una vez navegando, el panel
+  // de maniobra dice cada giro. Sin estado para desplegarla.
 
   // Medir la tarjeta del pin para centrar el pin en el espacio libre
   // debajo de ella (30 nov 2026): GMap necesita saber cuánto mide
@@ -605,7 +603,7 @@ export default function MapView() {
   // centra el pin en el espacio libre de abajo valga donde valga la
   // tarjeta (arriba completa a pantalla completa o centrada en
   // incrustado). Se re-mide en cada render (la tarjeta crece al
-  // desplegar los pasos o al entrar a pantalla completa); el setState
+  // entrar a pantalla completa o al desplegarla); el setState
   // tiene guarda para no re-renderizar por gusto.
   const mapWrapRef = useRef(null);
   const [pinCenterOffset, setPinCenterOffset] = useState(0);
@@ -644,7 +642,7 @@ export default function MapView() {
     // análisis de la sección): antes se medía en CADA render,
     // incluido cada fix GPS en navegación (mide dos veces el layout
     // por render y lee rects de capas con animaciones).
-  }, [mapPin, mapFullScreen, navActive, navCardExpanded, showRouteSteps, routeInfo]);
+  }, [mapPin, mapFullScreen, navActive, navCardExpanded, routeInfo]);
 
   // Controles de ruta DENTRO de la tarjeta del pin (30 nov 2026):
   // el panel flotante quedaba tapado detrás de la tarjeta — la tarjeta
@@ -655,8 +653,11 @@ export default function MapView() {
   // hacerla grande. Solo con ruta activa (pantalla completa + pin):
   // al tocar una píldora cambia el travelMode y GMap recalcula la
   // ruta por las calles. `onImage` es para la tarjeta de evento, cuyo
-  // fondo es la foto oscura. `hideSteps` es para la tarjeta compacta
-  // de navegación: píldoras y resumen sí, lista de pasos no.
+  // fondo es la foto oscura. Sin resumen de ruta ni «Ver pasos»
+  // (2 dic 2026, Jonathan): la barra inferior ya trae distancia y
+  // tiempo, y navegando el panel de maniobra dice cada giro; solo
+  // queda el estado mientras no hay ruta («Calculando ruta…» o la
+  // línea recta si Directions falló, E2).
   // Cambiar de modo durante la navegación recalcula desde la posición
   // actual, no desde donde se inició (E6, 30 nov 2026, análisis de la
   // sección): si no, la línea nueva arranca por detrás del usuario y
@@ -677,7 +678,7 @@ export default function MapView() {
     return "Ruta no disponible por ahora";
   };
 
-  const routeControls = (onImage, hideSteps = false, expandChevron = null) => {
+  const routeControls = (onImage, expandChevron = null) => {
     if (!mapFullScreen) return null;
     // En navegación la tarjeta es clara aunque el tema sea oscuro, así
     // que los controles usan la paleta clara: `cDark` es el oscuro
@@ -714,19 +715,27 @@ export default function MapView() {
             </button>
           )}
         </div>
-        {/* Resumen de ruta: distancia por ruta + tiempo del modo (o
-            la línea recta si Directions falló, E2). La compacta de
-            navegación pasa su chevron ⌄ como `expandChevron` (1 dic
-            2026, Jonathan): va en la misma fila que el resumen, sin
-            fila propia — entre el resumen y la sección oscura quedaba
-            mucho blanco alrededor de la flecha. Sin chevron (las
-            tarjetas completas) el resumen queda igual que antes. */}
+        {/* Resumen de ruta (2 dic 2026, Jonathan: fuera): con ruta
+            calculada la barra inferior ya trae la distancia por ruta
+            y el tiempo del modo, así que el «210.6 km • 2 h 45 min»
+            duplicaba. Sin ruta no hay barra abajo: el estado sigue —
+            «Calculando ruta…» mientras se calcula, o la línea recta
+            si Directions falló (E2). La compacta de navegación pasa
+            su chevron ⌄ como `expandChevron` (1 dic 2026, Jonathan):
+            con ruta solo queda la chevron, en su fila a la derecha,
+            sin el resumen al lado — sigue desplegando la tarjeta. */}
         {(() => {
-          const summaryText = routeInfo
-            ? `${formatRouteDistance(routeInfo.distanceMeters)} • ${formatRouteDuration(routeInfo.durationSeconds)}`
-            : routeStatus === "error"
-              ? routeErrorText()
-              : "Calculando ruta…";
+          if (routeInfo) {
+            if (!expandChevron) return null;
+            return (
+              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                {expandChevron}
+              </div>
+            );
+          }
+          const summaryText = routeStatus === "error"
+            ? routeErrorText()
+            : "Calculando ruta…";
           if (!expandChevron) {
             return (
               <div style={{ fontSize: 12, color: onImage ? "rgba(255,255,255,0.85)" : navT.sub, fontWeight: 600 }}>
@@ -741,37 +750,15 @@ export default function MapView() {
             </div>
           );
         })()}
-        {/* Lista de pasos (30 nov 2026): los pasos ya vienen en
-            routeInfo (de `leg.steps` de DirectionsService, texto plano
-            sin HTML). Desplegable para que la tarjeta siga compacta;
-            con desplazamiento propio si la lista es larga. */}
-        {routeInfo?.steps?.length > 0 && !hideSteps && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <button className="press" aria-expanded={showRouteSteps} onClick={(e) => { e.stopPropagation(); setShowRouteSteps(v => !v); }} style={{ alignSelf: "flex-start", background: "transparent", border: "none", padding: 0, fontSize: 12, fontWeight: 700, color: onImage ? "#FFFFFF" : "#0EA5E9", cursor: "pointer", fontFamily: "inherit" }}>
-              {showRouteSteps ? "Ocultar pasos" : `Ver pasos (${routeInfo.steps.length})`}
-            </button>
-            {showRouteSteps && (
-              <ol style={{ listStyle: "none", margin: 0, padding: 6, display: "flex", flexDirection: "column", gap: 2, maxHeight: 180, overflowY: "auto", borderRadius: 10, background: onImage ? "rgba(0,0,0,0.45)" : (cDark ? "rgba(255,255,255,0.06)" : "#F3F4F6") }}>
-                {routeInfo.steps.map((s, i) => (
-                  <li key={i} style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 12, lineHeight: 1.35, color: onImage ? "#FFFFFF" : navT.text, padding: "4px 2px" }}>
-                    <span style={{ flexShrink: 0, width: 16, textAlign: "center", fontWeight: 800 }}>{routeStepManeuverIcon(s.maneuver)}</span>
-                    <span style={{ flex: 1 }}>{s.text}</span>
-                    {Number.isFinite(s.distanceMeters) && <span style={{ flexShrink: 0, color: onImage ? "rgba(255,255,255,0.8)" : navT.sub, fontWeight: 600, whiteSpace: "nowrap" }}>{formatRouteDistance(s.distanceMeters)}</span>}
-                  </li>
-                ))}
-              </ol>
-            )}
-          </div>
-        )}
       </>
     );
   };
 
   // El botón «Iniciar ruta» no sale a pantalla completa (30 nov 2026,
   // revisión de la sección): ahí ya estás dentro — la ruta se pide
-  // sola al ampliar y las píldoras, el resumen, «Ver pasos» y la
-  // barra inferior de «Iniciar ruta» ya la cubren. Antes se ocultaba
-  // solo con la ruta dibujada (routeDrawn), pero a pantalla completa
+  // sola al ampliar y las píldoras y la barra inferior de «Iniciar
+  // ruta» ya la cubren. Antes se ocultaba solo con la ruta dibujada
+  // (routeDrawn), pero a pantalla completa
   // el botón no hace nada en ningún caso, y si falta el GPS la
   // tarjeta ya trae su propio «Activar GPS». En incrustado siempre
   // sale: arranca la navegación en un toque (1 dic 2026).
@@ -1287,6 +1274,12 @@ export default function MapView() {
                      } else if (hour >= 20 && (cat.includes("bar") || cat.includes("cerveza") || cat.includes("antro") || cat.includes("cena"))) {
                          msg = t("mapa_nocturno", `Gran ambiente nocturno • A ${driveMins} min 🍻`, {driveMins});
                      } else {
+                         // Con ruta calculada la línea recta sobra
+                         // (2 dic 2026, Jonathan): la distancia por
+                         // ruta ya está en la barra inferior. Sin
+                         // ruta (calculando o falló) es la única
+                         // distancia que hay y se queda.
+                         if (routeInfo) return null;
                          msg = t("mapa_a_distancia", `Estás a ${d < 1 ? Math.round(d*1000) + 'm' : d.toFixed(1) + 'km'} (${driveMins} min en auto) 🚗`, {distance: d < 1 ? Math.round(d * 1000) + 'm' : d.toFixed(1) + 'km', driveMins});
                      }
                   }
@@ -1430,8 +1423,10 @@ export default function MapView() {
 
           {/* Tarjeta compacta de navegación (30 nov 2026, como la
               referencia): en modo navegación la tarjeta va compacta por
-              defecto — título, tipo, píldoras y resumen de la ruta,
-              sin foto ni botones; la chevron la despliega entera. La fila
+              defecto — título, tipo y píldoras, sin foto ni botones;
+              la distancia y el tiempo van en la barra inferior (el
+              resumen de la tarjeta se quitó el 2 dic 2026, Jonathan).
+              La chevron la despliega entera. La fila
               de distancia directa se quitó el 1 dic 2026 (Jonathan,
               opción A): en navegación no sirve, lo que importa es la
               ruta. Vale para los tres tipos de pin. */}
@@ -1497,12 +1492,14 @@ export default function MapView() {
                     </div>
                   </div>
                 </div>
-                {/* Chevron ⌄ en la misma fila que el resumen de ruta
-                    (1 dic 2026, Jonathan): con fila propia quedaba
-                    mucho blanco entre el resumen y la sección oscura.
-                    Sin padding visible; el área táctil sigue en 44 px
-                    por el ::after propio (.nav-chevron-inline). */}
-                {routeControls(false, true, (
+                {/* Chevron ⌄ sola en su fila (2 dic 2026, Jonathan:
+                    el resumen ya no está — la barra inferior trae
+                    distancia y tiempo — así que la chevron queda
+                    sola, a la derecha, sin fila propia con blanco
+                    alrededor. Sin padding visible; el área táctil
+                    sigue en 44 px por el ::after propio
+                    (.nav-chevron-inline). */}
+                {routeControls(false, (
                   <button onClick={() => setNavCardExpanded(true)} aria-label="Desplegar tarjeta" className="press glass-touch nav-chevron nav-chevron-inline" style={{ background: "transparent", border: "none", padding: 0, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative", flexShrink: 0 }}>
                     <span style={{ fontSize: 14, fontWeight: 800, color: navT.sub, lineHeight: 1 }}>⌄</span>
                   </button>

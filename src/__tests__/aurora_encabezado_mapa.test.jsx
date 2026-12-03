@@ -66,13 +66,20 @@ describe('Tarjetas de navegación siempre claras en oscuro (1 dic 2026, Jonathan
     expect(map).toContain('<span style={{ fontSize: 14, fontWeight: 800, color: navT.sub, lineHeight: 1 }}>⌄</span>');
   });
 
-  it('los controles de ruta usan la paleta clara en navegación (píldoras, bocina, resumen, pasos)', () => {
+  it('los controles de ruta usan la paleta clara en navegación (píldoras, bocina)', () => {
     const map = src();
     expect(map).toContain('const cDark = dark && !navActive;');
     expect(map).toContain('(cDark ? "#FFFFFF" : "#1877F2")');
     expect(map).toContain('(cDark ? "#18181B" : "#FFFFFF")');
     expect(map).toContain('background: navVoiceOn ? "#1877F2" : (onImage ? "rgba(255,255,255,0.15)" : navT.white)');
-    expect(map).toContain('(cDark ? "rgba(255,255,255,0.06)" : "#F3F4F6")');
+  });
+
+  it('sin resumen ni pasos en la tarjeta (2 dic 2026, Jonathan: «Quita las tres»): ya no hay lista <ol> de pasos ni resumen de ruta con routeInfo', () => {
+    const map = src();
+    expect(map).not.toContain('<ol');
+    expect(map).not.toContain('showRouteSteps');
+    expect(map).not.toContain('Ver pasos (');
+    expect(map).not.toContain('(cDark ? "rgba(255,255,255,0.06)" : "#F3F4F6")');
   });
 
   it('las dos barras inferiores son blancas con texto oscuro (vista previa e «Iniciar ruta» también, para que no cambie de color al arrancar)', () => {
