@@ -69,36 +69,35 @@ describe('E2 Inicio: el WhatsApp de la ficha lleva el 52', () => {
   });
 });
 
-describe('E-A Mi Perfil: «Mi Identificador» se abre y su QR codifica la membresía', () => {
+describe('Quita 2 dic 2026 (Jonathan): Mi Perfil sin «Mi Identificador» ni «Tu mes en CityMap»', () => {
   const acc = () => read('../components/AccountView.jsx');
 
-  it('hay una entrada de menú que abre el modal (antes setShowUserQR(true) no existía)', () => {
-    expect(acc()).toContain('act: "mi_identificador"');
-    expect(acc()).toContain('else if (act === "mi_identificador") openUserQR();');
-    expect(acc()).toContain('const openUserQR = () => {');
+  it('«Mi Identificador» ya no existe en Mi Perfil: ni fila, ni modal, ni estados', () => {
+    expect(acc()).not.toContain('mi_identificador');
+    expect(acc()).not.toContain('openUserQR');
+    expect(acc()).not.toContain('showUserQR');
+    expect(acc()).not.toContain('qrSelectedEntry');
+    expect(acc()).not.toContain('qrEntries');
+    expect(acc()).not.toContain('cuenta_mi_identificador');
+    expect(acc()).not.toContain("import QRCode from 'react-qr-code';");
+    expect(acc()).not.toContain('<QRCode value=');
   });
 
-  it('el QR codifica el id de la membresía (loyalty_members.id), no el user.id de auth', () => {
-    expect(acc()).toContain('`https://citymap.mx/scan/${qrSelectedEntry.member.id}`');
-    expect(acc()).not.toContain('`https://citymap.mx/scan/${user.id}`');
-    expect(acc()).not.toContain('https://api.qrserver.com/v1/create-qr-code');
+  it('«Tu mes en CityMap» ya no se monta en Mi Perfil', () => {
+    expect(acc()).not.toContain('MonthWrapped');
+    expect(acc()).not.toContain('monthWrapped');
   });
 
-  it('las entradas vienen de la misma fuente que el carrusel (una por negocio)', () => {
-    expect(acc()).toContain("import { loadLoyaltyEntries, getPrefetchedLoyaltyEntries } from '../lib/loyaltyMemberships.js';");
-    expect(acc()).toContain('loadLoyaltyEntries(user)');
-    expect(acc()).toContain('getPrefetchedLoyaltyEntries(user)');
+  it('Mi actividad queda con Mis Favoritos y Notificaciones; las tarjetas de lealtad siguen arriba', () => {
+    expect(acc()).toContain('act: "favs"');
+    expect(acc()).toContain('act: "user_notifs"');
+    expect(acc()).toContain('<ProfileLoyaltyCarousel');
   });
 
-  it('con varias tarjetas se elige de qué negocio es el código; sin tarjetas el modal lo dice', () => {
-    expect(acc()).toContain('qrEntries.length > 1');
-    expect(acc()).toContain('setQrSelectedId(e.member.id)');
-    expect(acc()).toContain('cuenta_qr_sin_tarjetas');
-  });
-
-  it('el QR se pinta en local con react-qr-code, igual que en la tarjeta de lealtad', () => {
-    expect(acc()).toContain("import QRCode from 'react-qr-code';");
-    expect(acc()).toContain('<QRCode value=');
+  it('el QR de cada tarjeta de lealtad y el escaneo siguen intactos (la quita es solo del atajo)', () => {
+    expect(read('../views/LoyaltyCardView.jsx')).toContain('`https://citymap.mx/scan/${member.id}`');
+    expect(read('../views/ScanView.jsx')).toContain('No tienes permiso para escanear tarjetas de este negocio.');
+    expect(read('../router/AppRouter.jsx')).toContain('/scan/:memberId');
   });
 });
 

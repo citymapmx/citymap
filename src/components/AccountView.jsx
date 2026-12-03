@@ -18,9 +18,6 @@ import LoyaltyDesigner from './loyalty/LoyaltyDesigner.jsx';
 import MenuStyleDesigner from './store/MenuStyleDesigner.jsx';
 import BizShareHub from './BizShareHub.jsx';
 import ProfileLoyaltyCarousel from './loyalty/ProfileLoyaltyCarousel.jsx';
-import MonthWrapped from './MonthWrapped.jsx';
-import QRCode from 'react-qr-code';
-import { loadLoyaltyEntries, getPrefetchedLoyaltyEntries } from '../lib/loyaltyMemberships.js';
 import { useTranslation } from '../hooks/useTranslation.js';
 import { privateEventUrl, isPrivateEventHost, deletePrivateEvent, PRIVATE_EVENT_DELETED_EVENT } from '../lib/privateEvents.js';
 import { safeAreaTop } from '../lib/safeArea.js';
@@ -88,35 +85,6 @@ export default function AccountView({
   // Check de confirmación: al guardar el perfil se reproduce una sola
   // vez en el modal y luego se cierra.
   const [showCheck, setShowCheck] = useState(false);
-  const [showUserQR, setShowUserQR] = useState(false);
-  // «Mi Identificador» (E-A, auditoría de secciones, 1 dic 2026): el QR
-  // codifica el id de la MEMBRESÍA (`loyalty_members.id`), que es lo que
-  // espera `/scan/:memberId` — no el `user.id` de auth, que el escaneo no
-  // encontraba. Las entradas son la misma fuente que el carrusel
-  // (loadLoyaltyEntries): una por negocio. Con varias tarjetas, el usuario
-  // elige de cuál negocio enseña el código.
-  const [qrEntries, setQrEntries] = useState(null);
-  const [qrSelectedId, setQrSelectedId] = useState(null);
-  const [qrLoading, setQrLoading] = useState(false);
-  const qrSelectedEntry = (qrEntries || []).find((e) => e.member?.id === qrSelectedId) || (qrEntries || [])[0] || null;
-  const openUserQR = () => {
-    setShowUserQR(true);
-    // La precarga (si existe) pinta al instante; si no hay, se carga en
-    // fresco con «Cargando…». Cada apertura vuelve a leer: si el usuario
-    // se unió a un programa después de la primera carga, la lista se
-    // actualiza (la precarga se invalida al unirse, así que no se sirve
-    // la foto vieja).
-    const cached = getPrefetchedLoyaltyEntries(user);
-    setQrLoading(qrEntries === null && !cached);
-    Promise.resolve(cached || loadLoyaltyEntries(user))
-      .then((entries) => {
-        const list = Array.isArray(entries) ? entries : [];
-        setQrEntries(list);
-        setQrSelectedId((prev) => (list.some((e) => e.member.id === prev) ? prev : (list[0]?.member.id || null)));
-        setQrLoading(false);
-      })
-      .catch(() => { setQrEntries((prev) => prev || []); setQrLoading(false); });
-  };
   const [shareHubBiz, setShareHubBiz] = useState(null);
   const [loyaltyDesignerBiz, setLoyaltyDesignerBiz] = useState(null);
   const [menuDesignerBiz, setMenuDesignerBiz] = useState(null);
@@ -257,10 +225,6 @@ export default function AccountView({
       title: t("cuenta_mi_actividad", "Mi actividad"),
       items: [
         { label: t("mis_favoritos", "Mis Favoritos"), icon: "heart", act: "favs" },
-        // E-A (1 dic 2026): «Mi Identificador» existía como modal pero
-        // ningún botón lo abría — `setShowUserQR(true)` no existía en
-        // ningún archivo. Ahora vive aquí, en Mi actividad.
-        { label: t("cuenta_mi_identificador", "Mi Identificador"), icon: "grid", act: "mi_identificador" },
         { label: t("notificaciones", "Notificaciones"), icon: "bell", act: "user_notifs" },
         ...(isAdmin ? [{ label: t("cuenta_notif_admin", "Notificaciones de Admin"), icon: "shield", act: "admin_notifs" }] : [])
       ]
@@ -314,7 +278,6 @@ export default function AccountView({
       else if (isIOS) toast$(t("instruccion_ios", "Toca 'Compartir' ⬆ y luego 'Agregar a Inicio' 📱"));
     } else if (act === "edit_profile") startEditProfile();
     else if (act === "favs") navigate("favs");
-    else if (act === "mi_identificador") openUserQR();
     else if (act === "itineraries") navigate("itineraries");
     else if (act === "business_plans") navigate("/negocios"); // «Ver planes» lleva a /negocios, la página de planes
     else if (act === "add_biz") { if (!user) { setShowAuth(true); return; } const first = myBizList?.[0]; if (first) { openBizEdit(first); return; } setShowAddBiz(true); }
@@ -425,62 +388,6 @@ export default function AccountView({
           </div>
         , document.body)}
 
-        {/* ── USER QR MODAL ── */}
-        {showUserQR && createPortal(
-          <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", backdropFilter: "blur(4px)", zIndex: 9000, display: "flex", alignItems: "center", justifyContent: "center", padding: "20px" }} onClick={() => setShowUserQR(false)}>
-            <div style={{ width: "100%", maxWidth: 320, background: T.white, borderRadius: 32, padding: "32px 24px", animation: "scaleFadeIn .25s cubic-bezier(.34,1.1,.64,1) both", boxShadow: "0 20px 40px rgba(0,0,0,0.3)" }} onClick={e => e.stopPropagation()}>
-              <div style={{ display: "flex", justifyContent: "center", marginBottom: 20 }}>
-                <div style={{ width: 64, height: 64, borderRadius: "50%", background: T.greenL, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                  <Icon name="grid" size={32} color={T.green} />
-                </div>
-              </div>
-              <h2 style={{ textAlign: "center", fontSize: 20, fontWeight: 900, color: T.text, margin: "0 0 8px 0" }}>{t("cuenta_mi_identificador", "Mi Identificador")}</h2>
-              <p style={{ textAlign: "center", fontSize: 14, color: T.sub, margin: "0 0 24px 0", lineHeight: 1.4 }}>
-                {t("cuenta_qr_desc", "Muestra este código al establecimiento para acumular sellos, puntos y canjear tus recompensas.")}
-              </p>
-              
-              {/* El QR codifica el id de la MEMBRESÍA
-                  (`loyalty_members.id`), que es lo que `/scan/:memberId`
-                  espera (E-A, 1 dic 2026: antes codificaba `user.id` y el
-                  escaneo fallaba aunque el modal se abriera). El QR se
-                  pinta en local con react-qr-code, igual que en la tarjeta
-                  de lealtad: sin depender de api.qrserver.com. Con varias
-                  tarjetas, el usuario elige de qué negocio enseña el
-                  código; sin tarjetas, el modal lo dice en vez de
-                  enseñar un código que no escanea. */}
-              {qrLoading ? (
-                <div style={{ padding: "32px 0", textAlign: "center", fontSize: 14, color: T.sub }}>{t("cuenta_qr_cargando", "Cargando tu identificador…")}</div>
-              ) : !qrSelectedEntry ? (
-                <p style={{ textAlign: "center", fontSize: 14, color: T.sub, margin: "0 0 24px 0", lineHeight: 1.5 }}>
-                  {t("cuenta_qr_sin_tarjetas", "Aún no tienes tarjetas de lealtad. Únete a un programa desde la ficha de un negocio y aquí aparecerá tu identificador.")}
-                </p>
-              ) : (
-                <>
-                  {qrEntries.length > 1 && (
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center", marginBottom: 16 }}>
-                      {qrEntries.map((e) => (
-                        <button key={e.member.id} type="button" onClick={() => setQrSelectedId(e.member.id)}
-                          style={{ padding: "8px 12px", borderRadius: 999, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", background: e.member.id === qrSelectedEntry.member.id ? T.text : T.bg, color: e.member.id === qrSelectedEntry.member.id ? T.bg : T.text, border: `1px solid ${T.border}` }}>
-                          {e.biz?.name || t("cuenta_qr_tarjeta", "Tarjeta")}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <div style={{ background: "#fff", padding: 16, borderRadius: 24, border: "2px solid #E2E8F0", display: "flex", justifyContent: "center", marginBottom: 16 }}>
-                    <QRCode value={`https://citymap.mx/scan/${qrSelectedEntry.member.id}`} size={180} level="Q" bgColor="#ffffff" fgColor="#000000" />
-                  </div>
-                  {qrSelectedEntry.biz?.name && (
-                    <p style={{ textAlign: "center", fontSize: 13, fontWeight: 700, color: T.text, margin: "0 0 24px 0" }}>{qrSelectedEntry.biz.name}</p>
-                  )}
-                </>
-              )}
-
-              <button onClick={() => setShowUserQR(false)} style={{ width: "100%", padding: "14px", background: T.bg, border: `1px solid ${T.border}`, borderRadius: 16, fontSize: 15, fontWeight: 800, color: T.text, cursor: "pointer", fontFamily: "inherit" }}>
-                {t("cuenta_cerrar", "Cerrar")}
-              </button>
-            </div>
-          </div>
-        , document.body)}
         {/* ── COMPARTIR MI NEGOCIO ── */}
         {/* Antes (PR #240): el modal solo descargaba los 2 QR pelados.
             Ahora es el centro BizShareHub (Redes / Para imprimir /
@@ -558,13 +465,6 @@ export default function AccountView({
             hamburguesa → «Recompensas». Si no tiene ninguna, el
             componente no renderiza nada y la página queda como antes. */}
         <ProfileLoyaltyCarousel user={user} T={T} dark={dark} />
-
-        {/* ── TU MES EN CITYMAP ── */}
-        {/* Tarjeta-resumen del mes en curso, estilo Wrapped (P2, 29 nov
-            2026, elegido por Jonathan): solo datos reales del usuario;
-            cada bloque sin datos no se muestra. Si el servidor no
-            responde, la tarjeta no aparece (un vacío sería mentira). */}
-        <MonthWrapped user={user} T={T} dark={dark} t={t} toast$={toast$} favIds={favIds} biz={biz} events={events} savedEventIds={savedEventIds} />
 
         {/* ── WALLET ── */}
         {wallet.length > 0 && (
