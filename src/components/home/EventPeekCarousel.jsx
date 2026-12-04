@@ -27,35 +27,32 @@ import { useTranslation } from '../../hooks/useTranslation.js';
 // con el padding de scroll el primer punto de snap es 0 y la tarjeta
 // queda al ras desde que carga.
 //
-// Cada tarjeta lleva foto (póster 3/4), título, fecha y lugar: la fecha
-// va en la píldora sobre la foto (datePill del llamador, «Hoy» /
-// «Mañana» / día + número) y en el cuerpo, la fecha corta o el rango
-// (pillLabel) + el recinto o la ciudad. Al tocar una tarjeta se abre el
-// evento (onSelect), como hacía la rueda.
+// Cada tarjeta es SOLO el póster (3 dic 2026, Jonathan, captura de su
+// iPhone en /tepic): una tarjeta con las 4 esquinas redondeadas, SIN la
+// información de abajo (antes: póster arriba + cuerpo blanco con el
+// título en 2 líneas y la meta fecha · recinto). La fecha queda solo en
+// la píldora sobre el póster (datePill del llamador, «Hoy» / «Mañana» /
+// día + número). El título del evento es solo texto alternativo de la
+// imagen (alt) y etiqueta accesible de la tarjeta (aria-label), no
+// visible — salvo el evento SIN póster, que conserva el título visible
+// en su fallback (si no, no se sabría qué evento es). Al tocar una
+// tarjeta se abre el evento (onSelect), como hacía la rueda.
 export const MAX_EVENTS = 10;
 
 // Placeholder de una tarjeta mientras su póster carga (nunca una tarjeta
 // negra vacía): fondo claro u oscuro según el tema + el shimmer del repo
-// (.skel-shimmer) + el título del evento. Va DEBAJO del <img> (que lo
+// (.skel-shimmer). Sin título visible: la tarjeta es solo el póster y el
+// título vive solo en el alt/aria-label. Va DEBAJO del <img> (que lo
 // tapa al cargar, con su fundido de opacidad).
-function CardPlaceholder({ title, dark }) {
+function CardPlaceholder({ dark }) {
   return (
-    <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: dark ? '#232326' : '#e8ecf0', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, overflow: 'hidden' }}>
+    <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: dark ? '#232326' : '#e8ecf0', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       <div className="skel-shimmer" />
-      <span style={{ position: 'relative', color: dark ? '#fff' : '#333', fontSize: 12, fontWeight: 800, lineHeight: 1.35, textAlign: 'center', overflowWrap: 'anywhere' }}>{title}</span>
     </div>
   );
 }
 
-function shortDateLabel(value, lang) {
-  if (!value) return '';
-  const d = new Date(`${value}T12:00:00Z`);
-  if (Number.isNaN(d.getTime())) return '';
-  const label = d.toLocaleDateString(lang === 'en' ? 'en-US' : 'es-MX', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(/\.$/, '');
-  return label.charAt(0).toUpperCase() + label.slice(1);
-}
-
-export default function EventPeekCarousel({ events, onSelect, cityName, pillLabel, heading, datePill, lang = 'es', T = {} }) {
+export default function EventPeekCarousel({ events, onSelect, heading, datePill, T = {} }) {
   const { t } = useTranslation();
   // Título por defecto en t(): el llamador puede pasar su propio heading
   // (la página de ciudad pasa el suyo); si no, se traduce aquí. Sin
@@ -91,16 +88,6 @@ export default function EventPeekCarousel({ events, onSelect, cityName, pillLabe
     return <span aria-hidden="true" style={{ position: 'absolute', top: 6, left: '50%', transform: 'translateX(-50%)', zIndex: 5, background: '#111111', color: '#fff', padding: '3px 8px', borderRadius: 8, fontSize: 8, fontWeight: 800, lineHeight: 1.2, letterSpacing: 0.5, boxShadow: '0 2px 8px rgba(0, 0, 0, 0.5)', whiteSpace: 'nowrap', pointerEvents: 'none' }}>{label}</span>;
   };
 
-  // Fecha + lugar de la tarjeta: la fecha corta o el rango que pasa el
-  // llamador (pillLabel; en la ciudad es «4 DIC» o «28 NOV — 6 DIC»)
-  // y el recinto del evento o, si no lo trae, la ciudad.
-  const metaFor = (item) => {
-    const raw = item.raw || item;
-    const dateText = pillLabel ? pillLabel(item) : shortDateLabel(raw.date || item.date, lang);
-    const place = raw.venue_name || cityName?.(item.citySlug) || '';
-    return [dateText, place].filter(Boolean).join(' · ');
-  };
-
   // Con UN solo evento la tarjeta quedaba pegada a la izquierda con todo
   // el hueco vacío a la derecha (captura de Jonathan, 21 Nov 2026): se
   // centra la fila y el snap pasa a 'center'. Solo con n === 1: con 2 o
@@ -113,16 +100,11 @@ export default function EventPeekCarousel({ events, onSelect, cityName, pillLabe
       {header}
       <div className="event-peek-row" style={{ display: 'flex', gap: 12, overflowX: 'auto', scrollSnapType: 'x mandatory', scrollPadding: '0 20px', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none', margin: '0 -20px', padding: '0 20px 16px', justifyContent: single ? 'center' : undefined }}>
         {items.map((item, i) => {
-          const meta = metaFor(item);
           return (
-            <article key={item.key} onClick={() => onSelect?.(item)} style={{ flex: '0 0 min(28%, 300px)', scrollSnapAlign: single ? 'center' : 'start', borderRadius: 16, overflow: 'hidden', border: `1px solid ${T.border}`, background: T.card, cursor: 'pointer', boxShadow: '0 1px 6px rgba(0,0,0,0.07)' }}>
+            <article key={item.key} onClick={() => onSelect?.(item)} aria-label={item.title} style={{ flex: '0 0 min(28%, 300px)', scrollSnapAlign: single ? 'center' : 'start', borderRadius: 16, overflow: 'hidden', border: `1px solid ${T.border}`, background: T.card, cursor: 'pointer', boxShadow: '0 1px 6px rgba(0,0,0,0.07)' }}>
               <div style={{ position: 'relative', aspectRatio: '3 / 4', background: '#111' }}>
-                {item.img ? (<><CardPlaceholder title={item.title} dark={T.dark} /><OptimizedImage src={item.img} alt={item.title || ''} widthRequest={EVENT_IMG_W} priority={i === 0} srcSetWidths={SRCSET_CARD} sizes="(max-width: 640px) 28vw, 300px" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', position: 'relative' }} /></>) : <EventPosterFallback title={item.title} radius={0} />}
+                {item.img ? (<><CardPlaceholder dark={T.dark} /><OptimizedImage src={item.img} alt={item.title || ''} widthRequest={EVENT_IMG_W} priority={i === 0} srcSetWidths={SRCSET_CARD} sizes="(max-width: 640px) 28vw, 300px" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', position: 'relative' }} /></>) : <EventPosterFallback title={item.title} radius={0} />}
                 {datePillTag(item)}
-              </div>
-              <div style={{ padding: '8px 10px 12px', background: T.card }}>
-                <h3 style={{ fontSize: 12, fontWeight: 800, color: T.text, lineHeight: 1.3, margin: '0 0 6px', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{item.title}</h3>
-                {meta ? <p style={{ fontSize: 11, lineHeight: 1.3, color: T.sub, margin: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{meta}</p> : null}
               </div>
             </article>
           );

@@ -12,23 +12,27 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 // 467 KiB). Cada cambio con su número medido está en su prueba.
 
 describe('rendimiento teléfono: el esqueleto del carrusel mide como el carrusel (CLS)', () => {
-  it('EventsCarouselSk tiene la geometría de EventPeekCarousel (encabezado + tarjeta 3/4 + título + meta + 16 px)', () => {
+  it('EventsCarouselSk tiene la geometría de EventPeekCarousel (encabezado + tarjeta 3/4 solo póster + 16 px)', () => {
     const html = renderToStaticMarkup(<EventsCarouselSk dark={false} />);
     // Tarjeta a min(28%, 300px) con imagen 3/4: en un teléfono de 390 px
     // la tarjeta mide ~109 px de ancho y ~146 px de alto; el esqueleto
     // reserva esa misma altura para que la página no salte al llegar los
-    // eventos. Medido en el render real a 390 px: el carrusel mide ~275 px
-    // (encabezado 26 + 16 + tarjeta 146 + título 12+12 + meta 11 + 16 de
-    // margen inferior, con los huecos de 8 px entre bloques).
+    // eventos. Medido en el render real a 390 px: el carrusel mide ~203 px
+    // (encabezado 26 + 16 + tarjeta 145 + 16 de padding; el margen
+    // inferior de 16 px queda fuera de la sección). La tarjeta es SOLO el
+    // póster (3 dic 2026, Jonathan): sin cuerpo de título ni meta debajo,
+    // así que el esqueleto tampoco lleva barras de título (12 px) ni de
+    // meta (14 px).
     expect(html).toContain('aspect-ratio:3 / 4');
     expect(html).toMatch(/min\(28%, ?300px\)/);
     expect(html).toContain('margin:0 0 16px');
     // El encabezado es UNA línea (26 px, como el h2 del carrusel).
     expect(html).toContain('height:26px');
     expect(html).not.toContain('height:19px');
-    // Título en dos líneas (12 px) + meta (11 px).
-    expect(html).toContain('height:12px');
-    expect(html).toContain('height:14px');
+    // Sin barras de título (12 px) ni de meta (14 px): la tarjeta es
+    // solo el póster.
+    expect(html).not.toContain('height:12px');
+    expect(html).not.toContain('height:14px');
     // Sin tambor de la rueda ni pie de puntos: el carrusel no tiene
     // puntos ni nombre del evento de enfrente.
     expect(html).not.toContain('coverflow-sk-drum');

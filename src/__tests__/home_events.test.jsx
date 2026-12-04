@@ -44,21 +44,23 @@ describe('Vite home events (carrusel B, como el inicio global)', () => {
     expect(html).not.toContain('Los eventos que vienen en tu ciudad');
     expect(html).not.toContain('Eventos de larga duración');
     expect(html).not.toContain('Carrusel de eventos de larga duración');
-    // El carrusel sí lleva fecha/lugar debajo de la foto (meta), pero no
-    // el aria-label del coverflow ni el «Hasta el» del pie viejo.
+    // El carrusel ya NO lleva fecha/lugar debajo de la foto: la tarjeta
+    // es solo el póster (3 dic 2026, Jonathan), sin título ni meta
+    // visibles. El título vive solo en el alt y en el aria-label; la
+    // fecha, solo en la píldora sobre el póster.
     expect(html).not.toContain('aria-label="Eventos destacados"');
     expect(html).not.toContain('Hasta el ');
     // Los dos eventos están en el carrusel, ordenados por fecha de inicio.
     expect(html).toContain('Concierto Corto');
     expect(html).toContain('Festival Largo');
     expect(html.indexOf('Festival Largo')).toBeLessThan(html.indexOf('Concierto Corto'));
-    // El de un día lleva su fecha en la píldora; el largo lleva el rango (ya empezó).
-    expect(html).toContain(tagDate(singleDate));
-    expect(html).toContain(`HASTA ${tagDate(longEnd)}`);
-    // Una línea de meta (fecha · lugar) por tarjeta.
-    expect(html.match(/font-size:11px/g)).toHaveLength(2);
-    expect(html).toContain('Teatro Diana');
-    expect(html).toContain('Expo Guadalajara');
+    // Sin fecha ni recinto visibles en la tarjeta: ni la fecha del evento
+    // de un día, ni el rango del largo, ni la meta fecha · lugar.
+    expect(html).not.toContain(tagDate(singleDate));
+    expect(html).not.toContain(`HASTA ${tagDate(longEnd)}`);
+    expect(html).not.toContain('font-size:11px');
+    expect(html).not.toContain('Teatro Diana');
+    expect(html).not.toContain('Expo Guadalajara');
   });
   it('shows the date pill on every card (Hoy for today, weekday+day for later ones)', () => {
     const html = renderToStaticMarkup(
@@ -74,10 +76,10 @@ describe('Vite home events (carrusel B, como el inicio global)', () => {
     // Más compacta que la «ES HOY» anterior (9 px, top 8).
     expect(html).toContain('font-size:8px');
     expect(html).toContain('top:6px');
-    // La píldora del pie sigue con su fecha/rango en las 2 tarjetas.
-    expect(html.match(/font-size:11px/g)).toHaveLength(2);
-    expect(html).toContain('Teatro Diana');
-    expect(html).toContain('Expo Guadalajara');
+    // Sin fecha ni recinto visibles debajo del póster en las 2 tarjetas.
+    expect(html).not.toContain('font-size:11px');
+    expect(html).not.toContain('Teatro Diana');
+    expect(html).not.toContain('Expo Guadalajara');
     // Sin enlace «Ver todos los eventos» encima del carrusel.
     expect(html).not.toContain('Ver todos los eventos');
   });

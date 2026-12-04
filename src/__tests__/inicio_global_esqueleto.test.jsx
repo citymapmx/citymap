@@ -41,19 +41,21 @@ describe('inicio global: el carrusel tiene su esqueleto mientras carga', () => {
     expect(wallSk).toBeGreaterThan(carouselSk);
   });
 
-  it('EventsCarouselSk mide como el carrusel real (~275 px en el teléfono, +16 px)', () => {
+  it('EventsCarouselSk mide como el carrusel real (~203 px en el teléfono)', () => {
     const html = renderToStaticMarkup(<EventsCarouselSk dark={false} />);
-    // Encabezado de una línea (26 px) + tarjeta con imagen 3/4 (a 390 px
-    // la tarjeta mide ~109 px de ancho y ~146 px de alto) + título en
-    // dos líneas (12 px) + meta (11 px) = ~275 px en el teléfono, con
-    // margin 0 0 16px. El carrusel real mide ~275 px a 390 px (medido
-    // en el render real). Son 4 tarjetas de esqueleto: 3 completas + el
-    // adelanto de la 4.ª, como el carrusel real.
+    // Encabezado de una línea (26 px) + tarjeta solo con imagen 3/4 (a
+    // 390 px la tarjeta mide ~109 px de ancho y ~146 px de alto) = ~203 px
+    // en el teléfono (el margen de 16 px queda fuera de la sección). El
+    // carrusel real mide ~203 px a 390 px (medido en el render real). Son
+    // 4 tarjetas de esqueleto: 3 completas + el adelanto de la 4.ª, como
+    // el carrusel real. La tarjeta es SOLO el póster (3 dic 2026,
+    // Jonathan): sin cuerpo de título/meta debajo, así que el esqueleto
+    // tampoco lleva barras de título (12 px) ni de meta (14 px).
     expect(html).toContain('height:26px');
     expect(html).toContain('aspect-ratio:3 / 4');
     expect(html).toMatch(/min\(28%, ?300px\)/);
-    expect(html).toContain('height:12px');
-    expect(html).toContain('height:14px');
+    expect(html).not.toContain('height:12px');
+    expect(html).not.toContain('height:14px');
     expect(html).toContain('margin:0 0 16px');
     // Sin tambor de la rueda ni pie de puntos.
     expect(html).not.toContain('coverflow-sk-drum');
@@ -65,7 +67,7 @@ describe('inicio global: el carrusel tiene su esqueleto mientras carga', () => {
     // El esqueleto vive dentro del bloque {loading && ...}: cuando la
     // carga termina, desaparece con los demás esqueletos. El carrusel solo
     // se pinta si hay eventos, así que sin eventos no queda un hueco
-    // vacío de ~275 px en la página cargada.
+    // vacío de ~203 px en la página cargada.
     const src = read('../views/GlobalHomeView.jsx');
     expect(src).toContain('{upcomingEvents.length > 0 && (');
     const carouselRender = src.indexOf('{upcomingEvents.length > 0 && (');
