@@ -322,7 +322,7 @@ describe('tarjeta para compartir: «Para pedir» y QR del menú (PR #159)', () =
     // y viven en la página del menú. La hoja de la ficha vuelve a
     // 2 estilos (Oscura y Clara) para todos los negocios.
     const detail = read('../views/DetailView.jsx');
-    expect(detail).toContain('<ShareCardSheet biz={selected}');
+    expect(detail).toContain('<ShareCardSheet biz={business}');
     expect(detail).not.toContain('hasMenu={hasMenu}');
   });
 

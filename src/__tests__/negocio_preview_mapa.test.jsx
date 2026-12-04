@@ -118,7 +118,7 @@ describe('la ficha con la preview', () => {
 
   it('DetailView monta la preview en la fila de Ubicación', () => {
     expect(detail).toContain('BusinessMapPreview');
-    expect(detail).toContain('business={selected} cats={cats} T={T} onOpenMap={() => { setMapPin(selected); setMapFullScreen(true); navigate("map"); }}');
+    expect(detail).toContain('business={business} cats={cats} T={T} onOpenMap={() => { setMapPin(business); setMapFullScreen(true); navigate("map"); }}');
   });
 
   it('la preview usa el mismo emoji que el pin del mapa', () => {

@@ -23,8 +23,8 @@ describe('S6: la ficha no inyecta el script al montar', () => {
   });
 
   it('la puerta 1 es plan de pago + place_id, con datos que la ficha ya tiene', () => {
-    expect(detail).toContain('const showGoogleReviews = businessShowsGoogleRating(selected);');
-    expect(detail).toContain('const googlePlaceId = selected?.social_links?.google_place_id;');
+    expect(detail).toContain('const showGoogleReviews = businessShowsGoogleRating(business);');
+    expect(detail).toContain('const googlePlaceId = business?.social_links?.google_place_id;');
     expect(detail).toContain('const eligibleForGoogleReviews = showGoogleReviews && !!googlePlaceId;');
   });
 
@@ -118,7 +118,7 @@ describe('S6: el mapa a pantalla completa no depende de la ficha (R5)', () => {
 
   it('el tap en la preview sigue sin cargar el script: solo pone el pin, amplía y navega', () => {
     expect(detail).toContain(
-      'onOpenMap={() => { setMapPin(selected); setMapFullScreen(true); navigate("map"); }}'
+      'onOpenMap={() => { setMapPin(business); setMapFullScreen(true); navigate("map"); }}'
     );
   });
 

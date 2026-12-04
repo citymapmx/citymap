@@ -57,7 +57,7 @@ describe('tarjeta de lealtad en modal desde la ficha', () => {
     expect(detail).toContain('onClose={() => setShowLoyalty(false)}');
     expect(detail).toContain('member={loyaltyDetailQuery.data?.member || null}');
     expect(detail).toContain('card={loyaltyDetailQuery.data?.card || null}');
-    expect(detail).toContain('biz={selected}');
+    expect(detail).toContain('biz={business}');
     expect(detail).toContain('setShowAuth={setShowAuth}');
     expect(detail).toContain('T={T}');
   });

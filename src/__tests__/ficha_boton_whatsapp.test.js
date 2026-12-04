@@ -19,7 +19,7 @@ describe('Botón de WhatsApp en la ficha (Jonathan 25 Nov 2026)', () => {
 
   it('DetailView usa isPaidPlanKey para el botón de WhatsApp', () => {
     const src = readSrc('../views/DetailView.jsx');
-    expect(src).toContain('isPaidPlanKey(selected.plan)');
+    expect(src).toContain('isPaidPlanKey(business.plan)');
     expect(src).toContain('import { isPaidPlanKey } from "../lib/crearNegocio.js"');
   });
 
@@ -30,7 +30,7 @@ describe('Botón de WhatsApp en la ficha (Jonathan 25 Nov 2026)', () => {
 
   it('el botón sigue llamando a goWhatsApp', () => {
     const src = readSrc('../views/DetailView.jsx');
-    expect(src).toContain('goWhatsApp(selected, null)');
+    expect(src).toContain('goWhatsApp(business, null)');
   });
 
   it('isPaidPlanKey cubre los tres planes de pago actuales y no el gratis', () => {

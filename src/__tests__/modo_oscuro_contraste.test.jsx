@@ -131,7 +131,7 @@ describe('modo oscuro: contraste en todo el sitio', () => {
     expect(block).not.toContain('padding: 8');
     // La imagen del logo (la del src, no el icono de respaldo
     // /pedido.png que sigue en contain) va en cover y con zoom.
-    const logoAt = block.indexOf('selected.logo_url || selected.logo');
+    const logoAt = block.indexOf('business.logo_url || business.logo');
     expect(logoAt).toBeGreaterThan(-1);
     expect(block.slice(logoAt, logoAt + 800)).toContain("objectFit: 'cover'");
     expect(block.slice(logoAt, logoAt + 800)).toContain('scale(1.12)');
