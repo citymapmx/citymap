@@ -214,7 +214,7 @@ export default memo(function BusinessCard({
     return wrapReveal(
       <m.div 
         transition={{ duration: 0.3, ease: "easeOut" }}
-        className={(onTap ? "press" : "") + (!dark ? " card-shine" : "")} 
+        className={onTap ? "press" : ""} 
         onClick={onTap ? () => { haptic("light"); onTap(b); } : undefined} 
         style={{ 
           background: T.white, 
@@ -257,7 +257,7 @@ export default memo(function BusinessCard({
         transition={{ duration: 0.3, ease: "easeOut" }}
         whileHover={onTap ? "hover" : undefined} 
         whileTap={onTap ? { scale: 0.96 } : undefined} 
-        className={(onTap ? "press" : "") + (!dark ? " card-shine" : "")} 
+        className={onTap ? "press" : ""} 
         onClick={onTap ? () => { haptic("light"); onTap(b); } : undefined} 
         style={{ 
           background: T.white, 
@@ -359,7 +359,7 @@ export default memo(function BusinessCard({
         transition={{ duration: 0.3, ease: "easeOut" }}
         whileHover="hover" 
         whileTap={{ scale: 0.96 }} 
-        className={dark ? "press" : "press card-shine"} 
+        className="press" 
         onClick={() => { haptic("light"); onTap(b); }} 
         style={{ 
           background: T.white, 
@@ -431,7 +431,7 @@ export default memo(function BusinessCard({
         transition={{ duration: 0.3, ease: "easeOut" }}
         whileHover="hover" 
         whileTap={{ scale: 0.96 }} 
-        className={dark ? "press" : "press card-shine"} 
+        className="press" 
         onClick={() => { haptic("light"); onTap(b); }} 
         style={{ 
           borderRadius: 18, 
