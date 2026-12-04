@@ -103,6 +103,52 @@ export default function DetailView() {
   const { viewStyle, selected, setView, setFade, navigate, T, favIds, toggleFav, goWhatsApp, goDir, doShare, setReviewStar, setReviewText, setShowReview, biz, showGallery, setShowGallery, callPhone, setMapPin, setShowMenuGallery, goWeb, trackEvent, setSelectedEvent, handleEventTap, showReview, reviewStar, reviewText, postReview, isAdmin, setBiz, setSelected, toggleLikeReview, setClaimBiz, reviewImgFile, setReviewImgFile, reviewImgLoading, city, cats } = ctx;
   const isOpen = (b) => isOpenNow(b, city?.timezone || "America/Mexico_City");
 
+  // F2-P1 (4 dic 2026): la consulta completa del negocio se define
+  // aquí arriba para que el objeto resuelto (`business`) esté
+  // disponible antes de los valores derivados (reseñas de Google) y
+  // del render. Antes vivía más abajo y nada de lo anterior podía
+  // usar sus datos.
+  // La ficha depende de esta consulta para saber si el negocio tiene
+  // reserva (booking_config). Antes era un useQuery sin capturar: si
+  // fallaba, el botón «Reservar» simplemente no existía (nov 2026,
+  // Eduardo Barber: estaba a las 22:08 y ya no a las 22:09). Ahora el
+  // estado se usa para mostrar el botón cargando o con reintento.
+  const fullBusinessQuery = useQuery({
+    queryKey: ['fullBusiness', selected?.id],
+    queryFn: async () => {
+      const res = await dbService.fetchFullBusiness(selected.id);
+      if (res && res.length > 0) {
+        const fullData = { ...selected, ...res[0], _fullFetched: true };
+        // Guarda: fetchFullBusiness ya no trae reviews embebidas
+        // (ficha lenta S4.2), pero una copia vieja en caché sí puede
+        // traerlas; se quitan para no colarlas en `selected` (la vía
+        // directa es la única fuente de reseñas).
+        delete fullData.reviews;
+        setSelected(fullData);
+        return fullData;
+      }
+      return null;
+    },
+    enabled: !!selected?.id && !selected?._fullFetched,
+    staleTime: 5 * 60 * 1000
+  });
+
+  // F2-P1: la ficha se pinta desde los datos de la consulta, no solo
+  // de `selected`. La 2ª visita a un negocio de TOP RATED llega con
+  // la fila parcial de `loadHomeHighlights` (sin descripción, web,
+  // dirección, horario ni teléfono); la única vía que la completaba
+  // era el `setSelected` dentro del `queryFn`, que React Query NO
+  // ejecuta cuando sirve los datos en caché (`staleTime: 5 min`) —
+  // así que `selected` se quedaba parcial para siempre y la ficha
+  // salía casi vacía. Con los datos de la consulta en caché la 2ª
+  // visita pinta completa desde el primer fotograma, y si la consulta
+  // falla o aún no resuelve se cae a `selected`, como antes. El
+  // `setSelected` del `queryFn` se conserva: otros flujos (reserva)
+  // siguen dependiendo de que `selected` se complete. Esto cubre
+  // también el remontaje de la anomalía secundaria del reporte:
+  // aunque el `setSelected` se pierda, el render lee los datos.
+  const business = fullBusinessQuery.data ?? selected;
+
   
   // Tarjeta + membresía para el modal de lealtad (nov 2026): el botón
   // «Tarjeta Lealtad» ya no navega a /lealtad/:bizId, abre el modal en
@@ -157,8 +203,8 @@ export default function DetailView() {
   const [googleReviewsLoading, setGoogleReviewsLoading] = useState(false);
   const [googleReviewsSettled, setGoogleReviewsSettled] = useState(false);
   // Reseñas de Google solo en negocios de pago (regla 12 nov 2026).
-  const showGoogleReviews = businessShowsGoogleRating(selected);
-  const googlePlaceId = selected?.social_links?.google_place_id;
+  const showGoogleReviews = businessShowsGoogleRating(business);
+  const googlePlaceId = business?.social_links?.google_place_id;
   // S6 (2 dic 2026): el script de Google Maps (~426 KB) ya no se descarga
   // al montar la ficha. Doble puerta: (1) elegibilidad — plan de pago +
   // place_id, datos que la ficha ya tiene — y (2) proximidad: el usuario
@@ -344,31 +390,6 @@ export default function DetailView() {
     }
   }, [mapsOk, googlePlaceId, showGoogleReviews]);
 
-  // La ficha depende de esta consulta para saber si el negocio tiene
-  // reserva (booking_config). Antes era un useQuery sin capturar: si
-  // fallaba, el botón «Reservar» simplemente no existía (nov 2026,
-  // Eduardo Barber: estaba a las 22:08 y ya no a las 22:09). Ahora el
-  // estado se usa para mostrar el botón cargando o con reintento.
-  const fullBusinessQuery = useQuery({
-    queryKey: ['fullBusiness', selected?.id],
-    queryFn: async () => {
-      const res = await dbService.fetchFullBusiness(selected.id);
-      if (res && res.length > 0) {
-        const fullData = { ...selected, ...res[0], _fullFetched: true };
-        // Guarda: fetchFullBusiness ya no trae reviews embebidas
-        // (ficha lenta S4.2), pero una copia vieja en caché sí puede
-        // traerlas; se quitan para no colarlas en `selected` (la vía
-        // directa es la única fuente de reseñas).
-        delete fullData.reviews;
-        setSelected(fullData);
-        return fullData;
-      }
-      return null;
-    },
-    enabled: !!selected?.id && !selected?._fullFetched,
-    staleTime: 5 * 60 * 1000
-  });
-
   // Reseñas por vía directa al abrir la ficha (única fuente): la
   // consulta embebida fullBusiness a veces falla, tarda o no se
   // dispara, y antes nada más volvía a cargarlas — la sección quedaba
@@ -439,11 +460,11 @@ export default function DetailView() {
     }
   }, [selected?.video_url]);
 
-  if (!selected) return null;
+  if (!business) return null;
   // Hero de la ficha (2 dic 2026, ficha lenta S3): la URL se extrae una
   // sola vez para el src (fallback 1200×900, sin tocar) y el srcset
   // 400/800/1200. Sin `loading` (eager: es la imagen LCP).
-  const heroUrl = selected.photos?.find(photo => photo?.url)?.url || selected.banner_url || selected.logo_url;
+  const heroUrl = business.photos?.find(photo => photo?.url)?.url || business.banner_url || business.logo_url;
   const isElite = false; // Desactivado por petición del usuario
           const dText = T.text;
           const dSub = dark ? '#B0B7C3' : '#5F6B7A';
@@ -477,8 +498,8 @@ export default function DetailView() {
         style={{ width: "100%", maxWidth: 600, height: "100%", overflowY: "auto", overflowX: "hidden", background: T.bg, position: "relative", boxShadow: "0 0 40px rgba(0,0,0,0.1)" }}
       >
         {/* Header Image Full Bleed */}
-            <div style={{ height: (selected.banner_url || selected.photos?.[0]?.url || selected.logo_url) ? (isElite ? "40vh" : 220) : 64, position: "relative", background: dark ? "#232326" : "#E5E7EB", overflow: "hidden", flexShrink: 0 }}>
-              {(selected.banner_url || selected.photos?.[0]?.url || selected.logo_url) && <img src={getThumbUrl(heroUrl, 1200, 900)} srcSet={getThumbSrcSet(heroUrl, SRCSET_BANNER, 900)} sizes="(max-width: 600px) 100vw, 600px" decoding="async" alt={t('detalle_foto_de', 'Foto de {nombre}').replace('{nombre}', selected.name)} style={{ width: "100%", height: "100%", objectFit: "cover", backgroundColor: "transparent" }} />}
+            <div style={{ height: (business.banner_url || business.photos?.[0]?.url || business.logo_url) ? (isElite ? "40vh" : 220) : 64, position: "relative", background: dark ? "#232326" : "#E5E7EB", overflow: "hidden", flexShrink: 0 }}>
+              {(business.banner_url || business.photos?.[0]?.url || business.logo_url) && <img src={getThumbUrl(heroUrl, 1200, 900)} srcSet={getThumbSrcSet(heroUrl, SRCSET_BANNER, 900)} sizes="(max-width: 600px) 100vw, 600px" decoding="async" alt={t('detalle_foto_de', 'Foto de {nombre}').replace('{nombre}', business.name)} style={{ width: "100%", height: "100%", objectFit: "cover", backgroundColor: "transparent" }} />}
               {isElite && <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "50%", background: "linear-gradient(to top, #111111 0%, rgba(17,17,17,0) 100%)" }} />}
               <div style={{ position: "absolute", top: safeAreaTop(12), left: 16, right: 16, display: "flex", justifyContent: "space-between", alignItems: "center", zIndex: 20 }}>
                 <button aria-label={t('comun_volver', 'Volver')} className="press" onClick={() => {
@@ -498,12 +519,12 @@ export default function DetailView() {
                       resorte anterior también saltaba al quitar; ahora el
                       pop es solo al guardar, como en el resto de la app. */}
                   <SaveHeartButton
-                    isFav={favIds.includes(selected.id)}
-                    onToggle={e => { haptic("light"); toggleFav(selected.id, e); }}
+                    isFav={favIds.includes(business.id)}
+                    onToggle={e => { haptic("light"); toggleFav(business.id, e); }}
                     size={24}
                     overlay
                     title={t('detalle_mis_favoritos', 'Mis favoritos')}
-                    ariaLabel={favIds.includes(selected.id) ? t('quitar_fav', 'Quitar de favoritos') : t('anadir_fav', 'Añadir a favoritos')}
+                    ariaLabel={favIds.includes(business.id) ? t('quitar_fav', 'Quitar de favoritos') : t('anadir_fav', 'Añadir a favoritos')}
                     className="press"
                     whileTapScale={0.85}
                     iconStyle={{ filter: "drop-shadow(0px 2px 4px rgba(0,0,0,0.6))" }}
@@ -520,46 +541,46 @@ export default function DetailView() {
             </div>
 
             {/* White Card Overlapping */}
-            <div style={{ background: dBg, borderRadius: (selected.banner_url || selected.photos?.[0]?.url || selected.logo_url) ? (isElite ? "0" : "20px 20px 0 0") : 0, marginTop: (selected.banner_url || selected.photos?.[0]?.url || selected.logo_url) ? (isElite ? -40 : -20) : 0, position: "relative", padding: "16px 16px 0", zIndex: 30 }}>
+            <div style={{ background: dBg, borderRadius: (business.banner_url || business.photos?.[0]?.url || business.logo_url) ? (isElite ? "0" : "20px 20px 0 0") : 0, marginTop: (business.banner_url || business.photos?.[0]?.url || business.logo_url) ? (isElite ? -40 : -20) : 0, position: "relative", padding: "16px 16px 0", zIndex: 30 }}>
               
-              {selected.logo_url && (["premium", "elite", "fideliza", "pro", "destacado"].includes(selected.plan)) && (
+              {business.logo_url && (["premium", "elite", "fideliza", "pro", "destacado"].includes(business.plan)) && (
                 <div style={{ position: "absolute", top: -48, left: 16, width: 96, height: 96, borderRadius: "50%", background: "#fff", border: "1px solid rgba(0,0,0,0.06)", boxShadow: "0 6px 16px rgba(0,0,0,0.12)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 40, padding: 3, boxSizing: "border-box", overflow: "hidden" }}>
-                  <img src={getThumbUrl(selected.logo_url, 300, 300)} width={90} height={90} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: "50%" }} alt={t('detalle_logo_de', 'Logo de {nombre}').replace('{nombre}', selected.name)} />
+                  <img src={getThumbUrl(business.logo_url, 300, 300)} width={90} height={90} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: "50%" }} alt={t('detalle_logo_de', 'Logo de {nombre}').replace('{nombre}', business.name)} />
                 </div>
               )}
 
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8, marginTop: selected.logo_url && (["premium", "elite", "fideliza", "pro", "destacado"].includes(selected.plan)) ? 38 : 0 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8, marginTop: business.logo_url && (["premium", "elite", "fideliza", "pro", "destacado"].includes(business.plan)) ? 38 : 0 }}>
                 <div style={{ flex: 1, textAlign: "left" }}>
-                  {selected.badge && (
+                  {business.badge && (
                     <div style={{ display: 'inline-block', fontSize: 10, fontWeight: 800, color: "#C9A84C", textTransform: "uppercase", letterSpacing: 1.2, marginBottom: 6, background: "rgba(201,168,76,0.1)", padding: "4px 8px", borderRadius: 12 }}>
-                      {selected.badge}
+                      {business.badge}
                     </div>
                   )}
                   
                   <h1 className="text-2xl" style={{ fontFamily: FONT_BIZ, color: dText, lineHeight: 1.15, fontWeight: 800, margin: "0", display: "flex", alignItems: "center" }}>
-                    {selected.name}
+                    {business.name}
                     {(() => {
-                      const tier = getBizTier(selected.reviews_count || reviews?.length || 0, selected.rating || 5);
+                      const tier = getBizTier(business.reviews_count || reviews?.length || 0, business.rating || 5);
                       if (tier) {
                         return <span title={`Nivel ${tier.name}`} style={{ marginLeft: 6, fontSize: 18, filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))' }}>{tier.icon}</span>;
                       }
                       return null;
                     })()}
 
-                    {(["destacado", "premium", "elite", "fideliza", "pro"].includes(selected.plan)) && (
+                    {(["destacado", "premium", "elite", "fideliza", "pro"].includes(business.plan)) && (
                       <img src="/verificado.png" alt={t('detalle_verificado', 'Verificado')} width="22" height="22" style={{ marginLeft: 6, flexShrink: 0 }} />
                     )}
                   </h1>
-                  {selected.type?.trim() && (
+                  {business.type?.trim() && (
                     <p className="text-sm" style={{ color: dSub, fontWeight: 500, margin: "2px 0 0 0" }}>
-                      {selected.type.trim()}
+                      {business.type.trim()}
                     </p>
                   )}
                   
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px 16px", marginTop: 8 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      {!selected.is_place && (() => {
-                        const smartSt = getSmartScheduleInfo(selected, window.CITY_TZ, now);
+                      {!business.is_place && (() => {
+                        const smartSt = getSmartScheduleInfo(business, window.CITY_TZ, now);
                         if (smartSt.hidden) return null;
                         return (
                           <>
@@ -576,7 +597,7 @@ export default function DetailView() {
                         // Con dato vigente en caché se muestra el conteo de
                         // Google; si no, el conteo propio de CityMap (o el
                         // promedio de las reseñas locales si aún no hay).
-                        const disp = displayRating(selected, googleRatings);
+                        const disp = displayRating(business, googleRatings);
                         const rCount = disp.count > 0 ? disp.count : reviews.length;
                         const rRating = disp.rating != null && disp.rating > 0
                             ? disp.rating.toFixed(1)
@@ -586,7 +607,7 @@ export default function DetailView() {
                           // Rango de precios (28 nov 2026): «★ 4.7 (1,234) · $$».
                           // Solo si la ficha trae un rango válido; sin price
                           // no se pinta nada.
-                          const priceLabel = formatPriceRange(selected?.price);
+                          const priceLabel = formatPriceRange(business?.price);
                           return (
                             <>
                               <Icon name="star_f" size={16} color={dText} style={{ marginTop: -2 }} />
@@ -607,7 +628,7 @@ export default function DetailView() {
                           // R10 (UX 26 nov 2026): sin reseñas, texto «Sin
                           // reseñas aún» en vez de 5 estrellas vacías,
                           // que se leían como una calificación de 0.
-                          const priceLabel = formatPriceRange(selected?.price);
+                          const priceLabel = formatPriceRange(business?.price);
                           return (
                             <>
                               <span className="text-xs" style={{ color: dSub }}>{t('detalle_sin_resenas', 'Sin reseñas aún')}</span>
@@ -627,22 +648,22 @@ export default function DetailView() {
               </div>
 
               {/* Full Width Description */}
-            {selected.description && (
-              <p className="text-sm" style={{ color: dSub, fontWeight: 400, lineHeight: 1.6, margin: "0 0 16px 0", whiteSpace: "pre-wrap", textAlign: isElite ? "center" : "left" }}>{selected.description}</p>
+            {business.description && (
+              <p className="text-sm" style={{ color: dSub, fontWeight: 400, lineHeight: 1.6, margin: "0 0 16px 0", whiteSpace: "pre-wrap", textAlign: isElite ? "center" : "left" }}>{business.description}</p>
             )}
 
             {/* Quick Actions Pills */}
-            <div style={{ display: (selected.phone || (selected.whatsapp && isPaidPlanKey(selected.plan)) || (!selected.hide_location && selected.address && selected.address.trim() !== '')) ? "flex" : "none", gap: 8, padding: "0" }}>
-              {(selected.phone) && <m.button whileTap={{ scale: 0.95 }} className="press" onClick={() => callPhone(selected, null)} style={{ flex: "1 1 0", minWidth: 0, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 0", background: "transparent", border: "none", cursor: "pointer", fontFamily: "inherit" }}>
+            <div style={{ display: (business.phone || (business.whatsapp && isPaidPlanKey(business.plan)) || (!business.hide_location && business.address && business.address.trim() !== '')) ? "flex" : "none", gap: 8, padding: "0" }}>
+              {(business.phone) && <m.button whileTap={{ scale: 0.95 }} className="press" onClick={() => callPhone(business, null)} style={{ flex: "1 1 0", minWidth: 0, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 0", background: "transparent", border: "none", cursor: "pointer", fontFamily: "inherit" }}>
                 <Icon name="phone" size={20} color={dText} />
                 <span style={{ fontSize: 13, fontWeight: 600, color: dark ? "#E2E8F0" : "#334155" }}>{t('detalle_llamar', 'Llamar')}</span>
               </m.button>}
               
-              {(selected.whatsapp && isPaidPlanKey(selected.plan)) && <m.button whileTap={{ scale: 0.95 }} className="press" onClick={() => goWhatsApp(selected, null)} style={{ flex: "1 1 0", minWidth: 0, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 0", background: "transparent", border: "none", cursor: "pointer", fontFamily: "inherit" }}>
+              {(business.whatsapp && isPaidPlanKey(business.plan)) && <m.button whileTap={{ scale: 0.95 }} className="press" onClick={() => goWhatsApp(business, null)} style={{ flex: "1 1 0", minWidth: 0, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 0", background: "transparent", border: "none", cursor: "pointer", fontFamily: "inherit" }}>
                 <Icon name="whatsapp" size={20} color={dText} />
                 <span style={{ fontSize: 13, fontWeight: 600, color: dark ? "#E2E8F0" : "#334155" }}>WhatsApp</span>
               </m.button>}
-              {(!selected.hide_location && selected.address && selected.address.trim() !== '') && <m.button whileTap={{ scale: 0.95 }} className="press" onClick={() => goDir(selected, null)} style={{ flex: "1 1 0", minWidth: 0, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 0", background: "transparent", border: "none", cursor: "pointer", fontFamily: "inherit" }}>
+              {(!business.hide_location && business.address && business.address.trim() !== '') && <m.button whileTap={{ scale: 0.95 }} className="press" onClick={() => goDir(business, null)} style={{ flex: "1 1 0", minWidth: 0, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 0", background: "transparent", border: "none", cursor: "pointer", fontFamily: "inherit" }}>
                 <Icon name="map-pin" size={20} color={dText} />
                 <span style={{ fontSize: 13, fontWeight: 600, color: dark ? "#E2E8F0" : "#334155" }}>{t('detalle_ubicacion', 'Ubicación')}</span>
               </m.button>}
@@ -654,7 +675,7 @@ export default function DetailView() {
                 dejaban VER MENÚ y Reservar muertos sin indicador con red
                 lenta. La píldora de Lealtad aparece sola cuando su
                 consulta resuelve. */}
-            <div style={{ display: (hasLoyalty || bookingBtn.mode !== 'hidden' || (["premium", "elite", "fideliza"].includes(selected.plan) && hasMenu)) ? "flex" : "none", flexWrap: "wrap", gap: 8, padding: "0 20px", marginTop: 12 }}>
+            <div style={{ display: (hasLoyalty || bookingBtn.mode !== 'hidden' || (["premium", "elite", "fideliza"].includes(business.plan) && hasMenu)) ? "flex" : "none", flexWrap: "wrap", gap: 8, padding: "0 20px", marginTop: 12 }}>
               {/* LOYALTY PILL */}
               {hasLoyalty && (
                 <button 
@@ -682,15 +703,15 @@ export default function DetailView() {
                   Solo se esconde cuando se SABE que no hay reserva. */}
               {bookingBtn.mode === 'ready' && (
                 <button className="press" onClick={() => { 
-                  if (selected.booking_config?.type === "external" && selected.booking_config?.externalUrl) {
-                    let url = selected.booking_config.externalUrl;
+                  if (business.booking_config?.type === "external" && business.booking_config?.externalUrl) {
+                    let url = business.booking_config.externalUrl;
                     if (!url.startsWith('http') && !url.startsWith('wa.me')) url = 'https://' + url;
                     window.open(url, '_blank', 'noopener,noreferrer');
                     return;
                   }
                   setShowBooking(true); 
                 }} style={{ flex: "1 1 140px", minWidth: 0, background: "#FACC15", border: "none", borderRadius: 14, padding: "12px 10px", color: "#111827", fontSize: 13, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, transition: "all 0.2s", letterSpacing: -0.2, boxShadow: "0 4px 12px rgba(0,0,0,0.08)" }}>
-                  <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{selected.booking_config.label || t('detalle_reservar', 'Reservar')}</span>
+                  <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{business.booking_config.label || t('detalle_reservar', 'Reservar')}</span>
                 </button>
               )}
               {bookingBtn.mode === 'loading' && (
@@ -709,11 +730,11 @@ export default function DetailView() {
                   <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>↻ {t('detalle_reservar', 'Reservar')}</span>
                 </button>
               )}
-              {["premium", "elite", "fideliza"].includes(selected.plan) && hasMenu && (
+              {["premium", "elite", "fideliza"].includes(business.plan) && hasMenu && (
                 <m.button whileTap={{ scale: 0.95 }} className="press" onClick={() => {
                     if(isCatalog) {
-                      const cleanSlug=ctx.cleanCityPrefix?ctx.cleanCityPrefix(selected.slug||selected.id,selected.city_slug||activeCity):(selected.slug||selected.id);
-                      navigate(`/${selected.city_slug||activeCity}/${cleanSlug}/menu?intent=delivery`);
+                      const cleanSlug=ctx.cleanCityPrefix?ctx.cleanCityPrefix(business.slug||business.id,business.city_slug||activeCity):(business.slug||business.id);
+                      navigate(`/${business.city_slug||activeCity}/${cleanSlug}/menu?intent=delivery`);
                     } else setShowIntentModal(true);
                   }} style={{ flex: "1 1 140px", minWidth: 0, background: dark ? "#F0F0F0" : "#000000", border: "none", borderRadius: 14, padding: "12px 10px", color: dark ? "#111111" : "#FFFFFF", fontSize: 13, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, transition: "all 0.2s", letterSpacing: -0.2 }}>
                   {isCatalog?<Icon name="grid" size={16} color="currentColor" />:(<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path><path d="M7 2v20"></path><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"></path></svg>)}
@@ -723,10 +744,10 @@ export default function DetailView() {
             </div>
 
             {/* EXTERNAL LINKS LIST (IF ANY) */}
-            {selected.booking_config?.enabled && selected.booking_config.type === "external" && selected.booking_config.externalLinks?.length > 0 && (
+            {business.booking_config?.enabled && business.booking_config.type === "external" && business.booking_config.externalLinks?.length > 0 && (
               <div style={{ marginTop: 16, marginBottom: 16 }}>
                 {(() => {
-                  const links = selected.booking_config.externalLinks;
+                  const links = business.booking_config.externalLinks;
                   const PLATFORM_STYLES = {
                     civitatis: CIVITATIS_PLATFORM,
                     airbnb: { color: "#FF5A5F", label: "Airbnb", img: "/airbnb.svg" },
@@ -825,15 +846,15 @@ export default function DetailView() {
             );
           })()}
 
-          <JaguaresGames business={selected} T={T} />
+          <JaguaresGames business={business} T={T} />
 
           {/* Fotos */}
-          {selected.photos?.length > 1 && (
+          {business.photos?.length > 1 && (
             <GalleryLayout 
-              photos={selected.photos.slice(1)} 
+              photos={business.photos.slice(1)} 
               T={T} 
               setShowGallery={setShowGallery} 
-              bizName={selected.name}
+              bizName={business.name}
             />
           )}
 
@@ -841,14 +862,14 @@ export default function DetailView() {
                         dejaba el BusinessStore incrustado — el menú en la
                         ficha nunca se veía y pedía ~272 KB al montar.
                         CartStrip lee useCart sin pedir categorías. */}
-          {["premium", "elite", "fideliza"].includes(selected.plan) && <CartStrip business={selected} T={T} /> }
+          {["premium", "elite", "fideliza"].includes(business.plan) && <CartStrip business={business} T={T} /> }
 
           {/* PRODUCTOS AFILIADOS */}
-          {Array.isArray(selected.affiliate_products) && selected.affiliate_products.length > 0 && (
+          {Array.isArray(business.affiliate_products) && business.affiliate_products.length > 0 && (
             <div style={{ padding: "20px 0 0" }}>
               <div className="text-base" style={{ fontWeight: 800, color: dText, marginBottom: 12, padding: "0 20px" }}>{t('detalle_productos_recomendados', 'Productos Recomendados')}</div>
               <div style={{ display: "flex", gap: 12, overflowX: "auto", padding: "0 20px 10px", scrollSnapType: "x mandatory" }} className="no-scrollbar scroll-fade-x">
-                {selected.affiliate_products.map((ap, i) => (
+                {business.affiliate_products.map((ap, i) => (
                   <a key={i} href={ap.url} target="_blank" rel="noreferrer" style={{ flexShrink: 0, width: 140, background: T.white, borderRadius: 12, overflow: "hidden", textDecoration: "none", border: `1px solid ${T.border}`, scrollSnapAlign: "start", display: "flex", flexDirection: "column", boxShadow: "0 2px 10px rgba(0,0,0,0.05)" }}>
                     <div style={{ width: "100%", height: 140, background: T.bg, position: "relative" }}>
                       {ap.image ? <img src={ap.image} alt={ap.title} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>...</div>}
@@ -867,18 +888,18 @@ export default function DetailView() {
           )}
 
           {/* BANNER MERCADO LIBRE */}
-          {selected.mercado_libre_url && (
-            <MercadoLibreShowcase nickname={selected.mercado_libre_url} bizName={selected.name} />
+          {business.mercado_libre_url && (
+            <MercadoLibreShowcase nickname={business.mercado_libre_url} bizName={business.name} />
           )}
 
           {/* Promociones / Cupones / Menú originales preservados */}
-          {promos.filter(p => p?.biz_id === selected.id && p?.img_url).length > 0 && <div style={{ padding: "20px 20px 0" }}>
+          {promos.filter(p => p?.biz_id === business.id && p?.img_url).length > 0 && <div style={{ padding: "20px 20px 0" }}>
             <div className="text-base" style={{ fontWeight: 800, color: dText, marginBottom: 16 }}>{t('detalle_promociones_destacadas', 'Promociones destacadas')}</div>
-            {promos.filter(p => p?.biz_id === selected.id && p?.img_url).slice(0, 3).map(p => <div key={p.id} style={{ borderRadius: 16, overflow: "hidden", marginBottom: 10 }}><img src={getThumbUrl(p?.img_url, 1200, 600)} alt={t('detalle_promocion_de', 'Promoción de {nombre}').replace('{nombre}', selected.name)} style={{ width: "100%", display: "block", borderRadius: 16 }} loading="lazy" /></div>)}
+            {promos.filter(p => p?.biz_id === business.id && p?.img_url).slice(0, 3).map(p => <div key={p.id} style={{ borderRadius: 16, overflow: "hidden", marginBottom: 10 }}><img src={getThumbUrl(p?.img_url, 1200, 600)} alt={t('detalle_promocion_de', 'Promoción de {nombre}').replace('{nombre}', business.name)} style={{ width: "100%", display: "block", borderRadius: 16 }} loading="lazy" /></div>)}
           </div>}
-          {coupons.filter(c => c.biz_id === selected.id).length > 0 && <div style={{ padding: "20px 20px 0" }}>
+          {coupons.filter(c => c.biz_id === business.id).length > 0 && <div style={{ padding: "20px 20px 0" }}>
             <div className="text-base" style={{ fontWeight: 800, color: dText, marginBottom: 16, display: "flex", alignItems: "center", gap: 6 }}><Icon name="coupon" size={18} color={dText} />{t('detalle_cupones_descuento', 'Cupones de descuento')}</div>
-            {coupons.filter(c => c.biz_id === selected.id).map(c => {
+            {coupons.filter(c => c.biz_id === business.id).map(c => {
               const saved = wallet.includes(c.id);
               const claimedAt = claimedCoupons[c.id];
               let timeLeftStr = "";
@@ -905,7 +926,7 @@ export default function DetailView() {
                 <div key={c.id} style={{ marginBottom: 16 }}>
                   <CouponCard 
                     coupon={c} 
-                    bizName={selected.name} 
+                    bizName={business.name} 
                     isClaimed={!!claimedAt}
                     uniqueCode={uniqueCode}
                     dark={dark} 
@@ -929,9 +950,9 @@ export default function DetailView() {
               );
             })}
           </div>}
-          {raffles && raffles.filter(r => r.biz_id === selected.id).length > 0 && <div style={{ padding: "20px 20px 0" }}>
+          {raffles && raffles.filter(r => r.biz_id === business.id).length > 0 && <div style={{ padding: "20px 20px 0" }}>
             <div className="text-base" style={{ fontWeight: 800, color: dText, marginBottom: 16, display: "flex", alignItems: "center", gap: 6 }}><Icon name="gift" size={18} color="#D94F3D" />{t('detalle_sorteos_activos', 'Sorteos Activos')}</div>
-            {raffles.filter(r => r.biz_id === selected.id).map(r => {
+            {raffles.filter(r => r.biz_id === business.id).map(r => {
               const participated = (r.participants || []).some(p => p.user_id === user?.id);
               const isEnded = new Date(r.ends_at).getTime() < Date.now();
               return <div key={r.id} style={{ background: "linear-gradient(135deg, #FFF9E6, #FFF0B3)", borderRadius: 16, padding: "16px", marginBottom: 10, border: "1.5px solid #FDE047" }}>
@@ -964,8 +985,8 @@ export default function DetailView() {
           'destacado' y tras la migración (#364) ningún negocio actual
           lo cumplía; ahora vale para cualquier plan de pago, como el
           resto de funciones de pago. */}
-          {['pro', 'elite', 'fideliza', 'destacado', 'premium'].includes(selected.plan) && selected.menu_pdf_url && (() => {
-            const menuUrls = parseMenuUrls(selected.menu_pdf_url);
+          {['pro', 'elite', 'fideliza', 'destacado', 'premium'].includes(business.plan) && business.menu_pdf_url && (() => {
+            const menuUrls = parseMenuUrls(business.menu_pdf_url);
             const isSinglePdf = menuUrls.length === 1 && menuUrls[0].toLowerCase().includes(".pdf");
             return (
               <div style={{ padding: "24px 20px 0" }}>
@@ -1004,36 +1025,36 @@ export default function DetailView() {
           })()}
 
           {/* Mercado Libre */}
-          <MercadoLibreShowcase nickname={selected.mercado_libre_nickname} bizName={selected.name} dText={dText} dSub={dSub} T={T} />
+          <MercadoLibreShowcase nickname={business.mercado_libre_nickname} bizName={business.name} dText={dText} dSub={dSub} T={T} />
 
           {/* Redes Sociales */}
-          {((selected.instagram || selected.social_links?.instagram) || (selected.facebook || selected.social_links?.facebook) || (selected.tiktok || selected.social_links?.tiktok) || (selected.social_links?.youtube) || (selected.website || selected.social_links?.website)) && <div style={{ padding: "12px 20px 0", textAlign: "center" }}>
+          {((business.instagram || business.social_links?.instagram) || (business.facebook || business.social_links?.facebook) || (business.tiktok || business.social_links?.tiktok) || (business.social_links?.youtube) || (business.website || business.social_links?.website)) && <div style={{ padding: "12px 20px 0", textAlign: "center" }}>
             <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: 20, rowGap: 4, paddingBottom: 4 }}>
-              {(selected.instagram || selected.social_links?.instagram) && <div onClick={() => window.open(`https://instagram.com/${(selected.instagram || selected.social_links?.instagram)?.replace("@","")}`, "_blank")} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", flexShrink: 0 }}>
+              {(business.instagram || business.social_links?.instagram) && <div onClick={() => window.open(`https://instagram.com/${(business.instagram || business.social_links?.instagram)?.replace("@","")}`, "_blank")} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", flexShrink: 0 }}>
                 <div style={{ width: 22, height: 36, display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <img src="/instagram.svg" alt="Instagram" style={{ width: "20px", height: "20px", objectFit: "contain" }} />
                 </div>
                 <span className="text-sm" style={{ fontWeight: 600, color: dSub }}>Instagram</span>
               </div>}
-              {(selected.facebook || selected.social_links?.facebook) && <div onClick={() => window.open(`https://facebook.com/${(selected.facebook || selected.social_links?.facebook)?.replace("@","")}`, "_blank")} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", flexShrink: 0 }}>
+              {(business.facebook || business.social_links?.facebook) && <div onClick={() => window.open(`https://facebook.com/${(business.facebook || business.social_links?.facebook)?.replace("@","")}`, "_blank")} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", flexShrink: 0 }}>
                 <div style={{ width: 22, height: 36, display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <img src="/facebook.svg" alt="Facebook" style={{ width: "20px", height: "20px", objectFit: "contain" }} />
                 </div>
                 <span className="text-sm" style={{ fontWeight: 600, color: dSub }}>Facebook</span>
               </div>}
-              {(selected.tiktok || selected.social_links?.tiktok) && <div onClick={() => window.open(`https://tiktok.com/${selected.tiktok || selected.social_links?.tiktok}`, "_blank")} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", flexShrink: 0 }}>
+              {(business.tiktok || business.social_links?.tiktok) && <div onClick={() => window.open(`https://tiktok.com/${business.tiktok || business.social_links?.tiktok}`, "_blank")} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", flexShrink: 0 }}>
                 <div style={{ width: 22, height: 36, display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <img src="/tiktok.svg" alt="TikTok" style={{ width: "20px", height: "20px", objectFit: "contain" }} />
                 </div>
                 <span className="text-sm" style={{ fontWeight: 600, color: dSub }}>TikTok</span>
               </div>}
-              {selected.social_links?.youtube && <div onClick={() => window.open(`https://youtube.com/${selected.social_links?.youtube.startsWith('@') ? '' : '@'}${selected.social_links?.youtube}`, "_blank")} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", flexShrink: 0 }}>
+              {business.social_links?.youtube && <div onClick={() => window.open(`https://youtube.com/${business.social_links?.youtube.startsWith('@') ? '' : '@'}${business.social_links?.youtube}`, "_blank")} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", flexShrink: 0 }}>
                 <div style={{ width: 22, height: 36, display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <img src="/youtube.svg" alt="YouTube" style={{ width: "20px", height: "20px", objectFit: "contain" }} />
                 </div>
                 <span className="text-sm" style={{ fontWeight: 600, color: dSub }}>YouTube</span>
               </div>}
-              {(selected.website || selected.social_links?.website) && <div onClick={() => goWeb(selected, null)} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", flexShrink: 0 }}>
+              {(business.website || business.social_links?.website) && <div onClick={() => goWeb(business, null)} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", flexShrink: 0 }}>
                  <Icon name="globe" size={22} color="#0EA5E9" />
                 <span className="text-sm" style={{ fontWeight: 600, color: dSub }}>{t('detalle_sitio_web', 'Sitio web')}</span>
               </div>}
@@ -1042,7 +1063,7 @@ export default function DetailView() {
 
           {/* Eventos del Negocio */}
           {(() => {
-            const bizEvents = events.filter(e => e.biz_id === selected.id && e.status === "approved" && e.active !== false);
+            const bizEvents = events.filter(e => e.biz_id === business.id && e.status === "approved" && e.active !== false);
             if (bizEvents.length === 0) return null;
             const fmtDate = d => {
               if (!d) return "";
@@ -1089,17 +1110,17 @@ export default function DetailView() {
           {/* Location & Schedule Native Style */}
           <div style={{ display: "flex", flexDirection: "column", padding: "0 20px" }}>
             
-            <BusinessHours business={selected} T={T} text={dText} sub={dSub} border={isElite ? "rgba(255,255,255,0.1)" : T.border} timeZone={window.CITY_TZ} now={now} />
+            <BusinessHours business={business} T={T} text={dText} sub={dSub} border={isElite ? "rgba(255,255,255,0.1)" : T.border} timeZone={window.CITY_TZ} now={now} />
 
             {/* Ubicación Row */}
-            {(!selected.hide_location && selected.address && selected.address.trim() !== '') && <div style={{ padding: "20px 0", borderBottom: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : T.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+            {(!business.hide_location && business.address && business.address.trim() !== '') && <div style={{ padding: "20px 0", borderBottom: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : T.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, minWidth: 0, textAlign: "left" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                   <Icon name="map-pin" size={22} color={dText} />
                   <span className="business-section-title" style={{ color: dText }}>{t('detalle_ubicacion', 'Ubicación')}</span>
                 </div>
-                <div className="business-address" style={{ color: dSub, paddingLeft: 34 }}>{selected.address}</div>
-                <button onClick={e => goDir(selected, e)} style={{alignSelf:"flex-start",marginLeft:34,minHeight:36,padding:0,background:"transparent",border:0,color:dText,fontSize:13,fontWeight:600,fontFamily:"inherit",cursor:"pointer",textDecoration:"underline",textUnderlineOffset:3}}>{t('como_llegar', 'Cómo llegar')} ↗</button>
+                <div className="business-address" style={{ color: dSub, paddingLeft: 34 }}>{business.address}</div>
+                <button onClick={e => goDir(business, e)} style={{alignSelf:"flex-start",marginLeft:34,minHeight:36,padding:0,background:"transparent",border:0,color:dText,fontSize:13,fontWeight:600,fontFamily:"inherit",cursor:"pointer",textDecoration:"underline",textUnderlineOffset:3}}>{t('como_llegar', 'Cómo llegar')} ↗</button>
                 {/* Preview del mapa (29 nov 2026): imagen guardada en
                     Storage con el emoji del negocio encima; si el negocio
                     aún no tiene imagen, el componente no pinta nada y la
@@ -1116,7 +1137,7 @@ export default function DetailView() {
                       el GPS; sin GPS solo se acerca al pin, como al
                       ampliar con ⤢ hoy. «Cómo llegar» de abajo sigue
                       siendo el que abre Google Maps. */}
-                  <BusinessMapPreview business={selected} cats={cats} T={T} onOpenMap={() => { setMapPin(selected); setMapFullScreen(true); navigate("map"); }} />
+                  <BusinessMapPreview business={business} cats={cats} T={T} onOpenMap={() => { setMapPin(business); setMapFullScreen(true); navigate("map"); }} />
                 </div>
               </div>
 
@@ -1127,7 +1148,7 @@ export default function DetailView() {
               carga del script de Google Maps cuando el usuario se acerca
               a las reseñas (~700 px antes). Solo existe en negocios
               elegibles (pago + place_id); en el resto, cero peticiones. */}
-          {showGoogleReviews && selected.social_links?.google_place_id && (
+          {showGoogleReviews && business.social_links?.google_place_id && (
             <div ref={googleReviewsSentinelRef} aria-hidden="true" style={{ height: 1 }} />
           )}
 
@@ -1136,7 +1157,7 @@ export default function DetailView() {
               de la sección (cabecera + 3 reseñas + botón) para que al
               llegar el contenido no empuje las reseñas internas. Si el
               script falla o no hay reseñas, colapso silencioso como hoy. */}
-          {showGoogleReviews && selected.social_links?.google_place_id && reviewsNear && !mapsFailed && (mapsLoading || googleReviewsLoading || (mapsOk && !googleReviewsSettled)) && (
+          {showGoogleReviews && business.social_links?.google_place_id && reviewsNear && !mapsFailed && (mapsLoading || googleReviewsLoading || (mapsOk && !googleReviewsSettled)) && (
             <div style={{ padding: "32px 20px 0" }} aria-hidden="true">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -1181,7 +1202,7 @@ export default function DetailView() {
           )}
 
           {/* Reseñas de Google Maps (solo en negocios de pago, regla 12 nov 2026) */}
-          {showGoogleReviews && selected.social_links?.google_place_id && googleData && googleData.reviews && googleData.reviews.length > 0 && (
+          {showGoogleReviews && business.social_links?.google_place_id && googleData && googleData.reviews && googleData.reviews.length > 0 && (
             <div style={{ padding: "32px 20px 0" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -1203,7 +1224,7 @@ export default function DetailView() {
                   />
                 ))}
                 
-                <a href={`https://search.google.com/local/reviews?placeid=${selected.social_links.google_place_id}`} target="_blank" rel="noreferrer" style={{ width: "100%", padding: "12px", background: "transparent", border: `1.5px solid ${isElite ? "rgba(255,255,255,0.1)" : T.border}`, borderRadius: 12, fontSize: 13, fontWeight: 700, color: dText, cursor: "pointer", marginTop: 4, display: "block", textAlign: "center", textDecoration: "none", boxSizing: "border-box" }}>
+                <a href={`https://search.google.com/local/reviews?placeid=${business.social_links.google_place_id}`} target="_blank" rel="noreferrer" style={{ width: "100%", padding: "12px", background: "transparent", border: `1.5px solid ${isElite ? "rgba(255,255,255,0.1)" : T.border}`, borderRadius: 12, fontSize: 13, fontWeight: 700, color: dText, cursor: "pointer", marginTop: 4, display: "block", textAlign: "center", textDecoration: "none", boxSizing: "border-box" }}>
                   {t('detalle_leer_todas_google', 'Leer todas en Google Maps')}
                 </a>
               </div>
@@ -1241,7 +1262,7 @@ export default function DetailView() {
                   <input type="file" accept="image/*" hidden onChange={e => { if(e.target.files[0]) setReviewImgFile(e.target.files[0]); }} />
                   <Icon name="camera" size={20} color={dSub} />
                 </label>
-                <button className="btn-g press" style={{ flex: 1, padding: 12, opacity: reviewImgLoading ? 0.7 : 1 }} onClick={() => postReview(selected.id)} disabled={reviewImgLoading}>
+                <button className="btn-g press" style={{ flex: 1, padding: 12, opacity: reviewImgLoading ? 0.7 : 1 }} onClick={() => postReview(business.id)} disabled={reviewImgLoading}>
                   {reviewImgLoading ? t('detalle_publicando', 'Publicando...') : t('detalle_publicar_resena', 'Publicar reseña')}
                 </button>
               </div>
@@ -1266,8 +1287,8 @@ export default function DetailView() {
                           setReviews(rem);
                           const count = rem.length;
                           const avg = count > 0 ? Math.round((rem.reduce((s, x) => s + (x.stars || 0), 0) / count) * 10) / 10 : 0;
-                          if (selected && selected.id) {
-                            dbService.updateBusinessStats(selected.id, { rating: avg, review_count: count });
+                          if (business && business.id) {
+                            dbService.updateBusinessStats(business.id, { rating: avg, review_count: count });
                           }
                           toast$(t('detalle_resena_eliminada', 'Reseña eliminada')); 
                         } catch (err) {
@@ -1301,10 +1322,10 @@ export default function DetailView() {
               </button>
             )}
             
-            {!selected.user_id && (
+            {!business.user_id && (
               <div style={{ marginTop: 24, paddingTop: 24, borderTop: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : T.border}`, textAlign: "center" }}>
-                <div className="text-sm" style={{ color: dSub, marginBottom: 12 }}>{t('detalle_dueno_pregunta', '¿Eres el dueño o administrador de {nombre}?').replace('{nombre}', selected.name)}</div>
-                <m.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="press" onClick={() => { if(!user){ setShowAuth(true); toast$(t('detalle_inicia_reclamar_negocio', 'Inicia sesión para reclamar este negocio')); return; } setClaimBiz(selected); }} style={{ padding: "10px 20px", background: isElite ? dCard : T.white, border: `1.5px solid ${isElite ? "rgba(255,255,255,0.2)" : T.border}`, borderRadius: 20, fontSize: 13, fontWeight: 700, color: dText, cursor: "pointer", fontFamily: "inherit", boxShadow: isElite ? "none" : T.shadow, outline: 'none' }}>{t('detalle_reclamar_negocio', 'Reclamar este negocio')}</m.button>
+                <div className="text-sm" style={{ color: dSub, marginBottom: 12 }}>{t('detalle_dueno_pregunta', '¿Eres el dueño o administrador de {nombre}?').replace('{nombre}', business.name)}</div>
+                <m.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="press" onClick={() => { if(!user){ setShowAuth(true); toast$(t('detalle_inicia_reclamar_negocio', 'Inicia sesión para reclamar este negocio')); return; } setClaimBiz(business); }} style={{ padding: "10px 20px", background: isElite ? dCard : T.white, border: `1.5px solid ${isElite ? "rgba(255,255,255,0.2)" : T.border}`, borderRadius: 20, fontSize: 13, fontWeight: 700, color: dText, cursor: "pointer", fontFamily: "inherit", boxShadow: isElite ? "none" : T.shadow, outline: 'none' }}>{t('detalle_reclamar_negocio', 'Reclamar este negocio')}</m.button>
               </div>
             )}
           </div>
@@ -1317,7 +1338,7 @@ export default function DetailView() {
                 <div style={{ textAlign: "center", padding: "40px", background: T.white, color: T.text, borderRadius: 24, width: "100%", maxWidth: 440, boxShadow: "0 10px 40px rgba(0,0,0,0.2)" }}>{t('detalle_cargando_reservaciones', 'Cargando reservaciones...')}</div>
               </div>
             }>
-              <BookingModal biz={selected} onClose={closeBooking} />
+              <BookingModal biz={business} onClose={closeBooking} />
             </Suspense>
           </ErrorBoundary>
         )}
@@ -1333,7 +1354,7 @@ export default function DetailView() {
                   botón «Tarjeta Lealtad» abre este modal en la ficha.
                   La ruta /lealtad/:bizId se conserva para enlaces
                   directos. */}
-              <LoyaltyCardModal open={showLoyalty} onClose={() => setShowLoyalty(false)} member={loyaltyDetailQuery.data?.member || null} card={loyaltyDetailQuery.data?.card || null} biz={selected} user={user} setShowAuth={setShowAuth} loading={loyaltyDetailQuery.isPending} onEnrolled={() => loyaltyDetailQuery.refetch()} T={T} />
+              <LoyaltyCardModal open={showLoyalty} onClose={() => setShowLoyalty(false)} member={loyaltyDetailQuery.data?.member || null} card={loyaltyDetailQuery.data?.card || null} biz={business} user={user} setShowAuth={setShowAuth} loading={loyaltyDetailQuery.isPending} onEnrolled={() => loyaltyDetailQuery.refetch()} T={T} />
             </Suspense>
           </ErrorBoundary>
         )}
@@ -1351,7 +1372,7 @@ export default function DetailView() {
                   hoja vuelve a 2 estilos (Oscura y Clara) para todos
                   los negocios, tengan menú o no. El hasMenu de arriba
                   se queda: lo usa el botón «VER MENÚ» de la ficha. */}
-              <ShareCardSheet biz={selected} onClose={() => setShowShareCard(false)} onShareLink={(b) => doShare(b)} />
+              <ShareCardSheet biz={business} onClose={() => setShowShareCard(false)} onShareLink={(b) => doShare(b)} />
             </Suspense>
           </ErrorBoundary>
         )}
@@ -1376,18 +1397,18 @@ export default function DetailView() {
                   («TOSTADAS DE ATÚN», «KAVA», «BAKERY COFFEE &
                   BRUNCH» intactos). Zoom mayor (1.25+) sí recorta. */}
               <div style={{ width: 80, height: 80, borderRadius: '50%', background: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', boxShadow: '0 4px 12px rgba(0,0,0,0.08)', overflow: 'hidden', border: `3px solid ${dark ? '#232326' : '#FFFFFF'}`, boxSizing: 'border-box' }}>
-                {(selected.logo_url || selected.logo) ? (
+                {(business.logo_url || business.logo) ? (
                   // Logo con prioridad (hallazgo #7): antes era un <img>
                   // plano con el original entero (132 KB en Carrito La
                   // Paz); ahora se pide el render 200×200 (~10 KB) con
                   // eager + fetchpriority high, sin fundido tardío.
                   <OptimizedImage
-                    src={selected.logo_url || selected.logo}
+                    src={business.logo_url || business.logo}
                     widthRequest={200}
                     heightRequest={200}
                     priority
                     style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'translateZ(0) scale(1.12)' }}
-                    alt={selected.name}
+                    alt={business.name}
                   />
                 ) : (
                   <img src="/pedido.png" alt="Pedido" style={{ width: 40, height: 40, objectFit: 'contain' }} />
@@ -1409,8 +1430,8 @@ export default function DetailView() {
                 <button 
                   onClick={() => {
                     setShowIntentModal(false);
-                    const cleanSlug = ctx.cleanCityPrefix ? ctx.cleanCityPrefix(selected.slug || selected.id, selected.city_slug || activeCity) : (selected.slug || selected.id);
-                    localStorage.setItem(`intent_${selected.id}`, 'local'); navigate(`/${selected.city_slug || activeCity}/${cleanSlug}/menu`);
+                    const cleanSlug = ctx.cleanCityPrefix ? ctx.cleanCityPrefix(business.slug || business.id, business.city_slug || activeCity) : (business.slug || business.id);
+                    localStorage.setItem(`intent_${business.id}`, 'local'); navigate(`/${business.city_slug || activeCity}/${cleanSlug}/menu`);
                   }}
                   className="press"
                   style={{ width: '100%', padding: '16px', background: dark ? '#18181B' : '#FAFAFA', border: `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}`, borderRadius: 16, color: dark ? '#FAFAFA' : '#18181B', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}
@@ -1422,8 +1443,8 @@ export default function DetailView() {
                 <button 
                   onClick={() => {
                     setShowIntentModal(false);
-                    const cleanSlug = ctx.cleanCityPrefix ? ctx.cleanCityPrefix(selected.slug || selected.id, selected.city_slug || activeCity) : (selected.slug || selected.id);
-                    localStorage.setItem(`intent_${selected.id}`, 'delivery'); navigate(`/${selected.city_slug || activeCity}/${cleanSlug}/menu`);
+                    const cleanSlug = ctx.cleanCityPrefix ? ctx.cleanCityPrefix(business.slug || business.id, business.city_slug || activeCity) : (business.slug || business.id);
+                    localStorage.setItem(`intent_${business.id}`, 'delivery'); navigate(`/${business.city_slug || activeCity}/${cleanSlug}/menu`);
                   }}
                   className="press"
                   style={{ width: '100%', padding: '16px', background: dark ? '#18181B' : '#FAFAFA', border: `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}`, borderRadius: 16, color: dark ? '#FAFAFA' : '#18181B', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}
