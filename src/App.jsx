@@ -1533,15 +1533,16 @@ useEffect(() => {
     .dot-c{width:6px;height:6px;border-radius:50%;background:${T.red};display:inline-block;}
     .dk{position:fixed;bottom:100px;right:16px;z-index:60;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,0.65);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.15);box-shadow:0 8px 32px rgba(0,0,0,0.25);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;}
     .dk:hover{transform:scale(1.1);}
-    /* Brillo que recorre las tarjetas, solo en modo claro (3 dic 2026,
-       variante C de propuestas-modo-claro, sin partículas): la clase
-       .card-shine solo se añade con !dark (BusinessCard, tarjeta de
-       evento y carrusel del inicio). Barrido sutil cada 5.5 s: la banda
-       cruza en la primera mitad del ciclo y descansa invisible el resto.
-       Respeta prefers-reduced-motion como la aurora. */
+    /* Brillo que recorre las tarjetas de EVENTOS, solo en modo claro
+       (3 dic 2026, variante C de propuestas-modo-claro, sin partículas;
+       desde el 3 dic 23:20, por pedido de Jonathan, SOLO en eventos y
+       más sutil: ya no va en BusinessCard ni en ningún otro sitio).
+       Barrido cada 7.5 s, pico de opacidad 0.30 (antes 5.5 s y 0.55):
+       la banda cruza en la primera mitad del ciclo y descansa
+       invisible el resto. Respeta prefers-reduced-motion como la aurora. */
     @keyframes cardShineSweep { 0% { transform: translateX(-140%) skewX(-14deg); opacity: 0; } 10% { opacity: 1; } 45% { transform: translateX(280%) skewX(-14deg); opacity: 1; } 55%, 100% { transform: translateX(280%) skewX(-14deg); opacity: 0; } }
     .card-shine { position: relative; overflow: hidden; }
-    .card-shine::after { content: ""; position: absolute; top: -12%; bottom: -12%; left: 0; width: 32%; background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.55) 50%, rgba(255,255,255,0) 100%); transform: translateX(-140%) skewX(-14deg); animation: cardShineSweep 5.5s ease-in-out infinite; pointer-events: none; z-index: 3; }
+    .card-shine::after { content: ""; position: absolute; top: -12%; bottom: -12%; left: 0; width: 32%; background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.30) 50%, rgba(255,255,255,0) 100%); transform: translateX(-140%) skewX(-14deg); animation: cardShineSweep 7.5s ease-in-out infinite; pointer-events: none; z-index: 3; }
     @media (prefers-reduced-motion: reduce) { .card-shine::after { animation: none; display: none; } }
   `;
 
