@@ -284,14 +284,52 @@ export function monthLabel(key) {
   return `${name.charAt(0).toUpperCase()}${name.slice(1)} ${year}`;
 }
 
-// Agrupa eventos (ya ordenados por fecha) por mes de inicio:
+// ¿La tarjeta de la lista de Eventos lleva píldora de fecha? (3 dic
+// 2026, Jonathan): NO en un recurrente semanal — queda solo «Cada
+// semana» — ni en un evento de varias fechas que empezó en un mes
+// pasado (p. ej. «8 nov – 13 dic» visto en diciembre, que parecía de
+// noviembre). Si empieza en el mes actual o en uno futuro, el rango se
+// conserva; un evento de un solo día tampoco cambia. El aria-label de
+// la tarjeta sigue llevando la fecha (formatEventCardDate no cambia).
+export function showEventCardDatePill(event, today) {
+  if (!event) return false;
+  if (event.is_recurring) return false;
+  const start = dateOnly(event.date);
+  const end = dateOnly(event.end_date);
+  if (start && end && end > start && today && start.slice(0, 7) < today.slice(0, 7)) return false;
+  return true;
+}
+
+// Mes «vigente» de un evento para la agrupación de la lista de Eventos
+// (3 dic 2026, Jonathan): un recurrente va bajo el mes de su próxima
+// ocurrencia; un evento de varias fechas que cubre el día actual, bajo
+// el mes actual; en cualquier otro caso, bajo el mes de inicio. Sin
+// `today`, siempre el mes de inicio, como antes.
+function eventGroupMonthKey(ev, today) {
+  const start = dateOnly(ev.date);
+  if (!start) return 'sin-fecha';
+  if (today) {
+    if (ev.is_recurring) {
+      const next = nextOccurrenceDate(ev, today);
+      if (next) return next.slice(0, 7);
+    } else if (eventCoversDay(ev, today)) {
+      return today.slice(0, 7);
+    }
+  }
+  return start.slice(0, 7);
+}
+
+// Agrupa eventos (ya ordenados por fecha) por mes vigente:
 // [{ key: '2026-11', label: 'Noviembre 2026', events: [...] }].
-// Los eventos sin fecha van al final, en 'Sin fecha'.
-export function groupEventsByMonth(events) {
+// Los eventos sin fecha van al final, en 'Sin fecha'. El mes vigente
+// puede reordenar los grupos respecto al orden de entrada (ordenado
+// por fecha de inicio), así que se ordenan por mes para que la lista
+// siga siendo cronológica.
+export function groupEventsByMonth(events, { today } = {}) {
   const groups = [];
   const byKey = new Map();
   (events || []).forEach(ev => {
-    const key = (dateOnly(ev.date) || '').slice(0, 7) || 'sin-fecha';
+    const key = eventGroupMonthKey(ev, today);
     if (!byKey.has(key)) {
       const group = { key, label: monthLabel(key), events: [] };
       byKey.set(key, group);
@@ -299,6 +337,7 @@ export function groupEventsByMonth(events) {
     }
     byKey.get(key).events.push(ev);
   });
+  groups.sort((a, b) => (a.key === 'sin-fecha' ? 1 : b.key === 'sin-fecha' ? -1 : a.key.localeCompare(b.key)));
   return groups;
 }
 
