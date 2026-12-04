@@ -252,9 +252,12 @@ describe('análisis del mapa: E13 servicios gas/cajero con reintento, centro act
     expect(gmapSrc).toContain('servicesCenterRef');
     expect(gmapSrc).toContain('haversineMeters(lastCenter.lat, lastCenter.lng, center.lat, center.lng) < 1000');
     expect(gmapSrc).toContain('servicesRetryTimersRef');
-    expect(gmapSrc).toContain('setTimeout(() => { if (!cancelled) loadType(type, 1); }, 1500)');
+    // R11 (3 dic 2026): el reintento vive fuera del cleanup del
+    // efecto — solo despierta el efecto si el centro no cambió.
+    expect(gmapSrc).toContain('if (servicesCenterRef.current === retryCenter) setServicesSeq((s) => s + 1);');
+    expect(gmapSrc).toContain('}, 1500);');
     expect(gmapSrc).toContain('if (!r.ok) throw new Error(`Places ${r.status}`)');
-    expect(gmapSrc).toContain('}, [ok, mapReady, cityKey, hasUserLocation, userLocation]);');
+    expect(gmapSrc).toContain('}, [ok, mapReady, cityKey, hasUserLocation, userLocation, servicesSeq]);');
   });
 });
 

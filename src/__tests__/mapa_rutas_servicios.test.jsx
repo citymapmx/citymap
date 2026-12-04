@@ -289,7 +289,9 @@ describe('mapa: servicios gas y cajeros (M4)', () => {
 
   it('siempre prendidos: solo las 5 más cercanas de cada tipo, ordenadas por distancia', () => {
     expect(gmapSrc).toContain('UTILITY_TYPES');
-    expect(gmapSrc).toContain('UTILITY_TYPES.forEach((type)');
+    // Se piden solo los tipos pendientes de la zona (R11, 3 dic 2026):
+    // en la misma zona, un tipo que ya cargó no se vuelve a pedir.
+    expect(gmapSrc).toContain('[...servicesPendingRef.current].forEach((type) => loadType(type));');
     // Gas pide 20 porque el filtro de marcas descarta las sin marca
     // y hay que poder completar las 5; la API cobra por consulta,
     // no por resultado. Cajeros siguen pidiendo 5.
@@ -309,8 +311,10 @@ describe('mapa: servicios gas y cajeros (M4)', () => {
     // Y `userLocation` SÍ está porque al moverse de zona (más de 1 km
     // del centro con el que se consultó, guarda servicesCenterRef)
     // los servicios viejos ya no son los cercanos y se re-consulta;
-    // tocar «Mi ubicación» sin moverse no re-consulta.
-    expect(gmapSrc).toContain('[ok, mapReady, cityKey, hasUserLocation, userLocation]');
+    // tocar «Mi ubicación» sin moverse no re-consulta. `servicesSeq`
+    // es el bump del reintento (R11, 3 dic 2026): el temporizador
+    // despierta el efecto solo si el centro no cambió.
+    expect(gmapSrc).toContain('[ok, mapReady, cityKey, hasUserLocation, userLocation, servicesSeq]');
     expect(gmapSrc).toContain('servicesCenterRef');
     expect(gmapSrc).toContain('< 1000');
   });
