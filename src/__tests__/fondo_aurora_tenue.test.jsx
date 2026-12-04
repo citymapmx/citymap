@@ -82,7 +82,7 @@ describe('fondo con aurora en todo el fondo', () => {
     expect(Math.min(...alphas)).toBeGreaterThanOrEqual(0.18);
   });
 
-  it('se mueve bien: flujo ondulante visible con pulso de opacidad, ciclos de 11-16 s', () => {
+  it('se mueve bien: flujo ondulante visible con pulso de opacidad, ciclos de 8-10 s (variante B, 3 dic 2026)', () => {
     // Dos keyframes con varios pasos por ciclo (no un simple ir y venir
     // de 2 pasos): el bucle cierra sin salto (0% y 100% coinciden).
     expect(src).toContain('@keyframes auroraDrift {');
@@ -90,10 +90,10 @@ describe('fondo con aurora en todo el fondo', () => {
     expect(src).toContain('25% {');
     expect(src).toContain('50% {');
     expect(src).toContain('75% {');
-    // Recorrido amplio de lado a lado (±13%) con leve inclinación,
-    // no el vaivén tímido de ±4% de antes.
-    expect(src).toMatch(/translateX\(-13%\)/);
-    expect(src).toMatch(/translateX\(13%\)/);
+    // Recorrido amplio de lado a lado (±20%, variante B 3 dic 2026:
+    // antes ±13%) con leve inclinación, no el vaivén tímido de ±4%.
+    expect(src).toMatch(/translateX\(-20%\)/);
+    expect(src).toMatch(/translateX\(20%\)/);
     expect(src).toContain('skewX(');
     // Pulso de opacidad por mancha: trasladar un degradado suave y
     // borroso apenas se percibe; el brillo que sube y baja (0.7-1) sí
@@ -102,9 +102,10 @@ describe('fondo con aurora en todo el fondo', () => {
     expect(src).toContain('opacity: 1;');
     const durations = [...src.matchAll(/auroraDrift(?:Alt)? (\d+)s/g)].map((m) => parseInt(m[1], 10));
     expect(durations.length).toBeGreaterThanOrEqual(5);
-    // Claramente más rápido que los 32-44 s de antes, sin ser frenético.
-    expect(Math.min(...durations)).toBeGreaterThanOrEqual(11);
-    expect(Math.max(...durations)).toBeLessThanOrEqual(16);
+    // Variante B (3 dic 2026, elección de Jonathan: «más movimiento»):
+    // claramente más rápido que los 11-15 s de antes, sin ser frenético.
+    expect(Math.min(...durations)).toBeGreaterThanOrEqual(8);
+    expect(Math.max(...durations)).toBeLessThanOrEqual(10);
     // No todas se mueven igual: hay variación entre manchas.
     expect(new Set(durations).size).toBeGreaterThan(1);
   });
