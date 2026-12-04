@@ -1,6 +1,4 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync, existsSync } from 'node:fs';
 import { formatArrivalTime } from '../lib/route.js';
 import {
@@ -12,11 +10,8 @@ import {
 } from '../lib/utils.js';
 import { belongsToActiveCity } from '../lib/nearby.js';
 
-import ChristmasSnow from '../components/ui/ChristmasSnow.jsx';
-
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const mapViewSrc = read('../views/MapView.jsx');
-const snowSrc = read('../components/ui/ChristmasSnow.jsx');
 const gmapSrc = read('../components/GMap.jsx');
 const heroSrc = read('../components/home/HomeHero.jsx');
 const modalSrc = read('../components/modals/EventDetailModal.jsx');
@@ -27,7 +22,7 @@ const lottieSrc = read('../lib/lottieAnimaciones.js');
 // capturas navegando a Tía Martina y Taco Fish La Paz): 7 cambios en
 // una sola PR — (1) bocina junto a las píldoras, (2) barra inferior
 // sin partirse, (3) tarjeta fusionada con la maniobra, (4) hora de
-// llegada en vivo, (5) nieve solo en modo oscuro, (6) Villa Ganz
+// llegada en vivo, (5) nieve retirada por completo, (6) Villa Ganz
 // fuera de Barcelona, (7) fuera trineo y destellos dorados.
 
 // GPS en Guadalajara (López Cotilla, junto a Villa Ganz) y en San
@@ -147,17 +142,16 @@ describe('4. hora de llegada en vivo', () => {
   });
 });
 
-describe('5. nieve solo en modo oscuro', () => {
-  it('en claro no hay nieve: el componente no pinta nada', () => {
-    expect(renderToStaticMarkup(<ChristmasSnow dark={false} />)).toBe('');
-    expect(snowSrc).toContain('if (!dark) return null;');
-    expect(snowSrc).not.toContain('rgba(100,116,139');
+describe('5. nieve retirada por completo (3 dic 2026, Jonathan: «quita las partículas del oscuro»)', () => {
+  it('la app ya no monta ni importa la nieve en ningún modo', () => {
+    const appSrc = read('../App.jsx');
+    expect(appSrc).not.toContain('ChristmasSnow');
+    expect(appSrc).not.toContain('isChristmasSeason');
+    expect(appSrc).not.toContain('snowflake');
   });
 
-  it('en oscuro sigue igual: 42 copos blancos sobre la aurora', () => {
-    const html = renderToStaticMarkup(<ChristmasSnow dark />);
-    expect(html.split('class="snowflake"').length - 1).toBe(42);
-    expect(html).toContain('rgba(255,255,255,0.9)');
+  it('el componente de nieve ya no existe en el repo', () => {
+    expect(existsSync(new URL('../components/ui/ChristmasSnow.jsx', import.meta.url))).toBe(false);
   });
 });
 
@@ -182,11 +176,6 @@ describe('7. fuera trineo y destellos dorados', () => {
     expect(starsSrc).not.toContain('gold');
     expect(starsSrc).not.toContain('GOLD_DOT');
     expect(starsSrc).not.toContain('twinkle-star-gold');
-  });
-
-  it('la bandera de temporada sigue vigente (la nieve en oscuro la usa)', () => {
-    const appSrc = read('../App.jsx');
-    expect(appSrc).toContain('{isChristmasSeason() && <ChristmasSnow dark={dark} />}');
   });
 });
 

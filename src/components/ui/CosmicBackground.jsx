@@ -1,6 +1,6 @@
-const CosmicBackground = () => {
+const CosmicBackground = ({ light = false }) => {
   return (
-    <div style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", zIndex: 0, background: "#0F172A", overflow: "hidden", pointerEvents: "none" }}>
+    <div style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", zIndex: 0, background: light ? "transparent" : "#0F172A", overflow: "hidden", pointerEvents: "none" }}>
       {/* Fondo oscuro con aurora boreal en TODO el fondo (29 nov 2026,
           elección de Jonathan: «La aurora es todo el fondo»).
 
@@ -19,10 +19,21 @@ const CosmicBackground = () => {
           Supabase restringido) cubre su zona cuando vuelve el 2 dic, y la
           aurora se ve en el resto del fondo; mientras la foto falta, la
           aurora se ve a través del degradado semitransparente del hero. */}
-      <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 0, background: "#060B14", overflow: "hidden" }}>
+      <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 0, background: light ? "transparent" : "#060B14", overflow: "hidden" }}>
         {/* Aurora en todo el fondo: 5 manchas de verde y azul repartidas
             de arriba a abajo, con flujo ondulante bien visible (29 nov
             2026, Jonathan: «Sí, que se mueva más»). */}
+        {/* VARIANTE CLARA (3 dic 2026, variante C de la página de
+            propuestas `propuestas-modo-claro`, elección de Jonathan:
+            aurora pastel tenue en modo claro + brillo en las tarjetas,
+            SIN partículas). Con `light`, las 5 manchas son las MISMAS
+            (misma posición, mismos keyframes auroraDrift/auroraDriftAlt,
+            mismas duraciones 8-10 s y mismo recorrido ±20% que la
+            variante B de la oscura): solo cambia el color a pastel
+            (menta, celeste, lavanda, durazno) con opacidad baja, y el
+            fondo es transparente para que se vea sobre el blanco del
+            modo claro. Sin partículas de ningún tipo en claro (las
+            bolitas flotantes se quitaron en la #510 y no vuelven). */}
         <style>{`
           {/* Flujo ondulante como aurora de verdad: varias fases por ciclo
               (0% y 100% coinciden para un bucle sin salto), recorrido
@@ -80,7 +91,7 @@ const CosmicBackground = () => {
             className="aurora-blob"
             style={{
               top: "-8%", left: "-5%", width: "55%", height: "45%",
-              background: "radial-gradient(ellipse, rgba(52,211,153,0.30) 0%, rgba(52,211,153,0) 70%)",
+              background: light ? "radial-gradient(ellipse, rgba(167,243,208,0.30) 0%, rgba(167,243,208,0) 70%)" : "radial-gradient(ellipse, rgba(52,211,153,0.30) 0%, rgba(52,211,153,0) 70%)",
               animation: "auroraDrift 9s ease-in-out infinite",
               animationDelay: "-4s",
             }}
@@ -89,7 +100,7 @@ const CosmicBackground = () => {
             className="aurora-blob"
             style={{
               top: "12%", left: "32%", width: "50%", height: "45%",
-              background: "radial-gradient(ellipse, rgba(56,189,248,0.26) 0%, rgba(56,189,248,0) 70%)",
+              background: light ? "radial-gradient(ellipse, rgba(186,230,253,0.28) 0%, rgba(186,230,253,0) 70%)" : "radial-gradient(ellipse, rgba(56,189,248,0.26) 0%, rgba(56,189,248,0) 70%)",
               animation: "auroraDriftAlt 10s ease-in-out infinite",
               animationDelay: "-11s",
             }}
@@ -98,7 +109,7 @@ const CosmicBackground = () => {
             className="aurora-blob"
             style={{
               top: "32%", left: "65%", width: "45%", height: "45%",
-              background: "radial-gradient(ellipse, rgba(45,212,191,0.20) 0%, rgba(45,212,191,0) 70%)",
+              background: light ? "radial-gradient(ellipse, rgba(221,214,254,0.26) 0%, rgba(221,214,254,0) 70%)" : "radial-gradient(ellipse, rgba(45,212,191,0.20) 0%, rgba(45,212,191,0) 70%)",
               animation: "auroraDrift 8s ease-in-out infinite",
               animationDelay: "-7s",
             }}
@@ -107,7 +118,7 @@ const CosmicBackground = () => {
             className="aurora-blob"
             style={{
               top: "55%", left: "-8%", width: "55%", height: "45%",
-              background: "radial-gradient(ellipse, rgba(56,189,248,0.22) 0%, rgba(56,189,248,0) 70%)",
+              background: light ? "radial-gradient(ellipse, rgba(254,215,170,0.24) 0%, rgba(254,215,170,0) 70%)" : "radial-gradient(ellipse, rgba(56,189,248,0.22) 0%, rgba(56,189,248,0) 70%)",
               animation: "auroraDriftAlt 10s ease-in-out infinite",
               animationDelay: "-2s",
             }}
@@ -116,7 +127,7 @@ const CosmicBackground = () => {
             className="aurora-blob"
             style={{
               top: "75%", left: "38%", width: "50%", height: "45%",
-              background: "radial-gradient(ellipse, rgba(52,211,153,0.20) 0%, rgba(52,211,153,0) 70%)",
+              background: light ? "radial-gradient(ellipse, rgba(153,246,228,0.22) 0%, rgba(153,246,228,0) 70%)" : "radial-gradient(ellipse, rgba(52,211,153,0.20) 0%, rgba(52,211,153,0) 70%)",
               animation: "auroraDrift 9s ease-in-out infinite",
               animationDelay: "-9s",
             }}

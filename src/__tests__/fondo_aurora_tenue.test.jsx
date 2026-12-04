@@ -203,16 +203,19 @@ describe('fondo con aurora en todo el fondo', () => {
     expect(src).toContain('pointerEvents: "none"');
   });
 
-  it('se pinta con la base oscura y App.jsx lo sigue mostrando solo en oscuro', () => {
+  it('se pinta con la base oscura y App.jsx lo sigue montando en oscuro', () => {
     const html = renderToStaticMarkup(<CosmicBackground />);
     expect(html).toContain('aurora-blob');
     expect(html).toContain('#060B14');
     const app = read('../App.jsx');
     expect(app).toContain('{dark && <CosmicBackground />}');
-    // El contenedor de la app es transparente en oscuro (la aurora se ve
-    // a través de él) y position: relative después de la capa de aurora
-    // en el árbol, así que el contenido queda por encima de la aurora.
-    expect(app).toContain('background: dark ? "transparent"');
+    // El contenedor de la app es transparente en ambos modos (la aurora
+    // se ve a través de él) y position: relative después de la capa de
+    // aurora en el árbol, así que el contenido queda por encima de la
+    // aurora. En claro es igual que en oscuro desde la aurora clara
+    // (3 dic 2026): antes era `dark ? "transparent" : T.bg`, y T.bg en
+    // claro (#FFFFFF) es igual al --bg del body (#fff).
+    expect(app).toContain('background: "transparent"');
   });
 
   // La #509 solo revisaba CosmicBackground.jsx y dejó pasar la segunda capa

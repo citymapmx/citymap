@@ -62,11 +62,12 @@ describe('aurora variante B: más movimiento, mismo contraste', () => {
     // movimiento inconfundible a simple vista.
     expect(src).toContain('opacity: 0.7');
     expect(src).toContain('opacity: 1;');
-    // Cobertura intacta: 5 manchas de arriba a abajo, mismo blur, mismo fondo.
+    // Cobertura intacta: 5 manchas de arriba a abajo, mismo blur, mismo fondo
+    // (ahora con rama clara: en oscuro sigue siendo "#060B14").
     const blobs = [...src.matchAll(/className="aurora-blob"/g)];
     expect(blobs.length).toBe(5);
     expect(src).toContain('filter: blur(36px)');
-    expect(src).toContain('background: "#060B14"');
+    expect(src).toContain('background: light ? "transparent" : "#060B14"');
   });
 
   it('sigue respetando prefers-reduced-motion y sin tapar el contenido', () => {
@@ -78,11 +79,12 @@ describe('aurora variante B: más movimiento, mismo contraste', () => {
     expect(html).not.toContain('z-index:-1');
   });
 
-  it('la aurora sigue siendo solo de modo oscuro (no hay aurora en claro)', () => {
+  it('la aurora ya no es solo de modo oscuro: en claro va la versión pastel con el mismo movimiento', () => {
     const app = read('../App.jsx');
-    // Las dos monturas son {dark && <CosmicBackground />}: en claro no
-    // se monta nada nuevo con este cambio.
+    // Las dos monturas oscuras siguen, y ahora hay dos claras.
     const mounts = [...app.matchAll(/\{dark && <CosmicBackground \/>\}/g)];
     expect(mounts.length).toBe(2);
+    const lightMounts = [...app.matchAll(/\{!dark && <CosmicBackground light \/>\}/g)];
+    expect(lightMounts.length).toBe(2);
   });
 });
