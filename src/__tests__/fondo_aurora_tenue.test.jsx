@@ -70,16 +70,19 @@ describe('fondo con aurora en todo el fondo', () => {
     expect(Math.max(...tops)).toBeGreaterThanOrEqual(60);
   });
 
-  it('se nota bien: verde y azul con opacidad claramente visible (0.20–0.30)', () => {
+  it('se nota bien: verde y azul con opacidad claramente visible (0.20–0.30) EN LA RAMA OSCURA', () => {
     expect(src).toContain('rgba(52,211,153,');
     expect(src).toContain('rgba(56,189,248,');
-    const alphas = [...src.matchAll(/rgba\(\d+,\d+,\d+,([0-9.]+)\)/g)]
-      .map((m) => parseFloat(m[1]))
-      .filter((a) => a > 0);
-    expect(alphas.length).toBeGreaterThan(0);
+    // Solo la rama oscura (la segunda del ternario `light ? ... : ...`):
+    // la clara lleva alfas 0.46-0.55 desde el bug del 3 dic 2026
+    // (con 0.22-0.30 el tinte sobre blanco era ΔRGB ≈ 5, invisible),
+    // así que el tope 0.32 solo aplica a la oscura.
+    const darkAlphas = [...src.matchAll(/: "radial-gradient\(ellipse, rgba\(\d+,\d+,\d+,([0-9.]+)\)/g)]
+      .map((m) => parseFloat(m[1]));
+    expect(darkAlphas.length).toBe(5);
     // Suficiente para verse en el teléfono, sin pasarse a chillón.
-    expect(Math.max(...alphas)).toBeLessThanOrEqual(0.32);
-    expect(Math.min(...alphas)).toBeGreaterThanOrEqual(0.18);
+    expect(Math.max(...darkAlphas)).toBeLessThanOrEqual(0.32);
+    expect(Math.min(...darkAlphas)).toBeGreaterThanOrEqual(0.18);
   });
 
   it('se mueve bien: flujo ondulante visible con pulso de opacidad, ciclos de 8-10 s (variante B, 3 dic 2026)', () => {

@@ -30,10 +30,24 @@ const CosmicBackground = ({ light = false }) => {
             (misma posición, mismos keyframes auroraDrift/auroraDriftAlt,
             mismas duraciones 8-10 s y mismo recorrido ±20% que la
             variante B de la oscura): solo cambia el color a pastel
-            (menta, celeste, lavanda, durazno) con opacidad baja, y el
-            fondo es transparente para que se vea sobre el blanco del
-            modo claro. Sin partículas de ningún tipo en claro (las
-            bolitas flotantes se quitaron en la #510 y no vuelven). */}
+            (menta, celeste, lavanda, durazno) y el fondo es transparente
+            para que se vea sobre el blanco del modo claro. Sin
+            partículas de ningún tipo en claro (las bolitas flotantes se
+            quitaron en la #510 y no vuelven).
+            BUG 3 dic 2026 (Jonathan: «El modo claro no tiene aurora»):
+            con alfas 0.22-0.30 el tinte MEDIDO sobre blanco era ΔRGB ≈ 5
+            (p. ej. (250,249,255) frente a (255,255,255)), invisible en
+            el teléfono aunque las manchas existieran y se movieran en el
+            DOM. NO era una capa tapándola: la prueba con manchas
+            opacas y fuertes se veía perfecta en los huecos (verde
+            (14,204,14), naranja (254,169,14)) y elementsFromPoint
+            mostró toda la cadena transparente hasta data-city-home.
+            Por eso los alfas claros suben a 0.46-0.55 con tonos más
+            saturados: el tinte medido queda en ΔRGB ≈ 40-70 en el
+            centro de cada mancha (≈ 25-45 con el pulso en 0.7), pastel
+            visible sin estorbar la lectura (el texto oscuro sobre
+            estos tonos sigue con contraste > 10:1). El test fija un
+            alfa mínimo de 0.45 para que no vuelva a quedar invisible. */}
         <style>{`
           {/* Flujo ondulante como aurora de verdad: varias fases por ciclo
               (0% y 100% coinciden para un bucle sin salto), recorrido
@@ -91,7 +105,7 @@ const CosmicBackground = ({ light = false }) => {
             className="aurora-blob"
             style={{
               top: "-8%", left: "-5%", width: "55%", height: "45%",
-              background: light ? "radial-gradient(ellipse, rgba(167,243,208,0.30) 0%, rgba(167,243,208,0) 70%)" : "radial-gradient(ellipse, rgba(52,211,153,0.30) 0%, rgba(52,211,153,0) 70%)",
+              background: light ? "radial-gradient(ellipse, rgba(134,239,172,0.55) 0%, rgba(134,239,172,0) 70%)" : "radial-gradient(ellipse, rgba(52,211,153,0.30) 0%, rgba(52,211,153,0) 70%)",
               animation: "auroraDrift 9s ease-in-out infinite",
               animationDelay: "-4s",
             }}
@@ -100,7 +114,7 @@ const CosmicBackground = ({ light = false }) => {
             className="aurora-blob"
             style={{
               top: "12%", left: "32%", width: "50%", height: "45%",
-              background: light ? "radial-gradient(ellipse, rgba(186,230,253,0.28) 0%, rgba(186,230,253,0) 70%)" : "radial-gradient(ellipse, rgba(56,189,248,0.26) 0%, rgba(56,189,248,0) 70%)",
+              background: light ? "radial-gradient(ellipse, rgba(125,211,252,0.52) 0%, rgba(125,211,252,0) 70%)" : "radial-gradient(ellipse, rgba(56,189,248,0.26) 0%, rgba(56,189,248,0) 70%)",
               animation: "auroraDriftAlt 10s ease-in-out infinite",
               animationDelay: "-11s",
             }}
@@ -109,7 +123,7 @@ const CosmicBackground = ({ light = false }) => {
             className="aurora-blob"
             style={{
               top: "32%", left: "65%", width: "45%", height: "45%",
-              background: light ? "radial-gradient(ellipse, rgba(221,214,254,0.26) 0%, rgba(221,214,254,0) 70%)" : "radial-gradient(ellipse, rgba(45,212,191,0.20) 0%, rgba(45,212,191,0) 70%)",
+              background: light ? "radial-gradient(ellipse, rgba(167,139,250,0.50) 0%, rgba(167,139,250,0) 70%)" : "radial-gradient(ellipse, rgba(45,212,191,0.20) 0%, rgba(45,212,191,0) 70%)",
               animation: "auroraDrift 8s ease-in-out infinite",
               animationDelay: "-7s",
             }}
@@ -118,7 +132,7 @@ const CosmicBackground = ({ light = false }) => {
             className="aurora-blob"
             style={{
               top: "55%", left: "-8%", width: "55%", height: "45%",
-              background: light ? "radial-gradient(ellipse, rgba(254,215,170,0.24) 0%, rgba(254,215,170,0) 70%)" : "radial-gradient(ellipse, rgba(56,189,248,0.22) 0%, rgba(56,189,248,0) 70%)",
+              background: light ? "radial-gradient(ellipse, rgba(253,186,116,0.48) 0%, rgba(253,186,116,0) 70%)" : "radial-gradient(ellipse, rgba(56,189,248,0.22) 0%, rgba(56,189,248,0) 70%)",
               animation: "auroraDriftAlt 10s ease-in-out infinite",
               animationDelay: "-2s",
             }}
@@ -127,7 +141,7 @@ const CosmicBackground = ({ light = false }) => {
             className="aurora-blob"
             style={{
               top: "75%", left: "38%", width: "50%", height: "45%",
-              background: light ? "radial-gradient(ellipse, rgba(153,246,228,0.22) 0%, rgba(153,246,228,0) 70%)" : "radial-gradient(ellipse, rgba(52,211,153,0.20) 0%, rgba(52,211,153,0) 70%)",
+              background: light ? "radial-gradient(ellipse, rgba(94,234,212,0.46) 0%, rgba(94,234,212,0) 70%)" : "radial-gradient(ellipse, rgba(52,211,153,0.20) 0%, rgba(52,211,153,0) 70%)",
               animation: "auroraDrift 9s ease-in-out infinite",
               animationDelay: "-9s",
             }}
