@@ -472,7 +472,15 @@ export const useDataStore = create((set, get) => ({
     const request = (async () => {
       try {
         const filters = `status=eq.approved&plan=neq.menu&${getCityFilterEq(targetCity)}`;
-        const columns = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,plan,city_slug,status,slug,badge,is_catalog,booking_config,price";
+        // F2-P2 (4 dic 2026): la fila de highlights ya lleva los campos
+        // que la ficha pinta (descripción, web, dirección, horario,
+        // teléfono, tagline). Antes la tarjeta de TOP RATED llegaba sin
+        // ellos y la ficha dependía por completo de que la consulta
+        // fullBusiness la completara; con la F2-P1 el render ya no
+        // depende de eso, pero esta es la defensa en profundidad: si la
+        // completitud falla, la ficha igual pinta lo principal. Costo:
+        // unas decenas de KB más en esta consulta de 10 filas.
+        const columns = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,plan,city_slug,status,slug,badge,is_catalog,booking_config,description,website,address,schedule,phone,tagline,price";
         const ratedRequest = sb.get("businesses", `?select=${columns}&${filters}&review_count=gt.0&order=rating.desc.nullslast,review_count.desc,id.desc&limit=10`);
         const favoriteRequest = (async () => {
           const ids = Object.entries(get().globalFavCounts).filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1]).map(([id]) => id);
@@ -490,7 +498,9 @@ export const useDataStore = create((set, get) => ({
         const [rated, favorites] = await Promise.all([ratedRequest, favoriteRequest]);
         if (get().mapPinsCity !== targetCity) return;
         if (!Array.isArray(rated)) throw new Error("Invalid ranked businesses response");
-        const unique = new Map([...rated, ...favorites].map(b => [b.id, { ...b, photos: get().parseJSON(b.photos) }]));
+        // El horario se parsea como en loadCityPins: PostgREST lo puede
+        // devolver como texto y la ficha lo espera como objeto.
+        const unique = new Map([...rated, ...favorites].map(b => [b.id, { ...b, photos: get().parseJSON(b.photos), schedule: get().parseJSON(b.schedule) }]));
         set({ homeHighlights: Array.from(unique.values()), highlightsCity: targetCity });
       } catch (e) {
         console.warn("Error fetching home highlights", e);

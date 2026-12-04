@@ -39,7 +39,7 @@ describe('tarjeta para compartir el negocio', () => {
     expect(detail).toContain("const ShareCardSheet = lazy(() => import('../components/ShareCardSheet.jsx'))");
     expect(detail).toContain('const [showShareCard, setShowShareCard] = useState(false)');
     expect(detail).toContain('setShowShareCard(true)');
-    expect(detail).toContain('<ShareCardSheet biz={selected}');
+    expect(detail).toContain('<ShareCardSheet biz={business}');
     // El corazón al guardar sigue intacto en su sitio.
     expect(detail).toContain('SaveHeartButton');
   });
