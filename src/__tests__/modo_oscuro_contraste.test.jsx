@@ -184,9 +184,9 @@ describe('modo oscuro: contraste en todo el sitio', () => {
     expect(block).not.toContain('opacity: 0.8');
   });
 
-  it('navegación inferior: propuesta A (3 dic 2026) — inactivos #A1A1AA en los dos modos, sin #D4D4D8', () => {
+  it('navegación inferior: propuesta A en oscuro, cristal claro en claro (corrección 3 dic 22:08) — inactivos #A1A1AA en oscuro y #52525B en claro, sin #D4D4D8', () => {
     const src = read('../components/BottomNav.jsx');
-    expect(src).toContain('color={isActive ? "#F4F4F5" : "#A1A1AA"}');
+    expect(src).toContain('color={isActive ? (dark ? "#F4F4F5" : "#18181B") : (dark ? "#A1A1AA" : "#52525B")}');
     expect(src).not.toContain('dark ? "#D4D4D8"');
   });
 
