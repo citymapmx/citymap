@@ -123,8 +123,10 @@ export function EventsCarouselSk({ dark }) {
   // y el mismo ancho min(28%, 300px) que la tarjeta real, así que el alto
   // se sigue solo, en teléfono y en escritorio. Son 4 tarjetas de
   // esqueleto: 3 completas + el adelanto de la 4.ª, como el carrusel real
-  // (a 390 px el total es ~275 px: encabezado 26 + 16 + póster ~145 +
-  // cuerpo 72 + margen 16).
+  // (a 390 px el total es ~203 px: encabezado 26 + 16 + póster ~145 +
+  // 16 de padding; +16 px de margen inferior fuera de la sección). La tarjeta es SOLO el póster (3 dic 2026,
+  // Jonathan): sin cuerpo de título/meta debajo, así que el esqueleto
+  // tampoco lo lleva.
   return (
     <div style={{ margin: '0 0 16px' }}>
       <div style={{ margin: '0 20px 16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
@@ -134,15 +136,6 @@ export function EventsCarouselSk({ dark }) {
         {[0, 1, 2, 3].map((i) => (
           <div key={i} style={{ flex: '0 0 min(28%, 300px)' }}>
             <Sk w="100%" r={16} dark={dark} style={{ aspectRatio: '3 / 4' }} />
-            <div style={{ padding: '8px 10px 12px' }}>
-              <Sk w="85%" h={12} r={6} dark={dark} />
-              <div style={{ marginTop: 6 }}>
-                <Sk w="70%" h={12} r={6} dark={dark} />
-              </div>
-              <div style={{ marginTop: 8 }}>
-                <Sk w="60%" h={14} r={6} dark={dark} />
-              </div>
-            </div>
           </div>
         ))}
       </div>

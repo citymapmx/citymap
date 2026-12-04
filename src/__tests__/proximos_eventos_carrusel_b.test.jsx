@@ -25,7 +25,6 @@ function renderCarousel(props = {}) {
     <EventPeekCarousel
       events={events}
       onSelect={() => {}}
-      cityName={() => 'Guadalajara'}
       T={{ text: '#111', sub: '#666', border: '#ddd', card: '#fff' }}
       {...props}
     />,
@@ -37,8 +36,13 @@ describe('próximos eventos: carrusel B (sin movimiento, con peek)', () => {
     const html = renderCarousel();
     expect(MAX_EVENTS).toBe(10);
     expect(html.match(/<article/g)).toHaveLength(10);
-    expect(html).toContain('>Evento 1</h3>');
-    expect(html).toContain('>Evento 10</h3>');
+    // La tarjeta es solo el póster (3 dic 2026, Jonathan): el título no
+    // se ve, vive solo en el alt de la imagen y en el aria-label de la
+    // tarjeta.
+    expect(html).toContain('alt="Evento 1"');
+    expect(html).toContain('aria-label="Evento 1"');
+    expect(html).toContain('alt="Evento 10"');
+    expect(html).not.toContain('<h3');
     // The 11th and 12th events stay out of the carousel.
     expect(html).not.toContain('Evento 11');
     expect(html).not.toContain('Evento 12');
@@ -91,22 +95,32 @@ describe('próximos eventos: carrusel B (sin movimiento, con peek)', () => {
     expect(html).toContain('scroll-padding:0 20px');
   });
 
-  it('each card shows photo, title, date and venue', () => {
-    const html = renderCarousel({ events: events.slice(0, 3), pillLabel: () => '4 DIC' });
+  it('each card is only the poster: no visible title or meta below it', () => {
+    // La tarjeta es solo el póster con las 4 esquinas redondeadas
+    // (3 dic 2026, Jonathan): sin cuerpo blanco abajo, sin título
+    // visible en 2 líneas ni meta fecha · recinto. El título vive solo
+    // en el alt y en el aria-label; la fecha, solo en la píldora.
+    const html = renderCarousel({ events: events.slice(0, 3), datePill: () => 'Hoy' });
     expect(html.match(/<article/g)).toHaveLength(3);
     expect(html).toContain('poster-1.jpg');
-    expect(html).toContain('>Evento 1</h3>');
-    // Fecha (la etiqueta que pasa el llamador) + recinto.
-    expect(html).toContain('4 DIC · Recinto 1');
-    expect(html).toContain('4 DIC · Recinto 2');
-    expect(html).toContain('4 DIC · Recinto 3');
-    // Sin pillLabel la fecha sale corta del evento («10 de nov», es-MX) + recinto.
-    const plain = renderCarousel({ events: events.slice(0, 1) });
-    expect(plain).toMatch(/10 de nov/i);
-    expect(plain).toContain('Recinto 1');
-    // Sin recinto, el lugar es la ciudad.
-    const noVenue = renderCarousel({ events: [{ ...makeEvent(0), raw: { id: 1 } }] });
-    expect(noVenue).toContain('Guadalajara');
+    expect(html).not.toContain('<h3');
+    expect(html).not.toContain('font-size:11px');
+    expect(html).not.toContain('font-size:12px');
+    expect(html).not.toContain('Recinto 1');
+    expect(html).not.toContain('Recinto 2');
+    expect(html).not.toContain('Recinto 3');
+    // Sin fecha visible en el cuerpo: ni la corta del evento ni el rango.
+    expect(html).not.toMatch(/10 de nov/i);
+    // El título sigue en el alt y en el aria-label de cada tarjeta.
+    expect(html).toContain('alt="Evento 1"');
+    expect(html).toContain('aria-label="Evento 1"');
+    expect(html).toContain('alt="Evento 3"');
+    // La píldora de fecha sí sigue sobre el póster.
+    expect(html.match(/>Hoy</g)).toHaveLength(3);
+    expect(html).toContain('background:#111111');
+    // La tarjeta tiene las 4 esquinas redondeadas (radio 16, sin cuerpo
+    // que las rompa abajo).
+    expect(html).toContain('border-radius:16px');
   });
 
   it('shows the heading without a subheading, same size as the other section titles', () => {
@@ -159,18 +173,23 @@ describe('próximos eventos: carrusel B (sin movimiento, con peek)', () => {
   it('shows the black fallback with the title for events without a poster', () => {
     const noImg = [{ ...makeEvent(0), img: null }, ...events.slice(1)];
     const html = renderCarousel({ events: noImg });
-    expect(html).toContain('Evento 1');
+    // Excepción (3 dic 2026, Jonathan): sin póster, el título sí se ve
+    // en el fallback (si no, no se sabría qué evento es).
+    expect(html).toContain('>Evento 1</div>');
+    expect(html).toContain('aria-label="Evento 1"');
     expect(html.match(/<article/g)).toHaveLength(10);
   });
 
-  it('never shows a bare black card while a poster loads: shimmer + title placeholder', () => {
+  it('never shows a bare black card while a poster loads: shimmer, no visible title', () => {
     const html = renderCarousel();
-    // Un placeholder por tarjeta con póster (10): el shimmer del repo más
-    // el título del evento, debajo del <img> que lo tapa al cargar.
+    // Un placeholder por tarjeta con póster (10): solo el shimmer del
+    // repo debajo del <img> que lo tapa al cargar. El título ya no se ve
+    // en el placeholder: aparece solo 2 veces por tarjeta, en el alt de
+    // la imagen y en el aria-label del artículo.
     expect(html.match(/skel-shimmer/g)).toHaveLength(10);
-    expect(html).toContain('Evento 5');
-    expect(html).toContain('Evento 6');
-    expect(html).toContain('Evento 7');
+    expect(html.match(/Evento 5/g)).toHaveLength(2);
+    expect(html.match(/Evento 6/g)).toHaveLength(2);
+    expect(html.match(/Evento 7/g)).toHaveLength(2);
   });
 
   it('the first card image is eager at 400 px, the rest lazy', () => {

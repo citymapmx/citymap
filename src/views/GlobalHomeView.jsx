@@ -741,9 +741,7 @@ export default function GlobalHomeView() {
               <EventPeekCarousel
                 events={upcomingEvents}
                 onSelect={(item) => openItem(item)}
-                cityName={(slug) => cityBySlug.get(slug)?.name || ''}
                 datePill={datePillFor}
-                lang={lang}
                 T={T}
               />
             )}
