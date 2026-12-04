@@ -46,16 +46,19 @@ describe('aurora variante B: más movimiento, mismo contraste', () => {
   });
 
   it('colores y opacidades NO cambiaron: mismo verde/azul, mismos alfas, mismo pulso', () => {
-    // Los 5 degradados son los mismos de antes (verde 52,211,153 y azul
-    // 56,189,248 / 45,212,191 con alfas 0.30/0.26/0.20/0.22/0.20).
+    // Los 5 degradados OSCUROS son los mismos de antes (verde 52,211,153
+    // y azul 56,189,248 / 45,212,191 con alfas 0.30/0.26/0.20/0.22/0.20).
     expect(src).toContain('rgba(52,211,153,0.30)');
     expect(src).toContain('rgba(56,189,248,0.26)');
     expect(src).toContain('rgba(45,212,191,0.20)');
     expect(src).toContain('rgba(56,189,248,0.22)');
     expect(src).toContain('rgba(52,211,153,0.20)');
-    const alphas = [...src.matchAll(/rgba\(\d+,\d+,\d+,([0-9.]+)\)/g)]
-      .map((m) => parseFloat(m[1]))
-      .filter((a) => a > 0);
+    // Solo la rama oscura (la segunda del ternario): la clara lleva
+    // alfas 0.46-0.55 desde el bug del 3 dic 2026 (con 0.22-0.30 el
+    // tinte sobre blanco era ΔRGB ≈ 5, invisible en el teléfono).
+    const alphas = [...src.matchAll(/: "radial-gradient\(ellipse, rgba\(\d+,\d+,\d+,([0-9.]+)\)/g)]
+      .map((m) => parseFloat(m[1]));
+    expect(alphas.length).toBe(5);
     expect(Math.max(...alphas)).toBeLessThanOrEqual(0.32);
     expect(Math.min(...alphas)).toBeGreaterThanOrEqual(0.18);
     // Pulso de opacidad por mancha intacto (0.7-1): es lo que hace el

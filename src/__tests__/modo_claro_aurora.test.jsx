@@ -15,20 +15,24 @@ describe('modo claro: aurora pastel con el mismo movimiento que la oscura', () =
   const src = read('../components/ui/CosmicBackground.jsx');
   const app = read('../App.jsx');
 
-  it('la versión clara existe: tonos pastel (menta, celeste, lavanda, durazno) con opacidad baja', () => {
-    expect(src).toContain('rgba(167,243,208,0.30)'); // menta
-    expect(src).toContain('rgba(186,230,253,0.28)'); // celeste
-    expect(src).toContain('rgba(221,214,254,0.26)'); // lavanda
-    expect(src).toContain('rgba(254,215,170,0.24)'); // durazno
-    expect(src).toContain('rgba(153,246,228,0.22)'); // aqua-menta
-    // Opacidad baja: los alfas de la rama clara no pasan de 0.32.
-    // (La rama clara es la parte `light ? "radial-gradient..."` de cada
-    // línea: la misma línea trae también la rama oscura.)
+  it('la versión clara existe: tonos pastel (menta, celeste, lavanda, durazno) con opacidad SUFICIENTE para verse sobre blanco', () => {
+    expect(src).toContain('rgba(134,239,172,0.55)'); // menta
+    expect(src).toContain('rgba(125,211,252,0.52)'); // celeste
+    expect(src).toContain('rgba(167,139,250,0.50)'); // lavanda
+    expect(src).toContain('rgba(253,186,116,0.48)'); // durazno
+    expect(src).toContain('rgba(94,234,212,0.46)'); // aqua-menta
+    // BUG 3 dic 2026 (Jonathan: «El modo claro no tiene aurora»): con
+    // alfas 0.22-0.30 el tinte MEDIDO sobre blanco era ΔRGB ≈ 5,
+    // invisible en el teléfono. Los alfas claros tienen que ser altos
+    // (mínimo 0.45, para que con el pulso en 0.7 el tinte siga en
+    // ΔRGB ≈ 25) y con tonos más saturados que el pastel pálido de
+    // antes. (La rama clara es la parte `light ? "radial-gradient..."`
+    // de cada línea: la misma línea trae también la rama oscura.)
     const lightAlphas = [...src.matchAll(/light \? "radial-gradient\(ellipse, rgba\(\d+,\d+,\d+,([0-9.]+)\)/g)]
       .map((m) => parseFloat(m[1]));
     expect(lightAlphas.length).toBe(5);
-    expect(Math.max(...lightAlphas)).toBeLessThanOrEqual(0.32);
-    expect(Math.min(...lightAlphas)).toBeGreaterThanOrEqual(0.20);
+    expect(Math.min(...lightAlphas)).toBeGreaterThanOrEqual(0.45);
+    expect(Math.max(...lightAlphas)).toBeLessThanOrEqual(0.60);
     // Los colores oscuros siguen intactos en su rama.
     expect(src).toContain('rgba(52,211,153,0.30)');
     expect(src).toContain('rgba(56,189,248,0.26)');
@@ -60,7 +64,7 @@ describe('modo claro: aurora pastel con el mismo movimiento que la oscura', () =
   it('la clara pinta transparente (sin fondo oscuro) y la oscura conserva su base', () => {
     const lightHtml = renderToStaticMarkup(<CosmicBackground light />);
     expect(lightHtml).toContain('transparent');
-    expect(lightHtml).toContain('rgba(167,243,208,0.30)');
+    expect(lightHtml).toContain('rgba(134,239,172,0.55)');
     expect(lightHtml).not.toContain('#060B14');
     expect(lightHtml).not.toContain('#0F172A');
     const darkHtml = renderToStaticMarkup(<CosmicBackground />);
