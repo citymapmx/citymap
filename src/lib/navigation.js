@@ -33,6 +33,24 @@ import { normalizeHeading, headingDelta } from "./compass.js";
 export const NAV_MAP_HEADING_STEP_DEG = 20;
 export const NAV_MAP_HEADING_DEAD_ZONE_DEG = 4;
 
+// Épsilon de cámara quieta en navegación (4 dic 2026, mapa en blanco
+// al iniciar ruta): por debajo de 1e-7° (~1 cm) el centro no se movió
+// de forma apreciable. El loop rAF de GMap salta el setCenter en ese
+// caso: con el GPS quieto el setCenter por frame (777 llamadas en
+// ~15 s) congelaba la transición de zoom 15→18 sin completar.
+export const NAV_CAM_STILL_EPS_DEG = 1e-7;
+
+// ¿Se movió la cámara de forma apreciable? Devuelve false si el nuevo
+// centro difiere del actual en menos del épsilon en lat y lng (cámara
+// quieta). Sin datos válidos devuelve true (mejor centrar que quedarse
+// sin centro).
+export function camMoved(from, to, epsDeg = NAV_CAM_STILL_EPS_DEG) {
+  if (!from || !to) return true;
+  if (!Number.isFinite(from.lat) || !Number.isFinite(from.lng)
+    || !Number.isFinite(to.lat) || !Number.isFinite(to.lng)) return true;
+  return Math.abs(to.lat - from.lat) >= epsDeg || Math.abs(to.lng - from.lng) >= epsDeg;
+}
+
 // Paso suave del rumbo del mapa hacia el objetivo por el camino corto
 // (30 nov 2026, mapa que gira en navegación): de 350° a 10° son +20°
 // por el 0, no -340°; de 10° a 350° son -20°. Dentro de la zona muerta

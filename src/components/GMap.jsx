@@ -8,7 +8,7 @@ import { createOverlayMarker } from "../lib/googleOverlayMarker.js";
 import { haversineMeters } from "../lib/placeIdMatch.js";
 import { isKnownGasBrand } from "../lib/gasBrands.js";
 import { parseRouteSteps } from "../lib/route.js";
-import { smoothMapHeading, pinOffsetForHeading, navArrowOffsetPx, NAV_MAP_HEADING_DEAD_ZONE_DEG } from "../lib/navigation.js";
+import { smoothMapHeading, pinOffsetForHeading, navArrowOffsetPx, NAV_MAP_HEADING_DEAD_ZONE_DEG, camMoved } from "../lib/navigation.js";
 import { smoothNavStep } from "../lib/navSmoothing.js";
 import { headingDelta } from "../lib/compass.js";
 import { GMAPS_KEY } from "../lib/supabase.js";
@@ -696,7 +696,17 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           }
           const cam = smoothNavStep(navCameraRef.current ?? camTarget, camTarget, dt, Infinity);
           navCameraRef.current = cam;
-          map.current.setCenter(cam);
+          // (4 dic 2026, mapa en blanco al iniciar ruta): no llamar a
+          // setCenter si la cámara no se movió — con el GPS quieto el
+          // loop disparaba setCenter cada frame con valores casi
+          // idénticos (777 llamadas en ~15 s) y la transición de zoom
+          // 15→18 se congelaba sin completar (la capa de mosaicos se
+          // quedaba escalada a 0,125). Con movimiento real la llamada
+          // pasa igual y la flecha sigue deslizándose (tau 350 ms
+          // intacto). Sin centro actual no se puede comparar: centrar.
+          if (camMoved(center && { lat: center.lat(), lng: center.lng() }, cam)) {
+            map.current.setCenter(cam);
+          }
         } else {
           // En modo explorar la cámara no se toca, pero su referencia
           // se sincroniza con el centro real: al reanudar el
