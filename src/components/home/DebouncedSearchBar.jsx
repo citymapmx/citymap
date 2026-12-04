@@ -66,7 +66,7 @@ export default function DebouncedSearchBar({ initialValue, onSearch, dark }) {
       <style>{TYPEWRITER_CARET_STYLE}</style>
       <input role="searchbox" aria-label={t("home_buscar_lugares_eventos", "Buscar lugares y eventos")} autoComplete="off" enterKeyHint="search"
         className="inp hero-search-input"
-        style={{ width: "100%", minHeight: 40, boxSizing: "border-box", padding: "8px 48px 8px 44px", border: "none", borderRadius: 100, color: dark ? "#F4F4F5" : "#18181B", fontSize: 16, fontWeight: 500, gridArea:"1 / 1",height:"100%", textAlign: "left" }}
+        style={{ width: "100%", minHeight: 40, boxSizing: "border-box", padding: "8px 48px 8px 44px", border: "none", borderRadius: 100, color: dark ? "#FFFFFF" : "#20242C", fontSize: 16, fontWeight: 500, gridArea:"1 / 1",height:"100%", textAlign: "left" }}
         placeholder="" value={localSearch}
         onFocus={() => setFocusedPlaceholder(animatedHint)} onBlur={() => setFocusedPlaceholder(null)}
         onChange={event => setLocalSearch(event.target.value)}
@@ -74,20 +74,25 @@ export default function DebouncedSearchBar({ initialValue, onSearch, dark }) {
       />
       {/* Pista partida como el buscador del selector de ciudad
           (CountryPickerDropdown.jsx, 2 dic 2026, Jonathan: letras
-          blancas con azul, como el selector): «Buscar » en #A1A1AA y
-          la palabra en azul #60A5FA — los valores oscuros del
-          selector, porque la píldora del hero ahora es negra en los
-          dos modos. El texto tecleado va en blanco #F4F4F5 (regla
-          .hero-search-input). Este componente se comparte con el muro,
-          así que el cambio lo alcanza también ahí. */}
+          blancas con azul, como el selector): «Buscar » en gris y
+          la palabra en azul #60A5FA. Los grises cambian por modo con
+          el cristal con tinte (variante D, 3 dic 2026): #CCD6E4 en
+          oscuro, #59616C en claro, para que la pista se lea sobre el
+          vidrio tintado; la palabra azul NO se toca. El texto
+          tecleado va en #FFFFFF / #20242C (regla .hero-search-input).
+          Este componente se comparte con el muro, así que el cambio
+          lo alcanza también ahí: en el muro el vidrio sigue siendo
+          el de antes (oscuro rgba(45,45,49,0.55), claro
+          rgba(255,255,255,0.55)) y estos grises por modo se leen
+          bien sobre los dos. */}
       {!localSearch && (() => { const hint = focusedPlaceholder ?? animatedHint; return (
-        <span aria-hidden="true" style={{gridArea:'1 / 1',alignSelf:'center',minWidth:0,maxWidth:'100%',padding:'8px 16px 8px 44px',zIndex:4,pointerEvents:'none',fontSize:'clamp(14px, 3.8vw, 16px)',fontWeight:500,lineHeight:'20px',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',textAlign:'left',color:'#A1A1AA'}}>{hint.slice(0, 7)}<span style={{ color: '#60A5FA' }}>{hint.slice(7)}</span><span className="typewriter-caret" aria-hidden="true">▏</span></span>
+        <span aria-hidden="true" style={{gridArea:'1 / 1',alignSelf:'center',minWidth:0,maxWidth:'100%',padding:'8px 16px 8px 44px',zIndex:4,pointerEvents:'none',fontSize:'clamp(14px, 3.8vw, 16px)',fontWeight:500,lineHeight:'20px',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',textAlign:'left',color: dark ? '#CCD6E4' : '#59616C'}}>{hint.slice(0, 7)}<span style={{ color: '#60A5FA' }}>{hint.slice(7)}</span><span className="typewriter-caret" aria-hidden="true">▏</span></span>
       ); })()}
       <span style={{ position: "absolute", left: 18, top: "50%", transform: "translateY(-50%)", zIndex: 5, pointerEvents: "none", display: "flex" }}>
-        <Icon name="search" size={19} color="#A1A1AA" />
+        <Icon name="search" size={19} color={dark ? '#DBEAFE' : '#374151'} />
       </span>
       {localSearch && <button type="button" aria-label={t("home_borrar_busqueda", "Borrar búsqueda")} onClick={handleClear}
-        style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", zIndex: 5, display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, border: 0, borderRadius: "50%", background: "transparent", color: "#F4F4F5", cursor: "pointer" }}>
+        style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", zIndex: 5, display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, border: 0, borderRadius: "50%", background: "transparent", color: dark ? "#F4F4F5" : "#20242C", cursor: "pointer" }}>
         <Icon name="x" size={18} color="currentColor" />
       </button>}
     </div>
