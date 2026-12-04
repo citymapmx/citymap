@@ -1,4 +1,4 @@
-import { eventCalendarDay, isListedEvent, formatEventCardDate, showEventCardDatePill, matchesDateFilter, matchesEventSearch, groupEventsByMonth, eventCoversDay } from '../lib/eventListing.js';
+import { eventCalendarDay, isListedEvent, formatEventCardDate, showEventCardDatePill, matchesDateFilter, matchesEventSearch, groupEventsByMonth, eventCoversDay, monthLabel } from '../lib/eventListing.js';
 import { matchesPriceFilter, priceSortValue, getEventPrice, formatEventTime12h } from '../lib/eventDetails.js';
 import { CITY_TZ } from '../lib/constants.js';
 import React, { useState, useMemo, useEffect } from "react";
@@ -262,6 +262,15 @@ export default function EventsView() {
   const activeFilterCount = (dateFilter !== "todos" ? 1 : 0) + (eventCategoryFilter !== "Todos" ? 1 : 0) + (priceFilter !== "todos" ? 1 : 0) + (sortBy !== "fecha" ? 1 : 0);
   const clearFilters = () => { setSearchQuery(""); setDateFilter("todos"); setCustomDate(""); setEventCategoryFilter("Todos"); setPriceFilter("todos"); setSortBy("fecha"); };
 
+  // Calendario mensual plegado (variante C, 3 dic 2026, Jonathan):
+  // oculto por defecto; la píldora de fecha de la fila del buscador lo
+  // despliega en línea y al tocarla de nuevo lo oculta. El calendario,
+  // sus puntos y su navegación por meses no cambian.
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  // Mes que muestra la píldora de fecha: el del día seleccionado, o el actual.
+  const pillMonthKey = (dateFilter === "custom" && customDate ? customDate : todayLocal).slice(0, 7);
+  const pillMonthLabel = monthLabel(pillMonthKey);
+
   // Calendario mensual (E1, 29 nov 2026): tocar un día filtra la lista a
   // ese día con el filtro de fecha personalizada que ya existe
   // (eventCoversDay: incluye eventos de varios días y la ocurrencia
@@ -296,7 +305,10 @@ export default function EventsView() {
     setSheetOpen(false);
   };
 
-  // Estilo compartido de las píldoras (fecha y categoría se ven igual).
+  // Estilo compartido de las píldoras (fecha y categoría se ven igual):
+  // ya miden ~35 px en vivo (≈36 px estilo Revista, variante C) con
+  // 8 px verticales; 10 px las dejaba en 39 px, más grandes que el
+  // objetivo. No se tocan.
   const chipStyle = (selected) => ({
     padding: "8px 16px",
     borderRadius: 9999,
@@ -475,10 +487,10 @@ export default function EventsView() {
         backdropFilter: dark ? "blur(24px) saturate(180%)" : undefined,
         WebkitBackdropFilter: dark ? "blur(24px) saturate(180%)" : undefined,
         borderBottom: `1px solid ${dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
-        padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 12px"
+        padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 4px"
       }}>
         {/* CityMap logo + subtitle + under-construction notice */}
-        <div style={{ textAlign: "center", marginBottom: 10 }}>
+        <div style={{ textAlign: "center", marginBottom: 4 }}>
           <img
             src="/citymap.mx.png"
             alt="CityMap"
@@ -510,11 +522,18 @@ export default function EventsView() {
         backdropFilter: dark ? "blur(24px) saturate(180%)" : undefined,
         WebkitBackdropFilter: dark ? "blur(24px) saturate(180%)" : undefined,
         borderBottom: `1px solid ${dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
-        padding: "12px 20px"
+        padding: "8px 20px 12px"
       }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {/* ── FILA BUSCADOR + PÍLDORA DE FECHA (variante C, 3 dic 2026,
+              Jonathan): el buscador compacto (42 px) y la píldora
+              «📅 Diciembre 2026» comparten una sola fila; la píldora
+              despliega el calendario mensual en línea. Sin espacio
+              muerto arriba: el encabezado de marca y esta barra van
+              pegados (ver paddings de arriba). ── */}
+          <div style={{ display: "flex", gap: 8, alignItems: "stretch" }}>
           {/* Buscador por nombre o lugar (sin importar mayúsculas ni acentos) */}
-          <div style={{ display: "flex", alignItems: "center", gap: 8, background: dark ? "rgba(255,255,255,0.06)" : "#F1F5F9", border: `1px solid ${T.border}`, borderRadius: 9999, padding: "6px 6px 6px 14px" }}>
+          <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, background: dark ? "rgba(255,255,255,0.06)" : "#F1F5F9", border: `1px solid ${T.border}`, borderRadius: 9999, padding: "2px 2px 2px 14px" }}>
             <Icon name="search" size={18} color={T.sub} />
             <input
               value={searchQuery}
@@ -532,6 +551,27 @@ export default function EventsView() {
                 <span style={{ position: "absolute", top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9999, background: "#D94F3D", color: "#FFFFFF", fontSize: 11, fontWeight: 800, display: "grid", placeItems: "center", padding: "0 4px", border: `2px solid ${T.bg}` }}>{activeFilterCount}</span>
               )}
             </button>
+          </div>
+          {/* Píldora de fecha: abre/cierra el calendario mensual en línea.
+              Abierta se pinta como píldora seleccionada (mismo estilo que
+              las de categoría). */}
+          <button
+            type="button"
+            data-testid="event-date-pill"
+            aria-expanded={calendarOpen}
+            onClick={() => { haptic(); setCalendarOpen((v) => !v); }}
+            className="press"
+            style={{
+              flexShrink: 0, display: "flex", alignItems: "center", gap: 6,
+              borderRadius: 9999, padding: "0 12px",
+              border: calendarOpen ? "none" : `1px solid ${T.border}`,
+              background: calendarOpen ? (dark ? "#FFFFFF" : "#0F172A") : (dark ? "rgba(255,255,255,0.06)" : "#F1F5F9"),
+              color: calendarOpen ? (dark ? "#000000" : "#FFFFFF") : T.text,
+              fontSize: 13, fontWeight: 800, whiteSpace: "nowrap", cursor: "pointer", fontFamily: "inherit",
+            }}
+          >
+            📅 {pillMonthLabel}
+          </button>
           </div>
 
           {/* Píldoras de categorías, fijas en su lugar dentro de la
@@ -566,8 +606,10 @@ export default function EventsView() {
             de la lista — no la reemplaza. Solo cuando la ciudad tiene
             eventos; sin eventos, el estado vacío de siempre. Al tocar un
             día, la lista de abajo muestra solo sus eventos (el filtro
-            de fecha personalizada ya existente). ── */}
-        {visibleEvents.length > 0 && (
+            de fecha personalizada ya existente). Variante C (3 dic 2026):
+            OCULTO por defecto — lo despliega la píldora de fecha de la
+            fila del buscador, en línea, en este mismo sitio. ── */}
+        {visibleEvents.length > 0 && calendarOpen && (
           <EventMonthCalendar
             events={visibleEvents}
             selectedDate={dateFilter === "custom" ? customDate : null}
