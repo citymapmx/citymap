@@ -1,4 +1,4 @@
-import { eventCalendarDay, isListedEvent, formatEventCardDate, matchesDateFilter, matchesEventSearch, groupEventsByMonth, eventCoversDay } from '../lib/eventListing.js';
+import { eventCalendarDay, isListedEvent, formatEventCardDate, showEventCardDatePill, matchesDateFilter, matchesEventSearch, groupEventsByMonth, eventCoversDay } from '../lib/eventListing.js';
 import { matchesPriceFilter, priceSortValue, getEventPrice, formatEventTime12h } from '../lib/eventDetails.js';
 import { CITY_TZ } from '../lib/constants.js';
 import React, { useState, useMemo, useEffect } from "react";
@@ -231,8 +231,8 @@ export default function EventsView() {
   // Solo se renderizan los primeros visibleCount; el resto llega con "Ver más".
   const renderedEvents = useMemo(() => filteredEvents.slice(0, visibleCount), [filteredEvents, visibleCount]);
   // Secciones por mes de lo ya cargado, y totales por mes del filtro completo.
-  const monthGroups = useMemo(() => groupEventsByMonth(renderedEvents), [renderedEvents]);
-  const allMonthGroups = useMemo(() => groupEventsByMonth(filteredEvents), [filteredEvents]);
+  const monthGroups = useMemo(() => groupEventsByMonth(renderedEvents, { today: todayLocal }), [renderedEvents, todayLocal]);
+  const allMonthGroups = useMemo(() => groupEventsByMonth(filteredEvents, { today: todayLocal }), [filteredEvents, todayLocal]);
   const monthTotal = useMemo(() => new Map(allMonthGroups.map(g => [g.key, g.events.length])), [allMonthGroups]);
 
   // Cascada del lote inicial (demo #2 de "15 animaciones"): al entrar,
@@ -678,16 +678,22 @@ export default function EventsView() {
                               la píldora «Cada semana» con el MISMO estilo
                               (fondo oscuro semitransparente, texto blanco,
                               12 px): una fila arriba a la izquierda sobre
-                              la foto. La fila termina en right:56 para no
-                              meterse debajo del corazón de Guardar (44 px
-                              + 6 de margen + 6 de separación): si las dos
-                              píldoras no caben en una línea, la segunda
-                              baja entera a la siguiente (flexWrap) y
-                              ninguna se parte ni se encoge (nowrap +
-                              flexShrink 0) — antes el corazón tapaba la
-                              píldora y se leía «Cada / semana». */}
+                              la foto. Sin píldora de fecha (3 dic 2026,
+                              Jonathan) en recurrentes semanales — queda
+                              solo «Cada semana» — ni en eventos de varias
+                              fechas que empezaron en un mes pasado
+                              (showEventCardDatePill): la fecha sigue en
+                              el aria-label de la tarjeta. La fila termina
+                              en right:56 para no meterse debajo del corazón
+                              de Guardar (44 px + 6 de margen + 6 de
+                              separación): si las dos píldoras no caben en
+                              una línea, la segunda baja entera a la
+                              siguiente (flexWrap) y ninguna se parte ni se
+                              encoge (nowrap + flexShrink 0) — antes el
+                              corazón tapaba la píldora y se leía «Cada /
+                              semana». */}
                           <div style={{ position:'absolute', top:8, left:8, right:56, zIndex:2, display:'flex', gap:6, flexWrap:'wrap' }}>
-                            <div style={{ borderRadius:999, padding:'4px 10px', fontSize:12, fontWeight:700, background:'rgba(0,0,0,0.55)', color:'#FFFFFF', flexShrink:0, whiteSpace:'nowrap' }}>{fmtCardDate(ev)}</div>
+                            {showEventCardDatePill(ev, todayLocal) && <div style={{ borderRadius:999, padding:'4px 10px', fontSize:12, fontWeight:700, background:'rgba(0,0,0,0.55)', color:'#FFFFFF', flexShrink:0, whiteSpace:'nowrap' }}>{fmtCardDate(ev)}</div>}
                             {ev.is_recurring && <div style={{ borderRadius:999, padding:'4px 10px', fontSize:12, fontWeight:700, background:'rgba(0,0,0,0.55)', color:'#FFFFFF', flexShrink:0, whiteSpace:'nowrap' }}>{t('evento_cada_semana', 'Cada semana')}</div>}
                           </div>
                         </div>

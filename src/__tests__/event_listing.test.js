@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { eventCalendarDay, isListedEvent, isPastEvent, eventLastDay, upcomingEvents, formatEventCardDate, formatWheelDayPill, nextOccurrenceDate, eventCoversDay, isEventToday, eventOverlapsRange, matchesDateFilter, matchesEventSearch, monthLabel, groupEventsByMonth } from '../lib/eventListing.js';
+import { readFileSync } from 'node:fs';
+import { eventCalendarDay, isListedEvent, isPastEvent, eventLastDay, upcomingEvents, formatEventCardDate, showEventCardDatePill, formatWheelDayPill, nextOccurrenceDate, eventCoversDay, isEventToday, eventOverlapsRange, matchesDateFilter, matchesEventSearch, monthLabel, groupEventsByMonth } from '../lib/eventListing.js';
 describe('event listings', () => {
   const today = '2026-10-18';
   it('removes expired events with database times that contain seconds', () => {
@@ -133,9 +134,10 @@ describe('filtros de la página de Eventos', () => {
       { id: 3, date: '2026-11-20' },
       { id: 4 },
     ]);
-    expect(groups.map(g => g.key)).toEqual(['2026-12', '2026-11', 'sin-fecha']);
-    expect(groups.map(g => g.label)).toEqual(['Diciembre 2026', 'Noviembre 2026', 'Sin fecha']);
-    expect(groups[1].events.map(e => e.id)).toEqual([2, 3]);
+    // Los grupos salen en orden cronológico aunque la entrada no lo esté.
+    expect(groups.map(g => g.key)).toEqual(['2026-11', '2026-12', 'sin-fecha']);
+    expect(groups.map(g => g.label)).toEqual(['Noviembre 2026', 'Diciembre 2026', 'Sin fecha']);
+    expect(groups[0].events.map(e => e.id)).toEqual([2, 3]);
   });
   // R18/R19 (UX 26 nov 2026).
   it('busca también en la descripción en español', () => {
@@ -190,5 +192,67 @@ describe('píldora de fecha de la rueda (formatWheelDayPill, 27 nov 2026)', () =
   it('sin fecha no hay píldora', () => {
     expect(formatWheelDayPill({}, { today })).toBeNull();
     expect(formatWheelDayPill({ title: 'Sin fecha' }, { today })).toBeNull();
+  });
+});
+
+describe('píldora de fecha de la lista de Eventos (3 dic 2026, Jonathan)', () => {
+  // Hoy: jueves 3 dic 2026 (verificado con `date -d`).
+  const today = '2026-12-03';
+  // (a) Recurrente semanal: sin píldora de fecha (queda solo «Cada semana»).
+  it('un recurrente semanal no lleva píldora de fecha', () => {
+    expect(showEventCardDatePill({ date: '2026-11-20', end_date: '2027-01-15', is_recurring: true }, today)).toBe(false);
+    expect(showEventCardDatePill({ date: '2026-12-03', is_recurring: true }, today)).toBe(false);
+  });
+  // (b) Varias fechas con inicio en un mes pasado: sin píldora.
+  it('un evento de varias fechas que empezó en un mes pasado no lleva píldora', () => {
+    // Serial Internacional de Novilladas: 8 nov – 13 dic 2026, visto en diciembre.
+    expect(showEventCardDatePill({ date: '2026-11-08', end_date: '2026-12-13' }, today)).toBe(false);
+    expect(showEventCardDatePill({ date: '2026-10-20', end_date: '2026-12-26' }, today)).toBe(false);
+  });
+  // (c) Varias fechas dentro del mes actual: conserva el rango.
+  it('un evento de varias fechas dentro del mes actual conserva la píldora', () => {
+    expect(showEventCardDatePill({ date: '2026-12-04', end_date: '2026-12-06' }, today)).toBe(true);
+    expect(showEventCardDatePill({ date: '2026-12-03', end_date: '2026-12-05' }, today)).toBe(true);
+    // Y uno que empieza en un mes futuro, también.
+    expect(showEventCardDatePill({ date: '2027-01-10', end_date: '2027-01-12' }, today)).toBe(true);
+  });
+  // (e) Un evento normal de un solo día sigue igual.
+  it('un evento de un solo día conserva la píldora', () => {
+    expect(showEventCardDatePill({ date: '2026-12-13' }, today)).toBe(true);
+    expect(showEventCardDatePill({ date: '2026-11-08' }, today)).toBe(true);
+    expect(showEventCardDatePill({}, today)).toBe(true);
+  });
+  // (d) Agrupación por mes vigente con today=2026-12-03.
+  it('agrupa Novilladas y un semanal bajo Diciembre 2026 con today', () => {
+    const groups = groupEventsByMonth([
+      { id: 1, title: 'Serial Internacional de Novilladas', date: '2026-11-08', end_date: '2026-12-13' },
+      { id: 2, title: 'Andador de Jala en Tepic', date: '2026-11-20', end_date: '2027-01-15', is_recurring: true },
+      { id: 3, title: 'Croquetón 2026', date: '2026-12-13' },
+      { id: 4, title: 'Evento viejo de noviembre', date: '2026-11-20' },
+      { id: 5 },
+    ], { today });
+    expect(groups.map(g => g.key)).toEqual(['2026-11', '2026-12', 'sin-fecha']);
+    expect(groups.map(g => g.label)).toEqual(['Noviembre 2026', 'Diciembre 2026', 'Sin fecha']);
+    expect(groups[1].events.map(e => e.id)).toEqual([1, 2, 3]);
+    expect(groups[0].events.map(e => e.id)).toEqual([4]);
+    // Sin `today` el comportamiento es el de siempre: por mes de inicio.
+    const legacy = groupEventsByMonth([
+      { id: 1, date: '2026-11-08', end_date: '2026-12-13' },
+      { id: 2, date: '2026-11-20', end_date: '2027-01-15', is_recurring: true },
+      { id: 3, date: '2026-12-13' },
+    ]);
+    expect(legacy.map(g => g.key)).toEqual(['2026-11', '2026-12']);
+    expect(legacy[0].events.map(e => e.id)).toEqual([1, 2]);
+  });
+  // La tarjeta de EventsView: la píldora de fecha está condicionada y la
+  // de «Cada semana» sigue para recurrentes; el aria-label sigue con fecha.
+  it('la tarjeta condiciona la píldora de fecha y conserva «Cada semana»', () => {
+    const src = readFileSync(new URL('../views/EventsView.jsx', import.meta.url), 'utf8');
+    expect(src).toContain('showEventCardDatePill(ev, todayLocal) &&');
+    expect(src).toContain("ev.is_recurring && ");
+    expect(src).toContain("evento_cada_semana");
+    expect(src).toContain('aria-label={`${localizedTitle(ev, lang) || \'Evento\'}. ${fmtCardDate(ev)}`}');
+    expect(src).toContain('groupEventsByMonth(renderedEvents, { today: todayLocal })');
+    expect(src).toContain('groupEventsByMonth(filteredEvents, { today: todayLocal })');
   });
 });
