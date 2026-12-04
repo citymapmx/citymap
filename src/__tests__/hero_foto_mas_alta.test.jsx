@@ -1,0 +1,42 @@
+// Foto del hero más alta (3 dic 2026, Jonathan: «aumenta la altura de
+// la foto de las ciudades para que el desvanecido termine más abajo»).
+// La #580 puso el desvanecido largo con `mask-image` (opaco hasta el
+// 50%, transparente al 100%) sobre la capa de la foto; el final del
+// fundido es el pie del hero, así que al hacer el hero más alto el
+// fundido termina más abajo en pantalla. Medido en la verificación real
+// de la #580: el hero mide ~175 px a 390 px por contenido; con
+// `minHeight: 228` crece un 30% y el fundido termina en y≈228.
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+
+const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+
+describe('foto del hero más alta (desvanecido termina más abajo)', () => {
+  const hero = read('../components/home/HomeHero.jsx');
+
+  it('el contenedor del hero tiene minHeight 228 (175 px de contenido + 30%)', () => {
+    const m = hero.match(/ref=\{heroRef\} style=\{\{([^}]+)\}\}/);
+    expect(m, 'el div del hero (ref={heroRef}) debe existir').toBeTruthy();
+    expect(m[1]).toContain('minHeight: 228');
+  });
+
+  it('es un mínimo, no una altura fija: el contenido puede crecer y el safe-area grande ya lo alarga', () => {
+    const m = hero.match(/ref=\{heroRef\} style=\{\{([^}]+)\}\}/);
+    expect(m[1]).not.toMatch(/(^|,\s*)height: 228/);
+    expect(m[1]).toContain('padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px"');
+  });
+
+  it('la máscara del desvanecido largo sigue intacta (opaca hasta el 50%, transparente al 100%)', () => {
+    expect(hero).toContain('maskImage: "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)"');
+    expect(hero).toContain('WebkitMaskImage: "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)"');
+  });
+
+  it('el marco del parallax sigue siendo 18% más alto que el hero', () => {
+    expect(hero).toContain('height: "118%"');
+    expect(hero).toContain('objectFit: "cover"');
+  });
+
+  it('el contenido sigue arriba en su sitio: el buscador no se mueve', () => {
+    expect(hero).toContain('marginTop: search ? 76 : 10');
+  });
+});

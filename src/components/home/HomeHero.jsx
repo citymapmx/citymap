@@ -85,7 +85,18 @@ export default memo(function HomeHero({
 
   return (
     <>
-    <div ref={heroRef} style={{ position: "relative", padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px", display: "flex", flexDirection: "column", background: "transparent" }}>
+    {/* FOTO MÁS ALTA (3 dic 2026, Jonathan: «aumenta la altura de la
+        foto para que el desvanecido termine más abajo»): el hero mide
+        ~175 px a 390 px por contenido (medido en la verificación real de
+        la #580); con `minHeight: 228` crece un 30% y el final del
+        fundido baja de y≈175 a y≈228. Es un mínimo, no una altura fija:
+        el contenido puede crecer y en pantallas con safe-area grande el
+        hero ya es más alto de por sí. El contenido (saludo, buscador,
+        dado) sigue arriba en su sitio; el espacio extra queda abajo,
+        donde la foto se desvanece. La máscara (50%→100%) no se toca:
+        al ser relativa al contenedor, la zona de fundido pasa de ~88 px
+        a ~114 px, más gradual. */}
+    <div ref={heroRef} style={{ position: "relative", minHeight: 228, padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px", display: "flex", flexDirection: "column", background: "transparent" }}>
 
       {/* Foto de la ciudad como fondo, optimizada a este espacio (800 px WebP),
           con degradado oscuro para que el saludo y el buscador se lean.
