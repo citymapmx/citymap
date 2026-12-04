@@ -184,10 +184,10 @@ describe('modo oscuro: contraste en todo el sitio', () => {
     expect(block).not.toContain('opacity: 0.8');
   });
 
-  it('navegación inferior: iconos y texto inactivos suben a #D4D4D8 en modo oscuro', () => {
+  it('navegación inferior: propuesta A (3 dic 2026) — inactivos #A1A1AA en los dos modos, sin #D4D4D8', () => {
     const src = read('../components/BottomNav.jsx');
-    const count = src.split('dark ? "#D4D4D8"').length - 1;
-    expect(count).toBe(2);
+    expect(src).toContain('color={isActive ? "#F4F4F5" : "#A1A1AA"}');
+    expect(src).not.toContain('dark ? "#D4D4D8"');
   });
 
   it('método de entrega no seleccionado (render): el icono apagado es solo gris, sin opacity(40%)', () => {
