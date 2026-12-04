@@ -21,7 +21,7 @@ describe('el tap en la preview abre el mapa a pantalla completa', () => {
 
   it('DetailView pone el pin, amplía y navega, en ese orden', () => {
     expect(detail).toContain(
-      'onOpenMap={() => { setMapPin(selected); setMapFullScreen(true); navigate("map"); }}'
+      'onOpenMap={() => { setMapPin(business); setMapFullScreen(true); navigate("map"); }}'
     );
   });
 
@@ -51,6 +51,6 @@ describe('el tap en la preview abre el mapa a pantalla completa', () => {
   });
 
   it('«Cómo llegar» de la ficha sigue abriendo Google Maps (goDir)', () => {
-    expect(detail).toContain('goDir(selected, e)');
+    expect(detail).toContain('goDir(business, e)');
   });
 });

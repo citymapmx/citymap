@@ -55,9 +55,9 @@ describe('ficha sin espacio muerto con el carrito vacío (S7)', () => {
     expect(detail).not.toContain("import BusinessStore from '../components/store/BusinessStore.jsx'");
     expect(detail).not.toContain('<BusinessStore business={selected}');
     expect(detail).toContain("import CartStrip from '../components/store/CartStrip.jsx'");
-    expect(detail).toContain('<CartStrip business={selected} T={T} />');
+    expect(detail).toContain('<CartStrip business={business} T={T} />');
     // El portón sigue siendo el plan (premium/elite/fideliza).
-    expect(detail).toContain('["premium", "elite", "fideliza"].includes(selected.plan) && <CartStrip');
+    expect(detail).toContain('["premium", "elite", "fideliza"].includes(business.plan) && <CartStrip');
   });
 
   it('CartStrip no pide categorías: no importa el helper del menú', () => {

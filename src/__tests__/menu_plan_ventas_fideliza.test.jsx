@@ -28,12 +28,12 @@ describe('Menú disponible para Ventas y Fideliza', () => {
   });
 
   it('la galería del menú en PDF vale para cualquier plan de pago', () => {
-    expect(detail).toContain("['pro', 'elite', 'fideliza', 'destacado', 'premium'].includes(selected.plan) && selected.menu_pdf_url");
+    expect(detail).toContain("['pro', 'elite', 'fideliza', 'destacado', 'premium'].includes(business.plan) && business.menu_pdf_url");
     expect(detail).not.toContain("selected.plan === 'destacado' && selected.menu_pdf_url");
   });
 
   it('la ficha sigue mostrando el menú para Ventas y Fideliza', () => {
     // Estos gates ya estaban bien tras la #364; que no se rompan.
-    expect(detail).toContain('["premium", "elite", "fideliza"].includes(selected.plan) && hasMenu');
+    expect(detail).toContain('["premium", "elite", "fideliza"].includes(business.plan) && hasMenu');
   });
 });

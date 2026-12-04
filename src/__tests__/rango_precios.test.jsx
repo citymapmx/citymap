@@ -68,14 +68,14 @@ describe('la tarjeta muestra el rango junto a la calificación', () => {
 describe('la ficha muestra el rango junto a la calificación', () => {
   it('DetailView: el bloque de calificación pinta priceLabel', () => {
     const src = read('../views/DetailView.jsx');
-    expect(src).toContain('formatPriceRange(selected?.price)');
+    expect(src).toContain('formatPriceRange(business?.price)');
     expect(src).toContain('{priceLabel}');
   });
 
   it('DetailView: sin price no se pinta nada (el · va con el precio)', () => {
     const src = read('../views/DetailView.jsx');
     // El separador · solo existe dentro del bloque {priceLabel && ...}.
-    const idx = src.indexOf('formatPriceRange(selected?.price)');
+    const idx = src.indexOf('formatPriceRange(business?.price)');
     expect(idx).toBeGreaterThan(-1);
     expect(src.indexOf('{priceLabel && (', idx)).toBeGreaterThan(-1);
   });

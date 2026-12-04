@@ -59,6 +59,6 @@ describe('página del menú: portada, compartir y dirección', () => {
   it('la ficha conserva su botón de compartir', () => {
     const detail = read('../views/DetailView.jsx');
     expect(detail).toContain('setShowShareCard(true)');
-    expect(detail).toContain('<ShareCardSheet biz={selected}');
+    expect(detail).toContain('<ShareCardSheet biz={business}');
   });
 });

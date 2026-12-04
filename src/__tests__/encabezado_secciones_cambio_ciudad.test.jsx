@@ -127,7 +127,7 @@ describe('portada del menú: mismo encuadre que la ficha', () => {
     // en heroUrl desde la S3 (ficha lenta) y el <img> pide
     // getThumbUrl(heroUrl, 1200, 900) con srcset 400/800/1200.
     expect(detail).toContain(
-      'const heroUrl = selected.photos?.find(photo => photo?.url)?.url || selected.banner_url || selected.logo_url;',
+      'const heroUrl = business.photos?.find(photo => photo?.url)?.url || business.banner_url || business.logo_url;',
     );
     expect(detail).toContain('getThumbUrl(heroUrl, 1200, 900)');
     expect(detail).toContain("objectFit: \"cover\"");

@@ -43,7 +43,7 @@ describe('el tap en la preview abre nuestro mapa', () => {
   const preview = read('../components/detail/BusinessMapPreview.jsx');
 
   it('DetailView pone el pin, amplía el mapa y navega a él', () => {
-    expect(detail).toContain('onOpenMap={() => { setMapPin(selected); setMapFullScreen(true); navigate("map"); }}');
+    expect(detail).toContain('onOpenMap={() => { setMapPin(business); setMapFullScreen(true); navigate("map"); }}');
   });
 
   it('la preview llama onOpenMap y ya no menciona direcciones', () => {
@@ -54,7 +54,7 @@ describe('el tap en la preview abre nuestro mapa', () => {
   });
 
   it('«Cómo llegar» de la ficha sigue abriendo Google Maps (goDir)', () => {
-    expect(detail).toContain("goDir(selected, e)");
+    expect(detail).toContain("goDir(business, e)");
     expect(detail).toContain("t('como_llegar', 'Cómo llegar')");
   });
 

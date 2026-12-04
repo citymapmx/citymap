@@ -35,7 +35,7 @@ describe('Hallazgo #7a: logo del menú y del modal con prioridad', () => {
     expect(at).toBeGreaterThan(-1);
     const block = src.slice(at - 2500, at);
     expect(block).toContain('OptimizedImage');
-    expect(block).toContain('src={selected.logo_url || selected.logo}');
+    expect(block).toContain('src={business.logo_url || business.logo}');
     expect(block).toContain('widthRequest={200}');
     expect(block).toContain('heightRequest={200}');
     expect(block).toContain('priority');

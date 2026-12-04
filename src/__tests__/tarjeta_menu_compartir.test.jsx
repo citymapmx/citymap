@@ -51,12 +51,12 @@ describe('tarjeta para compartir: «Para pedir» y QR solo en el menú (PR #162)
     const detail = read('../views/DetailView.jsx');
     // La hoja de la ficha ya no recibe hasMenu: nunca carga el menú y
     // la lista disponible es la base de 2, tenga menú o no.
-    expect(detail).toContain('<ShareCardSheet biz={selected}');
+    expect(detail).toContain('<ShareCardSheet biz={business}');
     expect(detail).not.toContain('hasMenu={hasMenu}');
     // El botón «VER MENÚ» de la ficha sigue ahí (ese hasMenu es otro:
     // el de la consulta que decide si se muestra el botón).
     expect(detail).toContain('VER MENÚ');
-    expect(detail).toContain('["premium", "elite", "fideliza"].includes(selected.plan) && hasMenu');
+    expect(detail).toContain('["premium", "elite", "fideliza"].includes(business.plan) && hasMenu');
   });
 
   it('la página del menú ya NO tiene botón «Compartir» en píldora; el icono superior se queda', () => {
@@ -77,7 +77,7 @@ describe('tarjeta para compartir: «Para pedir» y QR solo en el menú (PR #162)
     // La ficha conserva su botón de compartir (ahí no se tocó nada).
     const detail = read('../views/DetailView.jsx');
     expect(detail).toContain('setShowShareCard(true)');
-    expect(detail).toContain('<ShareCardSheet biz={selected}');
+    expect(detail).toContain('<ShareCardSheet biz={business}');
   });
 
   it('la hoja en modo menú arranca en «Para pedir» y espera a los platillos', () => {

@@ -136,7 +136,7 @@ describe('la ficha abre sola el modal de Reservar con el link', () => {
     const src = read('../views/DetailView.jsx');
     expect(src).toContain('const closeBooking = () => {');
     expect(src).toContain("routerNavigate(location.pathname.replace(/\\/reservar$/, ''), { replace: true });");
-    expect(src).toContain('<BookingModal biz={selected} onClose={closeBooking} />');
+    expect(src).toContain('<BookingModal biz={business} onClose={closeBooking} />');
   });
 });
 
