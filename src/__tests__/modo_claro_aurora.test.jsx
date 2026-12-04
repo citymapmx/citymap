@@ -87,27 +87,29 @@ describe('modo claro: aurora pastel con el mismo movimiento que la oscura', () =
   });
 });
 
-describe('modo claro: brillo que recorre las tarjetas, solo en claro', () => {
+describe('modo claro: brillo que recorre las tarjetas de EVENTOS, solo en claro, más sutil', () => {
   const app = read('../App.jsx');
   const card = read('../components/cards/BusinessCard.jsx');
   const events = read('../views/EventsView.jsx');
   const peek = read('../components/home/EventPeekCarousel.jsx');
 
-  it('el CSS del barrido existe: cada 5.5 s, sutil, y se apaga con reducir movimiento', () => {
+  it('el CSS del barrido existe: cada 7.5 s, más tenue (pico 0.30), y se apaga con reducir movimiento', () => {
     expect(app).toContain('@keyframes cardShineSweep');
-    expect(app).toContain('cardShineSweep 5.5s');
+    expect(app).toContain('cardShineSweep 7.5s');
+    expect(app).toContain('rgba(255,255,255,0.30)');
+    expect(app).not.toContain('rgba(255,255,255,0.55)');
+    expect(app).not.toContain('cardShineSweep 5.5s');
     expect(app).toContain('.card-shine::after');
     expect(app).toContain('@media (prefers-reduced-motion: reduce) { .card-shine::after { animation: none; display: none; } }');
   });
 
-  it('la clase solo se añade en claro: BusinessCard (4 variantes), tarjeta de evento y carrusel', () => {
-    expect(card.match(/card-shine/g).length).toBe(4);
-    expect(card).toContain('!dark ? " card-shine"');
-    expect(card).toContain('"press card-shine"');
+  it('la clase SOLO se añade en las tarjetas de eventos (carrusel del inicio y lista de eventos), nunca en negocios', () => {
+    // 3 dic 2026, Jonathan: «Ese resplandor lo quiero solo en los
+    // eventos y un poquito más sutil. En lo demás quítalo».
+    expect(card).not.toContain('card-shine');
     expect(events).toContain('"event-list-card" + (!dark ? " card-shine" : "")');
     expect(peek).toContain('!T.dark ? "card-shine"');
-    // En oscuro no hay brillo: ninguna de las tres lo añade con `dark`.
-    expect(card).not.toContain('dark ? "press card-shine"');
+    // En oscuro no hay brillo: la lista de eventos no lo añade con `dark`.
     expect(events).not.toContain('(dark ? " card-shine"');
   });
 
