@@ -17,9 +17,12 @@ describe('evento recurrente: píldora «Cada semana»', () => {
 
   it('la tarjeta muestra la píldora solo si el evento es recurrente', () => {
     // El bloque de la tarjeta: del botón .event-list-card al corazón.
+    // (La clase se añade con `!dark ? " card-shine" : ""` desde el brillo
+    // en claro, así que el marcador es el nombre de la clase, no el
+    // className literal.)
     const card = eventsView.slice(
-      eventsView.indexOf('className="event-list-card"'),
-      eventsView.indexOf('handleToggleSaveEvent', eventsView.indexOf('className="event-list-card"')),
+      eventsView.indexOf('event-list-card'),
+      eventsView.indexOf('handleToggleSaveEvent', eventsView.indexOf('event-list-card')),
     );
     // La píldora vive guardada por is_recurring, junto a la de fecha.
     expect(card).toContain("{ev.is_recurring && <div");
@@ -30,7 +33,7 @@ describe('evento recurrente: píldora «Cada semana»', () => {
   });
 
   it('la píldora de la tarjeta usa el mismo estilo que la de fecha', () => {
-    const card = eventsView.slice(eventsView.indexOf('className="event-list-card"'));
+    const card = eventsView.slice(eventsView.indexOf('event-list-card'));
     // La fila de píldoras arriba a la izquierda sobre la foto.
     expect(card).toMatch(/position:'absolute', top:8, left:8, right:56, zIndex:2, display:'flex', gap:6, flexWrap:'wrap'/);
     // La píldora recurrente copia el estilo de la de fecha al dedillo.
@@ -44,7 +47,7 @@ describe('evento recurrente: píldora «Cada semana»', () => {
     // 6 px del borde derecho (top:6, right:6). La fila de píldoras
     // termina 56 px antes del borde (44 del corazón + 6 de su margen +
     // 6 de separación), así que nunca se mete debajo de él.
-    const card = eventsView.slice(eventsView.indexOf('className="event-list-card"'));
+    const card = eventsView.slice(eventsView.indexOf('event-list-card'));
     expect(card).toMatch(/top: 6, right: 6, width: 44, height: 44/);
     const row = card.slice(card.indexOf("top:8, left:8"));
     expect(row).toContain('right:56');
@@ -58,7 +61,7 @@ describe('evento recurrente: píldora «Cada semana»', () => {
     // dos no caben en una línea, la segunda baja ENTERA a la siguiente
     // (la fila tiene flexWrap), nunca partida ni tapada. Las dos píldoras
     // de la tarjeta (fecha y «Cada semana») llevan esa protección.
-    const card = eventsView.slice(eventsView.indexOf('className="event-list-card"'));
+    const card = eventsView.slice(eventsView.indexOf('event-list-card'));
     const protected_ = card.split("flexShrink:0, whiteSpace:'nowrap'").length - 1;
     expect(protected_).toBe(2);
     expect(card).toContain("flexWrap:'wrap'");

@@ -101,7 +101,7 @@ export default function EventPeekCarousel({ events, onSelect, heading, datePill,
       <div className="event-peek-row" style={{ display: 'flex', gap: 12, overflowX: 'auto', scrollSnapType: 'x mandatory', scrollPadding: '0 20px', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none', margin: '0 -20px', padding: '0 20px 16px', justifyContent: single ? 'center' : undefined }}>
         {items.map((item, i) => {
           return (
-            <article key={item.key} onClick={() => onSelect?.(item)} aria-label={item.title} style={{ flex: '0 0 min(28%, 300px)', scrollSnapAlign: single ? 'center' : 'start', borderRadius: 16, overflow: 'hidden', border: `1px solid ${T.border}`, background: T.card, cursor: 'pointer', boxShadow: '0 1px 6px rgba(0,0,0,0.07)' }}>
+            <article key={item.key} onClick={() => onSelect?.(item)} aria-label={item.title} className={!T.dark ? "card-shine" : undefined} style={{ flex: '0 0 min(28%, 300px)', scrollSnapAlign: single ? 'center' : 'start', borderRadius: 16, overflow: 'hidden', border: `1px solid ${T.border}`, background: T.card, cursor: 'pointer', boxShadow: '0 1px 6px rgba(0,0,0,0.07)' }}>
               <div style={{ position: 'relative', aspectRatio: '3 / 4', background: '#111' }}>
                 {item.img ? (<><CardPlaceholder dark={T.dark} /><OptimizedImage src={item.img} alt={item.title || ''} widthRequest={EVENT_IMG_W} priority={i === 0} srcSetWidths={SRCSET_CARD} sizes="(max-width: 640px) 28vw, 300px" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', position: 'relative' }} /></>) : <EventPosterFallback title={item.title} radius={0} />}
                 {datePillTag(item)}

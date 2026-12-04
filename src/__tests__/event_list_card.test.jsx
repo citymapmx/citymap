@@ -9,9 +9,12 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 describe('event list card: image only', () => {
   const src = read('../views/EventsView.jsx');
   // Bloque de la tarjeta: del botón .event-list-card al botón del corazón.
+  // (La clase se añade con `!dark ? " card-shine" : ""` desde el brillo en
+  // claro, así que el marcador es el nombre de la clase, no el className
+  // literal.)
   const card = src.slice(
-    src.indexOf('className="event-list-card"'),
-    src.indexOf('handleToggleSaveEvent', src.indexOf('className="event-list-card"')),
+    src.indexOf('event-list-card'),
+    src.indexOf('handleToggleSaveEvent', src.indexOf('event-list-card')),
   );
 
   it('has no bottom panel with date and visible title', () => {
@@ -39,7 +42,7 @@ describe('event list card: image only', () => {
   });
 
   it('is only the image: no white background or card border, rounded corners kept', () => {
-    const article = src.slice(src.indexOf('<article key={ev.id}'), src.indexOf('className="event-list-card"'));
+    const article = src.slice(src.indexOf('<article key={ev.id}'), src.indexOf('event-list-card'));
     expect(article).toContain('borderRadius:18');
     expect(article).toContain("overflow:'hidden'");
     expect(article).not.toContain('background:T.white');

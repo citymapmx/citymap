@@ -30,7 +30,7 @@ const AuthModal = lazy(() => import('./components/AuthModal.jsx'));
 const GalleryModals = lazy(() => import('./components/GalleryModals.jsx'));
 import { useFavorites } from './hooks/useFavorites.js';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { CITY_TZ, FONT_BIZ, EVENT_CATS, getT, MAINTENANCE_MODE, isChristmasSeason } from './lib/constants.js';
+import { CITY_TZ, FONT_BIZ, EVENT_CATS, getT, MAINTENANCE_MODE } from './lib/constants.js';
 import { searchMatches } from './lib/utils.js';
 import { prefetchLoyaltyEntries, clearPrefetchedLoyaltyEntries } from './lib/loyaltyMemberships.js';
 import { SPRING_UI } from './lib/spring.js';
@@ -70,7 +70,6 @@ const OnboardingModal = lazy(() => import('./components/modals/OnboardingModal.j
 
 import CountryPickerDropdown from "./components/CountryPickerDropdown.jsx";
 import CosmicBackground from "./components/ui/CosmicBackground.jsx";
-import ChristmasSnow from "./components/ui/ChristmasSnow.jsx";
 import MaintenanceScreen from "./components/MaintenanceScreen.jsx";
 import { resolveMaintenanceBypass, setMaintenanceBypass } from "./lib/maintenanceBypass.js";
 
@@ -1534,6 +1533,16 @@ useEffect(() => {
     .dot-c{width:6px;height:6px;border-radius:50%;background:${T.red};display:inline-block;}
     .dk{position:fixed;bottom:100px;right:16px;z-index:60;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,0.65);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.15);box-shadow:0 8px 32px rgba(0,0,0,0.25);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;}
     .dk:hover{transform:scale(1.1);}
+    /* Brillo que recorre las tarjetas, solo en modo claro (3 dic 2026,
+       variante C de propuestas-modo-claro, sin partículas): la clase
+       .card-shine solo se añade con !dark (BusinessCard, tarjeta de
+       evento y carrusel del inicio). Barrido sutil cada 5.5 s: la banda
+       cruza en la primera mitad del ciclo y descansa invisible el resto.
+       Respeta prefers-reduced-motion como la aurora. */
+    @keyframes cardShineSweep { 0% { transform: translateX(-140%) skewX(-14deg); opacity: 0; } 10% { opacity: 1; } 45% { transform: translateX(280%) skewX(-14deg); opacity: 1; } 55%, 100% { transform: translateX(280%) skewX(-14deg); opacity: 0; } }
+    .card-shine { position: relative; overflow: hidden; }
+    .card-shine::after { content: ""; position: absolute; top: -12%; bottom: -12%; left: 0; width: 32%; background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.55) 50%, rgba(255,255,255,0) 100%); transform: translateX(-140%) skewX(-14deg); animation: cardShineSweep 5.5s ease-in-out infinite; pointer-events: none; z-index: 3; }
+    @media (prefers-reduced-motion: reduce) { .card-shine::after { animation: none; display: none; } }
   `;
 
   // ── MEMOIZED COMPUTATIONS ──────────────────────────────────────────────────
@@ -1688,11 +1697,9 @@ useEffect(() => {
   if (requireCitySelection && !hasOnboarded) {
     return (
       <AppContext.Provider value={appContextValue}>
-        <div style={{ fontFamily: "'DM Sans',system-ui,sans-serif", background: dark ? "transparent" : T.bg, minHeight: "100vh", width: "100%", position: "relative", transition: "background .3s" }}>
+        <div style={{ fontFamily: "'DM Sans',system-ui,sans-serif", background: "transparent", minHeight: "100vh", width: "100%", position: "relative", transition: "background .3s" }}>
           {dark && <CosmicBackground />}
-          {/* Nieve de temporada (Navidad, 1 dic–6 ene): cae sobre toda la
-              app, en claro y en oscuro; fuera de temporada no se monta. */}
-          {isChristmasSeason() && <ChristmasSnow dark={dark} />}
+          {!dark && <CosmicBackground light />}
           <Suspense fallback={<LoaderFallback />}>
             <OnboardingModal 
               T={T} 
@@ -1732,13 +1739,16 @@ useEffect(() => {
       )}
       <CityArrivalSplash enabled={!requireCitySelection && (((isHomePath(location.pathname) || isSectionCityPath(location.pathname)) && location.pathname !== '/') || bootingToSavedCity)} waitingForCity={requireCitySelection} citySlug={activeCity} cityName={cities.find(c=>c.slug===activeCity)?.name || ''} ready={dbReady && mapPinsCity===activeCity && initialBizCount!==null && homeCoreCity===activeCity && !bootingToSavedCity} error={(dbError || businessListError || homeCoreError) && !homeCacheAvailable} />
 
-      <div style={{ fontFamily: "'DM Sans',system-ui,sans-serif", background: dark ? "transparent" : T.bg, minHeight: "100vh", width: "100%", position: "relative", transition: "background .3s" }}>
+      {/* Contenedores transparentes en AMBOS modos (3 dic 2026, aurora
+          clara): la aurora —oscura y clara— vive detrás, en zIndex 0, y
+          solo se ve si estos contenedores no la tapan con T.bg. En claro
+          no cambia nada visual: T.bg (#FFFFFF) es igual al --bg del body
+          (#fff). */}
+      <div style={{ fontFamily: "'DM Sans',system-ui,sans-serif", background: "transparent", minHeight: "100vh", width: "100%", position: "relative", transition: "background .3s" }}>
         {dark && <CosmicBackground />}
-        {/* Nieve de temporada (Navidad, 1 dic–6 ene): cae sobre toda la
-            app, en claro y en oscuro; fuera de temporada no se monta. */}
-        {isChristmasSeason() && <ChristmasSnow dark={dark} />}
+        {!dark && <CosmicBackground light />}
         {/* Main app container */}
-        <div style={{ width: "100%", margin: "0 auto", minHeight: "100vh", position: "relative", background: dark ? "transparent" : T.bg }}>
+        <div style={{ width: "100%", margin: "0 auto", minHeight: "100vh", position: "relative", background: "transparent" }}>
         <style>{css}</style>
 
         {toast && <div className="tb" style={swUpdateAvailable ? { bottom: 124 } : undefined}>{toast}</div>}
