@@ -147,6 +147,30 @@ function navCameraTarget(mapInstance, containerEl, lat, lng) {
   return dest;
 }
 
+// Estilos de respaldo en raster (N-M1, 3 dic 2026): sin mapId los
+// `styles` mandan; con mapId se ignoran y manda el estilo en la nube
+// del Map ID. Se extraen para poder aplicarlos también al cambiar de
+// tema sin recrear el mapa (el `setOptions` del efecto de tema).
+const buildMapStyles = (dark) => [
+  ...(dark ? [
+    { elementType: 'geometry', stylers: [{color:'#1D2C3D'}] },
+    { elementType: 'labels.text.fill', stylers: [{color:'#A8B6C7'}] },
+    { elementType: 'labels.text.stroke', stylers: [{color:'#1D2C3D'}] },
+  ] : []),
+  { featureType: "poi", stylers: [{ visibility: "off" }] },
+  { featureType: "poi.business", stylers: [{ visibility: "off" }] },
+  { featureType: "poi.park", elementType: "labels", stylers: [{ visibility: "off" }] },
+  { featureType: "transit", stylers: [{ visibility: "off" }] },
+  { featureType: "road", elementType: "labels.icon", stylers: [{ visibility: "off" }] },
+  { featureType: "administrative.neighborhood", elementType: "labels.text.fill", stylers: [{ color: dark ? "#9AA9BB" : "#9ca3af" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: dark ? "#354A60" : "#ffffff" }] },
+  { featureType: "road.arterial", elementType: "geometry", stylers: [{ color: dark ? "#40566D" : "#f3f4f6" }] },
+  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: dark ? "#576D82" : "#e5e7eb" }] },
+  { featureType: "water", elementType: "geometry", stylers: [{ color: dark ? "#102936" : "#bfdbfe" }] },
+  { featureType: "landscape", elementType: "geometry", stylers: [{ color: dark ? "#1D2C3D" : "#f9fafb" }] },
+  { featureType: "landscape.man_made", elementType: "geometry", stylers: [{ color: dark ? "#223448" : "#f3f4f6" }] },
+];
+
 const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin, userLocation, onRequestLocation, categories = [], radiusKm, showRoute = false, routeMode = 'DRIVING', onRouteInfo, onRouteStatus, dark = false, camera, cityCenter, cityKey, pinCenterOffset = 0, navActive = false, navPosition = null, navHeading = null, navOrigin = null, navRecalcSeq = 0, bottomBarVisible = false }) {
   const ref = useRef(); 
   const map = useRef(); 
@@ -215,7 +239,10 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   const ok = useGMaps();
   const [mapReady, setMapReady] = useState(false);
 
-  // A new map instance is needed when Google's initial color scheme changes.
+  // Limpieza al desmontar el mapa (N-M1, 3 dic 2026: antes este
+  // efecto guardaba la cámara para el remontaje al cambiar de tema;
+  // el tema ya no remonta, así que esto solo corre al salir del
+  // mapa — la cámara guardada restaura centro y zoom al volver).
   useEffect(()=>()=>{
     if(map.current && camera){
       const center=map.current.getCenter();
@@ -287,9 +314,11 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // consulta nada (el mapa ya pide la ubicación por su lado). La
   // consulta se hace al abrir el mapa, al cambiar de ciudad y
   // cuando se obtiene el GPS por primera vez — nunca en cada paneo:
-  // el centro del mapa no está en las dependencias, y `userLocation`
-  // tampoco (su cambio continuo re-consultaría en cada actualización
-  // del GPS); solo el booleano `hasUserLocation`.
+  // el centro del mapa no está en las dependencias. `userLocation`
+  // SÍ está (R11, 3 dic 2026: el comentario viejo decía que no, pero
+  // el efecto lleva `userLocation` en sus dependencias desde que se
+  // añadió la guarda de 1 km); lo que evita re-consultar en cada
+  // actualización del GPS es esa guarda, no la ausencia en las deps.
   // Solo marcas conocidas de gas (30 nov 2026, Jonathan): Google
   // clasifica como gasolinera lugares que no lo son («Refa Aceite»
   // en Tepic es una refaccionaria de aceites). Las de gas se filtran
@@ -305,6 +334,26 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // cercanos; se re-consulta al alejarse más de 1 km de ese centro.
   const servicesCenterRef = useRef(null);
   const servicesRetryTimersRef = useRef([]);
+  // Tipos pendientes de cargar para el centro actual (R11, 3 dic
+  // 2026): sin este registro, la guarda de 1 km solo miraba si había
+  // pines y en una zona sin servicios cada cambio de GPS volvía a
+  // pedir a Places (2 consultas por cambio).
+  const servicesPendingRef = useRef(new Set(UTILITY_TYPES));
+  // Reintentos ya programados por tipo (R11): un solo reintento por
+  // tipo y zona; sin este tope, cada cambio de GPS re-dispararía la
+  // consulta del tipo fallido.
+  const servicesRetriedRef = useRef(new Set());
+  // Tipos con una consulta en vuelo (R11): si `userLocation` cambia
+  // mientras la consulta de un tipo sigue en vuelo, la ejecución
+  // nueva NO la duplica; cuando la vieja se resuelve, su `cancelled`
+  // despierta el efecto para que la vigente pida lo que quedó
+  // pendiente (ver el `setServicesSeq` de los dos `cancelled`).
+  const servicesInFlightRef = useRef(new Set());
+  // Contador para re-ejecutar el efecto cuando dispara un reintento
+  // (R11): el temporizador vive fuera del cleanup del efecto, así
+  // que despierta el efecto con un bump en vez de llamar a loadType
+  // con el `cancelled` de una ejecución vieja.
+  const [servicesSeq, setServicesSeq] = useState(0);
   useEffect(() => {
     if (!ok || !map.current) return;
 
@@ -312,28 +361,41 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       utilityPins.current.forEach(m => m.setMap(null));
       utilityPins.current = [];
       servicesCenterRef.current = null;
+      servicesPendingRef.current = new Set();
+      servicesRetriedRef.current = new Set();
+      servicesInFlightRef.current = new Set();
       return;
     }
 
     const center = { lat: userLocation.lat, lng: userLocation.lng };
-    // Ya hay servicios de esta zona: no re-consultar por cada cambio
-    // de `userLocation` (tocar «Mi ubicación» no mueve los servicios).
+    // Ya hay servicios de esta zona y nada pendiente: no re-consultar
+    // por cada cambio de `userLocation` (tocar «Mi ubicación» no mueve
+    // los servicios). La guarda ya NO depende de que haya pines: en
+    // una zona sin servicios el centro consultado queda registrado
+    // igual y no se vuelve a pedir hasta alejarse 1 km.
     const lastCenter = servicesCenterRef.current;
-    if (
-      lastCenter &&
-      utilityPins.current.length > 0 &&
-      haversineMeters(lastCenter.lat, lastCenter.lng, center.lat, center.lng) < 1000
-    ) {
+    const sameZone = lastCenter &&
+      haversineMeters(lastCenter.lat, lastCenter.lng, center.lat, center.lng) < 1000;
+    if (sameZone && servicesPendingRef.current.size === 0) {
       return;
     }
 
-    // Clear old utility pins
-    utilityPins.current.forEach(m => m.setMap(null));
-    utilityPins.current = [];
-    servicesCenterRef.current = center;
+    if (!sameZone) {
+      // Zona nueva: limpiar y pedir los dos tipos desde cero.
+      utilityPins.current.forEach(m => m.setMap(null));
+      utilityPins.current = [];
+      servicesCenterRef.current = center;
+      servicesPendingRef.current = new Set(UTILITY_TYPES);
+      servicesRetriedRef.current = new Set();
+      servicesInFlightRef.current = new Set();
+    }
 
     let cancelled = false;
-    const loadType = (type, attempt) => {
+    const loadType = (type) => {
+      // Ya hay una consulta de este tipo en vuelo para esta zona:
+      // no duplicarla (R11). Se libera en el `finally` de abajo.
+      if (servicesInFlightRef.current.has(type)) return;
+      servicesInFlightRef.current.add(type);
       fetch('https://places.googleapis.com/v1/places:searchNearby', {
         method: 'POST',
         headers: {
@@ -358,7 +420,18 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           return r.json();
         })
         .then((data) => {
-          if (cancelled || !data.places) return;
+          if (cancelled) {
+            // La ejecución vieja se canceló con la consulta en
+            // vuelo: el tipo sigue pendiente y ya no está en vuelo
+            // (lo libera el `finally`); despertar el efecto para
+            // que la ejecución vigente lo pida.
+            if (servicesPendingRef.current.has(type)) setServicesSeq((s) => s + 1);
+            return;
+          }
+          // Sin `places` no hay resultados (zona vacía): también se
+          // marca como cargado para no re-preguntar en cada GPS.
+          servicesPendingRef.current.delete(type);
+          if (!data.places) return;
           // La API no garantiza el orden por distancia: primero el
           // filtro de marcas (solo gas; los cajeros pasan tal cual),
           // luego ordenar por haversine desde ti y quedarse solo
@@ -384,8 +457,8 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
               title: place.displayName?.text || '',
               content,
               onClick: () => {
-                if (!onPin) return;
-                onPin({
+                if (!onPinRef.current) return;
+                onPinRef.current({
                   id: `util_${place.id}`,
                   name: place.displayName?.text || (type === 'gas_station' ? 'Gasolinera' : 'Cajero'),
                   lat: place.location.latitude,
@@ -399,21 +472,58 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           });
         })
         .catch(() => {
+          // Igual que en el éxito: si la ejecución vieja se canceló,
+          // el tipo sigue pendiente; despertar el efecto para que la
+          // vigente lo reintente (con su propio temporizador).
+          if (cancelled) {
+            if (servicesPendingRef.current.has(type)) setServicesSeq((s) => s + 1);
+            return;
+          }
           // Un fallo de red o de cuota no deja sin servicios para
-          // siempre: un reintento silencioso 1,5 s después; si
-          // también falla, el mapa sigue igual, sin aviso.
-          if (cancelled || attempt > 0) return;
-          const timer = setTimeout(() => { if (!cancelled) loadType(type, 1); }, 1500);
+          // siempre: un reintento silencioso 1,5 s después, UNA sola
+          // vez por tipo y zona. El temporizador vive fuera del
+          // cleanup del efecto (R11): antes el cleanup lo cancelaba
+          // si el usuario se movía antes de 1,5 s y el tipo quedaba
+          // sin servicios hasta moverse >1 km o cambiar de ciudad.
+          // El reintento solo despierta el efecto si el centro no
+          // cambió; si ya se reintentó una vez, el tipo se da por
+          // perdido en esta zona (se vuelve a pedir al cambiar de
+          // zona). Si también falla, el mapa sigue igual, sin aviso.
+          if (servicesRetriedRef.current.has(type)) {
+            servicesPendingRef.current.delete(type);
+            return;
+          }
+          servicesRetriedRef.current.add(type);
+          const retryCenter = center;
+          const timer = setTimeout(() => {
+            if (servicesCenterRef.current === retryCenter) setServicesSeq((s) => s + 1);
+          }, 1500);
           servicesRetryTimersRef.current.push(timer);
+        })
+        .finally(() => {
+          // La consulta ya no está en vuelo: si la ejecución vigente
+          // la necesita (sigue pendiente), la puede volver a pedir.
+          servicesInFlightRef.current.delete(type);
         });
     };
-    UTILITY_TYPES.forEach((type) => loadType(type, 0));
+    // Solo los tipos pendientes: en la misma zona, un tipo que ya
+    // cargó no se vuelve a pedir.
+    [...servicesPendingRef.current].forEach((type) => loadType(type));
     return () => {
       cancelled = true;
-      servicesRetryTimersRef.current.forEach((t) => clearTimeout(t));
-      servicesRetryTimersRef.current = [];
+      // Los temporizadores de reintento NO se cancelan aquí (R11):
+      // sobreviven a que el efecto se re-ejecute; cada uno comprueba
+      // que el centro no cambió antes de despertar el efecto. Solo
+      // se limpian al desmontar el mapa (efecto de abajo).
     };
-  }, [ok, mapReady, cityKey, hasUserLocation, userLocation]);
+  }, [ok, mapReady, cityKey, hasUserLocation, userLocation, servicesSeq]);
+
+  // Los reintentos de servicios viven fuera del cleanup de su efecto
+  // (R11): solo se cancelan al desmontar el mapa.
+  useEffect(() => () => {
+    servicesRetryTimersRef.current.forEach((t) => clearTimeout(t));
+    servicesRetryTimersRef.current = [];
+  }, []);
 
   // Live Geolocation Tracking Effect
   React.useEffect(() => {
@@ -707,31 +817,13 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         tilt: 45,
         // El mapId va en los dos modos (30 nov 2026, Jonathan: giro en
         // modo oscuro): antes en oscuro no se pasaba y el mapa era
-        // raster, así que `setHeading` no hacía nada. El mapa se
-        // recrea al cambiar de modo (key dark/light en el envoltorio),
-        // así que el mapId y el colorScheme se aplican al crearlo.
+        // raster, así que `setHeading` no hacía nada. El tema ya no
+        // recrea el mapa (N-M1, 3 dic 2026): el colorScheme cambia
+        // sobre la instancia viva con setOptions.
         mapId: import.meta.env.VITE_GMAPS_MAP_ID || undefined, // Required for WebGL Vector Maps
         maxZoom: 18,
         minZoom: 10,
-        styles: [
-          ...(dark ? [
-            { elementType: 'geometry', stylers: [{color:'#1D2C3D'}] },
-            { elementType: 'labels.text.fill', stylers: [{color:'#A8B6C7'}] },
-            { elementType: 'labels.text.stroke', stylers: [{color:'#1D2C3D'}] },
-          ] : []),
-          { featureType: "poi", stylers: [{ visibility: "off" }] },
-          { featureType: "poi.business", stylers: [{ visibility: "off" }] },
-          { featureType: "poi.park", elementType: "labels", stylers: [{ visibility: "off" }] },
-          { featureType: "transit", stylers: [{ visibility: "off" }] },
-          { featureType: "road", elementType: "labels.icon", stylers: [{ visibility: "off" }] },
-          { featureType: "administrative.neighborhood", elementType: "labels.text.fill", stylers: [{ color: dark ? "#9AA9BB" : "#9ca3af" }] },
-          { featureType: "road", elementType: "geometry", stylers: [{ color: dark ? "#354A60" : "#ffffff" }] },
-          { featureType: "road.arterial", elementType: "geometry", stylers: [{ color: dark ? "#40566D" : "#f3f4f6" }] },
-          { featureType: "road.highway", elementType: "geometry", stylers: [{ color: dark ? "#576D82" : "#e5e7eb" }] },
-          { featureType: "water", elementType: "geometry", stylers: [{ color: dark ? "#102936" : "#bfdbfe" }] },
-          { featureType: "landscape", elementType: "geometry", stylers: [{ color: dark ? "#1D2C3D" : "#f9fafb" }] },
-          { featureType: "landscape.man_made", elementType: "geometry", stylers: [{ color: dark ? "#223448" : "#f3f4f6" }] },
-        ],
+        styles: buildMapStyles(dark),
       });
       map.current._hasCentered = Boolean(camera?.current?.center);
       infoWin.current = new window.google.maps.InfoWindow();
@@ -936,7 +1028,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           biz.name,
           sel ? 999 : 1,
           () => {
-            onPin(biz);
+            onPinRef.current?.(biz);
           }
         );
         markerCache.current.set(cacheKey, m);
@@ -944,8 +1036,10 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         // Asegurar que el zIndex se mantiene correcto aunque reciclemos
         m.div.style.zIndex = sel ? 999 : 1;
         // Solo para estar seguros de llamar a la última función onPin
+        // (N-R2, 3 dic 2026): se lee por ref, así el cierre no se
+        // congela aunque el memo salte renders.
         m.onMarkerClick = () => {
-          onPin(biz);
+          onPinRef.current?.(biz);
         };
         m.div.onclick = null; // Clean up old double-firing listener if any
       }
@@ -995,8 +1089,8 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         content.appendChild(eDiv);
 
         content.addEventListener("click", () => {
-          if (!onPin) return;
-          onPin({ ...ev, _isEvent: true });
+          if (!onPinRef.current) return;
+          onPinRef.current({ ...ev, _isEvent: true });
         });
 
         m = new HTMLMarker(new window.google.maps.LatLng(ev.lat, ev.lng), content, ev.title);
@@ -1111,6 +1205,23 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ok, businesses, events, selected, showRoute, pinCenterOffset]);
 
+  // Cambio de tema sin recrear el mapa (N-M1, 3 dic 2026): antes
+  // `ThemedGMap` remontaba GMap con `key={dark?'dark':'light'}` y
+  // cada cambio de tema re-descargaba los mosaicos y recreaba
+  // marcadores y clusterer. La API permite cambiar el esquema sobre
+  // la instancia viva con `setOptions({ colorScheme })`, así que el
+  // tema cambia sin remontaje; el `backgroundColor` y los `styles`
+  // de respaldo (raster, sin mapId) van en el mismo setOptions. La
+  // cámara, los marcadores y el clusterer quedan intactos.
+  useEffect(() => {
+    if (!ok || !map.current) return;
+    map.current.setOptions({
+      colorScheme: dark ? 'DARK' : 'LIGHT',
+      backgroundColor: dark ? "#18181B" : "#f9fafb",
+      styles: buildMapStyles(dark),
+    });
+  }, [ok, mapReady, dark]);
+
   // Centrado inicial en el usuario (30 nov 2026, análisis de la
   // sección): antes vivía dentro del efecto de pines y cada cambio de
   // `userLocation` re-corría el diff de marcadores y el clusterer con
@@ -1151,6 +1262,16 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   onRouteInfoRef.current = onRouteInfo;
   const onRouteStatusRef = useRef(onRouteStatus);
   onRouteStatusRef.current = onRouteStatus;
+  // N-R2 (3 dic 2026): el comparador del memo no puede comparar
+  // `onPin`/`onRequestLocation` por identidad (la flecha de MapView
+  // se recrea en cada render y rompería el memo), así que se leen
+  // siempre por ref, como ya se hacía con onRouteInfoRef: el cierre
+  // que guarda el marcador es siempre el último, aunque el memo
+  // salte renders.
+  const onPinRef = useRef(onPin);
+  onPinRef.current = onPin;
+  const onRequestLocationRef = useRef(onRequestLocation);
+  onRequestLocationRef.current = onRequestLocation;
   // El origen fuera de navegación es la ubicación actual, pero NO va
   // en las dependencias (30 nov 2026, análisis de la sección): cada
   // cambio de `userLocation` (tocar «Mi ubicación») volvía a pedir la
@@ -1464,8 +1585,8 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            if (onRequestLocation) {
-              onRequestLocation((coords) => {
+            if (onRequestLocationRef.current) {
+              onRequestLocationRef.current((coords) => {
                 if (map.current && coords) {
                   flyToLocation(map.current, coords.lat, coords.lng, 15);
                 }
@@ -1524,12 +1645,25 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     prev.categories === next.categories &&
     prev.cityKey === next.cityKey &&
     prev.cityCenter?.lat === next.cityCenter?.lat &&
-    prev.cityCenter?.lng === next.cityCenter?.lng
+    prev.cityCenter?.lng === next.cityCenter?.lng &&
+    // N-R2 (3 dic 2026): también `dark` (sin él, el cambio de tema
+    // no re-renderizaba y el efecto de N-M1 no corría), `radiusKm`,
+    // `camera` (ref estable) y los setters `onRouteInfo` /
+    // `onRouteStatus` (estables por React). `onPin` y
+    // `onRequestLocation` NO se comparan: sus identidades cambian en
+    // cada render del padre y romperían el memo; se leen por ref.
+    prev.dark === next.dark &&
+    prev.radiusKm === next.radiusKm &&
+    prev.camera === next.camera &&
+    prev.onRouteInfo === next.onRouteInfo &&
+    prev.onRouteStatus === next.onRouteStatus
   );
 });
 
 export default function ThemedGMap(props) {
   const dark=useUIStore(state=>state.dark);
   const camera=useRef(null);
-  return <GMap key={dark?'dark':'light'} {...props} dark={dark} camera={camera}/>;
+  // Sin `key` por tema (N-M1, 3 dic 2026): el tema cambia con
+  // `setOptions` sobre la instancia viva, sin remontar el mapa.
+  return <GMap {...props} dark={dark} camera={camera}/>;
 }
