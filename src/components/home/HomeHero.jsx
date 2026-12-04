@@ -92,9 +92,24 @@ export default memo(function HomeHero({
           El degradado es parejo y NO se aclara en la banda del título
           (29 nov 2026: con 0.20 al 45% el saludo se perdía sobre fotos
           claras como la de Tlaquepaque). La foto vive en un marco un 18%
-          más alto que el hero para que el parallax no deje huecos en los bordes. */}
+          más alto que el hero para que el parallax no deje huecos en los bordes.
+          DESVANECIDO LARGO (3 dic 2026, variante C elegida por Jonathan:
+          «que la foto se desvanezca y se fusione con el fondo»): la foto
+          se pierde poco a poco desde la mitad del hero hacia abajo, sin
+          borde duro. Se hace con `mask-image` sobre TODA la capa de la
+          foto (imagen + velo), no con un degradado pintado: la máscara
+          lleva la capa a transparente al 100% y lo que se ve abajo es el
+          fondo REAL de cada modo — en claro el blanco del body (`--bg:
+          #fff`, `T.bg #FFFFFF`) y en oscuro la base `#060B14` de
+          `CosmicBackground` con la aurora detrás. Por eso el fundido
+          termina exacto en los dos modos sin hardcodear un color. OJO:
+          los valores de la página de propuestas (`#eef1f5` / `#0a111e`)
+          NO existen en el código; un degradado a esos colores dejaría un
+          salto visible en el borde. El velo superior se conserva para que
+          el saludo y el buscador sigan legibles; el saludo y el buscador
+          viven en la capa de contenido (zIndex 1), fuera de la máscara. */}
       {hasBg && (
-        <div aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "hidden", zIndex: 0 }}>
+        <div aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "hidden", zIndex: 0, maskImage: "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)", WebkitMaskImage: "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)" }}>
           <div ref={bgImgRef} style={{ position: "absolute", left: 0, right: 0, top: "-9%", height: "118%" }}>
             <OptimizedImage src={cityImg} alt="" widthRequest={800} priority srcSetWidths={SRCSET_CARD} sizes="100vw" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
           </div>
@@ -110,16 +125,13 @@ export default memo(function HomeHero({
               (lección 29 nov: con 0.20 al 45% el saludo se perdía sobre
               fotos claras como la de Tlaquepaque). */}
           <div style={{ position: "absolute", inset: 0, background: dark ? "linear-gradient(180deg, rgba(0,0,0,0.40) 0%, rgba(0,0,0,0.32) 45%, rgba(0,0,0,0.42) 100%)" : "linear-gradient(180deg, rgba(0,0,0,0.48) 0%, rgba(0,0,0,0.40) 45%, rgba(0,0,0,0.48) 100%)" }} />
-          {/* Degradado inferior solo en OSCURO (29 nov 2026, Jonathan:
-              en oscuro la foto terminaba de golpe con un borde duro
-              contra el fondo): funde la foto con el fondo de la página
-              (T.bg #18181B) en el borde inferior, igual que en claro se
-              funde a blanco. Solo los últimos 80 px y solo con foto: la
-              aurora se sigue viendo detrás del resto del hero y el
-              buscador sigue mostrando la foto a través del cristal. */}
-          {dark && (
-            <div aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 80, background: "linear-gradient(180deg, rgba(24,24,27,0) 0%, rgba(24,24,27,0.55) 55%, rgba(24,24,27,1) 100%)", pointerEvents: "none" }} />
-          )}
+          {/* El fundido inferior de 80 px solo en oscuro (29 nov 2026,
+              a `#18181B`) SE QUITÓ el 3 dic 2026: lo sustituye la
+              `mask-image` del contenedor, que funde en AMBOS modos. El
+              `#18181B` ya no era el fondo real: desde la #575 los
+              contenedores son transparentes y detrás queda `#060B14` +
+              aurora en oscuro (y `#fff` en claro), así que ese degradado
+              pintado dejaba un salto visible en el borde. */}
         </div>
       )}
 
