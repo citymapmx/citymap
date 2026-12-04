@@ -1015,7 +1015,16 @@ export default function MapView() {
               <Icon name={mapFullScreen ? "minimize-2" : "maximize-2"} size={14} color={glassCircleIcon} />
             </button>
 
-            <Suspense fallback={null}><GMap events={mapEvents} businesses={displayedPins} selected={mapPin} onPin={b => { setMapPin(p => p?.id === b.id ? null : b); }} userLocation={userCoords} onRequestLocation={requestLocation} categories={cats} radiusKm={null} showRoute={mapFullScreen} routeMode={routeMode} onRouteInfo={setRouteInfo} onRouteStatus={setRouteStatus} cityCenter={cityCenter} cityKey={activeCity} pinCenterOffset={pinCenterOffset} navActive={navActive} navPosition={navPosition} navHeading={navHeading} navOrigin={navOrigin} navRecalcSeq={navRecalcSeq} bottomBarVisible={mapFullScreen && !!mapPin && (!!routeInfo || navActive)} /></Suspense>
+            <Suspense fallback={null}><GMap events={mapEvents} businesses={displayedPins} selected={mapPin} onPin={b => {
+              // R6 (3 dic 2026): tocar otro pin en plena navegación
+              // reorientaba en silencio desde el origen viejo (la
+              // línea arrancaba por detrás y parpadeaba). Ahora se
+              // sale de navegación limpio y queda la tarjeta del pin
+              // nuevo en vista previa, como al tocar el mismo pin
+              // (que cierra y sale por el efecto de abajo).
+              if (navActive && mapPin && mapPin.id !== b.id) stopNavigationRef.current();
+              setMapPin(p => p?.id === b.id ? null : b);
+            }} userLocation={userCoords} onRequestLocation={requestLocation} categories={cats} radiusKm={null} showRoute={mapFullScreen} routeMode={routeMode} onRouteInfo={setRouteInfo} onRouteStatus={setRouteStatus} cityCenter={cityCenter} cityKey={activeCity} pinCenterOffset={pinCenterOffset} navActive={navActive} navPosition={navPosition} navHeading={navHeading} navOrigin={navOrigin} navRecalcSeq={navRecalcSeq} bottomBarVisible={mapFullScreen && !!mapPin && (!!routeInfo || navActive)} /></Suspense>
 
             {/* GPS Overlay — se puede cerrar; al ocultarse deja de tapar el mapa y los pines se pueden tocar.
                 La animación scale-in-center va en la tarjeta interior: si fuera
