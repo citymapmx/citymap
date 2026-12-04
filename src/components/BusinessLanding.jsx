@@ -420,7 +420,7 @@ export default function BusinessLanding({ T, dark, navigate, user, myBizList, on
                     sus propias esquinas (18px la destacada, 16px las
                     demás), como en las categorías. */}
                     <div style={{ pointerEvents: 'none', overflow: 'hidden', margin: '12px -24px 0' }}>
-                      {p.key === 'free' ? <CompactCard b={EJEMPLO_POR_PLAN.free} T={T} favIds={[]} toggleFav={() => {}} distStr="1.6 km" realFavs={4} forceOpen hideReviews /> : p.key === 'pro' ? <DestacadoCard b={EJEMPLO_POR_PLAN.pro} T={T} favIds={[]} toggleFav={() => {}} distStr="1.6 km" realFavs={12} forceOpen /> : p.key === 'fideliza' ? <FeaturedCard b={EJEMPLO_POR_PLAN.fideliza} T={T} favIds={[]} toggleFav={() => {}} distStr="1.6 km" realFavs={1} forceOpen /> : <FeaturedCard b={EJEMPLO_POR_PLAN.elite} T={T} favIds={[]} toggleFav={() => {}} distStr="1.6 km" realFavs={45} forceOpen />}
+                      {p.key === 'free' ? <CompactCard b={EJEMPLO_POR_PLAN.free} T={T} dark={dark} favIds={[]} toggleFav={() => {}} distStr="1.6 km" realFavs={4} forceOpen hideReviews /> : p.key === 'pro' ? <DestacadoCard b={EJEMPLO_POR_PLAN.pro} T={T} dark={dark} favIds={[]} toggleFav={() => {}} distStr="1.6 km" realFavs={12} forceOpen /> : p.key === 'fideliza' ? <FeaturedCard b={EJEMPLO_POR_PLAN.fideliza} T={T} dark={dark} favIds={[]} toggleFav={() => {}} distStr="1.6 km" realFavs={1} forceOpen /> : <FeaturedCard b={EJEMPLO_POR_PLAN.elite} T={T} dark={dark} favIds={[]} toggleFav={() => {}} distStr="1.6 km" realFavs={45} forceOpen />}
                     </div>
                     {/* Tarjeta de lealtad REAL en la vista previa de Fideliza
                     (15 nov 2026, Jonathan): la tarjeta azul de SSAM, con el
