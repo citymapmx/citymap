@@ -6,32 +6,37 @@ import DebouncedSearchBar from '../components/home/DebouncedSearchBar.jsx';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-// Buscador negro con cristal + degradado negro ligero (2 dic 2026,
-// Jonathan, sobre sus capturas de la home en Android): la barra de
-// búsqueda del hero es negra con más efecto cristal y letras blancas
+// Buscador del hero con cristal (2 dic 2026, Jonathan, sobre sus
+// capturas de la home en Android: negro con cristal y letras blancas
 // con azul, como el buscador del selector de ciudad; y el degradado
-// sobre la foto de la ciudad es negro ligero (hoy se veía gris).
-describe('buscador del hero negro con cristal, como el selector de ciudad', () => {
+// sobre la foto de la ciudad negro ligero). 3 dic 2026, Jonathan
+// eligió la variante D de `propuestas-buscador-glass`: el cristal
+// negro se reemplaza por vidrio con tinte celeste/aurora, por modo.
+// Este archivo se actualizó a la D; el nombre viene del cambio #559.
+describe('buscador del hero con cristal tintado, variante D', () => {
   const heroSrc = read('../components/home/HomeHero.jsx');
   const barSrc = read('../components/home/DebouncedSearchBar.jsx');
   const pickerSrc = read('../components/CountryPickerDropdown.jsx');
 
-  it('la píldora usa el negro del selector hecho cristal, en los dos modos', () => {
-    // #2D2D31 es el fondo del campo del selector en oscuro
-    // (CountryPickerDropdown.jsx); aquí va translúcido para el cristal.
-    expect(heroSrc).toContain('rgba(45,45,49,0.55)');
-    expect(heroSrc).toContain('backdrop-filter: blur(24px)');
-    // El borde es el del selector en oscuro.
-    expect(heroSrc).toContain('1px solid rgba(255,255,255,0.14)');
-    // Ya no hay píldora blanca en el hero (modo claro) ni borde claro.
-    expect(heroSrc).not.toContain('rgba(255,255,255,0.55)');
+  it('la píldora usa el vidrio con tinte de la maqueta D, por modo', () => {
+    // Oscuro: celeste → gris oscuro → violeta. Claro: celeste →
+    // blanco → violeta. Blur 24px + saturate(160%).
+    expect(heroSrc).toContain('linear-gradient(115deg, rgba(56,150,255,0.30), rgba(45,45,49,0.42) 55%, rgba(150,90,255,0.22))');
+    expect(heroSrc).toContain('linear-gradient(115deg, rgba(125,199,255,0.48), rgba(255,255,255,0.45) 55%, rgba(196,181,253,0.42))');
+    expect(heroSrc).toContain('backdrop-filter: blur(24px) saturate(160%)');
+    // Bordes de la maqueta D; el borde viejo del cristal negro ya no está.
+    expect(heroSrc).toContain("1px solid rgba(147,197,253,0.38)");
+    expect(heroSrc).toContain("1px solid rgba(255,255,255,0.62)");
+    expect(heroSrc).not.toContain('1px solid rgba(255,255,255,0.14)');
+    // Ya no hay píldora negra en el hero ni borde claro sólido.
+    expect(heroSrc).not.toContain('rgba(45,45,49,0.55)');
     expect(heroSrc).not.toContain("1px solid #ECEFF2");
     expect(heroSrc).not.toContain("1px solid #3F3F46");
   });
 
-  it('el texto es blanco y el placeholder gris, en los dos modos', () => {
-    expect(heroSrc).toContain("color: #F4F4F5 !important;");
-    expect(heroSrc).toContain("color: #A1A1AA !important;");
+  it('el texto es blanco en oscuro y oscuro en claro; el placeholder gris por modo', () => {
+    expect(heroSrc).toContain("color: ${dark ? '#FFFFFF' : '#20242C'} !important;");
+    expect(heroSrc).toContain("color: ${dark ? '#CCD6E4' : '#59616C'} !important;");
     expect(heroSrc).toContain('outline: 2px solid #A1A1AA !important;');
   });
 
@@ -39,9 +44,9 @@ describe('buscador del hero negro con cristal, como el selector de ciudad', () =
     expect(barSrc).toContain('hint.slice(0, 7)');
     expect(barSrc).toContain('hint.slice(7)');
     expect(barSrc).toContain("color: '#60A5FA'");
-    // La lupa es la gris del selector en oscuro y la X es blanca.
-    expect(barSrc).toContain('color="#A1A1AA"');
-    expect(barSrc).toContain('color: "#F4F4F5"');
+    // La lupa y la X cambian por modo (antes grises fijos).
+    expect(barSrc).toContain("color={dark ? '#DBEAFE' : '#374151'}");
+    expect(barSrc).toContain('color: dark ? "#F4F4F5" : "#20242C"');
   });
 
   it('el selector de ciudad no se tocó (solo se copiaron sus valores)', () => {
@@ -68,12 +73,19 @@ describe('buscador del hero negro con cristal, como el selector de ciudad', () =
     expect(wallSrc).toContain("rgba(255,255,255,0.55)");
   });
 
-  it('en el render la pista lleva el azul y la lupa va en gris', () => {
-    const html = renderToStaticMarkup(
+  it('en el render la pista lleva el azul y la lupa va en el color D de cada modo', () => {
+    const light = renderToStaticMarkup(
       <DebouncedSearchBar initialValue="" onSearch={() => {}} dark={false} />,
     );
-    expect(html).toContain('#60A5FA');
-    expect(html).toContain('#A1A1AA');
-    expect(html).toContain('typewriter-caret');
+    expect(light).toContain('#60A5FA');
+    expect(light).toContain('#59616C');
+    expect(light).toContain('#374151');
+    expect(light).toContain('typewriter-caret');
+    const dark = renderToStaticMarkup(
+      <DebouncedSearchBar initialValue="" onSearch={() => {}} dark />,
+    );
+    expect(dark).toContain('#60A5FA');
+    expect(dark).toContain('#CCD6E4');
+    expect(dark).toContain('#DBEAFE');
   });
 });

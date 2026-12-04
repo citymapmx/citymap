@@ -153,22 +153,31 @@ describe('fondo con aurora en todo el fondo', () => {
     // 2 dic 2026, Jonathan: el del hero es NEGRO con cristal, como el
     // buscador del selector de ciudad; el del inicio global
     // (GlobalHomeView) NO se toca y sigue como estaba. El dado de al lado
-    // no se toca.
+    // no se toca. 3 dic 2026, Jonathan eligió la variante D de
+    // `propuestas-buscador-glass`: el hero pasa a vidrio con tinte
+    // celeste/aurora por modo; el muro sigue como estaba.
     const checkGlass = (file, { blackOnly }) => {
       const src = read(file);
       // La regla tiene interpolaciones ${...} con llaves, así que no se
       // puede recortar con [^}]+: se toma una ventana tras el selector
-      // (1400: el comentario de la regla es largo y el borde va al final).
+      // (2000: el comentario de la regla del hero es largo y el borde
+      // va al final).
       const at = src.indexOf('.hero-search-magic-inner {');
       expect(at, `${file} debe tener .hero-search-magic-inner`).toBeGreaterThanOrEqual(0);
-      const block = src.slice(at, at + 1400);
-      // Translúcido (no sólido): la foto se ve a través.
-      expect(block).toContain('rgba(45,45,49,0.55)');
+      const block = src.slice(at, at + 2000);
       if (blackOnly) {
+        // Hero, variante D: degradado con tinte por modo (celeste →
+        // violeta), no el cristal negro anterior.
+        expect(block).toContain('rgba(56,150,255,0.30)');
+        expect(block).toContain('rgba(125,199,255,0.48)');
+        expect(block).not.toContain('rgba(45,45,49,0.55)');
         expect(block).not.toContain('rgba(255,255,255,0.55)');
-        expect(block).toContain('1px solid rgba(255,255,255,0.14)');
-        expect(src).toContain("color: #F4F4F5 !important;");
+        expect(block).toContain("1px solid rgba(147,197,253,0.38)");
+        expect(block).toContain("1px solid rgba(255,255,255,0.62)");
+        expect(src).toContain("color: ${dark ? '#FFFFFF' : '#20242C'} !important;");
       } else {
+        // Translúcido (no sólido): la foto se ve a través.
+        expect(block).toContain('rgba(45,45,49,0.55)');
         expect(block).toContain('rgba(255,255,255,0.55)');
         expect(src).toContain("color: ${dark ? '#F4F4F5' : '#111'} !important;");
       }
