@@ -10,8 +10,8 @@ import { Sk } from '../ui/Skeleton.jsx';
 import { getHeroSubtitle } from '../../lib/heroSubtitle.js';
 
 export default memo(function HomeHero({
-  dark, T, t, search, setSearch, localizedPlaceholders, phIdx, 
-  locating, detectCity, userCoords, dbReady, cats, activeCat, setActiveCat, 
+  dark, T, t, search, setSearch,
+  locating, detectCity, userCoords, dbReady, cats, activeCat, setActiveCat,
   activeCity, city, haptic, detectedTown, cities, onSurprise, navigate, cityImg
 }) {
   const routerNavigate = useNavigate();

@@ -28,7 +28,13 @@ describe('bottom navigation and menus', () => {
   });
 
   it('has no Planes or passport reference', () => {
-    expect(nav).not.toMatch(/Planes"|\/planes|explorer/);
+    // La intención es que no haya PESTAÑA de Planes/Explorador en la
+    // barra: la exclusión de rutas de INICIO-R11 (4 dic 2026) sí
+    // menciona /planes y /explorer para que «Inicio» no quede activo
+    // ahí, así que el chequeo es sobre el ítem, no sobre el literal.
+    expect(nav).not.toMatch(/\{ id: "(planes|explorer)"/);
+    expect(nav).not.toMatch(/"Planes"/);
+    expect(nav).not.toMatch(/pasaporte/i);
   });
 
   it('App maps the Eventos tab to /eventos/:ciudad and Favoritos to /favoritos', () => {

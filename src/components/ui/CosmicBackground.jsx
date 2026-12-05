@@ -48,29 +48,33 @@ const CosmicBackground = ({ light = false }) => {
             visible sin estorbar la lectura (el texto oscuro sobre
             estos tonos sigue con contraste > 10:1). El test fija un
             alfa mínimo de 0.45 para que no vuelva a quedar invisible. */}
+        {/* INICIO-R10 (4 dic 2026): este comentario estaba DENTRO del
+            <style> como texto literal (CSS inválido que el parser
+            ignoraba). Vive aquí fuera, como comentario JSX; dentro del
+            <style> solo va CSS. La aurora no se toca. */}
+        {/* Flujo ondulante como aurora de verdad: varias fases por ciclo
+            (0% y 100% coinciden para un bucle sin salto), recorrido
+            amplio de lado a lado y leve inclinación/ondulación, ciclos
+            de 8-10 s con variación entre manchas para que no se muevan
+            todas igual. El PULSO DE OPACIDAD (0.7-1) es lo que hace el
+            movimiento inconfundible a simple vista: 29 nov 20:09
+            Jonathan reportó «no veo que tenga movimiento, se queda fijo
+            los colores» — el paquete nuevo SÍ estaba en vivo (verificado
+            por curl: auroraDriftAlt y skewX en el chunk servido), pero
+            trasladar un degradado suave y borroso apenas se percibe; el
+            brillo que sube y baja sí se nota. Ciclos más cortos y
+            recorrido ±13% por lo mismo. Antes era un simple ir y venir
+            de ±4% en 32-44 s y en el teléfono casi no se notaba.
+            VARIANTE B (3 dic 2026, elección de Jonathan: «más
+            movimiento», mismo contraste): ciclos de 11-15 s a 8-10 s y
+            recorrido de ±13% a ±20% (Y hasta ±14%, inclinación ±3°,
+            escala 0.95-1.08). Colores, opacidades (0.20-0.30) y
+            cobertura NO cambian: solo velocidad y amplitud.
+            OJO: si en su teléfono sigue fijo puede ser el paquete viejo
+            en caché de la app (cerrar por completo y reabrir)
+            o «Reducir movimiento» en iOS (Ajustes > Accesibilidad >
+            Movimiento), que apaga la animación por diseño. */}
         <style>{`
-          {/* Flujo ondulante como aurora de verdad: varias fases por ciclo
-              (0% y 100% coinciden para un bucle sin salto), recorrido
-              amplio de lado a lado y leve inclinación/ondulación, ciclos
-              de 8-10 s con variación entre manchas para que no se muevan
-              todas igual. El PULSO DE OPACIDAD (0.7-1) es lo que hace el
-              movimiento inconfundible a simple vista: 29 nov 20:09
-              Jonathan reportó «no veo que tenga movimiento, se queda fijo
-              los colores» — el paquete nuevo SÍ estaba en vivo (verificado
-              por curl: auroraDriftAlt y skewX en el chunk servido), pero
-              trasladar un degradado suave y borroso apenas se percibe; el
-              brillo que sube y baja sí se nota. Ciclos más cortos y
-              recorrido ±13% por lo mismo. Antes era un simple ir y venir
-              de ±4% en 32-44 s y en el teléfono casi no se notaba.
-              VARIANTE B (3 dic 2026, elección de Jonathan: «más
-              movimiento», mismo contraste): ciclos de 11-15 s a 8-10 s y
-              recorrido de ±13% a ±20% (Y hasta ±14%, inclinación ±3°,
-              escala 0.95-1.08). Colores, opacidades (0.20-0.30) y
-              cobertura NO cambian: solo velocidad y amplitud.
-              OJO: si en su teléfono sigue fijo puede ser el paquete viejo
-              en caché de la app (cerrar por completo y reabrir)
-              o «Reducir movimiento» en iOS (Ajustes > Accesibilidad >
-              Movimiento), que apaga la animación por diseño. */}
           @keyframes auroraDrift {
             0% { transform: translateX(-20%) translateY(0) skewX(0deg) scale(1); opacity: 0.7; }
             25% { transform: translateX(5%) translateY(-12%) skewX(-3deg) scale(1.08); opacity: 1; }

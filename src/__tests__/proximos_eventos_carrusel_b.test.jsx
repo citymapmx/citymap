@@ -63,11 +63,18 @@ describe('próximos eventos: carrusel B (sin movimiento, con peek)', () => {
     expect(html).not.toContain('rotateY');
     expect(html).not.toContain('perspective');
     // Y nada de eso en el fuente: sin bucle requestAnimationFrame, sin
-    // intervalo de auto-avance, sin observador de visibilidad, sin resortes.
+    // intervalo de auto-avance, sin resortes. El IntersectionObserver
+    // SÍ se permite desde INICIO-R9 (4 dic 2026): no mueve el
+    // carrusel ni lo auto-avanza, solo pausa el brillo de las tarjetas
+    // (card-shine-paused) mientras la fila no se ve; al volver a verse,
+    // el barrido sigue igual. Sin scrollTo/scrollBy: nada lo desplaza.
     const src = readFileSync(new URL('../components/home/EventPeekCarousel.jsx', import.meta.url), 'utf8');
     expect(src).not.toContain('requestAnimationFrame');
     expect(src).not.toContain('setInterval');
-    expect(src).not.toContain('IntersectionObserver');
+    expect(src).toContain('IntersectionObserver');
+    expect(src).toContain('card-shine-paused');
+    expect(src).not.toContain('scrollTo');
+    expect(src).not.toContain('scrollBy');
     expect(src).not.toContain('rotateY');
     expect(src).not.toContain('perspective');
     expect(src).not.toContain('spring');

@@ -40,14 +40,18 @@ describe('optimización 1: selects recortados en el arranque', () => {
   it('experiencias: select ligero con solo lo que leen las tarjetas (la ficha pide la fila completa bajo demanda)', () => {
     // Auditoría Supabase 24 nov 2026 (PR #464): el select completo pesaba
     // 141 KB gzip en Guadalajara; el ligero, 10 KB. La lista (tarjetas,
-    // TopImperdibles, hoja de compartir) solo lee estas 14 columnas;
-    // description, faq, includes y demás solo los usa la ficha, que pide
+    // TopImperdibles, hoja de compartir) solo lee estas 16 columnas;
+    // faq, includes y demás solo los usa la ficha, que pide
     // la fila completa con experienceLookup.js al abrir el detalle.
+    // INICIO-E3 (4 dic 2026): description y description_en SÍ van en
+    // el select de la lista — la búsqueda de Revista filtra por el
+    // cuerpo (TripsView) y sin ellas nunca encontraba nada. Es el
+    // único crecimiento del payload respecto al ligero de la #464.
     const cols = selectConst(store, 'EXPERIENCES_SELECT');
-    for (const col of ['id', 'slug', 'title', 'title_en', 'city_slug', 'price', 'duration', 'gallery', 'booking_config', 'activity_type', 'theme', 'languages', 'people', 'created_at']) {
+    for (const col of ['id', 'slug', 'title', 'title_en', 'city_slug', 'price', 'duration', 'gallery', 'booking_config', 'activity_type', 'theme', 'languages', 'people', 'created_at', 'description', 'description_en']) {
       expect(cols).toContain(col);
     }
-    for (const col of ['description', 'description_en', 'meeting_point', 'meeting_url', 'route_url', 'includes', 'not_includes', 'faq', 'author_name', 'affiliate_products', 'biz_id']) {
+    for (const col of ['meeting_point', 'meeting_url', 'route_url', 'includes', 'not_includes', 'faq', 'author_name', 'affiliate_products', 'biz_id']) {
       expect(cols).not.toContain(col);
     }
     for (const col of ['updated_at', 'status', 'active', 'rating', 'review_count']) {

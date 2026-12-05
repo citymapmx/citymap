@@ -16,7 +16,7 @@ import { localizedTitle } from "../lib/i18nContent.js";
 import { createSlug } from "../lib/utils.js";
 import { buildExperienceLookupQuery, buildExperienceFallbackQuery } from "../lib/experienceLookup.js";
 import { POST_TYPES, POST_THEMES, filterPostsByTypeAndTheme, themeBySlug, themeLabel } from "../lib/postTaxonomy.js";
-import { tourDurationLabel } from "../lib/tours.js";
+import { tourDurationLabel, tourPriceLabel, hasTourBooking } from "../lib/tours.js";
 import { currencyForCity } from "../lib/domain.js";
 import { getThumbUrl, getThumbSrcSet, SRCSET_CARD, SRCSET_THUMB, METRO_ZONES, isNear } from "../lib/utils.js";
 import { shouldShowCityEmptyState } from "../lib/cityEmptyState.js";
@@ -192,8 +192,16 @@ function TiqetsParisWidget({ T, dark }) {
 
 function ExperienceCard({ exp, href, onClick, isSaved, onToggleSave, T, dark, priority, currency = 'MXN' }) {
   const { t, lang } = useTranslation();
-  const photos = Array.isArray(exp.gallery) ? exp.gallery : [];
-  const priceFormatted = exp.price > 0 ? `$${exp.price} ${currency}` : t("gratis", "Gratis");
+  // La galería puede traer objetos {url} además de strings (INICIO-E5):
+  // se normaliza a strings aquí, como hace Gallery.jsx:42 — si no, el
+  // objeto llegaba tal cual al <img src> y la foto se rompía.
+  const photos = (Array.isArray(exp.gallery) ? exp.gallery : []).map(p => typeof p === 'string' ? p : p?.url).filter(Boolean);
+  // Precio con moneda y formato (DATOS-T-1): la moneda se deriva de la
+  // ciudad (MXN en México, USD fuera) y el importe lleva separador de
+  // miles. Solo se muestra en tours con precio o con reserva: los
+  // artículos sin precio no llevan fila de precio.
+  const priceLabel = tourPriceLabel(exp, lang, currency);
+  const showPrice = exp.price > 0 || hasTourBooking(exp);
   const theme = themeBySlug(exp.theme);
   // Duración real (columna duration o «⏱️ Tiempo:» de quick_facts);
   // si no hay, la tarjeta no la muestra (nunca se inventa).
@@ -257,6 +265,11 @@ function ExperienceCard({ exp, href, onClick, isSaved, onToggleSave, T, dark, pr
         <h3 style={{ margin: 0, fontFamily: "var(--heading)", fontWeight: 900, fontSize: 19, color: T.text, lineHeight: 1.1, letterSpacing: "-0.5px" }}>
           {localizedTitle(exp, lang)}
         </h3>
+        {showPrice && (
+          <p style={{ margin: "8px 0 0", fontSize: 14, fontWeight: 800, color: T.text }}>
+            {priceLabel || t("revista_precio_no_publicado", "Precio no publicado")}
+          </p>
+        )}
       </div>
     </a>
   );
@@ -412,7 +425,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
     return () => window.clearTimeout(t);
   }, [visibleCount, newBatchFrom]);
 
-  const clearFilters = () => { setTypeFilter("all"); setThemeFilter(null); };
+  const clearFilters = () => { setTypeFilter("all"); setThemeFilter(null); setSearchQ(""); };
   const hasActiveFilters = typeFilter !== "all" || Boolean(themeFilter);
 
   useEffect(() => {
@@ -605,6 +618,26 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
             100% { background-position: 0% 50%; }
           }
         `}</style>
+        {/* Buscador (INICIO-E3, 4 dic 2026): el estado `searchQ` y el
+            filtro por cuerpo ya existían, pero NINGÚN input lo
+            alimentaba — en la Revista no se podía buscar nada. Mismo
+            patrón que el buscador de Eventos (píldora con lupa y ×).
+            Busca por título, descripción (también en inglés),
+            actividad y tema: con las descripciones ya en
+            EXPERIENCES_SELECT, una palabra del cuerpo sí encuentra. */}
+        <div style={{ margin: "0 20px 8px", display: "flex", alignItems: "center", gap: 8, background: dark ? "rgba(255,255,255,0.06)" : "#F1F5F9", border: `1px solid ${T.border}`, borderRadius: 9999, padding: "2px 2px 2px 14px" }}>
+          <Icon name="search" size={18} color={T.sub} />
+          <input
+            value={searchQ}
+            onChange={e => setSearchQ(e.target.value)}
+            placeholder={t("revista_buscar_placeholder", "Buscar en Revista…")}
+            aria-label={t("revista_buscar", "Buscar en Revista")}
+            style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", color: T.text, fontSize: 15, fontFamily: "inherit", minHeight: 40 }}
+          />
+          {searchQ && (
+            <button onClick={() => setSearchQ("")} aria-label={t("revista_limpiar_busqueda", "Limpiar búsqueda")} style={{ border: "none", background: "transparent", color: T.sub, fontSize: 20, lineHeight: 1, cursor: "pointer", padding: "0 8px 0 0" }}>×</button>
+          )}
+        </div>
         <SectionCategoryBar dark={dark} selectedKey={typeFilter} style={{ margin: "0 20px 8px" }}>
           {[{ value: "all", label: t("todos_filter", "✨ Todos"), plural: t("todos_filter", "✨ Todos") }, ...POST_TYPES].map(f => {
             const isActive = typeFilter === f.value;

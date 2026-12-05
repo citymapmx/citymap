@@ -1,5 +1,36 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 
+// Guardar/quitar un favorito verificando por relectura que el cambio
+// quedó en la base (mismo patrón que cancelMyReservation): con RLS, un
+// INSERT o DELETE bloqueado devuelve 200 con `[]` sin lanzar error, así
+// que el retorno vacío no basta — hay que releer la fila. Sin esta
+// verificación el corazón mentía: «Guardado en favoritos» aunque al
+// recargar el favorito no estuviera (Top 10 #1, 4 dic 2026).
+export async function saveFavorite(sbClient, userId, bizId) {
+  try {
+    const inserted = await sbClient.post("favorites", { user_id: userId, biz_id: bizId });
+    if (Array.isArray(inserted) && inserted.length > 0) return { ok: true };
+    // La representación vino vacía: la fila pudo quedar igual; la
+    // relectura decide (un INSERT bloqueado por RLS no deja fila).
+    const rows = await sbClient.get("favorites", `?user_id=eq.${userId}&biz_id=eq.${bizId}&select=biz_id`);
+    if (Array.isArray(rows) && rows.length > 0) return { ok: true };
+    return { ok: false, reason: "sin-cambios" };
+  } catch (err) {
+    return { ok: false, reason: "error", error: err };
+  }
+}
+
+export async function removeFavorite(sbClient, userId, bizId) {
+  try {
+    await sbClient.delWhere2("favorites", "user_id", userId, "biz_id", bizId);
+    const rows = await sbClient.get("favorites", `?user_id=eq.${userId}&biz_id=eq.${bizId}&select=biz_id`);
+    if (Array.isArray(rows) && rows.length > 0) return { ok: false, reason: "sin-cambios" };
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, reason: "error", error: err };
+  }
+}
+
 export function useFavorites({ sb, user, setShowAuth, toast$ }) {
   const [favIds, setFavIds] = useState([]);
   const [globalFavCounts, setGlobalFavCounts] = useState({});
@@ -66,25 +97,40 @@ export function useFavorites({ sb, user, setShowAuth, toast$ }) {
     } 
   }, [sb]);
 
-  const toggleFav = useCallback(async (id, e) => { 
-    if (e) e.stopPropagation(); 
-    if (!user) { setShowAuth(true); return; } 
-    
-    setFavIds(prevFavIds => {
-      const isFav = prevFavIds.includes(id);
-      if (isFav) {
-        sb.delWhere2("favorites", "user_id", user.id, "biz_id", id).catch(() => {});
-        setGlobalFavCounts(prev => ({ ...prev, [id]: Math.max(0, (prev[id] || 0) - 1) }));
-        if (toast$) toast$("Eliminado de favoritos"); 
-        return prevFavIds.filter(x => x !== id);
+  // El toast y el corazón solo se confirman cuando la fila quedó en la
+  // base (ver saveFavorite/removeFavorite). Antes el toast salía antes
+  // del POST y los efectos vivían dentro del actualizador de setFavIds
+  // (que React puede ejecutar dos veces): el favorito se anunciaba
+  // aunque el INSERT hubiera fallado en silencio por RLS.
+  const toggleFav = useCallback(async (id, e) => {
+    if (e) e.stopPropagation();
+    if (!user) { setShowAuth(true); return; }
+
+    const isFav = favIds.includes(id);
+    if (isFav) {
+      setFavIds(prev => prev.filter(x => x !== id));
+      setGlobalFavCounts(prev => ({ ...prev, [id]: Math.max(0, (prev[id] || 0) - 1) }));
+      const res = await removeFavorite(sb, user.id, id);
+      if (res.ok) {
+        if (toast$) toast$("Eliminado de favoritos");
       } else {
-        sb.post("favorites", { user_id: user.id, biz_id: id }).catch(() => {});
+        setFavIds(prev => (prev.includes(id) ? prev : [...prev, id]));
         setGlobalFavCounts(prev => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
-        if (toast$) toast$("Guardado en favoritos"); 
-        return [...prevFavIds, id];
+        if (toast$) toast$("No se pudo eliminar de favoritos");
       }
-    });
-  }, [user, sb, setShowAuth, toast$]);
+    } else {
+      setFavIds(prev => (prev.includes(id) ? prev : [...prev, id]));
+      setGlobalFavCounts(prev => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
+      const res = await saveFavorite(sb, user.id, id);
+      if (res.ok) {
+        if (toast$) toast$("Guardado en favoritos");
+      } else {
+        setFavIds(prev => prev.filter(x => x !== id));
+        setGlobalFavCounts(prev => ({ ...prev, [id]: Math.max(0, (prev[id] || 0) - 1) }));
+        if (toast$) toast$("No se pudo guardar en favoritos");
+      }
+    }
+  }, [user, sb, setShowAuth, toast$, favIds]);
 
   // Funciones planas = identidad nueva en cada render: App las mete en
   // appContextValue (memoizado), así que sin useCallback invalidarían el

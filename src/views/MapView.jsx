@@ -567,28 +567,40 @@ export default function MapView() {
   // — el `overflow: hidden` de la tarjeta recorta las esquinas
   // inferiores de la sección oscura al radio de la tarjeta. Solo
   // mientras navega y hay paso actual; fuera de navegación la tarjeta
-  // queda como antes. El `margin` negativo la lleva a sangre hasta el
-  // borde de la tarjeta (las de servicio y compacta tienen padding
-  // 12px 14px 6px; en las de evento y negocio, sin padding, el
-  // sobrante lo recorta el overflow hidden). El click no abre la ficha
-  // (la tarjeta de evento abre el detalle al tocarla). El contenido
-  // es el mismo panel de antes (flecha, acción + calle, metros) con
-  // su `aria-live`.
-  const navManeuverSection = navActive && maneuverStep && maneuverSplit ? (
-    <div aria-live="polite" onClick={(e) => e.stopPropagation()} style={{ background: "#1877F2", margin: "0 -14px -6px", padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>
-      <span style={{ fontSize: 34, color: "#FFFFFF", fontWeight: 800, lineHeight: 1, flexShrink: 0 }}>{routeStepManeuverIcon(maneuverStep.maneuver)}</span>
-      <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, flex: 1, minWidth: 0 }}>
-        {maneuverSplit.street ? (
-          <>
-            <div style={{ fontSize: 13, color: "rgba(255,255,255,0.85)", fontWeight: 600, lineHeight: 1.2 }}>{maneuverSplit.action}</div>
-            <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{maneuverSplit.street}</div>
-          </>
-        ) : (
-          <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15 }}>{maneuverSplit.action}</div>
-        )}
-      </div>
-      <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, fontSize: 24, color: "#FFFFFF", fontWeight: 800, whiteSpace: "nowrap", flexShrink: 0 }}>{formatRouteDistance(maneuverMeters)}</div>
+  // queda como antes. El contenido es el mismo panel de antes (flecha,
+  // acción + calle, metros) con su `aria-live`. El click no abre la
+  // ficha (la tarjeta de evento abre el detalle al tocarla).
+  // El `margin` negativo la lleva a sangre hasta el borde de la tarjeta
+  // en las de servicio y compacta, que tienen padding 12px 14px 6px.
+  // En las de evento y negocio la tarjeta NO tiene padding: ahí el
+  // mismo margen empujaba la sección 14 px fuera y su contenido quedaba
+  // pegado al borde (inset 0, MAPA-R15, 4 dic 2026). Por eso hay dos
+  // variantes con el mismo contenido: `navManeuverSection` (con
+  // sangrado, servicio/compacta) y `navManeuverSectionInset` (sin
+  // margen, evento/negocio; el azul ocupa todo el ancho y el contenido
+  // queda a 14 px del borde, como en las demás tarjetas).
+  // (MAPA-R15, 4 dic 2026): el contenido se evalúa SOLO si hay paso
+  // y maniobra — sin el guarda, `maneuverStep.maneuver` reventaba en
+  // cada render del mapa (maneuverStep es null fuera de navegación).
+  const navManeuverInner = (maneuverStep && maneuverSplit) ? (<>
+    <span style={{ fontSize: 34, color: "#FFFFFF", fontWeight: 800, lineHeight: 1, flexShrink: 0 }}>{routeStepManeuverIcon(maneuverStep.maneuver)}</span>
+    <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, flex: 1, minWidth: 0 }}>
+      {maneuverSplit.street ? (
+        <>
+          <div style={{ fontSize: 13, color: "rgba(255,255,255,0.85)", fontWeight: 600, lineHeight: 1.2 }}>{maneuverSplit.action}</div>
+          <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{maneuverSplit.street}</div>
+        </>
+      ) : (
+        <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15 }}>{maneuverSplit.action}</div>
+      )}
     </div>
+    <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, fontSize: 24, color: "#FFFFFF", fontWeight: 800, whiteSpace: "nowrap", flexShrink: 0 }}>{formatRouteDistance(maneuverMeters)}</div>
+  </>) : null;
+  const navManeuverSection = navActive && maneuverStep && maneuverSplit ? (
+    <div aria-live="polite" onClick={(e) => e.stopPropagation()} style={{ background: "#1877F2", margin: "0 -14px -6px", padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>{navManeuverInner}</div>
+  ) : null;
+  const navManeuverSectionInset = navActive && maneuverStep && maneuverSplit ? (
+    <div aria-live="polite" onClick={(e) => e.stopPropagation()} style={{ background: "#1877F2", margin: "0", padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>{navManeuverInner}</div>
   ) : null;
   // Sin «Ver pasos» (2 dic 2026, Jonathan): la lista de pasos ya
   // no se despliega desde la tarjeta — una vez navegando, el panel
@@ -1170,7 +1182,7 @@ export default function MapView() {
                   <span style={{ fontSize: 14, fontWeight: 800, color: navT.sub, lineHeight: 1 }}>⌃</span>
                 </button>
               )}
-              {navManeuverSection}
+              {navManeuverSectionInset}
               </div>
             </m.div>
           )}
@@ -1343,7 +1355,7 @@ export default function MapView() {
                   <span style={{ fontSize: 14, fontWeight: 800, color: navT.sub, lineHeight: 1 }}>⌃</span>
                 </button>
               )}
-              {navManeuverSection}
+              {navManeuverSectionInset}
               </div>
             </m.div>
           )}

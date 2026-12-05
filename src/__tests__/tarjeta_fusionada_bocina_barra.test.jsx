@@ -87,10 +87,16 @@ describe('2. barra inferior sin partirse', () => {
 describe('3. tarjeta fusionada con la maniobra', () => {
   it('una sola sección de maniobra, dentro de la tarjeta, en las 4 tarjetas', () => {
     // E-A (1 dic 2026): la sección usa la última maniobra guardada
-    // como respaldo, para no desmontarse al recalcular.
+    // como respaldo, para no desmontarse al recalcular. MAPA-R15
+    // (4 dic 2026): el mismo contenido en dos variantes — con sangrado
+    // en servicio/compacta (tarjetas con padding) y sin margen en
+    // evento/negocio (tarjetas sin padding) — 2 montajes de cada una.
     expect(mapViewSrc).toContain('const navManeuverSection = navActive && maneuverStep && maneuverSplit');
+    expect(mapViewSrc).toContain('const navManeuverSectionInset = navActive && maneuverStep && maneuverSplit');
     const uses = mapViewSrc.split('{navManeuverSection}').length - 1;
-    expect(uses).toBe(4);
+    expect(uses).toBe(2);
+    const usesInset = mapViewSrc.split('{navManeuverSectionInset}').length - 1;
+    expect(usesInset).toBe(2);
   });
 
   it('la sección es azul Facebook, a sangre hasta el borde, con el mismo contenido y aria-live', () => {

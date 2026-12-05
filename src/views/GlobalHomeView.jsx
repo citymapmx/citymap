@@ -826,6 +826,10 @@ export default function GlobalHomeView() {
                     const img = gallery[0]?.url || gallery[0] || null;
                     const saved = savedExpIds?.includes(exp.id);
                     const duration = tourDurationLabel(exp);
+                    // Precio con moneda y formato (DATOS-T-1): igual que
+                    // la sección de tours de arriba (tourPriceLabel) —
+                    // antes se armaba a mano sin separador de miles.
+                    const price = tourPriceLabel(exp, lang, currencyForCountryCode(cityBySlug.get(exp.city_slug)?.country_code));
                     return (
                       <article
                         key={`g-${exp.id}`}
@@ -849,7 +853,7 @@ export default function GlobalHomeView() {
                         <div style={{ padding: '12px 14px 16px' }}>
                           <h3 style={{ fontSize: 15, fontWeight: 800, color: T.text, lineHeight: 1.3, margin: '0 0 6px' }}>{localizedTitle(exp, lang)}</h3>
                           <p style={{ fontSize: 13, color: T.sub, margin: 0 }}>
-                            {cityBySlug.get(exp.city_slug)?.name || ''}{duration ? ` · ⏱ ${duration}` : ''}{exp.price > 0 ? ` · $${exp.price} ${currencyForCountryCode(cityBySlug.get(exp.city_slug)?.country_code)}` : ` · ${t("home_gratis", "Gratis")}`}
+                            {cityBySlug.get(exp.city_slug)?.name || ''}{duration ? ` · ⏱ ${duration}` : ''}{` · ${price || t("home_precio_no_publicado", "Precio no publicado")}`}
                           </p>
                         </div>
                       </article>
