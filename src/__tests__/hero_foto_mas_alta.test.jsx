@@ -36,7 +36,7 @@ describe('foto del hero más alta (desvanecido termina más abajo)', () => {
     expect(hero).toContain('objectFit: "cover"');
   });
 
-  it('el contenido sigue arriba en su sitio: el buscador no se mueve', () => {
-    expect(hero).toContain('marginTop: search ? 76 : 10');
+  it('el buscador bajó 28 px dentro del hero (5 dic 2026: hueco buscador→categorías de 72,6 a 44,6 px); el alto y el desvanecido no se tocan', () => {
+    expect(hero).toContain('marginTop: search ? 76 : 38');
   });
 });
