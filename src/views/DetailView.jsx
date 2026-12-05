@@ -11,6 +11,7 @@ import { isPaidPlanKey } from "../lib/crearNegocio.js";
 import { isBookingPath, bookingModalApplies } from "../lib/bookingLink.js";
 import GoogleReviewItem from '../components/detail/GoogleReviewItem.jsx';
 import BusinessMapPreview from '../components/detail/BusinessMapPreview.jsx';
+import VerifiedBadge from '../components/ui/VerifiedBadge.jsx';
 import ReviewAvatar from '../components/ReviewAvatar.jsx';
 import TikTokBlock from '../components/detail/TikTokBlock.jsx';
 import GalleryLayout from '../components/detail/GalleryLayout.jsx';
@@ -568,7 +569,7 @@ export default function DetailView() {
                     })()}
 
                     {(["destacado", "premium", "elite", "fideliza", "pro"].includes(business.plan)) && (
-                      <img src="/verificado.png" alt={t('detalle_verificado', 'Verificado')} width="22" height="22" style={{ marginLeft: 6, flexShrink: 0 }} />
+                      <VerifiedBadge size={22} label={t('detalle_verificado', 'Verificado')} style={{ marginLeft: 6 }} />
                     )}
                   </h1>
                   {business.type?.trim() && (
