@@ -66,7 +66,7 @@ export default function DebouncedSearchBar({ initialValue, onSearch, dark }) {
       <style>{TYPEWRITER_CARET_STYLE}</style>
       <input role="searchbox" aria-label={t("home_buscar_lugares_eventos", "Buscar lugares y eventos")} autoComplete="off" enterKeyHint="search"
         className="inp hero-search-input"
-        style={{ width: "100%", minHeight: 40, boxSizing: "border-box", padding: "8px 48px 8px 44px", border: "none", borderRadius: 100, color: dark ? "#FFFFFF" : "#20242C", fontSize: 16, fontWeight: 500, gridArea:"1 / 1",height:"100%", textAlign: "left" }}
+        style={{ width: "100%", minHeight: 40, boxSizing: "border-box", padding: "8px 48px 8px 44px", border: "none", borderRadius: 100, color: dark ? "#FFFFFF" : "#111827", fontSize: 16, fontWeight: 500, gridArea:"1 / 1",height:"100%", textAlign: "left" }}
         placeholder="" value={localSearch}
         onFocus={() => setFocusedPlaceholder(animatedHint)} onBlur={() => setFocusedPlaceholder(null)}
         onChange={event => setLocalSearch(event.target.value)}
@@ -75,21 +75,22 @@ export default function DebouncedSearchBar({ initialValue, onSearch, dark }) {
       {/* Pista partida como el buscador del selector de ciudad
           (CountryPickerDropdown.jsx, 2 dic 2026, Jonathan: letras
           blancas con azul, como el selector): «Buscar » en gris y
-          la palabra en azul #60A5FA. Los grises cambian por modo con
-          el cristal con tinte (variante D, 3 dic 2026): #CCD6E4 en
-          oscuro, #59616C en claro, para que la pista se lea sobre el
-          vidrio tintado; la palabra azul NO se toca. El texto
-          tecleado va en #FFFFFF / #20242C (regla .hero-search-input).
+          la palabra en azul. 4 dic 2026, Jonathan eligió C+A de
+          propuestas-buscador-modo-claro para el modo CLARO: pista
+          #374151, palabra azul #1D4ED8 (sigue azul, azul rey),
+          tecleado #111827, lupa #1F2937, sobre la píldora blanca
+          sólida. En OSCURO quedan los valores D (pista #CCD6E4,
+          palabra #60A5FA, tecleado #FFFFFF, lupa #DBEAFE).
           Este componente se comparte con el muro, así que el cambio
           lo alcanza también ahí: en el muro el vidrio sigue siendo
           el de antes (oscuro rgba(45,45,49,0.55), claro
-          rgba(255,255,255,0.55)) y estos grises por modo se leen
-          bien sobre los dos. */}
+          rgba(255,255,255,0.55)) y estos grises más oscuros por modo
+          se leen mejor sobre los dos. */}
       {!localSearch && (() => { const hint = focusedPlaceholder ?? animatedHint; return (
-        <span aria-hidden="true" style={{gridArea:'1 / 1',alignSelf:'center',minWidth:0,maxWidth:'100%',padding:'8px 16px 8px 44px',zIndex:4,pointerEvents:'none',fontSize:'clamp(14px, 3.8vw, 16px)',fontWeight:500,lineHeight:'20px',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',textAlign:'left',color: dark ? '#CCD6E4' : '#59616C'}}>{hint.slice(0, 7)}<span style={{ color: '#60A5FA' }}>{hint.slice(7)}</span><span className="typewriter-caret" aria-hidden="true">▏</span></span>
+        <span aria-hidden="true" style={{gridArea:'1 / 1',alignSelf:'center',minWidth:0,maxWidth:'100%',padding:'8px 16px 8px 44px',zIndex:4,pointerEvents:'none',fontSize:'clamp(14px, 3.8vw, 16px)',fontWeight:500,lineHeight:'20px',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',textAlign:'left',color: dark ? '#CCD6E4' : '#374151'}}>{hint.slice(0, 7)}<span style={{ color: dark ? '#60A5FA' : '#1D4ED8' }}>{hint.slice(7)}</span><span className="typewriter-caret" aria-hidden="true">▏</span></span>
       ); })()}
       <span style={{ position: "absolute", left: 18, top: "50%", transform: "translateY(-50%)", zIndex: 5, pointerEvents: "none", display: "flex" }}>
-        <Icon name="search" size={19} color={dark ? '#DBEAFE' : '#374151'} />
+        <Icon name="search" size={19} color={dark ? '#DBEAFE' : '#1F2937'} />
       </span>
       {localSearch && <button type="button" aria-label={t("home_borrar_busqueda", "Borrar búsqueda")} onClick={handleClear}
         style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", zIndex: 5, display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, border: 0, borderRadius: "50%", background: "transparent", color: dark ? "#F4F4F5" : "#20242C", cursor: "pointer" }}>
