@@ -4,6 +4,8 @@
 // coordenadas, se usa el centroide de sus negocios cargados, y si tampoco
 // hay negocios, el centro histórico de Tepic (el valor fijo que usaba el
 // mapa antes y que dejaba a Guadalajara centrada en Tepic).
+import { getKm } from './utils.js';
+
 export const DEFAULT_MAP_CENTER = { lat: 21.5042, lng: -104.8944 };
 
 function toNumber(value) {
@@ -28,6 +30,25 @@ export function getCityCenter(city, pins) {
   }
 
   return { ...DEFAULT_MAP_CENTER };
+}
+
+// ¿El centro aplicado es el fallback de Tepic? (MAPA-R13, tanda 3:
+// la ciudad no tiene coords y aún no había pines cuando se centró.)
+export function isFallbackCenter(center) {
+  if (!center || !Number.isFinite(Number(center.lat)) || !Number.isFinite(Number(center.lng))) return false;
+  return getKm(center.lat, center.lng, DEFAULT_MAP_CENTER.lat, DEFAULT_MAP_CENTER.lng) <= 0.1;
+}
+
+// ¿Recentrar cuando llegan los pines? (MAPA-R13, tanda 3, 4 dic 2026)
+// Solo si el centro aplicado era el fallback de Tepic y el nuevo centro
+// es un centro real, a más de 1 km del fallback. Si el centro aplicado
+// ya era real (coords de la ciudad o centroide de pines), NO se recentra:
+// el usuario ya pudo mover el mapa y no se le quita. Pura, para
+// probarla sin mapa.
+export function shouldRecenterOnPinsArrival(lastAppliedCenter, nextCenter) {
+  if (!lastAppliedCenter || !nextCenter) return false;
+  if (!isFallbackCenter(lastAppliedCenter)) return false;
+  return getKm(nextCenter.lat, nextCenter.lng, DEFAULT_MAP_CENTER.lat, DEFAULT_MAP_CENTER.lng) > 1;
 }
 
 // Distancia en píxeles de pantalla entre dos coordenadas al zoom actual,
