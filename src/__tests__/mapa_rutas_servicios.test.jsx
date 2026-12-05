@@ -462,25 +462,25 @@ describe('mapa: tarjeta del pin centrada en incrustado, arriba completa a pantal
     expect(gmapSrc).not.toContain('[ok, mapReady, showRoute, selected, userLocation, routeMode, pinCenterOffset]');
   });
 
-  it('los 2 botones (reducir y X) son el mismo círculo de vidrio de 28 (30 nov 2026)', () => {
-    // El botón de ampliar/reducir el mapa y la X de la tarjeta son del
-    // mismo tamaño (28, como la X) y el mismo círculo translúcido con
-    // desenfoque, estilo iOS, como el botón «Mi ubicación» del mapa:
-    // un solo estilo compartido (glassCircleBtn) para los cuatro
-    // botones (reducir + X de evento, negocio y servicio). Las 4
-    // chevrons de navegación salieron el 30 nov 2026: se solapaban
-    // con el botón de reducir arriba a la derecha; el control pasó a
-    // una chevron centrada en el borde inferior de la tarjeta.
+  it('el botón de reducir es de 44 a la izquierda y las X se quedan en 28 (4 dic 2026)', () => {
+    // 4 dic 2026, Jonathan: el círculo de vidrio de 28 arriba a la
+    // derecha era muy pequeño y no se notaba. El botón de
+    // ampliar/reducir pasa a 44 (mapToggleBtn, mismo vidrio que
+    // glassCircleBtn) y a la izquierda arriba; las X de las tarjetas
+    // se quedan en 28. Las 4 chevrons de navegación salieron el
+    // 30 nov 2026: se solapaban con el botón de reducir arriba a la
+    // derecha; el control pasó a una chevron centrada en el borde
+    // inferior de la tarjeta.
     expect(mapSrc).toContain('glassCircleBtn');
     expect(mapSrc).toContain('width: 28, height: 28, borderRadius: "50%"');
     expect(mapSrc).toContain('backdropFilter: "blur(12px)"');
     expect(mapSrc).toContain('background: dark ? "rgba(35,35,38,0.9)" : "rgba(255,255,255,0.9)"');
     expect((mapSrc.match(/\.\.\.glassCircleBtn/g) || []).length).toBe(4);
-    // Nada del viejo 44 del botón de ampliar (círculo de 44) ni del
-    // blur(6px) de las X sólidas oscuras. El 44×44 que queda es el
-    // logotipo de la tarjeta compacta de navegación (borderRadius 12,
-    // no círculo), no un botón.
-    expect(mapSrc).not.toContain('width: 44, height: 44, borderRadius: "50%"');
+    expect(mapSrc).toContain('const mapToggleBtn = { ...glassCircleBtn, width: 44, height: 44 };');
+    expect(mapSrc).toContain('left: 16, zIndex: 100001');
+    // Nada del blur(6px) de las X sólidas oscuras. El 44×44 que
+    // queda es el logotipo de la tarjeta compacta de navegación
+    // (borderRadius 12, no círculo), no un botón.
     expect(mapSrc).not.toContain('blur(6px)');
     // El botón de reducir queda visible por encima de la tarjeta a
     // pantalla completa (la tarjeta va pegada hasta arriba).
