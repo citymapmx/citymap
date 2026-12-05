@@ -97,12 +97,17 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
   // la ficha, guardada por negocio en localStorage, o la intención
   // explícita (?intent= o location.state); sin elección, el modo por
   // defecto es delivery (el menú completo con pedido). Catálogo
-  // siempre es delivery (no tiene modos). Botones +, carrito, saludo
-  // y promos reaccionan a menuIntent.
+  // siempre es delivery (no tiene modos). Presencia (pro) siempre es
+  // local: menú de solo lectura, como «Estoy en el local», sin
+  // carrito ni pedido — ni ?intent=delivery ni lo guardado lo cambian,
+  // así que entrar directo por la URL del menú de un negocio pro
+  // también abre en local. Botones +, carrito, saludo y promos
+  // reaccionan a menuIntent.
   const [menuIntent, setMenuIntent] = useState(() => resolveMenuIntent({
     isCatalog,
     initialIntent,
     saved: readSavedMenuIntent(business?.id),
+    forceLocal: business?.plan === 'pro',
   }));
   const { dark: appDark } = useUIStore();
   const { globalFavCounts } = useDataStore();
