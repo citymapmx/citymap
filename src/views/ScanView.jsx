@@ -22,6 +22,11 @@ export default function ScanView({ user, T, dark, setShowAuth }) {
   // confeti, en los mismos dos momentos.
   const [showConfetti, setShowConfetti] = useState(false);
   const [showTrofeo, setShowTrofeo] = useState(false);
+  // Canje armado (PERFIL-R12): el canje reinicia los sellos a 0 y
+  // es irreversible, así que el primer toque solo arma la
+  // confirmación y el segundo ejecuta. No es window.confirm: el
+  // diálogo nativo puede no aparecer en el WebView.
+  const [redeemArmed, setRedeemArmed] = useState(false);
 
   useEffect(() => {
     if (!user) {
@@ -31,6 +36,7 @@ export default function ScanView({ user, T, dark, setShowAuth }) {
 
     async function load() {
       setLoading(true);
+      setRedeemArmed(false);
       try {
         // 1. Fetch Member
         const mRes = await sb.get("loyalty_members", `?id=eq.${memberId}&limit=1`);
@@ -77,18 +83,53 @@ export default function ScanView({ user, T, dark, setShowAuth }) {
     if (!member || !card || !biz) return;
     setStamping(true);
 
-    const currentStamps = member.stamps || 0;
     const stampsRequired = card.stamps_required || 5;
 
+    // Relectura justo antes de escribir (PERFIL-R12): dos
+    // dispositivos escaneando a la vez leían el mismo N y ambos
+    // escribían N+1, así se perdía un sello. No hay incremento
+    // atómico en el cliente (no existe RPC de sellos), así que se
+    // lee el valor fresco y se escribe a partir de él: la ventana
+    // de carrera queda en milisegundos en vez de en toda la sesión
+    // de escaneo. Si la relectura falla, se usa el valor cargado.
+    let baseStamps = member.stamps || 0;
+    try {
+      const fresh = await sb.get("loyalty_members", `?id=eq.${member.id}&select=stamps&limit=1`);
+      if (Array.isArray(fresh) && fresh.length > 0 && Number.isFinite(fresh[0].stamps)) baseStamps = fresh[0].stamps;
+    } catch (e) { /* se usa el valor cargado al abrir */ }
+
     // Si ya completó la tarjeta, la acción es canjear (redeem)
-    const isRedeeming = currentStamps >= stampsRequired;
-    const newStamps = isRedeeming ? 0 : currentStamps + 1;
+    const isRedeeming = baseStamps >= stampsRequired;
+    // El canje reinicia a 0 y es irreversible: el primer toque solo
+    // arma la confirmación; el segundo ejecuta el canje.
+    if (isRedeeming && !redeemArmed) {
+      setRedeemArmed(true);
+      setStamping(false);
+      return;
+    }
+    const newStamps = isRedeeming ? 0 : baseStamps + 1;
 
     try {
       await sb.patch("loyalty_members", member.id, {
         stamps: newStamps,
         last_stamp_at: new Date().toISOString()
       });
+      // Verificación por relectura (PERFIL-R1): el PATCH no lanza si
+      // RLS lo bloquea (devuelve 200 con []), así que se confirma que
+      // el valor quedó en la base antes de anunciar éxito y confeti.
+      // Es el segundo paso de la verificación del escaneo (PERFIL-R12
+      // relee ANTES de escribir para no perder sellos por carrera).
+      let savedStamps = null;
+      try {
+        const check = await sb.get("loyalty_members", `?id=eq.${member.id}&select=stamps&limit=1`);
+        if (Array.isArray(check) && check.length > 0) savedStamps = check[0].stamps;
+      } catch (e) { /* sin verificación: se anuncia el fallo */ }
+      if (savedStamps !== newStamps) {
+        setRedeemArmed(false);
+        setStamping(false);
+        alert("No se pudo guardar el sello. Revisa tu conexión e inténtalo de nuevo.");
+        return;
+      }
       // Historial/auditoría en loyalty_stamp_events. El INSERT viejo a
       // loyalty_stamps_log estaba bloqueado por RLS (tabla vacía) y el
       // fallo mostraba un «Error» fantasma tras dar el sello. Este
@@ -99,7 +140,7 @@ export default function ScanView({ user, T, dark, setShowAuth }) {
         cardId: card.id,
         eventType: isRedeeming ? 'reward_delivered' : 'stamp_added',
         stampNumber: isRedeeming ? null : newStamps,
-        stampsBefore: currentStamps,
+        stampsBefore: baseStamps,
         stampsAfter: newStamps,
         note: isRedeeming ? card.reward_text : null,
         createdBy: user?.id || null,
@@ -127,6 +168,7 @@ export default function ScanView({ user, T, dark, setShowAuth }) {
     } catch(e) {
       alert("Error: " + e.message);
     }
+    setRedeemArmed(false);
     setStamping(false);
   };
 
@@ -216,7 +258,7 @@ export default function ScanView({ user, T, dark, setShowAuth }) {
             display: "flex", alignItems: "center", justifyContent: "center", gap: 12
           }}
         >
-          {stamping ? "Procesando..." : (isCompleted ? "🏆 Canjear Premio" : "+ Dar 1 Sello")}
+          {stamping ? "Procesando..." : (isCompleted ? (redeemArmed ? "⚠️ Toca de nuevo para confirmar el canje" : "🏆 Canjear Premio") : "+ Dar 1 Sello")}
         </button>
 
       </div>

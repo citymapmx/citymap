@@ -192,7 +192,6 @@ describe('business plans module', () => {
       'Banner destacado',
       'Galería de fotografías',
       'WhatsApp y redes sociales',
-      'Menú digital',
       'Panel de administrador',
       'Mayor visibilidad dentro de CityMap',
     ]);

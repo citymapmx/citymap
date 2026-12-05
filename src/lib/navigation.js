@@ -106,6 +106,10 @@ export const NAV_BAD_FIX_ACCURACY_METERS = 65;
 // Y aun con buena precisión, el desvío tiene que repetirse en 2
 // fixes seguidos antes de recalcular: un salto aislado no basta.
 export const NAV_OFF_ROUTE_FIXES = 2;
+// Para salir del modo de baja precisión (MAPA-M12): hacen falta
+// 3 fixes seguidos con buena precisión (<= 65 m); uno solo puede
+// ser suerte (un fix bueno aislado entre túneles).
+export const NAV_LOW_ACCURACY_RECOVER_FIXES = 3;
 
 // Un rumbo de GPS se considera fresco (manda sobre la orientación
 // del teléfono) si llegó hace menos de 5 s: quieto, el GPS deja de

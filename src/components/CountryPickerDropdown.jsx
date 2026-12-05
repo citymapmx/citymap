@@ -80,6 +80,9 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
   const [expandedCountry, setExpandedCountry] = useState(null);
   const [expandedStates, setExpandedStates] = useState({});
   const [cityCounts, setCityCounts] = useState({});
+  // INICIO-R2: el conteo solo se pide la primera vez que se abre el
+  // selector (no en cada apertura ni al arrancar).
+  const cityCountsLoadedRef = useRef(false);
   // Orden de Populares congelado mientras la hoja está abierta (27 nov
   // 2026, doble toque): al abrir, los conteos son 0 y ~1 s después
   // resuelve la consulta y la lista se reordena bajo el dedo. Se congela
@@ -137,6 +140,13 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
   }, [onClose]);
 
   useEffect(() => {
+    // INICIO-R2: el conteo por ciudad se descargaba al arrancar
+    // (todos los negocios, sin limit) aunque el usuario nunca
+    // abriera el selector — el componente vive montado en App. Ahora
+    // solo se pide la primera vez que se abre el selector, y el
+    // .then interno ya no queda sin .catch.
+    if (!show || cityCountsLoadedRef.current) return;
+    cityCountsLoadedRef.current = true;
     import('../lib/supabase.js').then(({ sb }) => {
       sb.get("businesses", "?select=city_slug&status=eq.approved").then(res => {
         if (Array.isArray(res)) {
@@ -146,9 +156,9 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
           });
           setCityCounts(counts);
         }
-      });
+      }).catch(() => {});
     }).catch(() => {});
-  }, []);
+  }, [show]);
 
   const handleSelectCity = (city) => {
     // Salto de dominio (nov 2026, Jonathan): el selector muestra las

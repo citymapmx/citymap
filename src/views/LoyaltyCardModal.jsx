@@ -80,21 +80,11 @@ export default function LoyaltyCardModal({ open, onClose, member, card, biz, use
         whatsapp: normalizedWhatsapp,
         stamps: 0
       };
-      let res;
-      try {
-        res = await sb.post('loyalty_members', payload);
-      } catch (e) {
-        // Si la columna whatsapp aún no existe en la base (la migración
-        // del PR no se ha aplicado en el editor SQL), el join no debe
-        // romperse: reintentamos sin el número y la membresía se crea
-        // igual.
-        if (String(e?.message || '').includes('whatsapp')) {
-          const { whatsapp: _ignored, ...payloadWithoutWhatsapp } = payload;
-          res = await sb.post('loyalty_members', payloadWithoutWhatsapp);
-        } else {
-          throw e;
-        }
-      }
+      // La columna whatsapp existe en producción (migración
+      // 20261112103600, verificada por PostgREST 4 dic 2026): el
+      // reintento sin el número era código muerto y se quitó
+      // (PERFIL-R14). Si el POST falla, el error sube tal cual.
+      const res = await sb.post('loyalty_members', payload);
       if (res && res[0]) {
         setCurrentMember(res[0]);
         // La precarga del perfil es una foto anterior al join: si no se

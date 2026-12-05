@@ -5,7 +5,7 @@ import { FONT_BIZ } from "../lib/constants.js";
 
 import { getThumbUrl, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, categoryEmoji, bizEmoji, googleMapsDirectionsUrl } from "../lib/utils";
 import { ROUTE_MODES, getRouteMode, formatRouteDistance, formatRouteDuration, formatArrivalTime, routeStepManeuverIcon } from "../lib/route.js";
-import { updateNavigation, splitStepInstruction, bearingFromAnchor, routeStartBearing, resolveNavHeading, NAV_GPS_FRESH_MS, NAV_OFF_ROUTE_FIXES, nextOffRouteStreak } from "../lib/navigation.js";
+import { updateNavigation, splitStepInstruction, bearingFromAnchor, routeStartBearing, resolveNavHeading, NAV_GPS_FRESH_MS, NAV_OFF_ROUTE_FIXES, NAV_BAD_FIX_ACCURACY_METERS, NAV_LOW_ACCURACY_RECOVER_FIXES, nextOffRouteStreak } from "../lib/navigation.js";
 import { speakManeuver, stopNavVoice, speechSupported, maneuverSpeechText } from "../lib/navVoice.js";
 import { snapNavPosition } from "../lib/navSmoothing.js";
 import { watchCompass, requestCompassPermission, headingDelta } from "../lib/compass.js";
@@ -90,6 +90,8 @@ export default function MapView() {
   // de la sección): antes de avisar de la pérdida de señal, el watch
   // reintenta solo con `enableHighAccuracy: false`.
   const [navLowAccuracy, setNavLowAccuracy] = useState(false);
+  // Racha de fixes buenos para salir de baja precisión (MAPA-M12).
+  const goodFixStreakRef = useRef(0);
   // Voz en navegación (30 nov 2026, Jonathan): lee la maniobra con la
   // Web Speech API. Se enciende al iniciar la ruta (si el dispositivo
   // tiene síntesis de voz); el botón junto a las píldoras de modo la
@@ -271,7 +273,11 @@ export default function MapView() {
   // como hoy (tarjeta a pantalla completa con la línea recta); si se
   // cierra el pin o se reduce el mapa antes de que llegue la ruta,
   // también se limpia: no se arranca nada solo.
-  const startNavWhenReadyRef = useRef(false);
+  // MAPA-R3: la bandera guarda el id del pin que pidió la ruta, no
+  // un booleano: tocar «Iniciar ruta» en A y luego el pin B antes de
+  // que llegara la ruta arrancaba navegación hacia B sin haberlo
+  // pedido. Con otro pin activo, el efecto limpia sin arrancar.
+  const startNavWhenReadyRef = useRef(null);
   const startRouteFromCard = () => {
     if (!mapPin) return;
     // Permiso de orientación DENTRO del gesto del tap (R1): el
@@ -289,21 +295,24 @@ export default function MapView() {
       setMapFullScreen(true);
       return;
     }
-    startNavWhenReadyRef.current = true;
+    startNavWhenReadyRef.current = mapPin.id ?? mapPin.slug ?? null;
     setMapFullScreen(true);
   };
   useEffect(() => {
     if (!startNavWhenReadyRef.current) return;
-    if (!mapPin || !mapFullScreen) { startNavWhenReadyRef.current = false; return; }
+    if (!mapPin || !mapFullScreen) { startNavWhenReadyRef.current = null; return; }
+    // MAPA-R3: si el pin actual ya no es el que pidió la ruta (el
+    // usuario tocó otro pin mientras llegaba), se limpia sin arrancar.
+    if ((mapPin.id ?? mapPin.slug) !== startNavWhenReadyRef.current) { startNavWhenReadyRef.current = null; return; }
     // Red de seguridad (R2): sin GPS la ruta queda en 'idle' y la
     // bandera no se limpiaría nunca; se limpia aquí para que no
     // arranque sola cuando el GPS llegue después.
-    if (routeStatus === "idle" && !userCoords) { startNavWhenReadyRef.current = false; return; }
+    if (routeStatus === "idle" && !userCoords) { startNavWhenReadyRef.current = null; return; }
     if (routeInfo?.steps?.length) {
-      startNavWhenReadyRef.current = false;
+      startNavWhenReadyRef.current = null;
       startNavigation();
     } else if (routeStatus === "error") {
-      startNavWhenReadyRef.current = false;
+      startNavWhenReadyRef.current = null;
     }
   }, [routeInfo, routeStatus, mapPin, mapFullScreen, userCoords]);
 
@@ -338,6 +347,23 @@ export default function MapView() {
         // Precisión del fix (E3): un fix con accuracy mala (túnel,
         // interior, salto de torre) no cuenta para el desvío.
         const accuracy = Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null;
+        // Salir de baja precisión (MAPA-M12): el degradado por
+        // timeout nunca volvía a alta. Con 3 fixes seguidos con
+        // buena precisión (<= 65 m, el mismo umbral de E3) se
+        // vuelve a alta precisión y el watch se recrea.
+        if (navLowAccuracy) {
+          if (accuracy != null && accuracy <= NAV_BAD_FIX_ACCURACY_METERS) {
+            goodFixStreakRef.current += 1;
+            if (goodFixStreakRef.current >= NAV_LOW_ACCURACY_RECOVER_FIXES) {
+              goodFixStreakRef.current = 0;
+              setNavLowAccuracy(false);
+            }
+          } else {
+            goodFixStreakRef.current = 0;
+          }
+        } else {
+          goodFixStreakRef.current = 0;
+        }
         let heading = Number.isFinite(pos.coords.heading) ? pos.coords.heading : null;
         // Sin rumbo del GPS, rumbo por desplazamiento ACUMULADO desde
         // el ancla (2 dic 2026, giro en Chrome Android): el respaldo
@@ -421,6 +447,19 @@ export default function MapView() {
           }
           if (!gpsErrorToastedRef.current.has(3)) {
             gpsErrorToastedRef.current.add(3);
+            toast$("Se perdió la señal GPS");
+          }
+          return;
+        }
+        if (code === 2) {
+          // POSITION_UNAVAILABLE (MAPA-M12): el GPS no da posición;
+          // degradar a baja precisión (el watch reintenta solo con
+          // timeout de 30 s) en vez de quedarse en alta precisión
+          // con timeouts de 15 s. El aviso sigue siendo uno solo
+          // por sesión, como antes.
+          if (!navLowAccuracy) setNavLowAccuracy(true);
+          if (!gpsErrorToastedRef.current.has(2)) {
+            gpsErrorToastedRef.current.add(2);
             toast$("Se perdió la señal GPS");
           }
           return;
@@ -1570,9 +1609,14 @@ export default function MapView() {
                 {navArrivalTime ? (
                   <>
                     <div style={{ width: 1, alignSelf: "stretch", background: NAVT.border }} />
-                    <div style={{ flexShrink: 0 }}>
-                      <div style={{ fontSize: 18, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{navArrivalTime}</div>
-                      <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600 }}>{t("mapa_llegada", "Llegas")}</div>
+                    {/* MAPA-R9: la llegada era flexShrink: 0 sin
+                        ellipsis y en 320 px comprimía el tiempo
+                        restante a ~44 px («1 h 20 min» se recortaba a
+                        «1 h…»). Ahora puede encogerse con ellipsis
+                        como el resto de la barra. */}
+                    <div style={{ flexShrink: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 18, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{navArrivalTime}</div>
+                      <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t("mapa_llegada", "Llegas")}</div>
                     </div>
                   </>
                 ) : null}
@@ -1626,8 +1670,6 @@ export default function MapView() {
                         style={{ display: "flex", gap: 10, overflowX: "auto", paddingBottom: 6, scrollbarWidth: "none", alignItems: "flex-start" }}
                       >
                         {renderedNearby.map(b => {
-                          const hasRating = b.review_count > 0 && b.rating;
-                          const ratingStr = hasRating ? parseFloat(String(b.rating).replace(',', '.')).toFixed(1) : null;
                           // Foto de la tarjeta: primera foto, y si no tiene, el logo o el banner
                           // (hay negocios como Taquería el Rojo que solo tienen logo).
                           const cardImg = b.photos?.[0]?.url || b.logo_url || b.banner_url;

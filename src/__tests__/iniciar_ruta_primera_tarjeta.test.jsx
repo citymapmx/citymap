@@ -59,9 +59,9 @@ describe('iniciar ruta desde la primera tarjeta (1 dic 2026)', () => {
     // navegación solo arranca con otro tap en «Iniciar ruta».
     expect(mapSrc).toContain('if (!userCoords) {');
     expect(mapSrc).toContain('toast$("Activa tu ubicación para iniciar la ruta");');
-    expect(mapSrc).toContain('startNavWhenReadyRef.current = true;');
+    expect(mapSrc).toContain('startNavWhenReadyRef.current = mapPin.id ?? mapPin.slug ?? null;');
     expect(mapSrc).toContain('setMapFullScreen(true);');
-    expect(mapSrc).toContain('const startNavWhenReadyRef = useRef(false);');
+    expect(mapSrc).toContain('const startNavWhenReadyRef = useRef(null);');
   });
 
   it('la navegación arranca sola al llegar la ruta y la bandera se limpia si no hay ruta o no hay GPS', () => {
@@ -70,15 +70,18 @@ describe('iniciar ruta desde la primera tarjeta (1 dic 2026)', () => {
     // como hoy (tarjeta a pantalla completa con la línea recta).
     expect(mapSrc).toContain('if (!startNavWhenReadyRef.current) return;');
     expect(mapSrc).toContain('if (routeInfo?.steps?.length) {');
-    expect(mapSrc).toContain('startNavWhenReadyRef.current = false;\n      startNavigation();');
+    expect(mapSrc).toContain('startNavWhenReadyRef.current = null;\n      startNavigation();');
     expect(mapSrc).toContain('} else if (routeStatus === "error") {');
     // R2: sin GPS la ruta queda en 'idle' y la bandera tampoco se
     // quedaría colgada: se limpia para no arrancar sola al conceder
     // el permiso después.
-    expect(mapSrc).toContain('if (routeStatus === "idle" && !userCoords) { startNavWhenReadyRef.current = false; return; }');
+    expect(mapSrc).toContain('if (routeStatus === "idle" && !userCoords) { startNavWhenReadyRef.current = null; return; }');
     // Si se cierra el pin o se reduce el mapa antes de que llegue
     // la ruta, la bandera se limpia: no se arranca nada solo.
-    expect(mapSrc).toContain('if (!mapPin || !mapFullScreen) { startNavWhenReadyRef.current = false; return; }');
+    expect(mapSrc).toContain('if (!mapPin || !mapFullScreen) { startNavWhenReadyRef.current = null; return; }');
+    // MAPA-R3: la bandera guarda el id del pin que pidió la ruta; si
+    // el pin actual es otro, se limpia sin arrancar.
+    expect(mapSrc).toContain("if ((mapPin.id ?? mapPin.slug) !== startNavWhenReadyRef.current) { startNavWhenReadyRef.current = null; return; }");
     expect(mapSrc).toContain('}, [routeInfo, routeStatus, mapPin, mapFullScreen, userCoords]);');
   });
 

@@ -152,8 +152,9 @@ describe('tarjeta de lealtad en modal desde la ficha', () => {
     expect(modal).toContain('biz_id: biz.id');
     expect(modal).toContain('user_id: user.id');
     expect(modal).toContain('stamps: 0');
-    // Reintento sin whatsapp si la columna aún no existe.
-    expect(modal).toContain('payloadWithoutWhatsapp');
+    // PERFIL-R14: la columna whatsapp ya existe en producción, el
+    // reintento sin el número era código muerto y se quitó.
+    expect(modal).not.toContain('payloadWithoutWhatsapp');
     expect(modal).toContain('clearPrefetchedLoyaltyEntries()');
   });
 

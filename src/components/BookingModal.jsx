@@ -14,6 +14,7 @@ import { useUIStore } from "../store/useUIStore.js";
 import { useAuthStore } from "../store/useAuthStore.js";
 import { getT } from "../lib/constants.js";
 import { sb } from "../lib/supabase.js";
+import { isValidWhatsapp } from "../lib/utils.js";
 import { notifyBooking } from "../lib/bookingNotifications.js";
 import { useTranslation } from "../hooks/useTranslation.js";
 
@@ -261,7 +262,15 @@ export default function BookingModal({ biz, onClose }) {
       toast$(t("revista_completa_campos", "Por favor completa los campos requeridos"));
       return;
     }
-    
+    // Teléfono del cliente sin validar (PERFIL-R8): la reserva se
+    // guardaba con cualquier texto y el negocio no podía avisarle.
+    // Misma regla que el WhatsApp obligatorio: 10 dígitos (acepta
+    // +52, espacios y guiones; rechaza 10 dígitos iguales).
+    if (!isValidWhatsapp(phone)) {
+      setSubmitError(t("reserva_telefono_invalido", "Escribe un teléfono válido de 10 dígitos"));
+      return;
+    }
+
     setLoading(true);
     setSubmitError("");
     try {
@@ -281,15 +290,18 @@ export default function BookingModal({ biz, onClose }) {
       };
 
       const result = await sb.rpc("secure_reserve", payload);
-      if (result && result.success === false) {
-        throw new Error(result.error || t("revista_horario_no_disponible", "El horario ya no está disponible."));
+      // El RPC puede devolver un objeto o un arreglo de una fila:
+      // con arreglo, `result.success` es undefined y el chequeo de
+      // error nunca disparaba (PERFIL-R8). Se normaliza primero.
+      const rpcRow = Array.isArray(result) ? result[0] : result;
+      if (rpcRow && rpcRow.success === false) {
+        throw new Error(rpcRow.error || t("revista_horario_no_disponible", "El horario ya no está disponible."));
       }
       // El aviso al dueño y a los admins nace en el servidor
       // (api/send-notification, modo reserva): el sb.notify de antes daba
       // 401 silencioso porque el endpoint solo acepta admins. La reserva
       // ya se guardó; si el aviso falla, la pantalla de éxito sale igual
       // (notifyBooking nunca lanza y deja el fallo en consola).
-      const rpcRow = Array.isArray(result) ? result[0] : result;
       await notifyBooking({
         reservationId: rpcRow?.id ?? rpcRow?.reservation_id ?? rpcRow?.reservationId ?? null,
         bizId: biz.id,

@@ -77,10 +77,19 @@ export const updateMetroZones = (citiesList) => {
   Object.keys(METRO_ZONES).forEach(k => delete METRO_ZONES[k]);
   Object.keys(CITY_CENTERS).forEach(k => delete CITY_CENTERS[k]);
   citiesList.forEach(c => {
-    const clat = Number(c.lat);
-    const clng = Number(c.lng);
+    // MAPA-N-E2 (Top 10 #4): Number(null) es 0 y 0 es finito, así
+    // que las 10 ciudades sin coordenadas quedaban en CITY_CENTERS
+    // como {lat: 0, lng: 0} y el gate de cercanía devolvía siempre
+    // false para ellas. Sin lat/lng la ciudad no entra al mapa de
+    // centros: isGpsNearActiveCity devuelve true sin centro (no
+    // bloquea) en vez de medir contra el (0, 0).
+    const clat = c.lat == null ? NaN : Number(c.lat);
+    const clng = c.lng == null ? NaN : Number(c.lng);
     if (Number.isFinite(clat) && Number.isFinite(clng)) CITY_CENTERS[c.slug] = { lat: clat, lng: clng };
-    let metro = c.metro_zone;
+    // MAPA-N-E2: la columna metro_zone no existe en cities (42703);
+    // el enlace de zona solo sale de `state` con `;` o del fallback
+    // de abajo. No se lee la columna.
+    let metro;
     if (c.state && c.state.includes(";")) {
       metro = c.state.split(";")[1];
     }

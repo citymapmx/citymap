@@ -105,7 +105,10 @@ export function buildBusinessPlans(t, pricing, dark = false) {
         t("cuenta_feat_banner_destacado", "Banner destacado"),
         t("cuenta_feat_galeria", "Galería de fotografías"),
         t("cuenta_feat_whatsapp_redes", "WhatsApp y redes sociales"),
-        t("cuenta_feat_menu_qr", "Menú digital"),
+        // PERFIL-M1 (Top 10 #10, lado /negocios): «Menú digital» ya
+        // no se vende en Presencia — la ficha no muestra VER MENÚ
+        // para pro (el gate es EVENTOS-E2, no elegido). Ventas y
+        // Fideliza sí tienen menú: lo venden como «Menú interactivo».
         t("cuenta_feat_panel_admin", "Panel de administrador"),
         t("cuenta_feat_mayor_visibilidad", "Mayor visibilidad dentro de CityMap"),
       ],
