@@ -162,7 +162,9 @@ describe('«Ver menú»: mismo portón que la ficha', () => {
     expect(bizCanHaveMenu(biz({ plan: 'premium' }))).toBe(true);
     expect(bizCanHaveMenu(biz({ plan: 'elite' }))).toBe(true);
     expect(bizCanHaveMenu(biz({ plan: 'free' }))).toBe(false);
-    expect(bizCanHaveMenu(biz({ plan: 'pro' }))).toBe(false);
+    // Dic 2026 (Presencia, menú de solo lectura): pro sí puede tener
+    // menú — para consultar, sin pedido.
+    expect(bizCanHaveMenu(biz({ plan: 'pro' }))).toBe(true);
     expect(bizCanHaveMenu(biz({ plan: null }))).toBe(false);
   });
 });

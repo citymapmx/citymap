@@ -34,6 +34,8 @@ describe('Menú disponible para Ventas y Fideliza', () => {
 
   it('la ficha sigue mostrando el menú para Ventas y Fideliza', () => {
     // Estos gates ya estaban bien tras la #364; que no se rompan.
-    expect(detail).toContain('["premium", "elite", "fideliza"].includes(business.plan) && hasMenu');
+    // Dic 2026 (Presencia, menú de solo lectura): 'pro' entra al
+    // portón del botón VER MENÚ; el pedido sigue fuera para pro.
+    expect(detail).toContain('["pro", "premium", "elite", "fideliza"].includes(business.plan) && hasMenu');
   });
 });

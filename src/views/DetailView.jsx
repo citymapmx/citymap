@@ -195,7 +195,7 @@ export default function DetailView() {
       const res = await sb.get("store_categories", `?business_id=eq.${selected.id}&limit=1&select=id`);
       return !!(res && res.length > 0);
     },
-    enabled: !!selected?.id && ["premium", "elite", "fideliza"].includes(selected?.plan),
+    enabled: !!selected?.id && ["pro", "premium", "elite", "fideliza"].includes(selected?.plan),
     staleTime: HAS_MENU_STALE_TIME
   });
   const now = useTimeStore(s => s.now);
@@ -676,7 +676,7 @@ export default function DetailView() {
                 dejaban VER MENÚ y Reservar muertos sin indicador con red
                 lenta. La píldora de Lealtad aparece sola cuando su
                 consulta resuelve. */}
-            <div style={{ display: (hasLoyalty || bookingBtn.mode !== 'hidden' || (["premium", "elite", "fideliza"].includes(business.plan) && hasMenu)) ? "flex" : "none", flexWrap: "wrap", gap: 8, padding: "0 20px", marginTop: 12 }}>
+            <div style={{ display: (hasLoyalty || bookingBtn.mode !== 'hidden' || (["pro", "premium", "elite", "fideliza"].includes(business.plan) && hasMenu)) ? "flex" : "none", flexWrap: "wrap", gap: 8, padding: "0 20px", marginTop: 12 }}>
               {/* LOYALTY PILL */}
               {hasLoyalty && (
                 <button 
@@ -731,11 +731,20 @@ export default function DetailView() {
                   <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>↻ {t('detalle_reservar', 'Reservar')}</span>
                 </button>
               )}
-              {["premium", "elite", "fideliza"].includes(business.plan) && hasMenu && (
+              {["pro", "premium", "elite", "fideliza"].includes(business.plan) && hasMenu && (
                 <m.button whileTap={{ scale: 0.95 }} className="press" onClick={() => {
-                    if(isCatalog) {
-                      const cleanSlug=ctx.cleanCityPrefix?ctx.cleanCityPrefix(business.slug||business.id,business.city_slug||activeCity):(business.slug||business.id);
-                      navigate(`/${business.city_slug||activeCity}/${cleanSlug}/menu?intent=delivery`);
+                    const cleanSlug=ctx.cleanCityPrefix?ctx.cleanCityPrefix(business.slug||business.id,business.city_slug||activeCity):(business.slug||business.id);
+                    const menuUrl=`/${business.city_slug||activeCity}/${cleanSlug}/menu`;
+                    if (business.plan === 'pro') {
+                      // Presencia: el menú abre DIRECTO en solo lectura,
+                      // como «Estoy en el local» — sin preguntar «Estoy
+                      // en el local» o «Para llevar / Domicilio» y sin
+                      // ofrecer el pedido. El modo local también queda
+                      // guardado para este negocio.
+                      localStorage.setItem(`intent_${business.id}`, 'local');
+                      navigate(`${menuUrl}?intent=local`);
+                    } else if(isCatalog) {
+                      navigate(`${menuUrl}?intent=delivery`);
                     } else setShowIntentModal(true);
                   }} style={{ flex: "1 1 140px", minWidth: 0, background: dark ? "#F0F0F0" : "#000000", border: "none", borderRadius: 14, padding: "12px 10px", color: dark ? "#111111" : "#FFFFFF", fontSize: 13, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, transition: "all 0.2s", letterSpacing: -0.2 }}>
                   {isCatalog?<Icon name="grid" size={16} color="currentColor" />:(<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path><path d="M7 2v20"></path><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"></path></svg>)}
