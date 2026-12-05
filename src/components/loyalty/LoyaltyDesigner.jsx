@@ -124,10 +124,20 @@ export default function LoyaltyDesigner({ business, onClose, T }) {
     if (!config.id) return;
     setSaving(true);
     try {
-      await sb.delWhere("loyalty_stamp_events", "biz_id", business.id);
-      await sb.delWhere("loyalty_stamps_log", "biz_id", business.id);
-      await sb.delWhere("loyalty_members", "biz_id", business.id);
+      // PERFIL-R2: delWhere devuelve booleano, no lanza — antes se
+      // ignoraba y se anunciaba el borrado aunque fallara. Si alguno
+      // falla, se anuncia el error y no se cierra.
+      const okEvents = await sb.delWhere("loyalty_stamp_events", "biz_id", business.id);
+      const okLog = await sb.delWhere("loyalty_stamps_log", "biz_id", business.id);
+      const okMembers = await sb.delWhere("loyalty_members", "biz_id", business.id);
+      if (!okEvents || !okLog || !okMembers) throw new Error("No se pudieron borrar los datos del programa.");
       await sb.del("loyalty_cards", config.id);
+      // Verificación por relectura: el DELETE no falla si RLS lo
+      // bloquea en silencio, así que se confirma que la tarjeta ya
+      // no existe antes de anunciar el borrado (destructivo e
+      // irreversible).
+      const stillThere = await sb.get("loyalty_cards", `?id=eq.${config.id}&select=id&limit=1`).catch(() => null);
+      if (Array.isArray(stillThere) && stillThere.length > 0) throw new Error("La tarjeta no se borró. Inténtalo de nuevo.");
       alert("Programa de lealtad borrado correctamente.");
       onClose();
     } catch(e) {
@@ -308,6 +318,11 @@ export default function LoyaltyDesigner({ business, onClose, T }) {
     setStampingId(memberId);
     try {
       await sb.del("loyalty_members", memberId);
+      // PERFIL-R2: el DELETE no falla si RLS lo bloquea en silencio
+      // (200 sin filas): se confirma por relectura que el miembro ya
+      // no existe antes de quitarlo de la lista local.
+      const stillThere = await sb.get("loyalty_members", `?id=eq.${memberId}&select=id&limit=1`).catch(() => null);
+      if (Array.isArray(stillThere) && stillThere.length > 0) throw new Error("El miembro no se borró. Inténtalo de nuevo.");
       setMembers(prev => prev.filter(m => m.id !== memberId));
       setStats(s => ({ ...s, totalMembers: s.totalMembers - 1 }));
     } catch(e) { alert("Error al eliminar: " + e.message); }
