@@ -773,12 +773,14 @@ export default function MapView() {
   // movimiento (la clase .scale-in-center ya se apaga sola por CSS).
   const reduceMotion = prefersReducedMotion();
 
-  // Botón circular de vidrio (30 nov 2026, Jonathan): el botón de
-  // ampliar/reducir el mapa y la X de la tarjeta son del mismo tamaño
-  // (28, como la X) y el mismo círculo translúcido con desenfoque,
-  // estilo iOS, como el botón «Mi ubicación» del mapa (fondo
-  // translúcido + blur(12px) + borde + sombra). Nada de un botón
-  // sólido y el otro distinto: solo cambia el icono (⤢ / ✕).
+  // Botón circular de vidrio (30 nov 2026, Jonathan): las X de las
+  // tarjetas son del mismo tamaño (28) y el mismo círculo
+  // translúcido con desenfoque, estilo iOS, como el botón «Mi
+  // ubicación» del mapa (fondo translúcido + blur(12px) + borde +
+  // sombra). El botón de ampliar/reducir era igual hasta el 4 dic
+  // 2026: Jonathan lo pidió más grande y a la izquierda, así que
+  // ahora es de 44 (mapToggleBtn, mismo vidrio) y las X se quedan
+  // en 28.
   const glassCircleBtn = {
     width: 28, height: 28, borderRadius: "50%",
     background: dark ? "rgba(35,35,38,0.9)" : "rgba(255,255,255,0.9)",
@@ -791,6 +793,10 @@ export default function MapView() {
     // crece 8 px por lado sin cambiar el tamaño visible del botón.
     position: "relative",
   };
+  // Botón de ampliar/reducir el mapa (4 dic 2026, Jonathan: más
+  // grande y a la izquierda): mismo vidrio que las X, pero visible
+  // a 44 px — el objetivo táctil recomendado por iOS — en vez de 28.
+  const mapToggleBtn = { ...glassCircleBtn, width: 44, height: 44 };
   const glassCircleIcon = dark ? "#F4F4F5" : "#0F172A";
 
   // Sync URL to /mapa/:city for SEO
@@ -1006,13 +1012,15 @@ export default function MapView() {
             <div style={{ position: "absolute", inset: 0, borderRadius: mapFullScreen ? 0 : 24, overflow: "hidden", boxShadow: mapFullScreen ? "none" : "0 12px 40px rgba(0,0,0,0.12)", border: mapFullScreen ? "none" : `1px solid ${T.border}`, background: T.bg }}>
             
             {/* Full Screen Toggle */}
-            {/* Botón de ampliar/reducir el mapa: mismo círculo de vidrio
-                de 28 que la X de la tarjeta (30 nov 2026, Jonathan) y
-                por encima de ella (zIndex 100001) para que a pantalla
-                completa —con la tarjeta pegada hasta arriba— siga
-                visible y se pueda tocar. */}
-            <button onClick={() => setMapFullScreen(!mapFullScreen)} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: mapFullScreen ? safeAreaTop(16) : 16, right: 16, zIndex: 100001 }}>
-              <Icon name={mapFullScreen ? "minimize-2" : "maximize-2"} size={14} color={glassCircleIcon} />
+            {/* Botón de ampliar/reducir el mapa (4 dic 2026, Jonathan):
+                círculo de vidrio de 44 a la IZQUIERDA arriba (antes
+                28 a la derecha) y por encima de la tarjeta
+                (zIndex 100001) para que a pantalla completa —con la
+                tarjeta pegada hasta arriba— siga visible y se pueda
+                tocar. Con la tarjeta abierta, su X se corre a la
+                derecha (left 68) para no quedar tapada por este botón. */}
+            <button onClick={() => setMapFullScreen(!mapFullScreen)} className="press glass-touch" style={{ ...mapToggleBtn, position: "absolute", top: mapFullScreen ? safeAreaTop(16) : 16, left: 16, zIndex: 100001 }}>
+              <Icon name={mapFullScreen ? "minimize-2" : "maximize-2"} size={20} color={glassCircleIcon} />
             </button>
 
             <Suspense fallback={null}><GMap events={mapEvents} businesses={displayedPins} selected={mapPin} onPin={b => {
@@ -1111,7 +1119,10 @@ export default function MapView() {
             >
               <div className="scale-in-center" style={{ background: navT.white, borderRadius: 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${navT.border}`, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
               <div style={{ width: "100%", height: 260, background: "#111", position: "relative" }}>
-                <button onClick={(e) => { e.stopPropagation(); setMapPin(null); }} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
+                {/* A pantalla completa la X se corre a la derecha
+                    (68 = 16 + 44 + 8): el botón de reducir, ahora de
+                    44 a la izquierda, la taparía (4 dic 2026). */}
+                <button onClick={(e) => { e.stopPropagation(); setMapPin(null); }} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: 12, left: mapFullScreen ? 68 : 12, zIndex: 5 }}>
                   <Icon name="x" size={14} color={glassCircleIcon} />
                 </button>
                 {/* Sin alto: con alto el servicio recorta el póster a 3:4 en el servidor (resize=cover) y se pierde arriba/abajo; solo con ancho lo escala proporcional (resize=contain) y el póster sale completo. */}
@@ -1208,7 +1219,10 @@ export default function MapView() {
               <div className="scale-in-center" style={{ background: navT.white, borderRadius: 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${navT.border}`, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
               {/* Imagen Banner */}
               <div style={{ width: "100%", height: 110, background: navT.bg, position: "relative" }}>
-                <button onClick={() => setMapPin(null)} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
+                {/* A pantalla completa la X se corre a la derecha
+                    (68 = 16 + 44 + 8): el botón de reducir, ahora de
+                    44 a la izquierda, la taparía (4 dic 2026). */}
+                <button onClick={() => setMapPin(null)} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: 12, left: mapFullScreen ? 68 : 12, zIndex: 5 }}>
                   <Icon name="x" size={14} color={glassCircleIcon} />
                 </button>
                 {/* Imagen Banner: 800×400. La caja es 320×160 CSS (2:1); a 400×300 el
@@ -1381,9 +1395,12 @@ export default function MapView() {
                     derecha se solapaba con el botón de reducir el mapa
                     a pantalla completa — dos círculos de vidrio de 28
                     en la misma esquina, y en la captura se veía el
-                    doble botón arriba a la derecha. */}
+                    doble botón arriba a la derecha. A pantalla
+                    completa se corre 54 px a la derecha (queda en
+                    x = 68, como las otras dos): el botón de reducir,
+                    ahora de 44 a la izquierda, la taparía (4 dic 2026). */}
                 <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-                  <button onClick={() => setMapPin(null)} className="press glass-touch" style={{ ...glassCircleBtn }}>
+                  <button onClick={() => setMapPin(null)} className="press glass-touch" style={{ ...glassCircleBtn, marginLeft: mapFullScreen ? 54 : 0 }}>
                     <Icon name="x" size={14} color={glassCircleIcon} />
                   </button>
                   <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: 1 }}>
