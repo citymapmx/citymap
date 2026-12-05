@@ -635,7 +635,8 @@ describe('Menú público: un solo degradado parejo en toda la página (no por pa
 describe('Menú público: el texto de horario/estado va discreto, sin píldora oscura', () => {
   it('el estado del encabezado es texto atenuado con reloj, sin píldora oscura (26 nov 2026, Jonathan: la píldora se veía demasiado grande)', () => {
     const src = read('../components/store/BusinessStore.jsx');
-    const at = src.indexOf('scheduleInfo?.text?.[0]');
+    // F1-P3: el texto se normaliza (cadena o arreglo) y se traduce con t().
+    const at = src.indexOf('Array.isArray(scheduleInfo?.text)');
     expect(at).toBeGreaterThan(-1);
     const block = src.slice(Math.max(0, at - 900), at + 300);
     // Sin píldora: sin fondo oscuro, sin blur, sin bordes redondeados.
@@ -649,13 +650,14 @@ describe('Menú público: el texto de horario/estado va discreto, sin píldora o
     expect(block).not.toContain('#10B981');
     expect(block).not.toContain('#EF4444');
     // Cubre todos los estados que muestra ese texto (abierto, cerrado,
-    // «abre mañana...»): todos salen por el mismo span.
-    expect(block).toContain('isOpen ? "Abierto ahora" : "Cerrado"');
+    // «abre mañana...»): todos salen por el mismo span, traducidos.
+    expect(src).toContain("t('home_abierto_ahora', 'Abierto ahora')");
+    expect(src).toContain("t('cerrado', 'Cerrado')");
   });
 
   it('el estado usa el mismo color atenuado que la dirección de al lado, así que se lee igual que ella', () => {
     const src = read('../components/store/BusinessStore.jsx');
-    const at = src.indexOf('scheduleInfo?.text?.[0]');
+    const at = src.indexOf('Array.isArray(scheduleInfo?.text)');
     const block = src.slice(Math.max(0, at - 900), at + 300);
     expect(block).toContain("menuHexAlpha(menuTheme.text, 'B3')");
     // La dirección (el enlace de al lado, en la misma fila) usa el mismo
