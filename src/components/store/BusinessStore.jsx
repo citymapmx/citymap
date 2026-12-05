@@ -5,6 +5,7 @@ import { useState, useEffect, useRef, useCallback, useMemo, useContext, lazy, Su
 import { useNavigate } from 'react-router-dom';
 import { m, AnimatePresence } from 'framer-motion';
 import Icon from '../ui/Icon.jsx';
+import VerifiedBadge from '../ui/VerifiedBadge.jsx';
 import OptimizedImage from '../ui/OptimizedImage.jsx';
 // Hallazgo #6 (fluidez): el modal de producto y el carrito no viajan en
 // el primer pintado: se cargan solo cuando se abren. Antes eran imports
@@ -585,7 +586,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
                 <h1 style={{ margin: 0, fontSize: 26, fontWeight: 900, color: menuTheme ? menuTheme.text : (dark ? '#FFFFFF' : '#111111'), fontFamily: FONT_BIZ, letterSpacing: '-0.5px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
                   {business.name}
                   {(["destacado", "premium", "elite", "fideliza", "pro"].includes(business.plan)) && (
-                    <img src="/verificado.png" alt="Verificado" width="22" height="22" style={{ flexShrink: 0, marginTop: 2 }} />
+                    <VerifiedBadge size={22} style={{ marginTop: 2 }} />
                   )}
                 </h1>
 

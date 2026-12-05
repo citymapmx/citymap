@@ -1,6 +1,7 @@
 import { useState, memo } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import Icon from "../ui/Icon.jsx";
+import VerifiedBadge from "../ui/VerifiedBadge.jsx";
 import SaveHeartButton from "../ui/SaveHeartButton.jsx";
 import OptimizedImage from "../ui/OptimizedImage.jsx";
 import { FONT_BIZ } from "../../lib/constants.js";
@@ -333,7 +334,7 @@ export default memo(function BusinessCard({
             <h3 style={{ fontFamily: FONT_BIZ, fontSize: 15, color: T.text, lineHeight: 1.25, fontWeight: 700, letterSpacing: 0, marginBottom: 0, paddingRight: !hideFavs ? 44 : 0, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", flexShrink: 0, textAlign: "left" }}>
               {b.name}
               {(["destacado", "premium", "elite", "fideliza", "pro"].includes(b.plan)) && (
-                <img src="/verificado.png" alt={t("card_verificado", "Verificado")} width="18" height="18" style={{ marginLeft: 6, flexShrink: 0 }} />
+                <VerifiedBadge size={18} label={t("card_verificado", "Verificado")} style={{ marginLeft: 6 }} />
               )}
             </h3>
             
@@ -436,7 +437,7 @@ export default memo(function BusinessCard({
           <h3 style={{ fontFamily: FONT_BIZ, fontSize: 18, color: T.text, lineHeight: 1.2, fontWeight: 800, marginBottom: 8, display: "flex", alignItems: "center", justifyContent: "center" }}>
             <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{b.name}</span>
             {(["destacado", "premium", "elite", "fideliza", "pro"].includes(b.plan)) && (
-              <img src="/verificado.png" alt={t("card_verificado", "Verificado")} width="18" height="18" style={{ marginLeft: 6, flexShrink: 0 }} />
+              <VerifiedBadge size={18} label={t("card_verificado", "Verificado")} style={{ marginLeft: 6 }} />
             )}
           </h3>
           
@@ -526,7 +527,7 @@ export default memo(function BusinessCard({
             <h3 style={{ fontFamily: FONT_BIZ, fontSize: 22, color: "#fff", lineHeight: 1.15, fontWeight: 800, letterSpacing: 0, marginBottom: 2, textShadow: "0 2px 4px rgba(0,0,0,0.5)", paddingRight: 8, display: "flex", alignItems: "center" }}>
               <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{b.name}</span>
               {(["destacado", "premium", "elite", "fideliza", "pro"].includes(b.plan)) && (
-                <img src="/verificado.png" alt={t("card_verificado", "Verificado")} width="18" height="18" style={{ marginLeft: 6, flexShrink: 0, filter: "drop-shadow(0px 1px 2px rgba(0,0,0,0.5))" }} />
+                <VerifiedBadge size={18} label={t("card_verificado", "Verificado")} style={{ marginLeft: 6, filter: "drop-shadow(0px 1px 2px rgba(0,0,0,0.5))" }} />
               )}
             </h3>
             

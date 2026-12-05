@@ -102,7 +102,7 @@ describe('optimización 2: precaché del SW solo primera pantalla', () => {
   });
 
   it('globIgnores excluye las imágenes pesadas fuera de la primera pantalla', () => {
-    for (const entry of ['scooter-reparto.png', 'plans/**', 'onboarding_1.jpg', 'onboarding_2.jpg', 'verificado.png', 'pedido.png', 'tripadvisor.png', 'hoteles.com.png', 'expedia.png', 'getyourguide.png', 'tiqets.png', 'civitatis.png', 'booking.png', 'airbnb.svg', 'google*.html', 'Coolvetica*.otf', 'favicon.png', 'apple-icon.png', 'apple-touch-icon.png']) {
+    for (const entry of ['scooter-reparto.png', 'plans/**', 'onboarding_1.jpg', 'onboarding_2.jpg', 'pedido.png', 'tripadvisor.png', 'hoteles.com.png', 'expedia.png', 'getyourguide.png', 'tiqets.png', 'civitatis.png', 'booking.png', 'airbnb.svg', 'google*.html', 'Coolvetica*.otf', 'favicon.png', 'apple-icon.png', 'apple-touch-icon.png']) {
       expect(vite).toContain(entry);
     }
   });

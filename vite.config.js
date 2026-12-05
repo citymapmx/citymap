@@ -85,7 +85,6 @@ export default defineConfig({
           '**/plans/**',
           '**/onboarding_1.jpg',
           '**/onboarding_2.jpg',
-          '**/verificado.png',
           '**/pedido.png',
           '**/tripadvisor.png',
           '**/hoteles.com.png',
