@@ -11,6 +11,26 @@ import { useDataStore } from "../../store/useDataStore.js";
 import { Reveal } from "../ui/Reveal.jsx";
 import { displayRating, formatReviewCount } from "../../lib/googleRatings.js";
 
+// Aurora en las tarjetas de negocios, variante B (4 dic 2026, elección de
+// Jonathan en la página de propuestas `propuestas-aurora-tarjetas-negocios`):
+// los mismos 5 tonos verdes y azules de la aurora del fondo
+// (CosmicBackground.jsx, alfas oscuros 0.30/0.26/0.20/0.22/0.20), en todo
+// el fondo de la tarjeta compacta, FIJA (sin animación: sin keyframes, sin
+// animation) y SOLO en modo oscuro; en claro la tarjeta queda exactamente
+// igual. Tamaños y posiciones copiados de la maqueta B (tarjeta de ~358 px
+// de ancho): la foto de 135 px tapa la aurora de su zona, así que el
+// efecto se ve en el fondo del texto, sin tocar la foto. La mezcla más
+// fuerte sobre el fondo oscuro #1F1F1F deja el texto #F4F4F5 con contraste
+// ~7:1 (el test `aurora_tarjetas_negocios` lo fija); si un texto perdiera
+// legibilidad, se ajusta el velo o el color del texto, nunca se baja la
+// aurora.
+const CARD_AURORA_B =
+  "radial-gradient(220px 130px at 8% -20%, rgba(52, 211, 153, 0.3), transparent 70%), " +
+  "radial-gradient(240px 150px at 95% -10%, rgba(56, 189, 248, 0.26), transparent 70%), " +
+  "radial-gradient(200px 140px at 60% 125%, rgba(45, 212, 191, 0.2), transparent 70%), " +
+  "radial-gradient(160px 120px at 105% 100%, rgba(52, 211, 153, 0.22), transparent 70%), " +
+  "radial-gradient(170px 120px at -5% 110%, rgba(56, 189, 248, 0.2), transparent 70%)";
+
 // Corazón de guardar con el diseño actual intacto (mismo botón 44x44,
 // misma posición, tamaño y colores): SaveHeartButton añade el pop único
 // + chispas + confeti solo al guardar; el "+1" de abajo se conserva.
@@ -267,6 +287,10 @@ export default memo(function BusinessCard({
         onClick={onTap ? () => { haptic("light"); onTap(b); } : undefined} 
         style={{ 
           background: T.white, 
+          // Aurora variante B (4 dic 2026): solo en oscuro, solo en la
+          // variante compacta. backgroundImage se pinta SOBRE el color de
+          // fondo; en claro es undefined y la tarjeta queda idéntica.
+          backgroundImage: dark ? CARD_AURORA_B : undefined,
           borderRadius: 16, 
           overflow: "hidden", 
           boxShadow: T.shadow, 
