@@ -3,6 +3,16 @@ import React, {useLayoutEffect, useRef, useState} from 'react';
 export default function SlidingCategoryTrack({selectedKey, dark, indicatorColor, variant = 'pill', children, style, className = '', ...props}) {
   const track = useRef(null);
   const [position, setPosition] = useState(null);
+  // H5 (5 dic 2026, velocidad): firma estable del conjunto de hijos (nº +
+  // claves) en vez del array `children` en las dependencias del efecto. El
+  // padre crea un array nuevo en cada render, así que el efecto se
+  // re-ejecutaba — teardown + observe de cada botón + medida con layout
+  // forzado (offsetLeft/offsetWidth) — en cada render del inicio durante la
+  // carga (~300 ms de CPU en el perfil de primera carga en frío). Con la
+  // firma, el efecto solo corre al cambiar la selección, la variante o el
+  // conjunto de botones; los cambios de tamaño los sigue cazando el
+  // ResizeObserver, y `measure` lee siempre del DOM, no de la prop.
+  const childSignature = React.Children.toArray(children).map(child => child?.key ?? '').join('|');
   useLayoutEffect(() => {
     const node = track.current;
     if (!node) return;
@@ -24,7 +34,7 @@ export default function SlidingCategoryTrack({selectedKey, dark, indicatorColor,
     window.addEventListener('resize', measure);
     document.fonts?.ready.then(() => { if (!cancelled) measure(); });
     return () => { cancelled = true; observer?.disconnect(); window.removeEventListener('resize', measure); };
-  }, [selectedKey, children, variant]);
+  }, [selectedKey, childSignature, variant]);
   return <div {...props} ref={track} className={`sliding-category-track ${className}`} data-variant={variant} data-ready={Boolean(position)} style={{scrollbarWidth:'none',...style,position:'relative',isolation:'isolate'}}>
     <style>{`
       .sliding-category-track > button, .sliding-category-track > a { position: relative; z-index: 1; }
