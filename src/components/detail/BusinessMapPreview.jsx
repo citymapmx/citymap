@@ -43,6 +43,7 @@
 // guardada colapsa el bloque al acercarse al viewport en vez de al
 // montar (aceptado: hay 806 previews guardadas).
 import { useState } from 'react';
+import { useTranslation } from '../../hooks/useTranslation.js';
 import { SUPABASE_URL } from '../../lib/supabase.js';
 import { bizEmoji, getThumbUrl } from '../../lib/utils.js';
 import { mapPreviewUrl } from '../../lib/businessMapPreview.js';
@@ -51,6 +52,7 @@ import { mapPreviewUrl } from '../../lib/businessMapPreview.js';
 const PAID_PLANS_WITH_LOGO = ['premium', 'elite', 'fideliza', 'destacado', 'pro'];
 
 export default function BusinessMapPreview({ business, cats, T, onOpenMap }) {
+  const { t } = useTranslation();
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [logoLoaded, setLogoLoaded] = useState(false);
@@ -72,7 +74,7 @@ export default function BusinessMapPreview({ business, cats, T, onOpenMap }) {
   return (
     <button
       type="button"
-      aria-label="Ver ubicación en el mapa"
+      aria-label={t('detalle_ver_ubicacion_mapa', 'Ver ubicación en el mapa')}
       onClick={(e) => onOpenMap?.(e)}
       className="press"
       style={{
@@ -95,7 +97,7 @@ export default function BusinessMapPreview({ business, cats, T, onOpenMap }) {
     >
       <img
         src={url}
-        alt={`Mapa de ${business.name || 'el negocio'}`}
+        alt={t('detalle_mapa_de', 'Mapa de ${lugar}', { lugar: business.name || t('detalle_el_negocio', 'el negocio') })}
         loading="lazy"
         decoding="async"
         onLoad={() => setLoaded(true)}
