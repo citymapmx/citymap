@@ -58,6 +58,14 @@ export function getKm(lat1, lon1, lat2, lon2) {
 
 export const METRO_ZONES = {};
 
+// Enlaces de zona metropolitana conocidos que la base aún no trae
+// (MAPA-R14, 4 dic 2026; ver el comentario dentro de
+// `updateMetroZones`): ciudad → ciudad cabecera de su zona.
+const METRO_LINKS_FALLBACK = {
+  'san-pedro-garza-garcia': 'monterrey',
+  'bahia-de-banderas': 'puerto-vallarta',
+};
+
 // Centros de las ciudades (lat/lng de la tabla cities), para el gate de
 // cercanía de `isNear` (1 dic 2026, Villa Ganz en Barcelona). Se puebla
 // en el mismo `updateMetroZones` que METRO_ZONES, así que también llega
@@ -76,7 +84,15 @@ export const updateMetroZones = (citiesList) => {
     if (c.state && c.state.includes(";")) {
       metro = c.state.split(";")[1];
     }
-    
+    // MAPA-R14 (4 dic 2026): la base solo trae 4 ciudades con `state`
+    // con `;` y la columna metro_zone no existe, así que San Pedro
+    // Garza García y Bahía de Banderas quedaban fuera de su zona
+    // aunque la fila exista (9 negocios de San Pedro invisibles con
+    // Monterrey activa). Este fallback solo rellena lo que el estado
+    // no cubre: si la base llega a traer el enlace (state con `;`),
+    // el dato manda. Tlajomulco y Tonalá NO tienen fila en cities:
+    // su enlace solo puede ir por datos (ver reporte de la PR).
+    if (!metro) metro = METRO_LINKS_FALLBACK[c.slug];
     if (metro) {
       if (!METRO_ZONES[c.slug]) METRO_ZONES[c.slug] = [c.slug, metro];
       else if (!METRO_ZONES[c.slug].includes(metro)) METRO_ZONES[c.slug].push(metro);
