@@ -225,8 +225,24 @@ export default memo(function HomeHero({
           );
         })()}
 
-        {/* ── Fila 3: Search Bar ── */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', marginTop: search ? 76 : 10, zIndex: 10 }}>
+        {/* ── Fila 3: Search Bar ──
+            5 dic 2026 (Jonathan, captura en claro): demasiado aire entre
+            el buscador y la fila de categorías — hueco medido en el
+            render real a 390 px: 72,6 px del fondo de la píldora al tope
+            de la fila (93,6 px hasta el icono de la categoría). TODO el
+            hueco era holgura del hero por debajo del buscador: el hero
+            mide 228 px por `minHeight` y el buscador terminaba en
+            y≈155, así que quedaban 52,6 px de aire + 20 px de
+            padding-bottom. Recortar el alto del hero acortaría el
+            desvanecido (la máscara 50%→100% es relativa al contenedor),
+            así que el arreglo es bajar el buscador 28 px dentro del
+            mismo hero: `marginTop: 38` en vez de 10. El hueco queda en
+            44,6 px (−39%), el alto del hero y el desvanecido quedan
+            intactos, y el espacio que se mueve queda ENTRE el subtítulo
+            y el buscador, sobre la foto — que es justo lo que Jonathan
+            pidió el 4 dic («bajar el buscador para que se vea más la
+            foto»). En modo búsqueda (`search`) no cambia: sigue 76. */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', marginTop: search ? 76 : 38, zIndex: 10 }}>
         <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
             <style>{`
               @keyframes magicBorderSpin {
