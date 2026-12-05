@@ -20,12 +20,17 @@ function isValidMenuIntent(value) {
   return value === MENU_INTENT_LOCAL || value === MENU_INTENT_DELIVERY;
 }
 
-// Resuelve el modo inicial del menú. Precedencia: catálogo siempre
-// delivery (no tiene modos); intención explícita (enlace con
-// ?intent= o location.state); la guardada en este dispositivo; y por
-// defecto delivery, que muestra el menú completo (con pedido) sin
-// puerta obligatoria.
-export function resolveMenuIntent({ isCatalog, initialIntent, saved }) {
+// Resuelve el modo inicial del menú. Precedencia: Presencia (pro)
+// siempre es local —solo lectura, como «Estoy en el local»— y ni la
+// intención explícita (?intent=delivery) ni la guardada en este
+// dispositivo lo cambian: entrar directo por la URL del menú de un
+// negocio pro también abre en local. Catálogo siempre delivery (no
+// tiene modos), salvo pro, que manda el solo lectura; intención
+// explícita (enlace con ?intent= o location.state); la guardada en
+// este dispositivo; y por defecto delivery, que muestra el menú
+// completo (con pedido) sin puerta obligatoria.
+export function resolveMenuIntent({ isCatalog, initialIntent, saved, forceLocal }) {
+  if (forceLocal) return MENU_INTENT_LOCAL;
   if (isCatalog) return MENU_INTENT_DELIVERY;
   if (isValidMenuIntent(initialIntent)) return initialIntent;
   if (isValidMenuIntent(saved)) return saved;

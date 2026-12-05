@@ -64,8 +64,9 @@ export const ANTOJO_SEARCH_TERMS = {
 // de DetailView (plan de pago + fila en `store_categories`). Que el plan
 // lo permita no garantiza que tenga menú: eso solo lo sabe la ficha, que
 // hace la consulta al abrirse; por eso «Ver menú» abre la ficha, donde el
-// botón del menú aparece solo si existe.
-export const MENU_PLANS = ['premium', 'elite', 'fideliza'];
+// botón del menú aparece solo si existe. Presencia (pro) entra aquí desde
+// dic 2026: su menú es de solo lectura, sin pedido.
+export const MENU_PLANS = ['pro', 'premium', 'elite', 'fideliza'];
 
 export function bizCanHaveMenu(b) {
   return MENU_PLANS.includes(b?.plan);
