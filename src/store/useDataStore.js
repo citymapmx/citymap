@@ -20,6 +20,31 @@ export const getCityFilterOr = (city) => {
   return zone ? zone.map(z => `city_slug.ilike.*${z}*`).join(',') : `city_slug.ilike.*${city}*`;
 };
 
+// Filtros PostgREST de la búsqueda/filtro de negocios por ciudad
+// (INICIO-E1, 4 dic 2026): EXACTAMENTE los mismos que usa fetchMoreBiz
+// para pedir las páginas — el conteo del total (countFilteredBiz) tiene
+// que usar esta misma cadena, si no el contador y la lista discrepan.
+// Sin select/order/limit/offset: solo filtros. El `query` se normaliza
+// igual que en fetchMoreBiz (se quita el «Buscar » del sugerido).
+export function buildBusinessSearchFilters({ targetCity, query, category, jsonTags = false }) {
+  const q = (query || '').replace(/^(buscar|busca)\s+/i, '').trim();
+  let filters = `status=eq.approved&plan=neq.menu&${getCityFilterEq(targetCity)}`;
+  if (category && category !== "todas" && category !== "explorar") {
+    // Simple match on category column for remote fetch
+    filters += `&category=ilike.*${category}*`;
+  }
+  if (!q) return filters;
+  // Quote PostgREST patterns before URL encoding, including punctuation.
+  const pattern = JSON.stringify(`*${q}*`);
+  const textFilters = ["name", "type", "category", "tagline", "description"].map(field => `${field}.ilike.${pattern}`);
+  const candidate = searchCandidatePattern(q);
+  if (candidate) {
+    for (const field of ['name', 'type', 'category', 'tagline']) textFilters.push(`${field}.imatch.${JSON.stringify(candidate)}`);
+  }
+  const tags = jsonTags ? JSON.stringify([q]) : `{${JSON.stringify(q)}}`;
+  return `${filters}&or=${encodeURIComponent(`(${[...textFilters, `tags.cs.${tags}`].join(',')})`)}`;
+}
+
 // Unión por id/slug, sin duplicados: el refetch de zona es un
 // superconjunto del early fetch, pero fusionar es más seguro que
 // reemplazar si algún filtro se comporta distinto.
@@ -64,7 +89,12 @@ const EVENTS_SELECT = "id,title,title_en,description_en,slug,date,end_date,time,
 // (experienceLookup.js) cuando se abre el detalle. Sin limit de filas: la
 // ciudad mayor (Guadalajara) tiene 58 y la Revista las muestra todas con
 // «Cargar más»; un limit rompería el listado.
-const EXPERIENCES_SELECT = "id,slug,title,title_en,city_slug,price,duration,gallery,activity_type,theme,people,created_at,languages,booking_config";
+// description/description_en van en el select para que la búsqueda de
+// Revista por palabra del cuerpo funcione (TripsView filtra por esos
+// campos): sin ellas el filtro nunca matcheaba nada (INICIO-E3, 4 dic
+// 2026). También las usa el lookup del deep link de un artículo, que
+// antes nunca traía la descripción.
+const EXPERIENCES_SELECT = "id,slug,title,title_en,description,description_en,city_slug,price,duration,gallery,activity_type,theme,people,created_at,languages,booking_config";
 const CITIES_SELECT = "id,slug,name,state,country,country_code,lat,lng,bg_image,timezone,active";
 
 let inFlightLoadPromise = null;
@@ -400,33 +430,15 @@ export const useDataStore = create((set, get) => ({
   fetchMoreBiz: async ({ targetCity, query, category, offset = 0, limit = 20, onBatch }) => {
     try {
       if (!targetCity) return null;
-      // Si el usuario escribe lo que sugiere el buscador ("Buscar tacos"),
-      // se quita el verbo para buscar solo el término.
-      query = (query || '').replace(/^(buscar|busca)\s+/i, '').trim();
       const selectCols = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,schedule,plan,city_slug,status,address,created_at,slug,is_place,type,tagline,whatsapp,phone,facebook,instagram,social_links,hide_location,tags,badge,mercado_libre_url,mercado_libre_nickname,banner_url,description,is_catalog,booking_config,price";
-      
-      let filters = `status=eq.approved&plan=neq.menu&${getCityFilterEq(targetCity)}`;
-      
-      if (category && category !== "todas" && category !== "explorar") {
-        // Simple match on category column for remote fetch
-        filters += `&category=ilike.*${category}*`;
-      }
-      
-      const makeSearchFilter = (jsonTags = false) => {
-        if (!query) return "";
-        // Quote PostgREST patterns before URL encoding, including punctuation.
-        const pattern = JSON.stringify(`*${query.trim()}*`);
-        const textFilters = ["name", "type", "category", "tagline", "description"].map(field => `${field}.ilike.${pattern}`);
-        const candidate = searchCandidatePattern(query);
-        if (candidate) {
-          for (const field of ['name', 'type', 'category', 'tagline']) textFilters.push(`${field}.imatch.${JSON.stringify(candidate)}`);
-        }
-        const tags = jsonTags ? JSON.stringify([query.trim()]) : `{${JSON.stringify(query.trim())}}`;
-        return `&or=${encodeURIComponent(`(${[...textFilters, `tags.cs.${tags}`].join(',')})`)}`;
-      };
+
       const requestBatch = async (jsonTags = false, includeSubcategory = true) => {
         try {
-          return await sb.get("businesses", `?select=${selectCols}${includeSubcategory ? ",subcategory" : ""}&${filters}${makeSearchFilter(jsonTags)}&order=plan.desc,rating.desc.nullslast,id.desc&limit=${limit}&offset=${offset}`);
+          // Los filtros salen del constructor compartido (mismos que el
+          // conteo de countFilteredBiz): si divergen, el contador y la
+          // lista dirían totales distintos.
+          const filters = buildBusinessSearchFilters({ targetCity, query, category, jsonTags });
+          return await sb.get("businesses", `?select=${selectCols}${includeSubcategory ? ",subcategory" : ""}&${filters}&order=plan.desc,rating.desc.nullslast,id.desc&limit=${limit}&offset=${offset}`);
         } catch (error) {
           const message = error?.message || "";
           if (includeSubcategory && /subcategory/i.test(message) && /column|schema cache/i.test(message)) return requestBatch(jsonTags, false);
@@ -462,6 +474,22 @@ export const useDataStore = create((set, get) => ({
       return processed.length;
     } catch (e) {
       console.error("Error fetching paginated biz:", e);
+      return null;
+    }
+  },
+
+  // Total real de negocios que matchean la búsqueda/categoría (INICIO-E1,
+  // 4 dic 2026): el contador del inicio no puede usar la página cargada
+  // (20 por tanda en búsqueda, 100 en categoría). HEAD con count=exact y
+  // los MISMOS filtros que fetchMoreBiz (buildBusinessSearchFilters). Si
+  // el conteo falla, null y el llamador cae al conteo de lo cargado.
+  countFilteredBiz: async ({ targetCity, query, category }) => {
+    try {
+      if (!targetCity) return null;
+      const filters = buildBusinessSearchFilters({ targetCity, query, category });
+      return await sb.count("businesses", `?${filters}`);
+    } catch (e) {
+      console.error("Error contando negocios filtrados:", e);
       return null;
     }
   },

@@ -224,7 +224,10 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
   };
   const associatedBiz = exp.biz_id ? mapPins.find(b => b.id === exp.biz_id) : null;
 
-  const gallery = Array.isArray(exp.gallery) ? exp.gallery : [];
+  // La galería puede traer objetos {url} además de strings (INICIO-E5):
+  // se normaliza a strings aquí, como hace Gallery.jsx:42 — si no, el
+  // objeto llegaba tal cual al héroe (coverUrl) y a la galería.
+  const gallery = (Array.isArray(exp.gallery) ? exp.gallery : []).map(g => typeof g === 'string' ? g : g?.url).filter(Boolean);
   const cover = gallery.length > 0 ? gallery[0] : null;
   // «Galería» sin la portada: el hero ya muestra gallery[0]; repetirla
   // como primera foto de la galería duplicaba la portada. Si no queda
