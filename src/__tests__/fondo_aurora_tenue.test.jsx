@@ -156,6 +156,11 @@ describe('fondo con aurora en todo el fondo', () => {
     // no se toca. 3 dic 2026, Jonathan eligió la variante D de
     // `propuestas-buscador-glass`: el hero pasa a vidrio con tinte
     // celeste/aurora por modo; el muro sigue como estaba.
+    // 4 dic 2026, Jonathan eligió C+A de
+    // `propuestas-buscador-modo-claro` para el modo CLARO del hero:
+    // píldora blanca sólida #FFFFFF (sin degradado ni desenfoque),
+    // borde 1.5px #C7D6F5, textos oscuros; el modo OSCURO queda con
+    // la D (degradado con tinte + blur). El muro sigue como estaba.
     const checkGlass = (file, { blackOnly }) => {
       const src = read(file);
       // La regla tiene interpolaciones ${...} con llaves, así que no se
@@ -166,15 +171,17 @@ describe('fondo con aurora en todo el fondo', () => {
       expect(at, `${file} debe tener .hero-search-magic-inner`).toBeGreaterThanOrEqual(0);
       const block = src.slice(at, at + 2000);
       if (blackOnly) {
-        // Hero, variante D: degradado con tinte por modo (celeste →
-        // violeta), no el cristal negro anterior.
+        // Hero: variante D en oscuro (degradado con tinte celeste →
+        // violeta) y C+A en claro (blanco sólido #FFFFFF, sin
+        // degradado ni desenfoque), no el cristal negro anterior.
         expect(block).toContain('rgba(56,150,255,0.30)');
-        expect(block).toContain('rgba(125,199,255,0.48)');
+        expect(block).toContain("'#FFFFFF'");
+        expect(block).not.toContain('rgba(125,199,255,0.48)');
         expect(block).not.toContain('rgba(45,45,49,0.55)');
         expect(block).not.toContain('rgba(255,255,255,0.55)');
         expect(block).toContain("1px solid rgba(147,197,253,0.38)");
-        expect(block).toContain("1px solid rgba(255,255,255,0.62)");
-        expect(src).toContain("color: ${dark ? '#FFFFFF' : '#20242C'} !important;");
+        expect(block).toContain("1.5px solid #C7D6F5");
+        expect(src).toContain("color: ${dark ? '#FFFFFF' : '#111827'} !important;");
       } else {
         // Translúcido (no sólido): la foto se ve a través.
         expect(block).toContain('rgba(45,45,49,0.55)');
@@ -183,9 +190,16 @@ describe('fondo con aurora en todo el fondo', () => {
       }
       expect(block).not.toContain('#2D2D31');
       expect(block).not.toContain('#F8FAFC');
-      // Blur de cristal (con prefijo para iOS Safari).
-      expect(block).toContain('backdrop-filter: blur(24px)');
-      expect(block).toContain('-webkit-backdrop-filter: blur(24px)');
+      // Blur de cristal (con prefijo para iOS Safari): en el hero
+      // solo vive en oscuro (en claro la píldora es blanca sólida,
+      // C+A); en el muro, en los dos modos.
+      if (blackOnly) {
+        expect(block).toContain("backdrop-filter: ${dark ? 'blur(24px) saturate(160%)' : 'none'}");
+        expect(block).toContain("-webkit-backdrop-filter: ${dark ? 'blur(24px) saturate(160%)' : 'none'}");
+      } else {
+        expect(block).toContain('backdrop-filter: blur(24px)');
+        expect(block).toContain('-webkit-backdrop-filter: blur(24px)');
+      }
       // El input sigue transparente (el cristal es la capa de atrás).
       expect(src).toContain("background: transparent !important;");
     };

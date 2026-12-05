@@ -223,23 +223,26 @@ export default memo(function HomeHero({
                 /* Cristal con tinte celeste/aurora (3 dic 2026, Jonathan
                    eligió la variante D de propuestas-buscador-glass):
                    el vidrio lleva un degradado con tinte — celeste a la
-                   izquierda, violeta a la derecha — sobre la foto, en
-                   los dos modos. Oscuro: celeste rgba(56,150,255,0.30)
-                   → rgba(45,45,49,0.42) → violeta rgba(150,90,255,0.22);
-                   claro: celeste rgba(125,199,255,0.48) →
-                   rgba(255,255,255,0.45) → violeta rgba(196,181,253,0.42).
-                   Blur 24px + saturate(160%) para que el tinte se note.
-                   El brillo interior del cristal negro anterior se quitó
-                   (la maqueta D no lo lleva); queda solo la sombra suave.
-                   Texto tecleado #FFFFFF / #20242C y pista #CCD6E4 /
-                   #59616C según el modo (la palabra azul #60A5FA no se
-                   toca). El dado no se toca. */
-                background: ${dark ? 'linear-gradient(115deg, rgba(56,150,255,0.30), rgba(45,45,49,0.42) 55%, rgba(150,90,255,0.22))' : 'linear-gradient(115deg, rgba(125,199,255,0.48), rgba(255,255,255,0.45) 55%, rgba(196,181,253,0.42))'};
-                backdrop-filter: blur(24px) saturate(160%);
-                -webkit-backdrop-filter: blur(24px) saturate(160%);
-                box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+                   izquierda, violeta a la derecha — sobre la foto.
+                   4 dic 2026, Jonathan eligió C+A de
+                   propuestas-buscador-modo-claro para el modo CLARO:
+                   píldora blanca sólida #FFFFFF (sin degradado ni
+                   desenfoque), borde 1.5px #C7D6F5 y sombra con tinte
+                   0 4px 16px rgba(96,165,250,0.25); textos más oscuros
+                   (pista #374151, palabra azul #1D4ED8, tecleado
+                   #111827, lupa #1F2937). El modo OSCURO queda con la
+                   variante D: celeste rgba(56,150,255,0.30) →
+                   rgba(45,45,49,0.42) → violeta rgba(150,90,255,0.22),
+                   blur 24px + saturate(160%), borde
+                   rgba(147,197,253,0.38), texto #FFFFFF, pista #CCD6E4,
+                   palabra azul #60A5FA, lupa #DBEAFE. El dado y el
+                   subtítulo rotativo no se tocan. */
+                background: ${dark ? 'linear-gradient(115deg, rgba(56,150,255,0.30), rgba(45,45,49,0.42) 55%, rgba(150,90,255,0.22))' : '#FFFFFF'};
+                backdrop-filter: ${dark ? 'blur(24px) saturate(160%)' : 'none'};
+                -webkit-backdrop-filter: ${dark ? 'blur(24px) saturate(160%)' : 'none'};
+                box-shadow: ${dark ? '0 4px 12px rgba(0,0,0,0.1)' : '0 4px 16px rgba(96,165,250,0.25)'};
                 z-index: 2;
-                border: ${dark ? '1px solid rgba(147,197,253,0.38)' : '1px solid rgba(255,255,255,0.62)'};
+                border: ${dark ? '1px solid rgba(147,197,253,0.38)' : '1.5px solid #C7D6F5'};
               }
               .hero-search-input {
                 position: relative;
@@ -247,11 +250,11 @@ export default memo(function HomeHero({
                 -webkit-appearance: none !important;
                 appearance: none !important;
                 background: transparent !important;
-                color: ${dark ? '#FFFFFF' : '#20242C'} !important;
+                color: ${dark ? '#FFFFFF' : '#111827'} !important;
               }
               .hero-search-input::placeholder {
-                color: ${dark ? '#CCD6E4' : '#59616C'} !important;
-                -webkit-text-fill-color: ${dark ? '#CCD6E4' : '#59616C'} !important;
+                color: ${dark ? '#CCD6E4' : '#374151'} !important;
+                -webkit-text-fill-color: ${dark ? '#CCD6E4' : '#374151'} !important;
                 opacity: 1;
                 letter-spacing: 0.2px;
               }
