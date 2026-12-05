@@ -728,28 +728,40 @@ export const useDataStore = create((set, get) => ({
     inFlightLoadPromise = (async () => {
       try {
         // Las consultas de eventos y experiencias para la rueda no
-        // dependen de la lista de ciudades: si la ciudad ya se conoce
-        // (URL o guardada), se disparan en paralelo con refreshCities
-        // en vez de esperar a que resuelva. Hoy la primera imagen de
-        // la rueda no se descubre hasta que terminan las dos consultas
-        // en serie, y ese es el grueso del retraso del LCP.
+        // dependen de la lista de ciudades, salvo por la zona
+        // metropolitana: si la zona no se conoce, cities se resuelve
+        // primero (una ronda chica, 3,3 KB) para que la única oleada
+        // ya salga con el filtro ancho. La primera imagen de la rueda
+        // se descubre cuando terminan las dos consultas, y ese es el
+        // grueso del retraso del LCP.
         const earlyCity = cityOverride || (typeof localStorage !== 'undefined' ? localStorage.getItem("cg_city_slug") : null);
+        // H1 (velocidad, 5 dic 2026): resolver la zona metropolitana
+        // ANTES de disparar las consultas grandes, para que la única
+        // oleada ya salga con el filtro ancho. En frío la zona no se
+        // conoce (sin ciudades en caché): cities es una consulta chica
+        // (3,3 KB, una ronda). refreshCities() se reutiliza abajo para
+        // no pagarla dos veces (no deduplica tras completar). Antes el
+        // early fetch salía estrecho en paralelo con refreshCities y
+        // luego todo se volvía a pedir ancho (~208 KB duplicados +
+        // refetch de pines, ~5 s secuenciales).
+        let currentCities = null;
+        if (earlyCity && !METRO_ZONES[earlyCity]) {
+          try { currentCities = await get().refreshCities(); } catch { /* estrecho, como antes */ }
+        }
         // Si la zona metropolitana ya se conoce (ciudades en caché de
-        // una sesión anterior), el early fetch sale con el filtro ancho.
-        // Si no, sale estrecho (solo la ciudad) y fetchSecondary lo
-        // vuelve a pedir con la zona ya poblada: el PR #166 introdujo
-        // esa carrera (los 37 eventos de Zapopan faltaban en Guadalajara).
+        // una sesión anterior, o resuelta arriba), el early fetch sale
+        // con el filtro ancho. Si no (refreshCities falló, p. ej. sin
+        // internet), sale estrecho (solo la ciudad) y el refetch de
+        // fetchSecondary lo vuelve a pedir con la zona ya poblada: el
+        // PR #166 introdujo esa carrera (los 37 eventos de Zapopan
+        // faltaban en Guadalajara). Esa rama NO se toca.
         const earlyZoneReady = earlyCity ? Boolean(METRO_ZONES[earlyCity]) : false;
-        // D2 (2 dic 2026, rendimiento gama baja): en frío las ciudades
-        // aún no se conocen y la zona tampoco — y A10 (21 nov 2026)
-        // decidió NO disparar el early fetch en paralelo para no pagar
-        // 2 consultas de más. Medido después: ese serial dejaba ~1 s
-        // muerto antes de que empezara NINGUNA descarga grande (el
-        // hueco hero → listas del Android de Jonathan). Se revierte
-        // A10: el early fetch sale siempre que se conozca la ciudad
-        // (URL o guardada), estrecho, y el refetch de zona con
-        // mergeById que ya existe cubre la zona ancha. El costo son 2
-        // consultas estrechas de más solo en la primera carga en frío.
+        // D2/A10 (2 dic 2026, rendimiento gama baja): antes el early
+        // fetch salía en paralelo con refreshCities, estrecho, y el
+        // refetch de zona cubría la zona ancha. H1 lo sustituye: el
+        // serial de una ronda de cities es lo que permite una sola
+        // oleada ancha; el costo de ~1 ronda se compensa con creces
+        // al eliminar la segunda oleada completa.
         const earlySecondary = earlyCity ? Promise.all([
           // EVENTOS-R2 (tanda 3): order + limit explícitos. Sin ellos,
           // PostgREST corta en 1000 en silencio el día que los eventos
@@ -759,14 +771,17 @@ export const useDataStore = create((set, get) => ({
           sb.get("experiences", `?select=${EXPERIENCES_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(earlyCity)})`).catch(() => null),
         ]) : null;
         // Las descargas grandes tampoco dependen de la lista de
-        // ciudades, solo del slug: pines y precarga ligera salen en
-        // paralelo con refreshCities, con el filtro estrecho (la zona
-        // aún no se conoce). Si al resolver las ciudades aparece una
-        // zona más ancha, se repiten con el filtro ancho (ver abajo).
+        // ciudades, solo del slug: pines y precarga ligera salen con
+        // el filtro ancho cuando la zona ya se conoce (resuelta arriba
+        // o por caché). Si salieron estrechos y aparece una zona más
+        // ancha, se repiten con el filtro ancho (ver abajo).
         const pPinsEarly = earlyCity ? get().loadMapPins(earlyCity) : null;
         if (earlyCity) get().loadCityPins(earlyCity);
 
-        const currentCities = await get().refreshCities();
+        // H1: reutilizar el resultado de cities de arriba (si se pidió);
+        // refreshCities() no deduplica tras completar y una segunda
+        // llamada secuencial re-descargaría cities entera.
+        if (!currentCities) currentCities = await get().refreshCities();
 
         const targetCity = cityOverride || localStorage.getItem("cg_city_slug") || (currentCities?.[0]?.slug) || "";
         if (!targetCity) {
@@ -780,10 +795,14 @@ export const useDataStore = create((set, get) => ({
         // pesada: así el mapa y «Lo más cerca de ti» ya tienen la ciudad
         // completa cuando el usuario los abre.
         get().loadCityPins(targetCity);
-        // Zona más ancha que la ciudad sola: los pines salieron
-        // estrechos y se repiten con el filtro ancho, sin resetear el
+        // Zona más ancha que la ciudad sola: SOLO si los pines salieron
+        // estrechos se repiten con el filtro ancho, sin resetear el
         // estado (lo estrecho ya pintó; el refetch solo completa).
-        if (METRO_ZONES[targetCity] && METRO_ZONES[targetCity].some((s) => s !== targetCity)) {
+        // Con la zona ya conocida al disparar, la primera carga ya trajo
+        // la zona ancha y repetirla descargaría lo mismo dos veces
+        // (también pasaba sin earlyCity: los pines de arriba ya salen
+        // anchos tras refreshCities).
+        if (earlyCity && !earlyZoneReady && METRO_ZONES[targetCity] && METRO_ZONES[targetCity].some((s) => s !== targetCity)) {
           get().loadMapPins(targetCity, { refetchZone: true });
           get().loadCityPins(targetCity, { refetchZone: true });
         }
