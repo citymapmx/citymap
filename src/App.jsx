@@ -154,13 +154,13 @@ export default function CityGuide() {
     reviews: s.reviews, setReviews: s.setReviews, cats: s.cats, setCats: s.setCats, cityCats: s.cityCats, cities: s.cities, setCities: s.setCities, wallet: s.wallet, setWallet: s.setWallet, claimedCoupons: s.claimedCoupons,
     dbReady: s.dbReady, setDbReady: s.setDbReady, dbError: s.dbError, setDbError: s.setDbError, mapPins: s.mapPins, setMapPins: s.setMapPins, cityPins: s.cityPins, myBizList: s.myBizList, setMyBizList: s.setMyBizList,
     globalFavCounts: s.globalFavCounts, setGlobalFavCounts: s.setGlobalFavCounts, loadData: s.loadData, loadMapPins: s.loadMapPins, loadMyBiz: s.loadMyBiz, setExperiences: s.setExperiences,
-    fetchMoreBiz: s.fetchMoreBiz
+    fetchMoreBiz: s.fetchMoreBiz, countFilteredBiz: s.countFilteredBiz
   })));
   const {
     events, setEvents, promos, setPromos, coupons, setCoupons, banners, setBanners,
     reviews, setReviews, cats, setCats, cityCats, cities, setCities, wallet, setWallet, claimedCoupons,
     dbReady, setDbReady, dbError, setDbError, mapPins, setMapPins, cityPins, myBizList, setMyBizList,
-    globalFavCounts, setGlobalFavCounts, loadData, loadMapPins, loadMyBiz, setExperiences, fetchMoreBiz
+    globalFavCounts, setGlobalFavCounts, loadData, loadMapPins, loadMyBiz, setExperiences, fetchMoreBiz, countFilteredBiz
   } = data;
 
   // Auth
@@ -1423,7 +1423,7 @@ useEffect(() => {
   const mapPinsCity = useDataStore(s => s.mapPinsCity);
   const paginationKey = JSON.stringify([activeCity, activeCat, search]);
   const isFilteredBusinessQuery = Boolean(search || (activeCat && activeCat !== "todas" && activeCat !== "explorar"));
-  const [businessQuery, setBusinessQuery] = useState({ key: null, ids: [], status: "loading" });
+  const [businessQuery, setBusinessQuery] = useState({ key: null, ids: [], status: "loading", total: null });
   const businessListStatus = isFilteredBusinessQuery && (initialBizCount === null || mapPinsCity !== activeCity) ? "loading" : getBusinessQueryState(businessQuery, paginationKey, isFilteredBusinessQuery);
   const businessListReady = businessListStatus === "ready";
   const businessListError = businessListStatus === "error";
@@ -1451,7 +1451,10 @@ useEffect(() => {
       if (offset === 0) setBusinessQuery({ key: paginationKey, ids: [], status: "error" });
       return;
     }
-    if (isFilteredBusinessQuery) setBusinessQuery(previous => ({ key: paginationKey, status: "ready", ids: appendBusinessIds(offset === 0 || previous.key !== paginationKey ? [] : previous.ids, orderBusinessIds(rows)) }));
+    // El total del conteo (INICIO-E1) se conserva al paginar: si se
+    // reconstruyera el objeto sin `total`, el contador volvería a la
+    // página cargada en cuanto se pulsara «Ver más».
+    if (isFilteredBusinessQuery) setBusinessQuery(previous => ({ ...previous, key: paginationKey, status: "ready", ids: appendBusinessIds(offset === 0 || previous.key !== paginationKey ? [] : previous.ids, orderBusinessIds(rows)) }));
     nextOffsetRef.current = offset + count;
     setServerHasMore(count === 20);
     setPage(p => offset === 0 ? 1 : p + 1);
@@ -1470,17 +1473,25 @@ useEffect(() => {
     setServerHasMore(filtered || initialBizCount === null || initialBizCount === 20);
     if (!filtered || initialBizCount === null || mapPinsCity !== activeCity || !dbReady) return;
 
-    setBusinessQuery({ key: paginationKey, ids: [], status: "loading" });
+    setBusinessQuery({ key: paginationKey, ids: [], status: "loading", total: null });
     const request = {};
     let rows = [];
     paginationRequestRef.current = request;
     setLoadingMore(true);
+    // Total real para el contador del inicio (INICIO-E1, 4 dic 2026): el
+    // conteo corre en paralelo con la primera página y con los mismos
+    // filtros que fetchMoreBiz. Si falla, total queda en null y el
+    // contador cae al conteo de lo cargado (como antes).
+    countFilteredBiz({ targetCity: activeCity, query: search, category: activeCat }).then(total => {
+      if (activeBusinessQueryRef.current !== paginationKey) return;
+      if (typeof total === "number") setBusinessQuery(prev => (prev.key === paginationKey ? { ...prev, total } : prev));
+    });
     fetchMoreBiz({ targetCity: activeCity, query: search, category: activeCat, offset: 0, limit: fetchLimit, onBatch: batch => { rows = batch; } }).then(count => {
       if (activeBusinessQueryRef.current !== paginationKey || paginationRequestRef.current !== request) return;
       paginationRequestRef.current = null;
       setLoadingMore(false);
-      if (count === null) { setBusinessQuery({ key: paginationKey, ids: [], status: "error" }); return; }
-      setBusinessQuery({ key: paginationKey, ids: orderBusinessIds(rows), status: "ready" });
+      if (count === null) { setBusinessQuery({ key: paginationKey, ids: [], status: "error", total: null }); return; }
+      setBusinessQuery(prev => ({ ...prev, key: paginationKey, ids: orderBusinessIds(rows), status: "ready" }));
       nextOffsetRef.current = count;
       setServerHasMore(count === fetchLimit);
       // La lista empieza paginada en 20 y se revela solo con "Ver más" (sin
@@ -1490,7 +1501,7 @@ useEffect(() => {
       // 4 negocios que cabían en pantalla.
       setPage(1);
     });
-  }, [paginationKey, activeCat, search, activeCity, fetchMoreBiz, initialBizCount, mapPinsCity, dbReady]);
+  }, [paginationKey, activeCat, search, activeCity, fetchMoreBiz, countFilteredBiz, initialBizCount, mapPinsCity, dbReady]);
 
   const displayList = useMemo(() => {
     if (isFilteredBusinessQuery) {
@@ -1502,6 +1513,12 @@ useEffect(() => {
   }, [filteredBiz, page, isFilteredBusinessQuery, businessListReady, businessQuery]);
 
   const hasMore = serverHasMore || page * 20 < (isFilteredBusinessQuery ? businessQuery.ids.length : filteredBiz.length);
+
+  // Total real de coincidencias para el contador del inicio (INICIO-E1):
+  // con búsqueda o categoría, el total del conteo del servidor; sin
+  // filtro, la lista completa del cliente. null mientras el conteo no
+  // llega: el llamador cae a lo cargado.
+  const businessTotalCount = isFilteredBusinessQuery ? (businessQuery.total ?? null) : filteredBiz.length;
   
   // topFavsMemo is computed here without depending on time
 
@@ -1543,6 +1560,11 @@ useEffect(() => {
     @keyframes cardShineSweep { 0% { transform: translateX(-140%) skewX(-14deg); opacity: 0; } 10% { opacity: 1; } 45% { transform: translateX(280%) skewX(-14deg); opacity: 1; } 55%, 100% { transform: translateX(280%) skewX(-14deg); opacity: 0; } }
     .card-shine { position: relative; overflow: hidden; }
     .card-shine::after { content: ""; position: absolute; top: -12%; bottom: -12%; left: 0; width: 32%; background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.30) 50%, rgba(255,255,255,0) 100%); transform: translateX(-140%) skewX(-14deg); animation: cardShineSweep 7.5s ease-in-out infinite; pointer-events: none; z-index: 3; }
+    /* INICIO-R9 (4 dic 2026): el brillo se pausa cuando su carrusel no
+       está visible (EventPeekCarousel pone .card-shine-paused con
+       IntersectionObserver). El look no cambia: al volver a verse, el
+       barrido sigue igual; solo no gasta composición fuera de vista. */
+    .card-shine-paused .card-shine::after { animation-play-state: paused; }
     @media (prefers-reduced-motion: reduce) { .card-shine::after { animation: none; display: none; } }
   `;
 
@@ -1631,7 +1653,7 @@ useEffect(() => {
   // updateCollection y deleteCollection son useCallback en useFavorites, y
   // requestWebNotifications es useCallback en useWebPush.
   const appContextValue = useMemo(() => ({
-    businessListReady, businessListError, requestWebNotifications, viewStyle, cityImg, locating, detectCity, handleCitySelect, setShowCountryPicker, city, isAdmin, setShowAdmin, search, setSearch, user, setShowAuth, toast$, setShowAddBiz, dbReady, dark, cats, activeCat, setActiveCat, T, mapPins, activeCity, banners: filteredBanners, displayList, userCoords, getKm, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, isOpen, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, globalFavCounts, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, coupons, biz: filteredBiz, AutoSlider, CAT_EMOJI, FONT_BIZ, detectedTown, detectedState,
+    businessListReady, businessListError, requestWebNotifications, viewStyle, cityImg, locating, detectCity, handleCitySelect, setShowCountryPicker, city, isAdmin, setShowAdmin, search, setSearch, user, setShowAuth, toast$, setShowAddBiz, dbReady, dark, cats, activeCat, setActiveCat, T, mapPins, activeCity, banners: filteredBanners, displayList, businessTotalCount, userCoords, getKm, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, isOpen, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, globalFavCounts, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, coupons, biz: filteredBiz, AutoSlider, CAT_EMOJI, FONT_BIZ, detectedTown, detectedState,
     // From MapView
     mapPin, setMapPin, requestLocation, allNearby,
     // From FavsView
@@ -1642,7 +1664,7 @@ useEffect(() => {
     selected, setView: noopSetView, setFade, showGallery, setShowGallery, reviews, promos, wallet, setWallet, parseMenuUrls, setShowMenuGallery, goWeb, showReview, setShowReview, reviewStar, setReviewStar, reviewText, setReviewText, reviewImgFile, setReviewImgFile, reviewImgLoading, postReview, postExperienceReview, loadExperienceReviews, sb, setReviews, setBiz: setMapPins, toggleLikeReview, setClaimBiz, callPhone,
     // Globals
     LoaderFallback, GMap
-  }), [businessListReady, businessListError, requestWebNotifications, viewStyle, cityImg, locating, detectCity, handleCitySelect, setShowCountryPicker, city, isAdmin, setShowAdmin, search, setSearch, user, setShowAuth, toast$, setShowAddBiz, dbReady, dark, cats, activeCat, setActiveCat, T, mapPins, activeCity, filteredBanners, displayList, userCoords, getKm, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, isOpen, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, globalFavCounts, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, coupons, filteredBiz, detectedTown, detectedState, mapPin, setMapPin, requestLocation, allNearby, collections, activeCollection, setActiveCollection, newColModal, setNewColModal, newColForm, setNewColForm, createCollection, updateCollection, deleteCollection, setMovingBiz, movingBiz, setCollections, filteredEvents, savedEventIds, toggleSaveEvent, selectedEvent, setSelectedEvent, setShowCreateEvent, setSavedEventIds, savedExpIds, setSavedExpIds, selected, setFade, showGallery, setShowGallery, reviews, promos, wallet, setWallet, setShowMenuGallery, goWeb, showReview, setShowReview, reviewStar, setReviewStar, reviewText, setReviewText, reviewImgFile, setReviewImgFile, reviewImgLoading, postReview, postExperienceReview, loadExperienceReviews, setReviews, setMapPins, toggleLikeReview, setClaimBiz, callPhone]);
+  }), [businessListReady, businessListError, requestWebNotifications, viewStyle, cityImg, locating, detectCity, handleCitySelect, setShowCountryPicker, city, isAdmin, setShowAdmin, search, setSearch, user, setShowAuth, toast$, setShowAddBiz, dbReady, dark, cats, activeCat, setActiveCat, T, mapPins, activeCity, filteredBanners, displayList, businessTotalCount, userCoords, getKm, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, isOpen, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, globalFavCounts, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, coupons, filteredBiz, detectedTown, detectedState, mapPin, setMapPin, requestLocation, allNearby, collections, activeCollection, setActiveCollection, newColModal, setNewColModal, newColForm, setNewColForm, createCollection, updateCollection, deleteCollection, setMovingBiz, movingBiz, setCollections, filteredEvents, savedEventIds, toggleSaveEvent, selectedEvent, setSelectedEvent, setShowCreateEvent, setSavedEventIds, savedExpIds, setSavedExpIds, selected, setFade, showGallery, setShowGallery, reviews, promos, wallet, setWallet, setShowMenuGallery, goWeb, showReview, setShowReview, reviewStar, setReviewStar, reviewText, setReviewText, reviewImgFile, setReviewImgFile, reviewImgLoading, postReview, postExperienceReview, loadExperienceReviews, setReviews, setMapPins, toggleLikeReview, setClaimBiz, callPhone]);
 
   useThirdPartyScripts(!requireCitySelection && homeCoreCity===activeCity && homeSecondaryCity===activeCity);
   // M18: precarga de Google Maps en segundo plano, con la misma condición
