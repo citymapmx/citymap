@@ -162,6 +162,9 @@ export default function GlobalHomeView() {
 
   useEffect(() => {
     let cancelled = false;
+    // INICIO-R3: manejadores del conteo diferido (ver abajo).
+    let countsIdle = null;
+    let countsTimer = null;
     (async () => {
       try {
         const today = new Date();
@@ -207,7 +210,7 @@ export default function GlobalHomeView() {
         }
         const [bizRes, evRes, exRes, placesRes, toursRes] = await Promise.all([
           sb.get('businesses', `?select=id,name,slug,category,emoji,logo_url,banner_url,photos,rating,review_count,city_slug,status,address,is_place,type,tagline,plan,created_at,price&status=eq.approved&plan=neq.menu&order=plan.desc,rating.desc.nullslast,id.desc&limit=${BIZ_PAGE}&offset=0${bizFilter}`).catch(() => []),
-          sb.get('events', `?select=id,title,title_en,description_en,slug,date,end_date,time,end_time,venue_name,venue_address,lat,lng,city_slug,img_url,img,status,description,event_category,is_recurring,biz_id,price,price_type,currency,website&status=eq.approved${eventsDateFilter}&order=date.asc&limit=60${IS_WORLD ? likeFilter : ''}`).catch(() => []),
+          sb.get('events', `?select=id,title,title_en,description_en,slug,date,end_date,time,end_time,venue_name,venue_address,lat,lng,city_slug,img_url,img,status,description,event_category,is_recurring,biz_id,price,price_type,currency,website,created_at&status=eq.approved${eventsDateFilter}&order=date.asc&limit=60${IS_WORLD ? likeFilter : ''}`).catch(() => []),
           sb.get('experiences', `?select=id,title,title_en,description_en,city_slug,activity_type,price,duration,people,gallery,created_at&status=eq.approved&order=created_at.desc&limit=12${IS_WORLD ? likeFilter : ''}`).catch(() => []),
           // Lugares (puntos de interés, unidad deportiva, playas): consulta propia
           // para que el filtro "Lugares" tenga contenido desde el inicio y no
@@ -258,18 +261,30 @@ export default function GlobalHomeView() {
           if (cachedCounts) {
             if (!cancelled) setPopCounts(cachedCounts);
           } else if (!isPlainRootWithSavedCity(window.location.pathname, window.location.search, window.location.hash, typeof localStorage !== 'undefined' ? localStorage.getItem('cg_city_slug') : null)) {
-            Promise.all(cityList.map(async (c) => {
-              const [b, e] = await Promise.all([
-                sb.count('businesses', `?status=eq.approved&plan=neq.menu&city_slug=eq.${c.slug}`).catch(() => 0),
-                sb.count('events', `?status=eq.approved&city_slug=like.*${c.slug}*`).catch(() => 0),
-              ]);
-              return [c.slug, { biz: b, ev: e, total: b + e }];
-            })).then((entries) => {
-              if (cancelled) return;
-              const counts = Object.fromEntries(entries);
-              setPopCounts(counts);
-              savePopCounts(counts);
-            });
+            // INICIO-R3: los ~80 HEAD de conteo solo ordenan
+            // «Explora por ciudad», así que ya no compiten con las 5
+            // consultas de contenido en la carga en frío: se piden
+            // cuando el hilo está libre (requestIdleCallback, timeout
+            // 2 s) o a los 1,5 s si no hay soporte.
+            const fetchPopCounts = () => {
+              Promise.all(cityList.map(async (c) => {
+                const [b, e] = await Promise.all([
+                  sb.count('businesses', `?status=eq.approved&plan=neq.menu&city_slug=eq.${c.slug}`).catch(() => 0),
+                  sb.count('events', `?status=eq.approved&city_slug=like.*${c.slug}*`).catch(() => 0),
+                ]);
+                return [c.slug, { biz: b, ev: e, total: b + e }];
+              })).then((entries) => {
+                if (cancelled) return;
+                const counts = Object.fromEntries(entries);
+                setPopCounts(counts);
+                savePopCounts(counts);
+              });
+            };
+            if (typeof window !== 'undefined' && window.requestIdleCallback) {
+              countsIdle = window.requestIdleCallback(() => { if (!cancelled) fetchPopCounts(); }, { timeout: 2000 });
+            } else {
+              countsTimer = setTimeout(() => { if (!cancelled) fetchPopCounts(); }, 1500);
+            }
           }
         }
       } catch (e) {
@@ -279,7 +294,11 @@ export default function GlobalHomeView() {
         if (!cancelled) setLoading(false);
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      if (countsIdle != null && typeof window !== 'undefined' && window.cancelIdleCallback) window.cancelIdleCallback(countsIdle);
+      if (countsTimer != null) clearTimeout(countsTimer);
+    };
   }, []);
 
   const cityBySlug = useMemo(() => {
@@ -395,6 +414,7 @@ export default function GlobalHomeView() {
         subtitle: `${catLabel} · ${cityBySlug.get(b.city_slug)?.name || ''}`.replace(/ · $/, ''),
         img: bizImage(b),
         date: b.created_at || '',
+        sortDate: b.created_at || '',
         citySlug: b.city_slug,
         raw: b,
       });
@@ -412,6 +432,7 @@ export default function GlobalHomeView() {
         subtitle: t('home_guia_viaje', 'Guía de viaje'),
         img: typeof img === 'string' ? img : null,
         date: exp.created_at || '',
+        sortDate: exp.created_at || '',
         citySlug: exp.city_slug,
         raw: exp,
       });
@@ -427,11 +448,19 @@ export default function GlobalHomeView() {
         subtitle: `${ev.date || ''}${ev.venue_name ? ` · ${ev.venue_name}` : ''}${cityBySlug.get(ev.city_slug)?.name ? ` · ${cityBySlug.get(ev.city_slug).name}` : ''}`,
         img: ev.img_url || ev.img || null,
         date: ev.date || '',
+        sortDate: ev.created_at || ev.date || '',
         citySlug: ev.city_slug,
         raw: ev,
       });
     });
-    items.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    // Orden del muro (INICIO-R12): una sola clave comparable para
+    // todos — la fecha de alta. Antes `date` mezclaba semánticas:
+    // created_at en negocios/artículos y fecha del evento en
+    // eventos, así que un evento futuro siempre quedaba arriba y
+    // los negocios recién agregados abajo. `date` sigue siendo la
+    // fecha que se muestra y la que usan las secciones (próximos
+    // eventos por fecha, lugares por calificación).
+    items.sort((a, b) => String(b.sortDate || '').localeCompare(String(a.sortDate || '')));
     return items;
   }, [biz, experiences, events, cityBySlug, t, lang]);
 
