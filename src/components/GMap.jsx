@@ -238,6 +238,10 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   const routeSeq = useRef(0);
   const ok = useGMaps();
   const [mapReady, setMapReady] = useState(false);
+  // MAPA-R7: si la creación del mapa falla (Map ID inválido o estilo
+  // en la nube roto), se marca el fallo y se pinta el aviso en el
+  // área del mapa en vez de dejar el gris vacío sin decir nada.
+  const [mapError, setMapError] = useState(false);
 
   // Limpieza al desmontar el mapa (N-M1, 3 dic 2026: antes este
   // efecto guardaba la cámara para el remontaje al cambiar de tema;
@@ -810,9 +814,14 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
 
     // Init map once
     if (!map.current) {
-      map.current = new window.google.maps.Map(ref.current, {
-        center: camera?.current?.center || cityCenter || { lat: 21.5042, lng: -104.8944 },
-        zoom: camera?.current?.zoom ?? 13,
+      // MAPA-R7: el constructor no tenía manejo de error — un Map ID
+      // inválido o un estilo en la nube roto dejaba el mapa en gris
+      // sin aviso. Si la creación falla, se marca el error y no se
+      // intenta usar la instancia.
+      try {
+        map.current = new window.google.maps.Map(ref.current, {
+          center: camera?.current?.center || cityCenter || { lat: 21.5042, lng: -104.8944 },
+          zoom: camera?.current?.zoom ?? 13,
         // Custom dark colors retain the same POI filtering as the light map.
         // Con mapId el mapa es vectorial y estos `styles` se ignoran:
         // la paleta la manda el estilo en la nube del Map ID (claro y
@@ -838,7 +847,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       map.current._hasCentered = Boolean(camera?.current?.center);
       infoWin.current = new window.google.maps.InfoWindow();
       setMapReady(true);
-      
+
       window.google.maps.event.addListener(map.current, 'idle', () => {
         const center=map.current?.getCenter();
         if(center && camera) camera.current={center:{lat:center.lat(),lng:center.lng()},zoom:map.current.getZoom()};
@@ -847,6 +856,11 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         // —también el zoom suave de flyToLocation, un setZoom cada 80 ms—
         // pedía al servidor y cada respuesta re-disparaba este efecto.
       });
+      } catch (e) {
+        console.warn('No se pudo crear el mapa', e);
+        map.current = null;
+        setMapError(true);
+      }
     }
 
     // Diff logic will handle marker updates automatically, 
@@ -1555,6 +1569,12 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         }
       `}</style>
       <div ref={ref} style={{ width: "100%", height: "100%", background: dark ? "#18181B" : "#f9fafb" }} />
+      {/* MAPA-R7: aviso cuando la creación del mapa falló. */}
+      {mapError && (
+        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: dark ? "#18181B" : "#f9fafb", zIndex: 5 }}>
+          <div style={{ textAlign: "center", color: dark ? "#A1A1AA" : "#52525B", fontSize: 14, fontWeight: 600, padding: 24 }}>No se pudo cargar el mapa</div>
+        </div>
+      )}
       <MapCompass
         map={mapReady ? map.current : null}
         location={navActive ? (navPosition || userLocation) : userLocation}
