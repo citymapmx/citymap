@@ -317,7 +317,7 @@ describe('navegación guiada: brújula, un solo botón y panel sin duplicar (30 
 });
 
 describe('revisión de toda la sección del mapa: doble chevron, botón Iniciar ruta y rumbo único (30 nov 2026)', () => {
-  it('la X de la tarjeta de servicio va a la izquierda: arriba a la derecha queda un solo botón', () => {
+  it('la X de la tarjeta de servicio va a la izquierda: arriba a la izquierda queda un solo botón', () => {
     // Causa raíz (captura de Jonathan antes de navegar, Gasolinera
     // Pemex a pantalla completa): la X de la tarjeta de servicio
     // estaba a la derecha de su cabecera (space-between) y caía en
@@ -327,6 +327,9 @@ describe('revisión de toda la sección del mapa: doble chevron, botón Iniciar 
     // la de servicio se pone igual. Ya no queda ningún space-between
     // en las cabeceras: la compacta de navegación ahora es logo +
     // nombre (gap 10, sin space-between) desde el 30 nov 2026.
+    // Desde el 4 dic 2026 el botón de reducir es de 44 a la
+    // izquierda, así que a pantalla completa la X se corre a x = 68
+    // para no quedar tapada (ver boton_minimizar_mapa.test.jsx).
     expect(mapSrc).not.toContain('justifyContent: "space-between", gap: 8');
     // Siguen siendo 4 los botones de vidrio (reducir + 3 X).
     expect((mapSrc.match(/\.\.\.glassCircleBtn/g) || []).length).toBe(4);
