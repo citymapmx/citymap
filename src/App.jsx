@@ -117,6 +117,7 @@ const isEventsRoute = (pathname) => {
 };
 import { categoryFromUrl, isDirectCategoryPath, isBusinessDetailPath } from './lib/categoryRouting.js';
 import { rankTopRated } from './lib/googleRatings.js';
+import { preloadCityHeroImage } from './lib/heroPreload.js';
 import { shouldHoldSplashForSavedCity } from './lib/savedCityBoot.js';
 import { shouldSkipCityLoadOnRoot } from './lib/arranque.js';
 const NON_HOME_PREFIXES = ['/mapa', '/eventos', '/explorar', '/explorer', '/mis-planes', '/revista', '/experiencias', '/tours', '/negocios', '/planes', '/favoritos', '/cuenta', '/itinerarios', '/itinerario', '/plan', '/about', '/privacy', '/terms', '/admin_notifs', '/user_notifs', '/manage', '/stats', '/precios', '/lealtad', '/wallet', '/scan', '/login', '/reservar'];
@@ -501,6 +502,17 @@ export default function CityGuide() {
   // hecho scroll, los iconos del encabezado fijo van en blanco para que se vean
   // sobre la foto; al bajar, el encabezado toma fondo sólido y vuelven a su color.
   const onCityHero = Boolean(cityImg) && (location.pathname === `/${activeCity}` || location.pathname.startsWith(`/${activeCity}/c/`));
+
+  // Velocidad H4 (5 dic 2026): precargar el héroe en cuanto se conoce la
+  // ciudad — bg_image llega con la oleada 1 de ciudades (o de la caché) y
+  // App ya está montada, mientras que el héroe solo se renderiza cuando
+  // sale el splash y HomeView (lazy) monta: sin esto el héroe se pedía a
+  // t≈22 s y era el LCP (26,1 s en frío). Solo en la home de ciudad, donde
+  // el héroe se renderiza; fuera de ahí se quita el enlace. El splash no
+  // se toca: la precarga solo adelanta la descarga, no la salida.
+  useEffect(() => {
+    preloadCityHeroImage(onCityHero ? cityImg : null);
+  }, [cityImg, onCityHero]);
   const rawTz = cities.find(c => c.slug === activeCity)?.timezone || CITY_TZ[activeCity] || "America/Mexico_City";
   const cityTz = rawTz.includes(";") ? rawTz.split(";")[0] : rawTz;
   if (typeof window !== "undefined") {
