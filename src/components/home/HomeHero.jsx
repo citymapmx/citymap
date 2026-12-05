@@ -7,7 +7,34 @@ import DebouncedSearchBar from './DebouncedSearchBar.jsx';
 import OptimizedImage from '../ui/OptimizedImage.jsx';
 import { SRCSET_CARD } from '../../lib/utils.js';
 import { Sk } from '../ui/Skeleton.jsx';
+import Icon from '../ui/Icon.jsx';
 import { getHeroSubtitle } from '../../lib/heroSubtitle.js';
+
+// Icono de línea de cada categoría del inicio, variante A (4 dic 2026,
+// elección de Jonathan en `propuestas-iconos-categorias-inicio`): icono de
+// 16 px a la izquierda del texto, mismo color que la palabra, mismo estilo
+// que los de la barra inferior. Clave por slug normalizado (en base los
+// slugs vienen con mayúsculas y espacios: 'Snacks', 'Servicios',
+// 'antros y bares'). NO usar c.icon del store: ahí viene el emoji de la
+// base (o 'lugar.png'), no el nombre de un icono de línea.
+const CATEGORY_ICONS = {
+  explorar: 'compass',
+  restaurantes: 'utensils',
+  cafeterias: 'coffee',
+  snacks: 'donut',
+  hospedaje: 'bed',
+  'antros y bares': 'cocktail',
+  servicios: 'wrench',
+  fitness: 'dumbbell',
+  salud: 'cross',
+  compras: 'shopping-bag',
+  ocio: 'clapper',
+  lugares: 'pin',
+  'unidad deportiva': 'trophy',
+  playa: 'umbrella',
+  foodies: 'bowl',
+};
+const categoryIcon = (id) => CATEGORY_ICONS[(id || '').trim().toLowerCase()] || 'pin';
 
 export default memo(function HomeHero({
   dark, T, t, search, setSearch,
@@ -302,8 +329,9 @@ export default memo(function HomeHero({
                         window.scrollTo({ top: 0, behavior: "smooth" });
                       }
                     }} 
-                    style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", textDecoration: "none", flexShrink: 0, minHeight: 44, boxSizing: "border-box", padding: "10px 0", borderBottom: `2px solid ${isActive ? (dark ? "#FFFFFF" : "#000000") : "transparent"}`, color: isActive ? (dark ? "#FFFFFF" : "#000000") : (dark ? "#C2C7D1" : "#788496"), fontSize: 14, fontWeight: isActive ? 700 : 500, lineHeight: "20px", whiteSpace: "nowrap", transition: "color 180ms ease, border-color 180ms ease" }}
+                    style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", textDecoration: "none", flexShrink: 0, minHeight: 44, boxSizing: "border-box", padding: "10px 0", gap: 6, borderBottom: `2px solid ${isActive ? (dark ? "#FFFFFF" : "#000000") : "transparent"}`, color: isActive ? (dark ? "#FFFFFF" : "#000000") : (dark ? "#C2C7D1" : "#788496"), fontSize: 14, fontWeight: isActive ? 700 : 500, lineHeight: "20px", whiteSpace: "nowrap", transition: "color 180ms ease, border-color 180ms ease" }}
                   >
+                    <Icon name={categoryIcon(c.id)} size={16} />
                     {c.label}
                   </a>
                 );

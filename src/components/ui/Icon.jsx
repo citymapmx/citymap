@@ -97,6 +97,18 @@ export default function Icon({ name, size = 18, color = "currentColor", sw = 1.8
     pizza: <><path d="M15 11h.01"/><path d="M11 15h.01"/><path d="M16 16h.01"/><path d="m2 16 20 6-6-20A20 20 0 0 0 2 16"/><path d="M5.71 17.11a17.04 17.04 0 0 1 11.4-11.4"/></>,
     more_horizontal: <><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/></>,
     trophy: <><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" /><path d="M4 22h16" /><path d="M10 14.66V17c0 .55-.45 1-1 1H8c-.55 0-1 .45-1 1v1h10v-1c0-.55-.45-1-1-1h-1c-.55 0-1-.45-1-1v-2.34" /><path d="M18 2H6v7a6 6 0 0 0 12 0V2z" /></>,
+    // Iconos de línea de las categorías del inicio, variante A (4 dic 2026,
+    // elección de Jonathan en `propuestas-iconos-categorias-inicio`):
+    // rutas exactas de la maqueta A, mismo estilo 24x24, trazo 1.8, sin
+    // relleno, esquinas redondas que el resto de Icon.jsx.
+    donut: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="3.2" /><path d="M8.2 6.6l1.2 1" /><path d="M15.8 8.2l-1.1 1.1" /><path d="M7 13.5l1.3.4" /><path d="M15.5 15.8l-1.2-.8" /></>,
+    cocktail: <><path d="M4.5 4h15l-7.5 8.5L4.5 4Z" /><path d="M12 12.5V20" /><path d="M8 20.5h8" /><path d="M15.5 4 18 1.8" /></>,
+    wrench: <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />,
+    dumbbell: <><path d="M3.5 9v6" /><path d="M6.8 6.5v11" /><path d="M17.2 6.5v11" /><path d="M20.5 9v6" /><path d="M6.8 12h10.4" /></>,
+    cross: <path d="M10.5 3h3a.5.5 0 0 1 .5.5V10h6.5a.5.5 0 0 1 .5.5v3a.5.5 0 0 1-.5.5H14v6.5a.5.5 0 0 1-.5.5h-3a.5.5 0 0 1-.5-.5V14H3.5a.5.5 0 0 1-.5-.5v-3a.5.5 0 0 1 .5-.5H10V3.5a.5.5 0 0 1 .5-.5Z" />,
+    clapper: <><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z" /><path d="m6.2 5.3 3.1 3.9" /><path d="m12.4 3.4 3.1 4" /><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /></>,
+    umbrella: <><path d="M22 12a10.06 10.06 0 0 0-20 0Z" /><path d="M12 12v8a2 2 0 0 0 4 0" /><path d="M12 2v1" /><path d="M8.5 5.5 12 12l3.5-6.5" /></>,
+    bowl: <><path d="M3 12h18" /><path d="M4.5 12a7.5 7.5 0 0 0 15 0" /><path d="M9 21.5h6" /><path d="M12 19.5v2" /><path d="M13.5 3.5 18 10" /><path d="M17.5 2.5 19 9.5" /></>,
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" style={{ color, ...style }} className={className}>{d[name]}</svg>;
 }
