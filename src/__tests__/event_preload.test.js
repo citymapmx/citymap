@@ -127,7 +127,7 @@ describe('eventPreload: enlace de precarga', () => {
   });
 });
 
-describe('loadData: eventos en paralelo con refreshCities', () => {
+describe('loadData: eventos tras cities, una sola oleada ancha (H1, 5 dic 2026)', () => {
   const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
   // Una fecha futura para que selectHomeEvents no filtre el evento:
   // la fecha vieja (2026-11-20) ya pasó el 2 dic 2026 y los tests
@@ -154,7 +154,7 @@ describe('loadData: eventos en paralelo con refreshCities', () => {
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-  it('dispara la consulta de eventos antes de que resuelva refreshCities, y solo una vez', async () => {
+  it('espera a cities y dispara la consulta de eventos una sola vez, ya ancha (H1)', async () => {
     const citiesGate = deferred();
     get.mockImplementation((table) => {
       if (table === 'cities') return citiesGate.promise;
@@ -163,17 +163,18 @@ describe('loadData: eventos en paralelo con refreshCities', () => {
     });
     const loading = useDataStore.getState().loadData('tepic');
     await Promise.resolve();
-    // refreshCities sigue pendiente, pero la consulta de eventos ya salió.
-    const eventCalls = get.mock.calls.filter(([t]) => t === 'events');
-    expect(eventCalls).toHaveLength(1);
-    expect(eventCalls[0][1]).toContain('status=eq.approved');
-    expect(eventCalls[0][1]).toContain('tepic');
+    // H1 (5 dic 2026): en frío la zona no se conoce y cities se resuelve
+    // primero, así que la consulta de eventos todavía NO salió.
+    expect(get.mock.calls.filter(([t]) => t === 'events')).toHaveLength(0);
 
     citiesGate.resolve([{ id: 'c1', slug: 'tepic', name: 'Tepic' }]);
     await loading;
     await new Promise((r) => setTimeout(r, 0));
     // fetchSecondary esperó la misma promesa: no se pidió de nuevo.
-    expect(get.mock.calls.filter(([t]) => t === 'events')).toHaveLength(1);
+    const eventCalls = get.mock.calls.filter(([t]) => t === 'events');
+    expect(eventCalls).toHaveLength(1);
+    expect(eventCalls[0][1]).toContain('status=eq.approved');
+    expect(eventCalls[0][1]).toContain('tepic');
     expect(useDataStore.getState().events.map((e) => e.id)).toContain('ev-1');
     expect(useDataStore.getState().dbReady).toBe(true);
     // Y la primera imagen quedó precargada antes del re-render.

@@ -184,7 +184,15 @@ describe('rendimiento: arreglo 1b — el fallo de loadMapPins ya no es un callej
   });
 });
 
-describe('rendimiento: arreglo 4 — descargas grandes en paralelo con refreshCities', () => {
+// H1 (velocidad, 5 dic 2026): el arreglo 4 cambió de contrato. Antes
+// las descargas grandes salían en paralelo con refreshCities, estrechas,
+// y se repetían con el filtro ancho al resolverse la zona (~208 KB
+// duplicados + ~5 s secuenciales). Ahora cities se resuelve primero si
+// la zona no se conoce (una ronda chica, 3,3 KB) y la única oleada ya
+// sale con el filtro ancho: los pines ya no arrancan antes de cities
+// ni se repiten. La red de seguridad de la #166 (refetch de
+// fetchSecondary si el early fetch sale estrecho) sigue intacta.
+describe('rendimiento: arreglo 4 — cities primero y una sola oleada ancha (H1)', () => {
   const eventRow = { ...ev('ev-1', '2027-06-20'), website: null };
   let get;
   beforeEach(() => {
@@ -203,7 +211,7 @@ describe('rendimiento: arreglo 4 — descargas grandes en paralelo con refreshCi
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-  it('loadMapPins arranca antes de que resuelva refreshCities, en frío', async () => {
+  it('en frío, los pines esperan a cities y salen una sola vez (H1)', async () => {
     localStorage.setItem('cg_city_slug', 'tepic');
     const citiesGate = deferred();
     get.mockImplementation((table) => {
@@ -214,17 +222,19 @@ describe('rendimiento: arreglo 4 — descargas grandes en paralelo con refreshCi
     const loading = useDataStore.getState().loadData('tepic');
     await tick();
     await tick();
-    // refreshCities sigue pendiente, pero los pines ya se pidieron.
+    // H1: en frío la zona no se conoce y cities se resuelve primero
+    // (una ronda chica) para que la única oleada ya salga ancha: los
+    // pines ya NO arrancan antes de que resuelva refreshCities.
     const pinCalls = get.mock.calls.filter(([t, q = '']) => t === 'businesses' && q.includes('limit=20'));
-    expect(pinCalls.length).toBeGreaterThan(0);
+    expect(pinCalls.length).toBe(0);
     citiesGate.resolve([{ id: 'c1', slug: 'tepic', name: 'Tepic' }]);
     await loading;
     expect(useDataStore.getState().dbReady).toBe(true);
-    // Y los pines no se pidieron dos veces (la promesa temprana se reutiliza).
+    // Y los pines se pidieron una sola vez (la promesa temprana se reutiliza).
     expect(get.mock.calls.filter(([t, q = '']) => t === 'businesses' && q.includes('limit=20'))).toHaveLength(1);
   });
 
-  it('con zona más ancha, los pines se repiten con el filtro ancho y reemplazan a los estrechos', async () => {
+  it('con zona más ancha, los pines salen anchos desde la primera llamada, sin repetirse (H1)', async () => {
     localStorage.setItem('cg_city_slug', 'guadalajara');
     const citiesGate = deferred();
     const gdlRow = biz('b-gdl', 'guadalajara');
@@ -232,7 +242,7 @@ describe('rendimiento: arreglo 4 — descargas grandes en paralelo con refreshCi
     get.mockImplementation((table, query = '') => {
       if (table === 'cities') return citiesGate.promise;
       if (table === 'businesses' && query.includes('limit=20')) {
-        // Estrecho: solo Guadalajara; ancho: Guadalajara + Zapopan.
+        // Ancho desde el inicio: Guadalajara + Zapopan.
         return Promise.resolve(query.includes('zapopan') ? [gdlRow, zapRow] : [gdlRow]);
       }
       return Promise.resolve([]);
@@ -240,9 +250,10 @@ describe('rendimiento: arreglo 4 — descargas grandes en paralelo con refreshCi
     const loading = useDataStore.getState().loadData('guadalajara');
     await tick();
     await tick();
+    // H1: la primera llamada de pines todavía no salió — cities se
+    // resuelve primero para conocer la zona.
     const narrow = get.mock.calls.filter(([t, q = '']) => t === 'businesses' && q.includes('limit=20'));
-    expect(narrow).toHaveLength(1);
-    expect(narrow[0][1]).not.toContain('zapopan');
+    expect(narrow).toHaveLength(0);
     citiesGate.resolve([
       // MAPA-N-E2: el enlace de zona ya no sale de metro_zone
       // (columna inexistente), sino de `state` con `;`.
@@ -252,8 +263,11 @@ describe('rendimiento: arreglo 4 — descargas grandes en paralelo con refreshCi
     await loading;
     await tick();
     await tick();
-    const wide = get.mock.calls.filter(([t, q = '']) => t === 'businesses' && q.includes('limit=20') && q.includes('zapopan'));
+    // Una sola llamada de pines, ya con el filtro ancho, y los pines de
+    // Zapopan están en el resultado (lo de la #166, sin segunda oleada).
+    const wide = get.mock.calls.filter(([t, q = '']) => t === 'businesses' && q.includes('limit=20'));
     expect(wide).toHaveLength(1);
+    expect(wide[0][1]).toContain('zapopan');
     expect(useDataStore.getState().mapPins.map((b) => b.id)).toEqual(['b-gdl', 'b-zap']);
     expect(useDataStore.getState().initialBizCount).toBe(2);
   });

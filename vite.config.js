@@ -144,7 +144,14 @@ export default defineConfig({
           },
           {
             // CDN Images & photos: CacheFirst (logos, business cards, itineraries, event posters)
-            urlPattern: /^https:\/\/(?:dpkjxhjkzdlkvyotoeai\.supabase\.co\/storage\/v1\/object\/public\/media\/|res\.cloudinary\.com\/).*/i,
+            // H3 (velocidad, 5 dic 2026): el patrón también casa con
+            // storage/v1/render/image/public/media/ — la app sirve TODAS
+            // sus imágenes por esa ruta (utils.js getThumbUrl reescribe
+            // /object/public/ → /render/image/public/), así que la regla
+            // anterior no casaba con ninguna imagen y cada visita
+            // re-descargaba ~1,5 MB. Se mantiene object/public por si
+            // alguna URL vieja lo usa, y Cloudinary.
+            urlPattern: /^https:\/\/(?:dpkjxhjkzdlkvyotoeai\.supabase\.co\/storage\/v1\/(?:render\/image|object)\/public\/media\/|res\.cloudinary\.com\/).*/i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'images-cdn-cache',

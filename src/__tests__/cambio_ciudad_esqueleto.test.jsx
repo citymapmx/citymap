@@ -106,18 +106,21 @@ describe('cambio de ciudad: el store viejo se vacía en el acto', () => {
       expect(s.timeBasedBiz).toEqual([]);
       expect(s.homeHighlights).toEqual([]);
       expect(s.dbReady).toBe(false);
-      // 2 dic 2026 (rendimiento gama baja, arreglo 4): los pines de la
-      // ciudad NUEVA ya arrancaron en paralelo en el mismo tick, así
-      // que mapPinsCity/cityPinsCity ya son la ciudad nueva (cargando);
-      // lo viejo sí está vacío: mapPins [] e initialBizCount null.
-      expect(s.mapPinsCity).toBe('guadalajara');
-      expect(s.cityPinsCity).toBe('guadalajara');
+      // H1 (5 dic 2026, velocidad): los pines de la ciudad NUEVA ya NO
+      // arrancan en paralelo en el mismo tick — cities se resuelve
+      // primero para conocer la zona. En el acto solo está la limpieza:
+      // mapPinsCity/cityPinsCity son null (lo viejo, vacío) hasta que
+      // arranca la carga nueva; mapPins [] e initialBizCount null.
+      expect(s.mapPinsCity).toBeNull();
+      expect(s.cityPinsCity).toBeNull();
       expect(s.initialBizCount).toBeNull();
       // Y la carga nueva termina bien.
       await p;
       await vi.waitFor(() => expect(useDataStore.getState().homeSecondaryCity).toBe('guadalajara'));
       expect(useDataStore.getState().dbReady).toBe(true);
       expect(useDataStore.getState().homeCoreCity).toBe('guadalajara');
+      expect(useDataStore.getState().mapPinsCity).toBe('guadalajara');
+      expect(useDataStore.getState().cityPinsCity).toBe('guadalajara');
       expect(getSpy).toHaveBeenCalled();
     } finally {
       getSpy.mockRestore();
@@ -140,17 +143,18 @@ describe('cambio de ciudad: el store viejo se vacía en el acto', () => {
       const pTep = useDataStore.getState().loadData('tepic');
       await vi.waitFor(() => expect(useDataStore.getState().homeCoreCity).toBe('tepic'));
       expect(useDataStore.getState().homeSecondaryCity).toBeNull();
-      // Cambio a Guadalajara: limpieza en el acto (los pines de la
-      // ciudad nueva ya arrancaron: mapPinsCity es Guadalajara, pero
-      // los pines viejos están vacíos).
+      // Cambio a Guadalajara: limpieza en el acto. H1: los pines de la
+      // ciudad nueva todavía no arrancaron (cities primero), así que
+      // mapPinsCity es null — lo viejo sí está vacío.
       const pGdl = useDataStore.getState().loadData('guadalajara');
       expect(useDataStore.getState().events).toEqual([]);
       expect(useDataStore.getState().mapPins).toEqual([]);
-      expect(useDataStore.getState().mapPinsCity).toBe('guadalajara');
+      expect(useDataStore.getState().mapPinsCity).toBeNull();
       // El fetch viejo resuelve tarde: no debe republicar nada de Tepic.
       tepEvents.resolve([tepEvent]);
       await pGdl;
       await vi.waitFor(() => expect(useDataStore.getState().homeSecondaryCity).toBe('guadalajara'));
+      expect(useDataStore.getState().mapPinsCity).toBe('guadalajara');
       expect(useDataStore.getState().events.map(e => e.id)).not.toContain('tep-1');
       expect(useDataStore.getState().homeSecondaryCity).toBe('guadalajara');
       await pTep;
