@@ -13,6 +13,7 @@ const ProductModal = lazy(() => import('./ProductModal.jsx'));
 const CartDrawer = lazy(() => import('./CartDrawer.jsx'));
 import NoMenuLanding from './NoMenuLanding.jsx';
 import { useCart } from '../../hooks/useCart.js';
+import { useTranslation } from '../../hooks/useTranslation.js';
 import { useUIStore } from '../../store/useUIStore.js';
 import { useDataStore } from '../../store/useDataStore.js';
 import { useAuthStore } from '../../store/useAuthStore.js';
@@ -30,6 +31,7 @@ import { useTouchTapList } from '../../lib/touchTap.js';
 
 export default function BusinessStore({ business, T, isElite, inline = false, onBack, initialIntent = null, initialCategories = null, initialPromotions = null, onCategoryNear = null, onNeedAllProducts = null }) {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   // Toque en el menú (27 nov 2026, cacería nº 1): fila de producto y
   // pestañas de categoría solo tenían `onClick` dentro de listas con
   // scroll, y el primer toque tras deslizar se lo comía el momentum
@@ -602,7 +604,14 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
                       <Icon name="clock" size={13} color={menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#71717A')} />
                       <span style={{ fontSize: 13, fontWeight: 700, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#71717A') }}>
-                        {scheduleInfo?.text?.[0] || (isOpen ? "Abierto ahora" : "Cerrado")}
+                        {(() => {
+                          // El texto de getSmartScheduleInfo puede venir como cadena
+                          // (sin horario, cita previa) o como arreglo [texto, sufijo]:
+                          // text[0] sobre una cadena daba solo la primera letra.
+                          const raw = Array.isArray(scheduleInfo?.text) ? scheduleInfo.text[0] : scheduleInfo?.text;
+                          if (raw) return t(raw);
+                          return isOpen ? t('home_abierto_ahora', 'Abierto ahora') : t('cerrado', 'Cerrado');
+                        })()}
                       </span>
                     </div>
 
