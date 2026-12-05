@@ -105,10 +105,12 @@ let googleRatingsInFlight = null;
 const updateCityCache = (key, updates) => {
   try {
     const existing = JSON.parse(localStorage.getItem(key) || "{}");
-    // safeSetItem nunca lanza: ante falta de cuota desaloja cachés de
-    // otras ciudades y reintenta; si ni así cabe, el caché queda viejo
-    // pero la app sigue funcionando (se re-descarga de la red).
-    safeSetItem(key, JSON.stringify({ ...existing, ...updates }));
+    // H2 (velocidad, 5 dic 2026): estampar el día local en cada escritura
+    // de red. La caché no tenía TTL y el fast-path del splash solo vale
+    // con caché del día: un caché sin sello (viejo) nunca se toma como
+    // «listo», y uno de ayer tampoco. El sello se refresca en cada
+    // escritura que llega bien de la red.
+    safeSetItem(key, JSON.stringify({ ...existing, ...updates, savedDay: localTodayStr() }));
   } catch (err) {
     console.warn("City cache write error", err);
   }
@@ -678,7 +680,7 @@ export const useDataStore = create((set, get) => ({
           const c = JSON.parse(cached);
           foundCache = true;
           const now = new Date();
-          const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+          const todayStr = localTodayStr(now);
           
           if (Array.isArray(c.e)) {
             const validCachedEvents = c.e.filter(ev => {
@@ -719,6 +721,29 @@ export const useDataStore = create((set, get) => ({
           if (localStorage.getItem(`cg_mapPins_${rawTarget}`)) {
             foundCache = true;
             set({ dbReady: true });
+          }
+          // H2 (velocidad, 5 dic 2026): fast-path del splash desde la
+          // caché. Hoy homeCoreCity solo se fija al final de loadData,
+          // tras la ronda de red (banners/categorías/ciudades/favs/
+          // pines), aunque la restauración síncrona ya tenga los datos
+          // y la 2ª visita tarde 16 s con todo cacheado. Si la caché
+          // local está COMPLETA (pines + eventos + experiencias +
+          // ciudades) y es DEL DÍA (savedDay estampado por
+          // updateCityCache en cada escritura de red), fijar
+          // homeCoreCity aquí: el splash sale con datos reales
+          // verificados, sin esperar una ronda de red que no aporta
+          // nada. NO es soltar el splash antes: mapPinsCity y
+          // initialBizCount los fija loadMapPins desde la caché de
+          // pines en el mismo arranque, dbReady ya está arriba, y la
+          // red sigue refrescando en segundo plano (al final de
+          // loadData homeCoreCity se vuelve a fijar con el mismo valor).
+          // Sin sello (caché vieja), con sello de otro día, sin pines
+          // o sin alguna sección core, NO se toma el fast-path y todo
+          // sigue como antes (la red manda).
+          const pinsCached = Boolean(localStorage.getItem(`cg_mapPins_${rawTarget}`));
+          const coreComplete = Array.isArray(c.e) && Array.isArray(c.ex) && Array.isArray(c.ci) && c.ci.length > 0;
+          if (pinsCached && coreComplete && c.savedDay === todayStr) {
+            set({ homeCoreCity: rawTarget });
           }
         } catch (e) { console.error(e); }
       }
