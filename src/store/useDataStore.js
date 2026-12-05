@@ -131,6 +131,84 @@ let cityPinsPromiseCity = null;
 const highlightRequests = new Map();
 const nearbyRequests = new Map();
 
+// Revalidación diferida (velocidad, 5 dic 2026 — arreglo nº 1 del
+// perfilado del arranque en caliente): en la 2ª visita la oleada de
+// revalidación (cities, events, businesses ×2, experiences) se dispara
+// al arrancar y sus callbacks (112–517 ms de supabase-js) compiten con
+// el montaje del fast-path (H2): si las respuestas llegan primero, el
+// contenido sale a los ~3,2 s; si gana el montaje, a los ~1,9 s. Con el
+// fast-path tomado (caché completa y del día) la oleada se lanza cuando
+// el hilo queda libre tras el primer pintado — requestIdleCallback con
+// tope, o doble rAF / setTimeout donde no hay idle callback — y el
+// contenido monta siempre en el tiempo del caso rápido. La
+// revalidación sigue ocurriendo igual (mismas consultas, mismos set):
+// solo se mueve en el tiempo, y el tope garantiza que ocurra aunque el
+// hilo nunca quede idle o la pestaña esté en segundo plano. En frío
+// (sin fast-path) la oleada sale inmediata, como siempre: ahí la red
+// ES el contenido.
+const REVALIDATION_IDLE_TIMEOUT_MS = 1500;
+let deferredRevalidationTimer = null;
+let deferredRevalidationIdleId = null;
+let deferredRevalidationRafId = null;
+let deferredRevalidationFallbackTimer = null;
+let deferredRevalidationCity = null;
+let deferredRevalidationResolve = null;
+// Generación de la oleada programada: los callbacks que no se pueden
+// cancelar (el setTimeout 0 del fallback, el segundo rAF) se anulan
+// comprobando que su generación sigue siendo la vigente.
+let deferredRevalidationGen = 0;
+
+const cancelDeferredRevalidation = () => {
+  deferredRevalidationGen++;
+  if (deferredRevalidationTimer !== null) { clearTimeout(deferredRevalidationTimer); deferredRevalidationTimer = null; }
+  if (deferredRevalidationFallbackTimer !== null) { clearTimeout(deferredRevalidationFallbackTimer); deferredRevalidationFallbackTimer = null; }
+  if (deferredRevalidationIdleId !== null && typeof cancelIdleCallback === 'function') { cancelIdleCallback(deferredRevalidationIdleId); deferredRevalidationIdleId = null; }
+  if (deferredRevalidationRafId !== null && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(deferredRevalidationRafId); deferredRevalidationRafId = null; }
+  deferredRevalidationCity = null;
+  if (deferredRevalidationResolve) {
+    const resolve = deferredRevalidationResolve;
+    deferredRevalidationResolve = null;
+    resolve(undefined);
+  }
+};
+
+const scheduleDeferredRevalidation = (city, run) => {
+  cancelDeferredRevalidation();
+  deferredRevalidationCity = city;
+  const gen = ++deferredRevalidationGen;
+  let fired = false;
+  const done = new Promise((resolve) => { deferredRevalidationResolve = resolve; });
+  const fire = () => {
+    if (fired || gen !== deferredRevalidationGen) return;
+    fired = true;
+    if (deferredRevalidationTimer !== null) { clearTimeout(deferredRevalidationTimer); deferredRevalidationTimer = null; }
+    if (deferredRevalidationFallbackTimer !== null) { clearTimeout(deferredRevalidationFallbackTimer); deferredRevalidationFallbackTimer = null; }
+    deferredRevalidationIdleId = null;
+    deferredRevalidationRafId = null;
+    deferredRevalidationCity = null;
+    const resolve = deferredRevalidationResolve;
+    deferredRevalidationResolve = null;
+    Promise.resolve().then(run).then(resolve, resolve);
+  };
+  if (typeof requestIdleCallback === 'function') {
+    deferredRevalidationIdleId = requestIdleCallback(fire, { timeout: REVALIDATION_IDLE_TIMEOUT_MS });
+  } else if (typeof requestAnimationFrame === 'function') {
+    // Sin requestIdleCallback: tras el siguiente pintado (doble rAF).
+    deferredRevalidationRafId = requestAnimationFrame(() => {
+      deferredRevalidationRafId = null;
+      requestAnimationFrame(fire);
+    });
+  } else {
+    // Sin rAF (Node/tests): al siguiente tick.
+    deferredRevalidationFallbackTimer = setTimeout(fire, 0);
+  }
+  // Tope: la revalidación ocurre sí o sí aunque el hilo nunca quede
+  // idle o la pestaña esté en segundo plano (requestIdleCallback no
+  // dispara ahí). Si el idle ya disparó, el guarda `fired` lo anula.
+  deferredRevalidationTimer = setTimeout(fire, REVALIDATION_IDLE_TIMEOUT_MS);
+  return done;
+};
+
 export const useDataStore = create((set, get) => ({
   events: [], setEvents: (val) => set(s => ({ events: typeof val === 'function' ? val(s.events) : val })),
   experiences: [], setExperiences: (val) => set(s => ({ experiences: typeof val === 'function' ? val(s.experiences) : val })),
@@ -640,6 +718,16 @@ export const useDataStore = create((set, get) => ({
 
   loadData: (cityOverride) => {
     const rawTarget = cityOverride || localStorage.getItem("cg_city_slug") || (get().cities?.[0]?.slug) || "";
+    // Revalidación diferida: si quedó una oleada pendiente para OTRA
+    // ciudad, cancelarla antes de nada: sus fetch ni siquiera han
+    // salido, y si salieran después pisarían la ciudad nueva
+    // (loadMapPins fija mapPinsCity al arrancar). Para la MISMA ciudad
+    // el dedupe de abajo devuelve la promesa pendiente: una sola oleada.
+    if (deferredRevalidationCity !== null && deferredRevalidationCity !== rawTarget) {
+      cancelDeferredRevalidation();
+      inFlightLoadPromise = null;
+      inFlightCity = null;
+    }
     if (inFlightLoadPromise && inFlightCity === rawTarget && rawTarget !== "") {
       return inFlightLoadPromise;
     }
@@ -670,6 +758,11 @@ export const useDataStore = create((set, get) => ({
     }
 
     // Instant synchronous cache restoration before any network call
+    // fastPathTaken: la restauración síncrona tomó el fast-path de H2
+    // (caché completa y del día) — lo usa la revalidación diferida de
+    // abajo para decidir si la oleada de red sale inmediata o tras el
+    // primer pintado.
+    let fastPathTaken = false;
     if (rawTarget) {
       const cacheKey = `cg_data_${rawTarget}_v5`;
       let foundCache = false;
@@ -721,6 +814,19 @@ export const useDataStore = create((set, get) => ({
           if (localStorage.getItem(`cg_mapPins_${rawTarget}`)) {
             foundCache = true;
             set({ dbReady: true });
+            // Con fast-path, la oleada (y con ella loadMapPins) sale
+            // diferida: restaurar aquí los primeros 20 pines en el acto
+            // para que el gate del splash (mapPinsCity +
+            // initialBizCount) ya esté satisfecho antes de la oleada.
+            // loadMapPins vuelve a hacer esta misma restauración al
+            // arrancar la oleada (idempotente) antes de pedir a la red.
+            try {
+              const pinRows = JSON.parse(localStorage.getItem(`cg_mapPins_${rawTarget}`));
+              if (Array.isArray(pinRows)) {
+                const restoredPins = pinRows.slice(0, 20);
+                set({ mapPinsCity: rawTarget, mapPins: restoredPins, initialBizCount: restoredPins.length });
+              }
+            } catch { /* La caché inválida la reemplaza la red. */ }
           }
           // H2 (velocidad, 5 dic 2026): fast-path del splash desde la
           // caché. Hoy homeCoreCity solo se fija al final de loadData,
@@ -744,13 +850,17 @@ export const useDataStore = create((set, get) => ({
           const coreComplete = Array.isArray(c.e) && Array.isArray(c.ex) && Array.isArray(c.ci) && c.ci.length > 0;
           if (pinsCached && coreComplete && c.savedDay === todayStr) {
             set({ homeCoreCity: rawTarget });
+            fastPathTaken = true;
           }
         } catch (e) { console.error(e); }
       }
       if (foundCache) set({ homeCacheAvailable: true });
     }
 
-    inFlightLoadPromise = (async () => {
+    // La oleada de red (revalidación) va en runWave para poder
+    // lanzarla inmediata o diferida según haya fast-path o no (abajo).
+    const runWave = () => {
+      inFlightLoadPromise = (async () => {
       try {
         // Las consultas de eventos y experiencias para la rueda no
         // dependen de la lista de ciudades, salvo por la zona
@@ -1030,8 +1140,24 @@ export const useDataStore = create((set, get) => ({
       inFlightLoadPromise = null;
       inFlightCity = null;
     }
-  })();
-  return inFlightLoadPromise;
+      })();
+      return inFlightLoadPromise;
+    };
+    // Revalidación diferida (velocidad, 5 dic 2026): con fast-path
+    // tomado, la oleada de red se lanza tras el primer pintado (ver
+    // scheduleDeferredRevalidation arriba): el contenido monta desde la
+    // caché sin que los callbacks de la revalidación le disputen el
+    // hilo, y los datos frescos llegan igual, ~1 s después. Sin
+    // fast-path (frío o caché vieja/incompleta) la oleada sale
+    // inmediata, como siempre: ahí la red es el contenido. El splash
+    // no se toca: homeCoreCity ya se fijó arriba por el fast-path y
+    // dbReady/mapPinsCity/initialBizCount también (restauración
+    // síncrona), así que su gate ya está satisfecho antes de la oleada.
+    if (fastPathTaken) {
+      inFlightLoadPromise = scheduleDeferredRevalidation(rawTarget, runWave);
+      return inFlightLoadPromise;
+    }
+    return runWave();
 },
 
   loadMyBiz: async (userId) => {
