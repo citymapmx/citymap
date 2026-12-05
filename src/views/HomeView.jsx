@@ -33,7 +33,6 @@ import CouponCard from "../components/ui/CouponCard.jsx";
 import HomeEvents from "../components/home/HomeEvents.jsx";
 import SurpriseModal from "../components/SurpriseModal.jsx";
 import HomeTopGrids from "../components/home/HomeTopGrids.jsx";
-import BusinessListTransition from "../components/ui/BusinessListTransition.jsx";
 import HomeHero from "../components/home/HomeHero.jsx";
 
 // Seed determinista que rota cada 6 horas (0-5, 6-11, 12-17, 18-23)
@@ -687,7 +686,12 @@ export default function HomeView({ isBackground }) {
               {(!dbReady || (!businessListReady && !businessListError)) && <div role="status" aria-label={t("home_cargando_negocios_cat", "Cargando negocios de esta categoría")}>{[1, 2, 3].map(i => <CardSk key={i} dark={dark} />)}</div>}
               {dbReady && businessListError && <div role="status" style={{ padding: 24, textAlign: "center", color: T.sub }}><p>{t("home_error_cargar_negocios", "No se pudieron cargar los negocios.")}</p><button type="button" onClick={() => loadPaginatedBiz()} disabled={loadingMore}>{loadingMore ? t("cargando", "Cargando…") : t("home_reintentar", "Reintentar")}</button></div>}
               {dbReady && businessListReady && finalDisplayList.length > 0 && (
-                <BusinessListTransition transitionKey={JSON.stringify([activeCity, activeCat, selectedSubcat])}>
+                // PARPADEO-CATEGORIA (4 dic 2026, Jonathan): la lista de
+                // categoría NO lleva animación de contenedor. Antes la
+                // envolvía el componente BusinessListTransition (opacidad
+                // 0 + 8 px abajo, 240 ms) y encima cada tarjeta lleva su
+                // propio fundido Reveal de 0,8 s: doble animación =
+                // parpadeo al entrar. Queda solo el fundido por tarjeta.
                 <Virtuoso
                   ref={virtuosoRef}
                   useWindowScroll
@@ -734,7 +738,6 @@ export default function HomeView({ isBackground }) {
                     )
                   }}
                 />
-                </BusinessListTransition>
               )}
               {dbReady && businessListReady && finalDisplayList.length > 0 && hasMore && (
                 <div style={{ display: 'flex', justifyContent: 'center', padding: '16px 0 20px' }}>
