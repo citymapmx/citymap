@@ -95,19 +95,23 @@ describe('Fase 2: logo del splash en PNG (61 KB menos en la primera pintura)', (
   });
 });
 
-describe('Fase 2: sello de verificado sigue en PNG (el WebP queda para un PR aparte)', () => {
-  // El WebP (103 KB → 3,3 KB) quedó fuera de este PR: la herramienta de subida no
-  // transporta archivos binarios. Las tarjetas siguen apuntando al PNG existente.
-  it('las tarjetas usan .png (el .webp llegará en un PR aparte)', () => {
+describe('Fase 2: sello de verificado es SVG en línea, ya no PNG (velocidad H3b)', () => {
+  // El PNG de 107 KB (500x500, eager en cada tarjeta con plan) se sustituyó
+  // por VerifiedBadge.jsx: 0 peticiones de red, mismo dibujo. El WebP que
+  // se planeaba en un PR aparte ya no hace falta.
+  it('las tarjetas usan <VerifiedBadge> y no referencian el PNG', () => {
     for (const p of [
       '../components/cards/BusinessCard.jsx',
       '../components/store/BusinessStore.jsx',
       '../views/DetailView.jsx',
     ]) {
       const src = read(p);
-      expect(src).toContain('/verificado.png');
+      expect(src).toContain('VerifiedBadge');
+      expect(src).not.toContain('/verificado.png');
       expect(src).not.toContain('/verificado.webp');
     }
+    expect(existsSync(new URL('../../public/verificado.png', import.meta.url))).toBe(false);
+    expect(existsSync(new URL('../components/ui/VerifiedBadge.jsx', import.meta.url))).toBe(true);
   });
 });
 
