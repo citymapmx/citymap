@@ -21,6 +21,16 @@ import { useQuery, useQueries, useQueryClient } from '@tanstack/react-query';
 const MENU_STALE_TIME = 30 * 60 * 1000;
 const MENU_GC_TIME = 60 * 60 * 1000;
 
+// Reintento silencioso del menú (EVENTOS-R1, tanda 3, 4 dic 2026): un
+// fallo de red ya no se traga como lista vacía —storeCategories lanza
+// cuando no hay copia guardada— y react-query reintenta 2 veces con
+// espera creciente mientras la sección sigue en skeleton. Sin botón
+// visible de reintento (regla de la casa): el arreglo es invisible. Si se
+// agotan los reintentos, cae al comportamiento de hoy (vacío → «Menú no
+// disponible» solo si fallan todas las categorías).
+const MENU_QUERY_RETRY = 2;
+const MENU_RETRY_DELAY = (attempt) => Math.min(1000 * 2 ** attempt, 4000);
+
 export default function MenuView({ T, dark, navigate: propNavigate }) {
   const { city, slug } = useParams();
   const setSelected = useUIStore(s => s.setSelected);
@@ -83,6 +93,8 @@ export default function MenuView({ T, dark, navigate: propNavigate }) {
     enabled: !!biz?.id && isElite,
     staleTime: MENU_STALE_TIME,
     gcTime: MENU_GC_TIME,
+    retry: MENU_QUERY_RETRY,
+    retryDelay: MENU_RETRY_DELAY,
   });
   const names = useMemo(() => categoryNames || [], [categoryNames]);
 
@@ -112,6 +124,8 @@ export default function MenuView({ T, dark, navigate: propNavigate }) {
       enabled: !!biz?.id,
       staleTime: MENU_STALE_TIME,
       gcTime: MENU_GC_TIME,
+      retry: MENU_QUERY_RETRY,
+      retryDelay: MENU_RETRY_DELAY,
     })),
   });
 
@@ -147,6 +161,8 @@ export default function MenuView({ T, dark, navigate: propNavigate }) {
         queryKey: ['store-products', biz.id, next.id],
         queryFn: () => fetchStoreProductsByCategory(biz.id, next.id),
         staleTime: MENU_STALE_TIME,
+        retry: MENU_QUERY_RETRY,
+        retryDelay: MENU_RETRY_DELAY,
       });
     });
   }, [enabledCatIds, names, biz?.id, queryClient]);

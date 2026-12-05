@@ -751,7 +751,11 @@ export const useDataStore = create((set, get) => ({
         // mergeById que ya existe cubre la zona ancha. El costo son 2
         // consultas estrechas de más solo en la primera carga en frío.
         const earlySecondary = earlyCity ? Promise.all([
-          sb.get("events", `?select=${EVENTS_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(earlyCity)})&${eventsDateFilterOr(localTodayStr())}`).catch(() => null),
+          // EVENTOS-R2 (tanda 3): order + limit explícitos. Sin ellos,
+          // PostgREST corta en 1000 en silencio el día que los eventos
+          // vigentes superen 1000 filas; con date.asc el corte se queda
+          // con los más próximos. Hoy hay ~400, no pica.
+          sb.get("events", `?select=${EVENTS_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(earlyCity)})&${eventsDateFilterOr(localTodayStr())}&order=date.asc&limit=1000`).catch(() => null),
           sb.get("experiences", `?select=${EXPERIENCES_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(earlyCity)})`).catch(() => null),
         ]) : null;
         // Las descargas grandes tampoco dependen de la lista de
@@ -798,7 +802,7 @@ export const useDataStore = create((set, get) => ({
           let [e, ex] = earlySecondary
             ? await earlySecondary
             : await Promise.all([
-              sb.get("events", `?select=${EVENTS_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(targetCity)})&${eventsDateFilterOr(localTodayStr())}`).catch(() => null),
+              sb.get("events", `?select=${EVENTS_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(targetCity)})&${eventsDateFilterOr(localTodayStr())}&order=date.asc&limit=1000`).catch(() => null),
               sb.get("experiences", `?select=${EXPERIENCES_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(targetCity)})`).catch(() => null),
             ]);
 
@@ -812,7 +816,7 @@ export const useDataStore = create((set, get) => ({
           // con ciudades en caché la zona ya está y no se repite.
           if (earlySecondary && !earlyZoneReady && METRO_ZONES[targetCity] && METRO_ZONES[targetCity].length > 1) {
             const [e2, ex2] = await Promise.all([
-              sb.get("events", `?select=${EVENTS_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(targetCity)})&${eventsDateFilterOr(localTodayStr())}`).catch(() => null),
+              sb.get("events", `?select=${EVENTS_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(targetCity)})&${eventsDateFilterOr(localTodayStr())}&order=date.asc&limit=1000`).catch(() => null),
               sb.get("experiences", `?select=${EXPERIENCES_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(targetCity)})`).catch(() => null),
             ]);
             e = mergeById(e, e2);
