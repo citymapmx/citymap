@@ -234,7 +234,10 @@ export function useAppSEO({ city }) {
           desc = `Descubre las mejores opciones de ${catLabel.toLowerCase()} en ${cityCapitalized}. Consulta ubicaciones, horarios, detalles y reseñas de la comunidad en CityMap.`;
         }
          
-        canonical = BASE_URL + buildCityPath(activeCity, cities) + "/" + activeCat;
+        // La canónica de la categoría lleva su /c/ (INICIO-E6, 4 dic
+        // 2026): la URL real es /<ciudad>/c/<categoría> y sin el /c/ la
+        // canónica apuntaba a /<ciudad>/<categoría>, que no es una ruta.
+        canonical = BASE_URL + buildCityPath(activeCity, cities) + "/c/" + activeCat;
         
         const catBiz = (mapPins || []).filter(b => b.category === activeCat).slice(0, 10);
         const breadcrumbCat = {

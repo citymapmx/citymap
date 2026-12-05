@@ -61,6 +61,23 @@ export default function EventPeekCarousel({ events, onSelect, heading, datePill,
   const headingText = heading ?? t('home_proximos_eventos', 'Próximos eventos');
   const items = (events || []).slice(0, MAX_EVENTS);
   const n = items.length;
+  // INICIO-R9 (4 dic 2026): el brillo de las tarjetas (cardShineSweep
+  // 7.5 s en bucle) animaba aunque el carrusel estuviera fuera de vista
+  // al bajar en el inicio. IntersectionObserver pausa la animación
+  // mientras no se ve y la reanuda al volver: el look NO cambia — cuando
+  // se ve, el barrido es exactamente el mismo. Sin el observer
+  // (navegador viejo) el brillo sigue como antes. La pausa vive en
+  // App.jsx (`.card-shine-paused .card-shine::after`).
+  const sectionRef = React.useRef(null);
+  React.useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver((entries) => {
+      el.classList.toggle('card-shine-paused', !entries[0].isIntersecting);
+    }, { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
   if (n === 0) return null;
 
   // Encabezado: solo el título de sección, mismo tamaño (22 px) y estilo
@@ -96,7 +113,7 @@ export default function EventPeekCarousel({ events, onSelect, heading, datePill,
   const single = n === 1;
 
   return (
-    <section aria-label={headingText} style={{ marginBottom: 16 }}>
+    <section ref={sectionRef} aria-label={headingText} style={{ marginBottom: 16 }}>
       {header}
       <div className="event-peek-row" style={{ display: 'flex', gap: 12, overflowX: 'auto', scrollSnapType: 'x mandatory', scrollPadding: '0 20px', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none', margin: '0 -20px', padding: '0 20px 16px', justifyContent: single ? 'center' : undefined }}>
         {items.map((item, i) => {

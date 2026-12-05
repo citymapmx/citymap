@@ -6,6 +6,12 @@
 // toca: solo cambia lo que se muestra.
 export function galleryWithoutCover(gallery) {
   if (!Array.isArray(gallery) || gallery.length === 0) return [];
-  const cover = gallery[0];
-  return gallery.filter((url) => url !== cover);
+  // La galería puede traer objetos {url} además de strings (INICIO-E5):
+  // se normaliza a strings aquí, como hace Gallery.jsx:42 — si no, el
+  // objeto llegaba tal cual a la foto y la comparación con la portada
+  // tampoco funcionaba (dos objetos nunca son === aunque tengan la
+  // misma URL).
+  const urls = gallery.map((u) => (typeof u === 'string' ? u : u?.url)).filter(Boolean);
+  const cover = urls[0];
+  return urls.filter((url) => url !== cover);
 }

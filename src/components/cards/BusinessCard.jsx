@@ -4,7 +4,7 @@ import Icon from "../ui/Icon.jsx";
 import SaveHeartButton from "../ui/SaveHeartButton.jsx";
 import OptimizedImage from "../ui/OptimizedImage.jsx";
 import { FONT_BIZ } from "../../lib/constants.js";
-import { bizEmoji, formatPriceRange, isOpenNow, getScheduleStatus, getThumbUrl, getThumbSrcSet, SRCSET_THUMB, SRCSET_CARD, haptic } from "../../lib/utils.js";
+import { bizEmoji, formatPriceRange, isOpenNow, getScheduleStatus, getThumbUrl, getThumbSrcSet, SRCSET_THUMB, SRCSET_CARD, haptic, googleMapsDirectionsUrl } from "../../lib/utils.js";
 import ProgressiveImage from "../ProgressiveImage.jsx";
 import { useTranslation } from "../../hooks/useTranslation.js";
 import { useDataStore } from "../../store/useDataStore.js";
@@ -237,7 +237,13 @@ export default memo(function BusinessCard({
           <button 
             onClick={(e) => {
               e.stopPropagation();
-              window.open(`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`, '_blank');
+              // Misma regla que goDir (App.jsx): con coordenadas va
+              // lat,lng; sin ellas, dirección+nombre. Antes se armaba la
+              // URL a mano con ${b.lat},${b.lng} y un lugar sin
+              // coordenadas abría Google Maps con undefined,undefined
+              // (PERFIL-E4, 4 dic 2026).
+              const dirUrl = googleMapsDirectionsUrl(b);
+              if (dirUrl) window.open(dirUrl, '_blank');
             }}
             style={{ marginTop: 14, width: "100%", background: "transparent", color: T.sub, border: `1px solid ${T.border}`, borderRadius: 10, padding: "8px 0", fontSize: 13, fontWeight: 700, cursor: "pointer", display: "flex", justifyContent: "center", alignItems: "center", gap: 6 }}
           >
@@ -329,7 +335,9 @@ export default memo(function BusinessCard({
                 <button 
                   onClick={(e) => {
                     e.stopPropagation();
-                    window.open(`https://www.google.com/maps/dir/?api=1&destination=${b.lat},${b.lng}`, '_blank');
+                    // Misma regla que goDir (ver arriba, PERFIL-E4).
+                    const dirUrl = googleMapsDirectionsUrl(b);
+                    if (dirUrl) window.open(dirUrl, '_blank');
                   }}
                   style={{ background: T.bg, color: T.text, border: `1px solid ${T.border}`, borderRadius: 8, padding: "6px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}
                 >
