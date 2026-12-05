@@ -893,8 +893,13 @@ export default function MapView() {
   // sección): antes el filter corría en cada render y el memo de GMap
   // (que compara `events` por identidad) siempre fallaba, así que el
   // efecto de pines se re-corría entero por gusto.
+  // MAPA-N-N2 (tanda 3): antes filtraba por igualdad exacta de
+  // city_slug, así que un evento de Zapopan no pintaba pin con
+  // Guadalajara activa aunque sus negocios sí (belongsToActiveCity).
+  // Ahora el evento pasa por la misma pertenencia que los negocios:
+  // ciudad activa + zona metropolitana + 'all'.
   const mapEvents = useMemo(
-    () => (events || []).filter(e => e.city_slug === activeCity || e.city_slug === 'all'),
+    () => (events || []).filter(e => e.city_slug === 'all' || belongsToActiveCity(e, activeCity)),
     [events, activeCity]
   );
   // Radius limitation removed to show all businesses in the city
