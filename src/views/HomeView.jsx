@@ -112,16 +112,6 @@ export default function HomeView({ isBackground }) {
   
   const { t, lang } = useTranslation();
 
-  const placeholdersKeys = React.useMemo(() => [
-    "buscar_restaurantes", "buscar_cafeterias", "buscar_bares", "buscar_antros", 
-    "buscar_tacos", "buscar_mariscos", "buscar_hamburguesas", "buscar_sushi", 
-    "buscar_postres", "buscar_pizza"
-  ], []);
-
-  const localizedPlaceholders = React.useMemo(() => {
-    return placeholdersKeys.map(k => t(k));
-  }, [t, placeholdersKeys]);
-
   const getCategoryDesc = React.useCallback((catId, catLabel, cityLabel) => {
     const desc = getCategoryDescription(catId, catLabel, cityLabel);
     if (lang === 'en') {
@@ -147,17 +137,9 @@ export default function HomeView({ isBackground }) {
 
   const articleNavigate = useNavigate();
   const [showSurprise, setShowSurprise] = React.useState(false);
-  const [phIdx, setPhIdx] = React.useState(0);
-
-  React.useEffect(() => {
-    const interval = setInterval(() => {
-      setPhIdx(prev => (prev + 1) % placeholdersKeys.length);
-    }, 5000);
-    return () => clearInterval(interval);
-  }, [placeholdersKeys.length]);
 
   
-  const { businessListReady = true, businessListError = false, viewStyle, cityImg, locating, detectCity, city, isAdmin, setShowAdmin, search, setSearch, setShowAddBiz, activeCat, setActiveCat, T, displayList, userCoords, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, requestLocation, allNearby, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, biz, AutoSlider, detectedTown, detectedState, setSelectedEvent } = ctx;
+  const { businessListReady = true, businessListError = false, viewStyle, cityImg, locating, detectCity, city, isAdmin, setShowAdmin, search, setSearch, setShowAddBiz, activeCat, setActiveCat, T, displayList, businessTotalCount, userCoords, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, requestLocation, allNearby, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, biz, AutoSlider, detectedTown, detectedState, setSelectedEvent } = ctx;
 
   const recoveryLocation = useLocation();
   const [ratedRecoveryStatus, setRatedRecoveryStatus] = React.useState(null);
@@ -382,16 +364,11 @@ export default function HomeView({ isBackground }) {
     });
   }, [banners, activeCity, now, userCoords]);
 
-  let currentTitle = "CityMap - Tu Guía Local Inteligente";
-  let currentDesc = "Descubre los mejores lugares en tu ciudad con CityMap.";
-  if (activeCat && activeCat !== "todas" && activeCat !== "explorar") {
-    const catLabel = cats.find(c => c.id === activeCat)?.label || activeCat;
-    const cityName = (city || activeCity || "tu ciudad").split(",")[0];
-    currentTitle = `Los mejores ${catLabel} en ${cityName} - CityMap`;
-    currentDesc = getCategoryDescription(activeCat, catLabel, cityName);
-  }
-
-  const canonicalUrl = `https://citymap.mx/${activeCity}`;
+  // El SEO de la página (título, descripción, canónica) lo pone
+  // useAppSEO en App.jsx — aquí NO se calcula: las variables
+  // currentTitle/currentDesc/canonicalUrl existían pero nunca se usaban
+  // (INICIO-E6, 4 dic 2026) y la canónica de categoría vive en
+  // useAppSEO con su /c/ incluido.
   // Track already-shown IDs so 🎲 never repeats until the full pool is exhausted
   const surpriseSeenRef = React.useRef(new Set());
 
@@ -420,7 +397,7 @@ export default function HomeView({ isBackground }) {
   return (
     <div data-city-home={activeCity} style={{ paddingBottom: 84, position: "relative", ...viewStyle }}>
           {/* ── HERO HEADER ── */}
-          <HomeHero dark={dark} T={T} t={t} search={search} setSearch={setSearch} localizedPlaceholders={localizedPlaceholders} phIdx={phIdx} locating={locating} detectCity={detectCity} userCoords={userCoords} dbReady={dbReady} cats={cats} activeCat={activeCat} setActiveCat={setActiveCat} activeCity={activeCity} city={city} cities={cities} haptic={haptic} detectedTown={detectedTown} onSurprise={() => { haptic("light"); setShowSurprise(true); }} navigate={navigate} cityImg={cityImg} />
+          <HomeHero dark={dark} T={T} t={t} search={search} setSearch={setSearch} locating={locating} detectCity={detectCity} userCoords={userCoords} dbReady={dbReady} cats={cats} activeCat={activeCat} setActiveCat={setActiveCat} activeCity={activeCity} city={city} cities={cities} haptic={haptic} detectedTown={detectedTown} onSurprise={() => { haptic("light"); setShowSurprise(true); }} navigate={navigate} cityImg={cityImg} />
 
           {/* ── CERCA DE TI ── negocios a ≤15 km por distancia real, sin
               importar la ciudad activa (28 nov 2026). Va ANTES del aviso
@@ -462,6 +439,10 @@ export default function HomeView({ isBackground }) {
               return eventMatchesQuery(search, ev);
             });
             const isEventQuery = qWords.some(w => w === "evento" || w === "eventos");
+            // Total real de resultados (INICIO-E1, 4 dic 2026): el total
+            // del conteo del servidor, no la página cargada (20 por
+            // tanda). Mientras el conteo no llega, lo cargado.
+            const totalResults = (businessTotalCount ?? displayList.length) + matchingEvents.length;
             
             const EventosBlock = () => matchingEvents.length > 0 ? (
               <div style={{ marginBottom: 10, marginTop: isEventQuery ? 0 : 20 }}>
@@ -485,7 +466,7 @@ export default function HomeView({ isBackground }) {
               <div style={{ padding: "16px 20px 0" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
                   <span style={{ fontFamily: "var(--heading)", fontWeight: 900, letterSpacing: "-0.5px", fontSize: 20, color: T.text }}>"{search}"</span>
-                  <span style={{ fontSize: 12, color: T.sub, fontWeight: 600 }}>{displayList.length + matchingEvents.length} {displayList.length + matchingEvents.length === 1 ? t("resultado", "resultado") : t("resultados", "resultados")}</span>
+                  <span style={{ fontSize: 12, color: T.sub, fontWeight: 600 }}>{totalResults} {totalResults === 1 ? t("resultado", "resultado") : t("resultados", "resultados")}</span>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                   {(!dbReady || (!businessListReady && !businessListError)) && [1, 2].map(i => <CardSk key={i} dark={dark} />)}
