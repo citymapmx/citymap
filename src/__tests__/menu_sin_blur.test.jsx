@@ -64,8 +64,8 @@ describe('Menú sin blur en el encabezado fijo (hallazgo #4)', () => {
   it('fuera de alcance, intacto: los toasts con blur(12px); el horario ya no lleva píldora ni blur (26 nov 2026)', () => {
     const src = read('../components/store/BusinessStore.jsx');
     // El horario es texto discreto sin fondo desde el 26 nov 2026: sin
-    // píldora oscura y sin blur.
-    const at = src.indexOf('scheduleInfo?.text?.[0]');
+    // píldora oscura y sin blur. F1-P3: el texto se normaliza y traduce.
+    const at = src.indexOf('Array.isArray(scheduleInfo?.text)');
     expect(at).toBeGreaterThan(-1);
     expect(src.slice(Math.max(0, at - 900), at + 300)).not.toContain('backdropFilter');
     // Los dos toasts conservan su blur(12px).

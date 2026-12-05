@@ -65,9 +65,11 @@ describe('esqueleto con brillo (#3) y galeria con fundido (#13)', () => {
     // Fundido: la foto saliente queda debajo y la nueva entra en 0,6 s.
     expect(gallery).toContain('prevUrl');
     expect(gallery).toContain('transition: "opacity 0.6s ease-out"');
-    // Puntos indicadores de la foto activa.
+    // Puntos indicadores de la foto activa (F1-P3: el aria-label va por
+    // clave, con el número y el total interpolados).
     expect(gallery).toContain('role="tablist"');
-    expect(gallery).toContain('Foto ${j + 1} de ${total}');
+    expect(gallery).toContain("translate('detalle_galeria_foto_n_de_total', 'Foto ${n} de ${total}'");
+    expect(gallery).toContain('{ n: j + 1, total }');
     // Cada cambio de foto reinicia el conteo de 3 s (el automático no
     // pelea con el usuario).
     expect(gallery).toContain('}, [canAutoplay, i, total]);');
