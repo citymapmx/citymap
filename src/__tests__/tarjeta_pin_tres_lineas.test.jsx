@@ -117,9 +117,14 @@ describe('tarjeta del pin: quitar 3 líneas (2 dic 2026)', () => {
   it('el panel de maniobra al navegar sigue funcionando', () => {
     // La sección oscura de la maniobra se define con la última
     // maniobra y se monta en la compacta y en las tarjetas
-    // completas (4 montajes); los pasos la alimentan.
+    // completas (4 montajes): 2 con sangrado (servicio y compacta,
+    // tarjetas con padding) y 2 sin margen (evento y negocio,
+    // tarjetas sin padding, MAPA-R15, 4 dic 2026); los pasos la
+    // alimentan.
     expect(mapSrc).toContain('const navManeuverSection = navActive && maneuverStep && maneuverSplit');
-    expect((mapSrc.match(/\{navManeuverSection\}/g) || []).length).toBe(4);
+    expect((mapSrc.match(/\{navManeuverSection\}/g) || []).length).toBe(2);
+    expect((mapSrc.match(/\{navManeuverSectionInset\}/g) || []).length).toBe(2);
+    expect(mapSrc).toContain('const navManeuverSectionInset = navActive && maneuverStep && maneuverSplit');
     expect(mapSrc).toContain('routeStepManeuverIcon(maneuverStep.maneuver)');
     expect(nav).toContain('navManeuverSection');
     // Las píldoras de modo siguen dentro de la tarjeta.
