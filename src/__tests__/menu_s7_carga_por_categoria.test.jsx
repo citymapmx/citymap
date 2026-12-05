@@ -121,9 +121,9 @@ describe('S7: carga del menú por categoría', () => {
       expect(sb.get.mock.calls[0][1]).not.toContain('store_products');
     });
 
-    it('si todo falla devuelve [] (nunca lanza)', async () => {
+    it('si todo falla y no hay caché, lanza para que react-query reintente (EVENTOS-R1, tanda 3)', async () => {
       sb.get.mockRejectedValue(new Error('red caída'));
-      await expect(fetchStoreCategoryNames(carrito.id)).resolves.toEqual([]);
+      await expect(fetchStoreCategoryNames(carrito.id)).rejects.toThrow('red caída');
       await expect(fetchStoreCategoryNames(null)).resolves.toEqual([]);
     });
   });
@@ -144,9 +144,9 @@ describe('S7: carga del menú por categoría', () => {
       expect(sb.get.mock.calls[0][1]).toContain('store_products(');
     });
 
-    it('si todo falla devuelve [] (nunca lanza)', async () => {
+    it('si todo falla y no hay caché, lanza para que react-query reintente (EVENTOS-R1, tanda 3)', async () => {
       sb.get.mockRejectedValue(new Error('red caída'));
-      await expect(fetchStoreProductsByCategory(carrito.id, 'c1')).resolves.toEqual([]);
+      await expect(fetchStoreProductsByCategory(carrito.id, 'c1')).rejects.toThrow('red caída');
       await expect(fetchStoreProductsByCategory(null, 'c1')).resolves.toEqual([]);
       await expect(fetchStoreProductsByCategory(carrito.id, null)).resolves.toEqual([]);
     });

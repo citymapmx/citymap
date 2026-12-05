@@ -64,7 +64,7 @@ describe('F2-P1: la ficha se pinta desde los datos de la consulta', () => {
     expect(render).toContain('business.address');
     expect(render).toContain('getSmartScheduleInfo(business,');
     expect(render).toContain('<BusinessHours business={business}');
-    expect(render).toContain('<BusinessMapPreview business={business}');
+    expect(render).toContain('<BusinessMapPreview key={business?.id || business?.slug} business={business}');
     expect(render).toContain('business.social_links?.google_place_id');
   });
 
