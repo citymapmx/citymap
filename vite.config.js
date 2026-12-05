@@ -121,6 +121,47 @@ export default defineConfig({
             }
           },
           {
+            // H6 (velocidad, 5 dic 2026): el JS de Google Maps (431 KB) se
+            // re-descargaba en CADA visita caliente — el 87 % de todo el
+            // tráfico de una segunda visita (494 KB totales, 432 KB Maps).
+            // Google lo sirve con max-age=1800 (30 min), así que cualquier
+            // visita con más de media hora desde la anterior lo paga
+            // entero, y el navegador no lo retiene entre sesiones en la
+            // práctica (medido 3 visitas seguidas: cache=false las 3).
+            // CacheFirst 24 h: el canal weekly cambia como mucho una vez
+            // por semana, así que el build cacheado tiene como mucho un
+            // día de antigüedad. Solo el endpoint /maps/api/js (el script
+            // en sí); los pings gen_204 y los módulos que carga después
+            // siguen por red. statuses [0, 200] porque el script llega
+            // como respuesta opaca (sin CORS).
+            urlPattern: /^https:\/\/maps\.googleapis\.com\/maps\/api\/js/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'google-maps-js-cache',
+              expiration: { maxEntries: 5, maxAgeSeconds: 60 * 60 * 24 },
+              cacheableResponse: {
+                statuses: [0, 200]
+              }
+            }
+          },
+          {
+            // H9 (velocidad, 5 dic 2026): la regla de arriba cachea el CSS
+            // de Google Fonts, pero los woff2 viven en fonts.gstatic.com y
+            // se re-descargaban en cada visita caliente (56 KB: DM Sans
+            // 37 KB + Montserrat 19 KB, medido 3 visitas seguidas con
+            // cache=false). CacheFirst 1 año, igual que el max-age que
+            // sirve el propio Google para estos archivos.
+            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'google-fonts-woff2-cache',
+              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: {
+                statuses: [0, 200]
+              }
+            }
+          },
+          {
             // JS/CSS assets: NetworkFirst so users always get the latest
             urlPattern: /\.(?:js|css)$/,
             handler: 'NetworkFirst',
