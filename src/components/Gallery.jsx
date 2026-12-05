@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import Icon from "./ui/Icon.jsx";
 import { getThumbUrl } from "../lib/utils.js";
 import { prefersReducedMotion } from "../lib/smoothScroll.js";
+import { useTranslation } from "../hooks/useTranslation.js";
 
 // Galería de fotos de la ficha de negocio: una foto a la vez, con
 // flechas, deslizamiento y miniaturas. Con `autoplay` (demo #13 de
@@ -17,6 +18,7 @@ const AUTOPLAY_MS = 3000;
 const CROSSFADE_MS = 600;
 
 export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", initialIndex = 0, autoplay = false }) {
+  const { t: translate } = useTranslation();
   const [i, setI] = useState(initialIndex);
   const [loadedUrl, setLoadedUrl] = useState(null);
   const [paused, setPaused] = useState(false);
@@ -77,7 +79,7 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
   if (!p?.url) return (
     <div style={{ height: h, background: bg, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12 }}>
       <Icon name="image" size={44} color="#283028" />
-      <span style={{ fontSize: 13, color: "#8A9E96" }}>Sin fotografías</span>
+      <span style={{ fontSize: 13, color: "#8A9E96" }}>{translate('detalle_sin_fotografias', 'Sin fotografías')}</span>
     </div>
   );
 
@@ -110,7 +112,7 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
         <img
           key={p.url}
           src={isFullscreen ? p.url : getThumbUrl(p.url, 1200, 1000, fit)}
-          alt={p.alt || p.label || `Foto ${i + 1} de la galería`}
+          alt={p.alt || p.label || translate('detalle_galeria_foto_de', 'Foto ${n} de la galería', { n: i + 1 })}
           loading="eager"
           onLoad={() => setLoadedUrl(p.url)}
           style={{ width: "100%", maxWidth: "none", height: "100%", objectFit: fit, objectPosition: "center", display: "block", position: prevUrl ? "relative" : "static", opacity: loaded ? 1 : 0, transition: "opacity 0.6s ease-out" }}
@@ -122,10 +124,10 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
         {total > 1 && <div style={{ position: "absolute", top: isFullscreen ? 100 : 16, right: 16, background: "rgba(0,0,0,.52)", backdropFilter: "blur(8px)", borderRadius: 20, padding: "4px 12px", fontSize: 13, fontWeight: 700, color: "#fff", letterSpacing: .3, zIndex: 10 }}>{i + 1} / {total}</div>}
         {/* Arrows */}
         {total > 1 && <>
-          <button type="button" aria-label="Foto anterior" className="gallery-btn" onClick={prev} style={{ position: "absolute", left: 4, top: "50%", transform: "translateY(-50%)", background: "transparent", border: "none", width: 44, height: 44, cursor: "pointer", alignItems: "center", justifyContent: "center", zIndex: 10, filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.8))" }}>
+          <button type="button" aria-label={translate('detalle_galeria_foto_anterior', 'Foto anterior')} className="gallery-btn" onClick={prev} style={{ position: "absolute", left: 4, top: "50%", transform: "translateY(-50%)", background: "transparent", border: "none", width: 44, height: 44, cursor: "pointer", alignItems: "center", justifyContent: "center", zIndex: 10, filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.8))" }}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block", margin: "auto" }}><path d="M15 18l-6-6 6-6" /></svg>
           </button>
-          <button type="button" aria-label="Foto siguiente" className="gallery-btn" onClick={next} style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", background: "transparent", border: "none", width: 44, height: 44, cursor: "pointer", alignItems: "center", justifyContent: "center", zIndex: 10, filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.8))" }}>
+          <button type="button" aria-label={translate('detalle_galeria_foto_siguiente', 'Foto siguiente')} className="gallery-btn" onClick={next} style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", background: "transparent", border: "none", width: 44, height: 44, cursor: "pointer", alignItems: "center", justifyContent: "center", zIndex: 10, filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.8))" }}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block", margin: "auto" }}><path d="M9 18l6-6-6-6" /></svg>
           </button>
         </>}
@@ -134,9 +136,9 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
         {/* Puntos indicadores (demo #13): la foto activa es la píldora
             ancha; tocar un punto salta a esa foto y reinicia el conteo. */}
         {total > 1 && (
-          <div role="tablist" aria-label="Fotos de la galería" style={{ position: "absolute", left: "50%", bottom: 12, transform: "translateX(-50%)", display: "flex", gap: 6, zIndex: 10 }}>
+          <div role="tablist" aria-label={translate('detalle_galeria_fotos', 'Fotos de la galería')} style={{ position: "absolute", left: "50%", bottom: 12, transform: "translateX(-50%)", display: "flex", gap: 6, zIndex: 10 }}>
             {photos.map((_, j) => (
-              <button key={j} type="button" role="tab" aria-selected={j === i} aria-label={`Foto ${j + 1} de ${total}`} onClick={() => { setI(j); }} style={{ width: j === i ? 16 : 6, height: 6, borderRadius: 3, border: "none", padding: 0, background: j === i ? "#fff" : "rgba(255,255,255,0.5)", cursor: "pointer", transition: "all 0.3s" }} />
+              <button key={j} type="button" role="tab" aria-selected={j === i} aria-label={translate('detalle_galeria_foto_n_de_total', 'Foto ${n} de ${total}', { n: j + 1, total })} onClick={() => { setI(j); }} style={{ width: j === i ? 16 : 6, height: 6, borderRadius: 3, border: "none", padding: 0, background: j === i ? "#fff" : "rgba(255,255,255,0.5)", cursor: "pointer", transition: "all 0.3s" }} />
             ))}
           </div>
         )}
