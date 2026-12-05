@@ -1137,7 +1137,12 @@ export default function DetailView() {
                       el GPS; sin GPS solo se acerca al pin, como al
                       ampliar con ⤢ hoy. «Cómo llegar» de abajo sigue
                       siendo el que abre Google Maps. */}
-                  <BusinessMapPreview business={business} cats={cats} T={T} onOpenMap={() => { setMapPin(business); setMapFullScreen(true); navigate("map"); }} />
+                  {/* MAPA-N-R1 (tanda 3): sin key, si el negocio A no tenía
+                      preview guardada (failed → null), al navegar a B la
+                      preview seguía sin mostrarse porque el estado no se
+                      reseteaba. La key por negocio remonta el componente
+                      al cambiar de ficha y resetea loaded/failed/logo. */}
+                  <BusinessMapPreview key={business?.id || business?.slug} business={business} cats={cats} T={T} onOpenMap={() => { setMapPin(business); setMapFullScreen(true); navigate("map"); }} />
                 </div>
               </div>
 

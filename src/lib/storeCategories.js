@@ -19,31 +19,44 @@ const SELECT_PRODUCTS_ONLY = 'id,name,description,price,image_url,is_available,s
 // completo de Barbarella (38 categorías, 893 productos).
 const SELECT_NAMES = 'id,name,sort_order,image_url,available_from,available_to';
 
-// Nombres de categorías del menú, sin productos (S7). Nunca lanza:
-// sin red devuelve los últimos nombres guardados, o los del árbol
-// guardado, o [].
+// Nombres de categorías del menú, sin productos (S7). Nunca lanza
+// cuando hay copia guardada: sin red devuelve los últimos nombres
+// guardados, o los del árbol guardado. Pero si NO hay copia guardada,
+// el error SÍ se lanza (EVENTOS-R1, tanda 3): antes se devolvía [] y
+// react-query marcaba éxito con lista vacía, así que el menú mostraba
+// «Menú no disponible» como si fuera un dato y sin reintentar. Ahora el
+// error deja que react-query reintente en silencio (MenuView) y, mientras,
+// la sección sigue en skeleton en vez de vacía.
 export async function fetchStoreCategoryNames(businessId) {
   if (!businessId) return [];
+  const cachedNames = () => readMenuNamesCache(businessId)
+    ?? (readMenuCache(businessId) || []).map(({ store_products: _p, ...rest }) => rest)
+    ?? [];
   let data;
   try {
     data = await sb.get('store_categories', `?business_id=eq.${businessId}&select=${SELECT_NAMES}&order=sort_order.asc`);
-  } catch {
-    return readMenuNamesCache(businessId)
-      ?? (readMenuCache(businessId) || []).map(({ store_products: _p, ...rest }) => rest)
-      ?? [];
+  } catch (err) {
+    const cached = cachedNames();
+    if (cached.length > 0) return cached;
+    throw err;
   }
   if (!data) {
-    return readMenuNamesCache(businessId)
-      ?? (readMenuCache(businessId) || []).map(({ store_products: _p, ...rest }) => rest)
-      ?? [];
+    const cached = cachedNames();
+    if (cached.length > 0) return cached;
+    throw new Error('store-category-names: sin respuesta y sin copia guardada');
   }
   saveMenuNamesCache(businessId, data);
   return data;
 }
 
 // Productos de UNA categoría (S7): una sola fila de store_categories
-// con sus productos embebidos. Nunca lanza: sin red devuelve los
-// productos de esa categoría del árbol guardado, o [].
+// con sus productos embebidos. Nunca lanza cuando hay copia guardada:
+// sin red devuelve los productos de esa categoría del árbol guardado.
+// Pero si NO hay copia guardada, el error SÍ se lanza (EVENTOS-R1,
+// tanda 3): antes se devolvía [] y la categoría se trataba como vacía
+// y se filtraba, así que un fallo de red borraba la sección en silencio.
+// Ahora react-query reintenta en silencio (MenuView) y la sección sigue
+// en skeleton mientras tanto.
 export async function fetchStoreProductsByCategory(businessId, categoryId) {
   if (!businessId || !categoryId) return [];
   const fallback = () => {
@@ -54,10 +67,17 @@ export async function fetchStoreProductsByCategory(businessId, categoryId) {
   let data;
   try {
     data = await sb.get('store_categories', `?business_id=eq.${businessId}&id=eq.${categoryId}&select=id,store_products(${SELECT_PRODUCTS_ONLY})`);
-  } catch {
-    return fallback();
+  } catch (err) {
+    const cached = fallback();
+    if (cached.length > 0) return cached;
+    throw err;
   }
-  if (!data || !data[0]) return fallback();
+  if (!data) {
+    const cached = fallback();
+    if (cached.length > 0) return cached;
+    throw new Error('store-products: sin respuesta y sin copia guardada');
+  }
+  if (!data[0]) return fallback();
   // PostgREST no ordena los recursos anidados: se ordenan aquí.
   const products = [...(data[0].store_products || [])].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
   saveMenuCategoryProducts(businessId, categoryId, products);

@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from "react";
 import MapCompass from "./map/MapCompass.jsx";
 import { MarkerClusterer } from "@googlemaps/markerclusterer";
 import { bizEmoji, getThumbUrl, isGpsNearActiveCity } from "../lib/utils.js";
-import { selectionZoom } from "../lib/mapCentering.js";
+import { selectionZoom, shouldRecenterOnPinsArrival } from "../lib/mapCentering.js";
 import { createOverlayMarker } from "../lib/googleOverlayMarker.js";
 import { haversineMeters } from "../lib/placeIdMatch.js";
 import { isKnownGasBrand } from "../lib/gasBrands.js";
@@ -123,18 +123,21 @@ function flyToLocation(mapInstance, lat, lng, targetZoom = 15, yOffsetPx = 0) {
 // Destino de cámara en navegación (30 nov 2026, Jonathan: la flecha
 // al centro deja poca ruta por delante): la flecha queda al 72% del
 // alto visible del mapa, para ver más ruta por delante. Se desplaza
-// el centro en coordenadas de mundo con el zoom 18 de navegación
-// (como flyToLocation con el zoom destino: el centro se mantiene fijo
-// al hacer zoom, así que la flecha termina al 72% cuando llega a 18),
-// rotado por el rumbo del mapa (pinOffsetForHeading). Sin proyección
-// o sin alto del contenedor, el destino es la posición tal cual.
+// el centro en coordenadas de mundo con el zoom ACTUAL del mapa
+// (MAPA-N-N1, tanda 3: con zoom libre por pellizco la escala fija de 18
+// dejaba la flecha en el centro al alejar —con zoom 15 el desplazamiento
+// salía 8× más chico—; con el zoom actual la flecha queda al 72% al
+// zoom que el usuario eligió), rotado por el rumbo del mapa
+// (pinOffsetForHeading). Sin proyección o sin alto del contenedor, el
+// destino es la posición tal cual.
 function navCameraTarget(mapInstance, containerEl, lat, lng) {
   let dest = { lat, lng };
   const yOffsetPx = navArrowOffsetPx(containerEl?.clientHeight);
   if (yOffsetPx && window.google?.maps) {
     const proj = mapInstance.getProjection();
     if (proj) {
-      const scale = Math.pow(2, 18);
+      const zoom = Number.isFinite(mapInstance.getZoom?.()) ? mapInstance.getZoom() : 18;
+      const scale = Math.pow(2, zoom);
       const point = proj.fromLatLngToPoint(new window.google.maps.LatLng(lat, lng));
       const headingDeg = Number.isFinite(mapInstance.getHeading?.()) ? mapInstance.getHeading() : 0;
       const { dx, dy } = pinOffsetForHeading(yOffsetPx, headingDeg);
@@ -1494,9 +1497,25 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // lo movía a la ciudad activa. En la primera carga con GPS, el GPS manda
   // (si está cerca de la ciudad activa; si está lejos, manda la ciudad).
   const lastCenteredCity = useRef(null);
+  // Centro que se aplicó la última vez (MAPA-R13, tanda 3): si el primer
+  // montaje centró en el fallback de Tepic porque la ciudad no tiene
+  // coords y aún no había pines, al llegar los pines se corrige una vez
+  // al centroide real. Si el centro aplicado ya era real, no se toca.
+  const lastAppliedCenter = useRef(null);
   useEffect(() => {
     if (!map.current || !cityCenter) return;
-    if (lastCenteredCity.current === cityKey) return;
+    if (lastCenteredCity.current === cityKey) {
+      // Misma ciudad, centro nuevo: llegaron los pines después del primer
+      // montaje. Solo se corrige el caso fallback → real, sin tocar el
+      // zoom (el usuario ya pudo acercar o alejar) y respetando el GPS:
+      // si está cerca de la ciudad activa, el mapa se queda donde está.
+      if (shouldRecenterOnPinsArrival(lastAppliedCenter.current, cityCenter)) {
+        if (userLocation?.lat && userLocation?.lng && isGpsNearActiveCity(userLocation, cityKey)) return;
+        map.current.panTo(cityCenter);
+        lastAppliedCenter.current = cityCenter;
+      }
+      return;
+    }
     const firstRun = lastCenteredCity.current === null;
     lastCenteredCity.current = cityKey;
     // Solo si el GPS está cerca de la ciudad activa (1 dic 2026, Villa
@@ -1507,6 +1526,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     if (firstRun && userLocation?.lat && userLocation?.lng && isGpsNearActiveCity(userLocation, cityKey)) return;
     map.current.panTo(cityCenter);
     map.current.setZoom(13);
+    lastAppliedCenter.current = cityCenter;
   }, [cityCenter, cityKey, userLocation]);
 
   // Recentrar en navegación (30 nov 2026, Jonathan: la brújula no se

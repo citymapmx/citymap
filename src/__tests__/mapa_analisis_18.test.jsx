@@ -149,7 +149,10 @@ describe('análisis del mapa: E7 pines de evento obsoletos', () => {
 
   it('los eventos del mapa se memoizan en MapView (el filter no corre en cada render)', () => {
     expect(mapSrc).toContain('const mapEvents = useMemo(');
-    expect(mapSrc).toContain("() => (events || []).filter(e => e.city_slug === activeCity || e.city_slug === 'all'),");
+    // MAPA-N-N2 (tanda 3): el filtro ya no es igualdad exacta de
+    // city_slug — pasa por la misma pertenencia que los negocios
+    // (ciudad activa + zona metropolitana + 'all').
+    expect(mapSrc).toContain("() => (events || []).filter(e => e.city_slug === 'all' || belongsToActiveCity(e, activeCity)),");
     expect(mapSrc).toContain('events={mapEvents}');
   });
 });
