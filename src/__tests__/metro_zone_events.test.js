@@ -34,11 +34,9 @@ describe('zona metropolitana de eventos (carrera del early fetch)', () => {
   });
 
   it('en la primera carga en frío, Guadalajara trae también los eventos de Zapopan', async () => {
-    // D2 (2 dic 2026, rendimiento gama baja): A10 se revierte en frío.
-    // El serial de A10 dejaba ~1 s muerto antes de que empezara ninguna
-    // descarga grande. Ahora el early fetch sale en frío, estrecho
-    // (solo Guadalajara), y el refetch de zona cubre Zapopan y
-    // Tlaquepaque: 2 consultas en la primera carga en frío. El arreglo
+    // H1 (5 dic 2026, velocidad): ya no hay 2 consultas. cities se
+    // resuelve primero (una ronda chica) y la única oleada ya sale con
+    // el filtro ancho: 1 consulta, con Zapopan y Tlaquepaque. El arreglo
     // del bug de Maná sigue: el estado final trae también Zapopan.
     const getSpy = vi.spyOn(sb, 'get').mockImplementation(async (table, query = '') => {
       if (table === 'cities') return CITIES;
@@ -52,12 +50,10 @@ describe('zona metropolitana de eventos (carrera del early fetch)', () => {
       const ids = useDataStore.getState().events.map(e => e.id);
       expect(ids).toContain('gdl-1');
       expect(ids).toContain('zap-1');
-      // Dos consultas: la estrecha (antes de que resolvieran las
-      // ciudades) y la ancha con la zona metropolitana.
+      // Una sola consulta, ya con la zona metropolitana.
       const eventCalls = getSpy.mock.calls.filter(([t]) => t === 'events');
-      expect(eventCalls).toHaveLength(2);
-      expect(eventCalls[0][1]).not.toContain('zapopan');
-      expect(eventCalls[1][1]).toContain('zapopan');
+      expect(eventCalls).toHaveLength(1);
+      expect(eventCalls[0][1]).toContain('zapopan');
     } finally {
       getSpy.mockRestore();
       rpc.mockRestore();
