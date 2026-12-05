@@ -164,10 +164,16 @@ describe('WhatsApp de lealtad: el join pide el número (PR #249)', () => {
     expect(src).toContain('Escribe tu número de WhatsApp (10 dígitos)');
   });
 
-  it('si la columna aún no existe en la base, el join reintenta sin el número', () => {
-    const src = read('../views/LoyaltyCardView.jsx');
-    expect(src).toContain('payloadWithoutWhatsapp');
-    expect(src).toContain('includes("whatsapp")');
+  it('la columna whatsapp ya existe en producción: el alta ya no reintenta sin el número (PERFIL-R14)', () => {
+    // La migración 20261112103600 está aplicada (verificado por
+    // PostgREST 4 dic 2026): el fallback era código muerto y se quitó
+    // en los dos archivos del alta (vista y modal).
+    for (const file of ['../views/LoyaltyCardView.jsx', '../views/LoyaltyCardModal.jsx']) {
+      const src = read(file);
+      expect(src).not.toContain('payloadWithoutWhatsapp');
+      expect(src).not.toContain('includes("whatsapp")');
+      expect(src).toContain('whatsapp: normalizedWhatsapp');
+    }
   });
 
   it('la migración agrega la columna whatsapp a loyalty_members', () => {

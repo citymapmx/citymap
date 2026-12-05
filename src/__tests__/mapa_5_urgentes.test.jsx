@@ -111,11 +111,11 @@ describe('R2: la bandera no queda colgada sin GPS', () => {
     // al conceder el permiso después, la navegación no arranca sola;
     // se arranca con otro tap en «Iniciar ruta» (barra de previa).
     const noGps = fn.slice(fn.indexOf('if (!userCoords) {'));
-    expect(noGps.indexOf('return;')).toBeLessThan(noGps.indexOf('startNavWhenReadyRef.current = true;'));
+    expect(noGps.indexOf('return;')).toBeLessThan(noGps.indexOf('startNavWhenReadyRef.current = mapPin.id')); 
   });
 
   it('red de seguridad: con la bandera puesta y la ruta en idle sin GPS, la bandera se limpia', () => {
-    expect(mapViewSrc).toContain('if (routeStatus === "idle" && !userCoords) { startNavWhenReadyRef.current = false; return; }');
+    expect(mapViewSrc).toContain('if (routeStatus === "idle" && !userCoords) { startNavWhenReadyRef.current = null; return; }');
     expect(mapViewSrc).toContain('}, [routeInfo, routeStatus, mapPin, mapFullScreen, userCoords]);');
   });
 });

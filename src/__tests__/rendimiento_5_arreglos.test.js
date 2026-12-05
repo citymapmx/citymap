@@ -244,8 +244,10 @@ describe('rendimiento: arreglo 4 — descargas grandes en paralelo con refreshCi
     expect(narrow).toHaveLength(1);
     expect(narrow[0][1]).not.toContain('zapopan');
     citiesGate.resolve([
-      { id: 'c1', slug: 'guadalajara', name: 'Guadalajara', metro_zone: 'zapopan' },
-      { id: 'c2', slug: 'zapopan', name: 'Zapopan', metro_zone: 'guadalajara' },
+      // MAPA-N-E2: el enlace de zona ya no sale de metro_zone
+      // (columna inexistente), sino de `state` con `;`.
+      { id: 'c1', slug: 'guadalajara', name: 'Guadalajara', state: 'Jalisco;zapopan' },
+      { id: 'c2', slug: 'zapopan', name: 'Zapopan', state: 'Jalisco;guadalajara' },
     ]);
     await loading;
     await tick();

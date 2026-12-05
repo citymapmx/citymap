@@ -79,7 +79,9 @@ describe('crear negocio: lógica pura del asistente', () => {
     // Destacado; el gratuito ya no las lleva.
     expect(effectivePlanFeatures(plans, 'free')).not.toContain('Reseñas de Google');
     expect(effectivePlanFeatures(plans, 'pro')).toContain('Reseñas de Google');
-    expect(effectivePlanFeatures(plans, 'pro')).toContain('Menú digital');
+    // PERFIL-M1 (Top 10 #10, lado /negocios): Presencia ya no vende
+    // «Menú digital» — la ficha no muestra VER MENÚ para pro.
+    expect(effectivePlanFeatures(plans, 'pro')).not.toContain('Menú digital');
     expect(effectivePlanFeatures(plans, 'elite')).toContain('Reseñas de Google');
     expect(effectivePlanFeatures(plans, 'elite')).not.toContain('Vídeos');
     expect(effectivePlanFeatures(plans, 'elite')).not.toContain('Reseñas de Google Maps');
@@ -93,11 +95,11 @@ describe('crear negocio: lógica pura del asistente', () => {
     expect(rows.filter(r => r === 'Reseñas de Google').length).toBe(1);
     expect(rows).not.toContain('Vídeos');
     expect(rows).not.toContain('Reseñas de Google Maps');
-    expect(rows).toContain('Menú digital');
-    // Las funciones del gratuito van primero; «Reseñas de Google» ahora
-    // viene del Destacado, así que va después de ellas pero antes de
-    // «Menú digital» (también de Destacado, más abajo en su lista).
-    expect(rows.indexOf('Reseñas de Google')).toBeLessThan(rows.indexOf('Menú digital'));
+    // PERFIL-M1: «Menú digital» salió de la tabla (Presencia ya no
+    // lo promete); el menú se vende como «Menú interactivo» desde
+    // Ventas.
+    expect(rows).not.toContain('Menú digital');
+    expect(rows).toContain('Menú interactivo');
   });
 
   it('el precio del plan depende del periodo elegido', () => {
@@ -129,9 +131,13 @@ describe('crear negocio: cambios de funciones de planes', () => {
     expect(effectivePlanFeatures(plans, 'fideliza')).toContain('Reseñas de Google');
   });
 
-  it('el Presencia dice "Menú digital" y el Ventas ya no tiene vídeos (pero sí reseñas de Google)', () => {
+  it('el Presencia ya no promete "Menú digital" (PERFIL-M1) y el Ventas ya no tiene vídeos (pero sí reseñas de Google)', () => {
     const plans = buildBusinessPlans((k, f) => f, getBusinessPricing('mx'));
-    expect(plans[1].features).toContain('Menú digital');
+    // La ficha no muestra VER MENÚ para pro (el gate es EVENTOS-E2,
+    // no elegido): /negocios no debe venderlo. Ventas y Fideliza sí
+    // tienen menú, como «Menú interactivo».
+    expect(plans[1].features).not.toContain('Menú digital');
+    expect(effectivePlanFeatures(plans, 'elite')).toContain('Menú interactivo');
     expect(plans[1].features.join(' ')).not.toContain('Menú QR');
     expect(plans[2].features.join(' ')).not.toContain('Vídeos');
     expect(effectivePlanFeatures(plans, 'elite')).toContain('Reseñas de Google');

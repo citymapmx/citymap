@@ -13,11 +13,12 @@ import { PLAN_META } from '../lib/constants.js';
 const t = (k, f) => f;
 const plansMx = () => buildBusinessPlans(t, getBusinessPricing('mx'));
 
-// Las 26 filas de la tabla comparativa del prompt (sección 4), con su
+// Las 25 filas de la tabla comparativa del prompt (sección 4), con su
 // distribución exacta: qué plan lleva cada función. La fila de
 // «Banner estándar» NO va aquí: el prompt la marca solo para Gratuito,
 // pero el modelo de herencia la lleva también a los de pago (ver el
-// test que lo documenta abajo).
+// test que lo documenta abajo). «Menú digital» tampoco va: salió por
+// PERFIL-M1 (Presencia ya no lo promete).
 const TABLA_PROMPT = [
   ['Página pública', ['free', 'pro', 'elite', 'fideliza']],
   ['Portada e información', ['free', 'pro', 'elite', 'fideliza']],
@@ -28,7 +29,6 @@ const TABLA_PROMPT = [
   ['Banner destacado', ['pro', 'elite', 'fideliza']],
   ['Galería de fotografías', ['pro', 'elite', 'fideliza']],
   ['WhatsApp y redes sociales', ['pro', 'elite', 'fideliza']],
-  ['Menú digital', ['pro', 'elite', 'fideliza']],
   ['Panel de administrador', ['pro', 'elite', 'fideliza']],
   ['Menú interactivo', ['elite', 'fideliza']],
   ['Menú indexado en Google', ['elite', 'fideliza']],
@@ -91,7 +91,7 @@ describe('cuatro planes: estructura y precios', () => {
 });
 
 describe('cuatro planes: tabla comparativa con la distribución del prompt', () => {
-  it('las 25 filas del prompt (sin el banner estándar) existen, cada una en los planes que le tocan', () => {
+  it('las 24 filas del prompt (sin el banner estándar ni «Menú digital», que salió por PERFIL-M1) existen, cada una en los planes que le tocan', () => {
     const plans = plansMx();
     const rows = comparePlanFeatures(plans);
     for (const [feature, keys] of TABLA_PROMPT) {
