@@ -15,14 +15,14 @@ const read = (rel) => readFileSync(join(here, rel), 'utf8');
 // 14 nov 2026 (Jonathan): la entrada de compartir también sale del
 // panel del dueño — compartir vive solo en Mi Perfil.
 describe('página del menú: portada, compartir y dirección', () => {
-  it('la portada del menú mide lo mismo que la de la ficha (220 px con foto, 64 sin foto)', () => {
+  it('la portada del menú mide lo mismo que la de la ficha (300 px con foto, 64 sin foto)', () => {
     const store = read('../components/store/BusinessStore.jsx');
-    expect(store).toContain('const coverHeight = coverPhoto ? 220 : 64;');
+    expect(store).toContain('const coverHeight = coverPhoto ? 300 : 64;');
     expect(store).toContain('height: coverHeight');
     expect(store).not.toContain('800/340');
     const detail = read('../views/DetailView.jsx');
-    // La ficha: 220 px con foto (isElite está desactivado), 64 sin foto.
-    expect(detail).toContain('(isElite ? "40vh" : 220) : 64');
+    // La ficha: 300 px con foto (isElite está desactivado), 64 sin foto.
+    expect(detail).toContain('(isElite ? "40vh" : 300) : 64');
   });
 
   it('el círculo del logo del menú está en la misma posición que en la ficha (izquierda, 96 px, 68 px por encima del borde inferior de la portada)', () => {
