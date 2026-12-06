@@ -43,11 +43,13 @@ const routeSrc = readFileSync(new URL('../lib/route.js', import.meta.url), 'utf8
 // zIndex 100001, no salía de su propio contexto de apilamiento.
 // Vale para las tres tarjetas (negocio, servicio y evento).
 describe('mapa: rutas en vivo (M1)', () => {
-  it('hay tres modos: a pie, en auto y en bici', () => {
-    expect(ROUTE_MODES.map((m) => m.id)).toEqual(['DRIVING', 'WALKING', 'BICYCLING']);
+  it('hay cuatro modos: a pie, en auto, en bici y en transporte (5 dic 2026, propuesta 2)', () => {
+    expect(ROUTE_MODES.map((m) => m.id)).toEqual(['DRIVING', 'TRANSIT', 'WALKING', 'BICYCLING']);
     expect(getRouteMode('WALKING').label).toBe('A pie');
     expect(getRouteMode('DRIVING').label).toBe('Auto');
     expect(getRouteMode('BICYCLING').label).toBe('Bici');
+    expect(getRouteMode('TRANSIT').label).toBe('Transporte');
+    expect(getRouteMode('TRANSIT').emoji).toBe('🚌');
     expect(getRouteMode('LOCO').id).toBe('DRIVING');
   });
 
@@ -133,9 +135,10 @@ describe('mapa: rutas en vivo (M1)', () => {
     expect(routeStepManeuverIcon('straight')).toBe('↑');
     expect(routeStepManeuverIcon('roundabout-right')).toBe('↻');
     expect(routeStepManeuverIcon('loco')).toBe('→');
-    // GMap pasa los pasos por el mismo canal que el resumen.
-    expect(gmapSrc).toContain('parseRouteSteps(leg)');
-    expect(gmapSrc).toContain('steps: parseRouteSteps(leg)');
+    // GMap pasa los pasos por el mismo canal que el resumen; en
+    // transporte con el detalle de cada tramo (5 dic 2026).
+    expect(gmapSrc).toContain('parseRouteSteps(leg, isTransit)');
+    expect(gmapSrc).toContain('steps: parseRouteSteps(leg, isTransit)');
   });
 
   it('la tarjeta ya NO muestra la lista de pasos desplegable (2 dic 2026, Jonathan: fuera «Ver pasos») — los pasos siguen en routeInfo y en la maniobra', () => {
@@ -223,7 +226,12 @@ describe('mapa: rutas en vivo (M1)', () => {
     expect(mapSrc).toContain('onClick={startRouteFromCard}');
     expect(mapSrc).toContain('ROUTE_MODES.map');
     expect(mapSrc).toContain('routeMode={routeMode}');
-    expect(mapSrc).toContain('onRouteInfo={setRouteInfo}');
+    expect(mapSrc).toContain('routeAltIndex={routeAltIndex}');
+    // onRouteInfo es un callback estable (useCallback, N-R2): la ruta
+    // nueva resetea la alternativa elegida en transporte.
+    expect(mapSrc).toContain('onRouteInfo={handleRouteInfo}');
+    expect(mapSrc).toContain('setRouteAltIndex(0);');
+    expect(mapSrc).toContain('setRouteInfo(info);');
     // El cambio de modo o de pantalla completa vuelve a dibujar la ruta.
     expect(gmapSrc).toContain('prev.showRoute === next.showRoute');
     expect(gmapSrc).toContain('prev.routeMode === next.routeMode');
