@@ -239,10 +239,13 @@ describe('MapView: el modo guiado existe en Transporte', () => {
     expect(mapSrc).toContain('«Iniciar ruta» en transporte (5 dic 2026, propuesta 1)');
   });
 
-  it('en modo guiado no se puede cambiar de alternativa (decisión documentada)', () => {
-    expect(mapSrc).toContain('NO se puede cambiar de alternativa');
-    // La línea de tiempo se esconde navegando.
+  it('en modo guiado SÍ se puede cambiar de alternativa (revierte la #609, 5 dic 2026, Jonathan)', () => {
+    // La vista previa sigue escondiendo su itinerario navegando, pero
+    // la barra azul abre el panel de pasos + «Otras opciones».
     expect(mapSrc).toContain('routeMode === "TRANSIT" && routeInfo?.steps?.length && !navActive');
+    expect(mapSrc).not.toContain('NO se puede cambiar de alternativa');
+    expect(mapSrc).toContain('Ver pasos del viaje');
+    expect(mapSrc).toContain('selectRouteAlternativeNav');
   });
 
   it('la píldora «A pie» no se parte: nowrap + sin encoger', () => {

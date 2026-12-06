@@ -6,7 +6,7 @@ import { FONT_BIZ } from "../lib/constants.js";
 import { getThumbUrl, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, categoryEmoji, bizEmoji } from "../lib/utils";
 import { ROUTE_MODES, getRouteMode, formatRouteDistance, formatRouteDuration, formatArrivalTime, formatTransfers, routeStepManeuverIcon, transitLineChip, transitVehicleIcon, groupTransitSegments, transitSegmentDisplay } from "../lib/route.js";
 import { updateNavigation, splitStepInstruction, bearingFromAnchor, routeStartBearing, resolveNavHeading, NAV_GPS_FRESH_MS, NAV_OFF_ROUTE_FIXES, NAV_BAD_FIX_ACCURACY_METERS, NAV_LOW_ACCURACY_RECOVER_FIXES, nextOffRouteStreak } from "../lib/navigation.js";
-import { speakManeuver, stopNavVoice, speechSupported, maneuverSpeechText } from "../lib/navVoice.js";
+import { speakManeuver, stopNavVoice, speechSupported, maneuverSpeechText, createSpokenTracker } from "../lib/navVoice.js";
 import { snapNavPosition } from "../lib/navSmoothing.js";
 import { watchCompass, requestCompassPermission, headingDelta } from "../lib/compass.js";
 import { filterNearbyByActiveCity, belongsToActiveCity } from "../lib/nearby.js";
@@ -20,6 +20,23 @@ import Icon from "../components/ui/Icon.jsx";
 import { useTranslation } from "../hooks/useTranslation.js";
 import { prefersReducedMotion } from "../lib/smoothScroll.js";
 import { safeAreaTop } from "../lib/safeArea.js";
+
+// Aplica una alternativa de transporte a un routeInfo (5 dic 2026):
+// distancia, duración, pasos y resumen de esa alternativa (ya vienen
+// en routeInfo.alternatives). Lo usan tanto elegir en la vista previa
+// como conservar la elegida al llegar una ruta nueva navegando.
+const withRouteAlternative = (info, index) => {
+  const alt = info?.alternatives?.[index];
+  if (!alt) return info;
+  return {
+    ...info,
+    distanceMeters: alt.distanceMeters ?? info.distanceMeters,
+    durationSeconds: alt.durationSeconds ?? info.durationSeconds,
+    steps: alt.steps || info.steps,
+    transit: alt.transit || info.transit,
+    selectedAlt: index,
+  };
+};
 
 export default function MapView() {
   const { t } = useTranslation();
@@ -68,9 +85,20 @@ export default function MapView() {
   // propuesta 2): el índice 0 es la primera ruta de Google. Estable
   // por useCallback para no romper el memo de GMap (N-R2): los
   // setters de React no cambian, así que la identidad se mantiene.
+  // Navegando NO se resetea si hay una alternativa elegida a mano
+  // (5 dic 2026, Jonathan: ver pasos y cambiar de ruta navegando):
+  // `navAltKeepRef` guarda el índice elegido y la ruta nueva (recálculo
+  // por desvío o por cambiar de alternativa) lo conserva con sus datos.
+  const navAltKeepRef = useRef(null);
   const handleRouteInfo = useCallback((info) => {
-    setRouteAltIndex(0);
-    setRouteInfo(info);
+    const keep = useUIStore.getState().navActive ? navAltKeepRef.current : null;
+    if (keep != null && info?.alternatives?.length > keep) {
+      setRouteAltIndex(keep);
+      setRouteInfo(withRouteAlternative(info, keep));
+    } else {
+      setRouteAltIndex(0);
+      setRouteInfo(info);
+    }
   }, []);
 
   // Alternativa elegida en transporte (5 dic 2026, propuesta 2):
@@ -138,6 +166,10 @@ export default function MapView() {
   // referencia: título, distancia, píldoras y chevron); la chevron la
   // despliega entera y otra chevron la vuelve a compactar.
   const [navCardExpanded, setNavCardExpanded] = useState(false);
+  // Pasos del viaje desplegados navegando en Transporte (5 dic 2026,
+  // Jonathan): la chevron de la barra azul abre la lista completa de
+  // pasos + «Otras opciones» sin salir de la navegación.
+  const [navTransitStepsOpen, setNavTransitStepsOpen] = useState(false);
   const navCompact = navActive && !navCardExpanded;
   // Tarjetas de navegación siempre claras (1 dic 2026, Jonathan: en
   // modo oscuro la tarjeta del pin y la barra inferior se perdían
@@ -229,6 +261,8 @@ export default function MapView() {
     routeSignatureRef.current = null;
     lastNavManeuverRef.current = null;
     lastTransitSegmentRef.current = null;
+    navAltKeepRef.current = null;
+    setNavTransitStepsOpen(false);
     gpsErrorToastedRef.current.clear();
   };
   const stopNavigationRef = useRef(stopNavigation);
@@ -238,6 +272,11 @@ export default function MapView() {
   // store: si el usuario cambia de sección navegando, la píldora
   // «Volver a mantenimiento» seguiría oculta fuera del mapa.
   useEffect(() => () => { useUIStore.getState().setNavActive(false); }, []);
+
+  // Al desmontar la vista la voz se calla (5 dic 2026): antes lo hacía
+  // la limpieza de los efectos de voz, que ya no cancelan para no
+  // cortar la locución en cada recálculo (ver efectos de abajo).
+  useEffect(() => () => stopNavVoice(), []);
 
   // Permiso de orientación pedido una sola vez por sesión (R1, 1 dic
   // 2026): iOS solo lo concede dentro de un gesto, y pedirlo en cada
@@ -270,6 +309,10 @@ export default function MapView() {
     // fuera de gesto, así que el permiso se pide además en el tap de
     // la primera tarjeta.
     askCompassPermissionOnce();
+    // Si se eligió una alternativa en la vista previa, la navegación
+    // la conserva en los recálculos (5 dic 2026): sin esto, el primer
+    // desvío volvía a la alternativa 0.
+    navAltKeepRef.current = routeAltIndex > 0 ? routeAltIndex : null;
     navStepIndexRef.current = 0;
     setNavStepIndex(0);
     setNavOrigin(origin);
@@ -640,36 +683,74 @@ export default function MapView() {
   const navArrivalTime = formatArrivalTime(navRemainingSeconds, navNowMs);
   // Voz: lee la maniobra siguiente cuando cambia de paso (30 nov
   // 2026). La locución anterior se cancela al cambiar (speakManeuver)
-  // y al salir de navegación (cleanup); los metros que faltan son los
-  // del paso actual, que es la distancia hasta esa maniobra. Solo se
-  // habla cuando cambia el paso o se reactiva la voz: el progreso
-  // cambia en cada fix de GPS, pero no está en las dependencias.
+  // y al salir de navegación (stopNavigation) o silenciar; los metros
+  // que faltan son los del paso actual, que es la distancia hasta esa
+  // maniobra. Solo se habla cuando cambia el paso o se reactiva la
+  // voz: el progreso cambia en cada fix de GPS, pero no está en las
+  // dependencias. SIN limpieza que cancele (5 dic 2026, Jonathan: la
+  // voz se cortaba a media frase): al recalcular, navNextStep pasa por
+  // null y el efecto vuelve a correr; cancelar ahí cortaba la locución
+  // en curso y al volver el paso se releía desde el principio, y si el
+  // GPS deriva parado el recálculo se repite y la voz reinicia una y
+  // otra vez. El rastreador deduplica por paso: al volver el mismo
+  // paso tras un recálculo no se relee. Al salir o silenciar, el
+  // efecto sí calla la voz y olvida lo leído (abajo).
+  const autoSpeechTrackerRef = useRef(null);
+  if (autoSpeechTrackerRef.current == null) autoSpeechTrackerRef.current = createSpokenTracker();
+  const transitSpeechTrackerRef = useRef(null);
+  if (transitSpeechTrackerRef.current == null) transitSpeechTrackerRef.current = createSpokenTracker();
   useEffect(() => {
+    // Al salir de navegación o silenciar, la voz se calla y se olvida
+    // lo leído en los dos modos, para que la próxima navegación lo lea
+    // de nuevo aunque se cambie de modo entre medias.
+    if (!navActive || !navVoiceOn) {
+      stopNavVoice();
+      autoSpeechTrackerRef.current.reset();
+      transitSpeechTrackerRef.current.reset();
+      return;
+    }
     // En transporte la voz la lleva el efecto de tramos de abajo:
     // aquí se leerían giros («Gira a la derecha…») que no existen
     // en el itinerario.
     if (routeMode === "TRANSIT") return;
-    if (!navActive || !navVoiceOn || !navNextStep || !navNextSplit) return;
+    if (!navNextStep || !navNextSplit) return;
     const text = maneuverSpeechText({
       action: navNextSplit.action,
       street: navNextSplit.street,
       metersToTurn: navProgress?.metersToTurn,
     });
     if (!text) return;
-    speakManeuver(text);
-    return () => stopNavVoice();
+    // Clave del paso, no del texto leído: el texto lleva los metros
+    // y cambia en cada fix sin cambiar de paso.
+    const toSpeak = autoSpeechTrackerRef.current.next(`${navProgress?.stepIndex ?? 0}:${navNextStep.text}`, text);
+    if (toSpeak) speakManeuver(text);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navActive, navVoiceOn, navNextStep?.text, navProgress?.stepIndex]);
   // Voz en transporte (propuesta 1): lee el tramo al cambiar —
   // «Camina hasta Del Ladrillero», «Sube al C41-V1 dirección
-  // Chulavista» — y se calla al cambiar de tramo, como en Auto.
+  // Chulavista». Sin limpieza que cancele, como en Auto (ver arriba):
+  // al recalcular, el índice pasa por null y el efecto vuelve a
+  // correr; antes su limpieza cancelaba la locución a media frase y
+  // al volver el tramo se releía desde el principio. Se deduplica por
+  // texto de `transitDisplay.speech`: mismo tramo tras un recálculo,
+  // mismo texto, no se relee. Al salir o silenciar, el efecto sí
+  // calla la voz y olvida lo leído.
   useEffect(() => {
+    // Al salir de navegación o silenciar, la voz se calla y se olvida
+    // lo leído en los dos modos (ver efecto de Auto arriba).
+    if (!navActive || !navVoiceOn) {
+      stopNavVoice();
+      autoSpeechTrackerRef.current.reset();
+      transitSpeechTrackerRef.current.reset();
+      return;
+    }
     if (routeMode !== "TRANSIT") return;
-    if (!navActive || !navVoiceOn || !transitDisplay?.speech) return;
-    speakManeuver(transitDisplay.speech);
-    return () => stopNavVoice();
+    // Al recalcular, transitDisplay es null y no hay nada que leer:
+    // no se cancela nada y no se olvida lo leído.
+    const text = transitSpeechTrackerRef.current.next(transitDisplay?.speech);
+    if (text) speakManeuver(text);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [navActive, navVoiceOn, routeMode, transitSegmentIndex]);
+  }, [navActive, navVoiceOn, routeMode, transitSegmentIndex, transitDisplay?.speech]);
   // Tick de la llegada (1 dic 2026): sin re-render la hora no se
   // mueve (ver comentario de navNowMs). Cada 20 s mientras navega.
   useEffect(() => {
@@ -737,6 +818,13 @@ export default function MapView() {
           <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{transitBannerDisplay.big}</div>
         </div>
         <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, fontSize: transitBannerDisplay.kind === "transit" && transitBannerDisplay.right && transitBannerDisplay.right.length > 10 ? 16 : 24, color: "#FFFFFF", fontWeight: 800, whiteSpace: "nowrap", flexShrink: 0 }}>{transitBannerDisplay.kind === "transit" ? transitBannerDisplay.right : formatRouteDistance(transitBannerMeters)}</div>
+        {/* Chevron para ver los pasos del viaje navegando (5 dic 2026,
+            Jonathan): abre la lista completa de pasos + «Otras
+            opciones» debajo de la barra, sin salir de la navegación.
+            El resto de la barra no se toca. */}
+        <button className="press" onClick={(e) => { e.stopPropagation(); setNavTransitStepsOpen((v) => !v); }} aria-label={navTransitStepsOpen ? "Cerrar pasos del viaje" : "Ver pasos del viaje"} aria-expanded={navTransitStepsOpen} style={{ background: "transparent", border: "none", padding: 6, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <span style={{ fontSize: 16, fontWeight: 800, color: "#FFFFFF", lineHeight: 1 }}>{navTransitStepsOpen ? "⌃" : "⌄"}</span>
+        </button>
       </div>
       <div style={{ height: 3, background: "rgba(255,255,255,0.25)", borderRadius: 2, overflow: "hidden" }}>
         <div style={{ width: `${Math.round(transitProgressFrac * 100)}%`, height: "100%", background: "#FFFFFF", borderRadius: 2 }} />
@@ -749,9 +837,11 @@ export default function MapView() {
   const transitManeuverSectionInset = navActive && routeMode === "TRANSIT" && transitBannerDisplay ? (
     <div aria-live="polite" onClick={(e) => e.stopPropagation()} style={{ background: "#1877F2", margin: "0", padding: "12px 14px" }}>{transitManeuverInner}</div>
   ) : null;
-  // Sin «Ver pasos» (2 dic 2026, Jonathan): la lista de pasos ya
-  // no se despliega desde la tarjeta — una vez navegando, el panel
-  // de maniobra dice cada giro. Sin estado para desplegarla.
+  // Sin «Ver pasos» en Auto/Bici/A pie (2 dic 2026, Jonathan): la
+  // lista de pasos ya no se despliega desde la tarjeta — una vez
+  // navegando, el panel de maniobra dice cada giro. En Transporte sí
+  // hay desplegable (5 dic 2026): la chevron de la barra azul abre
+  // los pasos del viaje (navTransitStepsOpen).
 
   // Medir la tarjeta del pin para centrar el pin en el espacio libre
   // debajo de ella (30 nov 2026): GMap necesita saber cuánto mide
@@ -827,6 +917,7 @@ export default function MapView() {
     if (navActive && navPositionRef.current) setNavOrigin(navPositionRef.current);
     setRouteMode(mode);
     setRouteAltIndex(0);
+    navAltKeepRef.current = null;
   };
 
   // Elegir una alternativa en transporte (5 dic 2026, propuesta 2):
@@ -837,14 +928,28 @@ export default function MapView() {
     const alt = routeInfo?.alternatives?.[index];
     if (!alt || index === routeAltIndex) return;
     setRouteAltIndex(index);
-    setRouteInfo((prev) => prev ? {
-      ...prev,
-      distanceMeters: alt.distanceMeters ?? prev.distanceMeters,
-      durationSeconds: alt.durationSeconds ?? prev.durationSeconds,
-      steps: alt.steps || prev.steps,
-      transit: alt.transit || prev.transit,
-      selectedAlt: index,
-    } : prev);
+    setRouteInfo((prev) => (prev ? withRouteAlternative(prev, index) : prev));
+  };
+
+  // Elegir una alternativa NAVEGANDO (5 dic 2026, Jonathan: ver pasos
+  // y cambiar de ruta sin salir de la navegación — revierte la
+  // decisión de la #609): como en la vista previa se cambia routeInfo
+  // con los datos de la alternativa, y además se recalcula desde la
+  // posición actual (reutiliza el recálculo por desvío) para que la
+  // ruta nueva nazca donde va el usuario y no por detrás; la
+  // alternativa elegida se conserva al llegar la ruta nueva
+  // (handleRouteInfo + navAltKeepRef) y el panel se cierra, volviendo
+  // a la barra del tramo actual.
+  const selectRouteAlternativeNav = (index) => {
+    const alt = routeInfo?.alternatives?.[index];
+    if (!alt) { setNavTransitStepsOpen(false); return; }
+    if (index !== routeAltIndex) {
+      navAltKeepRef.current = index;
+      selectRouteAlternative(index);
+      if (navPositionRef.current) setNavOrigin(navPositionRef.current);
+      setNavRecalcSeq((s) => s + 1);
+    }
+    setNavTransitStepsOpen(false);
   };
 
   // Sin ruta por carretera (Directions falló tras los reintentos
@@ -1004,56 +1109,94 @@ export default function MapView() {
   // de línea, tiempos por tramo, transbordos y hora de llegada, más
   // «Otras opciones» para cambiar de alternativa. Vive dentro de la
   // tarjeta del pin, debajo de las píldoras de modo, solo con el modo
-  // Transporte y ruta calculada. En modo guiado (propuesta 1):
-  // NO se puede cambiar de alternativa — la línea de tiempo se
-  // esconde navegando (!navActive) y un recálculo tras un desvío
-  // vuelve a la alternativa 0 (handleRouteInfo resetea el índice) —
-  // lo más simple: el viaje guiado sigue la alternativa elegida en
-  // la vista previa. La línea de tiempo Y las
-  // alternativas van en el MISMO contenedor con scroll (máx. 260):
-  // fuera de él, la tarjeta crecía hasta tapar el mapa entero y la
-  // línea de la ruta y las líneas de tren (TransitLayer) no se veían.
-  // Así queda una franja de mapa visible debajo de la tarjeta.
-  // No es el «Ver pasos» que se quitó el 2 dic 2026 (ese era el
-  // desplegable de giros en auto/a pie/bici): este es el itinerario
+  // Transporte y ruta calculada. En modo guiado la vista previa se
+  // esconde (!navActive) y los pasos viven en el panel desplegable de
+  // la barra azul (navTransitStepsPanel, 5 dic 2026: Jonathan pidió
+  // verlos y cambiar de ruta navegando, revirtiendo la decisión de la
+  // #609 de no poder cambiar de alternativa guiando). La línea de
+  // tiempo Y las alternativas van en el MISMO contenedor con scroll
+  // (máx. 260): fuera de él, la tarjeta crecía hasta tapar el mapa
+  // entero y la línea de la ruta y las líneas de tren (TransitLayer)
+  // no se veían. Así queda una franja de mapa visible debajo de la
+  // tarjeta. No es el «Ver pasos» que se quitó el 2 dic 2026 (ese era
+  // el desplegable de giros en auto/a pie/bici): este es el itinerario
   // de transporte, que es el producto elegido.
+  // Pasos + «Otras opciones»: el mismo contenido en la vista previa y
+  // navegando; solo cambia qué pasa al elegir una alternativa
+  // (`onSelectAlt`: en la vista previa solo cambia la ruta, navegando
+  // además recalcula desde la posición actual). A prueba de null: el
+  // panel navegando construye su interior en cada render, también
+  // antes de que llegue la ruta — sin el guarda reventaba MapView
+  // entero al abrir el mapa (`routeInfo.steps` de null).
+  const transitStepsContent = (onSelectAlt) => (
+    <>
+      {(routeInfo?.steps || []).map((step, i) => renderTransitStep(step, i, routeInfo?.steps || []))}
+      {routeInfo?.alternatives?.length > 1 && (
+        <div style={{ paddingTop: 4 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: navT.text, marginBottom: 6 }}>Otras opciones</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {(routeInfo?.alternatives || []).map((alt, i) => {
+              const isSel = (routeInfo?.selectedAlt ?? 0) === i;
+              const chips = [];
+              (alt.steps || []).forEach((s) => {
+                const c = transitLineChip(s.transit);
+                if (c && !chips.some((x) => x.label === c.label)) chips.push(c);
+              });
+              return (
+                <button key={i} className="press" aria-pressed={isSel} onClick={(e) => { e.stopPropagation(); onSelectAlt(i); }} style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "stretch", textAlign: "left", background: isSel ? "rgba(24,119,242,0.06)" : navT.white, border: `1px solid ${isSel ? "#1877F2" : navT.border}`, borderRadius: 12, padding: "8px 10px", cursor: "pointer", fontFamily: "inherit" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <span style={{ display: "flex", gap: 4, flexWrap: "wrap", flex: 1, minWidth: 0 }}>
+                      {chips.map((c) => (
+                        <span key={c.label} style={{ display: "inline-block", background: c.bg, color: c.fg, borderRadius: 6, padding: "1px 7px", fontSize: 11, fontWeight: 800 }}>{c.label}</span>
+                      ))}
+                      {chips.length === 0 && <span style={{ fontSize: 12, fontWeight: 700, color: navT.text }}>A pie</span>}
+                    </span>
+                    <span style={{ fontSize: 13, fontWeight: 800, color: navT.text, whiteSpace: "nowrap" }}>{formatRouteDuration(alt.durationSeconds)}</span>
+                  </div>
+                  <div style={{ fontSize: 11, color: navT.sub, fontWeight: 600 }}>
+                    {[alt.transit?.fareText ? `${alt.transit.fareText} · ` : "", formatTransfers(alt.transit?.transfers ?? 0)].filter(Boolean).join("") || "—"}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </>
+  );
   const transitItinerary = (routeMode === "TRANSIT" && routeInfo?.steps?.length && !navActive) ? (
     <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 4, textAlign: "left" }}>
       <div style={{ maxHeight: 260, overflowY: "auto", display: "flex", flexDirection: "column" }}>
-        {routeInfo.steps.map((step, i) => renderTransitStep(step, i, routeInfo.steps))}
-        {routeInfo.alternatives?.length > 1 && (
-          <div style={{ paddingTop: 4 }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: navT.text, marginBottom: 6 }}>Otras opciones</div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              {routeInfo.alternatives.map((alt, i) => {
-                const isSel = (routeInfo.selectedAlt ?? 0) === i;
-                const chips = [];
-                (alt.steps || []).forEach((s) => {
-                  const c = transitLineChip(s.transit);
-                  if (c && !chips.some((x) => x.label === c.label)) chips.push(c);
-                });
-                return (
-                  <button key={i} className="press" aria-pressed={isSel} onClick={(e) => { e.stopPropagation(); selectRouteAlternative(i); }} style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "stretch", textAlign: "left", background: isSel ? "rgba(24,119,242,0.06)" : navT.white, border: `1px solid ${isSel ? "#1877F2" : navT.border}`, borderRadius: 12, padding: "8px 10px", cursor: "pointer", fontFamily: "inherit" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <span style={{ display: "flex", gap: 4, flexWrap: "wrap", flex: 1, minWidth: 0 }}>
-                        {chips.map((c) => (
-                          <span key={c.label} style={{ display: "inline-block", background: c.bg, color: c.fg, borderRadius: 6, padding: "1px 7px", fontSize: 11, fontWeight: 800 }}>{c.label}</span>
-                        ))}
-                        {chips.length === 0 && <span style={{ fontSize: 12, fontWeight: 700, color: navT.text }}>A pie</span>}
-                      </span>
-                      <span style={{ fontSize: 13, fontWeight: 800, color: navT.text, whiteSpace: "nowrap" }}>{formatRouteDuration(alt.durationSeconds)}</span>
-                    </div>
-                    <div style={{ fontSize: 11, color: navT.sub, fontWeight: 600 }}>
-                      {[alt.transit?.fareText ? `${alt.transit.fareText} · ` : "", formatTransfers(alt.transit?.transfers ?? 0)].filter(Boolean).join("") || "—"}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        {transitStepsContent(selectRouteAlternative)}
       </div>
     </div>
+  ) : null;
+
+  // Pasos del viaje NAVEGANDO en transporte (5 dic 2026, Jonathan):
+  // la lista completa de pasos + «Otras opciones» debajo de la barra
+  // azul del tramo actual, sin salir de la navegación. Se abre con la
+  // chevron de la barra; al elegir una alternativa o al cerrar, se
+  // vuelve a la barra del tramo actual. Dos variantes como las
+  // secciones de maniobra: con sangrado para la compacta y servicios,
+  // sin margen para evento y negocio.
+  // (función, no JSX directo: el interior solo se construye cuando el
+  // panel se pinta; en cada render reventaba con routeInfo en null).
+  const navTransitStepsPanelInner = () => (
+    <>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <span style={{ fontSize: 13, fontWeight: 800, color: navT.text }}>Pasos del viaje</span>
+        <button className="press" onClick={(e) => { e.stopPropagation(); setNavTransitStepsOpen(false); }} style={{ background: "transparent", border: `1px solid ${navT.border}`, borderRadius: 9999, padding: "4px 10px", fontSize: 12, fontWeight: 700, color: navT.sub, cursor: "pointer", fontFamily: "inherit" }}>Cerrar</button>
+      </div>
+      <div style={{ maxHeight: 260, overflowY: "auto", display: "flex", flexDirection: "column" }}>
+        {transitStepsContent(selectRouteAlternativeNav)}
+      </div>
+    </>
+  );
+  const navTransitStepsPanel = (navActive && routeMode === "TRANSIT" && navTransitStepsOpen && routeInfo?.steps?.length) ? (
+    <div onClick={(e) => e.stopPropagation()} style={{ background: navT.white, margin: "0 -14px -6px", padding: "10px 14px 12px", display: "flex", flexDirection: "column", gap: 10, textAlign: "left" }}>{navTransitStepsPanelInner()}</div>
+  ) : null;
+  const navTransitStepsPanelInset = (navActive && routeMode === "TRANSIT" && navTransitStepsOpen && routeInfo?.steps?.length) ? (
+    <div onClick={(e) => e.stopPropagation()} style={{ background: navT.white, margin: 0, padding: "10px 14px 12px", display: "flex", flexDirection: "column", gap: 10, textAlign: "left" }}>{navTransitStepsPanelInner()}</div>
   ) : null;
 
   // El botón «Iniciar ruta» no sale a pantalla completa (30 nov 2026,
@@ -1485,6 +1628,7 @@ export default function MapView() {
               )}
               {navManeuverSectionInset}
               {transitManeuverSectionInset}
+              {navTransitStepsPanelInset}
               </div>
             </m.div>
           )}
@@ -1648,6 +1792,7 @@ export default function MapView() {
               )}
               {navManeuverSectionInset}
               {transitManeuverSectionInset}
+              {navTransitStepsPanelInset}
               </div>
             </m.div>
           )}
@@ -1720,6 +1865,7 @@ export default function MapView() {
                 )}
                 {navManeuverSection}
                 {transitManeuverSection}
+                {navTransitStepsPanel}
               </div>
             </m.div>
           )}
@@ -1810,6 +1956,7 @@ export default function MapView() {
                 ))}
                 {navManeuverSection}
                 {transitManeuverSection}
+                {navTransitStepsPanel}
               </div>
             </m.div>
           )}

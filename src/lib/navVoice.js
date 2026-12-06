@@ -112,6 +112,35 @@ export function maneuverSpeechText({ action = "", street = "", metersToTurn = nu
   return `${a}${where}${when}`;
 }
 
+// Rastreador de lo ya leído en navegación (5 dic 2026, Jonathan: la
+// voz en Transporte se cortaba a media frase): la voz solo lee un
+// texto nuevo. Un recálculo pasa el tramo por null y vuelve al mismo
+// —o el índice vuelve a 0— y sin esto el efecto de voz volvía a
+// correr, su limpieza cancelaba la locución en curso y se releía
+// desde el principio; si el GPS deriva parado, el recálculo se repite
+// y la voz reinicia una y otra vez. `next(clave, texto)` devuelve el
+// texto a leer, o null si no hay nada nuevo: texto vacío, o la misma
+// clave de antes. Que llegue null (recálculo) no borra lo último: al
+// volver el mismo tramo, la clave coincide y no se relee. En
+// Transporte la clave es el propio texto (`transitDisplay.speech`);
+// en Auto es la identidad del paso (`índice:texto`), porque el texto
+// leído lleva los metros y cambia en cada fix sin cambiar de paso.
+export function createSpokenTracker() {
+  let lastKey = null;
+  return {
+    next(key, text) {
+      const k = String(key ?? "").trim();
+      const clean = String(text ?? k).trim();
+      if (!k || !clean || k === lastKey) return null;
+      lastKey = k;
+      return clean;
+    },
+    reset() {
+      lastKey = null;
+    },
+  };
+}
+
 // Lee un texto cancelando antes la locución anterior: al cambiar de
 // paso no se enciman dos maniobras. Devuelve false si no hay síntesis
 // o el texto está vacío (el botón de voz no se muestra en ese caso).
