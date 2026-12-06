@@ -984,14 +984,16 @@ export default function MapView() {
 
   // Botón circular de vidrio (30 nov 2026, Jonathan): el botón de
   // ampliar/reducir el mapa y la X de la tarjeta son del mismo tamaño
-  // (28, como la X) y el mismo círculo translúcido con desenfoque,
-  // estilo iOS, como el botón «Mi ubicación» del mapa (fondo
-  // translúcido + blur(12px) + borde + sombra). Nada de un botón
-  // sólido y el otro distinto: solo cambia el icono (⤢ / ✕).
+  // (28, como la X) y el mismo círculo translúcido, estilo iOS, como
+  // el botón «Mi ubicación» del mapa (fondo translúcido + borde +
+  // sombra). Sin backdrop-filter desde el 5 dic 2026 (parpadeo al
+  // mover el mapa): el fondo ya es 0.9 opaco y el blur no se nota,
+  // pero obligaba al compositor a remuestrear el mapa en cada frame
+  // del paneo en la GPU del teléfono. Nada de un botón sólido y el
+  // otro distinto: solo cambia el icono (⤢ / ✕).
   const glassCircleBtn = {
     width: 28, height: 28, borderRadius: "50%",
     background: dark ? "rgba(35,35,38,0.9)" : "rgba(255,255,255,0.9)",
-    backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)",
     border: dark ? "1px solid rgba(255,255,255,0.15)" : "1px solid rgba(0,0,0,0.08)",
     boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
     display: "flex", alignItems: "center", justifyContent: "center",
