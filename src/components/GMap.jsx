@@ -7,7 +7,7 @@ import { selectionZoom, shouldRecenterOnPinsArrival } from "../lib/mapCentering.
 import { createOverlayMarker } from "../lib/googleOverlayMarker.js";
 import { haversineMeters } from "../lib/placeIdMatch.js";
 import { isKnownGasBrand } from "../lib/gasBrands.js";
-import { parseRouteSteps } from "../lib/route.js";
+import { parseRouteSteps, parseTransitLeg } from "../lib/route.js";
 import { smoothMapHeading, pinOffsetForHeading, navArrowOffsetPx, NAV_MAP_HEADING_DEAD_ZONE_DEG, camMoved } from "../lib/navigation.js";
 import { smoothNavStep } from "../lib/navSmoothing.js";
 import { headingDelta } from "../lib/compass.js";
@@ -174,7 +174,7 @@ const buildMapStyles = (dark) => [
   { featureType: "landscape.man_made", elementType: "geometry", stylers: [{ color: dark ? "#223448" : "#f3f4f6" }] },
 ];
 
-const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin, userLocation, onRequestLocation, categories = [], radiusKm, showRoute = false, routeMode = 'DRIVING', onRouteInfo, onRouteStatus, dark = false, camera, cityCenter, cityKey, pinCenterOffset = 0, navActive = false, navPosition = null, navHeading = null, navOrigin = null, navRecalcSeq = 0, bottomBarVisible = false }) {
+const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin, userLocation, onRequestLocation, categories = [], radiusKm, showRoute = false, routeMode = 'DRIVING', routeAltIndex = 0, onRouteInfo, onRouteStatus, dark = false, camera, cityCenter, cityKey, pinCenterOffset = 0, navActive = false, navPosition = null, navHeading = null, navOrigin = null, navRecalcSeq = 0, bottomBarVisible = false }) {
   const ref = useRef(); 
   const map = useRef(); 
   const pins = useRef([]); 
@@ -1406,6 +1406,10 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           origin: { lat: origin.lat, lng: origin.lng },
           destination: dest,
           travelMode: maps.TravelMode[routeMode] || maps.TravelMode.DRIVING,
+          // Alternativas solo en transporte (5 dic 2026, propuesta 2):
+          // Google devuelve hasta 3 rutas (tren, camión, Mi Macro) y
+          // la tarjeta deja elegir entre ellas sin volver a pedir.
+          provideRouteAlternatives: routeMode === 'TRANSIT',
         },
         (result, status) => {
           // Una petición más nueva ya tomó el relevo: no tocar su renderer.
@@ -1420,11 +1424,30 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
             }
             activeDirectionsRef.current = directionsRenderer;
             directionsRenderer.setDirections(result);
+            // Transporte (5 dic 2026, propuesta 2): los pasos llevan
+            // el detalle de cada tramo (línea, paradas, horas) y el
+            // resumen trae pasaje, transbordos y llegada; las rutas
+            // alternativas van en el mismo paquete para la sección
+            // «Otras opciones». En los demás modos no hay nada de
+            // esto: los pasos siguen como siempre.
+            const isTransit = routeMode === 'TRANSIT';
+            const routes = Array.isArray(result?.routes) ? result.routes : [];
             onRouteInfoRef.current?.({
               mode: routeMode,
               distanceMeters: leg.distance.value,
               durationSeconds: leg.duration.value,
-              steps: parseRouteSteps(leg),
+              steps: parseRouteSteps(leg, isTransit),
+              transit: isTransit ? parseTransitLeg(leg) : null,
+              alternatives: isTransit ? routes.slice(0, 3).map((r) => {
+                const altLeg = r?.legs?.[0];
+                return {
+                  distanceMeters: altLeg?.distance?.value ?? null,
+                  durationSeconds: altLeg?.duration?.value ?? null,
+                  steps: parseRouteSteps(altLeg, true),
+                  transit: parseTransitLeg(altLeg),
+                };
+              }) : null,
+              selectedAlt: 0,
             });
             onRouteStatusRef.current?.('ok');
             // Ajustar la cámara dejando hueco para la tarjeta del pin
@@ -1491,6 +1514,40 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ok, mapReady, showRoute, selected, hasUserLocation, routeMode, navActive, navOrigin, navRecalcSeq]);
+
+  // Cambio de alternativa en transporte (5 dic 2026, propuesta 2):
+  // el renderer ya tiene todas las rutas del resultado; cambiar de
+  // alternativa solo mueve el índice, sin volver a pedir la ruta.
+  // MapView cambia además su routeInfo con los datos de esa
+  // alternativa (ya los tiene en routeInfo.alternatives).
+  useEffect(() => {
+    const renderer = activeDirectionsRef.current;
+    if (!renderer || typeof renderer.setRouteIndex !== 'function') return;
+    try {
+      renderer.setRouteIndex(routeAltIndex || 0);
+    } catch {
+      // Índice fuera de rango (la ruta nueva trae menos
+      // alternativas): se queda la 0, que es la que pinta.
+    }
+  }, [routeAltIndex]);
+
+  // Líneas de tren/metro en el mapa (5 dic 2026, Jonathan: «Líneas
+  // de tren en el mapa», propuesta 2 de transporte):
+  // google.maps.TransitLayer es parte de la carga del mapa, sin
+  // costo extra ni API nueva. Solo con el modo Transporte activo y
+  // a pantalla completa; con los otros modos se apaga. El guarda es
+  // el mismo que el de Directions: solo si la clase existe.
+  const transitLayerRef = useRef(null);
+  useEffect(() => {
+    if (!ok || !map.current) return;
+    const maps = window.google?.maps;
+    if (!maps || typeof maps.TransitLayer !== 'function') return;
+    if (!transitLayerRef.current) transitLayerRef.current = new maps.TransitLayer();
+    transitLayerRef.current.setMap(routeMode === 'TRANSIT' && showRoute ? map.current : null);
+    return () => {
+      transitLayerRef.current?.setMap(null);
+    };
+  }, [ok, mapReady, showRoute, routeMode]);
 
   // Recentrar cuando cambia la ciudad. Antes el mapa arrancaba siempre en
   // Tepic porque la cámara guardada conservaba el centro anterior y nada
@@ -1683,6 +1740,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     prev.userLocation?.lng === next.userLocation?.lng &&
     prev.showRoute === next.showRoute &&
     prev.routeMode === next.routeMode &&
+    prev.routeAltIndex === next.routeAltIndex &&
     prev.pinCenterOffset === next.pinCenterOffset &&
     prev.navActive === next.navActive &&
     prev.navPosition?.lat === next.navPosition?.lat &&

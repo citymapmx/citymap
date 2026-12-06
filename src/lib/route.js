@@ -21,9 +21,14 @@
 // (`MapView.jsx`, `routeControls`), no en un panel flotante: el panel
 // quedaba tapado detrás de la tarjeta (30 nov 2026).
 
-// Modos de ruta (M1): a pie, en auto y en bici.
+// Modos de ruta (M1): a pie, en auto y en bici. Transporte público
+// (5 dic 2026, propuesta 2 elegida por Jonathan): el mismo
+// DirectionsService en modo TRANSIT, sin Routes API (da 403) y sin
+// línea punteada de respaldo. `kmh` no se usa en ningún sitio (solo
+// está en la forma del modo); el de Transporte es orientativo.
 export const ROUTE_MODES = [
   { id: "DRIVING", label: "Auto", emoji: "🚗", kmh: 28 },
+  { id: "TRANSIT", label: "Transporte", emoji: "🚌", kmh: 18 },
   { id: "WALKING", label: "A pie", emoji: "🚶", kmh: 5 },
   { id: "BICYCLING", label: "Bici", emoji: "🚲", kmh: 15 },
 ];
@@ -156,8 +161,13 @@ function toPlainLatLng(p) {
 
 // `leg.steps` → [{ text, distanceMeters, maneuver, path,
 // startLocation, endLocation }], solo pasos con texto. Distancia nula
-// si el paso no la trae.
-export function parseRouteSteps(leg) {
+// si el paso no la trae. Con `withTransit` (5 dic 2026, propuesta 2)
+// cada paso lleva además su modo de viaje, su duración y, si es un
+// tramo en transporte, el detalle de `transit_details` (línea, paradas,
+// horas, paradas intermedias): es lo que pinta la línea de tiempo.
+// Sin la bandera la forma es exactamente la de siempre, para no
+// tocar la navegación guiada ni sus pruebas.
+export function parseRouteSteps(leg, withTransit = false) {
   const steps = Array.isArray(leg?.steps) ? leg.steps : [];
   return steps
     .map((s) => {
@@ -169,7 +179,7 @@ export function parseRouteSteps(leg) {
       // línea recta inicio→fin: sin ella la navegación no podría medir
       // nada sobre ese paso.
       const geom = path.length > 0 ? path : [startLocation, endLocation].filter(Boolean);
-      return {
+      const step = {
         text: stripRouteHtml(s?.instructions || ""),
         distanceMeters: typeof s?.distance?.value === "number" ? s.distance.value : null,
         maneuver: typeof s?.maneuver === "string" ? s.maneuver : null,
@@ -177,6 +187,109 @@ export function parseRouteSteps(leg) {
         startLocation,
         endLocation,
       };
+      if (withTransit) {
+        step.travelMode = typeof s?.travel_mode === "string" ? s.travel_mode : null;
+        step.durationSeconds = typeof s?.duration?.value === "number" ? s.duration.value : null;
+        step.transit = parseTransitStepDetails(s);
+      }
+      return step;
     })
     .filter((s) => s.text);
+}
+
+// Detalle de un tramo en transporte público (5 dic 2026, propuesta
+// 2): el tramo trae la línea (nombre corto como TL-2 o C120, color
+// oficial, vehículo), la dirección (headsign), las paradas de subida
+// y bajada, la hora de salida y llegada y el número de paradas.
+// OJO: en la API JS la clave es `transit`, no `transit_details`
+// (ese es el nombre en la API REST) — verificado en vivo 5 dic 2026
+// con una ruta real Juárez → Zapopan: el paso trae `transit` y
+// `transit_details` no existe. Se aceptan las dos por si otra fuente
+// trae la forma REST. Sin detalle no hay tramo: null.
+// La frecuencia («sale cada N min») NO la devuelve Directions, así
+// que no se muestra nunca: nada de frecuencias inventadas.
+export function parseTransitStepDetails(s) {
+  const d = s?.transit || s?.transit_details;
+  if (!d) return null;
+  const line = d.line || {};
+  const text = (v) => (typeof v === "string" ? v : "");
+  return {
+    lineName: text(line.name),
+    lineShortName: text(line.short_name),
+    lineColor: text(line.color),
+    lineTextColor: text(line.text_color),
+    vehicleType: text(line.vehicle?.type),
+    vehicleName: text(line.vehicle?.name),
+    headsign: text(d.headsign),
+    departureStop: text(d.departure_stop?.name),
+    arrivalStop: text(d.arrival_stop?.name),
+    departureTimeText: text(d.departure_time?.text),
+    arrivalTimeText: text(d.arrival_time?.text),
+    numStops: typeof d.num_stops === "number" ? d.num_stops : null,
+  };
+}
+
+// Icono del vehículo de un tramo en transporte (glifo, no emoji de
+// línea: el distintivo de línea es el chip con su color).
+const TRANSIT_VEHICLE_ICONS = {
+  SUBWAY: "🚈",
+  HEAVY_RAIL: "🚆",
+  TRAIN: "🚆",
+  TRAM: "🚊",
+  BUS: "🚌",
+  FERRY: "⛴",
+  CABLE_CAR: "🚡",
+  GONDOLA_LIFT: "🚡",
+  FUNICULAR: "🚡",
+};
+
+export function transitVehicleIcon(vehicleType) {
+  return TRANSIT_VEHICLE_ICONS[vehicleType] || "🚍";
+}
+
+// Distintivo de línea (5 dic 2026, propuesta 2): el nombre corto
+// (TL-2, C120) sobre el color oficial de la línea que devuelve
+// Google; sin color, fondo neutro — nunca se inventa un color de
+// línea. Sin nombre no hay chip.
+export function transitLineChip(transit) {
+  if (!transit) return null;
+  const label = transit.lineShortName || transit.lineName || "";
+  if (!label) return null;
+  return {
+    label,
+    bg: transit.lineColor || "#475569",
+    fg: transit.lineTextColor || "#FFFFFF",
+  };
+}
+
+// Resumen de una ruta en transporte (5 dic 2026, propuesta 2):
+// pasaje (`leg.fare`, solo lo trae TRANSIT), transbordos (un
+// transbordo por cada tramo en transporte después del primero, con
+// la estación donde se hace) y hora de salida/llegada de todo el
+// recorrido. Sin fare Google no publica pasaje: fareText queda ""
+// y la tarjeta no pinta la caja del pasaje, nunca un precio
+// inventado.
+export function parseTransitLeg(leg) {
+  const steps = Array.isArray(leg?.steps) ? leg.steps : [];
+  const transitSteps = steps.filter((s) => s?.travel_mode === "TRANSIT");
+  const fare = leg?.fare || null;
+  const text = (v) => (typeof v === "string" ? v : "");
+  return {
+    fareText: text(fare?.text),
+    fareValue: typeof fare?.value === "number" ? fare.value : null,
+    fareCurrency: text(fare?.currency),
+    transfers: Math.max(0, transitSteps.length - 1),
+    transferStations: transitSteps
+      .slice(0, -1)
+      .map((s) => (s?.transit || s?.transit_details)?.arrival_stop?.name)
+      .filter((n) => typeof n === "string" && n),
+    departureTimeText: text(leg?.departure_time?.text),
+    arrivalTimeText: text(leg?.arrival_time?.text),
+  };
+}
+
+// «Sin transbordos» / «1 transbordo» / «2 transbordos».
+export function formatTransfers(n) {
+  if (!Number.isFinite(n) || n <= 0) return "Sin transbordos";
+  return n === 1 ? "1 transbordo" : `${n} transbordos`;
 }
