@@ -4,9 +4,31 @@
 // se duerme y la síntesis también se pausa sola, así que no hay nada
 // que hacer para eso.
 //
+// En Android la Web Speech API NO existe: el WebView del sistema (el
+// que usa la app de Capacitor) no implementa `window.speechSynthesis`,
+// así que en Android no sonaba nada y ni siquiera salía el botón de
+// voz (5 dic 2026, reporte de Jonathan: en iPhone sí se escucha, en
+// Android no). En Android nativo se usa el motor de texto a voz del
+// sistema vía el plugin `@capacitor-community/text-to-speech`
+// (Capacitor 8): `speak({ text, lang: 'es-MX' })` con QUEUE_FLUSH en
+// el lado nativo, así la locución anterior se corta al llegar la
+// nueva, igual que el `cancel()` de la web. En iOS y en web sigue la
+// Web Speech API como siempre, sin tocar ese camino.
+//
+// El plugin se importa de forma dinámica para no meterlo en el bundle
+// web, y solo se usa cuando Capacitor dice que está registrado
+// (`isPluginAvailable('TextToSpeech')`): en un binario viejo sin el
+// plugin el botón sigue escondido, como hoy. Que el código esté no
+// basta para que suene: hace falta `npx cap sync` + compilar el
+// binario nuevo (42) en la Mac.
+//
 // Todo pasa por `win` (por defecto la ventana real) para poder
 // probarlo con una síntesis falsa: en vitest no hay jsdom ni
 // `window`, así que nunca se toca el global en tiempo de importación.
+// El tercer parámetro `env` es solo para las pruebas: `{ nativeAndroid,
+// tts }` simula la app nativa de Android con un plugin falso.
+
+import { Capacitor } from '@capacitor/core';
 
 // Español de México: la voz que el dispositivo tenga en español.
 export const NAV_VOICE_LANG = "es-MX";
@@ -16,7 +38,62 @@ function speechOf(win) {
   return w?.speechSynthesis ?? null;
 }
 
-export function speechSupported(win) {
+// ¿La app nativa de Android con el plugin de texto a voz registrado?
+// En un binario viejo (sin el plugin) es false y la voz queda como
+// hoy: escondida. En pruebas `env.nativeAndroid` lo simula.
+function nativeTtsAvailable(env) {
+  if (env && typeof env.nativeAndroid === "boolean") return env.nativeAndroid;
+  try {
+    return (
+      Capacitor.isNativePlatform() &&
+      Capacitor.getPlatform() === "android" &&
+      Capacitor.isPluginAvailable("TextToSpeech")
+    );
+  } catch {
+    return false;
+  }
+}
+
+// Cargador del plugin nativo: importación dinámica (no entra en el
+// bundle web). En pruebas `env.tts` lo sustituye por un plugin falso.
+async function loadNativeTts(env) {
+  if (env?.tts) return { TextToSpeech: env.tts };
+  return import("@capacitor-community/text-to-speech");
+}
+
+// Lee con el motor nativo de Android. Nunca lanza: si el plugin no
+// está (binario viejo) o el teléfono no tiene motor TTS, silencio,
+// como hoy. La locución anterior se corta antes (el nativo además
+// usa QUEUE_FLUSH, así que nunca se enciman dos maniobras).
+async function speakNative(text, env) {
+  try {
+    const { TextToSpeech } = await loadNativeTts(env);
+    try {
+      await TextToSpeech.stop();
+    } catch {
+      // Sin locución previa no hay nada que parar.
+    }
+    // Sin voz elegida a mano: `lang: 'es-MX'` hace que el sistema use
+    // su voz en español; si no hay es-MX instalado, Android cae a la
+    // voz en español que tenga. Nunca se inventa una voz.
+    await TextToSpeech.speak({ text, lang: NAV_VOICE_LANG });
+  } catch {
+    // Sin plugin o sin motor: silencio.
+  }
+}
+
+// Para el motor nativo de Android. Nunca lanza.
+async function stopNative(env) {
+  try {
+    const { TextToSpeech } = await loadNativeTts(env);
+    await TextToSpeech.stop();
+  } catch {
+    // Sin plugin no hay nada que parar.
+  }
+}
+
+export function speechSupported(win, env) {
+  if (nativeTtsAvailable(env)) return true;
   const speech = speechOf(win);
   return !!speech && typeof speech.speak === "function" && typeof speech.cancel === "function";
 }
@@ -38,10 +115,18 @@ export function maneuverSpeechText({ action = "", street = "", metersToTurn = nu
 // Lee un texto cancelando antes la locución anterior: al cambiar de
 // paso no se enciman dos maniobras. Devuelve false si no hay síntesis
 // o el texto está vacío (el botón de voz no se muestra en ese caso).
-export function speakManeuver(text, win) {
+// En Android nativo devuelve true y la lectura arranca en segundo
+// plano vía el plugin (si el binario no trae el plugin, el botón ya
+// estaba escondido por `speechSupported`, así que no se llega aquí).
+export function speakManeuver(text, win, env) {
   const clean = String(text || "").trim();
+  if (!clean) return false;
+  if (nativeTtsAvailable(env)) {
+    void speakNative(clean, env);
+    return true;
+  }
   const speech = speechOf(win);
-  if (!clean || !speech) return false;
+  if (!speech) return false;
   try {
     speech.cancel();
     const w = win ?? (typeof window !== "undefined" ? window : null);
@@ -67,7 +152,8 @@ export function speakManeuver(text, win) {
 
 // Calla la voz: al pulsar Finalizar, al salir de navegación o al
 // silenciar con el botón. No falla si no hay síntesis.
-export function stopNavVoice(win) {
+export function stopNavVoice(win, env) {
+  if (nativeTtsAvailable(env)) void stopNative(env);
   const speech = speechOf(win);
   if (!speech) return;
   try {
