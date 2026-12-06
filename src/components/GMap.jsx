@@ -6,7 +6,10 @@ import { bizEmoji, getThumbUrl, isGpsNearActiveCity } from "../lib/utils.js";
 import { selectionZoom, shouldRecenterOnPinsArrival } from "../lib/mapCentering.js";
 import { createOverlayMarker } from "../lib/googleOverlayMarker.js";
 import { haversineMeters } from "../lib/placeIdMatch.js";
-import { isKnownGasBrand } from "../lib/gasBrands.js";
+import { isKnownGasBrand, isPemexGasBrand } from "../lib/gasBrands.js";
+import { isBankAtm } from "../lib/atmBanks.js";
+import { useDataStore } from "../store/useDataStore.js";
+import { getCountryCode } from "../lib/domain.js";
 import { parseRouteSteps, parseTransitLeg } from "../lib/route.js";
 import { smoothMapHeading, pinOffsetForHeading, navArrowOffsetPx, NAV_MAP_HEADING_DEAD_ZONE_DEG, camMoved } from "../lib/navigation.js";
 import { smoothNavStep } from "../lib/navSmoothing.js";
@@ -329,17 +332,32 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // Solo marcas conocidas de gas (30 nov 2026, Jonathan): Google
   // clasifica como gasolinera lugares que no lo son («Refa Aceite»
   // en Tepic es una refaccionaria de aceites). Las de gas se filtran
-  // por nombre con la lista mundial de `src/lib/gasBrands.js`; los
-  // cajeros no se filtran. Se piden 20 de gas porque el filtro
-  // descarta las sin marca y hay que poder completar las 5 más
-  // cercanas; la API cobra por consulta, no por resultado, así que
-  // no cuesta más que pedir 5.
+  // por nombre con la lista mundial de `src/lib/gasBrands.js` — y en
+  // México SOLO Pemex (5 dic 2026, Jonathan, para no saturar el mapa
+  // de gas). Los cajeros se filtran por nombre con la lista de bancos
+  // de `src/lib/atmBanks.js` (solo bancos, nada dentro de tiendas) y
+  // por estado operativo cuando Google lo publica; sin exigir horario
+  // (muchos cajeros 24 h no lo publican y desaparecerían). Se piden
+  // 20 de gas y 20 de cajeros porque los filtros descartan muchos y
+  // hay que poder completar las 5 más cercanas; la API cobra por
+  // consulta, no por resultado, así que no cuesta más que pedir 5.
   const hasUserLocation = Number.isFinite(userLocation?.lat) && Number.isFinite(userLocation?.lng);
+  // ¿La ciudad activa está en México? (5 dic 2026): `cities` trae
+  // `country_code`; las ciudades sin código se tratan como mexicanas,
+  // igual que en el resto de la app.
+  const cities = useDataStore((state) => state.cities);
+  const isMexico = (getCountryCode(cityKey, cities) || "mx").toLowerCase() === "mx";
   // Centro con el que se consultaron los servicios por última vez
   // (30 nov 2026, análisis de la sección): si el usuario se mueve de
   // zona sin cambiar de ciudad, los servicios viejos ya no son los
   // cercanos; se re-consulta al alejarse más de 1 km de ese centro.
   const servicesCenterRef = useRef(null);
+  // País con el que se consultaron los servicios por última vez
+  // (5 dic 2026): `cities` carga después del mapa, así que una
+  // ciudad extranjera empieza como mexicana (el default de
+  // `getCountryCode` es "mx") y corrige al llegar la lista; si el
+  // país cambió desde la última consulta, se vuelve a pedir todo.
+  const servicesCountryRef = useRef(null);
   const servicesRetryTimersRef = useRef([]);
   // Tipos pendientes de cargar para el centro actual (R11, 3 dic
   // 2026): sin este registro, la guarda de 1 km solo miraba si había
@@ -368,6 +386,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       utilityPins.current.forEach(m => m.setMap(null));
       utilityPins.current = [];
       servicesCenterRef.current = null;
+      servicesCountryRef.current = null;
       servicesPendingRef.current = new Set();
       servicesRetriedRef.current = new Set();
       servicesInFlightRef.current = new Set();
@@ -392,6 +411,19 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       utilityPins.current.forEach(m => m.setMap(null));
       utilityPins.current = [];
       servicesCenterRef.current = center;
+      servicesCountryRef.current = isMexico;
+      servicesPendingRef.current = new Set(UTILITY_TYPES);
+      servicesRetriedRef.current = new Set();
+      servicesInFlightRef.current = new Set();
+    } else if (servicesCountryRef.current !== null && servicesCountryRef.current !== isMexico) {
+      // El país cambió desde la última consulta (llegó la lista de
+      // ciudades y la ciudad no era mexicana, o viceversa): los
+      // pines se filtraron con el país equivocado, así que se
+      // limpian y se vuelven a pedir los dos tipos con el filtro
+      // correcto, sin esperar a moverse 1 km.
+      utilityPins.current.forEach(m => m.setMap(null));
+      utilityPins.current = [];
+      servicesCountryRef.current = isMexico;
       servicesPendingRef.current = new Set(UTILITY_TYPES);
       servicesRetriedRef.current = new Set();
       servicesInFlightRef.current = new Set();
@@ -408,11 +440,11 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         headers: {
           'Content-Type': 'application/json',
           'X-Goog-Api-Key': GMAPS_KEY,
-          'X-Goog-FieldMask': 'places.id,places.displayName,places.location',
+          'X-Goog-FieldMask': 'places.id,places.displayName,places.location,places.businessStatus',
         },
         body: JSON.stringify({
           includedTypes: [type],
-          maxResultCount: type === 'gas_station' ? 20 : 5,
+          maxResultCount: 20,
           rankPreference: 'DISTANCE',
           locationRestriction: {
             circle: {
@@ -440,13 +472,20 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           servicesPendingRef.current.delete(type);
           if (!data.places) return;
           // La API no garantiza el orden por distancia: primero el
-          // filtro de marcas (solo gas; los cajeros pasan tal cual),
-          // luego ordenar por haversine desde ti y quedarse solo
-          // con las 5 más cercanas. Si sobreviven menos de 5, se
-          // muestran menos: no se rellena con gasolineras sin marca.
+          // filtro por tipo (gas: solo Pemex en México, lista mundial
+          // fuera; cajeros: solo bancos, nunca dentro de tiendas, y
+          // nunca cerrados cuando Google publica el estado), luego
+          // ordenar por haversine desde ti y quedarse solo con las 5
+          // más cercanas. Si sobreviven menos de 5, se muestran
+          // menos: no se rellena con gasolineras sin marca ni con
+          // cajeros que no sean de banco.
           const nearest = data.places
             .filter((place) => place.location)
-            .filter((place) => type !== 'gas_station' || isKnownGasBrand(place.displayName?.text))
+            .filter((place) => {
+              if (type === 'gas_station') return isMexico ? isPemexGasBrand(place.displayName?.text) : isKnownGasBrand(place.displayName?.text);
+              if (type === 'atm') return isBankAtm(place.displayName?.text, place.businessStatus);
+              return true;
+            })
             .sort((a, b) => haversineMeters(center.lat, center.lng, a.location.latitude, a.location.longitude) - haversineMeters(center.lat, center.lng, b.location.latitude, b.location.longitude))
             .slice(0, 5);
           nearest.forEach((place) => {
@@ -523,7 +562,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       // que el centro no cambió antes de despertar el efecto. Solo
       // se limpian al desmontar el mapa (efecto de abajo).
     };
-  }, [ok, mapReady, cityKey, hasUserLocation, userLocation, servicesSeq]);
+  }, [ok, mapReady, cityKey, hasUserLocation, userLocation, servicesSeq, isMexico]);
 
   // Los reintentos de servicios viven fuera del cleanup de su efecto
   // (R11): solo se cancelan al desmontar el mapa.
