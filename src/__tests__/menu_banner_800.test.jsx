@@ -150,7 +150,7 @@ describe('banner del menú a 800×600 con prioridad (hallazgo #3)', () => {
     const src = read('../components/store/BusinessStore.jsx');
     const bannerAt = src.indexOf('Banner Area');
     expect(bannerAt).toBeGreaterThan(-1);
-    const bannerBlock = src.slice(bannerAt, src.indexOf('Gradient Overlay', bannerAt));
+    const bannerBlock = src.slice(bannerAt, src.indexOf('Close/Back Button', bannerAt));
     expect(bannerBlock).toContain('<OptimizedImage');
     expect(bannerBlock).toContain('widthRequest={800}');
     expect(bannerBlock).toContain('heightRequest={600}');

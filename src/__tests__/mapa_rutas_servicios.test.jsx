@@ -190,10 +190,12 @@ describe('mapa: rutas en vivo (M1)', () => {
     // la medición del alto de la tarjeta).
     expect(mapSrc).toContain('ref={mapWrapRef}');
     // Menos alto vertical: banner de negocio 160 → 110, foto de
-    // evento 373 → 260, títulos y rellenos más justos.
-    expect(mapSrc).toContain('height: 110');
+    // evento 373 → 260, títulos y rellenos más justos. Al viajar el
+    // banner se reduce a 64 (5 dic 2026, propuesta 1), y el póster
+    // del evento también (260 → 64).
+    expect(mapSrc).toContain('height: navActive ? 64 : 110');
     expect(mapSrc).not.toContain('height: 160');
-    expect(mapSrc).toContain('height: 260');
+    expect(mapSrc).toContain('height: navActive ? 64 : 260');
     expect(mapSrc).not.toContain('height: 373');
     expect(mapSrc).toContain('padding: "10px 14px 12px"');
     // Servicio y compacta con el inferior en 6 (30 nov 2026,

@@ -3,8 +3,8 @@ import { Suspense, useCallback, useEffect, useMemo, useState, useRef } from "rea
 import { m, AnimatePresence } from "framer-motion";
 import { FONT_BIZ } from "../lib/constants.js";
 
-import { getThumbUrl, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, categoryEmoji, bizEmoji, googleMapsDirectionsUrl } from "../lib/utils";
-import { ROUTE_MODES, getRouteMode, formatRouteDistance, formatRouteDuration, formatArrivalTime, formatTransfers, routeStepManeuverIcon, transitLineChip, transitVehicleIcon } from "../lib/route.js";
+import { getThumbUrl, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, categoryEmoji, bizEmoji } from "../lib/utils";
+import { ROUTE_MODES, getRouteMode, formatRouteDistance, formatRouteDuration, formatArrivalTime, formatTransfers, routeStepManeuverIcon, transitLineChip, transitVehicleIcon, groupTransitSegments, transitSegmentDisplay } from "../lib/route.js";
 import { updateNavigation, splitStepInstruction, bearingFromAnchor, routeStartBearing, resolveNavHeading, NAV_GPS_FRESH_MS, NAV_OFF_ROUTE_FIXES, NAV_BAD_FIX_ACCURACY_METERS, NAV_LOW_ACCURACY_RECOVER_FIXES, nextOffRouteStreak } from "../lib/navigation.js";
 import { speakManeuver, stopNavVoice, speechSupported, maneuverSpeechText } from "../lib/navVoice.js";
 import { snapNavPosition } from "../lib/navSmoothing.js";
@@ -157,6 +157,24 @@ export default function MapView() {
   useEffect(() => { setNavLogoFailed(false); }, [mapPin?.id]);
   const routeInfoRef = useRef(routeInfo);
   routeInfoRef.current = routeInfo;
+  // Tramos de la navegación guiada en transporte (5 dic 2026,
+  // propuesta 1): los pasos crudos se agrupan en tramos (a pie /
+  // tren / transbordo) y la maquinaria de navegación trabaja sobre
+  // ellos, no sobre los pasos — `navRouteSteps` es la lista que
+  // alimenta `updateNavigation`, el snap y el rumbo inicial. En los
+  // demás modos son los pasos crudos de siempre.
+  const transitSegments = useMemo(
+    () => (routeMode === "TRANSIT" && routeInfo?.steps?.length ? groupTransitSegments(routeInfo.steps) : null),
+    [routeMode, routeInfo]
+  );
+  const navRouteSteps = (routeMode === "TRANSIT" && transitSegments?.length) ? transitSegments : routeInfo?.steps;
+  const navRouteStepsRef = useRef(navRouteSteps);
+  navRouteStepsRef.current = navRouteSteps;
+  // Último tramo de transporte conocido (E-A, como la maniobra de
+  // Auto): mientras se recalcula, routeInfo es null y el banner del
+  // tramo se desmontaría; se muestra el guardado hasta que llegue la
+  // ruta nueva.
+  const lastTransitSegmentRef = useRef(null);
   // Última maniobra conocida (E-A, 1 dic 2026): al recalcular
   // (cambio de modo o desvío) routeInfo se vuelve null y navNextStep
   // también, así que la sección oscura se desmontaba y la tarjeta se
@@ -210,6 +228,7 @@ export default function MapView() {
     offRouteStreakRef.current = 0;
     routeSignatureRef.current = null;
     lastNavManeuverRef.current = null;
+    lastTransitSegmentRef.current = null;
     gpsErrorToastedRef.current.clear();
   };
   const stopNavigationRef = useRef(stopNavigation);
@@ -232,11 +251,9 @@ export default function MapView() {
   };
 
   const startNavigation = (originOverride) => {
-    // Sin navegación guiada en transporte (5 dic 2026, propuesta 2):
-    // el itinerario es el producto, no el giro a giro; el botón
-    // «Iniciar ruta» no sale en ese modo y este guarda cubre el
-    // arranque automático desde la tarjeta.
-    if (routeMode === "TRANSIT") return;
+    // En transporte la navegación guiada es por tramos (5 dic 2026,
+    // propuesta 1): el avance usa los tramos agrupados
+    // (navRouteSteps), no los pasos crudos.
     if (!mapPin || !routeInfo?.steps?.length) return;
     const origin = originOverride || userCoords || navPositionRef.current;
     if (!origin) {
@@ -264,7 +281,7 @@ export default function MapView() {
     // Rumbo inicial por la ruta (quieto, sin rumbo de GPS todavía):
     // la flecha apunta por el primer tramo en vez de al norte. El
     // GPS o la orientación del teléfono lo corrigen en cuanto llegan.
-    routeBearingRef.current = routeStartBearing(routeInfo.steps, origin);
+    routeBearingRef.current = routeStartBearing(navRouteStepsRef.current, origin);
     // El ancla del rumbo por desplazamiento arranca en el origen:
     // el primer rumbo por desplazamiento se mide desde aquí.
     headingAnchorRef.current = origin;
@@ -299,10 +316,9 @@ export default function MapView() {
   const startNavWhenReadyRef = useRef(null);
   const startRouteFromCard = () => {
     if (!mapPin) return;
-    // Desde la tarjeta en transporte no se navega (5 dic 2026,
-    // propuesta 2): se vuelve a Auto y la ruta se pide en ese modo
-    // para arrancar la navegación como siempre.
-    if (routeMode === "TRANSIT") setRouteMode("DRIVING");
+    // En transporte también se navega (5 dic 2026, propuesta 1): el
+    // modo se queda como está y la navegación arranca guiada por
+    // tramos cuando llegue la ruta.
     // Permiso de orientación DENTRO del gesto del tap (R1): el
     // arranque corre después, en un efecto fuera de gesto, y en iOS
     // ahí ya no se puede pedir. Una sola vez por sesión.
@@ -421,9 +437,14 @@ export default function MapView() {
         // Fuera de ruta (más de 50 m) el snap devuelve la cruda, así
         // que al desviarse la flecha vuelve sola a su posición real.
         const info = routeInfoRef.current;
-        if (!info?.steps?.length) { setNavPosition(next); return; }
-        const progress = updateNavigation(info.steps, navStepIndexRef.current, next, info.distanceMeters, info.durationSeconds);
-        setNavPosition(snapNavPosition(next, info.steps, navStepIndexRef.current));
+        // En transporte el avance es por tramos agrupados, no por
+        // pasos crudos (propuesta 1); en los demás modos, los pasos
+        // de siempre. La distancia y el tiempo totales son los de la
+        // ruta entera, así que lo que queda se escala igual.
+        const steps = navRouteStepsRef.current;
+        if (!info || !steps?.length) { setNavPosition(next); return; }
+        const progress = updateNavigation(steps, navStepIndexRef.current, next, info.distanceMeters, info.durationSeconds);
+        setNavPosition(snapNavPosition(next, steps, navStepIndexRef.current));
         // Un solo fix fuera de ruta no dispara el recálculo: hacen
         // falta 2 fixes seguidos con buena precisión (E3).
         offRouteStreakRef.current = nextOffRouteStreak(offRouteStreakRef.current, progress.offRoute, accuracy);
@@ -552,7 +573,7 @@ export default function MapView() {
     // no se vacía el progreso con setNavProgress(null)).
     const posNow = navPositionRef.current || navOrigin;
     if (posNow && routeInfo?.steps?.length) {
-      setNavProgress(updateNavigation(routeInfo.steps, 0, posNow, routeInfo.distanceMeters, routeInfo.durationSeconds));
+      setNavProgress(updateNavigation(navRouteStepsRef.current, 0, posNow, routeInfo.distanceMeters, routeInfo.durationSeconds));
     }
     // El panel conserva el último progreso hasta que llegue el nuevo
     // (E14): no se vacía con setNavProgress(null).
@@ -561,7 +582,7 @@ export default function MapView() {
     // sin orientación del teléfono, no se queda en el norte).
     const pos = navPositionRef.current || navOrigin;
     if (Date.now() - gpsHeadingAtRef.current > NAV_GPS_FRESH_MS) {
-      routeBearingRef.current = routeStartBearing(routeInfo?.steps, pos);
+      routeBearingRef.current = routeStartBearing(navRouteStepsRef.current, pos);
       if (routeBearingRef.current != null) setNavHeading(routeBearingRef.current);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -589,6 +610,28 @@ export default function MapView() {
   const maneuverStep = navNextStep ?? lastNavManeuverRef.current?.step;
   const maneuverSplit = navNextSplit ?? lastNavManeuverRef.current?.split;
   const maneuverMeters = navProgress?.metersToTurn ?? lastNavManeuverRef.current?.metersToTurn;
+  // Tramo actual en transporte (5 dic 2026, propuesta 1): la barra
+  // azul muestra el tramo en el que se va, no la siguiente maniobra
+  // — en el camión lo que importa es en qué línea vas y dónde bajar.
+  // El índice es el del avance: navProgress.stepIndex ya es índice
+  // de tramo en transporte, porque updateNavigation trabaja sobre
+  // los tramos agrupados (navRouteSteps).
+  const transitSegmentIndex = (navActive && routeMode === "TRANSIT" && transitSegments?.length)
+    ? Math.min(navProgress?.stepIndex ?? 0, transitSegments.length - 1)
+    : null;
+  const transitDisplay = transitSegmentIndex != null
+    ? transitSegmentDisplay(transitSegments, transitSegmentIndex, mapPin?.name || mapPin?.title || "")
+    : null;
+  if (navActive && routeMode === "TRANSIT" && transitDisplay) {
+    lastTransitSegmentRef.current = { display: transitDisplay, metersToTurn: navProgress?.metersToTurn };
+  }
+  const transitBannerDisplay = transitDisplay ?? lastTransitSegmentRef.current?.display;
+  const transitBannerMeters = navProgress?.metersToTurn ?? lastTransitSegmentRef.current?.metersToTurn;
+  // Progreso total del viaje para la barra del banner (0–1): lo que
+  // queda entre lo que mide la ruta entera.
+  const transitProgressFrac = (navProgress?.remainingMeters != null && routeInfo?.distanceMeters > 0)
+    ? Math.max(0, Math.min(1, 1 - navProgress.remainingMeters / routeInfo.distanceMeters))
+    : 0;
   // Hora de llegada (30 nov 2026, Jonathan): ahora + tiempo restante
   // de la ruta; se actualiza sola con cada fix de GPS, como el tiempo
   // restante, y desaparece con la barra al salir de navegación. Sin
@@ -602,6 +645,10 @@ export default function MapView() {
   // habla cuando cambia el paso o se reactiva la voz: el progreso
   // cambia en cada fix de GPS, pero no está en las dependencias.
   useEffect(() => {
+    // En transporte la voz la lleva el efecto de tramos de abajo:
+    // aquí se leerían giros («Gira a la derecha…») que no existen
+    // en el itinerario.
+    if (routeMode === "TRANSIT") return;
     if (!navActive || !navVoiceOn || !navNextStep || !navNextSplit) return;
     const text = maneuverSpeechText({
       action: navNextSplit.action,
@@ -613,6 +660,16 @@ export default function MapView() {
     return () => stopNavVoice();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navActive, navVoiceOn, navNextStep?.text, navProgress?.stepIndex]);
+  // Voz en transporte (propuesta 1): lee el tramo al cambiar —
+  // «Camina hasta Del Ladrillero», «Sube al C41-V1 dirección
+  // Chulavista» — y se calla al cambiar de tramo, como en Auto.
+  useEffect(() => {
+    if (routeMode !== "TRANSIT") return;
+    if (!navActive || !navVoiceOn || !transitDisplay?.speech) return;
+    speakManeuver(transitDisplay.speech);
+    return () => stopNavVoice();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navActive, navVoiceOn, routeMode, transitSegmentIndex]);
   // Tick de la llegada (1 dic 2026): sin re-render la hora no se
   // mueve (ver comentario de navNowMs). Cada 20 s mientras navega.
   useEffect(() => {
@@ -658,11 +715,39 @@ export default function MapView() {
     </div>
     <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, fontSize: 24, color: "#FFFFFF", fontWeight: 800, whiteSpace: "nowrap", flexShrink: 0 }}>{formatRouteDistance(maneuverMeters)}</div>
   </>) : null;
-  const navManeuverSection = navActive && maneuverStep && maneuverSplit ? (
+  const navManeuverSection = navActive && routeMode !== "TRANSIT" && maneuverStep && maneuverSplit ? (
     <div aria-live="polite" onClick={(e) => e.stopPropagation()} style={{ background: "#1877F2", margin: "0 -14px -6px", padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>{navManeuverInner}</div>
   ) : null;
-  const navManeuverSectionInset = navActive && maneuverStep && maneuverSplit ? (
+  const navManeuverSectionInset = navActive && routeMode !== "TRANSIT" && maneuverStep && maneuverSplit ? (
     <div aria-live="polite" onClick={(e) => e.stopPropagation()} style={{ background: "#1877F2", margin: "0", padding: "12px 14px", display: "flex", alignItems: "center", gap: 12 }}>{navManeuverInner}</div>
+  ) : null;
+  // Sección del tramo actual en transporte (propuesta 1): misma
+  // barra azul #1877F2 que en Auto, con el tramo en grande y la
+  // barra fina de progreso del viaje debajo. A pie, a la derecha
+  // van los metros que faltan del tramo (en vivo); en transporte,
+  // las estaciones que faltan (o la hora de llegada del tramo). Las
+  // dos variantes son las mismas que en Auto: con sangrado para la
+  // compacta y servicios, sin margen para evento y negocio.
+  const transitManeuverInner = (navActive && routeMode === "TRANSIT" && transitBannerDisplay) ? (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <span style={{ fontSize: 34, color: "#FFFFFF", fontWeight: 800, lineHeight: 1, flexShrink: 0 }}>{transitBannerDisplay.icon}</span>
+        <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 13, color: "rgba(255,255,255,0.85)", fontWeight: 600, lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{transitBannerDisplay.small}</div>
+          <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{transitBannerDisplay.big}</div>
+        </div>
+        <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, fontSize: transitBannerDisplay.kind === "transit" && transitBannerDisplay.right && transitBannerDisplay.right.length > 10 ? 16 : 24, color: "#FFFFFF", fontWeight: 800, whiteSpace: "nowrap", flexShrink: 0 }}>{transitBannerDisplay.kind === "transit" ? transitBannerDisplay.right : formatRouteDistance(transitBannerMeters)}</div>
+      </div>
+      <div style={{ height: 3, background: "rgba(255,255,255,0.25)", borderRadius: 2, overflow: "hidden" }}>
+        <div style={{ width: `${Math.round(transitProgressFrac * 100)}%`, height: "100%", background: "#FFFFFF", borderRadius: 2 }} />
+      </div>
+    </div>
+  ) : null;
+  const transitManeuverSection = navActive && routeMode === "TRANSIT" && transitBannerDisplay ? (
+    <div aria-live="polite" onClick={(e) => e.stopPropagation()} style={{ background: "#1877F2", margin: "0 -14px -6px", padding: "12px 14px" }}>{transitManeuverInner}</div>
+  ) : null;
+  const transitManeuverSectionInset = navActive && routeMode === "TRANSIT" && transitBannerDisplay ? (
+    <div aria-live="polite" onClick={(e) => e.stopPropagation()} style={{ background: "#1877F2", margin: "0", padding: "12px 14px" }}>{transitManeuverInner}</div>
   ) : null;
   // Sin «Ver pasos» (2 dic 2026, Jonathan): la lista de pasos ya
   // no se despliega desde la tarjeta — una vez navegando, el panel
@@ -736,11 +821,9 @@ export default function MapView() {
   // actual, no desde donde se inició (E6, 30 nov 2026, análisis de la
   // sección): si no, la línea nueva arranca por detrás del usuario y
   // dispara «Recalculando ruta…» en cuanto llega el primer fix.
+  // Cambiar a Transporte navegando (5 dic 2026, propuesta 1): la
+  // navegación sigue, guiada por tramos — no se para como antes.
   const changeRouteMode = (mode) => {
-    // Cambiar a Transporte navegando (5 dic 2026, propuesta 2): la
-    // navegación guiada no vale para el tren, así que se para antes
-    // de cambiar el modo; en los demás modos sigue como siempre.
-    if (navActive && mode === "TRANSIT") stopNavigation();
     if (navActive && navPositionRef.current) setNavOrigin(navPositionRef.current);
     setRouteMode(mode);
     setRouteAltIndex(0);
@@ -791,11 +874,16 @@ export default function MapView() {
     }
     return (
       <>
-        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+        {/* Píldoras de modo (5 dic 2026, propuesta 1): sin partirse —
+            «A pie» se partía en «A» / «pie» porque el botón podía
+            encogerse y el texto saltaba de línea. Con nowrap + sin
+            encoger, la etiqueta siempre va en una línea; en pantallas
+            muy estrechas la píldora entera baja a la siguiente fila. */}
+        <div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap" }}>
           {ROUTE_MODES.map(m => {
             const isSel = routeMode === m.id;
             return (
-              <button key={m.id} className="press" aria-pressed={isSel} onClick={(e) => { e.stopPropagation(); changeRouteMode(m.id); }} style={{ display: "flex", alignItems: "center", gap: 5, padding: "5px 10px", background: isSel ? (onImage ? "#FFFFFF" : (cDark ? "#FFFFFF" : "#1877F2")) : (onImage ? "rgba(255,255,255,0.15)" : "transparent"), color: isSel ? (onImage ? "#18181B" : (cDark ? "#18181B" : "#FFFFFF")) : (onImage ? "#FFFFFF" : navT.sub), border: `1px solid ${isSel ? "transparent" : (onImage ? "rgba(255,255,255,0.35)" : navT.border)}`, borderRadius: 9999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+              <button key={m.id} className="press" aria-pressed={isSel} onClick={(e) => { e.stopPropagation(); changeRouteMode(m.id); }} style={{ display: "flex", alignItems: "center", gap: 4, padding: "5px 8px", whiteSpace: "nowrap", flexShrink: 0, background: isSel ? (onImage ? "#FFFFFF" : (cDark ? "#FFFFFF" : "#1877F2")) : (onImage ? "rgba(255,255,255,0.15)" : "transparent"), color: isSel ? (onImage ? "#18181B" : (cDark ? "#18181B" : "#FFFFFF")) : (onImage ? "#FFFFFF" : navT.sub), border: `1px solid ${isSel ? "transparent" : (onImage ? "rgba(255,255,255,0.35)" : navT.border)}`, borderRadius: 9999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
                 <span style={{ fontSize: 13 }}>{m.emoji}</span>
                 <span>{m.label}</span>
               </button>
@@ -916,7 +1004,12 @@ export default function MapView() {
   // de línea, tiempos por tramo, transbordos y hora de llegada, más
   // «Otras opciones» para cambiar de alternativa. Vive dentro de la
   // tarjeta del pin, debajo de las píldoras de modo, solo con el modo
-  // Transporte y ruta calculada. La línea de tiempo Y las
+  // Transporte y ruta calculada. En modo guiado (propuesta 1):
+  // NO se puede cambiar de alternativa — la línea de tiempo se
+  // esconde navegando (!navActive) y un recálculo tras un desvío
+  // vuelve a la alternativa 0 (handleRouteInfo resetea el índice) —
+  // lo más simple: el viaje guiado sigue la alternativa elegida en
+  // la vista previa. La línea de tiempo Y las
   // alternativas van en el MISMO contenedor con scroll (máx. 260):
   // fuera de él, la tarjeta crecía hasta tapar el mapa entero y la
   // línea de la ruta y las líneas de tren (TransitLayer) no se veían.
@@ -1326,7 +1419,10 @@ export default function MapView() {
               onClick={() => { setOpenedFromMap(true); setSelectedEvent(mapPin); setMapPin(null); }}
             >
               <div className="scale-in-center" style={{ background: navT.white, borderRadius: 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${navT.border}`, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
-              <div style={{ width: "100%", height: 260, background: "#111", position: "relative" }}>
+              {/* Póster del evento: al viajar se reduce a 64 (5 dic
+                  2026, propuesta 1) — desplegada, la tarjeta no debe
+                  tapar el mapa con el póster. */}
+              <div style={{ width: "100%", height: navActive ? 64 : 260, background: "#111", position: "relative" }}>
                 <button onClick={(e) => { e.stopPropagation(); setMapPin(null); }} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
                   <Icon name="x" size={14} color={glassCircleIcon} />
                 </button>
@@ -1343,7 +1439,7 @@ export default function MapView() {
                     else if (diff === 1) countdownStr = t("mapa_manana", "Mañana");
                     else if (diff > 1) countdownStr = t("mapa_faltan_dias", `Faltan ${diff} días`, {diff});
                   }
-                  return countdownStr ? (
+                  return countdownStr && !navActive ? (
                     <div style={{ position: "absolute", bottom: 88, left: "50%", transform: "translateX(-50%)", zIndex: 5, background: "#111111", color: "#fff", padding: "4px 10px", borderRadius: 10, fontSize: 9, fontWeight: 800, textTransform: "uppercase", lineHeight: 1.2, letterSpacing: 0.5, boxShadow: "0 2px 8px rgba(0, 0, 0, 0.5)" }}>
                       {countdownStr}
                     </div>
@@ -1388,6 +1484,7 @@ export default function MapView() {
                 </button>
               )}
               {navManeuverSectionInset}
+              {transitManeuverSectionInset}
               </div>
             </m.div>
           )}
@@ -1423,8 +1520,10 @@ export default function MapView() {
               }}
             >
               <div className="scale-in-center" style={{ background: navT.white, borderRadius: 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${navT.border}`, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
-              {/* Imagen Banner */}
-              <div style={{ width: "100%", height: 110, background: navT.bg, position: "relative" }}>
+              {/* Imagen Banner: al viajar se reduce a 64 (5 dic 2026,
+                  propuesta 1) — desplegada, la tarjeta no debe tapar
+                  el mapa con la foto. */}
+              <div style={{ width: "100%", height: navActive ? 64 : 110, background: navT.bg, position: "relative" }}>
                 <button onClick={() => setMapPin(null)} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
                   <Icon name="x" size={14} color={glassCircleIcon} />
                 </button>
@@ -1535,20 +1634,6 @@ export default function MapView() {
                   {!hideRouteButton && (<button className="press" onClick={startRouteFromCard} style={{ flex: 1, background: navT.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: navT.bg, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="nav" size={13} color={navT.bg} /> Iniciar ruta</button>)}
                 </div>
                 )}
-                {/* «Abrir en Google Maps» (2 dic 2026, Jonathan: abrir
-                    con Maps en algunas partes): enlace de texto bajo los
-                    dos botones — NO un tercer botón, para no romper el
-                    diseño de la #550. Es la misma URL de direcciones
-                    que «Cómo llegar» de la ficha (goDir). El panel de
-                    ruta (routeControls) vive dentro de esta misma
-                    tarjeta, así que un segundo enlace ahí duplicaría. */}
-                {(() => {
-                  const gmapsUrl = googleMapsDirectionsUrl(mapPin);
-                  if (!gmapsUrl) return null;
-                  return (
-                    <a href={gmapsUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} style={{ alignSelf: "center", fontSize: 12, fontWeight: 700, color: "#0EA5E9", textDecoration: "none", padding: "2px 0", fontFamily: "inherit" }}>{t("mapa_abrir_google_maps", "Abrir en Google Maps")} ↗</a>
-                  );
-                })()}
                 {routeControls()}
                 {transitItinerary}
               </div>
@@ -1562,6 +1647,7 @@ export default function MapView() {
                 </button>
               )}
               {navManeuverSectionInset}
+              {transitManeuverSectionInset}
               </div>
             </m.div>
           )}
@@ -1621,17 +1707,6 @@ export default function MapView() {
                   <button className="press" onClick={startRouteFromCard} style={{ flex: 1, background: navT.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: navT.bg, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="nav" size={13} color={navT.bg} /> Iniciar ruta</button>
                 </div>
                 )}
-                {/* «Abrir en Google Maps» (2 dic 2026, Jonathan): mismo
-                    enlace de texto que en la tarjeta de negocio — la
-                    gasolinera o el cajero también se pueden abrir en
-                    Google Maps desde aquí. */}
-                {(() => {
-                  const gmapsUrl = googleMapsDirectionsUrl(mapPin);
-                  if (!gmapsUrl) return null;
-                  return (
-                    <a href={gmapsUrl} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} style={{ alignSelf: "center", fontSize: 12, fontWeight: 700, color: "#0EA5E9", textDecoration: "none", padding: "2px 0", fontFamily: "inherit" }}>{t("mapa_abrir_google_maps", "Abrir en Google Maps")} ↗</a>
-                  );
-                })()}
                 {routeControls()}
                 {transitItinerary}
                 {/* En navegación, la chevron centrada en el borde
@@ -1644,6 +1719,7 @@ export default function MapView() {
                   </button>
                 )}
                 {navManeuverSection}
+                {transitManeuverSection}
               </div>
             </m.div>
           )}
@@ -1733,6 +1809,7 @@ export default function MapView() {
                   </button>
                 ))}
                 {navManeuverSection}
+                {transitManeuverSection}
               </div>
             </m.div>
           )}
@@ -1741,33 +1818,40 @@ export default function MapView() {
           {/* Barra inferior — Estado 1, vista previa de ruta (30 nov
               2026, como la referencia): distancia por ruta y tiempo
               del modo elegido + botón oscuro «Iniciar ruta». En
-              Transporte (5 dic 2026, propuesta 2): el resumen es
-              tiempo + llegada, pasaje y transbordos, y NO hay botón
-              «Iniciar ruta» — en transporte no hay navegación guiada,
-              el itinerario de la tarjeta es el producto. */}
+              Transporte (5 dic 2026, propuesta 1): el resumen es
+              tiempo + llegada, pasaje y transbordos, Y botón
+              «Iniciar ruta» — entra al modo guiado por tramos. */}
           {mapFullScreen && mapPin && routeInfo && !navActive && (
             <div style={{ position: "absolute", left: 12, right: 12, bottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)", zIndex: 100000, background: NAVT.white, borderRadius: 16, boxShadow: "0 8px 24px rgba(0,0,0,0.2)", padding: "10px 12px", display: "flex", alignItems: "center", gap: 10 }}>
               {routeMode === "TRANSIT" && routeInfo.transit ? (
-                <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatRouteDuration(routeInfo.durationSeconds)}</div>
-                    <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Llegas {routeInfo.transit.arrivalTimeText || formatArrivalTime(routeInfo.durationSeconds)}</div>
+                <>
+                  <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatRouteDuration(routeInfo.durationSeconds)}</div>
+                      <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Llegas {routeInfo.transit.arrivalTimeText || formatArrivalTime(routeInfo.durationSeconds)}</div>
+                    </div>
+                    {routeInfo.transit.fareText ? (
+                      <>
+                        <div style={{ width: 1, alignSelf: "stretch", background: NAVT.border }} />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{routeInfo.transit.fareText}</div>
+                          <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600 }}>Pasaje</div>
+                        </div>
+                      </>
+                    ) : null}
+                    <div style={{ width: 1, alignSelf: "stretch", background: NAVT.border }} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatTransfers(routeInfo.transit.transfers)}</div>
+                      <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{routeInfo.transit.transfers > 0 ? (routeInfo.transit.transferStations[0] ? `en ${routeInfo.transit.transferStations[0]}` : "con cambio de línea") : "Directo"}</div>
+                    </div>
                   </div>
-                  {routeInfo.transit.fareText ? (
-                    <>
-                      <div style={{ width: 1, alignSelf: "stretch", background: NAVT.border }} />
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{routeInfo.transit.fareText}</div>
-                        <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600 }}>Pasaje</div>
-                      </div>
-                    </>
-                  ) : null}
-                  <div style={{ width: 1, alignSelf: "stretch", background: NAVT.border }} />
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatTransfers(routeInfo.transit.transfers)}</div>
-                    <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{routeInfo.transit.transfers > 0 ? (routeInfo.transit.transferStations[0] ? `en ${routeInfo.transit.transferStations[0]}` : "con cambio de línea") : "Directo"}</div>
-                  </div>
-                </div>
+                  {/* «Iniciar ruta» en transporte (5 dic 2026, propuesta 1):
+                      entra al modo guiado por tramos, igual que en Auto.
+                      El resumen ya no es solo informativo. */}
+                  <button className="press" onClick={() => startNavigation()} style={{ background: "#1877F2", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 12px", fontSize: 12, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                    <Icon name="nav" size={15} color="#FFFFFF" /> Iniciar ruta
+                  </button>
+                </>
               ) : (
                 <>
                   <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>

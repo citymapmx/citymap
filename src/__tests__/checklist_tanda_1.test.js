@@ -306,8 +306,11 @@ describe('MAPA-R14: el fallback de zona metropolitana enlaza San Pedro y Bahía'
 describe('MAPA-R15: la maniobra en negocio/evento va sin margen negativo', () => {
   it('hay dos variantes con el mismo contenido: con sangrado y sin margen', () => {
     const map = readSource('../views/MapView.jsx');
-    expect(map).toContain('const navManeuverSection = navActive && maneuverStep && maneuverSplit');
-    expect(map).toContain('const navManeuverSectionInset = navActive && maneuverStep && maneuverSplit');
+    // En Transporte la sección de Auto no se monta (la lleva la
+    // barra de tramos, transitManeuverSection); en los demás modos
+    // es la de siempre.
+    expect(map).toContain('const navManeuverSection = navActive && routeMode !== "TRANSIT" && maneuverStep && maneuverSplit');
+    expect(map).toContain('const navManeuverSectionInset = navActive && routeMode !== "TRANSIT" && maneuverStep && maneuverSplit');
     expect(map).toContain('style={{ background: "#1877F2", margin: "0 -14px -6px"');
     expect(map).toContain('style={{ background: "#1877F2", margin: "0", padding: "12px 14px"');
     expect(map).toContain('const navManeuverInner = (maneuverStep && maneuverSplit) ? (<>');

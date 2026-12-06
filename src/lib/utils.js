@@ -38,8 +38,9 @@ export function whatsappLink(value) {
 
 // URL de Google Maps (direcciones) para un negocio o lugar: misma
 // regla que goDir en App.jsx (coordenadas si las hay; si no, dirección
-// + nombre). La usa el enlace «Abrir en Google Maps» de la tarjeta del
-// pin; «Cómo llegar» de la ficha ya abre esta misma URL vía goDir.
+// + nombre). La usan los botones «Abrir ubicación en Maps» y «Cómo
+// llegar» de BusinessCard; el enlace «Abrir en Google Maps» de la
+// tarjeta del pin se quitó el 5 dic 2026 (Jonathan: es la competencia).
 export function googleMapsDirectionsUrl(b) {
   if (!b) return "";
   const hasCoords = Number.isFinite(Number(b.lat)) && Number.isFinite(Number(b.lng));

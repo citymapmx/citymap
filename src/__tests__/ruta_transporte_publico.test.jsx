@@ -264,9 +264,16 @@ describe('transporte público: modo TRANSIT (propuesta 2)', () => {
     expect(mapSrc).toContain('transitLineChip(step.transit)');
     expect(mapSrc).toContain('transitVehicleIcon(step.transit.vehicleType)');
     expect(mapSrc).not.toContain('Ver pasos (${routeInfo.steps.length})');
-    // Sin navegación guiada en transporte: el botón no sale y el
-    // arranque lo ignora.
-    expect(mapSrc).toContain('if (routeMode === "TRANSIT") return;');
+    // Navegación guiada en transporte (5 dic 2026, propuesta 1):
+    // el botón «Iniciar ruta» SÍ sale en la barra de resumen y el
+    // arranque ya no lo ignora — el modo guiado es por tramos. El
+    // guarda se verifica sobre el cuerpo de startNavigation (la
+    // misma línea existe en el efecto de voz de Auto, donde sí
+    // corresponde).
+    const startAt = mapSrc.indexOf('const startNavigation =');
+    const startBlock = mapSrc.slice(startAt, mapSrc.indexOf('const startRouteFromCard', startAt));
+    expect(startBlock).not.toContain('if (routeMode === "TRANSIT") return;');
+    expect(mapSrc).toContain('transitManeuverSection');
     expect(mapSrc).toContain('routeMode === "TRANSIT" && routeInfo.transit');
   });
 });

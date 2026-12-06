@@ -109,7 +109,7 @@ describe('portada del menú: mismo encuadre que la ficha', () => {
     const store = read('../components/store/BusinessStore.jsx');
     const bannerAt = store.indexOf('Banner Area');
     expect(bannerAt).toBeGreaterThan(-1);
-    const bannerBlock = store.slice(bannerAt, store.indexOf('Gradient Overlay', bannerAt));
+    const bannerBlock = store.slice(bannerAt, store.indexOf('Close/Back Button', bannerAt));
     // Mismo recorte 4:3 + cover que la ficha, pero a 800×600 (la mitad
     // de peso) y con prioridad alta: es el LCP del menú (hallazgo #3).
     expect(bannerBlock).toContain('<OptimizedImage');
