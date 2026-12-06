@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import { buildCityPath } from '../../lib/domain.js';
-import SlidingCategoryTrack from '../ui/SlidingCategoryTrack.jsx';
 import {getCityDisplayName} from '../../hooks/useGeolocation.js';
 import React, { useEffect, memo } from 'react';
 import DebouncedSearchBar from './DebouncedSearchBar.jsx';
@@ -42,6 +42,32 @@ export default memo(function HomeHero({
   activeCity, city, haptic, detectedTown, cities, onSurprise, navigate, cityImg
 }) {
   const routerNavigate = useNavigate();
+  // Hoja «Todas las categorías» del chip «Más» (variante 12, 6 dic
+  // 2026): lista completa real (Explorar + todas las activas).
+  const [moreOpen, setMoreOpen] = React.useState(false);
+  const allCats = React.useMemo(() => [{ id: "explorar", label: t("explorar", "Explorar") }, ...(cats || []).map(c => ({ ...c, label: t(c.label, c.label) }))], [cats, t]);
+  // Ir a una categoría (chip de la fila o fila de la hoja «Más»):
+  // mismo comportamiento en los dos sitios — vibración, activa,
+  // navegación y centrado suave de la activa en la fila.
+  const goToCategory = (c, anchorEl) => {
+    const catSlug = (c.id || "").replace(/\s+/g, '-').toLowerCase();
+    const catUrl = `${buildCityPath(activeCity, cities)}${c.id === "explorar" ? "" : "/c/" + catSlug}`;
+    haptic?.("light");
+    setActiveCat?.(c.id);
+    routerNavigate(catUrl);
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    anchorEl?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
+    if (c.id === "explorar") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+  // Cerrar la hoja «Más» con Escape.
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKey = (e) => { if (e.key === "Escape") setMoreOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [moreOpen]);
   const cityName = getCityDisplayName(activeCity, cities, city || detectedTown).split(",")[0];
   // Fondo con la foto de la ciudad (la misma que sube Jonathan, bg_image):
   // solo cuando la ciudad tiene foto; las demás se quedan como hoy.
@@ -320,60 +346,111 @@ export default memo(function HomeHero({
       </div>
     </div>
 
-    {/* Categorías debajo de la foto, sobre el fondo de la página —
-        variante 3 «Píldora flotante oscura» (6 dic 2026, elección de
-        Jonathan en `propuestas-barra-de-categorias`): una sola cápsula
-        oscura #131a24, radio 999, padding 5 y sombra
-        0 6px 18px rgba(10,22,40,.25), flotando con 12 px de aire a cada
-        lado; la activa es una píldora blanca #fff con texto e icono en
-        #131a24 y peso 800; las inactivas van en blanco al 60%. Tokens
-        exactos de la maqueta, en claro y en oscuro (la píldora es
-        oscura en los dos modos). Decisiones al llevarla al sitio:
-        iconos de 16 px + gap 6 (el sistema de la PR #595, la maqueta
-        usa 19 px/7 px), texto a 14 px (la maqueta, .84rem ≈ 13,4 px),
-        y SIN el velo `scroll-fade-x`: su máscara fundiría el propio
-        borde derecho de la cápsula; el corte de la última categoría
-        por el radio avisa que hay más. Al tocar una categoría, la
-        activa se centra con desplazamiento suave dentro de la
-        píldora, como en la maqueta. */}
-    {!search && <div style={{ padding: "2px 12px" }}>
-          <SlidingCategoryTrack dark={dark} selectedKey={activeCat} variant="dot" className="home-category-track" style={{ display: "flex", alignItems: "stretch", overflowX: "auto", padding: 5, gap: 2, scrollbarWidth: "none", WebkitOverflowScrolling: "touch", background: "#131a24", borderRadius: 999, boxShadow: "0 6px 18px rgba(10,22,40,0.25)" }}>
-            <style>{`.home-category-track > .sliding-category-indicator { display: none; }`}</style>
-            {!dbReady ? [1, 2, 3, 4, 5].map(i => <Sk key={i} w={76} h={38} r={999} dark style={{ flexShrink: 0 }} />)
-              : [{id: "explorar", label: t("explorar", "Explorar")}, ...(cats || []).map(c => ({ ...c, label: t(c.label, c.label) }))].map((c) => {
+    {/* Categorías debajo de la foto — variante 12 «Google Maps · Chips
+        con Más» (6 dic 2026, elección de Jonathan en
+        `propuestas-barra-de-categorias`): REEMPLAZA a la variante 3
+        (píldora flotante oscura). Fila sin fondo propio (transparente,
+        padding 6px 12px, separación 8px, desplazamiento lateral con
+        barra oculta) de píldoras blancas #fff con borde 1px #dadce0,
+        texto #1f1f1f, radio 999, altura 36, padding 0 14px, icono 16 +
+        gap 7, texto 14/600. La activa se invierte a negro #111 (fondo
+        y borde) con texto blanco y peso 700. Al final va el chip
+        «Más» (⋯) que abre una hoja inferior con TODAS las categorías
+        (Explorar + las del store, con icono); elegir una filtra igual
+        que tocar su chip. Decisiones al llevarla al sitio (la maqueta
+        no implementa el «Más»: es inerte, y habla de 13 categorías
+        sin nombrarlas): la hoja es una hoja inferior propia y la
+        lista es la real del store (Explorar + todas las activas de la
+        ciudad), no las 8 de la maqueta. En modo oscuro las píldoras
+        se adaptan (fondo #2b2f33, borde rgba(255,255,255,.2), texto
+        #e8eaed; la activa es blanca con texto #111) porque la activa
+        negra #111 sería invisible sobre el fondo oscuro. Al tocar
+        una categoría, la activa se centra con desplazamiento suave,
+        como en la maqueta. Sin SlidingCategoryTrack: la activa ya no
+        lleva punto indicador, es la propia píldora negra. */}
+    {!search && <div style={{ padding: "6px 12px" }}>
+          <div className="home-category-chips" style={{ display: "flex", alignItems: "center", gap: 8, overflowX: "auto", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
+            {!dbReady ? [1, 2, 3, 4, 5].map(i => <Sk key={i} w={76} h={36} r={999} dark={dark} style={{ flexShrink: 0 }} />)
+              : [...allCats, { id: "__mas__" }].map((c) => {
+                if (c.id === "__mas__") {
+                  return (
+                    <button
+                      key="__mas__"
+                      type="button"
+                      aria-label={t("home_mas_categorias", "Más categorías")}
+                      title={t("home_mas_categorias", "Más categorías")}
+                      onClick={() => { haptic?.("light"); setMoreOpen(true); }}
+                      style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, minHeight: 36, boxSizing: "border-box", padding: "0 12px", borderRadius: 999, background: dark ? "#2b2f33" : "#FFFFFF", border: `1px solid ${dark ? "rgba(255,255,255,0.2)" : "#dadce0"}`, color: dark ? "#e8eaed" : "#1f1f1f", fontSize: "1.05rem", lineHeight: 1, cursor: "pointer" }}
+                    >⋯</button>
+                  );
+                }
                 const isActive = activeCat === c.id;
                 const catSlug = (c.id || "").replace(/\s+/g, '-').toLowerCase();
                 const catUrl = `${buildCityPath(activeCity, cities)}${c.id === "explorar" ? "" : "/c/" + catSlug}`;
-                
+
                 return (
-                  <a 
+                  <a
                     href={catUrl}
-                    aria-current={isActive ? "page" : undefined} 
-                    key={c.id} 
-                    onClick={(e) => { 
+                    aria-current={isActive ? "page" : undefined}
+                    key={c.id}
+                    onClick={(e) => {
                       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                      e.preventDefault(); 
-                      haptic?.("light"); 
-                      setActiveCat?.(c.id);
-                      routerNavigate(catUrl);
-                      // Centrar la activa en la píldora (variante 3):
-                      // solo horizontal; con movimiento reducido, salto
-                      // directo sin animación.
-                      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-                      e.currentTarget.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
-                      if (c.id === "explorar") {
-                        window.scrollTo({ top: 0, behavior: "smooth" });
-                      }
-                    }} 
-                    style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", textDecoration: "none", flexShrink: 0, minHeight: 38, boxSizing: "border-box", padding: "0 12px", gap: 6, borderRadius: 999, background: isActive ? "#FFFFFF" : "transparent", color: isActive ? "#131a24" : "#FFFFFF", opacity: isActive ? 1 : 0.6, fontSize: 14, fontWeight: isActive ? 800 : 600, lineHeight: "20px", whiteSpace: "nowrap", transition: "color 180ms ease, background-color 180ms ease, opacity 180ms ease" }}
+                      e.preventDefault();
+                      goToCategory(c, e.currentTarget);
+                    }}
+                    style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", textDecoration: "none", flexShrink: 0, minHeight: 36, boxSizing: "border-box", padding: "0 14px", gap: 7, borderRadius: 999, background: isActive ? (dark ? "#FFFFFF" : "#111111") : (dark ? "#2b2f33" : "#FFFFFF"), border: `1px solid ${isActive ? (dark ? "#FFFFFF" : "#111111") : (dark ? "rgba(255,255,255,0.2)" : "#dadce0")}`, color: isActive ? (dark ? "#111111" : "#FFFFFF") : (dark ? "#e8eaed" : "#1f1f1f"), fontSize: 14, fontWeight: isActive ? 700 : 600, lineHeight: "20px", whiteSpace: "nowrap", transition: "color 180ms ease, background-color 180ms ease, border-color 180ms ease" }}
                   >
                     <Icon name={categoryIcon(c.id)} size={16} />
                     {c.label}
                   </a>
                 );
               })}
-          </SlidingCategoryTrack>
+          </div>
         </div>}
+
+    {/* Hoja «Todas las categorías» del chip «Más» (variante 12, 6 dic
+        2026): la maqueta no la implementa, así que la hoja es propia —
+        lista completa real (Explorar + todas las activas), con icono y
+        marca en la activa; elegir una navega igual que su chip y
+        cierra la hoja. Se cierra con la X, tocando fuera o con
+        Escape. Se monta con createPortal en document.body (patrón de
+        ShareCardSheet): sin portal, un ancestro con transform rompe
+        el `position: fixed` y el panel queda fuera de la pantalla. */}
+    {moreOpen && createPortal((
+      <div role="dialog" aria-modal="true" aria-label={t("home_todas_categorias", "Todas las categorías")} style={{ position: "fixed", inset: 0, zIndex: 100000, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+        <div aria-hidden="true" onClick={() => setMoreOpen(false)} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)" }} />
+        <div style={{ position: "relative", width: "100%", maxWidth: 560, maxHeight: "70vh", overflowY: "auto", background: dark ? "#1A1A1A" : "#FFFFFF", color: dark ? "#F4F4F5" : "#18181B", borderRadius: "24px 24px 0 0", padding: "8px 16px calc(16px + env(safe-area-inset-bottom, 0px))", boxShadow: "0 -8px 32px rgba(0,0,0,0.3)" }}>
+          <div aria-hidden="true" style={{ width: 40, height: 4, borderRadius: 999, background: dark ? "rgba(255,255,255,0.25)" : "rgba(0,0,0,0.2)", margin: "4px auto 12px" }} />
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
+            <span style={{ fontSize: 17, fontWeight: 800 }}>{t("home_todas_categorias", "Todas las categorías")}</span>
+            <button type="button" aria-label={t("cerrar", "Cerrar")} onClick={() => setMoreOpen(false)} style={{ width: 36, height: 36, borderRadius: 999, border: "none", background: "transparent", color: "inherit", fontSize: 16, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
+          </div>
+          {allCats.map((c) => {
+            const isActive = activeCat === c.id;
+            const catSlug = (c.id || "").replace(/\s+/g, '-').toLowerCase();
+            const catUrl = `${buildCityPath(activeCity, cities)}${c.id === "explorar" ? "" : "/c/" + catSlug}`;
+            return (
+              <a
+                href={catUrl}
+                aria-current={isActive ? "page" : undefined}
+                key={c.id}
+                onClick={(e) => {
+                  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                  e.preventDefault();
+                  setMoreOpen(false);
+                  goToCategory(c, null);
+                }}
+                style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 4px", textDecoration: "none", color: "inherit", fontSize: 15, fontWeight: isActive ? 800 : 600 }}
+              >
+                <Icon name={categoryIcon(c.id)} size={18} />
+                <span style={{ flex: 1 }}>{c.label}</span>
+                {isActive && <span aria-hidden="true">✓</span>}
+              </a>
+            );
+          })}
+        </div>
+      </div>
+    ), document.body)}
     </>
   );
 });
