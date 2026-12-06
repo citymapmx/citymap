@@ -214,11 +214,12 @@ describe('navegación guiada: los dos estados en la app', () => {
     expect(mapSrc).toContain('mapFullScreen && navActive && (');
   });
 
-  it('Estado 2: la tarjeta va compacta por defecto, con chevron para desplegar', () => {
+  it('Estado 2: la tarjeta va compacta, sin chevron para desplegar (5 dic 2026)', () => {
     expect(mapSrc).toContain('navCompact');
-    expect(mapSrc).toContain('setNavCardExpanded(true)');
-    expect(mapSrc).toContain('setNavCardExpanded(false)');
-    expect(mapSrc).toContain('routeControls(false, (');
+    expect(mapSrc).toContain('const navCompact = navActive;');
+    expect(mapSrc).not.toContain('setNavCardExpanded(true)');
+    expect(mapSrc).not.toContain('setNavCardExpanded(false)');
+    expect(mapSrc).not.toContain('routeControls(false, (');
     // Sin pin o sin pantalla completa no hay navegación que seguir.
     expect(mapSrc).toContain('if (navActive && (!mapPin || !mapFullScreen))');
   });
@@ -279,20 +280,15 @@ describe('navegación guiada: brújula, un solo botón y panel sin duplicar (30 
   });
 
   it('en navegación queda un solo botón arriba a la derecha: el de reducir', () => {
-    // Las 4 chevrons circulares (3 ⌃ para compactar + 1 ⌄ para
-    // desplegar) se solapaban con el botón de reducir en la esquina
-    // superior derecha; el control pasó a una chevron centrada en el
-    // borde inferior de la tarjeta. (La cabecera tocable de la
-    // compacta salió en la revisión del 30 nov 2026: duplicaba la
-    // chevron ⌄ con la misma etiqueta y la misma acción.)
+    // Las 4 chevrons (3 ⌃ para compactar + 1 ⌄ para desplegar) ya no
+    // existen: en navegación la tarjeta no se despliega (5 dic 2026,
+    // Jonathan). Queda solo el botón de reducir en la esquina.
     expect(mapSrc).not.toContain('top: 12, right: 12');
     expect(mapSrc).toContain('name={mapFullScreen ? "minimize-2" : "maximize-2"}');
-    // Las chevrons siguen existiendo, pero centradas abajo, no en
-    // la esquina, y sin el estilo de círculo de vidrio.
-    expect(mapSrc).toContain('Compactar tarjeta');
-    expect(mapSrc).toContain('Desplegar tarjeta');
-    expect(mapSrc).toContain('setNavCardExpanded(true)');
-    expect(mapSrc).toContain('setNavCardExpanded(false)');
+    expect(mapSrc).not.toContain('Compactar tarjeta');
+    expect(mapSrc).not.toContain('Desplegar tarjeta');
+    expect(mapSrc).not.toContain('navCardExpanded');
+    expect(mapSrc).not.toContain('setNavCardExpanded');
   });
 
   it('la brújula sube con la barra inferior y en navegación recentra al usuario', () => {
@@ -335,14 +331,14 @@ describe('revisión de toda la sección del mapa: doble chevron, botón Iniciar 
     expect((mapSrc.match(/\.\.\.glassCircleBtn/g) || []).length).toBe(4);
   });
 
-  it('la cabecera de la compacta ya no duplica la chevron de desplegar', () => {
-    // La cabecera tocable tenía el mismo aria-label y la misma
-    // acción que el botón ⌄ de abajo: dos controles para desplegar
-    // la tarjeta. Solo queda la chevron centrada de abajo, que ya
-    // es de ancho completo.
+  it('la cabecera de la compacta ya no es tocable ni hay chevron de desplegar', () => {
+    // La cabecera tocable salió en la revisión del 30 nov 2026 y la
+    // chevron ⌄ en la del 5 dic 2026 (Jonathan: en navegación la
+    // tarjeta no se despliega): no hay ningún control para
+    // desplegarla.
     expect(mapSrc).not.toContain('role="button"');
-    expect(mapSrc).toContain('aria-label="Desplegar tarjeta"');
-    expect(mapSrc).toContain('setNavCardExpanded(true)');
+    expect(mapSrc).not.toContain('aria-label="Desplegar tarjeta"');
+    expect(mapSrc).not.toContain('setNavCardExpanded(true)');
   });
 
   it('el botón «Iniciar ruta» no sale a pantalla completa (ahí ya estás dentro) y vuelve en incrustado', () => {

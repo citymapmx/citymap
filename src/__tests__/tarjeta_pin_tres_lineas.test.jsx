@@ -35,9 +35,12 @@ describe('tarjeta del pin: quitar 3 líneas (2 dic 2026)', () => {
     expect(mapSrc).not.toContain('showRouteSteps');
     expect(mapSrc).not.toContain('hideSteps');
     expect(mapSrc).not.toContain('aria-expanded={showRouteSteps}');
-    // La firma ya no lleva hideSteps: la compacta pasa solo la chevron.
-    expect(mapSrc).toContain('const routeControls = (onImage, expandChevron = null)');
-    expect(mapSrc).toContain('{routeControls(false, (');
+    // La firma ya no lleva hideSteps ni expandChevron: la compacta
+    // pasa solo el modo (5 dic 2026, Jonathan: la tarjeta ya no se
+    // despliega en navegación).
+    expect(mapSrc).toContain('const routeControls = (onImage) => {');
+    expect(mapSrc).toContain('{routeControls(false)}');
+    expect(mapSrc).not.toContain('{routeControls(false, (');
     expect(mapSrc).not.toContain('routeControls(false, true');
     // Siguen siendo 4 usos de routeControls: evento, negocio,
     // servicio y compacta.
@@ -105,16 +108,19 @@ describe('tarjeta del pin: quitar 3 líneas (2 dic 2026)', () => {
     expect(mapSrc).not.toContain('Abrir en Google Maps');
   });
 
-  it('la compacta en navegación: la chevron ⌄ sigue funcionando, sola en su fila', () => {
-    // Con ruta, routeControls solo pinta la chevron, a la derecha;
-    // sin resumen al lado. La chevron sigue desplegando la tarjeta.
-    expect(nav).toContain('routeControls(false, (');
-    expect(nav).toContain('aria-label="Desplegar tarjeta"');
-    expect(nav).toContain('setNavCardExpanded(true)');
-    expect(rc).toContain('justifyContent: "flex-end"');
-    // La chevron de compactar la tarjeta expandida sigue.
-    expect(mapSrc).toContain('aria-label="Compactar tarjeta"');
-    expect(mapSrc).toContain('setNavCardExpanded(false)');
+  it('la compacta en navegación: sin chevron para desplegar (5 dic 2026, Jonathan)', () => {
+    // En navegación la tarjeta es compacta y ya no se despliega: la
+    // chevron ⌄ de arriba no le ve función. No queda ni la de
+    // desplegar ni las de compactar, ni el estado que las movía.
+    // Con ruta, routeControls no pinta nada debajo de las píldoras.
+    expect(nav).toContain('{routeControls(false)}');
+    expect(nav).not.toContain('routeControls(false, (');
+    expect(rc).toContain('if (routeInfo) {');
+    expect(mapSrc).not.toContain('aria-label="Desplegar tarjeta"');
+    expect(mapSrc).not.toContain('aria-label="Compactar tarjeta"');
+    expect(mapSrc).not.toContain('navCardExpanded');
+    expect(mapSrc).not.toContain('setNavCardExpanded');
+    expect(mapSrc).not.toContain('expandChevron');
   });
 
   it('el panel de maniobra al navegar sigue funcionando', () => {

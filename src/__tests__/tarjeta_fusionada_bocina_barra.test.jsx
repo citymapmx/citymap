@@ -50,8 +50,13 @@ describe('1. bocina junto a las píldoras de modo', () => {
     expect(pills).toContain('toggleNavVoice()');
     expect(pills).toContain('"volume"');
     expect(pills).toContain('"volume_off"');
-    // 36 px, mismo estilo activo oscuro que antes.
-    expect(pills).toContain('width: 36, height: 36');
+    // 28 px, a la altura de las píldoras (5 dic 2026, Jonathan: a
+    // 36 px no cabía junto a Bici y bajaba a su propia fila).
+    expect(pills).toContain('width: 28, height: 28');
+    // Sin salto de línea: si no cabe, la fila se desplaza en
+    // horizontal, con la barra escondida.
+    expect(mapViewSrc).toContain('flexWrap: "nowrap", overflowX: "auto"');
+    expect(mapViewSrc).toContain('.route-pills-row::-webkit-scrollbar');
   });
 
   it('la bocina aparece una sola vez: ya no está en la barra inferior', () => {

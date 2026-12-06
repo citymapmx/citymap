@@ -63,7 +63,9 @@ describe('Tarjetas de navegación siempre claras en oscuro (1 dic 2026, Jonathan
     const map = src();
     expect(map).toContain('fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 17, color: navT.text, lineHeight: 1.15');
     expect(map).toContain('background: "#F3F4F6", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, flexShrink: 0');
-    expect(map).toContain('<span style={{ fontSize: 14, fontWeight: 800, color: navT.sub, lineHeight: 1 }}>⌄</span>');
+    // 5 dic 2026, Jonathan: sin chevron para desplegar la tarjeta en
+    // navegación (la ⌄ chica del borde derecho se quitó).
+    expect(map).not.toContain('<span style={{ fontSize: 14, fontWeight: 800, color: navT.sub, lineHeight: 1 }}>⌄</span>');
   });
 
   it('los controles de ruta usan la paleta clara en navegación (píldoras, bocina)', () => {
