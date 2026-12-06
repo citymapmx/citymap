@@ -260,7 +260,9 @@ describe('análisis del mapa: E13 servicios gas/cajero con reintento, centro act
     expect(gmapSrc).toContain('if (servicesCenterRef.current === retryCenter) setServicesSeq((s) => s + 1);');
     expect(gmapSrc).toContain('}, 1500);');
     expect(gmapSrc).toContain('if (!r.ok) throw new Error(`Places ${r.status}`)');
-    expect(gmapSrc).toContain('}, [ok, mapReady, cityKey, hasUserLocation, userLocation, servicesSeq]);');
+    // 5 dic 2026: `isMexico` se suma a las deps para re-pedir los
+    // servicios si el país corrige al cargar `cities`.
+    expect(gmapSrc).toContain('}, [ok, mapReady, cityKey, hasUserLocation, userLocation, servicesSeq, isMexico]);');
   });
 });
 

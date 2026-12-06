@@ -37,7 +37,9 @@ describe('fluidez 3: R11 — efecto de servicios', () => {
     // no cambió; el cleanup del efecto ya no cancela temporizadores.
     expect(gmap).toContain('servicesCenterRef.current === retryCenter');
     expect(gmap).toContain('setServicesSeq((s) => s + 1)');
-    expect(gmap).toContain('[ok, mapReady, cityKey, hasUserLocation, userLocation, servicesSeq]');
+    // 5 dic 2026: `isMexico` se suma a las deps para re-pedir los
+    // servicios si el país corrige al cargar `cities`.
+    expect(gmap).toContain('[ok, mapReady, cityKey, hasUserLocation, userLocation, servicesSeq, isMexico]');
     // Un solo reintento por tipo y zona.
     expect(gmap).toContain('const servicesRetriedRef = useRef(new Set());');
     expect(gmap).toContain('servicesRetriedRef.current.has(type)');
