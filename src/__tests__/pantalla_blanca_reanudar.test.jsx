@@ -76,16 +76,16 @@ describe('shouldReloadOnResume',()=>{
     setupSession();
     expect(shouldReloadOnResume({hiddenMs:60*1000,pathname:'/guadalajara/dennys-la-capilla',hasSelected:false,hasSelectedEvent:false})).toBe(true);
   });
-  it('no recarga si la ficha sí tiene su seleccionado',()=>{
+  it('no recarga si la ficha sí tiene su seleccionado (antes de los 10 min)',()=>{
     setupSession();
-    expect(shouldReloadOnResume({hiddenMs:10*60*1000,pathname:'/evento/zapopan/zz-top',hasSelected:false,hasSelectedEvent:true})).toBe(false);
-    expect(shouldReloadOnResume({hiddenMs:10*60*1000,pathname:'/guadalajara/dennys-la-capilla',hasSelected:true,hasSelectedEvent:false})).toBe(false);
+    expect(shouldReloadOnResume({hiddenMs:5*60*1000,pathname:'/evento/zapopan/zz-top',hasSelected:false,hasSelectedEvent:true})).toBe(false);
+    expect(shouldReloadOnResume({hiddenMs:5*60*1000,pathname:'/guadalajara/dennys-la-capilla',hasSelected:true,hasSelectedEvent:false})).toBe(false);
   });
-  it('no recarga por un cambio rápido de app ni fuera de una ficha',()=>{
+  it('no recarga por un cambio rápido de app ni fuera de una ficha (antes de los 10 min)',()=>{
     setupSession();
     expect(shouldReloadOnResume({hiddenMs:30*1000,pathname:'/evento/zapopan/zz-top',hasSelected:false,hasSelectedEvent:false})).toBe(false);
-    expect(shouldReloadOnResume({hiddenMs:10*60*1000,pathname:'/eventos/guadalajara',hasSelected:false,hasSelectedEvent:false})).toBe(false);
-    expect(shouldReloadOnResume({hiddenMs:10*60*1000,pathname:'/',hasSelected:false,hasSelectedEvent:false})).toBe(false);
+    expect(shouldReloadOnResume({hiddenMs:9*60*1000,pathname:'/eventos/guadalajara',hasSelected:false,hasSelectedEvent:false})).toBe(false);
+    expect(shouldReloadOnResume({hiddenMs:9*60*1000,pathname:'/',hasSelected:false,hasSelectedEvent:false})).toBe(false);
   });
   it('la guardia evita recargar dos veces seguidas',()=>{
     const storage = setupSession();

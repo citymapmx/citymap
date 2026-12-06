@@ -89,7 +89,7 @@ describe('ruta /negocios registrada en todas las listas del sistema', () => {
 describe('ruta /negocios montada en el router', () => {
   it('AppRouter.jsx tiene el lazy import de BusinessLanding', () => {
     const src = read('../router/AppRouter.jsx');
-    expect(src).toContain("const BusinessLanding = React.lazy(() => import('../components/BusinessLanding.jsx'));");
+    expect(src).toContain("const BusinessLanding = lazyWithTimeout(() => import('../components/BusinessLanding.jsx'));");
   });
 
   it('AppRouter.jsx tiene <Route path="/negocios"', () => {
@@ -165,7 +165,7 @@ describe('/precios redirige a /negocios y PlansPage ya no existe', () => {
 
   it('App.jsx: con un plan pendiente se abre el modal de pago (PlanPaymentModal)', () => {
     const src = read('../App.jsx');
-    expect(src).toContain("const PlanPaymentModal = lazy(() => import('./components/PlanPaymentModal.jsx'));");
+    expect(src).toContain("const PlanPaymentModal = lazyWithTimeout(() => import('./components/PlanPaymentModal.jsx'));");
     expect(src).toContain('<PlanPaymentModal');
     expect(src).toContain('pendingPlan={pendingPlan}');
     expect(src).toContain('onConsumePendingPlan={() => setPendingPlan(null)}');

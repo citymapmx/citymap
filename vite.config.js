@@ -162,6 +162,28 @@ export default defineConfig({
             }
           },
           {
+            // App congelada al reanudar (dic 2026): los chunks JS de la
+            // app llevan hash de contenido en el nombre
+            // (assets/App-<hash>.js), así que un archivo cacheado nunca
+            // queda obsoleto: el despliegue nuevo usa nombres nuevos y
+            // el viejo se evapora por maxEntries/maxAge. CacheFirst: al
+            // reanudar tras horas en segundo plano, si la red del
+            // WebView está muerta, el SW sirve el chunk desde la caché
+            // en vez de esperar a la red para siempre (el NetworkFirst
+            // genérico de abajo no tiene timeout de red y se cuelga
+            // igual que el import()). Va ANTES de esa regla genérica:
+            // workbox usa la primera que casa. Solo /assets/*.js.
+            urlPattern: /\/assets\/[^/]+\.js$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'app-js-cache',
+              expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: {
+                statuses: [0, 200]
+              }
+            }
+          },
+          {
             // JS/CSS assets: NetworkFirst so users always get the latest
             urlPattern: /\.(?:js|css)$/,
             handler: 'NetworkFirst',
