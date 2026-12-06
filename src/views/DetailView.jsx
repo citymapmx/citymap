@@ -522,7 +522,7 @@ export default function DetailView() {
                   <SaveHeartButton
                     isFav={favIds.includes(business.id)}
                     onToggle={e => { haptic("light"); toggleFav(business.id, e); }}
-                    size={24}
+                    size={26}
                     overlay
                     title={t('detalle_mis_favoritos', 'Mis favoritos')}
                     ariaLabel={favIds.includes(business.id) ? t('quitar_fav', 'Quitar de favoritos') : t('anadir_fav', 'Añadir a favoritos')}
@@ -535,7 +535,7 @@ export default function DetailView() {
                       tarjeta para Instagram/Facebook. El «Compartir enlace»
                       de antes sigue dentro de la hoja. */}
                   <m.button whileTap={{ scale: 0.85 }} aria-label={t('compartir', 'Compartir')} className="press" onClick={e => { e.stopPropagation(); setShowShareCard(true); }} style={{ padding: 12, background: "transparent", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    <Icon name="share" size={24} color="#fff" style={{ filter: "drop-shadow(0px 2px 4px rgba(0,0,0,0.6))" }} />
+                    <Icon name="share" size={26} color="#fff" style={{ filter: "drop-shadow(0px 2px 4px rgba(0,0,0,0.6))" }} />
                   </m.button>
                 </div>
               </div>
