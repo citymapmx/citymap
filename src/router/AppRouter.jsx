@@ -1,4 +1,5 @@
-import React, { Suspense, useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
+import { lazyWithTimeout } from '../lib/lazyWithTimeout.js';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import ErrorBoundary from '../components/ErrorBoundary.jsx';
@@ -15,16 +16,16 @@ import { isBookingPath } from '../lib/bookingLink.js';
 // arranque de la app y el cambio de ciudad (CityArrivalSplash).
 const LoaderFallback = () => <RouteLoader />;
 
-const ItinerariesList = React.lazy(() => import('../views/ItinerariesList.jsx'));
-const ItineraryDetail = React.lazy(() => import('../views/ItineraryDetail.jsx'));
-const DetailView = React.lazy(() => import('../views/DetailView.jsx'));
-const MenuView = React.lazy(() => import('../views/MenuView.jsx'));
-const WalletView = React.lazy(() => import('../views/WalletView.jsx'));
-const FavsView = React.lazy(() => import('../views/FavsView.jsx'));
-const NotFoundView = React.lazy(() => import('../views/NotFoundView.jsx'));
-const AppLoginView = React.lazy(() => import('../views/AppLoginView.jsx'));
-const ToursView = React.lazy(() => import('../components/ToursView.jsx'));
-const BusinessLanding = React.lazy(() => import('../components/BusinessLanding.jsx'));
+const ItinerariesList = lazyWithTimeout(() => import('../views/ItinerariesList.jsx'));
+const ItineraryDetail = lazyWithTimeout(() => import('../views/ItineraryDetail.jsx'));
+const DetailView = lazyWithTimeout(() => import('../views/DetailView.jsx'));
+const MenuView = lazyWithTimeout(() => import('../views/MenuView.jsx'));
+const WalletView = lazyWithTimeout(() => import('../views/WalletView.jsx'));
+const FavsView = lazyWithTimeout(() => import('../views/FavsView.jsx'));
+const NotFoundView = lazyWithTimeout(() => import('../views/NotFoundView.jsx'));
+const AppLoginView = lazyWithTimeout(() => import('../views/AppLoginView.jsx'));
+const ToursView = lazyWithTimeout(() => import('../components/ToursView.jsx'));
+const BusinessLanding = lazyWithTimeout(() => import('../components/BusinessLanding.jsx'));
 
 // Paths that are NOT the home/category view
 // '/reservar' es solo el sufijo del link directo de reserva

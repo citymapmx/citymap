@@ -41,8 +41,8 @@ describe('hero y js: PageSpeed tras el PR #140', () => {
   });
 
   it('mapa: GMap y MapView se cargan bajo demanda, no en el inicio', () => {
-    expect(app).toContain("const GMap = lazy(() => import('./components/GMap.jsx'))");
-    expect(app).toContain('const MapView = lazy(() => import("./views/MapView.jsx"))');
+    expect(app).toContain("const GMap = lazyWithTimeout(() => import('./components/GMap.jsx'))");
+    expect(app).toContain('const MapView = lazyWithTimeout(() => import("./views/MapView.jsx"))');
     // Sin import estático del mapa en App.jsx.
     expect(app).not.toMatch(/^import\s+.*GMap.*from/m);
     expect(app).not.toMatch(/^import\s+.*MapView.*from/m);
@@ -61,7 +61,7 @@ describe('hero y js: PageSpeed tras el PR #140', () => {
   });
 
   it('admin: AdminPanel es lazy en la app y /admin carga su propio bundle', () => {
-    expect(app).toContain('const AdminPanel = lazy(() => import("./components/AdminPanel.jsx"))');
+    expect(app).toContain('const AdminPanel = lazyWithTimeout(() => import("./components/AdminPanel.jsx"))');
     expect(app).not.toMatch(/^import\s+.*AdminPanel.*from/m);
     // La ruta /admin ni siquiera carga la app principal.
     expect(main).toContain("import('./AdminApp.jsx')");

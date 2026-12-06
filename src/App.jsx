@@ -10,8 +10,7 @@ const noopSetView = () => {};
 // Lista estática: vive en módulo para no ser un array nuevo en cada render
 // (invalidaría el useCallback de navigate y el appContextValue memoizado).
 const CITY_SECTIONS = ['map', 'mapa', 'events', 'eventos', 'explorar', 'mis-planes', 'revista', 'experiencias'];
-import { useState, useRef, useEffect, useCallback, lazy as reactLazy, Suspense, useMemo } from "react";
-const lazy = reactLazy;
+import { useState, useRef, useEffect, useCallback, Suspense, useMemo } from "react";
 import { m } from "framer-motion";
 import './App.css';
 import { sb, cloudUpload } from './lib/supabase.js';
@@ -26,8 +25,8 @@ import { useUIStore } from './store/useUIStore.js';
 import { useGeolocation } from './hooks/useGeolocation.js';
 import { useTranslation } from './hooks/useTranslation.js';
 
-const AuthModal = lazy(() => import('./components/AuthModal.jsx'));
-const GalleryModals = lazy(() => import('./components/GalleryModals.jsx'));
+const AuthModal = lazyWithTimeout(() => import('./components/AuthModal.jsx'));
+const GalleryModals = lazyWithTimeout(() => import('./components/GalleryModals.jsx'));
 import { useFavorites } from './hooks/useFavorites.js';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CITY_TZ, FONT_BIZ, EVENT_CATS, getT, MAINTENANCE_MODE } from './lib/constants.js';
@@ -41,32 +40,34 @@ import { isRevistaArticlePath } from './lib/revistaRoute.js';
 import { eventUrl, resolveEventSlug } from './lib/eventUrls.js';
 import { isStayOnInitialPath, resolveHomePath } from './lib/initialRoute.js';
 import { shouldReloadOnResume, claimResumeReload } from './lib/loadRecovery.js';
+import { lazyWithTimeout } from './lib/lazyWithTimeout.js';
+import { warmProfileChunks } from './lib/warmProfileChunks.js';
 import Icon from './components/ui/Icon.jsx';
 import BrandSplash from './components/ui/BrandSplash.jsx';
 
 import { getEventStatus, CAT_EMOJI, isOpenNow, createSlug, parseMenuUrls, cleanCityPrefix, isNear, whatsappLink } from './lib/utils.js';
 import { bizToForm } from './lib/bizForm.js';
-const ClaimModal = lazy(() => import('./components/ClaimModal.jsx'));
-const PlanPaymentModal = lazy(() => import('./components/PlanPaymentModal.jsx'));
-const Uploader = lazy(() => import('./components/Uploader.jsx'));
-const AddBizModal = lazy(() => import('./components/AddBizModal.jsx'));
-const AccountView = lazy(() => import('./components/AccountView.jsx'));
-const Gallery = lazy(() => import('./components/Gallery.jsx'));
-const Privacy = lazy(() => import('./Privacy.jsx'));
-const Terms = lazy(() => import('./components/Terms.jsx'));
-const About = lazy(() => import('./components/About.jsx'));
-const AdminNotifs = lazy(() => import('./components/AdminNotifs.jsx'));
-const UserNotifs = lazy(() => import('./components/UserNotifs.jsx'));
-const TripsView = lazy(() => import('./components/TripsView.jsx'));
-const GMap = lazy(() => import('./components/GMap.jsx'));
-const MapPicker = lazy(() => import('./components/map/MapPicker.jsx'));
-const AdminPanel = lazy(() => import("./components/AdminPanel.jsx"));
-const OwnerDashboardView = lazy(() => import("./views/OwnerDashboardView.jsx"));
-const OwnerStatsView = lazy(() => import("./views/OwnerStatsView.jsx"));
-const LoyaltyCardView = lazy(() => import("./views/LoyaltyCardView.jsx"));
-const ScanView = lazy(() => import("./views/ScanView.jsx"));
-const StoreAdminPanel = lazy(() => import("./components/store/StoreAdminPanel.jsx"));
-const OnboardingModal = lazy(() => import('./components/modals/OnboardingModal.jsx'));
+const ClaimModal = lazyWithTimeout(() => import('./components/ClaimModal.jsx'));
+const PlanPaymentModal = lazyWithTimeout(() => import('./components/PlanPaymentModal.jsx'));
+const Uploader = lazyWithTimeout(() => import('./components/Uploader.jsx'));
+const AddBizModal = lazyWithTimeout(() => import('./components/AddBizModal.jsx'));
+const AccountView = lazyWithTimeout(() => import('./components/AccountView.jsx'));
+const Gallery = lazyWithTimeout(() => import('./components/Gallery.jsx'));
+const Privacy = lazyWithTimeout(() => import('./Privacy.jsx'));
+const Terms = lazyWithTimeout(() => import('./components/Terms.jsx'));
+const About = lazyWithTimeout(() => import('./components/About.jsx'));
+const AdminNotifs = lazyWithTimeout(() => import('./components/AdminNotifs.jsx'));
+const UserNotifs = lazyWithTimeout(() => import('./components/UserNotifs.jsx'));
+const TripsView = lazyWithTimeout(() => import('./components/TripsView.jsx'));
+const GMap = lazyWithTimeout(() => import('./components/GMap.jsx'));
+const MapPicker = lazyWithTimeout(() => import('./components/map/MapPicker.jsx'));
+const AdminPanel = lazyWithTimeout(() => import("./components/AdminPanel.jsx"));
+const OwnerDashboardView = lazyWithTimeout(() => import("./views/OwnerDashboardView.jsx"));
+const OwnerStatsView = lazyWithTimeout(() => import("./views/OwnerStatsView.jsx"));
+const LoyaltyCardView = lazyWithTimeout(() => import("./views/LoyaltyCardView.jsx"));
+const ScanView = lazyWithTimeout(() => import("./views/ScanView.jsx"));
+const StoreAdminPanel = lazyWithTimeout(() => import("./components/store/StoreAdminPanel.jsx"));
+const OnboardingModal = lazyWithTimeout(() => import('./components/modals/OnboardingModal.jsx'));
 
 import CountryPickerDropdown from "./components/CountryPickerDropdown.jsx";
 import CosmicBackground from "./components/ui/CosmicBackground.jsx";
@@ -82,20 +83,20 @@ const PAGE_LOAD_SEED = Math.random();
 
 
 import { AppContext } from "./context/AppContext.jsx";
-const HomeView = lazy(() => import("./views/HomeView.jsx"));
-const GlobalHomeView = lazy(() => import("./views/GlobalHomeView.jsx"));
-const DetailView = lazy(() => import("./views/DetailView.jsx"));
-const MapView = lazy(() => import("./views/MapView.jsx"));
-const EventsView = lazy(() => import("./views/EventsView.jsx"));
-const ReservationsAgenda = lazy(() => import("./components/ReservationsAgenda.jsx"));
-const CreateEventModal = lazy(() => import("./components/modals/CreateEventModal.jsx"));
-const EventDetailModal = lazy(() => import("./components/modals/EventDetailModal.jsx"));
-const EventNotFound = lazy(() => import("./components/modals/EventNotFound.jsx"));
-const ScheduleModal = lazy(() => import("./components/modals/ScheduleModal.jsx"));
+const HomeView = lazyWithTimeout(() => import("./views/HomeView.jsx"));
+const GlobalHomeView = lazyWithTimeout(() => import("./views/GlobalHomeView.jsx"));
+const DetailView = lazyWithTimeout(() => import("./views/DetailView.jsx"));
+const MapView = lazyWithTimeout(() => import("./views/MapView.jsx"));
+const EventsView = lazyWithTimeout(() => import("./views/EventsView.jsx"));
+const ReservationsAgenda = lazyWithTimeout(() => import("./components/ReservationsAgenda.jsx"));
+const CreateEventModal = lazyWithTimeout(() => import("./components/modals/CreateEventModal.jsx"));
+const EventDetailModal = lazyWithTimeout(() => import("./components/modals/EventDetailModal.jsx"));
+const EventNotFound = lazyWithTimeout(() => import("./components/modals/EventNotFound.jsx"));
+const ScheduleModal = lazyWithTimeout(() => import("./components/modals/ScheduleModal.jsx"));
 
 import AutoSlider from './components/ui/sliders/AutoSlider.jsx';
 import AppRouter from './router/AppRouter.jsx';
-const SideMenu = lazy(() => import('./components/SideMenu.jsx'));
+const SideMenu = lazyWithTimeout(() => import('./components/SideMenu.jsx'));
 
 
 import { PushNotifications } from '@capacitor/push-notifications';
@@ -1033,13 +1034,17 @@ useEffect(() => {
   }, []);
 
   // Recuperación al reanudar tras horas en segundo plano (nov 2026,
-  // pantalla blanca en ficha): la ficha depende de `selected` /
-  // `selectedEvent` en memoria; si al volver la ruta es de detalle pero
-  // el seleccionado ya no está, la vista queda en blanco y nada la
-  // restaura (el resolver del arranque solo corre una vez). Recargar una
-  // vez, con guardia, vuelve a correr el arranque: la ficha se restaura
-  // desde la URL o cae en la lista. Invisible: sin botón ni mensaje, y
-  // solo dispara cuando la app ya está rota.
+  // pantalla blanca en ficha; dic 2026, app congelada en iPhone): la
+  // ficha depende de `selected` / `selectedEvent` en memoria; si al
+  // volver la ruta es de detalle pero el seleccionado ya no está, la
+  // vista queda en blanco y nada la restaura (el resolver del arranque
+  // solo corre una vez). Recargar una vez, con guardia, vuelve a correr
+  // el arranque: la ficha se restaura desde la URL o cae en la lista.
+  // Y desde dic 2026, si lo oculto supera 10 min, recarga en CUALQUIER
+  // ruta (también /cuenta y el inicio): fuera de las fichas no había red
+  // de seguridad y un estado a medio morir dejaba los botones muertos.
+  // Invisible: sin botón ni mensaje, y solo dispara cuando la app ya
+  // está rota o la sesión lleva mucho rato oculta.
   const resumeHiddenAtRef = useRef(null);
   useEffect(() => {
     const onVis = () => {
@@ -1054,6 +1059,16 @@ useEffect(() => {
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [selected, selectedEvent]);
+
+  // Calentar los chunks del perfil (dic 2026, app congelada): los 4
+  // destinos alcanzables desde /cuenta (Favoritos, Notificaciones, Ver
+  // planes, Agregar mi negocio) se descargan cuando el navegador está
+  // ocioso tras el arranque, para que su primer tap no dependa de la
+  // red al reanudar. Si el calentamiento falla, no pasa nada: el chunk
+  // se carga bajo demanda como antes (con el timeout de lazyWithTimeout).
+  useEffect(() => {
+    warmProfileChunks();
+  }, []);
 
   // Nudge scroll to fix Virtuoso blank screen bug on iOS Safari when returning from detail view
   useEffect(() => {

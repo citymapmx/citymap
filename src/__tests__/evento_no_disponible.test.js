@@ -31,7 +31,7 @@ describe("App.jsx: el resolver ya no redirige en silencio a la lista", () => {
   });
 
   it("la página se monta solo cuando hay un enlace roto, como el detalle", () => {
-    expect(src).toContain('const EventNotFound = lazy(() => import("./components/modals/EventNotFound.jsx"));');
+    expect(src).toContain('const EventNotFound = lazyWithTimeout(() => import("./components/modals/EventNotFound.jsx"));');
     expect(src).toContain("{eventNotFound && <EventNotFound />}");
   });
 

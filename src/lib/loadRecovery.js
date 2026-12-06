@@ -80,6 +80,9 @@ export function retryPageLoad(error) {
 // a correr, la ficha se restaura desde la URL o cae en la lista. Es
 // invisible (sin botón ni mensaje) y solo dispara cuando la app ya está
 // rota: ruta de detalle + seleccionado ausente + suspensión real.
+// Extensión (dic 2026, app congelada): a partir de 10 min oculto
+// (RESUME_STALE_SESSION_MS) recarga en CUALQUIER ruta, también con el
+// seleccionado presente — fuera de las fichas no había red de seguridad.
 
 // Prefijos de sistema (espejo de NON_HOME_PREFIXES en AppRouter.jsx):
 // una ruta que empieza por uno de ellos nunca es una ficha.
@@ -107,12 +110,24 @@ export const RESUME_MIN_HIDDEN_MS = 60000;
 const RESUME_RELOAD_GUARD_KEY = 'resume_reload_guard';
 const RESUME_RELOAD_MIN_INTERVAL_MS = 60000;
 
+// Sesión rancia (dic 2026, app congelada en iPhone): fuera de las fichas
+// no había recuperación al reanudar — /cuenta estaba explícitamente en
+// DETAIL_SYSTEM_PREFIXES y cualquier estado a medio morir que quedara al
+// volver (transición colgada, chunk a medias, cliente con la conexión
+// muerta) se quedaba para siempre, con los botones muertos. A partir de
+// 10 min oculto, la app recarga sola en CUALQUIER ruta, con el mismo
+// guardia: es red de seguridad, no arreglo de la causa; el umbral es
+// largo a propósito porque la recarga pierde el estado en memoria
+// (posición de scroll, formularios a medias). La ficha rota sigue
+// recargando desde los 60 s, como antes.
+export const RESUME_STALE_SESSION_MS = 10 * 60 * 1000;
+
 export function shouldReloadOnResume({ hiddenMs, pathname, hasSelected, hasSelectedEvent, isWorld = false, now = Date.now() } = {}) {
   if (!Number.isFinite(hiddenMs) || hiddenMs < RESUME_MIN_HIDDEN_MS) return false;
   const kind = detailKindForPath(pathname, isWorld);
-  if (!kind) return false;
-  if (kind === 'event' && hasSelectedEvent) return false;
-  if (kind === 'business' && hasSelected) return false;
+  const detailBroken = !!kind && ((kind === 'event' && !hasSelectedEvent) || (kind === 'business' && !hasSelected));
+  const staleSession = hiddenMs >= RESUME_STALE_SESSION_MS;
+  if (!detailBroken && !staleSession) return false;
   try {
     const last = Number(sessionStorage.getItem(RESUME_RELOAD_GUARD_KEY) || '0');
     if (!Number.isFinite(last) || now - last <= RESUME_RELOAD_MIN_INTERVAL_MS) return false;
