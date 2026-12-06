@@ -153,10 +153,11 @@ describe('mapa: rutas en vivo (M1)', () => {
     expect(mapSrc).not.toContain('maxHeight: 180');
     expect(mapSrc).not.toContain('routeStepManeuverIcon(s.maneuver)');
     // Los pasos siguen llegando en routeInfo (de leg.steps) y la
-    // maniobra de navegación los sigue usando: el parseo y los
-    // iconos por maniobra no se tocan.
+    // maniobra de navegación los sigue usando: el parseo no se
+    // toca. 6 dic 2026, Jonathan: el icono ya no se pinta en la
+    // barra de maniobra (sin emoji; la dirección sigue en el texto).
     expect(mapSrc).toContain('routeInfo?.steps?.length');
-    expect(mapSrc).toContain('routeStepManeuverIcon(maneuverStep.maneuver)');
+    expect(mapSrc).not.toContain('routeStepManeuverIcon(maneuverStep.maneuver)');
     // Sin inyectar HTML: el texto del paso va como hijo React.
     expect(mapSrc).not.toContain('dangerouslySetInnerHTML');
   });

@@ -109,7 +109,10 @@ describe('3. tarjeta fusionada con la maniobra', () => {
   it('la sección es azul Facebook, a sangre hasta el borde, con el mismo contenido y aria-live', () => {
     expect(mapViewSrc).toContain('background: "#1877F2", margin: "0 -14px -6px"');
     expect(mapViewSrc).toContain('aria-live="polite"');
-    expect(mapViewSrc).toContain('routeStepManeuverIcon(maneuverStep.maneuver)');
+    // 6 dic 2026, Jonathan: sin emoji en la barra de maniobra —
+    // el icono de maniobra ya no se pinta (la dirección sigue en
+    // el texto de la acción); la distancia sí se queda.
+    expect(mapViewSrc).not.toContain('routeStepManeuverIcon(maneuverStep.maneuver)');
     expect(mapViewSrc).toContain('maneuverSplit.street');
     expect(mapViewSrc).toContain('formatRouteDistance(maneuverMeters)');
     // El click en la sección no abre la ficha (la tarjeta de evento sí).

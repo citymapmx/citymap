@@ -191,7 +191,10 @@ describe('navegación guiada: los dos estados en la app', () => {
     expect(mapSrc).toContain('splitStepInstruction(navNextStep.text)');
     expect(mapSrc).toContain('maneuverSplit.street');
     expect(mapSrc).toContain('formatRouteDistance(maneuverMeters)');
-    expect(mapSrc).toContain('routeStepManeuverIcon(maneuverStep.maneuver)');
+    // 6 dic 2026, Jonathan: sin emoji en la barra de maniobra —
+    // el icono de maniobra ya no se pinta (la dirección sigue en
+    // el texto de la acción); la distancia sí se queda.
+    expect(mapSrc).not.toContain('routeStepManeuverIcon(maneuverStep.maneuver)');
     // Fondo azul Facebook como la referencia.
     expect(mapSrc).toContain('background: "#1877F2"');
     // 1 dic 2026: ya no es un panel suelto anclado debajo de la

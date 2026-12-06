@@ -4,7 +4,7 @@ import { m, AnimatePresence } from "framer-motion";
 import { FONT_BIZ } from "../lib/constants.js";
 
 import { getThumbUrl, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, categoryEmoji, bizEmoji } from "../lib/utils";
-import { ROUTE_MODES, getRouteMode, formatRouteDistance, formatRouteDuration, formatArrivalTime, formatTransfers, routeStepManeuverIcon, transitLineChip, transitVehicleIcon, groupTransitSegments, transitSegmentDisplay } from "../lib/route.js";
+import { ROUTE_MODES, getRouteMode, formatRouteDistance, formatRouteDuration, formatArrivalTime, formatTransfers, transitLineChip, transitVehicleIcon, groupTransitSegments, transitSegmentDisplay } from "../lib/route.js";
 import { updateNavigation, splitStepInstruction, bearingFromAnchor, routeStartBearing, resolveNavHeading, NAV_GPS_FRESH_MS, NAV_OFF_ROUTE_FIXES, NAV_BAD_FIX_ACCURACY_METERS, NAV_LOW_ACCURACY_RECOVER_FIXES, nextOffRouteStreak } from "../lib/navigation.js";
 import { speakManeuver, stopNavVoice, speechSupported, maneuverSpeechText, createSpokenTracker } from "../lib/navVoice.js";
 import { snapNavPosition } from "../lib/navSmoothing.js";
@@ -781,12 +781,16 @@ export default function MapView() {
   // y maniobra — sin el guarda, `maneuverStep.maneuver` reventaba en
   // cada render del mapa (maneuverStep es null fuera de navegación).
   const navManeuverInner = (maneuverStep && maneuverSplit) ? (<>
-    <span style={{ fontSize: 34, color: "#FFFFFF", fontWeight: 800, lineHeight: 1, flexShrink: 0 }}>{routeStepManeuverIcon(maneuverStep.maneuver)}</span>
-    <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, flex: 1, minWidth: 0 }}>
+    {/* Sin emoji en la barra (6 dic 2026, Jonathan: el emoji
+        quitaba espacio y la calle quedaba cortada): la columna
+        central ocupa todo el ancho menos la distancia, que SE
+        QUEDA a la derecha. La calle ya no lleva ellipsis: se
+        parte en dos líneas para que el nombre se vea completo. */}
+    <div style={{ flex: 1, minWidth: 0 }}>
       {maneuverSplit.street ? (
         <>
           <div style={{ fontSize: 13, color: "rgba(255,255,255,0.85)", fontWeight: 600, lineHeight: 1.2 }}>{maneuverSplit.action}</div>
-          <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{maneuverSplit.street}</div>
+          <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15, overflowWrap: "break-word" }}>{maneuverSplit.street}</div>
         </>
       ) : (
         <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15 }}>{maneuverSplit.action}</div>
@@ -810,10 +814,16 @@ export default function MapView() {
   const transitManeuverInner = (navActive && routeMode === "TRANSIT" && transitBannerDisplay) ? (
     <div style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <span style={{ fontSize: 34, color: "#FFFFFF", fontWeight: 800, lineHeight: 1, flexShrink: 0 }}>{transitBannerDisplay.icon}</span>
-        <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, flex: 1, minWidth: 0 }}>
+        {/* Sin emoji en la barra (6 dic 2026, Jonathan: el emoji
+            de 34 px + la distancia se comían el ancho y «Camina
+            hasta Plaza de Armas» quedaba en «Camina hast…»): la
+            columna central ocupa todo el ancho menos la distancia
+            («684 m», que SE QUEDA) y el chevron. La instrucción ya
+            no lleva ellipsis: se parte en dos líneas para que el
+            destino se vea siempre completo. */}
+        <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 13, color: "rgba(255,255,255,0.85)", fontWeight: 600, lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{transitBannerDisplay.small}</div>
-          <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{transitBannerDisplay.big}</div>
+          <div style={{ fontSize: 22, color: "#FFFFFF", fontWeight: 800, lineHeight: 1.15, overflowWrap: "break-word" }}>{transitBannerDisplay.big}</div>
         </div>
         <div style={{ borderLeft: "1px solid rgba(255,255,255,0.25)", paddingLeft: 12, fontSize: transitBannerDisplay.kind === "transit" && transitBannerDisplay.right && transitBannerDisplay.right.length > 10 ? 16 : 24, color: "#FFFFFF", fontWeight: 800, whiteSpace: "nowrap", flexShrink: 0 }}>{transitBannerDisplay.kind === "transit" ? transitBannerDisplay.right : formatRouteDistance(transitBannerMeters)}</div>
         {/* Chevron para ver los pasos del viaje navegando (5 dic 2026,
