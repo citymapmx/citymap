@@ -288,6 +288,146 @@ export function parseTransitLeg(leg) {
   };
 }
 
+// Tramos de una ruta en transporte para la navegación guiada
+// (5 dic 2026, propuesta 1 elegida por Jonathan: «navegación guiada
+// por tramos, igual que en Auto»): los pasos crudos de Directions se
+// agrupan en tramos — cada tramo en transporte es un tramo propio
+// (una línea), y los pasos a pie seguidos se juntan en un solo tramo
+// a pie. Un tramo a pie ENTRE dos tramos en transporte es un
+// transbordo. Cada tramo lleva su polilínea concatenada y sus
+// extremos, así que la maquinaria de navegación de Auto
+// (`updateNavigation`, que solo pide path/startLocation/endLocation/
+// distanceMeters) avanza de tramo por proximidad GPS sin tocarse.
+export function groupTransitSegments(steps) {
+  const list = Array.isArray(steps) ? steps : [];
+  const segments = [];
+  let walk = null;
+  const flushWalk = () => {
+    if (walk) segments.push(walk);
+    walk = null;
+  };
+  for (const step of list) {
+    if (!step) continue;
+    const isTransit = step.travelMode === "TRANSIT" && step.transit;
+    if (isTransit) {
+      flushWalk();
+      segments.push({
+        kind: "transit",
+        steps: [step],
+        path: Array.isArray(step.path) ? [...step.path] : [],
+        startLocation: step.startLocation || null,
+        endLocation: step.endLocation || null,
+        distanceMeters: Number.isFinite(step.distanceMeters) ? step.distanceMeters : null,
+        durationSeconds: Number.isFinite(step.durationSeconds) ? step.durationSeconds : null,
+        transit: step.transit,
+        text: step.text || "",
+      });
+      continue;
+    }
+    if (!walk) {
+      walk = {
+        kind: "walk",
+        steps: [],
+        path: [],
+        startLocation: step.startLocation || null,
+        endLocation: null,
+        distanceMeters: 0,
+        durationSeconds: 0,
+        transit: null,
+        text: "",
+      };
+    }
+    walk.steps.push(step);
+    // La polilínea de un paso empieza donde termina la anterior:
+    // sin quitar el punto repetido, el tramo llevaría el cruce dos
+    // veces (un tramo de longitud cero que no aporta nada).
+    if (Array.isArray(step.path)) {
+      const last = walk.path[walk.path.length - 1];
+      const first = step.path[0];
+      const dup = first && last && last.lat === first.lat && last.lng === first.lng;
+      walk.path.push(...(dup ? step.path.slice(1) : step.path));
+    }
+    walk.endLocation = step.endLocation || walk.endLocation;
+    if (Number.isFinite(step.distanceMeters)) walk.distanceMeters += step.distanceMeters;
+    if (Number.isFinite(step.durationSeconds)) walk.durationSeconds += step.durationSeconds;
+    if (step.text) walk.text = step.text;
+  }
+  flushWalk();
+  // El tramo a pie entre dos transportes es el transbordo.
+  for (let i = 0; i < segments.length; i++) {
+    if (
+      segments[i].kind === "walk" &&
+      segments[i - 1]?.kind === "transit" &&
+      segments[i + 1]?.kind === "transit"
+    ) {
+      segments[i].kind = "transfer";
+    }
+  }
+  return segments;
+}
+
+// Destino de un tramo a pie: la parada donde se sube al siguiente
+// transporte, o el nombre del destino si ya no hay más transportes.
+function transitWalkTarget(segments, index, destinationName) {
+  const next = Array.isArray(segments) ? segments[index + 1] : null;
+  const stop = next?.kind === "transit" ? next.transit?.departureStop : "";
+  if (stop) return stop;
+  return typeof destinationName === "string" && destinationName.trim()
+    ? destinationName.trim()
+    : "";
+}
+
+// Lo que pinta la barra azul de maniobra para un tramo en la
+// navegación guiada de transporte (propuesta 1): el tramo actual en
+// grande, como en Auto — «Tramo 2 de 4 · C41-V1» arriba en chico y
+// «Sube en Del Ladrillero» abajo en grande. `right` es lo que va a
+// la derecha: en transporte, las estaciones que faltan (o la hora de
+// llegada del tramo); a pie, null — ahí MapView pone los metros que
+// faltan en vivo. `speech` es lo que lee la voz al cambiar de tramo.
+// Nada inventado: sin parada, sin línea o sin estaciones, esa parte
+// se omite.
+export function transitSegmentDisplay(segments, index, destinationName) {
+  const list = Array.isArray(segments) ? segments : [];
+  const segment = list[index];
+  if (!segment) return null;
+  const total = list.length;
+  const num = `${index + 1} de ${total}`;
+  if (segment.kind === "transit" && segment.transit) {
+    const t = segment.transit;
+    const chip = transitLineChip(t);
+    const label = chip?.label || "";
+    const stops = t.numStops != null
+      ? (t.numStops === 1 ? "1 estación" : `${t.numStops} estaciones`)
+      : "";
+    const route = t.departureStop && t.arrivalStop
+      ? `${t.departureStop} → ${t.arrivalStop}`
+      : (segment.text || "");
+    return {
+      kind: "transit",
+      icon: transitVehicleIcon(t.vehicleType),
+      chip,
+      small: `Tramo ${num}${label ? ` · ${label}` : ""}${t.arrivalStop ? ` → ${t.arrivalStop}` : ""}`,
+      big: t.departureStop ? `Sube en ${t.departureStop}` : route,
+      right: stops || t.arrivalTimeText || "",
+      speech: label && t.headsign
+        ? `Sube al ${label} dirección ${t.headsign}`
+        : (t.departureStop ? `Sube en ${t.departureStop}` : route),
+    };
+  }
+  const isTransfer = segment.kind === "transfer";
+  const target = transitWalkTarget(list, index, destinationName);
+  const isLast = index === list.length - 1;
+  return {
+    kind: segment.kind,
+    icon: isTransfer ? "🔀" : isLast ? "📍" : "🚶",
+    chip: null,
+    small: `Tramo ${num} · ${isTransfer ? "Transbordo" : "A pie"}`,
+    big: target ? `Camina hasta ${target}` : "Camina",
+    right: null,
+    speech: target ? `Camina hasta ${target}` : "Camina",
+  };
+}
+
 // «Sin transbordos» / «1 transbordo» / «2 transbordos».
 export function formatTransfers(n) {
   if (!Number.isFinite(n) || n <= 0) return "Sin transbordos";

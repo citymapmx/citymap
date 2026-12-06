@@ -511,9 +511,6 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
                   />
                 )}
                 
-                {/* Gradient Overlay fading to background color */}
-                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0) 55%)' }} />
-                
                 {/* Close/Back Button */}
                 <button 
                   className="press"
@@ -531,9 +528,9 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
                     aria-label={isFav ? "Quitar de favoritos" : "Guardar en favoritos"}
                     className="press"
                     onClick={handleHeartClick}
-                    style={{ padding: 10, background: 'transparent', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                    style={{ padding: 12, background: 'transparent', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
                   >
-                    <m.div key={isFav ? 'fav' : 'unfav'} initial={{ scale: 0.6 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 15 }}>
+                    <m.div key={isFav ? 'fav' : 'unfav'} initial={{ scale: 0.6 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 15 }} style={{ display: 'flex' }}>
                       <Icon name={isFav ? "heart_overlay_f" : "heart_overlay"} size={26} color="#fff" style={{ filter: "drop-shadow(0px 2px 4px rgba(0,0,0,0.6))" }} />
                     </m.div>
                   </m.button>
@@ -543,7 +540,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
                     aria-label="Compartir"
                     className="press"
                     onClick={handleShare}
-                    style={{ padding: 10, background: 'transparent', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#FFF' }}
+                    style={{ padding: 12, background: 'transparent', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#FFF' }}
                   >
                     <Icon name="share" size={26} style={{ filter: "drop-shadow(0px 2px 4px rgba(0,0,0,0.6))" }} />
                   </m.button>
