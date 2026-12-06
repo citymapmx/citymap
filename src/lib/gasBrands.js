@@ -154,6 +154,15 @@ const GAS_CONTEXT_WORDS = new Set([
   "prime", "elite", "premium", "diesel", "magna",
 ]);
 
+// 5 dic 2026 (Jonathan: en México solo Pemex, para no saturar el
+// mapa de gas): en ciudades mexicanas el filtro de gas es solo
+// Pemex; fuera de México sigue la lista mundial de arriba. Pemex
+// como palabra completa: «Gasolinera Pemex» pasa, «Pemex» sola pasa.
+export function isPemexGasBrand(name) {
+  const words = normalizeGasName(name).split(" ").filter(Boolean);
+  return words.includes("pemex");
+}
+
 // ¿El nombre del lugar contiene una marca conocida? La marca tiene
 // que aparecer como palabras completas y seguidas: «La Gas» pasa,
 // pero «La Gasolinera» no (sus palabras son «la» y «gasolinera»).

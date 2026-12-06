@@ -300,10 +300,11 @@ describe('mapa: servicios gas y cajeros (M4)', () => {
     // Se piden solo los tipos pendientes de la zona (R11, 3 dic 2026):
     // en la misma zona, un tipo que ya cargó no se vuelve a pedir.
     expect(gmapSrc).toContain('[...servicesPendingRef.current].forEach((type) => loadType(type));');
-    // Gas pide 20 porque el filtro de marcas descarta las sin marca
+    // Gas y cajeros piden 20 porque sus filtros descartan muchos
     // y hay que poder completar las 5; la API cobra por consulta,
-    // no por resultado. Cajeros siguen pidiendo 5.
-    expect(gmapSrc).toContain("maxResultCount: type === 'gas_station' ? 20 : 5");
+    // no por resultado. Cajeros antes pedían 5 (5 dic 2026: con el
+    // filtro de bancos, 5 crudos ya no alcanzan para completar 5).
+    expect(gmapSrc).toContain("maxResultCount: 20");
     expect(gmapSrc).toContain("rankPreference: 'DISTANCE'");
     expect(gmapSrc).toContain('haversineMeters');
     expect(gmapSrc).toContain('.slice(0, 5)');
@@ -322,7 +323,11 @@ describe('mapa: servicios gas y cajeros (M4)', () => {
     // tocar «Mi ubicación» sin moverse no re-consulta. `servicesSeq`
     // es el bump del reintento (R11, 3 dic 2026): el temporizador
     // despierta el efecto solo si el centro no cambió.
-    expect(gmapSrc).toContain('[ok, mapReady, cityKey, hasUserLocation, userLocation, servicesSeq]');
+    // `isMexico` está en las deps (5 dic 2026): `cities` carga
+    // después del mapa y una ciudad extranjera empieza como
+    // mexicana; al corregir el país, el efecto vuelve a pedir los
+    // servicios con el filtro correcto.
+    expect(gmapSrc).toContain('[ok, mapReady, cityKey, hasUserLocation, userLocation, servicesSeq, isMexico]');
     expect(gmapSrc).toContain('servicesCenterRef');
     expect(gmapSrc).toContain('< 1000');
   });
@@ -386,11 +391,14 @@ describe('mapa: gasolineras solo de marca conocida (30 nov 2026)', () => {
     }
   });
 
-  it('el filtro se aplica solo a gasolineras, antes de ordenar y recortar a 5', () => {
+  it('el filtro se aplica a gasolineras y a cajeros, antes de ordenar y recortar a 5', () => {
     expect(gmapSrc).toContain('isKnownGasBrand');
-    expect(gmapSrc).toContain("type !== 'gas_station' || isKnownGasBrand(place.displayName?.text)");
+    expect(gmapSrc).toContain('isPemexGasBrand');
+    expect(gmapSrc).toContain('isBankAtm');
+    expect(gmapSrc).toContain("if (type === 'gas_station') return isMexico ? isPemexGasBrand(place.displayName?.text) : isKnownGasBrand(place.displayName?.text);");
+    expect(gmapSrc).toContain("if (type === 'atm') return isBankAtm(place.displayName?.text, place.businessStatus);");
     // El filtro vive antes de ordenar por haversine y del recorte.
-    const filterAt = gmapSrc.indexOf("type !== 'gas_station' || isKnownGasBrand");
+    const filterAt = gmapSrc.indexOf("if (type === 'gas_station') return isMexico");
     const sortAt = gmapSrc.indexOf('.sort((a, b) => haversineMeters');
     const sliceAt = gmapSrc.indexOf('.slice(0, 5)');
     expect(filterAt).toBeGreaterThan(-1);
@@ -400,11 +408,13 @@ describe('mapa: gasolineras solo de marca conocida (30 nov 2026)', () => {
     expect(gmapSrc).toContain("from \"../lib/gasBrands.js\"");
   });
 
-  it('los cajeros no se filtran por marca: pasan tal cual vengan', () => {
-    // El filtro solo se aplica cuando el tipo es gas_station; para
-    // 'atm' la condición `type !== 'gas_station'` ya deja pasar.
-    expect(gmapSrc).toContain("type !== 'gas_station' || isKnownGasBrand");
-    expect(gmapSrc).not.toContain("type === 'atm' && isKnownGasBrand");
+  it('los cajeros SÍ se filtran por banco (5 dic 2026, Jonathan: solo bancos como tal)', () => {
+    // Antes pasaban tal cual; ahora solo pasan los de banco
+    // (`isBankAtm` en `src/lib/atmBanks.js`) y se pide el estado
+    // operativo a Places para no marcar cajeros cerrados.
+    expect(gmapSrc).toContain("if (type === 'atm') return isBankAtm(place.displayName?.text, place.businessStatus);");
+    expect(gmapSrc).toContain('places.businessStatus');
+    expect(gmapSrc).not.toContain("type !== 'gas_station' || isKnownGasBrand");
   });
 });
 
