@@ -1,4 +1,5 @@
 import {MOODS, isValidMatch, loadSurpriseCandidates} from '../lib/surpriseSelection.js';
+import { wheelSegmentsForMood, wheelRotationForSegment, pickLandingIndex, ROULETTE_SPIN_MS, ROULETTE_DWELL_MS } from '../lib/rouletteWheel.js';
 import { typeLabel } from '../lib/postTaxonomy.js';
 import {sb} from '../lib/supabase.js';
 import {CITY_TZ} from '../lib/constants.js';
@@ -18,6 +19,66 @@ const VIBES = [
   { id: 'casual',    emoji: '😎', label: 'Sin drama', cats: ['cafe', 'cafeteria', 'taco', 'marisco', 'pizza', 'hamburguesa', 'churro'] },
 ];
 
+// ── RULETA ───────────────────────────────────────────────────────────────────
+// Rueda SVG que gira varias vueltas con desaceleración y termina con el
+// segmento elegido bajo el puntero. Los segmentos llevan solo el emoji
+// (a 260 px el nombre no cabe sin tapar a los vecinos); la categoría
+// elegida se nombra en el texto «¡Cayó en …!» al frenar y se marca con
+// un anillo blanco sobre su emoji.
+function RouletteWheel({ segments, landedIndex, landed, rotation, reduceMotion, moodEmoji, pointerColor, onLanded }) {
+  const size = 260;
+  const c = size / 2;
+  const r = c - 4;
+  const n = segments.length;
+  const seg = 360 / n;
+  const polar = (angleDeg, radius) => {
+    const a = (angleDeg * Math.PI) / 180;
+    return [c + radius * Math.cos(a), c + radius * Math.sin(a)];
+  };
+  const wedge = (i) => {
+    const a0 = i * seg, a1 = (i + 1) * seg;
+    const [x0, y0] = polar(a0, r);
+    const [x1, y1] = polar(a1, r);
+    return `M ${c} ${c} L ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)} Z`;
+  };
+  const mid = (i) => i * seg + seg / 2;
+  const [ringX, ringY] = polar(mid(landedIndex), 108);
+
+  return (
+    <div style={{ position: 'relative', width: size, height: size, margin: '0 auto' }} role="img" aria-label="Ruleta girando">
+      {/* Puntero fijo arriba */}
+      <div aria-hidden style={{ position: 'absolute', top: -8, left: '50%', transform: 'translateX(-50%)', zIndex: 2, width: 0, height: 0, borderLeft: '11px solid transparent', borderRight: '11px solid transparent', borderTop: `16px solid ${pointerColor}`, filter: 'drop-shadow(0 2px 2px rgba(0,0,0,0.25))' }} />
+      <m.div
+        initial={{ rotate: 0 }}
+        animate={{ rotate: rotation }}
+        transition={{ duration: reduceMotion ? 0 : ROULETTE_SPIN_MS / 1000, ease: [0.12, 0.75, 0.08, 1] }}
+        onAnimationComplete={onLanded}
+        style={{ width: size, height: size }}
+      >
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+          {segments.map((s, i) => (
+            <g key={s.key}>
+              <path d={wedge(i)} fill={s.color} stroke="#fff" strokeWidth={2} />
+              {/* El texto parte de arriba (270°): para que caiga en el centro
+                  del segmento (mid) hay que girarlo mid + 90. Con solo mid,
+                  el emoji caía 270° (6 segmentos) fuera de su segmento: el
+                  de arriba no era el elegido y los de los 2 primeros
+                  segmentos quedaban tapados por las cuñas de después. */}
+              <g transform={`rotate(${mid(i) + 90} ${c} ${c})`}>
+                <text x={c} y={c - 86} textAnchor="middle" dominantBaseline="central" fontSize={28}>{s.emoji}</text>
+              </g>
+            </g>
+          ))}
+          <circle cx={ringX} cy={ringY} r={11} fill="none" stroke="#fff" strokeWidth={3} style={{ opacity: landed ? 1 : 0, transition: 'opacity 0.2s' }} />
+          <circle cx={c} cy={c} r={r} fill="none" stroke="#fff" strokeWidth={3} />
+        </svg>
+      </m.div>
+      {/* Buje central fijo con el emoji del plan */}
+      <div aria-hidden style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', width: 62, height: 62, borderRadius: '50%', background: '#fff', border: '2px solid rgba(0,0,0,0.08)', boxShadow: '0 2px 8px rgba(0,0,0,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, zIndex: 1 }}>{moodEmoji}</div>
+    </div>
+  );
+}
+
 // ── COMPONENT ──────────────────────────────────────────────────────────────────
 export default function SurpriseModal({ open, onClose, mapPins, events = [], experiences = [], activeCity, userCoords, isNear, dark, T, handleCardTap, handleEventTap, handleExperienceTap, city }) {
   const { t, lang } = useTranslation();
@@ -27,6 +88,8 @@ export default function SurpriseModal({ open, onClose, mapPins, events = [], exp
   const [step, setStep] = useState('mood');   // mood | spin | result | ai_vibe | ai_loading | ai_result
   const [selectedMood, setSelectedMood] = useState(null);
   const [spinning, setSpinning] = useState(false);
+  const [wheel, setWheel] = useState(null);       // { segments, landedIndex, rotation }
+  const [wheelLanded, setWheelLanded] = useState(false);
   const [pick, setPick] = useState(null);
   const [aiVibe, setAiVibe] = useState(null);
   const [aiResults, setAiResults] = useState([]);
@@ -43,7 +106,7 @@ export default function SurpriseModal({ open, onClose, mapPins, events = [], exp
     candidateCache.current.clear();
     seenRef.current.clear();
     changingRef.current = false; setChanging(false); setRotationNotice('');
-    setStep('mood'); setPick(null); setSelectedMood(null);
+    setStep('mood'); setPick(null); setSelectedMood(null); setWheel(null); setWheelLanded(false);
     return () => {
       requestVersion.current += 1;
       clearTimeout(swapTimer.current); clearTimeout(unlockTimer.current);
@@ -60,7 +123,7 @@ export default function SurpriseModal({ open, onClose, mapPins, events = [], exp
     requestVersion.current += 1;
     clearTimeout(swapTimer.current); clearTimeout(unlockTimer.current);
     changingRef.current = false; setChanging(false); setRotationNotice('');
-    setStep('mood'); setSelectedMood(null); setSpinning(false);
+    setStep('mood'); setSelectedMood(null); setSpinning(false); setWheel(null); setWheelLanded(false);
     setPick(null); setAiVibe(null); setAiResults([]); setAiError(null);
     seenRef.current.clear();
   };
@@ -199,7 +262,10 @@ export default function SurpriseModal({ open, onClose, mapPins, events = [], exp
     return chosen;
   };
 
-  const findPick = async (mood, excludeId, version) => {
+  // pickCat: categoría en la que cayó la ruleta. La búsqueda de candidatos
+  // usa el plan completo (igual que hoy); la elección se estrecha a esa
+  // categoría y, si no hay nada ahí, se cae al plan completo.
+  const findPick = async (mood, excludeId, version, pickCat) => {
     if (mood.id === 'eventos') return pickBusiness(mood, excludeId);
     const citySlugs = [...new Set([activeCity,...(METRO_ZONES[activeCity] || [])])].filter(Boolean);
     const eligible = business => business.status === 'approved' && business.plan !== 'menu' && belongsToCity(business) && isNear(business,userCoords,activeCity) && isValidMatch(business,mood.id,mood.cats);
@@ -208,15 +274,41 @@ export default function SurpriseModal({ open, onClose, mapPins, events = [], exp
       local: mapPins, seen: seenRef.current, excludeId, eligible,
       isCurrent: () => requestVersion.current === version
     });
-    return requestVersion.current === version ? pickBusiness(mood,excludeId,candidates) : null;
+    if (requestVersion.current !== version) return null;
+    if (pickCat) {
+      const narrowed = pickBusiness({ ...mood, cats: [pickCat] }, excludeId, candidates);
+      if (narrowed) return narrowed;
+    }
+    return pickBusiness(mood, excludeId, candidates);
   };
+
+  // ¿Hay al menos un lugar cercano de esta categoría entre los pines ya
+  // cargados? La base no distingue tacos de pizza de sushi (casi todo es
+  // categoría «restaurantes» con type vacío): si la rueda cayera en una
+  // categoría sin lugares, la elección caería al plan completo y el
+  // resultado no sería de esa categoría. Por eso la rueda solo cae en
+  // categorías con al menos un lugar cercano.
+  const hasLocalMatch = (mood, cat) => mapPins.some((b) =>
+    b.status === 'approved' && b.plan !== 'menu' && belongsToCity(b) &&
+    isNear(b, userCoords, activeCity) && isValidMatch(b, mood.id, [cat]));
 
   const handleMoodSelect = (mood) => {
     const version = ++requestVersion.current;
-    setRotationNotice(''); setAiError(null); setSelectedMood(mood); setSpinning(true); setStep('spin');
+    setRotationNotice(''); setAiError(null); setSelectedMood(mood); setSpinning(true);
+    // La ruleta cae en una categoría antes de girar: el giro termina con
+    // ese segmento bajo el puntero y la elección sale de esa categoría.
+    // 'eventos' no se filtra por categoría (el dado tampoco), así que ahí
+    // cae en cualquiera.
+    const segments = wheelSegmentsForMood(mood);
+    const landedIndex = mood.id === 'eventos'
+      ? Math.floor(Math.random() * segments.length)
+      : pickLandingIndex(segments.length, (i) => hasLocalMatch(mood, segments[i].key), segments.map((s) => s.key));
+    setWheel({ segments, landedIndex, rotation: wheelRotationForSegment(landedIndex, segments.length) });
+    setWheelLanded(false);
+    setStep('spin');
     swapTimer.current = setTimeout(async () => {
       try {
-        const result = await findPick(mood,null,version);
+        const result = await findPick(mood, null, version, segments[landedIndex].key);
         if (version !== requestVersion.current) return;
         setPick(result);
       } catch {
@@ -225,7 +317,7 @@ export default function SurpriseModal({ open, onClose, mapPins, events = [], exp
         setAiError(t('modal_no_pudimos_consultar', 'No pudimos consultar más lugares. Revisa tu conexión e inténtalo de nuevo.'));
       }
       if (version === requestVersion.current) { setSpinning(false); setStep('result'); }
-    }, reduceMotion ? 0 : 1800);
+    }, reduceMotion ? 0 : ROULETTE_SPIN_MS + ROULETTE_DWELL_MS);
   };
 
   const handleAnother = () => {
@@ -333,13 +425,24 @@ export default function SurpriseModal({ open, onClose, mapPins, events = [], exp
           </div>
         )}
 
-        {/* ── STEP: SPINNING ── */}
-        {step === 'spin' && (
-          <div style={{ padding: '40px 20px', textAlign: 'center' }}>
-            <div style={{ fontSize: 64, animation: 'spin 0.4s linear infinite', display: 'inline-block' }}>🎲</div>
-            <style>{`@keyframes spin { from { transform: rotate(0deg) scale(1) } 50% { transform: rotate(180deg) scale(1.2) } to { transform: rotate(360deg) scale(1) } }`}</style>
-            <p style={{ fontSize: 16, fontWeight: 700, color: dText, marginTop: 20 }}>{t('modal_buscando_mejor_lugar', 'Buscando el mejor lugar…')}</p>
-            <p style={{ fontSize: 13, color: dSub }}>{t('modal_analizando', 'Analizando {plan}').replace('{plan}', selectedMood?.label.toLowerCase())}</p>
+        {/* ── STEP: SPINNING (ruleta) ── */}
+        {step === 'spin' && wheel && (
+          <div style={{ padding: '16px 20px 28px', textAlign: 'center' }}>
+            <RouletteWheel
+              segments={wheel.segments}
+              landedIndex={wheel.landedIndex}
+              landed={wheelLanded}
+              rotation={wheel.rotation}
+              reduceMotion={reduceMotion}
+              moodEmoji={selectedMood?.emoji}
+              pointerColor="#EF4444"
+              onLanded={() => setWheelLanded(true)}
+            />
+            <p style={{ fontSize: 16, fontWeight: 700, color: dText, margin: '16px 0 0' }}>{t('modal_buscando_mejor_lugar', 'Buscando el mejor lugar…')}</p>
+            <p style={{ fontSize: 13, color: dSub, margin: '4px 0 0' }}>{t('modal_analizando', 'Analizando {plan}').replace('{plan}', selectedMood?.label.toLowerCase())}</p>
+            <p style={{ fontSize: 15, fontWeight: 800, color: dText, margin: '10px 0 0', minHeight: 22, opacity: wheelLanded ? 1 : 0, transition: 'opacity 0.2s' }}>
+              {wheelLanded ? t('modal_ruleta_cayo_en', '¡Cayó en {categoria}!').replace('{categoria}', `${wheel.segments[wheel.landedIndex].emoji} ${wheel.segments[wheel.landedIndex].label}`) : ' '}
+            </p>
           </div>
         )}
 
