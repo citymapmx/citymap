@@ -4,7 +4,11 @@
 // tarjeta de cada sección por ciudad en /tours — porque el
 // `.scroll-fade-x` del #189 no las cubría. Estas pruebas fijan que la
 // clase esté en esas dos filas y en el resto de filas horizontales
-// de contenido de la app, con el mismo patrón del #189.
+// de contenido de la app, con el mismo patrón del #189. EXCEPCIÓN
+// (6 dic 2026, variante 3 de la barra de categorías): la fila de
+// categorías del inicio ya NO lleva el velo — su máscara fundiría el
+// propio borde derecho de la cápsula oscura; el aviso de que hay más
+// es el recorte de la última categoría por el radio de la cápsula.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
@@ -18,9 +22,16 @@ describe('desvanecido .scroll-fade-x', () => {
     expect(css).toContain('calc(100% - 48px)');
   });
 
-  it('la fila de categorías de /tepic lleva el desvanecido (el defecto 1)', () => {
+  it('la fila de categorías de /tepic ya no lleva el velo: la cápsula de la variante 3 (6 dic 2026) recorta la última por su radio', () => {
     const src = read('../components/home/HomeHero.jsx');
-    expect(src).toContain('home-category-track scroll-fade-x');
+    // El defecto 1 del #190 era el corte a media palabra sin aviso.
+    // Con la variante 3 el velo no puede ir: su máscara fundiría el
+    // propio borde derecho de la cápsula. El aviso ahora es el recorte
+    // de la última categoría por el radio 999 de la cápsula (el
+    // contenido se desplaza dentro de ella), como en la maqueta.
+    expect(src).not.toContain('home-category-track scroll-fade-x');
+    expect(src).toContain('borderRadius: 999');
+    expect(src).toContain('overflowX: "auto"');
   });
 
   it('las filas de tarjetas por ciudad de /tours llevan el desvanecido (el defecto 2)', () => {

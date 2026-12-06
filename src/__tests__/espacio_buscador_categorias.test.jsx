@@ -16,8 +16,13 @@
 //   - DESPUÉS: 44,6 px del fondo de la píldora al tope de la fila
 //     (−39%); el espacio que se mueve queda entre el subtítulo y el
 //     buscador, sobre la foto.
-// En modo búsqueda el buscador no cambia (sigue 76) y la fila de
-// categorías no se toca: mismos iconos (#595), subrayado y scroll.
+// En modo búsqueda el buscador no cambia (sigue 76). La fila de
+// categorías sí se tocó después: la variante 3 «Píldora flotante
+// oscura» (6 dic 2026) cambió su geometría interna (cápsula #131a24,
+// padding 5, gap 2; enlace con padding "0 12px") y quitó el
+// subrayado por la píldora blanca de la activa; los iconos (#595),
+// el scroll horizontal y el arreglo del hueco (hero 228, buscador
+// en marginTop 38) siguen intactos.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
@@ -46,9 +51,13 @@ describe('espacio buscador → categorías del inicio', () => {
     expect(hero).toContain('WebkitMaskImage: "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)"');
   });
 
-  it('la fila de categorías no se toca: mismo paddingTop y mismo enlace', () => {
-    expect(hero).toContain('paddingTop: 8, paddingBottom: 2');
-    expect(hero).toContain('padding: "10px 0"');
+  it('la fila de categorías es la cápsula de la variante 3 (6 dic 2026): padding 5 y enlace con padding lateral', () => {
+    // La variante 3 cambió la geometría interna de la fila (cápsula
+    // #131a24, padding 5, gap 2; enlace con padding "0 12px"): el
+    // arreglo del hueco del 5 dic sigue intacto — el hero sigue en
+    // 228 y el buscador sigue en marginTop 38 (tests de arriba).
+    expect(hero).toContain('padding: 5, gap: 2');
+    expect(hero).toContain('padding: "0 12px"');
     expect(hero).toContain('<Icon name={categoryIcon(c.id)} size={16} />');
   });
 

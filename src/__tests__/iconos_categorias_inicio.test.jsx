@@ -68,8 +68,15 @@ describe('categorías del inicio: iconos de línea variante A', () => {
     expect(hero).toContain('gap: 6');
   });
 
-  it('la activa conserva su subrayado de 2 px y la fila sigue desplazándose horizontal', () => {
-    expect(hero).toContain('borderBottom: `2px solid');
+  it('la activa es píldora blanca dentro de la cápsula oscura (variante 3, 6 dic 2026) y la fila sigue desplazándose horizontal', () => {
+    // El subrayado de 2 px se fue con la variante 3: la activa es una
+    // píldora blanca #fff con texto en #131a24; las inactivas, blancas
+    // al 60% sobre la cápsula #131a24.
+    expect(hero).not.toContain('borderBottom');
+    expect(hero).toContain('background: "#131a24"');
+    expect(hero).toContain('background: isActive ? "#FFFFFF" : "transparent"');
+    expect(hero).toContain('color: isActive ? "#131a24" : "#FFFFFF"');
+    expect(hero).toContain('opacity: isActive ? 1 : 0.6');
     expect(hero).toContain('overflowX: "auto"');
     expect(hero).toContain('aria-current={isActive ? "page" : undefined}');
   });

@@ -320,11 +320,26 @@ export default memo(function HomeHero({
       </div>
     </div>
 
-    {/* Categorías debajo de la foto, sobre el fondo de la página */}
-    {!search && <div style={{ margin: "0" }}>
-          <SlidingCategoryTrack dark={dark} selectedKey={activeCat} variant="dot" className="home-category-track scroll-fade-x" style={{ display: "flex", alignItems: "stretch", overflowX: "auto", paddingTop: 8, paddingBottom: 2, paddingLeft: 20, paddingRight: 20, gap: 24, scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
+    {/* Categorías debajo de la foto, sobre el fondo de la página —
+        variante 3 «Píldora flotante oscura» (6 dic 2026, elección de
+        Jonathan en `propuestas-barra-de-categorias`): una sola cápsula
+        oscura #131a24, radio 999, padding 5 y sombra
+        0 6px 18px rgba(10,22,40,.25), flotando con 12 px de aire a cada
+        lado; la activa es una píldora blanca #fff con texto e icono en
+        #131a24 y peso 800; las inactivas van en blanco al 60%. Tokens
+        exactos de la maqueta, en claro y en oscuro (la píldora es
+        oscura en los dos modos). Decisiones al llevarla al sitio:
+        iconos de 16 px + gap 6 (el sistema de la PR #595, la maqueta
+        usa 19 px/7 px), texto a 14 px (la maqueta, .84rem ≈ 13,4 px),
+        y SIN el velo `scroll-fade-x`: su máscara fundiría el propio
+        borde derecho de la cápsula; el corte de la última categoría
+        por el radio avisa que hay más. Al tocar una categoría, la
+        activa se centra con desplazamiento suave dentro de la
+        píldora, como en la maqueta. */}
+    {!search && <div style={{ padding: "2px 12px" }}>
+          <SlidingCategoryTrack dark={dark} selectedKey={activeCat} variant="dot" className="home-category-track" style={{ display: "flex", alignItems: "stretch", overflowX: "auto", padding: 5, gap: 2, scrollbarWidth: "none", WebkitOverflowScrolling: "touch", background: "#131a24", borderRadius: 999, boxShadow: "0 6px 18px rgba(10,22,40,0.25)" }}>
             <style>{`.home-category-track > .sliding-category-indicator { display: none; }`}</style>
-            {!dbReady ? [1, 2, 3, 4, 5].map(i => <Sk key={i} w={76} h={16} r={4} dark={dark} style={{ flexShrink: 0, marginTop: 14, marginBottom: 14 }} />)
+            {!dbReady ? [1, 2, 3, 4, 5].map(i => <Sk key={i} w={76} h={38} r={999} dark style={{ flexShrink: 0 }} />)
               : [{id: "explorar", label: t("explorar", "Explorar")}, ...(cats || []).map(c => ({ ...c, label: t(c.label, c.label) }))].map((c) => {
                 const isActive = activeCat === c.id;
                 const catSlug = (c.id || "").replace(/\s+/g, '-').toLowerCase();
@@ -341,11 +356,16 @@ export default memo(function HomeHero({
                       haptic?.("light"); 
                       setActiveCat?.(c.id);
                       routerNavigate(catUrl);
+                      // Centrar la activa en la píldora (variante 3):
+                      // solo horizontal; con movimiento reducido, salto
+                      // directo sin animación.
+                      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+                      e.currentTarget.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
                       if (c.id === "explorar") {
                         window.scrollTo({ top: 0, behavior: "smooth" });
                       }
                     }} 
-                    style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", textDecoration: "none", flexShrink: 0, minHeight: 44, boxSizing: "border-box", padding: "10px 0", gap: 6, borderBottom: `2px solid ${isActive ? (dark ? "#FFFFFF" : "#000000") : "transparent"}`, color: isActive ? (dark ? "#FFFFFF" : "#000000") : (dark ? "#C2C7D1" : "#788496"), fontSize: 14, fontWeight: isActive ? 700 : 500, lineHeight: "20px", whiteSpace: "nowrap", transition: "color 180ms ease, border-color 180ms ease" }}
+                    style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", textDecoration: "none", flexShrink: 0, minHeight: 38, boxSizing: "border-box", padding: "0 12px", gap: 6, borderRadius: 999, background: isActive ? "#FFFFFF" : "transparent", color: isActive ? "#131a24" : "#FFFFFF", opacity: isActive ? 1 : 0.6, fontSize: 14, fontWeight: isActive ? 800 : 600, lineHeight: "20px", whiteSpace: "nowrap", transition: "color 180ms ease, background-color 180ms ease, opacity 180ms ease" }}
                   >
                     <Icon name={categoryIcon(c.id)} size={16} />
                     {c.label}
