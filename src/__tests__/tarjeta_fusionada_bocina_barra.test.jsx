@@ -91,8 +91,10 @@ describe('3. tarjeta fusionada con la maniobra', () => {
     // (4 dic 2026): el mismo contenido en dos variantes — con sangrado
     // en servicio/compacta (tarjetas con padding) y sin margen en
     // evento/negocio (tarjetas sin padding) — 2 montajes de cada una.
-    expect(mapViewSrc).toContain('const navManeuverSection = navActive && maneuverStep && maneuverSplit');
-    expect(mapViewSrc).toContain('const navManeuverSectionInset = navActive && maneuverStep && maneuverSplit');
+    // En Transporte no se monta: ahí va la barra de tramos
+    // (transitManeuverSection), con los mismos 2 + 2 montajes.
+    expect(mapViewSrc).toContain('const navManeuverSection = navActive && routeMode !== "TRANSIT" && maneuverStep && maneuverSplit');
+    expect(mapViewSrc).toContain('const navManeuverSectionInset = navActive && routeMode !== "TRANSIT" && maneuverStep && maneuverSplit');
     const uses = mapViewSrc.split('{navManeuverSection}').length - 1;
     expect(uses).toBe(2);
     const usesInset = mapViewSrc.split('{navManeuverSectionInset}').length - 1;
@@ -132,7 +134,9 @@ describe('4. hora de llegada en vivo', () => {
   });
 
   it('al cambiar de modo o recalcular, el progreso se recalcula en el acto (no espera al siguiente fix)', () => {
-    expect(mapViewSrc).toContain('setNavProgress(updateNavigation(routeInfo.steps, 0, posNow, routeInfo.distanceMeters, routeInfo.durationSeconds))');
+    // El avance usa navRouteStepsRef: tramos en Transporte, pasos
+    // en los demás modos.
+    expect(mapViewSrc).toContain('setNavProgress(updateNavigation(navRouteStepsRef.current, 0, posNow, routeInfo.distanceMeters, routeInfo.durationSeconds))');
   });
 
   it('formatArrivalTime: la llegada cambia cuando pasa el tiempo o cambia el tiempo restante', () => {
