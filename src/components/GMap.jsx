@@ -1211,8 +1211,11 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           content.style.fontSize = "13px";
           content.style.fontWeight = "800";
           content.style.border = "none";
-          content.style.backdropFilter = "blur(4px)";
-          content.style.WebkitBackdropFilter = "blur(4px)";
+          // Sin backdrop-filter (5 dic 2026, parpadeo al mover el mapa):
+          // el círculo ya es rgba(15,23,42,0.85), casi opaco, así que
+          // el blur no se nota; pero obligaba al compositor a
+          // remuestrear el fondo del mapa en cada frame del paneo en
+          // la GPU del teléfono. Sin él el círculo se ve igual.
           content.style.boxShadow = "0 4px 12px rgba(0,0,0,0.25)";
           content.innerText = String(cluster.count);
           clusterContentCache.current.set(clusterKey, { div: content, lastUsed: Date.now() });
@@ -1745,8 +1748,10 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
             width: 42,
             height: 42,
             background: "rgba(255, 255, 255, 0.9)",
-            backdropFilter: "blur(12px)",
-            WebkitBackdropFilter: "blur(12px)",
+            // Sin backdrop-filter (5 dic 2026, parpadeo al mover el
+            // mapa): el fondo ya es 0.9 opaco y el blur no se nota;
+            // quitarlo evita que el compositor remuestree el mapa en
+            // cada frame del paneo en la GPU del teléfono.
             border: "1px solid rgba(0,0,0,0.08)",
             borderRadius: 14,
             boxShadow: "0 4px 16px rgba(0,0,0,0.12)",

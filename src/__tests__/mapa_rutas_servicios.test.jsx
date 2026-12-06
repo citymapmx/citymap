@@ -480,18 +480,40 @@ describe('mapa: tarjeta del pin centrada en incrustado, arriba completa a pantal
     expect(gmapSrc).not.toContain('[ok, mapReady, showRoute, selected, userLocation, routeMode, pinCenterOffset]');
   });
 
-  it('los 2 botones (reducir y X) son el mismo círculo de vidrio de 28 (30 nov 2026)', () => {
-    // El botón de ampliar/reducir el mapa y la X de la tarjeta son del
-    // mismo tamaño (28, como la X) y el mismo círculo translúcido con
-    // desenfoque, estilo iOS, como el botón «Mi ubicación» del mapa:
-    // un solo estilo compartido (glassCircleBtn) para los cuatro
-    // botones (reducir + X de evento, negocio y servicio). Las 4
-    // chevrons de navegación salieron el 30 nov 2026: se solapaban
-    // con el botón de reducir arriba a la derecha; el control pasó a
-    // una chevron centrada en el borde inferior de la tarjeta.
+  it('nada sobre el mapa en movimiento lleva backdrop-filter (5 dic 2026, parpadeo al mover el mapa)', () => {
+    // El parpadeo al mover el mapa NO viene de los pines: al panear
+    // no se recrea ningún marcador (medido en preview local: 0-4
+    // mutaciones DOM durante el arrastre, pines y grupos estables,
+    // y el GPS con jitter no los mueve). Lo único que cambia durante
+    // el paneo son los mosaicos de Google (fade de 200 ms al llegar).
+    // Lo que sí se puede quitar sin cambiar nada visual es el blur
+    // sobre el lienzo en movimiento: el círculo del grupo ya es
+    // rgba(15,23,42,0.85) y el botón «Mi ubicación» rgba(255,255,
+    // 255,0.9), así que el desenfoque no se nota y solo obliga al
+    // compositor a remuestrear el fondo en cada frame en la GPU del
+    // teléfono. El blur de la barra inferior y de las cabeceras NO se
+    // toca: no están sobre el lienzo del mapa.
+    expect(gmapSrc).not.toContain('backdropFilter = "blur(4px)"');
+    expect(gmapSrc).not.toContain('backdropFilter: "blur(12px)"');
+    expect(gmapSrc).toContain('backgroundColor = "rgba(15, 23, 42, 0.85)"');
+    expect(gmapSrc).toContain('background: "rgba(255, 255, 255, 0.9)"');
+  });
+
+  it('los 2 botones (reducir y X) son el mismo círculo de vidrio de 28 (30 nov 2026)', () => {    // El botón de ampliar/reducir el mapa y la X de la tarjeta son del
+    // mismo tamaño (28, como la X) y el mismo círculo translúcido,
+    // estilo iOS, como el botón «Mi ubicación» del mapa: un solo
+    // estilo compartido (glassCircleBtn) para los cuatro botones
+    // (reducir + X de evento, negocio y servicio). Sin backdrop-filter
+    // desde el 5 dic 2026 (parpadeo al mover el mapa): el fondo ya es
+    // 0.9 opaco y el blur no se nota, pero obligaba al compositor a
+    // remuestrear el mapa en cada frame del paneo en la GPU del
+    // teléfono. Las 4 chevrons de navegación salieron el 30 nov 2026:
+    // se solapaban con el botón de reducir arriba a la derecha; el
+    // control pasó a una chevron centrada en el borde inferior de la
+    // tarjeta.
     expect(mapSrc).toContain('glassCircleBtn');
     expect(mapSrc).toContain('width: 28, height: 28, borderRadius: "50%"');
-    expect(mapSrc).toContain('backdropFilter: "blur(12px)"');
+    expect(mapSrc).not.toContain('backdropFilter: "blur(12px)"');
     expect(mapSrc).toContain('background: dark ? "rgba(35,35,38,0.9)" : "rgba(255,255,255,0.9)"');
     expect((mapSrc.match(/\.\.\.glassCircleBtn/g) || []).length).toBe(4);
     // Nada del viejo 44 del botón de ampliar (círculo de 44) ni del
