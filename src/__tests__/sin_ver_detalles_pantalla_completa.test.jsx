@@ -11,8 +11,9 @@
 // «Iniciar ruta») solo se pinta en incrustado; a pantalla completa
 // la tarjeta entera ya abre el evento al tocarla. La de servicio
 // no tiene «Ver detalles» y no se toca. El resto de la tarjeta
-// (foto, nombre, dirección, «Abrir en Google Maps», píldoras,
-// barra «Iniciar ruta») sigue igual.
+// (foto, nombre, dirección, píldoras, barra «Iniciar ruta») sigue
+// igual. «Abrir en Google Maps» ya no está en la tarjeta del pin:
+// se quitó el 5 dic 2026 (Jonathan: es la competencia).
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
@@ -42,8 +43,10 @@ describe('sin «Ver detalles» en la tarjeta del pin a pantalla completa', () =>
   });
 
   it('el resto de la tarjeta sigue intacto en los dos modos', () => {
-    // «Abrir en Google Maps» bajo los botones (negocio y servicio).
-    expect(mapSrc).toContain('{t("mapa_abrir_google_maps", "Abrir en Google Maps")} ↗</a>');
+    // «Abrir en Google Maps» ya NO está en la tarjeta del pin:
+    // se quitó el 5 dic 2026 (Jonathan: es la competencia).
+    expect(mapSrc).not.toContain('mapa_abrir_google_maps');
+    expect(mapSrc).not.toContain('Abrir en Google Maps');
     // Controles de ruta dentro de la tarjeta (píldoras) y barra inferior «Iniciar ruta».
     expect(mapSrc).toContain('{routeControls()}');
     expect(mapSrc).toContain('bottomBarVisible={mapFullScreen && !!mapPin && (!!routeInfo || navActive)}');

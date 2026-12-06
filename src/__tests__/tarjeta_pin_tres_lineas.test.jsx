@@ -99,7 +99,10 @@ describe('tarjeta del pin: quitar 3 líneas (2 dic 2026)', () => {
     // !mapFullScreen.
     expect(rc).toContain('if (!mapFullScreen) return null;');
     expect(mapSrc).toContain('{!mapFullScreen && (\n                <div style={{ display: "flex", gap: 8 }}>');
-    expect(mapSrc).toContain('{t("mapa_abrir_google_maps", "Abrir en Google Maps")} ↗</a>');
+    // «Abrir en Google Maps» ya NO está en la tarjeta del pin:
+    // se quitó el 5 dic 2026 (Jonathan: es la competencia).
+    expect(mapSrc).not.toContain('mapa_abrir_google_maps');
+    expect(mapSrc).not.toContain('Abrir en Google Maps');
   });
 
   it('la compacta en navegación: la chevron ⌄ sigue funcionando, sola en su fila', () => {
@@ -120,11 +123,11 @@ describe('tarjeta del pin: quitar 3 líneas (2 dic 2026)', () => {
     // completas (4 montajes): 2 con sangrado (servicio y compacta,
     // tarjetas con padding) y 2 sin margen (evento y negocio,
     // tarjetas sin padding, MAPA-R15, 4 dic 2026); los pasos la
-    // alimentan.
-    expect(mapSrc).toContain('const navManeuverSection = navActive && maneuverStep && maneuverSplit');
+    // alimentan. En Transporte no se monta: ahí va la barra de tramos.
+    expect(mapSrc).toContain('const navManeuverSection = navActive && routeMode !== "TRANSIT" && maneuverStep && maneuverSplit');
     expect((mapSrc.match(/\{navManeuverSection\}/g) || []).length).toBe(2);
     expect((mapSrc.match(/\{navManeuverSectionInset\}/g) || []).length).toBe(2);
-    expect(mapSrc).toContain('const navManeuverSectionInset = navActive && maneuverStep && maneuverSplit');
+    expect(mapSrc).toContain('const navManeuverSectionInset = navActive && routeMode !== "TRANSIT" && maneuverStep && maneuverSplit');
     expect(mapSrc).toContain('routeStepManeuverIcon(maneuverStep.maneuver)');
     expect(nav).toContain('navManeuverSection');
     // Las píldoras de modo siguen dentro de la tarjeta.

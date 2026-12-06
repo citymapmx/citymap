@@ -73,8 +73,9 @@ describe('navegación: panel de maniobra pegado a la tarjeta', () => {
     expect(mapViewSrc).not.toContain('top: pinCardBottom + 8');
     expect(mapViewSrc).not.toContain('pinCardBottom');
     // E-A (1 dic 2026): la sección usa la última maniobra guardada
-    // como respaldo, para no desmontarse al recalcular.
-    expect(mapViewSrc).toContain('const navManeuverSection = navActive && maneuverStep && maneuverSplit');
+    // como respaldo, para no desmontarse al recalcular. En Transporte
+    // no se monta: ahí va la barra de tramos.
+    expect(mapViewSrc).toContain('const navManeuverSection = navActive && routeMode !== "TRANSIT" && maneuverStep && maneuverSplit');
     expect(mapViewSrc).toContain('{navManeuverSection}');
   });
 });

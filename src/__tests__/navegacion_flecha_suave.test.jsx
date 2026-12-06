@@ -162,15 +162,17 @@ describe('smoothNavStep: el deslizamiento entre fixes', () => {
 describe('cableado: snap en MapView, loop en GMap, cruda para la lógica', () => {
   it('MapView pega la posición mostrada a la ruta en cada fix', () => {
     expect(mapSrc).toContain('snapNavPosition');
-    expect(mapSrc).toContain('setNavPosition(snapNavPosition(next, info.steps, navStepIndexRef.current))');
+    // `steps` es el alias de navRouteStepsRef.current: tramos en
+    // Transporte, pasos crudos en los demás modos.
+    expect(mapSrc).toContain('setNavPosition(snapNavPosition(next, steps, navStepIndexRef.current))');
     expect(mapSrc).toContain('import { snapNavPosition } from "../lib/navSmoothing.js"');
     // Sin ruta todavía, se muestra la cruda.
-    expect(mapSrc).toContain('if (!info?.steps?.length) { setNavPosition(next); return; }');
+    expect(mapSrc).toContain('if (!info || !steps?.length) { setNavPosition(next); return; }');
   });
 
   it('el progreso, el desvío y la llegada siguen usando la posición cruda', () => {
     // updateNavigation recibe `next` (cruda), no la pegada.
-    expect(mapSrc).toContain('updateNavigation(info.steps, navStepIndexRef.current, next, info.distanceMeters, info.durationSeconds)');
+    expect(mapSrc).toContain('updateNavigation(steps, navStepIndexRef.current, next, info.distanceMeters, info.durationSeconds)');
     expect(mapSrc).toContain('setNavOrigin(next)');
     // El rumbo del GPS también sale del desplazamiento crudo, acumulado
     // desde un ancla (2 dic 2026, giro en Chrome Android).

@@ -70,8 +70,9 @@ describe('E-A: la sección de maniobra no se desmonta al recalcular', () => {
     expect(mapViewSrc).toContain('const maneuverMeters = navProgress?.metersToTurn ?? lastNavManeuverRef.current?.metersToTurn;');
     // La sección se monta con la maniobra guardada, no solo con la
     // fresca: al cambiar de modo o desviarse sigue montada con la
-    // última instrucción y la tarjeta no cambia de alto.
-    expect(mapViewSrc).toContain('const navManeuverSection = navActive && maneuverStep && maneuverSplit');
+    // última instrucción y la tarjeta no cambia de alto. En
+    // Transporte no se monta: ahí va la barra de tramos.
+    expect(mapViewSrc).toContain('const navManeuverSection = navActive && routeMode !== "TRANSIT" && maneuverStep && maneuverSplit');
     expect(mapViewSrc).toContain('routeStepManeuverIcon(maneuverStep.maneuver)');
     expect(mapViewSrc).toContain('formatRouteDistance(maneuverMeters)');
   });

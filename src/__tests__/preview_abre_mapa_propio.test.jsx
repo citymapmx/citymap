@@ -6,13 +6,12 @@
 // navigate("map")); GMap ya vuela al pin seleccionado y ningún efecto
 // borra mapPin al ir a /mapa. «Cómo llegar» de la ficha sigue abriendo
 // Google Maps (goDir).
-// (b) «Abrir en Google Maps» vive en la tarjeta del pin (negocio y
-// servicio), como enlace de texto bajo los botones — NO un tercer
-// botón, para no romper el diseño de la #550 (dos botones del mismo
-// color). El panel de ruta (routeControls) vive dentro de esa misma
-// tarjeta, así que un segundo enlace ahí duplicaría. La tarjeta de
-// evento no lo lleva: su overlay no tiene hueco y su ficha ya tiene
-// «Cómo llegar» a Google Maps.
+// (b) «Abrir en Google Maps» se quitó de la tarjeta del pin (5 dic
+// 2026, Jonathan: es la competencia). El helper sigue vivo: lo usan
+// los botones «Abrir ubicación en Maps» / «Cómo llegar» de
+// BusinessCard, fuera de alcance aquí. La tarjeta de evento nunca lo
+// llevó: su overlay no tiene hueco y su ficha ya tiene «Cómo llegar»
+// a Google Maps.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { googleMapsDirectionsUrl } from '../lib/utils.js';
@@ -74,35 +73,26 @@ describe('el tap en la preview abre nuestro mapa', () => {
   });
 });
 
-describe('«Abrir en Google Maps» en la tarjeta del pin', () => {
+describe('«Abrir en Google Maps» ya no está en la tarjeta del pin', () => {
   const mapView = read('../views/MapView.jsx');
 
-  it('MapView importa el helper y lo usa con el pin', () => {
-    expect(mapView).toContain('googleMapsDirectionsUrl');
-    expect(mapView).toContain('googleMapsDirectionsUrl(mapPin)');
-  });
-
-  it('el enlace está en la tarjeta de negocio y en la de servicio', () => {
-    // Una ocurrencia por tarjeta (negocio y servicio); la de evento no
-    // lo lleva (su overlay no tiene hueco).
-    const uses = mapView.split('googleMapsDirectionsUrl(mapPin)').length - 1;
-    expect(uses).toBe(2);
-    expect(mapView).toContain('mapa_abrir_google_maps');
-    expect(mapView).toContain('Abrir en Google Maps');
-    expect(mapView).toContain('target="_blank"');
+  it('MapView ya no importa el helper ni lo usa con el pin', () => {
+    expect(mapView).not.toContain('googleMapsDirectionsUrl');
+    expect(mapView).not.toContain('mapa_abrir_google_maps');
+    expect(mapView).not.toContain('Abrir en Google Maps');
   });
 
   it('los dos botones de la tarjeta siguen intactos (diseño #550)', () => {
     expect(mapView).toContain('Sin «Cómo llegar»');
     expect(mapView).toContain('{t("ver_detalles", "Ver detalles")}');
     expect(mapView).toContain('Iniciar ruta');
-    // El enlace es texto, no un tercer botón con el fondo invertido.
-    expect(mapView).not.toContain('Abrir en Google Maps</button>');
   });
 
-  it('el enlace apunta a la URL del helper, en pestaña nueva', () => {
-    expect(mapView).toContain('href={gmapsUrl}');
-    expect(mapView).toContain('target="_blank"');
-    expect(mapView).toContain('rel="noreferrer"');
+  it('el helper sigue vivo para BusinessCard (fuera de alcance)', () => {
+    // «Abrir ubicación en Maps» y «Cómo llegar» de BusinessCard
+    // siguen abriendo Google Maps; solo se quitó el enlace de la
+    // tarjeta del pin.
+    const card = read('../components/cards/BusinessCard.jsx');
+    expect(card).toContain('googleMapsDirectionsUrl');
   });
 });
