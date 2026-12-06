@@ -408,7 +408,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
   // 220 px con foto, 64 sin foto (isElite está desactivado en la ficha,
   // así que ahí siempre son 220). Sin esto, el paso ficha → menú
   // cambiaba la altura de la portada y se sentía brusco.
-  const coverHeight = coverPhoto ? 220 : 64;
+  const coverHeight = coverPhoto ? 300 : 64;
   const isOpen = isOpenNow(business, business.timezone);
   const scheduleInfo = getSmartScheduleInfo(business, business.timezone);
 
