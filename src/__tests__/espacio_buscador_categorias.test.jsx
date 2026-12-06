@@ -23,6 +23,10 @@
 // subrayado por la píldora blanca de la activa; los iconos (#595),
 // el scroll horizontal y el arreglo del hueco (hero 228, buscador
 // en marginTop 38) siguen intactos.
+// La variante 12 «Google Maps · Chips con Más» (6 dic 2026) REEMPLAZÓ
+// a la 3: fila transparente sin cápsula (padding 6px 12px, gap 8;
+// chip con padding "0 14px"), activa negra #111; el arreglo del
+// hueco sigue intacto.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
@@ -51,13 +55,13 @@ describe('espacio buscador → categorías del inicio', () => {
     expect(hero).toContain('WebkitMaskImage: "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)"');
   });
 
-  it('la fila de categorías es la cápsula de la variante 3 (6 dic 2026): padding 5 y enlace con padding lateral', () => {
-    // La variante 3 cambió la geometría interna de la fila (cápsula
-    // #131a24, padding 5, gap 2; enlace con padding "0 12px"): el
+  it('la fila de categorías es la de chips de la variante 12 (6 dic 2026): sin cápsula, padding 6px 12px y chip con padding lateral', () => {
+    // La variante 12 reemplazó a la 3: fila transparente sin cápsula
+    // (padding "6px 12px", gap 8; chip con padding "0 14px"): el
     // arreglo del hueco del 5 dic sigue intacto — el hero sigue en
     // 228 y el buscador sigue en marginTop 38 (tests de arriba).
-    expect(hero).toContain('padding: 5, gap: 2');
-    expect(hero).toContain('padding: "0 12px"');
+    expect(hero).toContain('padding: "6px 12px"');
+    expect(hero).toContain('padding: "0 14px"');
     expect(hero).toContain('<Icon name={categoryIcon(c.id)} size={16} />');
   });
 
