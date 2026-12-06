@@ -172,7 +172,9 @@ describe('navegación guiada: los dos estados en la app', () => {
   });
 
   it('Estado 2: el avance usa los pasos reales y detecta desvío y llegada', () => {
-    expect(mapSrc).toContain('updateNavigation(info.steps');
+    // `steps` es el alias de navRouteStepsRef.current: los tramos
+    // agrupados en Transporte, los pasos crudos en los demás modos.
+    expect(mapSrc).toContain('updateNavigation(steps');
     expect(mapSrc).toContain('progress.offRoute');
     expect(mapSrc).toContain('Recalculando ruta');
     expect(mapSrc).toContain('setNavRecalcSeq');
@@ -195,8 +197,9 @@ describe('navegación guiada: los dos estados en la app', () => {
     // 1 dic 2026: ya no es un panel suelto anclado debajo de la
     // tarjeta, sino una sección dentro de ella (mismo ancho, un solo
     // borde redondeado para todo el conjunto). E-A: usa la última
-    // maniobra guardada para no desmontarse al recalcular.
-    expect(mapSrc).toContain('const navManeuverSection = navActive && maneuverStep && maneuverSplit');
+    // maniobra guardada para no desmontarse al recalcular. En
+    // Transporte no se monta: ahí va la barra de tramos.
+    expect(mapSrc).toContain('const navManeuverSection = navActive && routeMode !== "TRANSIT" && maneuverStep && maneuverSplit');
     expect(mapSrc).toContain('{navManeuverSection}');
     expect(mapSrc).not.toContain('top: pinCardBottom + 8');
     expect(mapSrc).not.toContain('pinCardBottom');
@@ -466,13 +469,15 @@ describe('rumbo unificado: quieto la flecha apuntaba al norte (30 nov 2026)', ()
   it('MapView: al iniciar, el rumbo inicial es el primer tramo de la ruta y se pide el permiso de orientación', () => {
     // Sin rumbo de GPS todavía, la flecha apunta por donde va la ruta
     // en vez de al norte; el GPS o la orientación la corrigen al llegar.
-    expect(mapSrc).toContain('routeBearingRef.current = routeStartBearing(routeInfo.steps, origin)');
+    // El rumbo sale de navRouteStepsRef: tramos en Transporte, pasos
+    // en los demás modos.
+    expect(mapSrc).toContain('routeBearingRef.current = routeStartBearing(navRouteStepsRef.current, origin)');
     expect(mapSrc).toContain('routeBearing: routeBearingRef.current');
     // iOS exige el permiso dentro del gesto (tap en «Iniciar ruta»).
     expect(mapSrc).toContain('requestCompassPermission()');
     // Tras un recálculo, quieto, la flecha vuelve al primer tramo de
     // la ruta nueva.
-    expect(mapSrc).toContain('routeStartBearing(routeInfo?.steps, pos)');
+    expect(mapSrc).toContain('routeStartBearing(navRouteStepsRef.current, pos)');
   });
 
   it('la brújula, el cono y la flecha siguen el mismo rumbo unificado', () => {
