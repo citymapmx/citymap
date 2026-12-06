@@ -162,15 +162,14 @@ export default function MapView() {
   // un desvío) y contador que dispara el recálculo en GMap.
   const [navOrigin, setNavOrigin] = useState(null);
   const [navRecalcSeq, setNavRecalcSeq] = useState(0);
-  // En navegación la tarjeta va compacta por defecto (como la
-  // referencia: título, distancia, píldoras y chevron); la chevron la
-  // despliega entera y otra chevron la vuelve a compactar.
-  const [navCardExpanded, setNavCardExpanded] = useState(false);
+  // En navegación la tarjeta va compacta (como la referencia:
+  // título, distancia y píldoras) y ya no se despliega (5 dic 2026,
+  // Jonathan: la chevron ⌄ de arriba no le ve función).
   // Pasos del viaje desplegados navegando en Transporte (5 dic 2026,
   // Jonathan): la chevron de la barra azul abre la lista completa de
   // pasos + «Otras opciones» sin salir de la navegación.
   const [navTransitStepsOpen, setNavTransitStepsOpen] = useState(false);
-  const navCompact = navActive && !navCardExpanded;
+  const navCompact = navActive;
   // Tarjetas de navegación siempre claras (1 dic 2026, Jonathan: en
   // modo oscuro la tarjeta del pin y la barra inferior se perdían
   // contra el mapa oscuro): en navegación usan la paleta clara —
@@ -317,7 +316,6 @@ export default function MapView() {
     setNavStepIndex(0);
     setNavOrigin(origin);
     setNavProgress(null);
-    setNavCardExpanded(false);
     setNavLowAccuracy(false);
     offRouteStreakRef.current = 0;
     gpsErrorToastedRef.current.clear();
@@ -821,9 +819,14 @@ export default function MapView() {
         {/* Chevron para ver los pasos del viaje navegando (5 dic 2026,
             Jonathan): abre la lista completa de pasos + «Otras
             opciones» debajo de la barra, sin salir de la navegación.
-            El resto de la barra no se toca. */}
+            Un solo glifo con rotación (5 dic 2026, Jonathan: la ⌄
+            cerrada se veía más chica que la ⌃ abierta — en iOS los
+            dos glifos se ven de distinto tamaño con el mismo
+            fontSize): siempre ⌃, girada 180° al cerrar, así mide lo
+            mismo en los 2 estados, del tamaño grande. El resto de la
+            barra no se toca. */}
         <button className="press" onClick={(e) => { e.stopPropagation(); setNavTransitStepsOpen((v) => !v); }} aria-label={navTransitStepsOpen ? "Cerrar pasos del viaje" : "Ver pasos del viaje"} aria-expanded={navTransitStepsOpen} style={{ background: "transparent", border: "none", padding: 6, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-          <span style={{ fontSize: 16, fontWeight: 800, color: "#FFFFFF", lineHeight: 1 }}>{navTransitStepsOpen ? "⌃" : "⌄"}</span>
+          <span style={{ fontSize: 16, fontWeight: 800, color: "#FFFFFF", lineHeight: 1, display: "inline-block", transform: navTransitStepsOpen ? "none" : "rotate(180deg)", transition: "transform 0.2s ease" }}>⌃</span>
         </button>
       </div>
       <div style={{ height: 3, background: "rgba(255,255,255,0.25)", borderRadius: 2, overflow: "hidden" }}>
@@ -891,7 +894,7 @@ export default function MapView() {
     // análisis de la sección): antes se medía en CADA render,
     // incluido cada fix GPS en navegación (mide dos veces el layout
     // por render y lee rects de capas con animaciones).
-  }, [mapPin, mapFullScreen, navActive, navCardExpanded, routeInfo]);
+  }, [mapPin, mapFullScreen, navActive, routeInfo]);
 
   // Controles de ruta DENTRO de la tarjeta del pin (30 nov 2026):
   // el panel flotante quedaba tapado detrás de la tarjeta — la tarjeta
@@ -963,7 +966,7 @@ export default function MapView() {
     return "Ruta no disponible por ahora";
   };
 
-  const routeControls = (onImage, expandChevron = null) => {
+  const routeControls = (onImage) => {
     if (!mapFullScreen) return null;
     // En navegación la tarjeta es clara aunque el tema sea oscuro, así
     // que los controles usan la paleta clara: `cDark` es el oscuro
@@ -983,8 +986,10 @@ export default function MapView() {
             «A pie» se partía en «A» / «pie» porque el botón podía
             encogerse y el texto saltaba de línea. Con nowrap + sin
             encoger, la etiqueta siempre va en una línea; en pantallas
-            muy estrechas la píldora entera baja a la siguiente fila. */}
-        <div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap" }}>
+            muy estrechas la fila se desplaza en horizontal (5 dic
+            2026, Jonathan: la bocina bajaba a su propia fila), nunca
+            baja a otra fila. */}
+        <div className="route-pills-row" style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "nowrap", overflowX: "auto", scrollbarWidth: "none" }}>
           {ROUTE_MODES.map(m => {
             const isSel = routeMode === m.id;
             return (
@@ -998,10 +1003,13 @@ export default function MapView() {
               barra inferior se veía mal y apretaba el tiempo y la
               distancia): solo en navegación y si el dispositivo tiene
               síntesis de voz. Mismo toggle que antes; no se mueve a la
-              sección oscura de la maniobra. */}
+              sección oscura de la maniobra. A 28 px, a la altura de
+              las píldoras (5 dic 2026, Jonathan: a 36 px no cabía y
+              bajaba a su propia fila): las 5 van en una fila; si no
+              caben, la fila se desplaza en horizontal, nunca baja. */}
           {navActive && navVoiceSupported && (
-            <button className="press" onClick={(e) => { e.stopPropagation(); toggleNavVoice(); }} aria-label={navVoiceOn ? t("mapa_voz_silenciar", "Silenciar voz") : t("mapa_voz_activar", "Activar voz")} aria-pressed={navVoiceOn} style={{ width: 36, height: 36, borderRadius: 12, border: `1px solid ${onImage ? "rgba(255,255,255,0.35)" : navT.border}`, background: navVoiceOn ? "#1877F2" : (onImage ? "rgba(255,255,255,0.15)" : navT.white), display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
-              <Icon name={navVoiceOn ? "volume" : "volume_off"} size={18} color={navVoiceOn ? "#FFFFFF" : (onImage ? "#FFFFFF" : navT.text)} />
+            <button className="press" onClick={(e) => { e.stopPropagation(); toggleNavVoice(); }} aria-label={navVoiceOn ? t("mapa_voz_silenciar", "Silenciar voz") : t("mapa_voz_activar", "Activar voz")} aria-pressed={navVoiceOn} style={{ width: 28, height: 28, borderRadius: 9, border: `1px solid ${onImage ? "rgba(255,255,255,0.35)" : navT.border}`, background: navVoiceOn ? "#1877F2" : (onImage ? "rgba(255,255,255,0.15)" : navT.white), display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
+              <Icon name={navVoiceOn ? "volume" : "volume_off"} size={15} color={navVoiceOn ? "#FFFFFF" : (onImage ? "#FFFFFF" : navT.text)} />
             </button>
           )}
         </div>
@@ -1010,33 +1018,20 @@ export default function MapView() {
             y el tiempo del modo, así que el «210.6 km • 2 h 45 min»
             duplicaba. Sin ruta no hay barra abajo: el estado sigue —
             «Calculando ruta…» mientras se calcula, o la línea recta
-            si Directions falló (E2). La compacta de navegación pasa
-            su chevron ⌄ como `expandChevron` (1 dic 2026, Jonathan):
-            con ruta solo queda la chevron, en su fila a la derecha,
-            sin el resumen al lado — sigue desplegando la tarjeta. */}
+            si Directions falló (E2). En navegación la tarjeta es
+            compacta y ya no se despliega (5 dic 2026, Jonathan: la
+            chevron ⌄ de arriba no le ve función): con ruta no se
+            pinta nada debajo de las píldoras. */}
         {(() => {
           if (routeInfo) {
-            if (!expandChevron) return null;
-            return (
-              <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                {expandChevron}
-              </div>
-            );
+            return null;
           }
           const summaryText = routeStatus === "error"
             ? routeErrorText()
             : "Calculando ruta…";
-          if (!expandChevron) {
-            return (
-              <div style={{ fontSize: 12, color: onImage ? "rgba(255,255,255,0.85)" : navT.sub, fontWeight: 600 }}>
-                {summaryText}
-              </div>
-            );
-          }
           return (
-            <div style={{ fontSize: 12, color: onImage ? "rgba(255,255,255,0.85)" : navT.sub, fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ flex: 1, minWidth: 0 }}>{summaryText}</span>
-              {expandChevron}
+            <div style={{ fontSize: 12, color: onImage ? "rgba(255,255,255,0.85)" : navT.sub, fontWeight: 600 }}>
+              {summaryText}
             </div>
           );
         })()}
@@ -1377,25 +1372,11 @@ export default function MapView() {
                 position: absolute;
                 inset: -8px;
               }
-              /* Chevron de navegación (30 nov 2026, tarjeta del pin):
-                 el padding visible bajó a 2px 0 4px para quitar el
-                 espacio muerto blanco debajo de las píldoras, así que
-                 el ::after crece a 12 px por lado para mantener los
-                 44 px efectivos de E10 (20 px visibles + 24 px). */
-              .nav-chevron::after {
-                content: "";
-                position: absolute;
-                inset: -12px;
-              }
-              /* Chevron en línea (1 dic 2026, Jonathan): la ⌄ de la
-                 tarjeta compacta va en la misma fila que el resumen de
-                 ruta, sin padding visible y sin fila propia. El glifo
-                 mide ~14 px, así que el ::after crece a 15 px por lado
-                 para mantener los 44 px efectivos de E10. */
-              .nav-chevron-inline::after {
-                content: "";
-                position: absolute;
-                inset: -15px;
+              /* Fila de píldoras de modo (5 dic 2026): sin salto de
+                 línea y con desplazamiento horizontal si no cabe; la
+                 barra de scroll va escondida. */
+              .route-pills-row::-webkit-scrollbar {
+                display: none;
               }
             `}</style>
             {/* Encabezado del mapa (1 dic 2026, Jonathan: el encabezado
@@ -1617,15 +1598,7 @@ export default function MapView() {
                   {transitItinerary}
                 </div>
               )}
-              {/* En navegación, la chevron centrada en el borde
-                  inferior vuelve a compactar la tarjeta (30 nov 2026):
-                  el botón circular de antes se solapaba con el de
-                  reducir el mapa arriba a la derecha. */}
-              {navActive && (
-                <button onClick={(e) => { e.stopPropagation(); setNavCardExpanded(false); }} aria-label="Compactar tarjeta" className="press glass-touch nav-chevron" style={{ width: "100%", background: "transparent", border: "none", padding: "2px 0 4px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
-                  <span style={{ fontSize: 14, fontWeight: 800, color: navT.sub, lineHeight: 1 }}>⌃</span>
-                </button>
-              )}
+
               {navManeuverSectionInset}
               {transitManeuverSectionInset}
               {navTransitStepsPanelInset}
@@ -1781,15 +1754,6 @@ export default function MapView() {
                 {routeControls()}
                 {transitItinerary}
               </div>
-              {/* En navegación, la chevron centrada en el borde
-                  inferior vuelve a compactar la tarjeta (30 nov 2026):
-                  el botón circular de antes se solapaba con el de
-                  reducir el mapa arriba a la derecha. */}
-              {navActive && (
-                <button onClick={(e) => { e.stopPropagation(); setNavCardExpanded(false); }} aria-label="Compactar tarjeta" className="press glass-touch nav-chevron" style={{ width: "100%", background: "transparent", border: "none", padding: "2px 0 4px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
-                  <span style={{ fontSize: 14, fontWeight: 800, color: navT.sub, lineHeight: 1 }}>⌃</span>
-                </button>
-              )}
               {navManeuverSectionInset}
               {transitManeuverSectionInset}
               {navTransitStepsPanelInset}
@@ -1854,15 +1818,6 @@ export default function MapView() {
                 )}
                 {routeControls()}
                 {transitItinerary}
-                {/* En navegación, la chevron centrada en el borde
-                    inferior vuelve a compactar la tarjeta (30 nov 2026):
-                    el botón circular de antes se solapaba con el de
-                    reducir el mapa arriba a la derecha. */}
-                {navActive && (
-                  <button onClick={(e) => { e.stopPropagation(); setNavCardExpanded(false); }} aria-label="Compactar tarjeta" className="press glass-touch nav-chevron" style={{ width: "100%", background: "transparent", border: "none", padding: "2px 0 4px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative" }}>
-                    <span style={{ fontSize: 14, fontWeight: 800, color: navT.sub, lineHeight: 1 }}>⌃</span>
-                  </button>
-                )}
                 {navManeuverSection}
                 {transitManeuverSection}
                 {navTransitStepsPanel}
@@ -1942,18 +1897,11 @@ export default function MapView() {
                     </div>
                   </div>
                 </div>
-                {/* Chevron ⌄ sola en su fila (2 dic 2026, Jonathan:
-                    el resumen ya no está — la barra inferior trae
-                    distancia y tiempo — así que la chevron queda
-                    sola, a la derecha, sin fila propia con blanco
-                    alrededor. Sin padding visible; el área táctil
-                    sigue en 44 px por el ::after propio
-                    (.nav-chevron-inline). */}
-                {routeControls(false, (
-                  <button onClick={() => setNavCardExpanded(true)} aria-label="Desplegar tarjeta" className="press glass-touch nav-chevron nav-chevron-inline" style={{ background: "transparent", border: "none", padding: 0, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", position: "relative", flexShrink: 0 }}>
-                    <span style={{ fontSize: 14, fontWeight: 800, color: navT.sub, lineHeight: 1 }}>⌄</span>
-                  </button>
-                ))}
+                {/* En navegación la tarjeta es compacta y ya no se
+                    despliega (5 dic 2026, Jonathan): la chevron ⌄ de
+                    arriba no le ve función. Solo quedan las píldoras
+                    y, si hay, la bocina. */}
+                {routeControls(false)}
                 {navManeuverSection}
                 {transitManeuverSection}
                 {navTransitStepsPanel}

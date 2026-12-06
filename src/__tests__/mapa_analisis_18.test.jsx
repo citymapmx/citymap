@@ -205,25 +205,16 @@ describe('análisis del mapa: E10 objetivos táctiles de 44 px', () => {
     expect(mapSrc).toContain('inset: -8px;');
     expect(mapSrc).toContain('position: "relative",');
     // Los 4 botones de vidrio (reducir + X de evento, negocio y servicio)
-    // y las 4 chevrons de navegación (3 compactar + 1 desplegar).
-    expect((mapSrc.match(/className="press glass-touch/g) || []).length).toBe(8);
+    // conservan su ::after de 8 px (44 px efectivos de E10). Las 4
+    // chevrons de navegación (3 compactar + 1 desplegar) ya no existen:
+    // en navegación la tarjeta no se despliega (5 dic 2026, Jonathan).
+    expect((mapSrc.match(/className="press glass-touch/g) || []).length).toBe(4);
     // La ✕ del aviso de GPS también.
     expect(mapSrc).toContain('className="glass-touch"');
-    // Las chevrons con padding visible justo (30 nov 2026, tarjeta
-    // del pin: quitar el espacio muerto blanco): ~20 px visibles y
-    // el ::after propio de .nav-chevron (12 px por lado) las deja en
-    // los 44 px efectivos de E10. Son 3 desde el 1 dic 2026: la ⌄ de
-    // la compacta va en línea con el resumen, sin padding visible
-    // (su ::after propio es de 15 px por lado, mismo 44 px).
-    expect((mapSrc.match(/padding: "2px 0 4px"/g) || []).length).toBe(3);
-    // Son 3 con la clase exacta: la ⌄ de la compacta lleva además
-    // nav-chevron-inline (ver el ::after propio de 15 px arriba).
-    expect((mapSrc.match(/className="press glass-touch nav-chevron"/g) || []).length).toBe(3);
-    expect((mapSrc.match(/className="press glass-touch nav-chevron nav-chevron-inline"/g) || []).length).toBe(1);
-    expect(mapSrc).toContain('.nav-chevron::after');
-    expect(mapSrc).toContain('inset: -12px;');
-    expect(mapSrc).toContain('.nav-chevron-inline::after');
-    expect(mapSrc).toContain('inset: -15px;');
+    expect(mapSrc).not.toContain('nav-chevron');
+    expect(mapSrc).not.toContain('Desplegar tarjeta');
+    expect(mapSrc).not.toContain('Compactar tarjeta');
+    expect(mapSrc).not.toContain('padding: "2px 0 4px"');
     expect(mapSrc).not.toContain('padding: "8px 0 10px"');
     expect(mapSrc).not.toContain('padding: "2px 0 6px"');
     expect(mapSrc).not.toContain('padding: "2px 0 0"');
@@ -233,8 +224,9 @@ describe('análisis del mapa: E10 objetivos táctiles de 44 px', () => {
 describe('análisis del mapa: E11 el efecto de medición solo corre cuando cambia la tarjeta', () => {
   it('getBoundingClientRect ya no corre en cada render', () => {
     // Sin showRouteSteps en las dependencias (2 dic 2026: «Ver
-    // pasos» fuera, el estado ya no existe).
-    expect(mapSrc).toContain('}, [mapPin, mapFullScreen, navActive, navCardExpanded, routeInfo]);');
+    // pasos» fuera, el estado ya no existe) ni navCardExpanded
+    // (5 dic 2026: la tarjeta ya no se despliega en navegación).
+    expect(mapSrc).toContain('}, [mapPin, mapFullScreen, navActive, routeInfo]);');
     expect(mapSrc).not.toContain('showRouteSteps');
   });
 });

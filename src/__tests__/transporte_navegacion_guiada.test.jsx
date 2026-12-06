@@ -248,6 +248,14 @@ describe('MapView: el modo guiado existe en Transporte', () => {
     expect(mapSrc).toContain('selectRouteAlternativeNav');
   });
 
+  it('la chevron de la barra azul mide lo mismo abierta y cerrada (5 dic 2026, Jonathan)', () => {
+    // En iOS los glifos ⌃ y ⌄ se ven de distinto tamaño con el mismo
+    // fontSize: un solo glifo ⌃, girado 180° al cerrar, del tamaño
+    // grande en los 2 estados.
+    expect(mapSrc).toContain('transform: navTransitStepsOpen ? "none" : "rotate(180deg)"');
+    expect(mapSrc).not.toContain('{navTransitStepsOpen ? "⌃" : "⌄"}');
+  });
+
   it('la píldora «A pie» no se parte: nowrap + sin encoger', () => {
     expect(mapSrc).toContain('whiteSpace: "nowrap", flexShrink: 0');
   });

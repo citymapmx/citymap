@@ -18,22 +18,17 @@ describe('tarjeta del pin en navegación: 6 cambios (30 nov 2026)', () => {
   // panel suelto ya no existe).
   const nav = mapSrc.slice(mapSrc.indexOf('Tarjeta compacta de navegación'), mapSrc.indexOf('Barra inferior — Estado 1'));
 
-  it('1. espacio muerto debajo de las píldoras: chevron y padding inferior justos (E10 intacto)', () => {
-    // La banda blanca debajo de la chevron era ~20 px (padding del
-    // botón 8+10 + padding inferior de la tarjeta 10): ahora 2+4 y 6.
-    // Son 3 botones con ese padding desde el 1 dic 2026: la ⌄ de la
-    // compacta va en línea con el resumen, sin padding visible.
-    expect((mapSrc.match(/padding: "2px 0 4px"/g) || []).length).toBe(3);
+  it('1. espacio muerto debajo de las píldoras: sin chevron y padding inferior justo (5 dic 2026)', () => {
+    // Sin chevron para desplegar/compactar en navegación (5 dic 2026,
+    // Jonathan: la tarjeta ya no se despliega): el espacio muerto
+    // debajo de las píldoras desaparece con ella. El padding
+    // inferior de la tarjeta sigue en 6 px.
+    expect(mapSrc).not.toContain('padding: "2px 0 4px"');
     expect((mapSrc.match(/padding: "12px 14px 6px"/g) || []).length).toBe(2);
     expect(mapSrc).not.toContain('padding: "8px 0 10px"');
-    // El área táctil sigue en 44 px (E10): 20 px visibles + 12 px
-    // por lado del ::after propio de las chevrons. Son 3 con la clase
-    // exacta desde el 1 dic 2026: la ⌄ de la compacta lleva además
-    // la clase nav-chevron-inline (su ::after es de 15 px por lado).
-    expect((mapSrc.match(/className="press glass-touch nav-chevron"/g) || []).length).toBe(3);
-    expect((mapSrc.match(/className="press glass-touch nav-chevron nav-chevron-inline"/g) || []).length).toBe(1);
-    expect(mapSrc).toContain('.nav-chevron::after');
-    expect(mapSrc).toContain('inset: -12px;');
+    expect(mapSrc).not.toContain('nav-chevron');
+    expect(mapSrc).not.toContain('Desplegar tarjeta');
+    expect(mapSrc).not.toContain('Compactar tarjeta');
   });
 
   it('2. esquinas redondeadas a pantalla completa (la tarjeta no llega hasta arriba)', () => {
@@ -52,8 +47,8 @@ describe('tarjeta del pin en navegación: 6 cambios (30 nov 2026)', () => {
     expect(nav).toContain('⛽');
     expect(nav).toContain('🏧');
     // La cabecera sigue sin ser tocable (revisión de la sección):
-    // solo la chevron de abajo despliega.
-    expect(nav).toContain('aria-label="Desplegar tarjeta"');
+    // en navegación la tarjeta ya no se despliega, así que no hay
+    // chevron que la despliegue.
   });
 
   it('4. la distancia por ruta no se repite: la fila «en línea recta» ya no está en la compacta (1 dic 2026, Jonathan)', () => {

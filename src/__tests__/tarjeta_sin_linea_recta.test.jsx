@@ -22,10 +22,10 @@ describe('tarjeta compacta sin línea recta (1 dic 2026)', () => {
     expect(nav).not.toContain('A {(() => { const d = getKm');
   });
 
-  it('la compacta sigue con logo, nombre, píldoras + bocina y chevron (el resumen se quitó el 2 dic 2026)', () => {
+  it('la compacta sigue con logo, nombre, píldoras + bocina (sin chevron, 5 dic 2026)', () => {
     expect(nav).toContain('width: 44, height: 44, borderRadius: 12');
-    expect(nav).toContain('routeControls(false, (');
-    expect(nav).toContain('aria-label="Desplegar tarjeta"');
+    expect(nav).toContain('{routeControls(false)}');
+    expect(nav).not.toContain('routeControls(false, (');
     expect(nav).toContain('navManeuverSection');
     // El resumen de ruta («8.1 km • 1 h 55 min») ya no está en la
     // tarjeta (2 dic 2026, Jonathan): la distancia por ruta y el
@@ -50,26 +50,24 @@ describe('tarjeta compacta sin línea recta (1 dic 2026)', () => {
     expect(mapSrc).toContain('})()} de ti</span>');
   });
 
-  it('la chevron ⌄ queda sola en su fila, sin el resumen al lado (2 dic 2026: el resumen se quitó)', () => {
-    // Antes la chevron iba en línea con el resumen de ruta para no
-    // dejar blanco entre el resumen y la sección oscura. Con el
-    // resumen fuera (2 dic 2026, Jonathan), la compacta pasa su
-    // chevron a routeControls como segundo argumento y routeControls
-    // la pinta sola, a la derecha, en su fila; ya no hay botón de
-    // ancho completo con su propia fila.
-    expect(nav).toContain('routeControls(false, (');
-    expect(nav).toContain('nav-chevron-inline');
-    expect(nav).toContain('aria-label="Desplegar tarjeta"');
-    expect(nav).not.toContain('width: "100%", background: "transparent", border: "none", padding: "2px 0 4px"');
-    // El área táctil sigue en 44 px por el ::after propio (glifo
-    // ~14 px + 15 px por lado).
-    expect(mapSrc).toContain('.nav-chevron-inline::after');
-    expect(mapSrc).toContain('inset: -15px;');
-    // routeControls acepta el segundo argumento (la chevron); sin él
-    // (las tarjetas completas) con ruta no se pinta nada debajo de
+  it('la chevron ⌄ ya no está: en navegación la tarjeta no se despliega (5 dic 2026, Jonathan)', () => {
+    // La compacta ya no pasa chevron a routeControls: routeControls
+    // solo lleva el modo, sin segundo argumento; con ruta no pinta
+    // nada debajo de las píldoras. No quedan ni la chevron ni el
+    // estado que la movía, ni su ::after propio.
+    expect(nav).toContain('{routeControls(false)}');
+    expect(nav).not.toContain('routeControls(false, (');
+    expect(nav).not.toContain('nav-chevron-inline');
+    expect(nav).not.toContain('aria-label="Desplegar tarjeta"');
+    // El área táctil de las chevrons ya no existe: ni la clase ni
+    // su ::after propio.
+    expect(mapSrc).not.toContain('.nav-chevron-inline::after');
+    expect(mapSrc).not.toContain('inset: -15px;');
+    // routeControls acepta solo el modo (las tarjetas completas
+    // tampoco pasan chevron); con ruta no se pinta nada debajo de
     // las píldoras. El parámetro hideSteps ya no existe: la lista de
     // pasos se quitó con «Ver pasos».
-    expect(mapSrc).toContain('const routeControls = (onImage, expandChevron = null)');
+    expect(mapSrc).toContain('const routeControls = (onImage) => {');
     expect(mapSrc).not.toContain('hideSteps');
   });
 });
