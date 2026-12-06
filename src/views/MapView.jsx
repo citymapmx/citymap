@@ -1,10 +1,10 @@
 import SectionCategoryBar from '../components/ui/SectionCategoryBar.jsx';
-import { Suspense, useEffect, useMemo, useState, useRef } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { FONT_BIZ } from "../lib/constants.js";
 
 import { getThumbUrl, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, categoryEmoji, bizEmoji, googleMapsDirectionsUrl } from "../lib/utils";
-import { ROUTE_MODES, getRouteMode, formatRouteDistance, formatRouteDuration, formatArrivalTime, routeStepManeuverIcon } from "../lib/route.js";
+import { ROUTE_MODES, getRouteMode, formatRouteDistance, formatRouteDuration, formatArrivalTime, formatTransfers, routeStepManeuverIcon, transitLineChip, transitVehicleIcon } from "../lib/route.js";
 import { updateNavigation, splitStepInstruction, bearingFromAnchor, routeStartBearing, resolveNavHeading, NAV_GPS_FRESH_MS, NAV_OFF_ROUTE_FIXES, NAV_BAD_FIX_ACCURACY_METERS, NAV_LOW_ACCURACY_RECOVER_FIXES, nextOffRouteStreak } from "../lib/navigation.js";
 import { speakManeuver, stopNavVoice, speechSupported, maneuverSpeechText } from "../lib/navVoice.js";
 import { snapNavPosition } from "../lib/navSmoothing.js";
@@ -64,6 +64,20 @@ export default function MapView() {
   // cajeros ya no tienen píldoras ni estado aquí: desde el 30 nov
   // 2026 GMap los carga siempre, 5 más cercanos de cada tipo.)
   const [routeMode, setRouteMode] = useState("DRIVING");
+  // La ruta nueva resetea la alternativa elegida (5 dic 2026,
+  // propuesta 2): el índice 0 es la primera ruta de Google. Estable
+  // por useCallback para no romper el memo de GMap (N-R2): los
+  // setters de React no cambian, así que la identidad se mantiene.
+  const handleRouteInfo = useCallback((info) => {
+    setRouteAltIndex(0);
+    setRouteInfo(info);
+  }, []);
+
+  // Alternativa elegida en transporte (5 dic 2026, propuesta 2):
+  // índice dentro de routeInfo.alternatives; GMap mueve el renderer
+  // con setRouteIndex y la tarjeta cambia su resumen y su línea de
+  // tiempo con los datos de esa alternativa.
+  const [routeAltIndex, setRouteAltIndex] = useState(0);
   const [routeInfo, setRouteInfo] = useState(null);
   // Estado de la ruta (30 nov 2026, análisis de la sección): si
   // Directions falla, la tarjeta se quedaba en «Calculando ruta…»
@@ -218,6 +232,11 @@ export default function MapView() {
   };
 
   const startNavigation = (originOverride) => {
+    // Sin navegación guiada en transporte (5 dic 2026, propuesta 2):
+    // el itinerario es el producto, no el giro a giro; el botón
+    // «Iniciar ruta» no sale en ese modo y este guarda cubre el
+    // arranque automático desde la tarjeta.
+    if (routeMode === "TRANSIT") return;
     if (!mapPin || !routeInfo?.steps?.length) return;
     const origin = originOverride || userCoords || navPositionRef.current;
     if (!origin) {
@@ -280,6 +299,10 @@ export default function MapView() {
   const startNavWhenReadyRef = useRef(null);
   const startRouteFromCard = () => {
     if (!mapPin) return;
+    // Desde la tarjeta en transporte no se navega (5 dic 2026,
+    // propuesta 2): se vuelve a Auto y la ruta se pide en ese modo
+    // para arrancar la navegación como siempre.
+    if (routeMode === "TRANSIT") setRouteMode("DRIVING");
     // Permiso de orientación DENTRO del gesto del tap (R1): el
     // arranque corre después, en un efecto fuera de gesto, y en iOS
     // ahí ya no se puede pedir. Una sola vez por sesión.
@@ -714,8 +737,31 @@ export default function MapView() {
   // sección): si no, la línea nueva arranca por detrás del usuario y
   // dispara «Recalculando ruta…» en cuanto llega el primer fix.
   const changeRouteMode = (mode) => {
+    // Cambiar a Transporte navegando (5 dic 2026, propuesta 2): la
+    // navegación guiada no vale para el tren, así que se para antes
+    // de cambiar el modo; en los demás modos sigue como siempre.
+    if (navActive && mode === "TRANSIT") stopNavigation();
     if (navActive && navPositionRef.current) setNavOrigin(navPositionRef.current);
     setRouteMode(mode);
+    setRouteAltIndex(0);
+  };
+
+  // Elegir una alternativa en transporte (5 dic 2026, propuesta 2):
+  // la tarjeta cambia su resumen y su línea de tiempo con los datos
+  // de esa alternativa (ya están en routeInfo.alternatives) y GMap
+  // mueve la línea dibujada con setRouteIndex.
+  const selectRouteAlternative = (index) => {
+    const alt = routeInfo?.alternatives?.[index];
+    if (!alt || index === routeAltIndex) return;
+    setRouteAltIndex(index);
+    setRouteInfo((prev) => prev ? {
+      ...prev,
+      distanceMeters: alt.distanceMeters ?? prev.distanceMeters,
+      durationSeconds: alt.durationSeconds ?? prev.durationSeconds,
+      steps: alt.steps || prev.steps,
+      transit: alt.transit || prev.transit,
+      selectedAlt: index,
+    } : prev);
   };
 
   // Sin ruta por carretera (Directions falló tras los reintentos
@@ -804,6 +850,118 @@ export default function MapView() {
       </>
     );
   };
+
+  // Fila de la línea de tiempo en transporte (5 dic 2026, propuesta
+  // 2): cada tramo con su icono y su detalle — el distintivo de línea
+  // con su color oficial en los tramos de tren/camión, y el tramo a
+  // pie entre dos transportes como transbordo (🔀). El último tramo a
+  // pie lleva 📍. La frecuencia («sale cada N min») NO la devuelve
+  // Directions, así que no se muestra nunca.
+  const renderTransitStep = (step, index, steps) => {
+    const isTransit = step.travelMode === "TRANSIT" && step.transit;
+    const prev = steps[index - 1];
+    const next = steps[index + 1];
+    const isTransfer = !isTransit && prev?.travelMode === "TRANSIT" && next?.travelMode === "TRANSIT";
+    const isLast = index === steps.length - 1;
+    const icon = isTransit
+      ? transitVehicleIcon(step.transit.vehicleType)
+      : isTransfer ? "🔀" : isLast ? "📍" : "🚶";
+    const dur = step.durationSeconds ? formatRouteDuration(step.durationSeconds) : "";
+    const dist = step.distanceMeters != null ? formatRouteDistance(step.distanceMeters) : "";
+    const chip = isTransit ? transitLineChip(step.transit) : null;
+    const stops = isTransit && step.transit.numStops != null
+      ? (step.transit.numStops === 1 ? "1 estación" : `${step.transit.numStops} estaciones`)
+      : "";
+    const metaBits = isTransit
+      ? [
+          step.transit.departureTimeText && step.transit.headsign
+            ? `${step.transit.departureTimeText} · Dirección ${step.transit.headsign}`
+            : step.transit.headsign ? `Dirección ${step.transit.headsign}` : step.transit.departureTimeText,
+          [stops, dur].filter(Boolean).join(" · "),
+        ].filter(Boolean)
+      : [[dur, dist].filter(Boolean).join(" · ")].filter(Boolean);
+    const title = isTransit
+      ? (step.transit.departureStop && step.transit.arrivalStop
+        ? `${step.transit.departureStop} → ${step.transit.arrivalStop}`
+        : step.text)
+      : isTransfer ? "Transbordo" : step.text;
+    return (
+      <div key={index} style={{ display: "flex", gap: 10 }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0, width: 28 }}>
+          <div style={{ width: 28, height: 28, borderRadius: "50%", background: isTransit ? (chip?.bg || "#475569") : navT.white, border: `1px solid ${navT.border}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14 }}>
+            {icon}
+          </div>
+          {!isLast && <div style={{ width: 2, flex: 1, minHeight: 14, background: navT.border }} />}
+        </div>
+        <div style={{ flex: 1, minWidth: 0, paddingBottom: isLast ? 0 : 12 }}>
+          {isTransit && chip && (
+            <div style={{ marginBottom: 2 }}>
+              <span style={{ display: "inline-block", background: chip.bg, color: chip.fg, borderRadius: 6, padding: "1px 7px", fontSize: 11, fontWeight: 800 }}>{chip.label}</span>
+            </div>
+          )}
+          <div style={{ fontSize: 13, fontWeight: 700, color: navT.text, lineHeight: 1.25 }}>{title}</div>
+          {isTransfer && (
+            <div style={{ fontSize: 12, color: navT.sub, lineHeight: 1.3 }}>{step.text}</div>
+          )}
+          {metaBits.map((m, i) => (
+            <div key={i} style={{ fontSize: 12, color: navT.sub, lineHeight: 1.3 }}>{m}</div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  // Itinerario paso a paso en transporte (5 dic 2026, propuesta 2
+  // elegida por Jonathan): la línea de tiempo con los distintivos
+  // de línea, tiempos por tramo, transbordos y hora de llegada, más
+  // «Otras opciones» para cambiar de alternativa. Vive dentro de la
+  // tarjeta del pin, debajo de las píldoras de modo, solo con el modo
+  // Transporte y ruta calculada. La línea de tiempo Y las
+  // alternativas van en el MISMO contenedor con scroll (máx. 260):
+  // fuera de él, la tarjeta crecía hasta tapar el mapa entero y la
+  // línea de la ruta y las líneas de tren (TransitLayer) no se veían.
+  // Así queda una franja de mapa visible debajo de la tarjeta.
+  // No es el «Ver pasos» que se quitó el 2 dic 2026 (ese era el
+  // desplegable de giros en auto/a pie/bici): este es el itinerario
+  // de transporte, que es el producto elegido.
+  const transitItinerary = (routeMode === "TRANSIT" && routeInfo?.steps?.length && !navActive) ? (
+    <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 4, textAlign: "left" }}>
+      <div style={{ maxHeight: 260, overflowY: "auto", display: "flex", flexDirection: "column" }}>
+        {routeInfo.steps.map((step, i) => renderTransitStep(step, i, routeInfo.steps))}
+        {routeInfo.alternatives?.length > 1 && (
+          <div style={{ paddingTop: 4 }}>
+            <div style={{ fontSize: 12, fontWeight: 800, color: navT.text, marginBottom: 6 }}>Otras opciones</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              {routeInfo.alternatives.map((alt, i) => {
+                const isSel = (routeInfo.selectedAlt ?? 0) === i;
+                const chips = [];
+                (alt.steps || []).forEach((s) => {
+                  const c = transitLineChip(s.transit);
+                  if (c && !chips.some((x) => x.label === c.label)) chips.push(c);
+                });
+                return (
+                  <button key={i} className="press" aria-pressed={isSel} onClick={(e) => { e.stopPropagation(); selectRouteAlternative(i); }} style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "stretch", textAlign: "left", background: isSel ? "rgba(24,119,242,0.06)" : navT.white, border: `1px solid ${isSel ? "#1877F2" : navT.border}`, borderRadius: 12, padding: "8px 10px", cursor: "pointer", fontFamily: "inherit" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <span style={{ display: "flex", gap: 4, flexWrap: "wrap", flex: 1, minWidth: 0 }}>
+                        {chips.map((c) => (
+                          <span key={c.label} style={{ display: "inline-block", background: c.bg, color: c.fg, borderRadius: 6, padding: "1px 7px", fontSize: 11, fontWeight: 800 }}>{c.label}</span>
+                        ))}
+                        {chips.length === 0 && <span style={{ fontSize: 12, fontWeight: 700, color: navT.text }}>A pie</span>}
+                      </span>
+                      <span style={{ fontSize: 13, fontWeight: 800, color: navT.text, whiteSpace: "nowrap" }}>{formatRouteDuration(alt.durationSeconds)}</span>
+                    </div>
+                    <div style={{ fontSize: 11, color: navT.sub, fontWeight: 600 }}>
+                      {[alt.transit?.fareText ? `${alt.transit.fareText} · ` : "", formatTransfers(alt.transit?.transfers ?? 0)].filter(Boolean).join("") || "—"}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  ) : null;
 
   // El botón «Iniciar ruta» no sale a pantalla completa (30 nov 2026,
   // revisión de la sección): ahí ya estás dentro — la ruta se pide
@@ -1080,7 +1238,7 @@ export default function MapView() {
               // (que cierra y sale por el efecto de abajo).
               if (navActive && mapPin && mapPin.id !== b.id) stopNavigationRef.current();
               setMapPin(p => p?.id === b.id ? null : b);
-            }} userLocation={userCoords} onRequestLocation={requestLocation} categories={cats} radiusKm={null} showRoute={mapFullScreen} routeMode={routeMode} onRouteInfo={setRouteInfo} onRouteStatus={setRouteStatus} cityCenter={cityCenter} cityKey={activeCity} pinCenterOffset={pinCenterOffset} navActive={navActive} navPosition={navPosition} navHeading={navHeading} navOrigin={navOrigin} navRecalcSeq={navRecalcSeq} bottomBarVisible={mapFullScreen && !!mapPin && (!!routeInfo || navActive)} /></Suspense>
+            }} userLocation={userCoords} onRequestLocation={requestLocation} categories={cats} radiusKm={null} showRoute={mapFullScreen} routeMode={routeMode} routeAltIndex={routeAltIndex} onRouteInfo={handleRouteInfo} onRouteStatus={setRouteStatus} cityCenter={cityCenter} cityKey={activeCity} pinCenterOffset={pinCenterOffset} navActive={navActive} navPosition={navPosition} navHeading={navHeading} navOrigin={navOrigin} navRecalcSeq={navRecalcSeq} bottomBarVisible={mapFullScreen && !!mapPin && (!!routeInfo || navActive)} /></Suspense>
 
             {/* GPS Overlay — se puede cerrar; al ocultarse deja de tapar el mapa y los pines se pueden tocar.
                 La animación scale-in-center va en la tarjeta interior: si fuera
@@ -1215,6 +1373,7 @@ export default function MapView() {
               {mapFullScreen && (
                 <div style={{ padding: "10px 14px 12px", display: "flex", flexDirection: "column", gap: 6, textAlign: "left" }}>
                   {routeControls(false)}
+                  {transitItinerary}
                 </div>
               )}
               {/* En navegación, la chevron centrada en el borde
@@ -1389,6 +1548,7 @@ export default function MapView() {
                   );
                 })()}
                 {routeControls()}
+                {transitItinerary}
               </div>
               {/* En navegación, la chevron centrada en el borde
                   inferior vuelve a compactar la tarjeta (30 nov 2026):
@@ -1471,6 +1631,7 @@ export default function MapView() {
                   );
                 })()}
                 {routeControls()}
+                {transitItinerary}
                 {/* En navegación, la chevron centrada en el borde
                     inferior vuelve a compactar la tarjeta (30 nov 2026):
                     el botón circular de antes se solapaba con el de
@@ -1577,23 +1738,52 @@ export default function MapView() {
 
           {/* Barra inferior — Estado 1, vista previa de ruta (30 nov
               2026, como la referencia): distancia por ruta y tiempo
-              del modo elegido + botón oscuro «Iniciar ruta». */}
+              del modo elegido + botón oscuro «Iniciar ruta». En
+              Transporte (5 dic 2026, propuesta 2): el resumen es
+              tiempo + llegada, pasaje y transbordos, y NO hay botón
+              «Iniciar ruta» — en transporte no hay navegación guiada,
+              el itinerario de la tarjeta es el producto. */}
           {mapFullScreen && mapPin && routeInfo && !navActive && (
             <div style={{ position: "absolute", left: 12, right: 12, bottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)", zIndex: 100000, background: NAVT.white, borderRadius: 16, boxShadow: "0 8px 24px rgba(0,0,0,0.2)", padding: "10px 12px", display: "flex", alignItems: "center", gap: 10 }}>
-              <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatRouteDistance(routeInfo.distanceMeters)}</div>
-                  <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600 }}>Por la ruta</div>
+              {routeMode === "TRANSIT" && routeInfo.transit ? (
+                <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatRouteDuration(routeInfo.durationSeconds)}</div>
+                    <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Llegas {routeInfo.transit.arrivalTimeText || formatArrivalTime(routeInfo.durationSeconds)}</div>
+                  </div>
+                  {routeInfo.transit.fareText ? (
+                    <>
+                      <div style={{ width: 1, alignSelf: "stretch", background: NAVT.border }} />
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{routeInfo.transit.fareText}</div>
+                        <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600 }}>Pasaje</div>
+                      </div>
+                    </>
+                  ) : null}
+                  <div style={{ width: 1, alignSelf: "stretch", background: NAVT.border }} />
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatTransfers(routeInfo.transit.transfers)}</div>
+                    <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{routeInfo.transit.transfers > 0 ? (routeInfo.transit.transferStations[0] ? `en ${routeInfo.transit.transferStations[0]}` : "con cambio de línea") : "Directo"}</div>
+                  </div>
                 </div>
-                <div style={{ width: 1, alignSelf: "stretch", background: NAVT.border }} />
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatRouteDuration(routeInfo.durationSeconds)}</div>
-                  <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600 }}>{({ DRIVING: "En auto", WALKING: "Caminando", BICYCLING: "En bici" })[routeMode] || "En auto"}</div>
-                </div>
-              </div>
-              <button className="press" onClick={() => startNavigation()} style={{ background: "#1877F2", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-                <Icon name="nav" size={16} color="#FFFFFF" /> Iniciar ruta
-              </button>
+              ) : (
+                <>
+                  <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatRouteDistance(routeInfo.distanceMeters)}</div>
+                      <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600 }}>Por la ruta</div>
+                    </div>
+                    <div style={{ width: 1, alignSelf: "stretch", background: NAVT.border }} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatRouteDuration(routeInfo.durationSeconds)}</div>
+                      <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600 }}>{({ DRIVING: "En auto", TRANSIT: "En transporte", WALKING: "Caminando", BICYCLING: "En bici" })[routeMode] || "En auto"}</div>
+                    </div>
+                  </div>
+                  <button className="press" onClick={() => startNavigation()} style={{ background: "#1877F2", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                    <Icon name="nav" size={16} color="#FFFFFF" /> Iniciar ruta
+                  </button>
+                </>
+              )}
             </div>
           )}
 
