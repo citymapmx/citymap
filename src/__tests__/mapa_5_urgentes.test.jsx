@@ -73,7 +73,10 @@ describe('E-A: la sección de maniobra no se desmonta al recalcular', () => {
     // última instrucción y la tarjeta no cambia de alto. En
     // Transporte no se monta: ahí va la barra de tramos.
     expect(mapViewSrc).toContain('const navManeuverSection = navActive && routeMode !== "TRANSIT" && maneuverStep && maneuverSplit');
-    expect(mapViewSrc).toContain('routeStepManeuverIcon(maneuverStep.maneuver)');
+    // 6 dic 2026, Jonathan: sin emoji en la barra de maniobra —
+    // el icono de maniobra ya no se pinta (la dirección sigue en
+    // el texto de la acción); la distancia sí se queda.
+    expect(mapViewSrc).not.toContain('routeStepManeuverIcon(maneuverStep.maneuver)');
     expect(mapViewSrc).toContain('formatRouteDistance(maneuverMeters)');
   });
 

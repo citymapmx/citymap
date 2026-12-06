@@ -134,7 +134,10 @@ describe('tarjeta del pin: quitar 3 líneas (2 dic 2026)', () => {
     expect((mapSrc.match(/\{navManeuverSection\}/g) || []).length).toBe(2);
     expect((mapSrc.match(/\{navManeuverSectionInset\}/g) || []).length).toBe(2);
     expect(mapSrc).toContain('const navManeuverSectionInset = navActive && routeMode !== "TRANSIT" && maneuverStep && maneuverSplit');
-    expect(mapSrc).toContain('routeStepManeuverIcon(maneuverStep.maneuver)');
+    // 6 dic 2026, Jonathan: sin emoji en la barra de maniobra —
+    // el icono de maniobra ya no se pinta (la dirección sigue en
+    // el texto de la acción); la distancia sí se queda.
+    expect(mapSrc).not.toContain('routeStepManeuverIcon(maneuverStep.maneuver)');
     expect(nav).toContain('navManeuverSection');
     // Las píldoras de modo siguen dentro de la tarjeta.
     expect(rc).toContain('ROUTE_MODES.map');
