@@ -3,7 +3,8 @@ import React, { useState, useEffect, useRef } from "react";
 import MapCompass from "./map/MapCompass.jsx";
 import { MarkerClusterer } from "@googlemaps/markerclusterer";
 import { bizEmoji, getThumbUrl, isGpsNearActiveCity } from "../lib/utils.js";
-import { selectionZoom, shouldRecenterOnPinsArrival } from "../lib/mapCentering.js";
+import { selectionZoom, shouldRecenterOnPinsArrival, routeFitPadding } from "../lib/mapCentering.js";
+import { isEventPinVisible } from "../lib/eventListing.js";
 import { createOverlayMarker } from "../lib/googleOverlayMarker.js";
 import { haversineMeters } from "../lib/placeIdMatch.js";
 import { isKnownGasBrand, isPemexGasBrand } from "../lib/gasBrands.js";
@@ -253,6 +254,10 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // "nuevos").
   const hiddenNavPinsRef = useRef([]);
   const activeDirectionsRef = useRef(null);
+  // Últimos bounds de la ruta activa (MAPA-R10): para re-encuadrar
+  // cuando cambia la altura medida de la tarjeta sin volver a pedir
+  // la ruta a Directions.
+  const lastRouteBoundsRef = useRef(null);
   const routeSeq = useRef(0);
   const ok = useGMaps();
   const [mapReady, setMapReady] = useState(false);
@@ -1143,14 +1148,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     todayObj.setHours(0,0,0,0);
     
     events.forEach(ev => {
-      if (!ev.lat || !ev.lng || !ev.date) return;
-      
-      const evDate = new Date(ev.date + "T00:00:00");
-      const diffTime = evDate - todayObj;
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-      
-      // Only show if it is today, or up to 4 days in the future
-      if (diffDays < 0 || diffDays > 4) return;
+      if (!isEventPinVisible(ev, todayObj)) return;
       const cacheKey = "event_" + ev.id;
       let m = markerCache.current.get(cacheKey);
 
@@ -1437,6 +1435,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         activeDirectionsRef.current.setMap(null);
         activeDirectionsRef.current = null;
       }
+      lastRouteBoundsRef.current = null;
     };
     // Renderer de la petición en curso (aún sin ruta): si el efecto
     // se re-ejecuta o se desmonta antes de que responda, se quita del
@@ -1564,19 +1563,15 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
             });
             onRouteStatusRef.current?.('ok');
             // Ajustar la cámara dejando hueco para la tarjeta del pin
-            // (a pantalla completa va pegada hasta arriba desde el 30
-            // nov 2026: la tarjeta subió 72 px respecto a antes, así que
-            // el hueco baja de 320 a 248 para que la ruta no quede
-            // escondida detrás de ella). En modo navegación NO se
-            // encuadra: la cámara la lleva el seguimiento del usuario
-            // (efecto de navegación) y el fitBounds la arrancaría de ahí.
+            // (MAPA-R10, tanda 1: el hueco ya no es el 248 fijo, es el
+            // borde inferior real de la tarjeta medido por MapView, y
+            // abajo se suma la barra + safe-area). En modo navegación
+            // NO se encuadra: la cámara la lleva el seguimiento del
+            // usuario (efecto de navegación) y el fitBounds la
+            // arrancaría de ahí.
             if (result.routes[0].bounds && map.current && !navActive) {
-              map.current.fitBounds(result.routes[0].bounds, {
-                top: 248,
-                bottom: 60,
-                left: 40,
-                right: 40,
-              });
+              lastRouteBoundsRef.current = result.routes[0].bounds;
+              map.current.fitBounds(result.routes[0].bounds, routeFitPadding(pinCenterOffsetRef.current));
             }
           } else {
             // La ruta por calles falló: reintento silencioso 2 veces
@@ -1627,6 +1622,22 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ok, mapReady, showRoute, selected, hasUserLocation, routeMode, navActive, navOrigin, navRecalcSeq]);
+
+  // Re-encuadrar la ruta cuando cambia la altura medida de la tarjeta
+  // (MAPA-R10, tanda 1): la tarjeta crece al desplegar los pasos o al
+  // entrar a pantalla completa y el fitBounds inicial se hizo con la
+  // altura vieja; sin esto el borde superior de la ruta quedaba detrás
+  // de la tarjeta crecida. No re-pide la ruta: reusa los bounds de la
+  // ruta activa. En navegación no se toca (la cámara la lleva el
+  // seguimiento).
+  useEffect(() => {
+    if (!ok || !map.current || navActive || !showRoute) return;
+    const bounds = lastRouteBoundsRef.current;
+    if (!bounds || !pinCenterOffset) return;
+    try {
+      map.current.fitBounds(bounds, routeFitPadding(pinCenterOffset));
+    } catch { /* mapa no listo: el próximo fitBounds lo cubre */ }
+  }, [ok, pinCenterOffset, navActive, showRoute]);
 
   // Cambio de alternativa en transporte (5 dic 2026, propuesta 2):
   // el renderer ya tiene todas las rutas del resultado; cambiar de

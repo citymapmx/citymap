@@ -147,6 +147,22 @@ describe('shouldReloadOnResume: sesión rancia a los 10 min en cualquier ruta', 
   it('el umbral de sesión rancia es 10 min', () => {
     expect(RESUME_STALE_SESSION_MS).toBe(10 * 60 * 1000);
   });
+
+  // MAPA-N6 (tanda 1, regresión de la #617): con una navegación en
+  // curso NO se recarga nunca, ni tras 10 min ni tras una hora, ni
+  // siquiera en una ficha rota — la recarga mata la navegación.
+  it('con navActive no recarga tras 10 min ni tras 1 h, en ninguna ruta', () => {
+    setupSession();
+    expect(shouldReloadOnResume({ hiddenMs: 10 * 60 * 1000, pathname: '/', hasSelected: false, hasSelectedEvent: false, navActive: true })).toBe(false);
+    expect(shouldReloadOnResume({ hiddenMs: 60 * 60 * 1000, pathname: '/cuenta', hasSelected: false, hasSelectedEvent: false, navActive: true })).toBe(false);
+    expect(shouldReloadOnResume({ hiddenMs: 60 * 60 * 1000, pathname: '/guadalajara/dennys-la-capilla', hasSelected: false, hasSelectedEvent: false, navActive: true })).toBe(false);
+  });
+
+  it('sin navActive el comportamiento no cambia (la ficha rota y la sesión rancia siguen recargando)', () => {
+    setupSession();
+    expect(shouldReloadOnResume({ hiddenMs: 10 * 60 * 1000, pathname: '/', hasSelected: false, hasSelectedEvent: false, navActive: false })).toBe(true);
+    expect(shouldReloadOnResume({ hiddenMs: 60 * 1000, pathname: '/guadalajara/dennys-la-capilla', hasSelected: false, hasSelectedEvent: false, navActive: false })).toBe(true);
+  });
 });
 
 describe('cableado: App.jsx y AppRouter.jsx usan lazyWithTimeout', () => {

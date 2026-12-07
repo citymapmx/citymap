@@ -122,8 +122,15 @@ const RESUME_RELOAD_MIN_INTERVAL_MS = 60000;
 // recargando desde los 60 s, como antes.
 export const RESUME_STALE_SESSION_MS = 10 * 60 * 1000;
 
-export function shouldReloadOnResume({ hiddenMs, pathname, hasSelected, hasSelectedEvent, isWorld = false, now = Date.now() } = {}) {
+export function shouldReloadOnResume({ hiddenMs, pathname, hasSelected, hasSelectedEvent, isWorld = false, navActive = false, now = Date.now() } = {}) {
   if (!Number.isFinite(hiddenMs) || hiddenMs < RESUME_MIN_HIDDEN_MS) return false;
+  // MAPA-N6 (tanda 1, regresión de la #617): con una navegación en
+  // curso NO se recarga nunca — la recarga pierde navActive,
+  // navOrigin, navProgress y la ruta (viven en memoria) y el usuario
+  // vuelve al mapa sin navegación tras bloquear el teléfono 10+ min.
+  // La red de seguridad de la sesión rancia no aplica aquí: recargar
+  // no restaura una navegación, la mata.
+  if (navActive) return false;
   const kind = detailKindForPath(pathname, isWorld);
   const detailBroken = !!kind && ((kind === 'event' && !hasSelectedEvent) || (kind === 'business' && !hasSelected));
   const staleSession = hiddenMs >= RESUME_STALE_SESSION_MS;

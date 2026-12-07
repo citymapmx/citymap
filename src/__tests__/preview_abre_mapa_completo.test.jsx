@@ -47,7 +47,7 @@ describe('el tap en la preview abre el mapa a pantalla completa', () => {
   });
 
   it('a pantalla completa, con pin y ruta, sale la barra «Iniciar ruta»', () => {
-    expect(mapView).toContain('bottomBarVisible={mapFullScreen && !!mapPin && (!!routeInfo || navActive)}');
+    expect(mapView).toContain('bottomBarVisible={mapFullScreen && ((!!mapPin && !!routeInfo) || navActive)}');
   });
 
   it('«Cómo llegar» de la ficha sigue abriendo Google Maps (goDir)', () => {

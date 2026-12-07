@@ -32,6 +32,24 @@ export function getCityCenter(city, pins) {
   return { ...DEFAULT_MAP_CENTER };
 }
 
+// Hueco para la ruta al encuadrarla con fitBounds (MAPA-R10, tanda
+// 1): arriba va el borde inferior REAL de la tarjeta del pin —
+// pinCenterOffset es (alto de la tarjeta + su distancia a la parte
+// superior del mapa) / 2, así que el borde inferior es el doble. El
+// 248 fijo de antes quedaba corto con la tarjeta completa de evento
+// (~390-430 px) y el borde superior de la ruta quedaba escondido
+// detrás de ella. Abajo va la barra de vista previa (~72 px) +
+// safe-area (hasta ~34 px en iPhone con notch): el 60 fijo dejaba el
+// borde inferior bajo la barra.
+export function routeFitPadding(pinCenterOffsetPx = 0) {
+  return {
+    top: pinCenterOffsetPx > 0 ? Math.ceil(pinCenterOffsetPx * 2) : 248,
+    bottom: 106,
+    left: 40,
+    right: 40,
+  };
+}
+
 // ¿El centro aplicado es el fallback de Tepic? (MAPA-R13, tanda 3:
 // la ciudad no tiene coords y aún no había pines cuando se centró.)
 export function isFallbackCenter(center) {

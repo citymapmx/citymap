@@ -246,9 +246,9 @@ describe('6. Villa Ganz fuera de Barcelona', () => {
     expect(isNear(NEGOCIO_BARCELONA, GPS_GDL, 'barcelona')).toBe(true);
   });
 
-  it('sin centro conocido de la ciudad, el comportamiento anterior se conserva (permisivo)', () => {
-    expect(isGpsNearActiveCity(GPS_GDL, 'ciudad-fantasma')).toBe(true);
-    expect(isNear(VILLA_GANZ, GPS_GDL, 'ciudad-fantasma')).toBe(true);
+  it('sin centro conocido de la ciudad, el gate cierra (MAPA-R12, tanda 1: antes permisivo)', () => {
+    expect(isGpsNearActiveCity(GPS_GDL, 'ciudad-fantasma')).toBe(false);
+    expect(isNear(VILLA_GANZ, GPS_GDL, 'ciudad-fantasma')).toBe(false);
   });
 
   it('MapView: el fallback y los pines pasan por el gate estricto por city_slug', () => {

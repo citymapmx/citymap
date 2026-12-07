@@ -1052,7 +1052,11 @@ useEffect(() => {
       if (resumeHiddenAtRef.current == null) return;
       const hiddenMs = Date.now() - resumeHiddenAtRef.current;
       resumeHiddenAtRef.current = null;
-      if (shouldReloadOnResume({ hiddenMs, pathname: window.location.pathname, hasSelected: !!selected, hasSelectedEvent: !!selectedEvent, isWorld: IS_WORLD })) {
+      // MAPA-N6: navActive se lee fresco del store (getState), no del
+      // cierre del efecto — el efecto solo se re-suscribe con
+      // selected/selectedEvent y la navegación puede arrancar o
+      // terminar entre medias.
+      if (shouldReloadOnResume({ hiddenMs, pathname: window.location.pathname, hasSelected: !!selected, hasSelectedEvent: !!selectedEvent, isWorld: IS_WORLD, navActive: useUIStore.getState().navActive })) {
         if (claimResumeReload()) window.location.reload();
       }
     };

@@ -82,8 +82,8 @@ export const updateMetroZones = (citiesList) => {
     // que las 10 ciudades sin coordenadas quedaban en CITY_CENTERS
     // como {lat: 0, lng: 0} y el gate de cercanía devolvía siempre
     // false para ellas. Sin lat/lng la ciudad no entra al mapa de
-    // centros: isGpsNearActiveCity devuelve true sin centro (no
-    // bloquea) en vez de medir contra el (0, 0).
+    // centros: isGpsNearActiveCity devuelve false sin centro (gate
+    // cerrado, MAPA-R12) en vez de medir contra el (0, 0).
     const clat = c.lat == null ? NaN : Number(c.lat);
     const clng = c.lng == null ? NaN : Number(c.lng);
     if (Number.isFinite(clat) && Number.isFinite(clng)) CITY_CENTERS[c.slug] = { lat: clat, lng: clng };
@@ -119,15 +119,20 @@ export const updateMetroZones = (citiesList) => {
 // a miles de km.
 export const NEAR_ACTIVE_CITY_KM = 50;
 
-// ¿Está el GPS dentro de la zona de la ciudad activa? Sin GPS, sin
-// ciudad activa o sin centro conocido de la ciudad, se devuelve true
-// (permisivo): el gate solo recorta cuando SE SABE que el GPS está
-// lejos de la ciudad activa, para no romper ciudades sin coordenadas
-// ni el arranque sin ciudad.
+// ¿Está el GPS dentro de la zona de la ciudad activa? Sin GPS o sin
+// ciudad activa se devuelve true (no hay nada que medir). Sin centro
+// conocido de la ciudad se devuelve FALSE (MAPA-R12, tanda 1, gate
+// cerrado): el true permisivo dejaba pasar por la rama de distancia
+// de `isNear` negocios de otra ciudad cerca del GPS en las 10 ciudades
+// sin coordenadas (el bug Villa Ganz por datos). La rama de
+// pertenencia (city_slug en la ciudad activa o su zona) no pasa por
+// este gate, así que los negocios de la propia ciudad no se ven
+// afectados; y el centrado inicial cae al centroide de pines de la
+// ciudad (getCityCenter) cuando no hay centro.
 export function isGpsNearActiveCity(userCoords, activeCity, maxKm = NEAR_ACTIVE_CITY_KM) {
   if (!userCoords?.lat || !userCoords?.lng || !activeCity) return true;
   const center = CITY_CENTERS[activeCity];
-  if (!center) return true;
+  if (!center) return false;
   return getKm(userCoords.lat, userCoords.lng, center.lat, center.lng) <= maxKm;
 }
 

@@ -88,7 +88,7 @@ describe('Tarjetas de navegación siempre claras en oscuro (1 dic 2026, Jonathan
     const map = src();
     expect(map.match(/zIndex: 100000, background: NAVT\.white, borderRadius: 16/g)?.length).toBe(2);
     expect(map).toContain('{formatRouteDistance(routeInfo.distanceMeters)}</div>');
-    expect(map).toContain('color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatRouteDuration(routeInfo.durationSeconds)}');
+    expect(map).toContain('color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{formatRouteDuration(routeInfo.durationSeconds)}');
     expect(map).toContain('color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{formatRouteDuration(navProgress?.remainingSeconds ?? routeInfo?.durationSeconds)}');
     expect(map).toContain('{t("mapa_llegada", "Llegas")}</div>');
   });
