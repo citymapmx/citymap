@@ -88,7 +88,7 @@ describe('navegación: sin huecos blancos al recentrar ni al volver la conexión
     // El giro expone zonas nuevas del mapa: si sus mosaicos fallan,
     // hay que pedirlos de nuevo en ese mismo tap, no esperar a que la
     // cámara se mueva.
-    const start = gmapSrc.indexOf('const recenterOnUser = () => {');
+    const start = gmapSrc.indexOf('const recenterOnUser = (opts) => {');
     const end = gmapSrc.indexOf('if (!ok) return (', start);
     const fn = gmapSrc.slice(start, end);
     expect(fn).toContain('refreshMapTiles();');

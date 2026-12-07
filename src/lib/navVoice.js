@@ -98,6 +98,43 @@ export function speechSupported(win, env) {
   return !!speech && typeof speech.speak === "function" && typeof speech.cancel === "function";
 }
 
+// Voz española guardada (MAPA-NN5, tanda 2): en iOS/Android la
+// lista de voces carga DESPUÉS del primer speak — `getVoices()` en
+// el momento del speak devuelve vacío y la primera indicación sale
+// con la voz del sistema en otro idioma. `primeNavVoices` se llama
+// al iniciar la navegación (gesto del usuario) y escucha
+// `voiceschanged` una vez; los speak siguientes usan la voz
+// guardada sin esperar a la lista.
+let cachedSpanishVoice = null;
+let voicesPrimed = false;
+
+function pickSpanishVoice(speech) {
+  try {
+    const voices = typeof speech.getVoices === "function" ? speech.getVoices() : [];
+    cachedSpanishVoice = (voices || []).find((v) => String(v?.lang || "").toLowerCase().startsWith("es")) || null;
+  } catch {
+    // Sin lista de voces no se bloquea la lectura.
+  }
+  return cachedSpanishVoice;
+}
+
+export function primeNavVoices(win) {
+  const speech = speechOf(win);
+  if (!speech) return;
+  pickSpanishVoice(speech);
+  if (voicesPrimed) return;
+  voicesPrimed = true;
+  try {
+    if (typeof speech.addEventListener === "function") {
+      speech.addEventListener("voiceschanged", () => pickSpanishVoice(speech), { once: true });
+    } else if (typeof speech.onvoiceschanged !== "undefined" || "onvoiceschanged" in speech) {
+      speech.onvoiceschanged = () => pickSpanishVoice(speech);
+    }
+  } catch {
+    // Sin escucha no se bloquea la lectura.
+  }
+}
+
 // Texto que se lee para una maniobra: la instrucción real del paso
 // (acción + calle, ya partidas) y los metros que faltan para girar.
 // Nunca se inventa nada: si no hay calle o no hay distancia, esa
@@ -164,10 +201,16 @@ export function speakManeuver(text, win, env) {
     const utterance = new Utterance(clean);
     utterance.lang = NAV_VOICE_LANG;
     // Si el dispositivo trae una voz en español, se usa esa; si no,
-    // el idioma ya orienta al sistema a elegir una en español.
+    // el idioma ya orienta al sistema a elegir una en español. La voz
+    // guardada por primeNavVoices (MAPA-NN5) manda: la lista de voces
+    // ya estaba cargada cuando se guardó, así la primera indicación
+    // no sale con la voz del sistema en otro idioma.
     try {
-      const voices = typeof speech.getVoices === "function" ? speech.getVoices() : [];
-      const spanish = (voices || []).find((v) => String(v?.lang || "").toLowerCase().startsWith("es"));
+      const spanish = cachedSpanishVoice
+        || (() => {
+          const voices = typeof speech.getVoices === "function" ? speech.getVoices() : [];
+          return (voices || []).find((v) => String(v?.lang || "").toLowerCase().startsWith("es"));
+        })();
       if (spanish) utterance.voice = spanish;
     } catch {
       // Sin lista de voces no se bloquea la lectura.

@@ -48,7 +48,7 @@ describe('servicios México: gas solo Pemex', () => {
   it('si el país corrige al cargar `cities`, los servicios se vuelven a pedir', () => {
     expect(gmapSrc).toContain('servicesCountryRef');
     expect(gmapSrc).toContain('servicesCountryRef.current !== isMexico');
-    expect(gmapSrc).toContain('servicesSeq, isMexico]');
+    expect(gmapSrc).toContain('servicesSeq, isMexico, cityCenter]');
   });
 });
 

@@ -40,7 +40,8 @@ describe('botón de minimizar el mapa como estaba: 28 a la derecha (4 dic 2026)'
     expect(mapSrc).not.toContain('mapFullScreen ? 68');
     expect(mapSrc).not.toContain('mapFullScreen ? 54');
     expect((mapSrc.match(/top: 12, left: 12/g) || []).length).toBe(2);
-    // Siguen siendo 4 los botones de vidrio (reducir + 3 X).
-    expect((mapSrc.match(/\.\.\.glassCircleBtn/g) || []).length).toBe(4);
+    // Son 5 los botones de vidrio: reducir + 3 X de las tarjetas
+    // completas + la X de la compacta navegando (tanda 2, M1).
+    expect((mapSrc.match(/\.\.\.glassCircleBtn/g) || []).length).toBe(5);
   });
 });

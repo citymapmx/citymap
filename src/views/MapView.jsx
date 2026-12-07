@@ -6,7 +6,7 @@ import { FONT_BIZ } from "../lib/constants.js";
 import { getThumbUrl, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, categoryEmoji, bizEmoji } from "../lib/utils";
 import { ROUTE_MODES, getRouteMode, formatRouteDistance, formatRouteDuration, formatArrivalTime, formatTransfers, transitLineChip, transitVehicleIcon, groupTransitSegments, transitSegmentDisplay } from "../lib/route.js";
 import { updateNavigation, splitStepInstruction, bearingFromAnchor, routeStartBearing, resolveNavHeading, NAV_GPS_FRESH_MS, NAV_OFF_ROUTE_FIXES, NAV_BAD_FIX_ACCURACY_METERS, NAV_LOW_ACCURACY_RECOVER_FIXES, nextOffRouteStreak } from "../lib/navigation.js";
-import { speakManeuver, stopNavVoice, speechSupported, maneuverSpeechText, createSpokenTracker } from "../lib/navVoice.js";
+import { speakManeuver, stopNavVoice, speechSupported, maneuverSpeechText, createSpokenTracker, primeNavVoices } from "../lib/navVoice.js";
 import { snapNavPosition } from "../lib/navSmoothing.js";
 import { watchCompass, requestCompassPermission, headingDelta } from "../lib/compass.js";
 import { filterNearbyByActiveCity, belongsToActiveCity } from "../lib/nearby.js";
@@ -215,6 +215,11 @@ export default function MapView() {
   const lastNavManeuverRef = useRef(null);
   const navStepIndexRef = useRef(0);
   const navPositionRef = useRef(null);
+  // Ancla del tramo actual (MAPA-N7, tanda 2): posición donde se entró
+  // al tramo/paso que se está siguiendo; updateNavigation exige haberse
+  // alejado ≥15 m de ella para avanzar de tramo en Transporte, así la
+  // deriva del GPS parado no hace flip-flopear la barra azul.
+  const navStepAnchorRef = useRef(null);
   // Rumbo unificado (30 nov 2026, Jonathan: quieto la flecha apuntaba
   // al norte porque el GPS no entrega rumbo sin moverse): el rumbo del
   // GPS solo vale al moverse; quieto, la orientación del teléfono dice
@@ -256,6 +261,7 @@ export default function MapView() {
     routeBearingRef.current = null;
     deviceHeadingRef.current = null;
     headingAnchorRef.current = null;
+    navStepAnchorRef.current = null;
     offRouteStreakRef.current = 0;
     routeSignatureRef.current = null;
     lastNavManeuverRef.current = null;
@@ -315,6 +321,8 @@ export default function MapView() {
     navStepIndexRef.current = 0;
     setNavStepIndex(0);
     setNavOrigin(origin);
+    // El ancla del tramo arranca en el origen (MAPA-N7).
+    navStepAnchorRef.current = origin;
     setNavProgress(null);
     setNavLowAccuracy(false);
     offRouteStreakRef.current = 0;
@@ -335,7 +343,10 @@ export default function MapView() {
     }));
     // La voz se activa al iniciar la ruta (el tap en «Iniciar ruta»
     // es el gesto del usuario); si el dispositivo no tiene síntesis,
-    // queda apagada y no se muestra el botón.
+    // queda apagada y no se muestra el botón. Las voces se calientan
+    // aquí (MAPA-NN5): sin esto la primera indicación salía con la
+    // voz del sistema porque la lista aún no había cargado.
+    primeNavVoices();
     setNavVoiceOn(speechSupported());
     setNavActive(true);
   };
@@ -391,13 +402,7 @@ export default function MapView() {
     if (routeInfo?.steps?.length) {
       startNavWhenReadyRef.current = null;
       startNavigation();
-    } else if (routeStatus === "error") {
-      startNavWhenReadyRef.current = null;
-    } else if (routeStatus === "ok" && routeInfo && (routeInfo.steps?.length ?? 0) === 0) {
-      // MAPA-R4 (tanda 1): ruta OK con pasos vacíos (parseRouteSteps
-      // filtra los pasos sin texto) también limpia la bandera. Sin
-      // esto quedaba puesta hasta que llegara otra ruta con pasos y
-      // podía arrancar una navegación vieja.
+    } else if (routeStatus === "error" || routeStatus === "no-transit") {
       startNavWhenReadyRef.current = null;
     }
   }, [routeInfo, routeStatus, mapPin, mapFullScreen, userCoords]);
@@ -490,7 +495,8 @@ export default function MapView() {
         // ruta entera, así que lo que queda se escala igual.
         const steps = navRouteStepsRef.current;
         if (!info || !steps?.length) { setNavPosition(next); return; }
-        const progress = updateNavigation(steps, navStepIndexRef.current, next, info.distanceMeters, info.durationSeconds);
+        const progress = updateNavigation(steps, navStepIndexRef.current, next, info.distanceMeters, info.durationSeconds,
+          routeMode === "TRANSIT" ? { anchor: navStepAnchorRef.current } : undefined);
         setNavPosition(snapNavPosition(next, steps, navStepIndexRef.current));
         // Un solo fix fuera de ruta no dispara el recálculo, salvo
         // desvío grande (6 dic 2026): con más de 150 m de la
@@ -503,8 +509,13 @@ export default function MapView() {
         if (progress.offRoute) {
           if (offRouteStreakRef.current < NAV_OFF_ROUTE_FIXES) return;
           offRouteStreakRef.current = 0;
-          navStepIndexRef.current = 0;
-          setNavStepIndex(0);
+          // MAPA-N11 (tanda 2): el índice NO se resetea aquí — la ruta
+          // nueva aún no llegó y la vieja se conserva (R5), así que
+          // resetearlo mostraba la primera maniobra de la ruta vieja
+          // hasta que llegara la nueva (y se quedaba ahí si el
+          // recálculo fallaba). El reseteo lo hace el efecto de la
+          // firma cuando llega la ruta nueva; mientras tanto el panel
+          // conserva la maniobra que venía (lastNavManeuverRef).
           setNavOrigin(next);
           setNavRecalcSeq((s) => s + 1);
           // El panel conserva el último progreso hasta tener el nuevo
@@ -512,6 +523,9 @@ export default function MapView() {
           toast$("Recalculando ruta…");
           return;
         }
+        // Al avanzar de tramo, el ancla se mueve a la posición actual
+        // (MAPA-N7): el desplazamiento del tramo nuevo se mide desde aquí.
+        if (progress.stepIndex !== navStepIndexRef.current) navStepAnchorRef.current = next;
         navStepIndexRef.current = progress.stepIndex;
         setNavStepIndex(progress.stepIndex);
         setNavProgress(progress);
@@ -602,18 +616,25 @@ export default function MapView() {
 
   // Ruta nueva en navegación (recálculo tras desvío o cambio de modo):
   // el avance vuelve al primer paso. Solo cuando cambia la firma real
-  // de la ruta (modo + distancia + textos de los pasos), no la
-  // identidad del objeto: antes cada re-petición de la misma ruta
-  // (tocar «Mi ubicación») reseteaba el paso a 0 (E1).
+  // de la ruta (modo + distancia + duración + textos de los pasos), no
+  // la identidad del objeto: antes cada re-petición de la misma ruta
+  // (tocar «Mi ubicación») reseteaba el paso a 0 (E1). La duración
+  // (MAPA-M16, tanda 2) también va en la firma: si un re-pedido
+  // devuelve misma distancia/pasos pero distinto tiempo, el progreso
+  // se recalcula en el acto en vez de quedarse con el tiempo viejo
+  // hasta el siguiente fix.
   useEffect(() => {
     if (!navActive) return;
     const sig = routeInfo
-      ? `${routeInfo.mode}|${routeInfo.distanceMeters}|${(routeInfo.steps || []).map((s) => s.text).join("|")}`
+      ? `${routeInfo.mode}|${routeInfo.distanceMeters}|${routeInfo.durationSeconds ?? ""}|${(routeInfo.steps || []).map((s) => s.text).join("|")}`
       : null;
     if (sig === routeSignatureRef.current) return;
     routeSignatureRef.current = sig;
     navStepIndexRef.current = 0;
     setNavStepIndex(0);
+    // El ancla del tramo arranca en la posición actual (MAPA-N7):
+    // la ruta nueva nace donde va el usuario.
+    navStepAnchorRef.current = navPositionRef.current || navOrigin;
     // El progreso se recalcula AQUÍ MISMO con la ruta nueva (1 dic
     // 2026, Jonathan: la hora de llegada no se movía): antes solo se
     // recalculaba en el siguiente fix de GPS, así que al cambiar de
@@ -846,7 +867,7 @@ export default function MapView() {
             fontSize): siempre ⌃, girada 180° al cerrar, así mide lo
             mismo en los 2 estados, del tamaño grande. El resto de la
             barra no se toca. */}
-        <button className="press" onClick={(e) => { e.stopPropagation(); setNavTransitStepsOpen((v) => !v); }} aria-label={navTransitStepsOpen ? "Cerrar pasos del viaje" : "Ver pasos del viaje"} aria-expanded={navTransitStepsOpen} style={{ background: "transparent", border: "none", padding: 6, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+        <button className="press glass-touch" onClick={(e) => { e.stopPropagation(); setNavTransitStepsOpen((v) => !v); }} aria-label={navTransitStepsOpen ? "Cerrar pasos del viaje" : "Ver pasos del viaje"} aria-expanded={navTransitStepsOpen} style={{ background: "transparent", border: "none", padding: 6, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, position: "relative" }}>
           <span style={{ fontSize: 16, fontWeight: 800, color: "#FFFFFF", lineHeight: 1, display: "inline-block", transform: navTransitStepsOpen ? "none" : "rotate(180deg)", transition: "transform 0.2s ease" }}>⌃</span>
         </button>
       </div>
@@ -915,7 +936,15 @@ export default function MapView() {
     // análisis de la sección): antes se medía en CADA render,
     // incluido cada fix GPS en navegación (mide dos veces el layout
     // por render y lee rects de capas con animaciones).
-  }, [mapPin, mapFullScreen, navActive, routeInfo]);
+    // MAPA-M4 (tanda 2): la altura también cambia con la maniobra
+    // (navNextStep: la sección se monta con el primer navProgress y
+    // pasa de 1 a 2 líneas si el paso no trae calle), con la bocina
+    // (navVoiceOn: la fila de píldoras crece al aparecer) y con el
+    // tramo en Transporte (transitSegmentIndex). navProgress a secas
+    // NO va: cambia en cada fix y volvería la medición por fix que
+    // quitó E11; sus cambios de alto ya los cubren navNextStep y
+    // transitSegmentIndex.
+  }, [mapPin, mapFullScreen, navActive, routeInfo, navNextStep, navVoiceOn, transitSegmentIndex]);
 
   // Controles de ruta DENTRO de la tarjeta del pin (30 nov 2026):
   // el panel flotante quedaba tapado detrás de la tarjeta — la tarjeta
@@ -938,7 +967,13 @@ export default function MapView() {
   // Cambiar a Transporte navegando (5 dic 2026, propuesta 1): la
   // navegación sigue, guiada por tramos — no se para como antes.
   const changeRouteMode = (mode) => {
-    if (navActive && navPositionRef.current) setNavOrigin(navPositionRef.current);
+    // MAPA-M11 (tanda 2): antes del primer fix no hay navPositionRef y
+    // la ruta se recalculaba desde el origen viejo; sin fix, el origen
+    // es la última posición conocida (userCoords) o el origen actual.
+    if (navActive) {
+      const origin = navPositionRef.current || userCoords || navOrigin;
+      if (origin) setNavOrigin(origin);
+    }
     setRouteMode(mode);
     setRouteAltIndex(0);
     navAltKeepRef.current = null;
@@ -979,7 +1014,13 @@ export default function MapView() {
   // Sin ruta por carretera (Directions falló tras los reintentos
   // silenciosos): en vez de «Calculando ruta…» para siempre, la
   // distancia en línea recta (E2). getKm es el helper de la vista.
+  // En Transporte sin servicio (MAPA-N9, tanda 2): Directions devuelve
+  // ZERO_RESULTS de noche o fuera de horario y GMap reporta
+  // 'no-transit' — se dice así, no se finge una ruta en línea recta.
   const routeErrorText = () => {
+    if (routeStatus === "no-transit") {
+      return "Sin servicio de transporte a esta hora";
+    }
     if (userCoords && mapPin?.lat && mapPin?.lng) {
       const d = getKm(userCoords.lat, userCoords.lng, parseFloat(mapPin.lat), parseFloat(mapPin.lng));
       return `A ${d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`} en línea recta`;
@@ -997,7 +1038,7 @@ export default function MapView() {
       return (
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ fontSize: 12, color: onImage ? "rgba(255,255,255,0.85)" : navT.sub, fontWeight: 600, flex: 1 }}>Activa tu ubicación para ver la ruta</span>
-          <button className="press" onClick={(e) => { e.stopPropagation(); requestLocation(); }} style={{ background: "#0ea5e9", color: "#fff", border: "none", padding: "6px 12px", borderRadius: 9999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", flexShrink: 0 }}>Activar GPS</button>
+          <button className="press glass-touch" onClick={(e) => { e.stopPropagation(); requestLocation(); }} style={{ background: "#0ea5e9", color: "#fff", border: "none", padding: "6px 12px", borderRadius: 9999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", flexShrink: 0, position: "relative" }}>Activar GPS</button>
         </div>
       );
     }
@@ -1010,11 +1051,18 @@ export default function MapView() {
             muy estrechas la fila se desplaza en horizontal (5 dic
             2026, Jonathan: la bocina bajaba a su propia fila), nunca
             baja a otra fila. */}
-        <div className="route-pills-row" style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "nowrap", overflowX: "auto", scrollbarWidth: "none" }}>
+        {/* Área táctil 44 px (MAPA-M3/M3B, tanda 2): las píldoras y la
+            bocina miden ~28 px; el ::after de .glass-touch les da 8 px
+            por lado sin cambiar el tamaño visible. La fila lleva 8 px
+            de relleno vertical con margen negativo para que el ::after
+            quepa dentro del área desplazable (con overflow-x auto, sin
+            ese relleno la parte de arriba y abajo quedaría recortada
+            y no se podría tocar); el alto visual de la tarjeta no cambia. */}
+        <div className="route-pills-row" style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "nowrap", overflowX: "auto", scrollbarWidth: "none", padding: "8px 0", margin: "-8px 0" }}>
           {ROUTE_MODES.map(m => {
             const isSel = routeMode === m.id;
             return (
-              <button key={m.id} className="press" aria-pressed={isSel} onClick={(e) => { e.stopPropagation(); changeRouteMode(m.id); }} style={{ display: "flex", alignItems: "center", gap: 4, padding: "5px 8px", whiteSpace: "nowrap", flexShrink: 0, background: isSel ? (onImage ? "#FFFFFF" : (cDark ? "#FFFFFF" : "#1877F2")) : (onImage ? "rgba(255,255,255,0.15)" : "transparent"), color: isSel ? (onImage ? "#18181B" : (cDark ? "#18181B" : "#FFFFFF")) : (onImage ? "#FFFFFF" : navT.sub), border: `1px solid ${isSel ? "transparent" : (onImage ? "rgba(255,255,255,0.35)" : navT.border)}`, borderRadius: 9999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+              <button key={m.id} className="press glass-touch" aria-pressed={isSel} onClick={(e) => { e.stopPropagation(); changeRouteMode(m.id); }} style={{ display: "flex", alignItems: "center", gap: 4, padding: "5px 8px", whiteSpace: "nowrap", flexShrink: 0, position: "relative", background: isSel ? (onImage ? "#FFFFFF" : (cDark ? "#FFFFFF" : "#1877F2")) : (onImage ? "rgba(255,255,255,0.15)" : "transparent"), color: isSel ? (onImage ? "#18181B" : (cDark ? "#18181B" : "#FFFFFF")) : (onImage ? "#FFFFFF" : navT.sub), border: `1px solid ${isSel ? "transparent" : (onImage ? "rgba(255,255,255,0.35)" : navT.border)}`, borderRadius: 9999, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
                 <span style={{ fontSize: 13 }}>{m.emoji}</span>
                 <span>{m.label}</span>
               </button>
@@ -1029,7 +1077,7 @@ export default function MapView() {
               bajaba a su propia fila): las 5 van en una fila; si no
               caben, la fila se desplaza en horizontal, nunca baja. */}
           {navActive && navVoiceSupported && (
-            <button className="press" onClick={(e) => { e.stopPropagation(); toggleNavVoice(); }} aria-label={navVoiceOn ? t("mapa_voz_silenciar", "Silenciar voz") : t("mapa_voz_activar", "Activar voz")} aria-pressed={navVoiceOn} style={{ width: 28, height: 28, borderRadius: 9, border: `1px solid ${onImage ? "rgba(255,255,255,0.35)" : navT.border}`, background: navVoiceOn ? "#1877F2" : (onImage ? "rgba(255,255,255,0.15)" : navT.white), display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
+            <button className="press glass-touch" onClick={(e) => { e.stopPropagation(); toggleNavVoice(); }} aria-label={navVoiceOn ? t("mapa_voz_silenciar", "Silenciar voz") : t("mapa_voz_activar", "Activar voz")} aria-pressed={navVoiceOn} style={{ width: 28, height: 28, borderRadius: 9, border: `1px solid ${onImage ? "rgba(255,255,255,0.35)" : navT.border}`, background: navVoiceOn ? "#1877F2" : (onImage ? "rgba(255,255,255,0.15)" : navT.white), display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, position: "relative" }}>
               <Icon name={navVoiceOn ? "volume" : "volume_off"} size={15} color={navVoiceOn ? "#FFFFFF" : (onImage ? "#FFFFFF" : navT.text)} />
             </button>
           )}
@@ -1047,7 +1095,7 @@ export default function MapView() {
           if (routeInfo) {
             return null;
           }
-          const summaryText = routeStatus === "error"
+          const summaryText = routeStatus === "error" || routeStatus === "no-transit"
             ? routeErrorText()
             : "Calculando ruta…";
           return (
@@ -1478,7 +1526,7 @@ export default function MapView() {
               // (que cierra y sale por el efecto de abajo).
               if (navActive && mapPin && mapPin.id !== b.id) stopNavigationRef.current();
               setMapPin(p => p?.id === b.id ? null : b);
-            }} userLocation={userCoords} onRequestLocation={requestLocation} categories={cats} radiusKm={null} showRoute={mapFullScreen} routeMode={routeMode} routeAltIndex={routeAltIndex} onRouteInfo={handleRouteInfo} onRouteStatus={setRouteStatus} cityCenter={cityCenter} cityKey={activeCity} pinCenterOffset={pinCenterOffset} navActive={navActive} navPosition={navPosition} navHeading={navHeading} navOrigin={navOrigin} navRecalcSeq={navRecalcSeq} bottomBarVisible={mapFullScreen && ((!!mapPin && !!routeInfo) || navActive)} /></Suspense>
+            }} userLocation={userCoords} onRequestLocation={requestLocation} categories={cats} radiusKm={null} showRoute={mapFullScreen} routeMode={routeMode} routeAltIndex={routeAltIndex} onRouteInfo={handleRouteInfo} onRouteStatus={setRouteStatus} cityCenter={cityCenter} cityKey={activeCity} pinCenterOffset={pinCenterOffset} navActive={navActive} navPosition={navPosition} navHeading={navHeading} navOrigin={navOrigin} navRecalcSeq={navRecalcSeq} bottomBarVisible={mapFullScreen && !!mapPin && (!!routeInfo || navActive)} /></Suspense>
 
             {/* GPS Overlay — se puede cerrar; al ocultarse deja de tapar el mapa y los pines se pueden tocar.
                 La animación scale-in-center va en la tarjeta interior: si fuera
@@ -1562,13 +1610,24 @@ export default function MapView() {
                 cursor: "pointer"
               }}
               onClick={() => { setOpenedFromMap(true); setSelectedEvent(mapPin); setMapPin(null); }}
+              // Accesible por teclado (MAPA-NM2, tanda 2): toda la
+              // tarjeta abre el evento, así que es un botón para el
+              // lector de pantalla y se abre con Enter o Espacio.
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setOpenedFromMap(true); setSelectedEvent(mapPin); setMapPin(null);
+                }
+              }}
             >
               <div className="scale-in-center" style={{ background: navT.white, borderRadius: 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${navT.border}`, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
               {/* Póster del evento: al viajar se reduce a 64 (5 dic
                   2026, propuesta 1) — desplegada, la tarjeta no debe
                   tapar el mapa con el póster. */}
               <div style={{ width: "100%", height: navActive ? 64 : 260, background: "#111", position: "relative" }}>
-                <button onClick={(e) => { e.stopPropagation(); setMapPin(null); }} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
+                <button onClick={(e) => { e.stopPropagation(); setMapPin(null); }} aria-label={t("cerrar", "Cerrar")} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
                   <Icon name="x" size={14} color={glassCircleIcon} />
                 </button>
                 {/* Sin alto: con alto el servicio recorta el póster a 3:4 en el servidor (resize=cover) y se pierde arriba/abajo; solo con ancho lo escala proporcional (resize=contain) y el póster sale completo. */}
@@ -1601,7 +1660,7 @@ export default function MapView() {
                   {!mapFullScreen && (
                   <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
                     <div style={{ display: "inline-block", background: navT.text, color: navT.bg, padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2 }}>{t("ver_detalles", "Ver detalles")}</div>
-                    {!hideRouteButton && (<button className="press" onClick={(e) => { e.stopPropagation(); startRouteFromCard(); }} style={{ display: "inline-block", background: navT.text, color: navT.bg, padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2, border: "none", cursor: "pointer", fontFamily: "inherit" }}>Iniciar ruta</button>)}
+                    {!hideRouteButton && (<button className="press glass-touch" onClick={(e) => { e.stopPropagation(); startRouteFromCard(); }} style={{ display: "inline-block", background: navT.text, color: navT.bg, padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2, border: "none", cursor: "pointer", fontFamily: "inherit", position: "relative" }}>Iniciar ruta</button>)}
                   </div>
                   )}
                 </div>
@@ -1662,7 +1721,7 @@ export default function MapView() {
                   propuesta 1) — desplegada, la tarjeta no debe tapar
                   el mapa con la foto. */}
               <div style={{ width: "100%", height: navActive ? 64 : 110, background: navT.bg, position: "relative" }}>
-                <button onClick={() => setMapPin(null)} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
+                <button onClick={() => setMapPin(null)} aria-label={t("cerrar", "Cerrar")} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
                   <Icon name="x" size={14} color={glassCircleIcon} />
                 </button>
                 {/* Imagen Banner: 800×400. La caja es 320×160 CSS (2:1); a 400×300 el
@@ -1768,8 +1827,8 @@ export default function MapView() {
                     En incrustado la fila sigue intacta. */}
                 {!mapFullScreen && (
                 <div style={{ display: "flex", gap: 8 }}>
-                  <button className="press" onClick={() => { setOpenedFromMap(true); handleCardTap(mapPin); setMapPin(null); }} style={{ flex: 1, background: navT.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: navT.bg, cursor: "pointer", fontFamily: "inherit" }}>{t("ver_detalles", "Ver detalles")}</button>
-                  {!hideRouteButton && (<button className="press" onClick={startRouteFromCard} style={{ flex: 1, background: navT.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: navT.bg, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="nav" size={13} color={navT.bg} /> Iniciar ruta</button>)}
+                  <button className="press glass-touch" onClick={() => { setOpenedFromMap(true); handleCardTap(mapPin); setMapPin(null); }} style={{ flex: 1, background: navT.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: navT.bg, cursor: "pointer", fontFamily: "inherit", position: "relative" }}>{t("ver_detalles", "Ver detalles")}</button>
+                  {!hideRouteButton && (<button className="press glass-touch" onClick={startRouteFromCard} style={{ flex: 1, background: navT.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: navT.bg, cursor: "pointer", fontFamily: "inherit", position: "relative", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="nav" size={13} color={navT.bg} /> Iniciar ruta</button>)}
                 </div>
                 )}
                 {routeControls()}
@@ -1817,7 +1876,7 @@ export default function MapView() {
                     en la misma esquina, y en la captura se veía el
                     doble botón arriba a la derecha. */}
                 <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-                  <button onClick={() => setMapPin(null)} className="press glass-touch" style={{ ...glassCircleBtn }}>
+                  <button onClick={() => setMapPin(null)} aria-label={t("cerrar", "Cerrar")} className="press glass-touch" style={{ ...glassCircleBtn }}>
                     <Icon name="x" size={14} color={glassCircleIcon} />
                   </button>
                   <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0, flex: 1 }}>
@@ -1834,7 +1893,7 @@ export default function MapView() {
                 )}
                 {!hideRouteButton && (
                 <div style={{ display: "flex", gap: 8 }}>
-                  <button className="press" onClick={startRouteFromCard} style={{ flex: 1, background: navT.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: navT.bg, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="nav" size={13} color={navT.bg} /> Iniciar ruta</button>
+                  <button className="press glass-touch" onClick={startRouteFromCard} style={{ flex: 1, background: navT.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: navT.bg, cursor: "pointer", fontFamily: "inherit", position: "relative", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="nav" size={13} color={navT.bg} /> Iniciar ruta</button>
                 </div>
                 )}
                 {routeControls()}
@@ -1882,10 +1941,24 @@ export default function MapView() {
                     acción y la misma etiqueta. Solo queda la chevron
                     centrada de abajo, que ya es de ancho completo. */}
                 <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                  {/* X para cerrar el pin navegando (MAPA-M1, tanda 2):
+                      antes cerrar exigía Finalizar y luego la X de la
+                      tarjeta completa; al cerrar el pin la navegación
+                      se para sola (efecto sin pin). Va A LA IZQUIERDA,
+                      primera: a la derecha el botón de reducir el mapa
+                      (mismo rincón, zIndex mayor) la tapaba y no se
+                      podía tocar en navegación — igual que ya les pasó
+                      a las tarjetas completas, cuya X va a la izquierda. */}
+                  <button onClick={(e) => { e.stopPropagation(); setMapPin(null); }} aria-label={t("cerrar", "Cerrar")} className="press glass-touch" style={{ ...glassCircleBtn, flexShrink: 0 }}>
+                    <Icon name="x" size={14} color={glassCircleIcon} />
+                  </button>
                   {/* Logotipo junto al nombre (30 nov 2026, Jonathan):
                       44 px con esquinas redondeadas. Negocio: logo o
                       primera foto; evento: póster; servicio: emoji.
-                      Si no hay imagen, cajita con el emoji. */}
+                      Si no hay imagen, cajita con el emoji — también
+                      para eventos sin póster (MAPA-M2, tanda 2): antes
+                      el evento no mostraba nada y el nombre se
+                      desplazaba a la izquierda. */}
                   {(() => {
                     const logoSrc = mapPin._isEvent
                       ? (mapPin.img_url || mapPin.img || null)
@@ -1895,10 +1968,11 @@ export default function MapView() {
                     if (logoSrc && !navLogoFailed) {
                       return <img src={getThumbUrl(logoSrc, 200, 200)} alt="" onError={() => setNavLogoFailed(true)} style={{ width: 44, height: 44, borderRadius: 12, objectFit: "cover", flexShrink: 0, background: navT.bg }} />;
                     }
-                    if (mapPin._isEvent) return null;
-                    let emojiVal = mapPin._isUtility
-                      ? (mapPin._utilityType === "gas_station" ? "⛽" : "🏧")
-                      : bizEmoji(mapPin, cats.find(c => c.id === mapPin.category)?.icon);
+                    let emojiVal = mapPin._isEvent
+                      ? "🎉"
+                      : mapPin._isUtility
+                        ? (mapPin._utilityType === "gas_station" ? "⛽" : "🏧")
+                        : bizEmoji(mapPin, cats.find(c => c.id === mapPin.category)?.icon);
                     let cleanEmoji = typeof emojiVal === 'string' ? emojiVal.trim() : emojiVal;
                     let isImg = typeof cleanEmoji === 'string' && (cleanEmoji.toLowerCase().endsWith('.svg') || cleanEmoji.toLowerCase().endsWith('.png'));
                     return (
@@ -1943,28 +2017,28 @@ export default function MapView() {
                 <>
                   <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{formatRouteDuration(routeInfo.durationSeconds)}</div>
+                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatRouteDuration(routeInfo.durationSeconds)}</div>
                       <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Llegas {routeInfo.transit.arrivalTimeText || formatArrivalTime(routeInfo.durationSeconds)}</div>
                     </div>
                     {routeInfo.transit.fareText ? (
                       <>
                         <div style={{ width: 1, alignSelf: "stretch", background: NAVT.border }} />
                         <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{routeInfo.transit.fareText}</div>
+                          <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{routeInfo.transit.fareText}</div>
                           <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600 }}>Pasaje</div>
                         </div>
                       </>
                     ) : null}
                     <div style={{ width: 1, alignSelf: "stretch", background: NAVT.border }} />
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{formatTransfers(routeInfo.transit.transfers)}</div>
+                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatTransfers(routeInfo.transit.transfers)}</div>
                       <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{routeInfo.transit.transfers > 0 ? (routeInfo.transit.transferStations[0] ? `en ${routeInfo.transit.transferStations[0]}` : "con cambio de línea") : "Directo"}</div>
                     </div>
                   </div>
                   {/* «Iniciar ruta» en transporte (5 dic 2026, propuesta 1):
                       entra al modo guiado por tramos, igual que en Auto.
                       El resumen ya no es solo informativo. */}
-                  <button className="press" onClick={() => startNavigation()} style={{ background: "#1877F2", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 12px", fontSize: 12, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                  <button className="press glass-touch" onClick={() => startNavigation()} style={{ background: "#1877F2", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 12px", fontSize: 12, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", position: "relative", display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
                     <Icon name="nav" size={15} color="#FFFFFF" /> Iniciar ruta
                   </button>
                 </>
@@ -1972,16 +2046,16 @@ export default function MapView() {
                 <>
                   <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{formatRouteDistance(routeInfo.distanceMeters)}</div>
+                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatRouteDistance(routeInfo.distanceMeters)}</div>
                       <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600 }}>Por la ruta</div>
                     </div>
                     <div style={{ width: 1, alignSelf: "stretch", background: NAVT.border }} />
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{formatRouteDuration(routeInfo.durationSeconds)}</div>
+                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatRouteDuration(routeInfo.durationSeconds)}</div>
                       <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600 }}>{({ DRIVING: "En auto", TRANSIT: "En transporte", WALKING: "Caminando", BICYCLING: "En bici" })[routeMode] || "En auto"}</div>
                     </div>
                   </div>
-                  <button className="press" onClick={() => startNavigation()} style={{ background: "#1877F2", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                  <button className="press glass-touch" onClick={() => startNavigation()} style={{ background: "#1877F2", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", position: "relative", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
                     <Icon name="nav" size={16} color="#FFFFFF" /> Iniciar ruta
                   </button>
                 </>
@@ -2018,7 +2092,7 @@ export default function MapView() {
                   </>
                 ) : null}
               </div>
-              <button className="press" onClick={stopNavigation} style={{ background: "#1877F2", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+              <button className="press glass-touch" onClick={stopNavigation} style={{ background: "#1877F2", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", position: "relative", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
                 <Icon name="nav" size={16} color="#FFFFFF" /> Finalizar
               </button>
             </div>

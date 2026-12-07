@@ -90,7 +90,10 @@ describe('GMap: el pin del destino se marca al seleccionar', () => {
 describe('GMap: ocultar y reponer pines en navegación', () => {
   it('el efecto usa removeMarkers al entrar y addMarkers al salir', () => {
     expect(gmapSrc).toContain('clusterer.current.removeMarkers(toHide, false)');
-    expect(gmapSrc).toContain('clusterer.current.addMarkers(hiddenNavPinsRef.current, false)');
+    // La reposición filtra los retenidos contra los que siguen (tanda 2,
+    // N8: los que llegaron navegando no se reponen).
+    expect(gmapSrc).toContain('clusterer.current.addMarkers(stillThere, false)');
+    expect(gmapSrc).toContain('hiddenNavPinsRef.current.filter((p) => pins.current.includes(p))');
     expect(gmapSrc).toContain('navHiddenPins(pins.current, selectedPinRef.current)');
     expect(gmapSrc).toContain('hiddenNavPinsRef.current = toHide;');
   });

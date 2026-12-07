@@ -39,7 +39,7 @@ describe('fluidez 3: R11 — efecto de servicios', () => {
     expect(gmap).toContain('setServicesSeq((s) => s + 1)');
     // 5 dic 2026: `isMexico` se suma a las deps para re-pedir los
     // servicios si el país corrige al cargar `cities`.
-    expect(gmap).toContain('[ok, mapReady, cityKey, hasUserLocation, userLocation, servicesSeq, isMexico]');
+    expect(gmap).toContain('[ok, mapReady, cityKey, hasUserLocation, userLocation, servicesSeq, isMexico, cityCenter]');
     // Un solo reintento por tipo y zona.
     expect(gmap).toContain('const servicesRetriedRef = useRef(new Set());');
     expect(gmap).toContain('servicesRetriedRef.current.has(type)');

@@ -33,7 +33,7 @@ describe('botones de la tarjeta del pin del mismo color por modo (2 dic 2026)', 
     // «Iniciar ruta» era el outlined (fondo navT.bg con borde):
     // ahora es el mismo invertido, con el mismo peso (800) y el
     // icono del mismo color que el texto (navT.bg).
-    expect(mapSrc).toContain('style={{ flex: 1, background: navT.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: navT.bg, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="nav" size={13} color={navT.bg} /> Iniciar ruta</button>');
+    expect(mapSrc).toContain('style={{ flex: 1, background: navT.text, border: "none", borderRadius: 10, padding: "8px 0", fontSize: 12, fontWeight: 800, color: navT.bg, cursor: "pointer", fontFamily: "inherit", position: "relative", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}><Icon name="nav" size={13} color={navT.bg} /> Iniciar ruta</button>');
     expect(mapSrc).not.toContain('background: navT.bg, border: `1.5px solid ${navT.border}`');
   });
 
@@ -44,7 +44,7 @@ describe('botones de la tarjeta del pin del mismo color por modo (2 dic 2026)', 
     expect(mapSrc).not.toContain('#FCD34D');
     expect(mapSrc).not.toContain('background: "#fff", color: "#000"');
     expect(mapSrc).toContain('style={{ display: "inline-block", background: navT.text, color: navT.bg, padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2 }}>{t("ver_detalles", "Ver detalles")}</div>');
-    expect(mapSrc).toContain('style={{ display: "inline-block", background: navT.text, color: navT.bg, padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2, border: "none", cursor: "pointer", fontFamily: "inherit" }}>Iniciar ruta</button>');
+    expect(mapSrc).toContain('style={{ display: "inline-block", background: navT.text, color: navT.bg, padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2, border: "none", cursor: "pointer", fontFamily: "inherit", position: "relative" }}>Iniciar ruta</button>');
   });
 
   it('tarjeta de servicio: su único botón ya era el invertido y sigue igual', () => {
@@ -61,7 +61,7 @@ describe('botones de la tarjeta del pin del mismo color por modo (2 dic 2026)', 
     // de la tarjeta: es #1877F2 fijo con texto blanco (2 dic 2026,
     // Jonathan: azul Facebook en lugar del marino #0F172A) — la
     // regla de los botones del mismo color es solo para las tarjetas.
-    expect(mapSrc).toContain('style={{ background: "#1877F2", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>');
+    expect(mapSrc).toContain('style={{ background: "#1877F2", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", position: "relative", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>');
     expect(mapSrc).toContain('onClick={stopNavigation}');
   });
 });

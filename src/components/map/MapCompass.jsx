@@ -7,8 +7,12 @@ import { useTranslation } from '../../hooks/useTranslation.js';
 // 600 ms manteniendo pulsada la brújula. Un tap accidental no puede
 // dejar el mapa en norte arriba: el tap recentra y vuelve al giro.
 export const NAV_COMPASS_LONG_PRESS_MS = 600;
+// Desplazamiento que cancela la pulsación larga (MAPA-N10, tanda 2):
+// si el dedo se mueve más de 10 px ya no es una pulsación, es un
+// arrastre que empezó sobre el botón.
+export const NAV_COMPASS_LONG_PRESS_MOVE_PX = 10;
 
-export default function MapCompass({ map, location, navMode = false, heading = null, mapHeading = 0, bottom = 82, onRecenter, onToggleNorthUp = null, northUp = false }) {
+export default function MapCompass({ map, location, navMode = false, heading = null, mapHeading = 0, bottom = 82, onRecenter, onToggleNorthUp = null, northUp = false, canRotate = true }) {
   const { t } = useTranslation();
   const messages = {
     requesting: t('mapa_brujula_permiso', 'Permite el acceso a la orientación del teléfono.'),
@@ -45,7 +49,14 @@ export default function MapCompass({ map, location, navMode = false, heading = n
   // brújula activa fuera de navegación) Y lleva una insignia «N»:
   // el fondo azul solo no se notaba (la captura de Jonathan). Girado
   // al rumbo va normal, con la aguja marcando el norte.
-  const northUpActive = navMode && northUp;
+  // En mapa raster (MAPA-M14, tanda 2) no hay giro: `setHeading` no
+  // existe, el efecto de giro retorna y el mapa queda en norte
+  // arriba siempre — el toggle no cambia nada visual, así que ni la
+  // insignia ni el destacado se muestran y la pulsación larga no se
+  // arma: el botón solo recentra.
+  const canRotateRef = useRef(canRotate);
+  canRotateRef.current = canRotate;
+  const northUpActive = navMode && northUp && canRotate;
   // Pulsación larga en navegación (6 dic 2026): el temporizador se
   // arma en pointerdown y se cancela al soltar, mover el dedo fuera
   // o cancelar el gesto. Si dispara, alterna el norte arriba y el
@@ -56,8 +67,15 @@ export default function MapCompass({ map, location, navMode = false, heading = n
   // pointerdown, así que Enter/Espacio siguen haciendo el tap
   // (recentrar + giro); el norte arriba por teclado se entra con el
   // mismo botón solo si ya está activo se sale con un tap.
+  // MAPA-N10 (tanda 2): un tap lento (>600 ms) sin moverse disparaba
+  // el norte arriba sin querer y ni siquiera recentraba. Ahora el
+  // temporizador se cancela si el dedo se mueve más de 10 px
+  // (handlePointerMove) y, al disparar, ADEMÁS recentra el mapa
+  // (onRecenter con keepNorthUp, para no deshacer el toggle): el
+  // tap lento hace al menos lo que el usuario quería — recentrar.
   const longPressTimerRef = useRef(null);
   const longPressedRef = useRef(false);
+  const pressStartRef = useRef(null);
   const clearLongPressTimer = useCallback(() => {
     if (longPressTimerRef.current) {
       clearTimeout(longPressTimerRef.current);
@@ -65,15 +83,31 @@ export default function MapCompass({ map, location, navMode = false, heading = n
     }
   }, []);
   useEffect(() => clearLongPressTimer, [clearLongPressTimer]);
-  const handlePointerDown = useCallback(() => {
-    if (!navModeRef.current || !onToggleNorthUp) return;
+  const handlePointerDown = useCallback((e) => {
+    if (!navModeRef.current || !onToggleNorthUp || !canRotateRef.current) return;
     clearLongPressTimer();
+    if (e && Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
+      pressStartRef.current = { x: e.clientX, y: e.clientY };
+    } else {
+      pressStartRef.current = null;
+    }
     longPressTimerRef.current = setTimeout(() => {
       longPressTimerRef.current = null;
       longPressedRef.current = true;
       onToggleNorthUp();
+      onRecenter?.({ keepNorthUp: true });
     }, NAV_COMPASS_LONG_PRESS_MS);
-  }, [clearLongPressTimer, onToggleNorthUp]);
+  }, [clearLongPressTimer, onToggleNorthUp, onRecenter]);
+  const handlePointerMove = useCallback((e) => {
+    const start = pressStartRef.current;
+    if (!start || !longPressTimerRef.current) return;
+    if (!Number.isFinite(e?.clientX) || !Number.isFinite(e?.clientY)) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (dx * dx + dy * dy > NAV_COMPASS_LONG_PRESS_MOVE_PX * NAV_COMPASS_LONG_PRESS_MOVE_PX) {
+      clearLongPressTimer();
+    }
+  }, [clearLongPressTimer]);
   const updateHeading = useCallback(heading => {
     // En navegación la orientación del teléfono NO mueve el cono: lo
     // mueve el rumbo del GPS (efecto de abajo). Si no, con el teléfono
@@ -164,9 +198,9 @@ export default function MapCompass({ map, location, navMode = false, heading = n
   return <>
     <style>{`.citymap-direction-cone svg{transition:transform 160ms linear;transform-origin:48px 48px}@media(prefers-reduced-motion:reduce){.citymap-direction-cone svg{transition:none}}`}</style>
     {messages[status] && <div role="status" style={{ position: 'absolute', right: 66, bottom, maxWidth: 'min(260px, calc(100% - 85px))', padding: '10px 12px', background: '#fff', color: '#334155', borderRadius: 12, fontSize: 12, lineHeight: 1.4, boxShadow: '0 3px 16px #0002', zIndex: 10 }}>{messages[status]}</div>}
-    <button type="button" onClick={handleCompassClick} onPointerDown={handlePointerDown} onPointerUp={clearLongPressTimer} onPointerLeave={clearLongPressTimer} onPointerCancel={clearLongPressTimer} onContextMenu={navMode ? (e) => e.preventDefault() : undefined} disabled={navMode ? !hasLocation : (status === 'requesting' || !hasLocation)}
-      aria-label={navMode ? (northUpActive ? t('mapa_brujula_volver_giro', 'Volver al mapa girado al rumbo') : t('mapa_brujula_centrar_giro', 'Centrar en mi ubicación y girar el mapa con el rumbo. Mantén pulsado para norte arriba.')) : (enabled ? t('mapa_brujula_desactivar', 'Desactivar brújula') : t('mapa_brujula_activar', 'Activar brújula'))} aria-pressed={navMode ? undefined : enabled}
-      title={navMode ? (northUpActive ? t('mapa_brujula_norte_arriba', 'Norte arriba. Mantén pulsado para volver al mapa girado.') : t('mapa_brujula_centrar_giro', 'Centrar en mi ubicación y girar el mapa con el rumbo. Mantén pulsado para norte arriba.')) : (!hasLocation ? t('mapa_brujula_activa_ubicacion', 'Activa tu ubicación para usar la brújula') : enabled ? t('mapa_brujula_desactivar', 'Desactivar brújula') : t('mapa_brujula_activar', 'Activar brújula'))}
+    <button type="button" onClick={handleCompassClick} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={clearLongPressTimer} onPointerLeave={clearLongPressTimer} onPointerCancel={clearLongPressTimer} onContextMenu={navMode ? (e) => e.preventDefault() : undefined} disabled={navMode ? !hasLocation : (status === 'requesting' || !hasLocation)}
+      aria-label={navMode ? (northUpActive ? t('mapa_brujula_volver_giro', 'Volver al mapa girado al rumbo') : canRotate ? t('mapa_brujula_centrar_giro', 'Centrar en mi ubicación y girar el mapa con el rumbo. Mantén pulsado para norte arriba.') : t('mapa_brujula_centrar', 'Centrar en mi ubicación')) : (enabled ? t('mapa_brujula_desactivar', 'Desactivar brújula') : t('mapa_brujula_activar', 'Activar brújula'))} aria-pressed={navMode ? undefined : enabled}
+      title={navMode ? (northUpActive ? t('mapa_brujula_norte_arriba', 'Norte arriba. Mantén pulsado para volver al mapa girado.') : canRotate ? t('mapa_brujula_centrar_giro', 'Centrar en mi ubicación y girar el mapa con el rumbo. Mantén pulsado para norte arriba.') : t('mapa_brujula_centrar', 'Centrar en mi ubicación')) : (!hasLocation ? t('mapa_brujula_activa_ubicacion', 'Activa tu ubicación para usar la brújula') : enabled ? t('mapa_brujula_desactivar', 'Desactivar brújula') : t('mapa_brujula_activar', 'Activar brújula'))}
       style={{ position: 'absolute', right: 14, bottom, width: 42, height: 42, display: 'flex', alignItems: 'center', justifyContent: 'center', background: (enabled && !navMode) || northUpActive ? '#eff6ff' : 'rgba(255,255,255,.95)', border: `1px solid ${(enabled && !navMode) || northUpActive ? '#93c5fd' : 'rgba(0,0,0,.08)'}`, borderRadius: 14, boxShadow: '0 4px 16px #0002', color: (enabled && !navMode) || northUpActive ? '#2563eb' : '#1f2937', opacity: hasLocation ? 1 : .5, cursor: hasLocation ? 'pointer' : 'default', zIndex: 10, WebkitTouchCallout: navMode ? 'none' : undefined, userSelect: 'none', touchAction: navMode ? 'manipulation' : undefined }}>
       {/* Insignia «N» con norte arriba (6 dic 2026): el fondo azul
           solo no se notaba (la captura de Jonathan). */}
