@@ -320,11 +320,15 @@ export function nextOffRouteStreak(streak, offRoute, accuracy, offRouteMeters) {
 // que también se parte por las preposiciones en inglés (onto / on /
 // toward / towards / to / at): «Turn right onto Main St» parte en
 // acción «Turn right onto» y calle «Main St» (30 nov 2026, análisis
-// de la sección). Sin preposición, todo es acción.
+// de la sección). Y en francés (sur / vers), alemán (auf / in) y
+// portugués (em / para) (MAPA-M13, tanda 2): «Tournez à droite sur
+// la Rue de la Paix» parte en acción «Tournez à droite sur» y calle
+// «la Rue de la Paix»; sin ellas el panel mostraba la frase entera
+// arriba sin calle en grande. Sin preposición, todo es acción.
 export function splitStepInstruction(text) {
   const clean = String(text || "").trim();
   if (!clean) return { action: "", street: "" };
-  const matches = [...clean.matchAll(/ (con dirección a|en dirección a|dirección a|hacia|en|por|onto|on|toward|towards|to|at) /gi)];
+  const matches = [...clean.matchAll(/ (con dirección a|en dirección a|dirección a|hacia|en|por|onto|on|toward|towards|to|at|sur|vers|auf|in|em|para) /gi)];
   if (matches.length === 0) return { action: clean, street: "" };
   const last = matches[matches.length - 1];
   const street = clean.slice(last.index + last[0].length).trim();
@@ -357,7 +361,14 @@ function stepRemaining(position, step) {
 // si ya llegó. `totalDurationSeconds` es el tiempo total de la ruta
 // (Directions): el tiempo restante se escala por la distancia que
 // queda, porque Directions no da tiempos por tramo.
-export function updateNavigation(steps, stepIndex, position, totalDistanceMeters, totalDurationSeconds) {
+// `options.anchor` ({lat, lng}, solo lo pasa MapView en Transporte):
+// posición donde se entró al tramo actual. Histéresis (MAPA-N7,
+// tanda 2): parado en una parada o un semáforo, la deriva del GPS
+// hace que lo que falta del tramo baje de 15 m y el avance salte al
+// tramo siguiente, y el recálculo lo devolvía al anterior (el
+// flip-flop de la barra azul); el avance exige además haberse
+// desplazado de verdad ≥15 m desde el ancla. Sin ancla, como antes.
+export function updateNavigation(steps, stepIndex, position, totalDistanceMeters, totalDurationSeconds, options = {}) {
   const list = Array.isArray(steps) ? steps : [];
   if (list.length === 0 || !position) {
     return { stepIndex: 0, metersToTurn: null, remainingMeters: null, remainingSeconds: null, offRoute: false, offRouteMeters: null, arrived: false };
@@ -384,9 +395,15 @@ export function updateNavigation(steps, stepIndex, position, totalDistanceMeters
   // para su final) se pasa al siguiente; en cadena si los pasos son
   // muy cortos. Sin desviarse: el avance solo usa la posición sobre
   // la polilínea del paso, no la distancia en línea recta al final.
+  // Con ancla (MAPA-N7, solo Transporte): parado, la deriva del GPS
+  // no basta para avanzar — hay que haberse alejado ≥15 m del punto
+  // donde se entró al tramo. Sin ancla, como antes.
+  const anchor = options?.anchor ?? null;
+  const anchorOk = !anchor || !Number.isFinite(anchor?.lat) || !Number.isFinite(anchor?.lng)
+    || haversineMeters(anchor.lat, anchor.lng, position.lat, position.lng) >= NAV_STEP_ADVANCE_METERS;
   let current = list[idx];
   let remainingInStep = stepRemaining(position, current);
-  while (idx < list.length - 1 && remainingInStep < NAV_STEP_ADVANCE_METERS) {
+  while (idx < list.length - 1 && remainingInStep < NAV_STEP_ADVANCE_METERS && anchorOk) {
     idx += 1;
     current = list[idx];
     remainingInStep = stepRemaining(position, current);

@@ -34,7 +34,7 @@ describe('punto al 60% del alto en navegación', () => {
 
 describe('brújula en navegación: tap recentra y vuelve al giro', () => {
   it('recenterOnUser pone norte arriba en false, no alterna', () => {
-    const start = gmapSrc.indexOf('const recenterOnUser = () => {');
+    const start = gmapSrc.indexOf('const recenterOnUser = (opts) => {');
     expect(start).toBeGreaterThan(-1);
     const end = gmapSrc.indexOf('\n  };', start);
     const fn = gmapSrc.slice(start, end);
@@ -44,6 +44,10 @@ describe('brújula en navegación: tap recentra y vuelve al giro', () => {
     expect(fn).toContain('navFollowRef.current = true');
     expect(fn).toContain('map.current.setZoom(18)');
     expect(fn).toContain('refreshMapTiles()');
+    // MAPA-N10 (tanda 2): la pulsación larga recentra ADEMÁS de
+    // alternar el norte arriba, así que el reseteo del modo se salta
+    // con keepNorthUp.
+    expect(fn).toContain('if (!opts?.keepNorthUp) setNavNorthUp(false);');
   });
 
   it('el único alternador es toggleNorthUp, cableado a la pulsación larga', () => {

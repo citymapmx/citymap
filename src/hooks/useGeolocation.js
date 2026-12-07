@@ -1,6 +1,32 @@
 import { useState, useCallback, useEffect } from 'react';
 import { sb } from '../lib/supabase.js';
 
+// Coordenadas en caché con frescura (MAPA-NN4, tanda 2): `cg_coords`
+// se guardaba como {lat, lng} sin marca de tiempo y se leía tal cual
+// al arrancar — con coords de otra sesión/ciudad/día, la primera
+// ruta se pedía desde un punto viejo. Ahora se guarda con `ts` y al
+// leer solo vale si tiene menos de 10 minutos; sin `ts` (formato
+// viejo) o más vieja, se ignora y el GPS la repone. 10 minutos cubre
+// reabrir la app en el mismo sitio sin pedir la primera ruta desde
+// un punto de hace horas.
+export const CG_COORDS_MAX_AGE_MS = 10 * 60 * 1000;
+
+export function parseCachedCoords(raw, now = Date.now()) {
+  try {
+    const v = JSON.parse(raw);
+    if (!v || !Number.isFinite(v.lat) || !Number.isFinite(v.lng)) return null;
+    if (!Number.isFinite(v.ts)) return null;
+    if (now - v.ts > CG_COORDS_MAX_AGE_MS) return null;
+    return { lat: v.lat, lng: v.lng };
+  } catch {
+    return null;
+  }
+}
+
+export function serializeCachedCoords(coords, now = Date.now()) {
+  return JSON.stringify({ lat: coords.lat, lng: coords.lng, ts: now });
+}
+
 export function getCityDisplayName(activeCity, cities = [], fallback = 'tu ciudad') {
   if (!activeCity) return fallback || 'tu ciudad';
   const selected = cities.find(city => city.slug === activeCity);
@@ -22,8 +48,7 @@ export function useGeolocation({ toast$, cities, mapPins, setActiveCity, activeC
   const [locating, setLocating] = useState(false);
   const [userCoords, setUserCoords] = useState(() => {
     try {
-      const saved = localStorage.getItem("cg_coords");
-      if (saved) return JSON.parse(saved);
+      return parseCachedCoords(localStorage.getItem("cg_coords"));
     } catch (e) { console.error(e); }
     return null;
   });
@@ -58,7 +83,7 @@ export function useGeolocation({ toast$, cities, mapPins, setActiveCity, activeC
         if (lastCoords && haversineM(lastCoords, next) < MIN_DISTANCE_M) return;
         lastCoords = next;
         setUserCoords(next);
-        localStorage.setItem("cg_coords", JSON.stringify(next));
+        localStorage.setItem("cg_coords", serializeCachedCoords(next));
       };
 
       watchId = navigator.geolocation.watchPosition(
@@ -112,7 +137,7 @@ const getKm = useCallback((lat1, lng1, lat2, lng2) => {
         const { latitude: lat, longitude: lng } = pos.coords;
         const coords = { lat, lng };
         setUserCoords(coords);
-        localStorage.setItem("cg_coords", JSON.stringify(coords));
+        localStorage.setItem("cg_coords", serializeCachedCoords(coords));
         fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&accept-language=es`)
           .then(r => r.json())
           .then(d => {

@@ -38,7 +38,9 @@ describe('análisis del mapa: E1 la ruta no se re-pide ni resetea el paso al cam
 
   it('el avance solo se resetea cuando cambia la firma real de la ruta, no su identidad', () => {
     expect(mapSrc).toContain('routeSignatureRef');
-    expect(mapSrc).toContain('`${routeInfo.mode}|${routeInfo.distanceMeters}|${(routeInfo.steps || []).map((s) => s.text).join("|")}`');
+    // MAPA-M16 (tanda 2): la firma incluye la duración — mismo
+    // distancia/pasos pero distinto tiempo también es ruta nueva.
+    expect(mapSrc).toContain('`${routeInfo.mode}|${routeInfo.distanceMeters}|${routeInfo.durationSeconds ?? ""}|${(routeInfo.steps || []).map((s) => s.text).join("|")}`');
     expect(mapSrc).toContain('if (sig === routeSignatureRef.current) return;');
     expect(mapSrc).toContain('routeSignatureRef.current = sig;');
   });
@@ -135,7 +137,9 @@ describe('análisis del mapa: E5 en navegación se puede alejar y mover el mapa 
 describe('análisis del mapa: E6 cambiar de modo en navegación recalcula desde la posición actual', () => {
   it('changeRouteMode actualiza navOrigin a la posición actual si se está navegando', () => {
     expect(mapSrc).toContain('const changeRouteMode = (mode) => {');
-    expect(mapSrc).toContain('if (navActive && navPositionRef.current) setNavOrigin(navPositionRef.current);');
+    // MAPA-M11 (tanda 2): antes del primer fix no hay navPositionRef;
+    // el origen es la última posición conocida (userCoords) o el actual.
+    expect(mapSrc).toContain('const origin = navPositionRef.current || userCoords || navOrigin;');
     expect(mapSrc).toContain('changeRouteMode(m.id)');
     expect(mapSrc).not.toContain('e.stopPropagation(); setRouteMode(m.id)');
   });
@@ -204,11 +208,14 @@ describe('análisis del mapa: E10 objetivos táctiles de 44 px', () => {
     expect(mapSrc).toContain('.glass-touch::after');
     expect(mapSrc).toContain('inset: -8px;');
     expect(mapSrc).toContain('position: "relative",');
-    // Los 4 botones de vidrio (reducir + X de evento, negocio y servicio)
-    // conservan su ::after de 8 px (44 px efectivos de E10). Las 4
-    // chevrons de navegación (3 compactar + 1 desplegar) ya no existen:
-    // en navegación la tarjeta no se despliega (5 dic 2026, Jonathan).
-    expect((mapSrc.match(/className="press glass-touch/g) || []).length).toBe(4);
+    // Los botones de vidrio (reducir + X de evento, negocio y servicio
+    // + X de la compacta, MAPA-M1) y los controles pequeños de la
+    // tarjeta (píldoras, bocina, Activar GPS, chevron, Ver detalles,
+    // Iniciar ruta, Finalizar — MAPA-M3/M3B, tanda 2) conservan su
+    // ::after de 8 px (44 px efectivos de E10). Las 4 chevrons de
+    // navegación (3 compactar + 1 desplegar) ya no existen: en
+    // navegación la tarjeta no se despliega (5 dic 2026, Jonathan).
+    expect((mapSrc.match(/className="press glass-touch/g) || []).length).toBe(16);
     // La ✕ del aviso de GPS también.
     expect(mapSrc).toContain('className="glass-touch"');
     expect(mapSrc).not.toContain('nav-chevron');
@@ -226,7 +233,9 @@ describe('análisis del mapa: E11 el efecto de medición solo corre cuando cambi
     // Sin showRouteSteps en las dependencias (2 dic 2026: «Ver
     // pasos» fuera, el estado ya no existe) ni navCardExpanded
     // (5 dic 2026: la tarjeta ya no se despliega en navegación).
-    expect(mapSrc).toContain('}, [mapPin, mapFullScreen, navActive, routeInfo]);');
+    // MAPA-M4 (tanda 2): la altura también cambia con la maniobra,
+    // la bocina y el tramo en Transporte.
+    expect(mapSrc).toContain('}, [mapPin, mapFullScreen, navActive, routeInfo, navNextStep, navVoiceOn, transitSegmentIndex]);');
     expect(mapSrc).not.toContain('showRouteSteps');
   });
 });
@@ -254,7 +263,7 @@ describe('análisis del mapa: E13 servicios gas/cajero con reintento, centro act
     expect(gmapSrc).toContain('if (!r.ok) throw new Error(`Places ${r.status}`)');
     // 5 dic 2026: `isMexico` se suma a las deps para re-pedir los
     // servicios si el país corrige al cargar `cities`.
-    expect(gmapSrc).toContain('}, [ok, mapReady, cityKey, hasUserLocation, userLocation, servicesSeq, isMexico]);');
+    expect(gmapSrc).toContain('}, [ok, mapReady, cityKey, hasUserLocation, userLocation, servicesSeq, isMexico, cityCenter]);');
   });
 });
 

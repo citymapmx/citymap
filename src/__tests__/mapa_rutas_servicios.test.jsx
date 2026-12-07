@@ -73,14 +73,12 @@ describe('mapa: rutas en vivo (M1)', () => {
     expect(gmapSrc).toContain('directionsRenderer.setDirections(result)');
     // Polilínea azul Google #4285F4 (30 nov 2026, Jonathan: «la línea
     // de la ruta va en azul como la de Google»), peso 5, y cámara con
-    // hueco arriba para la tarjeta del pin (MAPA-R10, tanda 1: el
-    // hueco ya no es el 248 fijo, es el borde inferior real medido —
-    // routeFitPadding — con 248 solo como fallback sin medición).
+    // hueco arriba para la tarjeta del pin (248: la tarjeta subió 72 px
+    // al pegarse hasta arriba a pantalla completa, antes 320).
     expect(gmapSrc).toContain('strokeColor: "#4285F4"');
     expect(gmapSrc).not.toContain('strokeColor: "#6366F1"');
     expect(gmapSrc).toContain('strokeWeight: 5');
-    expect(gmapSrc).toContain('routeFitPadding(pinCenterOffsetRef.current)');
-    expect(gmapSrc).not.toContain('top: 248');
+    expect(gmapSrc).toContain('top: 248');
     expect(gmapSrc).not.toContain('top: 320');
     // El modo de viaje es el del panel (auto/pie/bici), no fijo a auto.
     expect(gmapSrc).toContain('maps.TravelMode[routeMode]');
@@ -332,7 +330,7 @@ describe('mapa: servicios gas y cajeros (M4)', () => {
     // después del mapa y una ciudad extranjera empieza como
     // mexicana; al corregir el país, el efecto vuelve a pedir los
     // servicios con el filtro correcto.
-    expect(gmapSrc).toContain('[ok, mapReady, cityKey, hasUserLocation, userLocation, servicesSeq, isMexico]');
+    expect(gmapSrc).toContain('[ok, mapReady, cityKey, hasUserLocation, userLocation, servicesSeq, isMexico, cityCenter]');
     expect(gmapSrc).toContain('servicesCenterRef');
     expect(gmapSrc).toContain('< 1000');
   });
@@ -475,10 +473,9 @@ describe('mapa: tarjeta del pin centrada en incrustado, arriba completa a pantal
     expect(gmapSrc).toContain('prev.pinCenterOffset === next.pinCenterOffset');
     // Con ruta activa la cámara sigue encuadrando la ruta como hoy
     // (fitBounds con hueco arriba); el centrado es solo sin ruta. El
-    // hueco es el borde inferior real de la tarjeta (MAPA-R10, tanda
-    // 1: routeFitPadding, 248 solo como fallback sin medición).
-    expect(gmapSrc).toContain('routeFitPadding(pinCenterOffsetRef.current)');
-    expect(gmapSrc).not.toContain('top: 248');
+    // hueco es 248: la tarjeta subió 72 px al pegarse hasta arriba a
+    // pantalla completa (antes 320 con la tarjeta en safeAreaTop(72)).
+    expect(gmapSrc).toContain('top: 248');
     expect(gmapSrc).not.toContain('top: 320');
     // Y el efecto de ruta no re-pide Directions cuando la tarjeta
     // crece: el desplazamiento va por ref, no por dependencia.
@@ -508,7 +505,7 @@ describe('mapa: tarjeta del pin centrada en incrustado, arriba completa a pantal
   it('los 2 botones (reducir y X) son el mismo círculo de vidrio de 28 (30 nov 2026)', () => {    // El botón de ampliar/reducir el mapa y la X de la tarjeta son del
     // mismo tamaño (28, como la X) y el mismo círculo translúcido,
     // estilo iOS, como el botón «Mi ubicación» del mapa: un solo
-    // estilo compartido (glassCircleBtn) para los cuatro botones
+    // estilo compartido (glassCircleBtn) para los cinco botones
     // (reducir + X de evento, negocio y servicio). Sin backdrop-filter
     // desde el 5 dic 2026 (parpadeo al mover el mapa): el fondo ya es
     // 0.9 opaco y el blur no se nota, pero obligaba al compositor a
@@ -521,7 +518,9 @@ describe('mapa: tarjeta del pin centrada en incrustado, arriba completa a pantal
     expect(mapSrc).toContain('width: 28, height: 28, borderRadius: "50%"');
     expect(mapSrc).not.toContain('backdropFilter: "blur(12px)"');
     expect(mapSrc).toContain('background: dark ? "rgba(35,35,38,0.9)" : "rgba(255,255,255,0.9)"');
-    expect((mapSrc.match(/\.\.\.glassCircleBtn/g) || []).length).toBe(4);
+    // Son 5 los botones de vidrio: reducir + 3 X de las completas +
+    // la X de la compacta navegando (tanda 2, M1).
+    expect((mapSrc.match(/\.\.\.glassCircleBtn/g) || []).length).toBe(5);
     // Nada del viejo 44 del botón de ampliar (círculo de 44) ni del
     // blur(6px) de las X sólidas oscuras. El 44×44 que queda es el
     // logotipo de la tarjeta compacta de navegación (borderRadius 12,

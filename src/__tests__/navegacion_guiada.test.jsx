@@ -301,10 +301,14 @@ describe('navegación guiada: brújula, un solo botón y panel sin duplicar (30 
     expect(gmapSrc).toContain('bottom={bottomBarVisible ? 152 : 82}');
     expect(gmapSrc).toContain('navMode={navActive}');
     expect(gmapSrc).toContain('onRecenter={recenterOnUser}');
-    // Recentrar: paneo a la posición en vivo + zoom 18 (el
-    // seguimiento ya centra en cada fix; el tap lo hace ahora mismo).
+    // Recentrar: en navegación el tap reanuda el seguimiento y pone
+    // zoom 18 (el loop rAF desliza la cámara; sin panTo, que pelearía
+    // con el setCenter por frame). La rama no-navegación era muerta
+    // (MAPA-M9, tanda 2): MapCompass solo llama a onRecenter en
+    // navMode, así que el panTo de fuera de navegación se borró.
     expect(gmapSrc).toContain('recenterOnUser');
-    expect(gmapSrc).toContain('map.current.panTo({ lat: pos.lat, lng: pos.lng })');
+    expect(gmapSrc).toContain('map.current.setZoom(18);');
+    expect(gmapSrc).not.toContain('map.current.panTo({ lat: pos.lat, lng: pos.lng })');
     // En navegación la brújula recentra en vez de alternar la
     // brújula del teléfono, y vuelve al mapa girado al rumbo; el
     // norte arriba es solo por pulsación larga (6 dic 2026, Jonathan:
@@ -334,16 +338,21 @@ describe('revisión de toda la sección del mapa: doble chevron, botón Iniciar 
     // en las cabeceras: la compacta de navegación ahora es logo +
     // nombre (gap 10, sin space-between) desde el 30 nov 2026.
     expect(mapSrc).not.toContain('justifyContent: "space-between", gap: 8');
-    // Siguen siendo 4 los botones de vidrio (reducir + 3 X).
-    expect((mapSrc.match(/\.\.\.glassCircleBtn/g) || []).length).toBe(4);
+    // Siguen siendo 5 los botones de vidrio (reducir + 3 X + la X de
+    // la compacta de navegación, MAPA-M1, tanda 2).
+    expect((mapSrc.match(/\.\.\.glassCircleBtn/g) || []).length).toBe(5);
   });
 
   it('la cabecera de la compacta ya no es tocable ni hay chevron de desplegar', () => {
     // La cabecera tocable salió en la revisión del 30 nov 2026 y la
     // chevron ⌄ en la del 5 dic 2026 (Jonathan: en navegación la
     // tarjeta no se despliega): no hay ningún control para
-    // desplegarla.
-    expect(mapSrc).not.toContain('role="button"');
+    // desplegarla. El role="button" que hay ahora en el archivo es el
+    // de la tarjeta COMPLETA de evento (MAPA-NM2, tanda 2: accesible
+    // por teclado), no el de la compacta: aquí se afirma sobre el
+    // bloque compacto, no sobre todo el archivo.
+    const compact = mapSrc.slice(mapSrc.indexOf('{navCompact && mapPin'), mapSrc.indexOf('Barra inferior — Estado 1'));
+    expect(compact).not.toContain('role="button"');
     expect(mapSrc).not.toContain('aria-label="Desplegar tarjeta"');
     expect(mapSrc).not.toContain('setNavCardExpanded(true)');
   });

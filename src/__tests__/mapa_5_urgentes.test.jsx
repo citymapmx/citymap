@@ -139,7 +139,7 @@ describe('R5: recálculo fallido en navegación no congela el panel', () => {
     // fuera de ruta dispara otro navRecalcSeq (con sus 2 reintentos
     // silenciosos). Sin flyToLocation: su setZoom pausaba el
     // seguimiento 15 s.
-    expect(gmapSrc).toContain('if (navActive) {\n              onRouteStatusRef.current?.(\'error\');\n              return;\n            }');
+    expect(gmapSrc).toContain('if (navActive) {\n              onRouteStatusRef.current?.(failStatus);\n              return;\n            }');
     // Los 2 reintentos silenciosos (E2) siguen intactos.
     expect(gmapSrc).toContain('if (attempt < 2) {');
     // La línea vieja solo se quita cuando la nueva ya está.

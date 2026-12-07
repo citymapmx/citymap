@@ -2,9 +2,8 @@ import {useUIStore} from '../store/useUIStore.js';
 import React, { useState, useEffect, useRef } from "react";
 import MapCompass from "./map/MapCompass.jsx";
 import { MarkerClusterer } from "@googlemaps/markerclusterer";
-import { bizEmoji, getThumbUrl, isGpsNearActiveCity } from "../lib/utils.js";
-import { selectionZoom, shouldRecenterOnPinsArrival, routeFitPadding } from "../lib/mapCentering.js";
-import { isEventPinVisible } from "../lib/eventListing.js";
+import { bizEmoji, getThumbUrl, getLocalIsoDate, isGpsNearActiveCity } from "../lib/utils.js";
+import { selectionZoom, shouldRecenterOnPinsArrival } from "../lib/mapCentering.js";
 import { createOverlayMarker } from "../lib/googleOverlayMarker.js";
 import { haversineMeters } from "../lib/placeIdMatch.js";
 import { isKnownGasBrand, isPemexGasBrand } from "../lib/gasBrands.js";
@@ -45,6 +44,10 @@ function isVectorMap(mapInstance) {
 // Solo esos dos tipos (decisión de Jonathan, 29 nov 2026: sin
 // farmacia).
 const UTILITY_TYPES = ["gas_station", "atm"];
+// Distancia GPS–centro de la ciudad activa a partir de la cual los
+// servicios ya no son de esa ciudad (MAPA-M7, tanda 2): 100 km cubre
+// cualquier área metropolitana; más lejos es otra ciudad.
+const SERVICES_FAR_FROM_CITY_METERS = 100000;
 
 // useGMaps vive en un solo lugar (S6, 2 dic 2026): la implementación
 // es src/components/map/useGMaps.js. Se importa para uso local y se
@@ -254,10 +257,6 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // "nuevos").
   const hiddenNavPinsRef = useRef([]);
   const activeDirectionsRef = useRef(null);
-  // Últimos bounds de la ruta activa (MAPA-R10): para re-encuadrar
-  // cuando cambia la altura medida de la tarjeta sin volver a pedir
-  // la ruta a Directions.
-  const lastRouteBoundsRef = useRef(null);
   const routeSeq = useRef(0);
   const ok = useGMaps();
   const [mapReady, setMapReady] = useState(false);
@@ -400,6 +399,25 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     if (!ok || !map.current) return;
 
     if (!hasUserLocation) {
+      utilityPins.current.forEach(m => m.setMap(null));
+      utilityPins.current = [];
+      servicesCenterRef.current = null;
+      servicesCountryRef.current = null;
+      servicesPendingRef.current = new Set();
+      servicesRetriedRef.current = new Set();
+      servicesInFlightRef.current = new Set();
+      return;
+    }
+
+    // Puerta por ciudad (MAPA-M7, tanda 2): los servicios son «cerca
+    // de ti» y siguen al GPS por diseño, pero si el GPS está en otra
+    // ciudad que la activa (Barcelona activa, GPS en Guadalajara),
+    // los pines serían de Guadalajara: invisibles si el centrado
+    // funciona, en el mapa equivocado si falla. A más de 100 km del
+    // centro de la ciudad activa no se piden ni se muestran: al
+    // llegar a la ciudad activa el GPS ya está cerca y se piden solos.
+    if (cityCenter?.lat && cityCenter?.lng
+      && haversineMeters(userLocation.lat, userLocation.lng, cityCenter.lat, cityCenter.lng) > SERVICES_FAR_FROM_CITY_METERS) {
       utilityPins.current.forEach(m => m.setMap(null));
       utilityPins.current = [];
       servicesCenterRef.current = null;
@@ -583,7 +601,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       // que el centro no cambió antes de despertar el efecto. Solo
       // se limpian al desmontar el mapa (efecto de abajo).
     };
-  }, [ok, mapReady, cityKey, hasUserLocation, userLocation, servicesSeq, isMexico]);
+  }, [ok, mapReady, cityKey, hasUserLocation, userLocation, servicesSeq, isMexico, cityCenter]);
 
   // Los reintentos de servicios viven fuera del cleanup de su efecto
   // (R11): solo se cancelan al desmontar el mapa.
@@ -1107,7 +1125,11 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         const isEvent = biz.type === 'event' || biz.category === 'eventos' || biz.event_category;
         if (isEvent && biz.date) {
           try {
-            const nowStr = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+            // Fecha LOCAL (MAPA-NN3, tanda 2): con toISOString (UTC),
+            // de 18:00 a 24:00 hora local un evento de mañana ganaba
+            // el pulso y uno de hoy lo perdía; el filtro de pines ya
+            // usa fecha local (todayObj).
+            const nowStr = getLocalIsoDate(); // YYYY-MM-DD
             if (biz.date === nowStr || biz.date <= nowStr && (biz.end_date && biz.end_date >= nowStr)) {
               content.classList.add("gmap-event-pulse");
             }
@@ -1133,7 +1155,6 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         m.onMarkerClick = () => {
           onPinRef.current?.(biz);
         };
-        m.div.onclick = null; // Clean up old double-firing listener if any
       }
 
       // El pin del destino en navegación: se queda solo en el mapa
@@ -1148,7 +1169,14 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     todayObj.setHours(0,0,0,0);
     
     events.forEach(ev => {
-      if (!isEventPinVisible(ev, todayObj)) return;
+      if (!ev.lat || !ev.lng || !ev.date) return;
+      
+      const evDate = new Date(ev.date + "T00:00:00");
+      const diffTime = evDate - todayObj;
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      
+      // Only show if it is today, or up to 4 days in the future
+      if (diffDays < 0 || diffDays > 4) return;
       const cacheKey = "event_" + ev.id;
       let m = markerCache.current.get(cacheKey);
 
@@ -1267,19 +1295,37 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         clusterer.current.removeMarkers(pinsToRemove, true);
       }
       if (pinsToAdd.length > 0) {
-        clusterer.current.addMarkers(pinsToAdd, false);
+        if (navActiveRef.current) {
+          // MAPA-N8 (tanda 2): un negocio genuinamente nuevo que llega
+          // por revalidación en plena navegación NO se muestra: la
+          // navegación es solo destino y flecha (#620). Se guarda en
+          // hiddenNavPinsRef y vuelve al salir, como los demás. El pin
+          // del destino sí se agrega (si llegara nuevo, es el destino).
+          const heldBack = pinsToAdd.filter((p) => p !== selectedPinRef.current);
+          const toAddNow = pinsToAdd.filter((p) => p === selectedPinRef.current);
+          if (toAddNow.length > 0) clusterer.current.addMarkers(toAddNow, false);
+          else if (pinsToRemove.length > 0) clusterer.current.render();
+          if (heldBack.length > 0) hiddenNavPinsRef.current.push(...heldBack);
+        } else {
+          clusterer.current.addMarkers(pinsToAdd, false);
+        }
       } else if (pinsToRemove.length > 0) {
         clusterer.current.render();
       }
     } else {
       clusterer.current = new MarkerClusterer({
         map: map.current,
-        markers: pins.current,
+        // En navegación el clusterer nace solo con el destino (MAPA-N8):
+        // los demás pines los repone el efecto de ocultar al salir.
+        markers: navActiveRef.current ? pins.current.filter((p) => p === selectedPinRef.current) : pins.current,
         renderer: renderer,
         // Agrupar solo desde 4 lugares juntos: con el mínimo de 2 el mapa
         // se veía vacío porque casi todo quedaba dentro de un grupo.
         algorithmOptions: { minPoints: 4 }
       });
+      if (navActiveRef.current) {
+        hiddenNavPinsRef.current.push(...pins.current.filter((p) => p !== selectedPinRef.current));
+      }
     }
 
     // Al seleccionar un pin, el mapa solo se acerca (mini mapa). La ruta
@@ -1324,7 +1370,11 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     if (!ok || !map.current) return;
     if (!navActive) {
       if (hiddenNavPinsRef.current.length > 0 && clusterer.current) {
-        clusterer.current.addMarkers(hiddenNavPinsRef.current, false);
+        // MAPA-N8 (tanda 2): solo vuelven los pines que siguen en
+        // pins.current; uno retenido en navegación y borrado de los
+        // datos mientras tanto no se repone.
+        const stillThere = hiddenNavPinsRef.current.filter((p) => pins.current.includes(p));
+        if (stillThere.length > 0) clusterer.current.addMarkers(stillThere, false);
         hiddenNavPinsRef.current = [];
       }
       utilityPins.current.forEach((m) => {
@@ -1435,7 +1485,6 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         activeDirectionsRef.current.setMap(null);
         activeDirectionsRef.current = null;
       }
-      lastRouteBoundsRef.current = null;
     };
     // Renderer de la petición en curso (aún sin ruta): si el efecto
     // se re-ejecuta o se desmonta antes de que responda, se quita del
@@ -1563,15 +1612,19 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
             });
             onRouteStatusRef.current?.('ok');
             // Ajustar la cámara dejando hueco para la tarjeta del pin
-            // (MAPA-R10, tanda 1: el hueco ya no es el 248 fijo, es el
-            // borde inferior real de la tarjeta medido por MapView, y
-            // abajo se suma la barra + safe-area). En modo navegación
-            // NO se encuadra: la cámara la lleva el seguimiento del
-            // usuario (efecto de navegación) y el fitBounds la
-            // arrancaría de ahí.
+            // (a pantalla completa va pegada hasta arriba desde el 30
+            // nov 2026: la tarjeta subió 72 px respecto a antes, así que
+            // el hueco baja de 320 a 248 para que la ruta no quede
+            // escondida detrás de ella). En modo navegación NO se
+            // encuadra: la cámara la lleva el seguimiento del usuario
+            // (efecto de navegación) y el fitBounds la arrancaría de ahí.
             if (result.routes[0].bounds && map.current && !navActive) {
-              lastRouteBoundsRef.current = result.routes[0].bounds;
-              map.current.fitBounds(result.routes[0].bounds, routeFitPadding(pinCenterOffsetRef.current));
+              map.current.fitBounds(result.routes[0].bounds, {
+                top: 248,
+                bottom: 60,
+                left: 40,
+                right: 40,
+              });
             }
           } else {
             // La ruta por calles falló: reintento silencioso 2 veces
@@ -1585,6 +1638,12 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
               routeRetryTimerRef.current = setTimeout(() => requestRoute(attempt + 1), attempt === 0 ? 1500 : 3000);
               return;
             }
+            // Sin servicio de transporte (MAPA-N9, tanda 2): en TRANSIT,
+            // ZERO_RESULTS tras los reintentos es «no hay camiones o
+            // trenes a esta hora», no un error genérico — la tarjeta lo
+            // dice así en vez de la distancia en línea recta.
+            const noTransitService = routeMode === "TRANSIT" && status === "ZERO_RESULTS";
+            const failStatus = noTransitService ? "no-transit" : "error";
             // Recálculo fallido EN NAVEGACIÓN (R5, 1 dic 2026): la
             // navegación NO queda muerta. Se conserva la ruta vieja
             // —línea en el mapa y routeInfo— para que el progreso por
@@ -1595,7 +1654,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
             // seguimiento 15 s. Fuera de navegación, como antes:
             // ninguna línea, solo acercar al pin.
             if (navActive) {
-              onRouteStatusRef.current?.('error');
+              onRouteStatusRef.current?.(failStatus);
               return;
             }
             // La ruta por calles falló: ninguna línea, solo acercar al pin,
@@ -1603,7 +1662,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
             clearOldRoute();
             if (map.current) flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()), pinCenterOffsetRef.current);
             onRouteInfoRef.current?.(null);
-            onRouteStatusRef.current?.('error');
+            onRouteStatusRef.current?.(failStatus);
           }
         }
       );
@@ -1622,22 +1681,6 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ok, mapReady, showRoute, selected, hasUserLocation, routeMode, navActive, navOrigin, navRecalcSeq]);
-
-  // Re-encuadrar la ruta cuando cambia la altura medida de la tarjeta
-  // (MAPA-R10, tanda 1): la tarjeta crece al desplegar los pasos o al
-  // entrar a pantalla completa y el fitBounds inicial se hizo con la
-  // altura vieja; sin esto el borde superior de la ruta quedaba detrás
-  // de la tarjeta crecida. No re-pide la ruta: reusa los bounds de la
-  // ruta activa. En navegación no se toca (la cámara la lleva el
-  // seguimiento).
-  useEffect(() => {
-    if (!ok || !map.current || navActive || !showRoute) return;
-    const bounds = lastRouteBoundsRef.current;
-    if (!bounds || !pinCenterOffset) return;
-    try {
-      map.current.fitBounds(bounds, routeFitPadding(pinCenterOffset));
-    } catch { /* mapa no listo: el próximo fitBounds lo cubre */ }
-  }, [ok, pinCenterOffset, navActive, showRoute]);
 
   // Cambio de alternativa en transporte (5 dic 2026, propuesta 2):
   // el renderer ya tiene todas las rutas del resultado; cambiar de
@@ -1715,7 +1758,6 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // si el usuario movió el mapa a mano (o está quieto, sin fixes
   // nuevos) el tap en la brújula lo vuelve a centrar ahora mismo a
   // zoom 18, y el seguimiento sigue solo en el siguiente fix.
-  // Cada tap alterna ADEMÁS entre mapa girado al rumbo y norte
   // Brújula en navegación (6 dic 2026, Jonathan: el mapa no giraba
   // aunque el giro ya existía): el tap en la brújula recentra y
   // DEVUELVE el mapa al giro con el rumbo — ya NO alterna el modo.
@@ -1730,20 +1772,23 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // mapa, vuelve a centrarlo en él a zoom 18 y el seguimiento sigue
   // solo. En navegación la flecha queda al 60% del alto
   // (navCameraTarget), no al centro.
-  const recenterOnUser = () => {
+  // MAPA-M9 (tanda 2): la rama no-navegación (panTo) era muerta —
+  // MapCompass solo llama a onRecenter en navMode — y se borró; la
+  // función solo se alcanza navegando.
+  const recenterOnUser = (opts) => {
     const pos = navPosition || userLocation;
     if (!map.current || !pos?.lat || !pos?.lng) return;
     navFollowRef.current = true;
     if (navResumeTimerRef.current) clearTimeout(navResumeTimerRef.current);
     if (navActiveRef.current) {
       // Volver al giro con el rumbo (norte arriba = false): el tap
-      // es para recentrarse, no para cambiar de modo.
-      setNavNorthUp(false);
+      // es para recentrarse, no para cambiar de modo. Con keepNorthUp
+      // (MAPA-N10: la pulsación larga recentra ADEMÁS de alternar el
+      // norte arriba) no se toca el modo.
+      if (!opts?.keepNorthUp) setNavNorthUp(false);
       // Sin panTo: el loop rAF desliza la cámara hasta la flecha
       // (1 dic 2026, sin jaloneos). Un panTo aquí pelearía con el
       // setCenter por frame del loop y el recentrado saltaría.
-    } else {
-      map.current.panTo({ lat: pos.lat, lng: pos.lng });
     }
     // El tap en la brújula sí recentra a zoom 18 a propósito (acción
     // explícita del usuario, no el seguimiento): vuelve a centrarlo
@@ -1798,6 +1843,9 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         heading={navHeading}
         mapHeading={appliedMapHeading}
         northUp={navNorthUp}
+        // En raster no hay giro (MAPA-M14, tanda 2): la brújula no
+        // promete ni marca el norte arriba.
+        canRotate={mapReady && map.current ? isVectorMap(map.current) : true}
         // Con la barra inferior la brújula sube con el resto de
         // botones (30 nov 2026): antes quedaba fija en bottom 82 y el
         // botón de ubicación (bottom 100) la tapaba entera, así que no

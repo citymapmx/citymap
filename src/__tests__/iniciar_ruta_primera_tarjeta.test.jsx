@@ -71,7 +71,7 @@ describe('iniciar ruta desde la primera tarjeta (1 dic 2026)', () => {
     expect(mapSrc).toContain('if (!startNavWhenReadyRef.current) return;');
     expect(mapSrc).toContain('if (routeInfo?.steps?.length) {');
     expect(mapSrc).toContain('startNavWhenReadyRef.current = null;\n      startNavigation();');
-    expect(mapSrc).toContain('} else if (routeStatus === "error") {');
+    expect(mapSrc).toContain('} else if (routeStatus === "error" || routeStatus === "no-transit") {');
     // R2: sin GPS la ruta queda en 'idle' y la bandera tampoco se
     // quedaría colgada: se limpia para no arrancar sola al conceder
     // el permiso después.

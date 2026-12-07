@@ -171,8 +171,10 @@ describe('cableado: snap en MapView, loop en GMap, cruda para la lógica', () =>
   });
 
   it('el progreso, el desvío y la llegada siguen usando la posición cruda', () => {
-    // updateNavigation recibe `next` (cruda), no la pegada.
-    expect(mapSrc).toContain('updateNavigation(steps, navStepIndexRef.current, next, info.distanceMeters, info.durationSeconds)');
+    // updateNavigation recibe `next` (cruda), no la pegada; en Transporte
+    // además lleva el ancla de histéresis (tanda 2, 7 dic 2026).
+    expect(mapSrc).toContain('updateNavigation(steps, navStepIndexRef.current, next, info.distanceMeters, info.durationSeconds,');
+    expect(mapSrc).toContain('routeMode === "TRANSIT" ? { anchor: navStepAnchorRef.current } : undefined);');
     expect(mapSrc).toContain('setNavOrigin(next)');
     // El rumbo del GPS también sale del desplazamiento crudo, acumulado
     // desde un ancla (2 dic 2026, giro en Chrome Android).
