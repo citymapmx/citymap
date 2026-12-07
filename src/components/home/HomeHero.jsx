@@ -8,6 +8,7 @@ import OptimizedImage from '../ui/OptimizedImage.jsx';
 import { SRCSET_CARD } from '../../lib/utils.js';
 import { Sk } from '../ui/Skeleton.jsx';
 import Icon from '../ui/Icon.jsx';
+import MiniRouletteWheel from './MiniRouletteWheel.jsx';
 import { getHeroSubtitle } from '../../lib/heroSubtitle.js';
 
 // Icono de línea de cada categoría del inicio, variante A (4 dic 2026,
@@ -304,8 +305,10 @@ export default memo(function HomeHero({
                    rgba(45,45,49,0.42) → violeta rgba(150,90,255,0.22),
                    blur 24px + saturate(160%), borde
                    rgba(147,197,253,0.38), texto #FFFFFF, pista #CCD6E4,
-                   palabra azul #60A5FA, lupa #DBEAFE. El dado y el
-                   subtítulo rotativo no se tocan. */
+                   palabra azul #60A5FA, lupa #DBEAFE. El subtítulo
+                   rotativo no se toca (el dado del botón sí se cambió el
+                   6 dic 2026 por la mini ruleta, opción 2 de
+                   propuestas-boton-ruleta). */
                 background: ${dark ? 'linear-gradient(115deg, rgba(56,150,255,0.30), rgba(45,45,49,0.42) 55%, rgba(150,90,255,0.22))' : '#FFFFFF'};
                 backdrop-filter: ${dark ? 'blur(24px) saturate(160%)' : 'none'};
                 -webkit-backdrop-filter: ${dark ? 'blur(24px) saturate(160%)' : 'none'};
@@ -339,8 +342,16 @@ export default memo(function HomeHero({
             <DebouncedSearchBar initialValue={search} onSearch={setSearch} dark={dark} />
         </div>
 
+        {/* Botón «Sorpréndeme»: mini ruleta que gira despacio (opción 2 de
+            `propuestas-boton-ruleta`, elegida por Jonathan el 6 dic 2026).
+            El botón es el mismo de siempre (40×40, transparente, sin borde,
+            radio 12, a la derecha del buscador con gap 6, solo sin búsqueda);
+            solo el dado se cambió por la rueda (`MiniRouletteWheel`, los
+            8 colores del modal, 34×34, una vuelta cada 16 s, quieta con
+            «Reducir movimiento»). Al tocar abre el mismo modal; la ruleta
+            interior del modal no se toca. */}
         {!search && onSurprise && <button type="button" aria-label={t("home_sorprendeme", "Sorpréndeme")} title={t("home_sorprendeme", "Sorpréndeme")} onClick={onSurprise}
-          style={{ width: 40, height: 40, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, background: 'transparent', border: 0, borderRadius: 12, cursor: 'pointer', fontSize: 23 }}>🎲</button>}
+          style={{ width: 40, height: 40, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, background: 'transparent', border: 0, borderRadius: 12, cursor: 'pointer' }}><MiniRouletteWheel /></button>}
         </div>
 
       </div>

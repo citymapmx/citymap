@@ -16,8 +16,9 @@
 // El modo OSCURO queda como está (variante D de la #581): degradado
 // con tinte, blur 24px + saturate(160%), pista #CCD6E4, palabra azul
 // #60A5FA, tecleado #FFFFFF, lupa #DBEAFE.
-// El dado, el subtítulo rotativo y el comportamiento de búsqueda NO
-// se tocan. La X de borrar tampoco (no está en la maqueta; #20242C
+// El subtítulo rotativo y el comportamiento de búsqueda NO
+// se tocan (el dado del botón se cambió el 6 dic 2026 por la mini
+// ruleta, opción 2 de `propuestas-boton-ruleta`). La X de borrar tampoco (no está en la maqueta; #20242C
 // sobre blanco es 15.55:1).
 import React from 'react';
 import { describe, expect, it } from 'vitest';
@@ -131,8 +132,9 @@ describe('buscador del hero en modo claro (C + A)', () => {
     expect(light).not.toContain('#20242C');
   });
 
-  it('el dado, el subtítulo y el comportamiento de búsqueda no se tocaron', () => {
-    expect(heroSrc).toContain('🎲');
+  it('la mini ruleta, el subtítulo y el comportamiento de búsqueda no se tocaron', () => {
+    expect(heroSrc).not.toContain('🎲');
+    expect(heroSrc).toContain('MiniRouletteWheel');
     expect(heroSrc).toContain('getHeroSubtitle');
     expect(heroSrc).toContain('contextMessage');
     expect(barSrc).toContain('}, 300)');
