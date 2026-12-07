@@ -15,8 +15,10 @@
 //   sombra 0 4px 16px rgba(96,165,250,0.25); texto #111827;
 //   pista #374151; lupa #1F2937; palabra azul #1D4ED8.
 // - Blur 24px + saturate(160%) solo en oscuro.
-// La palabra azul #60A5FA queda solo en oscuro, el dado, el
-// subtítulo rotativo y el comportamiento de búsqueda NO se tocan.
+// La palabra azul #60A5FA queda solo en oscuro, el subtítulo
+// rotativo y el comportamiento de búsqueda NO se tocan (el dado del
+// botón se cambió el 6 dic 2026 por la mini ruleta, opción 2 de
+// `propuestas-boton-ruleta`).
 import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -124,8 +126,9 @@ describe('buscador del hero: cristal tintado (D) en oscuro, blanca sólida (C+A)
     expect(dark).toContain('#60A5FA');
   });
 
-  it('el dado, el subtítulo y el comportamiento de búsqueda no se tocaron', () => {
-    expect(heroSrc).toContain('🎲');
+  it('la mini ruleta, el subtítulo y el comportamiento de búsqueda no se tocaron', () => {
+    expect(heroSrc).not.toContain('🎲');
+    expect(heroSrc).toContain('MiniRouletteWheel');
     expect(heroSrc).toContain('getHeroSubtitle');
     expect(heroSrc).toContain('contextMessage');
     // Debounce de 300 ms y envío con Enter, como antes.
