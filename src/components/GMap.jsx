@@ -12,6 +12,7 @@ import { useDataStore } from "../store/useDataStore.js";
 import { getCountryCode } from "../lib/domain.js";
 import { parseRouteSteps, parseTransitLeg } from "../lib/route.js";
 import { smoothMapHeading, pinOffsetForHeading, navArrowOffsetPx, NAV_MAP_HEADING_DEAD_ZONE_DEG, camMoved } from "../lib/navigation.js";
+import { navHiddenPins, isDestinationUtilityPin } from "../lib/navPins.js";
 import { smoothNavStep } from "../lib/navSmoothing.js";
 import { headingDelta } from "../lib/compass.js";
 import { GMAPS_KEY } from "../lib/supabase.js";
@@ -241,6 +242,16 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   };
   const radiusCircle = useRef(null);
   const utilityPins = useRef([]);
+  // Pin del destino elegido (negocio o evento): lo marca el efecto de
+  // pines cuando `selected` coincide. En navegación es el ÚNICO pin
+  // que se queda (efecto de abajo); los demás se quitan del clusterer
+  // y se vuelven a agregar al salir.
+  const selectedPinRef = useRef(null);
+  // Pines quitados del clusterer al iniciar la navegación: hay que
+  // volverlos a agregar al salir, porque el efecto de pines no los
+  // repone (siguen en `pins.current`, así que para su diff no son
+  // "nuevos").
+  const hiddenNavPinsRef = useRef([]);
   const activeDirectionsRef = useRef(null);
   const routeSeq = useRef(0);
   const ok = useGMaps();
@@ -498,8 +509,12 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
             content.style.lineHeight = '1';
             content.style.textShadow = '0 1px 3px rgba(0,0,0,.5)';
             // OverlayView, no google.maps.Marker (eliminado en v3.66).
+            // En navegación el pin nace sin mapa (6 dic 2026, pines
+            // ocultos): si se creara visible, aparecería en medio
+            // del viaje al cambiar de zona; el efecto de abajo lo
+            // repone al salir de navegación junto con los demás.
             const marker = createOverlayMarker(window.google, {
-              map: map.current,
+              map: navActiveRef.current ? null : map.current,
               position: { lat: place.location.latitude, lng: place.location.longitude },
               title: place.displayName?.text || '',
               content,
@@ -986,6 +1001,11 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
 
     const newPins = [];
 
+    // Sin selección no hay pin de destino: se limpia antes de los
+    // bucles y se vuelve a marcar abajo si `selected` coincide con
+    // un negocio o un evento.
+    selectedPinRef.current = null;
+
     businesses.forEach(biz => {
       if (!biz.lat || !biz.lng) return;
       const sel = selected?.id === biz.id;
@@ -1110,6 +1130,10 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         };
         m.div.onclick = null; // Clean up old double-firing listener if any
       }
+
+      // El pin del destino en navegación: se queda solo en el mapa
+      // cuando se ocultan los demás (efecto de abajo).
+      if (sel) selectedPinRef.current = m;
       
       newPins.push(m);
     });
@@ -1168,6 +1192,9 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       const sel = selected?.id === ev.id;
       m.content.style.border = sel ? "4px solid #FCD34D" : "3px solid #fff";
       m.content.style.transform = sel ? "scale(1.15)" : "scale(1)";
+
+      // El pin del destino en navegación (igual que en negocios).
+      if (sel) selectedPinRef.current = m;
 
       newPins.push(m);
     });
@@ -1274,6 +1301,49 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ok, businesses, events, selected, showRoute, pinCenterOffset]);
+
+  // Pines ocultos en navegación (6 dic 2026, Jonathan: más rápido y
+  // limpio al manejar): al iniciar la navegación se ocultan TODOS los
+  // pines menos el del destino y la flecha; al salir vuelven. La
+  // línea de la ruta se queda (no es un pin) y en la vista previa
+  // (antes de iniciar) los pines se quedan como hoy.
+  // Cómo se esconde cada capa:
+  // - Negocios, eventos y grupos: `removeMarkers` del clusterer con
+  //   todos menos el destino (setMap(null) síncrono por marcador y
+  //   re-cálculo de grupos, así que no quedan círculos huérfanos).
+  //   Al salir se vuelven a agregar con `addMarkers` (el efecto de
+  //   pines no los repone: siguen en `pins.current`, así que para su
+  //   diff no son "nuevos").
+  // - Servicios (gas/cajeros): setMap(null) uno a uno, salvo el que
+  //   sea el destino (una gasolinera o un cajero también puede ser
+  //   el destino de la ruta). Los que nacen en navegación ya vienen
+  //   sin mapa (efecto de servicios) y se reponen al salir.
+  // La flecha de navegación no se toca (efecto propio) y la ruta
+  // tampoco (DirectionsRenderer con suppressMarkers). La restauración
+  // es idempotente (solo repone lo que está fuera del mapa) porque el
+  // efecto también corre cuando cambia `selected` fuera de navegación.
+  useEffect(() => {
+    if (!ok || !map.current) return;
+    if (!navActive) {
+      if (hiddenNavPinsRef.current.length > 0 && clusterer.current) {
+        clusterer.current.addMarkers(hiddenNavPinsRef.current, false);
+        hiddenNavPinsRef.current = [];
+      }
+      utilityPins.current.forEach((m) => {
+        if (!m.getMap()) m.setMap(map.current);
+      });
+      return;
+    }
+    const toHide = navHiddenPins(pins.current, selectedPinRef.current);
+    if (toHide.length > 0 && clusterer.current) {
+      clusterer.current.removeMarkers(toHide, false);
+    }
+    hiddenNavPinsRef.current = toHide;
+    utilityPins.current.forEach((m) => {
+      if (isDestinationUtilityPin(m, selected)) return;
+      m.setMap(null);
+    });
+  }, [ok, mapReady, navActive, selected]);
 
   // Cambio de tema sin recrear el mapa (N-M1, 3 dic 2026): antes
   // `ThemedGMap` remontaba GMap con `key={dark?'dark':'light'}` y
