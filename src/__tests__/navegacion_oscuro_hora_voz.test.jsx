@@ -21,7 +21,8 @@ const i18nEn = readFileSync(new URL('../lib/i18n-en.js', import.meta.url), 'utf8
 
 // 30 nov 2026 (Jonathan, «Las tres»): giro en modo oscuro, hora de
 // llegada en la barra inferior y voz en navegación. Más la flecha baja
-// al 72% del alto para ver más ruta por delante (misma noche).
+// al 60% del alto para ver más ruta por delante (6 dic 2026,
+// Jonathan: más centrada; antes 72%).
 
 describe('hora de llegada: formatArrivalTime', () => {
   it('sin segundos no hay hora', () => {
@@ -45,13 +46,13 @@ describe('hora de llegada: formatArrivalTime', () => {
 });
 
 describe('flecha baja en navegación', () => {
-  it('la flecha queda al 72% del alto del mapa', () => {
-    expect(NAV_ARROW_SCREEN_FRACTION).toBe(0.72);
+  it('la flecha queda al 60% del alto del mapa', () => {
+    expect(NAV_ARROW_SCREEN_FRACTION).toBe(0.60);
   });
 
-  it('el desplazamiento es el 22% del alto del contenedor', () => {
-    expect(navArrowOffsetPx(1000)).toBe(220);
-    expect(navArrowOffsetPx(800)).toBe(176);
+  it('el desplazamiento es el 10% del alto del contenedor', () => {
+    expect(navArrowOffsetPx(1000)).toBe(100);
+    expect(navArrowOffsetPx(800)).toBe(80);
   });
 
   it('sin alto válido no hay desplazamiento', () => {
@@ -61,19 +62,20 @@ describe('flecha baja en navegación', () => {
     expect(navArrowOffsetPx(undefined)).toBe(0);
   });
 
-  it('el seguimiento usa el destino con el desplazamiento; la brújula alterna en cada tap', () => {
+  it('el seguimiento usa el destino con el desplazamiento; el tap recentra y vuelve al giro, el norte arriba es por pulsación larga', () => {
     // 1 dic 2026 (Jonathan: sin jaloneos): el seguimiento ya no es
     // panTo por fix, sino el loop rAF que desliza la flecha y centra
-    // con setCenter sobre el destino al 72%.
+    // con setCenter sobre el destino al 60%.
     expect(gmapSrc).toContain('map.current.setCenter(cam)');
     expect(gmapSrc).toContain('navCameraTarget(map.current, ref.current, next.lat, next.lng)');
-    // 2 dic 2026 (Jonathan: el mapa no giraba): la brújula ya NO
-    // mide «ya centrado» contra ese destino — cada tap alterna
-    // girado/norte arriba, como Google Maps. El gate hacía que un
-    // segundo tap durante el giro no hiciera nada y el mapa se
-    // quedara en norte arriba.
+    // 6 dic 2026 (Jonathan: el mapa no giraba): el tap en la
+    // brújula ya NO alterna girado/norte arriba — recentra y vuelve
+    // al giro con el rumbo. El norte arriba es solo por pulsación
+    // larga (600 ms). El alternador vive solo en toggleNorthUp.
     expect(gmapSrc).not.toContain('alreadyCentered');
-    expect(gmapSrc).toContain('setNavNorthUp((v) => !v)');
+    expect(gmapSrc).toContain('setNavNorthUp(false)');
+    expect(gmapSrc).toContain('onToggleNorthUp={toggleNorthUp}');
+    expect(gmapSrc.match(/setNavNorthUp\(\(v\) => !v\)/g)).toHaveLength(1);
   });
 });
 

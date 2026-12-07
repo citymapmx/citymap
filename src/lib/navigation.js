@@ -78,11 +78,12 @@ export function pinOffsetForHeading(yOffsetPx, headingDeg) {
 }
 
 // Flecha de navegación baja en pantalla (30 nov 2026, Jonathan: con
-// la flecha al centro se ve poca ruta por delante): en navegación la
-// flecha queda al 72% del alto visible del mapa, para ver más ruta por
-// delante. El desplazamiento respecto al centro es esa fracción menos
-// la mitad (0.22 del alto del mapa).
-export const NAV_ARROW_SCREEN_FRACTION = 0.72;
+// la flecha al centro se ve poca ruta por delante; 6 dic 2026,
+// Jonathan: más centrada): en navegación la flecha queda al 60% del
+// alto visible del mapa, para ver más ruta por delante sin que el
+// punto quede tan abajo. El desplazamiento respecto al centro es esa
+// fracción menos la mitad (0.10 del alto del mapa).
+export const NAV_ARROW_SCREEN_FRACTION = 0.60;
 export function navArrowOffsetPx(containerHeightPx) {
   if (!Number.isFinite(containerHeightPx) || containerHeightPx <= 0) return 0;
   return Math.round(containerHeightPx * (NAV_ARROW_SCREEN_FRACTION - 0.5));

@@ -58,7 +58,7 @@ describe('MAPA-N-R1: la preview del mapa resetea al cambiar de negocio', () => {
   });
 });
 
-describe('MAPA-N-N1: la flecha queda al 72% con zoom libre en navegación', () => {
+describe('MAPA-N-N1: la flecha queda al 60% con zoom libre en navegación', () => {
   it('navCameraTarget usa el zoom actual del mapa, no la escala fija de 18', () => {
     const gmap = read('../components/GMap.jsx');
     const start = gmap.indexOf('function navCameraTarget(');
