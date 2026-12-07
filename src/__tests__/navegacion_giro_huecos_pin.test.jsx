@@ -115,7 +115,7 @@ describe('navegación: la flecha azul un poco más chica', () => {
     expect(gmapSrc).not.toContain("wrap.style.width = '48px'");
     expect(gmapSrc).not.toContain("circle.style.width = '44px'");
     expect(gmapSrc).not.toContain('<svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"');
-    // Sigue al 72% del alto, con su cono y su deslizamiento suave.
+    // Sigue al 60% del alto, con su cono y su deslizamiento suave.
     expect(gmapSrc).toContain('navArrowOffsetPx(containerEl?.clientHeight)');
     expect(gmapSrc).toContain("title: 'Vas aquí'");
     expect(gmapSrc).toContain('rotate(${mapRotated ? 0 : heading}deg)');

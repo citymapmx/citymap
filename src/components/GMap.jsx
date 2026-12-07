@@ -124,15 +124,16 @@ function flyToLocation(mapInstance, lat, lng, targetZoom = 15, yOffsetPx = 0) {
 }
 
 // Destino de cámara en navegación (30 nov 2026, Jonathan: la flecha
-// al centro deja poca ruta por delante): la flecha queda al 72% del
-// alto visible del mapa, para ver más ruta por delante. Se desplaza
-// el centro en coordenadas de mundo con el zoom ACTUAL del mapa
-// (MAPA-N-N1, tanda 3: con zoom libre por pellizco la escala fija de 18
-// dejaba la flecha en el centro al alejar —con zoom 15 el desplazamiento
-// salía 8× más chico—; con el zoom actual la flecha queda al 72% al
-// zoom que el usuario eligió), rotado por el rumbo del mapa
-// (pinOffsetForHeading). Sin proyección o sin alto del contenedor, el
-// destino es la posición tal cual.
+// al centro deja poca ruta por delante; 6 dic 2026, Jonathan: más
+// centrada): la flecha queda al 60% del alto visible del mapa, para
+// ver más ruta por delante sin que el punto quede tan abajo. Se
+// desplaza el centro en coordenadas de mundo con el zoom ACTUAL del
+// mapa (MAPA-N-N1, tanda 3: con zoom libre por pellizco la escala fija
+// de 18 dejaba la flecha en el centro al alejar —con zoom 15 el
+// desplazamiento salía 8× más chico—; con el zoom actual la flecha
+// queda al 60% al zoom que el usuario eligió), rotado por el rumbo
+// del mapa (pinOffsetForHeading). Sin proyección o sin alto del
+// contenedor, el destino es la posición tal cual.
 function navCameraTarget(mapInstance, containerEl, lat, lng) {
   let dest = { lat, lng };
   const yOffsetPx = navArrowOffsetPx(containerEl?.clientHeight);
@@ -634,7 +635,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
 
   // Flecha de navegación + seguimiento de cámara (30 nov 2026): en
   // modo navegación el mapa acerca (zoom 18, el máximo) y centra en
-  // la posición del usuario, con la flecha al 72% del alto
+  // la posición del usuario, con la flecha al 60% del alto
   // (navCameraTarget) para ver más ruta por delante. Con el mapa
   // girado al rumbo, la flecha apunta arriba (sin rotación CSS: el
   // mapa gira debajo de ella); con norte arriba (o mapa raster, sin
@@ -712,7 +713,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // Loop de deslizamiento de la flecha + cámara con easing (1 dic
   // 2026, Jonathan: sin jaloneos): cada frame la posición mostrada
   // se acerca al objetivo con smoothNavStep (tau 350 ms) y la cámara
-  // la sigue con setCenter sobre el destino al 72% (navCameraTarget).
+  // la sigue con setCenter sobre el destino al 60% (navCameraTarget).
   // setCenter por frame es movimiento continuo: panTo por fix
   // reinterrumpía su propia animación y rebotaba. La cámara también
   // se desliza (mismo suavizado, sin teletransporte): al recentrar
@@ -1634,15 +1635,19 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // nuevos) el tap en la brújula lo vuelve a centrar ahora mismo a
   // zoom 18, y el seguimiento sigue solo en el siguiente fix.
   // Cada tap alterna ADEMÁS entre mapa girado al rumbo y norte
-  // arriba (2 dic 2026, Jonathan: un tap norte arriba, otro tap
-  // vuelve a seguir el rumbo, como Google Maps): antes solo
-  // alternaba si el mapa ya estaba centrado, así que un segundo tap
-  // durante el giro o el deslizamiento de la cámara no hacía nada y
-  // el mapa se quedaba en norte arriba para el resto de la
-  // navegación. La brújula reanuda el seguimiento (30 nov 2026,
+  // Brújula en navegación (6 dic 2026, Jonathan: el mapa no giraba
+  // aunque el giro ya existía): el tap en la brújula recentra y
+  // DEVUELVE el mapa al giro con el rumbo — ya NO alterna el modo.
+  // Antes cada tap alternaba norte arriba / girado (2 dic 2026,
+  // «como Google Maps»), así que tocar la brújula para recentrarse
+  // dejaba el mapa en norte arriba para el resto del viaje sin que
+  // se notara: la ruta iba hacia abajo y solo la flecha giraba. El
+  // norte arriba sigue siendo explícito: mantener pulsada la brújula
+  // 600 ms (toggleNorthUp); el botón muestra «N» mientras está
+  // activo. La brújula reanuda el seguimiento (30 nov 2026,
   // análisis de la sección): si el usuario estaba explorando el
   // mapa, vuelve a centrarlo en él a zoom 18 y el seguimiento sigue
-  // solo. En navegación la flecha queda al 72% del alto
+  // solo. En navegación la flecha queda al 60% del alto
   // (navCameraTarget), no al centro.
   const recenterOnUser = () => {
     const pos = navPosition || userLocation;
@@ -1650,7 +1655,9 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     navFollowRef.current = true;
     if (navResumeTimerRef.current) clearTimeout(navResumeTimerRef.current);
     if (navActiveRef.current) {
-      setNavNorthUp((v) => !v);
+      // Volver al giro con el rumbo (norte arriba = false): el tap
+      // es para recentrarse, no para cambiar de modo.
+      setNavNorthUp(false);
       // Sin panTo: el loop rAF desliza la cámara hasta la flecha
       // (1 dic 2026, sin jaloneos). Un panTo aquí pelearía con el
       // setCenter por frame del loop y el recentrado saltaría.
@@ -1667,6 +1674,15 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     // lentos) el renderizador no los reintenta una vez la cámara
     // converge.
     refreshMapTiles();
+  };
+
+  // Norte arriba explícito en navegación (6 dic 2026): solo por
+  // pulsación larga en la brújula (600 ms, MapCompass). Un tap
+  // accidental no puede dejar el mapa en norte arriba: el tap
+  // recentra y vuelve al giro con el rumbo.
+  const toggleNorthUp = () => {
+    if (!navActiveRef.current) return;
+    setNavNorthUp((v) => !v);
   };
 
   if (!ok) return (
@@ -1708,6 +1724,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         // + 10 de separación.
         bottom={bottomBarVisible ? 152 : 82}
         onRecenter={recenterOnUser}
+        onToggleNorthUp={toggleNorthUp}
       />
       {/* Mi Ubicación — SOLO fuera de navegación (30 nov 2026,
           Jonathan: en navegación ya no es importante y al pulsarlo

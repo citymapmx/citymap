@@ -112,19 +112,19 @@ describe('mapa gira en navegación: cableado en la app', () => {
     expect(gmapSrc).toContain('rotate(${mapRotated ? 0 : heading}deg)');
   });
 
-  it('la brújula alterna girado / norte arriba en CADA tap (2 dic 2026)', () => {
-    // Antes el tap en la brújula solo alternaba el modo cuando el
-    // mapa ya estaba centrado: un segundo tap durante el giro o el
-    // deslizamiento de la cámara no hacía nada y el mapa se quedaba
-    // en norte arriba para el resto de la navegación (Jonathan, 2 dic
-    // 2026, caminando a Pastelería Esperanza). Ahora cada tap
-    // alterna, como Google Maps: un tap norte arriba, otro tap vuelve
-    // a seguir el rumbo.
-    expect(gmapSrc).toContain('setNavNorthUp((v) => !v)');
+  it('el tap en la brújula recentra y vuelve al giro; el norte arriba es solo por pulsación larga (6 dic 2026)', () => {
+    // Antes cada tap alternaba girado/norte arriba (2 dic 2026,
+    // «como Google Maps»): Jonathan tocaba la brújula para
+    // recentrarse y sin querer dejaba el mapa en norte arriba para
+    // el resto del viaje — la ruta iba hacia abajo y solo la flecha
+    // giraba. Ahora el tap recentra y devuelve el giro con el rumbo;
+    // el norte arriba es solo por pulsación larga (600 ms).
+    expect(gmapSrc).toContain('setNavNorthUp(false)');
+    expect(gmapSrc).toContain('onToggleNorthUp={toggleNorthUp}');
     expect(gmapSrc).not.toContain('if (alreadyCentered) setNavNorthUp((v) => !v)');
     expect(gmapSrc).not.toContain('alreadyCentered');
-    // Al iniciar la navegación vuelve a girado (por defecto).
-    expect(gmapSrc).toContain('setNavNorthUp(false)');
+    // Al iniciar la navegación vuelve a girado (por defecto), mismo
+    // literal que usa el tap para volver al giro.
     // GMap le pasa a la brújula el rumbo aplicado al mapa y el modo.
     expect(gmapSrc).toContain('mapHeading={appliedMapHeading}');
     expect(gmapSrc).toContain('northUp={navNorthUp}');

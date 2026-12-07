@@ -236,7 +236,7 @@ describe('navegación guiada: los dos estados en la app', () => {
     // gira con el rumbo como antes.
     expect(gmapSrc).toContain('rotate(${mapRotated ? 0 : heading}deg)');
     expect(gmapSrc).toContain("circle.style.background = '#4285F4'");
-    // Acercar a zoom 18 y centrar con la flecha al 72% del alto para
+    // Acercar a zoom 18 y centrar con la flecha al 60% del alto para
     // ver más ruta por delante (30 nov 2026). 1 dic 2026 (Jonathan:
     // sin jaloneos): el seguimiento ya no es panTo por fix (cada
     // panTo reinterrumpía la animación anterior y rebotaba), sino un
@@ -306,15 +306,19 @@ describe('navegación guiada: brújula, un solo botón y panel sin duplicar (30 
     expect(gmapSrc).toContain('recenterOnUser');
     expect(gmapSrc).toContain('map.current.panTo({ lat: pos.lat, lng: pos.lng })');
     // En navegación la brújula recentra en vez de alternar la
-    // brújula del teléfono, y además alterna entre mapa girado al
-    // rumbo y norte arriba; la aguja marca el norte en pantalla
+    // brújula del teléfono, y vuelve al mapa girado al rumbo; el
+    // norte arriba es solo por pulsación larga (6 dic 2026, Jonathan:
+    // el mapa no giraba). La aguja marca el norte en pantalla
     // (-rumbo del mapa).
     expect(compassSrc).toContain('navMode');
     expect(compassSrc).toContain('onRecenter');
     expect(compassSrc).toContain('Centrar en mi ubicación');
     expect(compassSrc).toContain('rotate(${-mapHeading}deg)');
-    // Fuera de navegación sigue alternando la brújula como siempre.
-    expect(compassSrc).toContain('onClick={navMode ? onRecenter : toggle}');
+    // Fuera de navegación sigue alternando la brújula como siempre:
+    // el click va por handleCompassClick (traga el click tras una
+    // pulsación larga) y fuera de navegación llama a toggle.
+    expect(compassSrc).toContain('onClick={handleCompassClick}');
+    expect(compassSrc).toContain('else toggle()');
   });
 });
 
