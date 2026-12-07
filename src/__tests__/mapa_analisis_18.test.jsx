@@ -92,7 +92,7 @@ describe('análisis del mapa: E3 un fix GPS malo no dispara el recálculo', () =
 
   it('el watch usa la racha y la precisión del fix antes de recalcular', () => {
     expect(mapSrc).toContain('offRouteStreakRef');
-    expect(mapSrc).toContain('nextOffRouteStreak(offRouteStreakRef.current, progress.offRoute, accuracy)');
+    expect(mapSrc).toContain('nextOffRouteStreak(offRouteStreakRef.current, progress.offRoute, accuracy, progress.offRouteMeters)');
     expect(mapSrc).toContain('if (offRouteStreakRef.current < NAV_OFF_ROUTE_FIXES) return;');
     expect(mapSrc).toContain('const accuracy = Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null;');
   });
