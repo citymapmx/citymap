@@ -107,6 +107,19 @@ export const NAV_BAD_FIX_ACCURACY_METERS = 65;
 // Y aun con buena precisión, el desvío tiene que repetirse en 2
 // fixes seguidos antes de recalcular: un salto aislado no basta.
 export const NAV_OFF_ROUTE_FIXES = 2;
+// Desvío grande (6 dic 2026, arreglo del recálculo al desviarse):
+// un desvío de más de 150 m es casi seguro otro camino, no un salto
+// del GPS. Entre edificios la precisión cae a 100–200 m y con la
+// puerta vieja (2 fixes seguidos con ≤65 m) la racha nunca se
+// completaba y el recálculo nunca se disparaba: el aviso
+// «Recalculando ruta…» no salió nunca (Jonathan, 6 dic 2026).
+// Con un desvío así basta UN fix, aunque su precisión sea mediocre
+// (hasta 200 m). Un recálculo falso cuesta poco —una petición de
+// ruta y el aviso— y la ruta nueva vuelve a pegarse al camino; un
+// desvío grande con precisión peor que 200 m sigue sin contar
+// (salto de torre o fix sin fiabilidad alguna).
+export const NAV_BIG_OFF_ROUTE_METERS = 150;
+export const NAV_BIG_OFF_ROUTE_MAX_ACCURACY_METERS = 200;
 // Para salir del modo de baja precisión (MAPA-M12): hacen falta
 // 3 fixes seguidos con buena precisión (<= 65 m); uno solo puede
 // ser suerte (un fix bueno aislado entre túneles).
@@ -273,9 +286,20 @@ export function nearestOnPolyline(point, path) {
 // NAV_BAD_FIX_ACCURACY_METERS) no cuenta y resetea la racha, porque
 // su posición no es fiable; un fix dentro de ruta también la resetea.
 // Solo con NAV_OFF_ROUTE_FIXES seguidos fuera se recalcula.
-export function nextOffRouteStreak(streak, offRoute, accuracy) {
-  if (Number.isFinite(accuracy) && accuracy > NAV_BAD_FIX_ACCURACY_METERS) return 0;
+// Desvío grande (6 dic 2026): con más de NAV_BIG_OFF_ROUTE_METERS
+// de la polilínea basta UN fix, aunque su precisión sea mediocre
+// (hasta NAV_BIG_OFF_ROUTE_MAX_ACCURACY_METERS) —entre edificios la
+// precisión cae a 100–200 m y la racha de 2 fixes buenos nunca se
+// completaba—. Devuelve NAV_OFF_ROUTE_FIXES para que el que llama
+// dispare el recálculo en ese mismo fix. Sin offRouteMeters (el que
+// llama no lo pasa) se comporta como antes.
+export function nextOffRouteStreak(streak, offRoute, accuracy, offRouteMeters) {
   if (!offRoute) return 0;
+  if (Number.isFinite(offRouteMeters) && offRouteMeters >= NAV_BIG_OFF_ROUTE_METERS) {
+    const tooBad = Number.isFinite(accuracy) && accuracy > NAV_BIG_OFF_ROUTE_MAX_ACCURACY_METERS;
+    if (!tooBad) return NAV_OFF_ROUTE_FIXES;
+  }
+  if (Number.isFinite(accuracy) && accuracy > NAV_BAD_FIX_ACCURACY_METERS) return 0;
   return (Number.isFinite(streak) ? streak : 0) + 1;
 }
 
@@ -336,19 +360,24 @@ function stepRemaining(position, step) {
 export function updateNavigation(steps, stepIndex, position, totalDistanceMeters, totalDurationSeconds) {
   const list = Array.isArray(steps) ? steps : [];
   if (list.length === 0 || !position) {
-    return { stepIndex: 0, metersToTurn: null, remainingMeters: null, remainingSeconds: null, offRoute: false, arrived: false };
+    return { stepIndex: 0, metersToTurn: null, remainingMeters: null, remainingSeconds: null, offRoute: false, offRouteMeters: null, arrived: false };
   }
   let idx = Math.max(0, Math.min(stepIndex || 0, list.length - 1));
 
   // Distancia a la polilínea que queda (paso actual en adelante): si
-  // es más de 50 m, el usuario ya no va por la ruta.
+  // es más de 50 m, el usuario ya no va por la ruta. Se devuelve
+  // también en metros (`offRouteMeters`) para que el que llama
+  // distinga un desvío grande de uno chico (6 dic 2026).
   const remainingPath = [];
   for (let i = idx; i < list.length; i++) {
     const p = Array.isArray(list[i].path) ? list[i].path : [];
     if (p.length > 0) remainingPath.push(...p);
   }
-  const offRoute = remainingPath.length > 0
-    ? nearestOnPolyline(position, remainingPath).distanceMeters > NAV_OFF_ROUTE_METERS
+  const offRouteMeters = remainingPath.length > 0
+    ? nearestOnPolyline(position, remainingPath).distanceMeters
+    : null;
+  const offRoute = offRouteMeters != null
+    ? offRouteMeters > NAV_OFF_ROUTE_METERS
     : false;
 
   // Avanzar de paso: si ya casi termina el paso actual (menos de 15 m
@@ -394,6 +423,7 @@ export function updateNavigation(steps, stepIndex, position, totalDistanceMeters
     remainingMeters: Math.round(remainingMeters),
     remainingSeconds,
     offRoute,
+    offRouteMeters: offRouteMeters == null ? null : Math.round(offRouteMeters),
     arrived: remainingMeters < NAV_ARRIVAL_METERS || straightToDest < NAV_ARRIVAL_STRAIGHT_METERS,
   };
 }

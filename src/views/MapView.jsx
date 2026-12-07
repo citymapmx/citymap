@@ -486,9 +486,14 @@ export default function MapView() {
         if (!info || !steps?.length) { setNavPosition(next); return; }
         const progress = updateNavigation(steps, navStepIndexRef.current, next, info.distanceMeters, info.durationSeconds);
         setNavPosition(snapNavPosition(next, steps, navStepIndexRef.current));
-        // Un solo fix fuera de ruta no dispara el recálculo: hacen
-        // falta 2 fixes seguidos con buena precisión (E3).
-        offRouteStreakRef.current = nextOffRouteStreak(offRouteStreakRef.current, progress.offRoute, accuracy);
+        // Un solo fix fuera de ruta no dispara el recálculo, salvo
+        // desvío grande (6 dic 2026): con más de 150 m de la
+        // polilínea basta un fix aunque su precisión sea mediocre
+        // (hasta 200 m) —entre edificios la precisión cae a 100–200 m
+        // y con la puerta vieja la racha nunca se completaba—.
+        // Desvío chico (50–150 m): 2 fixes seguidos con buena
+        // precisión (E3), como antes.
+        offRouteStreakRef.current = nextOffRouteStreak(offRouteStreakRef.current, progress.offRoute, accuracy, progress.offRouteMeters);
         if (progress.offRoute) {
           if (offRouteStreakRef.current < NAV_OFF_ROUTE_FIXES) return;
           offRouteStreakRef.current = 0;
