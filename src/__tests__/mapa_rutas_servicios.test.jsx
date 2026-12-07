@@ -73,12 +73,14 @@ describe('mapa: rutas en vivo (M1)', () => {
     expect(gmapSrc).toContain('directionsRenderer.setDirections(result)');
     // Polilínea azul Google #4285F4 (30 nov 2026, Jonathan: «la línea
     // de la ruta va en azul como la de Google»), peso 5, y cámara con
-    // hueco arriba para la tarjeta del pin (248: la tarjeta subió 72 px
-    // al pegarse hasta arriba a pantalla completa, antes 320).
+    // hueco arriba para la tarjeta del pin (MAPA-R10, tanda 1: el
+    // hueco ya no es el 248 fijo, es el borde inferior real medido —
+    // routeFitPadding — con 248 solo como fallback sin medición).
     expect(gmapSrc).toContain('strokeColor: "#4285F4"');
     expect(gmapSrc).not.toContain('strokeColor: "#6366F1"');
     expect(gmapSrc).toContain('strokeWeight: 5');
-    expect(gmapSrc).toContain('top: 248');
+    expect(gmapSrc).toContain('routeFitPadding(pinCenterOffsetRef.current)');
+    expect(gmapSrc).not.toContain('top: 248');
     expect(gmapSrc).not.toContain('top: 320');
     // El modo de viaje es el del panel (auto/pie/bici), no fijo a auto.
     expect(gmapSrc).toContain('maps.TravelMode[routeMode]');
@@ -473,9 +475,10 @@ describe('mapa: tarjeta del pin centrada en incrustado, arriba completa a pantal
     expect(gmapSrc).toContain('prev.pinCenterOffset === next.pinCenterOffset');
     // Con ruta activa la cámara sigue encuadrando la ruta como hoy
     // (fitBounds con hueco arriba); el centrado es solo sin ruta. El
-    // hueco es 248: la tarjeta subió 72 px al pegarse hasta arriba a
-    // pantalla completa (antes 320 con la tarjeta en safeAreaTop(72)).
-    expect(gmapSrc).toContain('top: 248');
+    // hueco es el borde inferior real de la tarjeta (MAPA-R10, tanda
+    // 1: routeFitPadding, 248 solo como fallback sin medición).
+    expect(gmapSrc).toContain('routeFitPadding(pinCenterOffsetRef.current)');
+    expect(gmapSrc).not.toContain('top: 248');
     expect(gmapSrc).not.toContain('top: 320');
     // Y el efecto de ruta no re-pide Directions cuando la tarjeta
     // crece: el desplazamiento va por ref, no por dependencia.

@@ -393,6 +393,12 @@ export default function MapView() {
       startNavigation();
     } else if (routeStatus === "error") {
       startNavWhenReadyRef.current = null;
+    } else if (routeStatus === "ok" && routeInfo && (routeInfo.steps?.length ?? 0) === 0) {
+      // MAPA-R4 (tanda 1): ruta OK con pasos vacíos (parseRouteSteps
+      // filtra los pasos sin texto) también limpia la bandera. Sin
+      // esto quedaba puesta hasta que llegara otra ruta con pasos y
+      // podía arrancar una navegación vieja.
+      startNavWhenReadyRef.current = null;
     }
   }, [routeInfo, routeStatus, mapPin, mapFullScreen, userCoords]);
 
@@ -1472,7 +1478,7 @@ export default function MapView() {
               // (que cierra y sale por el efecto de abajo).
               if (navActive && mapPin && mapPin.id !== b.id) stopNavigationRef.current();
               setMapPin(p => p?.id === b.id ? null : b);
-            }} userLocation={userCoords} onRequestLocation={requestLocation} categories={cats} radiusKm={null} showRoute={mapFullScreen} routeMode={routeMode} routeAltIndex={routeAltIndex} onRouteInfo={handleRouteInfo} onRouteStatus={setRouteStatus} cityCenter={cityCenter} cityKey={activeCity} pinCenterOffset={pinCenterOffset} navActive={navActive} navPosition={navPosition} navHeading={navHeading} navOrigin={navOrigin} navRecalcSeq={navRecalcSeq} bottomBarVisible={mapFullScreen && !!mapPin && (!!routeInfo || navActive)} /></Suspense>
+            }} userLocation={userCoords} onRequestLocation={requestLocation} categories={cats} radiusKm={null} showRoute={mapFullScreen} routeMode={routeMode} routeAltIndex={routeAltIndex} onRouteInfo={handleRouteInfo} onRouteStatus={setRouteStatus} cityCenter={cityCenter} cityKey={activeCity} pinCenterOffset={pinCenterOffset} navActive={navActive} navPosition={navPosition} navHeading={navHeading} navOrigin={navOrigin} navRecalcSeq={navRecalcSeq} bottomBarVisible={mapFullScreen && ((!!mapPin && !!routeInfo) || navActive)} /></Suspense>
 
             {/* GPS Overlay — se puede cerrar; al ocultarse deja de tapar el mapa y los pines se pueden tocar.
                 La animación scale-in-center va en la tarjeta interior: si fuera
@@ -1937,21 +1943,21 @@ export default function MapView() {
                 <>
                   <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatRouteDuration(routeInfo.durationSeconds)}</div>
+                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{formatRouteDuration(routeInfo.durationSeconds)}</div>
                       <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Llegas {routeInfo.transit.arrivalTimeText || formatArrivalTime(routeInfo.durationSeconds)}</div>
                     </div>
                     {routeInfo.transit.fareText ? (
                       <>
                         <div style={{ width: 1, alignSelf: "stretch", background: NAVT.border }} />
                         <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{routeInfo.transit.fareText}</div>
+                          <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{routeInfo.transit.fareText}</div>
                           <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600 }}>Pasaje</div>
                         </div>
                       </>
                     ) : null}
                     <div style={{ width: 1, alignSelf: "stretch", background: NAVT.border }} />
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatTransfers(routeInfo.transit.transfers)}</div>
+                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{formatTransfers(routeInfo.transit.transfers)}</div>
                       <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{routeInfo.transit.transfers > 0 ? (routeInfo.transit.transferStations[0] ? `en ${routeInfo.transit.transferStations[0]}` : "con cambio de línea") : "Directo"}</div>
                     </div>
                   </div>
@@ -1966,12 +1972,12 @@ export default function MapView() {
                 <>
                   <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatRouteDistance(routeInfo.distanceMeters)}</div>
+                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{formatRouteDistance(routeInfo.distanceMeters)}</div>
                       <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600 }}>Por la ruta</div>
                     </div>
                     <div style={{ width: 1, alignSelf: "stretch", background: NAVT.border }} />
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap" }}>{formatRouteDuration(routeInfo.durationSeconds)}</div>
+                      <div style={{ fontSize: 20, fontWeight: 900, color: NAVT.text, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{formatRouteDuration(routeInfo.durationSeconds)}</div>
                       <div style={{ fontSize: 11, color: NAVT.sub, fontWeight: 600 }}>{({ DRIVING: "En auto", TRANSIT: "En transporte", WALKING: "Caminando", BICYCLING: "En bici" })[routeMode] || "En auto"}</div>
                     </div>
                   </div>

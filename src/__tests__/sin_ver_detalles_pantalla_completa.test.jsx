@@ -49,7 +49,7 @@ describe('sin «Ver detalles» en la tarjeta del pin a pantalla completa', () =>
     expect(mapSrc).not.toContain('Abrir en Google Maps');
     // Controles de ruta dentro de la tarjeta (píldoras) y barra inferior «Iniciar ruta».
     expect(mapSrc).toContain('{routeControls()}');
-    expect(mapSrc).toContain('bottomBarVisible={mapFullScreen && !!mapPin && (!!routeInfo || navActive)}');
+    expect(mapSrc).toContain('bottomBarVisible={mapFullScreen && ((!!mapPin && !!routeInfo) || navActive)}');
     // La X para cerrar sigue: el fondo del incrustado, la X de la
     // tarjeta de negocio y la de servicio usan la forma simple
     // (la del evento lleva stopPropagation y no entra en la cuenta).

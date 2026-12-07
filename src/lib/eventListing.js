@@ -35,6 +35,25 @@ export function eventsDateFilterOr(todayStr) {
   return `or=(end_date.gte.${todayStr},and(end_date.is.null,date.gte.${todayStr}))`;
 }
 
+// ¿Pinta pin este evento en el mapa? Hoy o hasta 4 días en el futuro,
+// O ya empezado y todavía en curso (MAPA-E1, tanda 1: un evento de
+// varios días —FIL, LUZIA, Navidalia— dejaba de pintar pin a mitad de
+// su duración porque solo se miraba ev.date; el pulso sí usa end_date).
+// El fetch ya trae los eventos en curso (eventsDateFilterOr), así que
+// aquí solo falta no tirarlos. Pura, para probarla sin mapa. `today` es
+// un Date a medianoche local (el bucle de pines pasa su todayObj).
+export function isEventPinVisible(ev, today = null) {
+  if (!ev?.lat || !ev?.lng || !ev?.date) return false;
+  const now = today ? new Date(today) : new Date();
+  now.setHours(0, 0, 0, 0);
+  const evDate = new Date(`${ev.date}T00:00:00`);
+  const diffDays = Math.ceil((evDate - now) / (1000 * 60 * 60 * 24));
+  if (diffDays > 4) return false;
+  if (diffDays >= 0) return true;
+  const evEnd = ev.end_date ? new Date(`${ev.end_date}T00:00:00`) : null;
+  return !!evEnd && evEnd >= now;
+}
+
 // True when the event already ended (its last day is before today).
 export function isPastEvent(event, today) {
   const lastDay = eventLastDay(event);

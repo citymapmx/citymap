@@ -24,10 +24,13 @@ describe('MAPA-N-E2: ciudades sin coordenadas no entran a CITY_CENTERS', () => {
       ]);
       expect(CITY_CENTERS.barcelona).toBeUndefined();
       expect(CITY_CENTERS.guadalajara).toEqual({ lat: 20.6597, lng: -103.3496 });
-      // Sin centro el gate no bloquea (fail-open, como con cualquier
-      // ciudad desconocida): antes devolvía siempre false porque
-      // medía contra el (0, 0).
-      expect(isGpsNearActiveCity({ lat: 20.6597, lng: -103.3496 }, 'barcelona')).toBe(true);
+      // Sin centro el gate BLOQUEA (fail-closed, MAPA-R12 tanda 1):
+      // antes devolvía siempre false porque medía contra el (0, 0),
+      // luego se cambió a true permisivo y eso dejaba pasar por la
+      // rama de distancia negocios de otra ciudad cerca del GPS en
+      // las ciudades sin coordenadas. Sin GPS o sin ciudad activa
+      // sigue siendo true (no hay nada que medir).
+      expect(isGpsNearActiveCity({ lat: 20.6597, lng: -103.3496 }, 'barcelona')).toBe(false);
       expect(isGpsNearActiveCity({ lat: 20.6597, lng: -103.3496 }, 'guadalajara')).toBe(true);
     } finally {
       Object.keys(CITY_CENTERS).forEach((k) => delete CITY_CENTERS[k]);
