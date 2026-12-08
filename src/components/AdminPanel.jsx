@@ -68,6 +68,7 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
   const [data, setData] = useState({ biz: [], events: [], experiences: [], promos: [], coupons: [], raffles: [], banners: [], cities: [], categories: [], city_categories: [], analytics: [], reservations: [], claims: [] });
   const [loading, setLoading] = useState(true);
   const [dashCityFilter, setDashCityFilter] = useState("all");
+  const [dashAnalyticsPeriod, setDashAnalyticsPeriod] = useState("all"); // resumen: todo el tiempo por defecto
   const [analyticsTarget, setAnalyticsTarget] = useState(null);
   const [analyticsPeriod, setAnalyticsPeriod] = useState("7"); // detalle de actividad: 7 días por defecto
   // Al abrir el detalle de un negocio el periodo vuelve a 7 días.
@@ -196,6 +197,16 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
     if (analyticsPeriod === "all") load("analytics-all");
   }, [analyticsPeriod]);
 
+  // El Resumen general muestra todo el tiempo por defecto: la primera vez
+  // que se abre el Panel se pide la historia completa (una sola vez, por
+  // analyticsFullRef). La carga inicial sigue siendo solo 90 días para el
+  // detalle de actividad; con los datos completos, los periodos del
+  // resumen se filtran en cliente con analyticsInPeriod.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (tab === "dashboard" && !analyticsFullRef.current) load("analytics-all");
+  }, [tab]);
+
   // ─ Dashboard stats ─
   const dashBiz = dashCityFilter === "all" ? data.biz : data.biz.filter(b => b.city_slug === "all" || (b.city_slug && b.city_slug.split(",").includes(dashCityFilter)));
   const dashEv = dashCityFilter === "all" ? data.events : data.events.filter(ev => ev.city_slug === "all" || (ev.city_slug && ev.city_slug.split(",").includes(dashCityFilter)));
@@ -277,7 +288,7 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
         {/* ─ DASHBOARD ─ */}
         {tab === "dashboard" && (
           <Suspense fallback={null}>
-            <AdminDashboardTab data={data} dashCityFilter={dashCityFilter} setDashCityFilter={setDashCityFilter} T={T} onToast={onToast} cloudListAllFiles={cloudListAllFiles} cloudDeleteBatch={cloudDeleteBatch} sb={sb} />
+            <AdminDashboardTab data={data} dashCityFilter={dashCityFilter} setDashCityFilter={setDashCityFilter} dashAnalyticsPeriod={dashAnalyticsPeriod} setDashAnalyticsPeriod={setDashAnalyticsPeriod} T={T} onToast={onToast} cloudListAllFiles={cloudListAllFiles} cloudDeleteBatch={cloudDeleteBatch} sb={sb} />
           </Suspense>
         )}
 

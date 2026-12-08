@@ -29,14 +29,15 @@ const rows = [
 ];
 
 describe('Filtros por mes en el detalle de actividad', () => {
-  it('los periodos son 7 días, 30 días, este mes, mes anterior y todo', () => {
-    expect(ANALYTICS_PERIODS.map((p) => p.id)).toEqual(['7', '30', 'month', 'prevMonth', 'all']);
-    expect(ANALYTICS_PERIODS.map((p) => p.short)).toEqual(['7 días', '30 días', 'Este mes', 'Mes anterior', 'Todo']);
+  it('los periodos son 7, 30 y 90 días, este mes, mes anterior y todo', () => {
+    expect(ANALYTICS_PERIODS.map((p) => p.id)).toEqual(['7', '30', '90', 'month', 'prevMonth', 'all']);
+    expect(ANALYTICS_PERIODS.map((p) => p.short)).toEqual(['7 días', '30 días', '90 días', 'Este mes', 'Mes anterior', 'Todo']);
   });
 
   it('cada periodo tiene su rango en fecha local', () => {
     expect(analyticsPeriodRange('7', NOW)).toMatchObject({ startYMD: '2026-11-18', endYMD: '2026-11-24', label: 'Últimos 7 días' });
     expect(analyticsPeriodRange('30', NOW)).toMatchObject({ startYMD: '2026-10-26', endYMD: '2026-11-24', label: 'Últimos 30 días' });
+    expect(analyticsPeriodRange('90', NOW)).toMatchObject({ startYMD: '2026-08-26', endYMD: '2026-11-24', label: 'Últimos 90 días' });
     expect(analyticsPeriodRange('month', NOW)).toMatchObject({ startYMD: '2026-11-01', endYMD: '2026-11-24', label: 'noviembre de 2026' });
     expect(analyticsPeriodRange('prevMonth', NOW)).toMatchObject({ startYMD: '2026-10-01', endYMD: '2026-10-31', label: 'octubre de 2026' });
     expect(analyticsPeriodRange('all', NOW)).toMatchObject({ startYMD: null, label: 'Todo el tiempo' });
@@ -88,10 +89,40 @@ describe('Filtros por mes en el detalle de actividad', () => {
   });
 });
 
+describe('El Resumen general cuenta por periodo (todo el tiempo por defecto)', () => {
+  // Misma forma que la tabla real: vistas viejas de junio-julio, un
+  // puñado de septiembre-octubre y las recientes de noviembre.
+  const summaryRows = [
+    { event_type: 'view', created_at: '2026-06-08T10:00:00' },
+    { event_type: 'view', created_at: '2026-07-15T10:00:00' },
+    { event_type: 'view', created_at: '2026-08-01T10:00:00' },
+    { event_type: 'view', created_at: '2026-09-10T10:00:00' },
+    { event_type: 'whatsapp', created_at: '2026-09-15T10:00:00' },
+    { event_type: 'view', created_at: '2026-10-10T10:00:00' },
+    { event_type: 'view', created_at: '2026-11-05T10:00:00' },
+    { event_type: 'view', created_at: '2026-11-20T10:00:00' },
+    { event_type: 'whatsapp', created_at: '2026-11-22T10:00:00' },
+    { event_type: 'view', created_at: null },
+  ];
+
+  it('cambiar el periodo cambia el número: todo el tiempo cuenta lo viejo', () => {
+    expect(analyticsInPeriod(summaryRows, 'all', NOW)).toHaveLength(9);
+    expect(analyticsInPeriod(summaryRows, '90', NOW)).toHaveLength(6);
+    expect(analyticsInPeriod(summaryRows, '30', NOW)).toHaveLength(3);
+    expect(analyticsInPeriod(summaryRows, '7', NOW)).toHaveLength(2);
+  });
+
+  it('el conteo por tipo sigue al periodo elegido', () => {
+    expect(countAnalyticsByType(analyticsInPeriod(summaryRows, 'all', NOW))).toMatchObject({ view: 7, whatsapp: 2 });
+    expect(countAnalyticsByType(analyticsInPeriod(summaryRows, '90', NOW))).toMatchObject({ view: 4, whatsapp: 2 });
+    expect(countAnalyticsByType(analyticsInPeriod(summaryRows, '30', NOW))).toMatchObject({ view: 2, whatsapp: 1 });
+  });
+});
+
 describe('El detalle del admin usa los periodos', () => {
   const src = readFileSync(new URL('../components/AdminPanel.jsx', import.meta.url), 'utf8');
 
-  it('ofrece los 5 periodos y la gráfica y las tarjetas siguen al elegido', () => {
+  it('ofrece los 6 periodos y la gráfica y las tarjetas siguen al elegido', () => {
     expect(src).toContain('analyticsBuckets');
     expect(src).toContain('analyticsInPeriod');
     expect(src).toContain('ANALYTICS_PERIODS');

@@ -75,6 +75,48 @@ describe('Admin: actividad solo 90 días, «Todo el tiempo» bajo demanda', () =
   });
 });
 
+describe('Admin: resumen con todo el tiempo por defecto y selector de periodo', () => {
+  const dashboardTab = read('../components/admin/AdminDashboardTab.jsx');
+
+  it('el resumen arranca en todo el tiempo, no en los 90 días de la carga inicial', () => {
+    expect(panel).toContain('const [dashAnalyticsPeriod, setDashAnalyticsPeriod] = useState("all")');
+  });
+
+  it('al abrir el Panel se pide la historia completa una sola vez', () => {
+    expect(panel).toContain('if (tab === "dashboard" && !analyticsFullRef.current) load("analytics-all")');
+    expect(panel).toContain('dashAnalyticsPeriod={dashAnalyticsPeriod}');
+    expect(panel).toContain('setDashAnalyticsPeriod={setDashAnalyticsPeriod}');
+  });
+
+  it('la carga inicial del admin sigue siendo solo 90 días', () => {
+    expect(panel).toContain('const ADMIN_ANALYTICS_DAYS = 90');
+    expect(panel).toContain('return { analytics: await loadAnalyticsPage(adminAnalyticsSince()) }');
+  });
+
+  it('el resumen filtra por el periodo elegido en cliente', () => {
+    expect(dashboardTab).toContain('analyticsInPeriod(dashAn, dashAnalyticsPeriod)');
+    expect(dashboardTab).toContain('analyticsPeriodRange(dashAnalyticsPeriod)');
+    expect(dashboardTab).toContain('DASHBOARD_ANALYTICS_PERIODS');
+  });
+
+  it('el selector ofrece 7, 30 y 90 días y todo el tiempo', () => {
+    expect(dashboardTab).toContain('ANALYTICS_PERIODS.filter((p) => DASHBOARD_ANALYTICS_PERIODS.includes(p.id))');
+    const lib = read('../lib/businessAnalytics.js');
+    expect(lib).toContain('export const DASHBOARD_ANALYTICS_PERIODS = ["7", "30", "90", "all"]');
+  });
+
+  it('la tarjeta ya no dice VISITAS a secas y el periodo se ve junto al número', () => {
+    expect(dashboardTab).toContain('Vistas a negocios');
+    expect(dashboardTab).not.toContain('label="Visitas"');
+    expect(dashboardTab).toContain('Vistas a negocios y leads · {periodLabel}');
+  });
+
+  it('el filtro de ciudad sigue funcionando con los nuevos totales', () => {
+    expect(dashboardTab).toContain('dashCityFilter');
+    expect(dashboardTab).toContain('const dashAn = dashCityFilter === "all" ? data.analytics : data.analytics.filter');
+  });
+});
+
 describe('Admin: load(tabla) recarga solo la tabla editada', () => {
   it('load acepta una tabla o un arreglo y mezcla solo ese parche', () => {
     expect(panel).toContain('const load = useCallback(async (table)');

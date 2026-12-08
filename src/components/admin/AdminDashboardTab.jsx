@@ -1,6 +1,7 @@
 import React from 'react';
 import Icon from '../ui/Icon';
 import { PLAN_META } from '../../lib/constants';
+import { ANALYTICS_PERIODS, DASHBOARD_ANALYTICS_PERIODS, analyticsInPeriod, analyticsPeriodRange } from '../../lib/businessAnalytics.js';
 
 function MetricCard({ label, value, icon, color, T }) {
   // Vive sobre la cáscara clara fija del admin: paleta clara local en oscuro.
@@ -18,7 +19,7 @@ function MetricCard({ label, value, icon, color, T }) {
   );
 }
 
-export default function AdminDashboardTab({ data, dashCityFilter, setDashCityFilter, T, onToast, cloudListAllFiles, cloudDeleteBatch, sb }) {
+export default function AdminDashboardTab({ data, dashCityFilter, setDashCityFilter, dashAnalyticsPeriod, setDashAnalyticsPeriod, T, onToast, cloudListAllFiles, cloudDeleteBatch, sb }) {
   const [cleaning, setCleaning] = React.useState(false);
   const [syncing, setSyncing] = React.useState(false);
 
@@ -128,16 +129,24 @@ export default function AdminDashboardTab({ data, dashCityFilter, setDashCityFil
   const dashBiz = dashCityFilter === "all" ? data.biz : data.biz.filter(b => b.city_slug === "all" || (b.city_slug && b.city_slug.split(",").includes(dashCityFilter)));
   const dashEv = dashCityFilter === "all" ? data.events : data.events.filter(ev => ev.city_slug === "all" || (ev.city_slug && ev.city_slug.split(",").includes(dashCityFilter)));
   const dashAn = dashCityFilter === "all" ? data.analytics : data.analytics.filter(a => a.city_slug === "all" || (a.city_slug && a.city_slug.split(",").includes(dashCityFilter)));
-  
-  const stats = { 
-    total: dashBiz.filter(b => b.status !== "pending" && b.status !== "needs_changes").length, 
-    approved: dashBiz.filter(b => b.status === "approved").length, 
-    pending: dashBiz.filter(b => b.status === "pending" || b.status === "needs_changes").length + dashEv.filter(ev => ev.status === "pending").length, 
-    views: dashAn.filter(a => a.event_type === "view").length, 
-    whatsapp: dashAn.filter(a => a.event_type === "whatsapp").length, 
-    phone: dashAn.filter(a => a.event_type === "phone").length, 
-    website: dashAn.filter(a => a.event_type === "website").length, 
-    maps: dashAn.filter(a => a.event_type === "maps").length 
+
+  // Vistas y leads en el periodo elegido, en fecha local. Por defecto
+  // «Todo el tiempo»: antes el resumen contaba solo los 90 días que
+  // trae la carga inicial, sin decirlo, y el total apenas se movía
+  // (cada día caían eventos viejos mientras entraban nuevos). La
+  // historia completa se pide al abrir el Panel (AdminPanel).
+  const periodAn = analyticsInPeriod(dashAn, dashAnalyticsPeriod);
+  const periodLabel = analyticsPeriodRange(dashAnalyticsPeriod).label;
+
+  const stats = {
+    total: dashBiz.filter(b => b.status !== "pending" && b.status !== "needs_changes").length,
+    approved: dashBiz.filter(b => b.status === "approved").length,
+    pending: dashBiz.filter(b => b.status === "pending" || b.status === "needs_changes").length + dashEv.filter(ev => ev.status === "pending").length,
+    views: periodAn.filter(a => a.event_type === "view").length,
+    whatsapp: periodAn.filter(a => a.event_type === "whatsapp").length,
+    phone: periodAn.filter(a => a.event_type === "phone").length,
+    website: periodAn.filter(a => a.event_type === "website").length,
+    maps: periodAn.filter(a => a.event_type === "maps").length
   };
 
   return (
@@ -149,11 +158,18 @@ export default function AdminDashboardTab({ data, dashCityFilter, setDashCityFil
           {data.cities.map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
         </select>
       </div>
+      {/* Periodo de vistas y leads: por defecto todo el tiempo. */}
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
+        {ANALYTICS_PERIODS.filter((p) => DASHBOARD_ANALYTICS_PERIODS.includes(p.id)).map((p) => (
+          <button key={p.id} onClick={() => setDashAnalyticsPeriod(p.id)} style={{ padding: "7px 12px", borderRadius: 999, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 700, background: dashAnalyticsPeriod === p.id ? "#0F1A14" : "#F3F4F6", color: dashAnalyticsPeriod === p.id ? "#FFFFFF" : "#5A6872" }}>{p.short}</button>
+        ))}
+      </div>
+      <p className="text-xs" style={{ color: "#5A6872", margin: "0 0 12px 0", fontWeight: 600 }}>Vistas a negocios y leads · {periodLabel}</p>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
         <MetricCard label="Total negocios" value={stats.total} icon="store" color="#1A7A5E" T={T} />
         <MetricCard label="Aprobados" value={stats.approved} icon="check_sq" color="#16A34A" T={T} />
         <MetricCard label="Pendientes" value={stats.pending} icon="calendar" color="#F59E0B" T={T} />
-        <MetricCard label="Visitas" value={stats.views} icon="eye" color="#3B82F6" T={T} />
+        <MetricCard label="Vistas a negocios" value={stats.views} icon="eye" color="#3B82F6" T={T} />
       </div>
       <p className="text-lg" style={{ fontFamily: "var(--heading)", color: "#0F1A14", marginBottom: 12 }}>Analíticas de leads</p>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 20 }}>
