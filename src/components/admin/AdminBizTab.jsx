@@ -162,7 +162,7 @@ export default function AdminBizTab({
         city_slug: cty, lat: parseCoord(bizForm.lat), lng: parseCoord(bizForm.lng), phone: bizForm.phone,
         whatsapp: bizForm.whatsapp, website: bizForm.website, video_url: bizForm.video_url || null,
         logo_url: bizForm.logo_url || null, hours: bizForm.hours, tags, description: bizForm.description,
-        open: bizForm.open, badge: bizForm.badge || null, plan: bizForm.plan || "free",
+        open: bizForm.open, plan: bizForm.plan || "free",
         status: bizForm.status || "pending", photos: bizForm.photos || [], social_links: bizForm.social_links || {},
         menu_pdf_url: bizForm.menu_pdf_url || null, hide_location: bizForm.hide_location || false,
         banner_url: bizForm.banner_url || null,
@@ -530,7 +530,6 @@ export default function AdminBizTab({
               )}
             </>
           <FI label="Etiquetas (separar con coma)" field="tags" src={bizForm} set={setBizForm} ph="tacos, mariscos, comida mexicana" />
-          <FI label="Insignia" field="badge" src={bizForm} set={setBizForm} ph="Muy popular, Nuevo, Recomendado…" />
           <FI label="Descripción del negocio" field="description" src={bizForm} set={setBizForm} rows={3} />
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <label className="text-xs" style={{ fontWeight: 700, color: "#5A6872", textTransform: "uppercase", letterSpacing: .8 }}>Redes sociales</label>

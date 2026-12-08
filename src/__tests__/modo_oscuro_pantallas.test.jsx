@@ -51,7 +51,10 @@ const T_LIGHT = {
 };
 
 const BIZ_SIN_RESENAS = { id: 'b1', name: 'Café Prueba', category: 'cafeteria', plan: 'free', photos: [] };
-const BIZ_CON_RESENAS = { id: 'b2', name: 'Tacos Prueba', category: 'restaurante', plan: 'free', photos: [], rating: 4.5, review_count: 12 };
+// Con horario (TARJ-E1, 7 dic 2026): sin schedule la fila del horario
+// se oculta y el separador «·» no se pinta; el fixture lleva horario
+// para que la fila exista y el test mida su color.
+const BIZ_CON_RESENAS = { id: 'b2', name: 'Tacos Prueba', category: 'restaurante', plan: 'free', photos: [], rating: 4.5, review_count: 12, schedule: { type: 'always_open' } };
 
 const renderCard = (dark, biz, extra = {}) => {
   MOCK_UI.dark = dark;

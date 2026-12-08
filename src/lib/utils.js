@@ -169,13 +169,13 @@ export function getLocalIsoDate(d = new Date()) {
 export const CAT_EMOJI = { restaurantes: "🍽️", cafe: "☕", cafeterias: "☕", "antros y bares": "🍺", foodies: "🍽️", snacks: "🍩", salud: "🏥", belleza: "💅", fitness: "💪", compras: "🛍️", tech: "💻", ocio: "🎭", hoteles: "🏨", hospedaje: "🏨", educacion: "📚", lugares: "🏛️" };
 
 // Rango de precios de un negocio (`businesses.price`): "$", "$$", "$$$"
-// o "$$$$". Solo esos valores pasan: cualquier otro texto (un precio
-// numérico, "Gratis", etc.) no es un rango y se ignora, así la tarjeta
-// y la ficha nunca muestran un valor raro. Sin rango devuelve null.
+// o "$$$$". Un precio no estándar («Desde $44 USD», «14 €», «Gratis»)
+// se muestra tal cual (TARJ-M2, 7 dic 2026): antes se filtraba y la
+// tarjeta y la ficha no mostraban precio. Sin precio devuelve null.
 export function formatPriceRange(price) {
   if (typeof price !== "string") return null;
   const v = price.trim();
-  return /^\${1,4}$/.test(v) ? v : null;
+  return v ? v : null;
 }
 
 // El ícono "lugar.png" de la categoría Puntos de interés pesaba 447 KiB
@@ -404,6 +404,11 @@ export function getMinutesToClose(b, tz, now) {
 
 export function getScheduleStatus(b, isOpen, short = false) {
   if (b.schedule?.type === "none") return { text: "", color: "transparent", dot: "", bg: "transparent", hidden: true };
+  // Sin dato de horario (TARJ-E1, 7 dic 2026): schedule NULL o {} no
+  // significa cerrado — la fila se oculta igual que type "none". Antes
+  // caía en «Cerrado» en rojo porque isOpenNow devolvía !!b.open (una
+  // columna que nunca se selecciona en ninguna consulta).
+  if (!b.schedule || typeof b.schedule !== "object" || Object.keys(b.schedule).length === 0) return { text: "", color: "transparent", dot: "", bg: "transparent", hidden: true };
   // Jonathan 14 Nov 2026: un negocio por cita nunca está «Cerrado»: el estado
   // es solo «Previa cita», en negro (antes decía «Cerrado · Previa Cita» en rojo).
   if (b.schedule?.type === "appointment") return { text: ["Previa cita"], color: "#18181B", dot: "dot-n", bg: "rgba(24, 24, 27, 0.08)" };

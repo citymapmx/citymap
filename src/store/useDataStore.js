@@ -350,7 +350,7 @@ export const useDataStore = create((set, get) => ({
       // nunca, si esa consulta falla con red floja. No quitarla de
       // ninguna lista de columnas de negocios (esta, la de abajo, la de
       // búsqueda, la de destacados ni la de pines del mapa).
-      let selectCols = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,schedule,plan,city_slug,status,address,created_at,slug,is_place,type,tagline,whatsapp,phone,facebook,instagram,social_links,hide_location,tags,badge,mercado_libre_url,mercado_libre_nickname,banner_url,is_catalog,booking_config,price";
+      let selectCols = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,schedule,plan,city_slug,status,address,created_at,slug,is_place,type,tagline,whatsapp,phone,facebook,instagram,social_links,hide_location,tags,mercado_libre_url,mercado_libre_nickname,banner_url,is_catalog,booking_config,price";
       
       const processBatch = (batch) => Array.isArray(batch) ? batch.map(b => ({
         ...b,
@@ -510,7 +510,7 @@ export const useDataStore = create((set, get) => ({
   fetchMoreBiz: async ({ targetCity, query, category, offset = 0, limit = 20, onBatch }) => {
     try {
       if (!targetCity) return null;
-      const selectCols = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,schedule,plan,city_slug,status,address,created_at,slug,is_place,type,tagline,whatsapp,phone,facebook,instagram,social_links,hide_location,tags,badge,mercado_libre_url,mercado_libre_nickname,banner_url,description,is_catalog,booking_config,price";
+      const selectCols = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,schedule,plan,city_slug,status,address,created_at,slug,is_place,type,tagline,whatsapp,phone,facebook,instagram,social_links,hide_location,tags,mercado_libre_url,mercado_libre_nickname,banner_url,description,is_catalog,booking_config,price";
 
       const requestBatch = async (jsonTags = false, includeSubcategory = true) => {
         try {
@@ -588,7 +588,7 @@ export const useDataStore = create((set, get) => ({
         // depende de eso, pero esta es la defensa en profundidad: si la
         // completitud falla, la ficha igual pinta lo principal. Costo:
         // unas decenas de KB más en esta consulta de 10 filas.
-        const columns = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,plan,city_slug,status,slug,badge,is_catalog,booking_config,description,website,address,schedule,phone,tagline,price";
+        const columns = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,plan,city_slug,status,slug,is_catalog,booking_config,description,website,address,schedule,phone,tagline,subcategory,price";
         const ratedRequest = sb.get("businesses", `?select=${columns}&${filters}&review_count=gt.0&order=rating.desc.nullslast,review_count.desc,id.desc&limit=10`);
         const favoriteRequest = (async () => {
           const ids = Object.entries(get().globalFavCounts).filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1]).map(([id]) => id);

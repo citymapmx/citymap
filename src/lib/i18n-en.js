@@ -865,6 +865,8 @@ export const EN_TRANSLATIONS = {
     "card_ver_instagram": "View Instagram",
     "card_ver_youtube": "View YouTube",
     "card_verificado": "Verified",
+    "card_guardar_negocio": "Save ${name}",
+    "card_quitar_negocio": "Remove ${name} from favorites",
 
     // Fase 1 inglés — Modales (login, crear evento, sorpresa)
     "modal_abre_dia": "Opens {dia} at {hora}",

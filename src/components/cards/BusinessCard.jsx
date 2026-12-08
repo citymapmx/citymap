@@ -35,7 +35,9 @@ const CARD_AURORA_B =
 // Corazón de guardar con el diseño actual intacto (mismo botón 44x44,
 // misma posición, tamaño y colores): SaveHeartButton añade el pop único
 // + chispas + confeti solo al guardar; el "+1" de abajo se conserva.
-const renderFavoriteButton = (isFav, onClick, showPlus, overlay = false, T, iconSize = null) => {
+// label: nombre accesible del botón (TARJ-R5, 7 dic 2026) — sin él el
+// lector de pantalla no sabía qué hace el corazón.
+const renderFavoriteButton = (isFav, onClick, showPlus, overlay = false, T, iconSize = null, label) => {
   return (
     <div style={{ position: "relative" }}>
       <SaveHeartButton
@@ -44,6 +46,8 @@ const renderFavoriteButton = (isFav, onClick, showPlus, overlay = false, T, icon
         size={iconSize ?? (overlay ? 26 : 16)}
         overlay={overlay}
         T={T}
+        ariaLabel={label}
+        title={label}
       />
       <AnimatePresence>
         {showPlus && (
@@ -230,6 +234,43 @@ export default memo(function BusinessCard({
     toggleFav(b.id, e);
   };
 
+  // Nombre accesible del corazón (TARJ-R5, 7 dic 2026): «Guardar X» o
+  // «Quitar X de favoritos», con el nombre del negocio.
+  const favLabel = isFav
+    ? t("card_quitar_negocio", "Quitar ${name} de favoritos", { name: b.name })
+    : t("card_guardar_negocio", "Guardar ${name}", { name: b.name });
+
+  // Accesibilidad (TARJ-R5, 7 dic 2026): la tarjeta es un botón para
+  // teclado — Enter/Espacio la abren igual que el toque. Si el foco está
+  // en un botón interior (el corazón), ese botón gestiona su propia tecla
+  // y la tarjeta no hace nada (sin el guarda se abriría dos veces).
+  const handleCardKeyDown = (e) => {
+    if (!onTap) return;
+    if (e.target !== e.currentTarget) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      haptic("light");
+      onTap(b);
+    }
+  };
+  // Solo cuando la tarjeta es tocable: sin onTap no es un botón y no
+  // lleva role ni tabIndex. El anillo de foco visible lo da la regla
+  // global de App.css (:focus-visible sobre [tabindex] y button).
+  const cardA11y = onTap
+    ? { role: "button", tabIndex: 0, onKeyDown: handleCardKeyDown }
+    : {};
+
+  // Subcategoría bajo el nombre (TARJ-R1, 7 dic 2026): una línea con el
+  // primer valor de subcategory («Mariscos», «Hotel»); sin subcategory
+  // no se pinta nada, nunca una línea vacía.
+  const renderSubcategoryLine = (style = {}) => {
+    const raw = typeof b?.subcategory === "string" ? b.subcategory.split(/[,/•|]/)[0].trim() : "";
+    if (!raw) return null;
+    return (
+      <div style={{ fontSize: 12, color: T.sub, lineHeight: 1.3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", ...style }}>{raw}</div>
+    );
+  };
+
   // 1. CUSTOM PLACE CARD (Only applicable for compact view / itinerary popup)
   if (b._isCustom) {
     return wrapReveal(
@@ -237,6 +278,7 @@ export default memo(function BusinessCard({
         transition={{ duration: 0.3, ease: "easeOut" }}
         className={onTap ? "press" : ""} 
         onClick={onTap ? () => { haptic("light"); onTap(b); } : undefined} 
+        {...cardA11y}
         style={{ 
           background: T.white, 
           borderRadius: 16, 
@@ -286,6 +328,7 @@ export default memo(function BusinessCard({
         whileTap={onTap ? { scale: 0.96 } : undefined} 
         className={onTap ? "press" : ""} 
         onClick={onTap ? () => { haptic("light"); onTap(b); } : undefined} 
+        {...cardA11y}
         style={{ 
           background: T.white, 
           // Aurora variante B (4 dic 2026): solo en oscuro, solo en la
@@ -327,7 +370,6 @@ export default memo(function BusinessCard({
                 />
               : <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 32, background: dark ? "rgba(255,255,255,0.05)" : "#F3F4F6" }}>{bizEmoji(b) || "🏪"}</div>
             }
-            {b.badge && <div style={{ position: "absolute", top: 8, left: 8, background: "rgba(0,0,0,0.6)", borderRadius: 6, padding: "2px 6px", fontSize: 8, fontWeight: 800, color: "#fff", textTransform: "uppercase" }}>{b.badge}</div>}
           </div>
 
           <div style={{ flex: 1, padding: "12px 14px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 4, textAlign: "left" }}>
@@ -337,6 +379,7 @@ export default memo(function BusinessCard({
                 <VerifiedBadge size={18} label={t("card_verificado", "Verificado")} style={{ marginLeft: 6 }} />
               )}
             </h3>
+            {renderSubcategoryLine()}
             
             {/* Fila de estado: envuelve en vez de recortar. En columnas
             angostas (como la cuadrícula de planes) la calificación + el
@@ -378,7 +421,7 @@ export default memo(function BusinessCard({
         {/* Fav button */}
         {!hideFavs && (
           <div style={{ position: "absolute", top: 8, right: 8, zIndex: 10, width: 36, height: 36, display: "flex", alignItems: "center", justifyContent: "center" }}>
-            {renderFavoriteButton(isFav, handleFav, showPlus, true, T, 16)}
+            {renderFavoriteButton(isFav, handleFav, showPlus, true, T, 16, favLabel)}
           </div>
         )}
       </m.div>
@@ -390,10 +433,11 @@ export default memo(function BusinessCard({
     return wrapReveal(
       <m.div 
         transition={{ duration: 0.3, ease: "easeOut" }}
-        whileHover="hover" 
-        whileTap={{ scale: 0.96 }} 
-        className="press" 
-        onClick={() => { haptic("light"); onTap(b); }} 
+        whileHover={onTap ? "hover" : undefined} 
+        whileTap={onTap ? { scale: 0.96 } : undefined} 
+        className={onTap ? "press" : ""} 
+        onClick={onTap ? () => { haptic("light"); onTap(b); } : undefined} 
+        {...cardA11y}
         style={{ 
           background: T.white, 
           borderRadius: 16, 
@@ -419,7 +463,7 @@ export default memo(function BusinessCard({
                 src={getThumbUrl(thumb.url, 600, 400)} 
                 placeholder={thumbPlaceholder}
                 srcSet={getThumbSrcSet(thumb.url, SRCSET_CARD, 533)}
-                sizes="(max-width: 640px) 100vw, 400px"
+                sizes="(max-width: 640px) 350px, 400px"
                 alt={b.name} 
                 style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block" }} 
               />
@@ -428,7 +472,7 @@ export default memo(function BusinessCard({
           
           {/* Heart overlaid on top banner */}
           <div style={{ position: "absolute", top: 10, right: 10, zIndex: 10 }}>
-            {renderFavoriteButton(isFav, handleFav, showPlus, true, T)}
+            {renderFavoriteButton(isFav, handleFav, showPlus, true, T, null, favLabel)}
           </div>
         </div>
 
@@ -440,6 +484,7 @@ export default memo(function BusinessCard({
               <VerifiedBadge size={18} label={t("card_verificado", "Verificado")} style={{ marginLeft: 6 }} />
             )}
           </h3>
+          {renderSubcategoryLine({ textAlign: "center" })}
           
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -462,10 +507,11 @@ export default memo(function BusinessCard({
     return wrapReveal(
       <m.div 
         transition={{ duration: 0.3, ease: "easeOut" }}
-        whileHover="hover" 
-        whileTap={{ scale: 0.96 }} 
-        className="press" 
-        onClick={() => { haptic("light"); onTap(b); }} 
+        whileHover={onTap ? "hover" : undefined} 
+        whileTap={onTap ? { scale: 0.96 } : undefined} 
+        className={onTap ? "press" : ""} 
+        onClick={onTap ? () => { haptic("light"); onTap(b); } : undefined} 
+        {...cardA11y}
         style={{ 
           borderRadius: 18, 
           overflow: "hidden", 
@@ -515,12 +561,11 @@ export default memo(function BusinessCard({
 
           {/* Top right actions (Fav only) */}
           <div style={{ position: "absolute", top: 12, right: 12, zIndex: 10 }}>
-            {renderFavoriteButton(isFav, handleFav, showPlus, true, T)}
+            {renderFavoriteButton(isFav, handleFav, showPlus, true, T, null, favLabel)}
           </div>
 
           {/* Text overlay bottom */}
           <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, padding: "30px 14px 4px", display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
-            {b.badge && <div style={{ fontSize: 9, fontWeight: 800, color: "#C9A84C", textTransform: "uppercase", letterSpacing: 1.2, marginBottom: 2 }}>{b.badge}</div>}
             {/* El nombre puede tomar 2 líneas (mismo patrón que la variante
             compacta): con una sola línea y elipsis, «Four Seasons Resort
             Punta Mita» se leía «Four Seasons Resor…». */}
@@ -530,6 +575,7 @@ export default memo(function BusinessCard({
                 <VerifiedBadge size={18} label={t("card_verificado", "Verificado")} style={{ marginLeft: 6, filter: "drop-shadow(0px 1px 2px rgba(0,0,0,0.5))" }} />
               )}
             </h3>
+            {renderSubcategoryLine({ color: "rgba(255,255,255,0.75)", textShadow: "0 1px 2px rgba(0,0,0,0.8)", marginBottom: 4 })}
             
             {/* Fila inferior (15 nov 2026, distancia 22 nov 2026): con
             envoltura. En tarjetas angostas (4 columnas en escritorio) la
