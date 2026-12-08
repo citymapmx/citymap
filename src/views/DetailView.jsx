@@ -12,7 +12,6 @@ import { isBookingPath, bookingModalApplies } from "../lib/bookingLink.js";
 import GoogleReviewItem from '../components/detail/GoogleReviewItem.jsx';
 import BusinessMapPreview from '../components/detail/BusinessMapPreview.jsx';
 import VerifiedBadge from '../components/ui/VerifiedBadge.jsx';
-import CosmicBackground from '../components/ui/CosmicBackground.jsx';
 import ReviewAvatar from '../components/ReviewAvatar.jsx';
 import TikTokBlock from '../components/detail/TikTokBlock.jsx';
 import GalleryLayout from '../components/detail/GalleryLayout.jsx';
@@ -470,21 +469,7 @@ export default function DetailView() {
   const isElite = false; // Desactivado por petición del usuario
           const dText = T.text;
           const dSub = dark ? '#B0B7C3' : '#5F6B7A';
-          // Aurora en la ficha (8 dic 2026): la tarjeta ya no es T.bg
-          // opaco — es un velo translúcido para que la aurora boreal
-          // (CosmicBackground, mismo fondo fijo que el inicio) se vea a
-          // través de toda la ficha sin bajar el contraste. El velo
-          // oscuro es más fino (0.70) que el claro (0.78) porque las
-          // manchas oscuras son más tenues (alfas 0.20-0.30 frente a
-          // 0.46-0.55 en claro): con 0.78 la aurora apenas se notaba en
-          // la tarjeta. Con estos alfas, el texto principal queda ≥ 11:1
-          // y el secundario ≥ 5:1 incluso sobre el centro de la mancha
-          // más fuerte (el test ficha_aurora_fondo lo fija por cálculo).
-          // El velo también cubre la tarjeta de Agenda y el formulario
-          // de reseña, que usan dBg. Debajo de la tarjeta (horario,
-          // ubicación, reseñas) no hay velo: el texto va directo sobre
-          // la aurora, como en el inicio.
-          const dBg = dark ? "rgba(24,24,27,0.70)" : "rgba(255,255,255,0.78)";
+          const dBg = T.bg;
           const dCard = T.white;
           const dIconBg = T.iconBg;
           
@@ -509,27 +494,12 @@ export default function DetailView() {
                   }
                 }}
     >
-      {/* Aurora boreal en la ficha (8 dic 2026, mismo fondo fijo que el
-          inicio): CosmicBackground va primero en el árbol, con zIndex 0
-          y pointerEvents none. La raíz del overlay SE QUEDA opaca
-          (T.bg): es un hijo, así que la aurora se pinta POR ENCIMA del
-          fondo de la raíz, pero la raíz opaca sigue tapando lo que vive
-          detrás de la ficha — el inicio con su cabecera y su barra
-          inferior global (zIndex 998) y la aurora global de App.jsx.
-          Con la raíz transparente, la barra inferior y la cabecera del
-          inicio se veían flotando sobre la ficha en modo claro (y la
-          aurora clara se duplicaba: global + local). El contenedor de
-          scroll sí es transparente: por él se ve la aurora local. Sin
-          backdrop-filter nuevo y sin animaciones nuevas: son las mismas
-          5 manchas con los mismos keyframes del inicio. */}
-      {dark && <CosmicBackground />}
-      {!dark && <CosmicBackground light />}
       <div 
         onClick={e => e.stopPropagation()}
-        style={{ width: "100%", maxWidth: 600, height: "100%", overflowY: "auto", overflowX: "hidden", background: "transparent", position: "relative", boxShadow: "0 0 40px rgba(0,0,0,0.1)" }}
+        style={{ width: "100%", maxWidth: 600, height: "100%", overflowY: "auto", overflowX: "hidden", background: T.bg, position: "relative", boxShadow: "0 0 40px rgba(0,0,0,0.1)" }}
       >
         {/* Header Image Full Bleed */}
-            <div style={{ height: (business.banner_url || business.photos?.[0]?.url || business.logo_url) ? (isElite ? "40vh" : 300) : 64, position: "relative", background: "transparent", overflow: "hidden", flexShrink: 0 }}>
+            <div style={{ height: (business.banner_url || business.photos?.[0]?.url || business.logo_url) ? (isElite ? "40vh" : 300) : 64, position: "relative", background: dark ? "#232326" : "#E5E7EB", overflow: "hidden", flexShrink: 0 }}>
               {(business.banner_url || business.photos?.[0]?.url || business.logo_url) && <img src={getThumbUrl(heroUrl, 1200, 900)} srcSet={getThumbSrcSet(heroUrl, SRCSET_BANNER, 900)} sizes="(max-width: 600px) 100vw, 600px" decoding="async" alt={t('detalle_foto_de', 'Foto de {nombre}').replace('{nombre}', business.name)} style={{ width: "100%", height: "100%", objectFit: "cover", backgroundColor: "transparent" }} />}
               {isElite && <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "50%", background: "linear-gradient(to top, #111111 0%, rgba(17,17,17,0) 100%)" }} />}
               <div style={{ position: "absolute", top: safeAreaTop(12), left: 16, right: 16, display: "flex", justifyContent: "space-between", alignItems: "center", zIndex: 20 }}>
