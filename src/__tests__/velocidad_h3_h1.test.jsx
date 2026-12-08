@@ -25,7 +25,7 @@ const imagesRule = () => {
   const config = read('../../vite.config.js');
   const start = config.indexOf('CDN Images & photos');
   expect(start).toBeGreaterThan(-1);
-  return config.slice(start, start + 1500);
+  return config.slice(start, start + 2000);
 };
 
 const imagesPattern = () => {
@@ -55,9 +55,20 @@ describe('H3: el patrón CacheFirst del SW casa con render/image', () => {
   it('sigue siendo CacheFirst, 30 días, 150 entradas (no NetworkFirst por accidente)', () => {
     const rule = imagesRule();
     expect(rule).toContain("handler: 'CacheFirst'");
-    expect(rule).toContain("cacheName: 'images-cdn-cache'");
+    expect(rule).toContain("cacheName: 'images-cdn-cache-v2'");
     expect(rule).toContain('maxEntries: 150');
     expect(rule).toContain('maxAgeSeconds: 60 * 60 * 24 * 30');
+  });
+
+  it('no guarda respuestas opacas: statuses [200] sin el 0 (bug hoja Compartir, 7 dic 2026)', () => {
+    // El detalle del evento pide la foto en <img> plano y el SW la
+    // guardaba como opaca (status 0); la hoja Compartir pide LA MISMA
+    // URL con CORS y el navegador rechaza la copia opaca («La foto no
+    // se pudo cargar»). Con [200] solo se guardan respuestas CORS
+    // legibles, y el nombre v2 abandona lo ya envenenado.
+    const rule = imagesRule();
+    expect(rule).toContain('statuses: [200]');
+    expect(rule).not.toContain('statuses: [0, 200]');
   });
 });
 

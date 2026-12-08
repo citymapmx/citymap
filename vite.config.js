@@ -213,16 +213,24 @@ export default defineConfig({
             // anterior no casaba con ninguna imagen y cada visita
             // re-descargaba ~1,5 MB. Se mantiene object/public por si
             // alguna URL vieja lo usa, y Cloudinary.
+            // 7 dic 2026 (bug hoja Compartir): statuses [200] SOLO, sin
+            // el 0 — las respuestas opacas (status 0) NO se guardan. El
+            // detalle del evento pide la foto en <img> plano (sin CORS)
+            // y el SW la guardaba como opaca; la hoja Compartir pide LA
+            // MISMA URL con CORS y el navegador rechaza la copia opaca
+            // («La foto no se pudo cargar»). Con [200] solo se guardan
+            // respuestas CORS legibles, y el nombre v2 abandona las
+            // entradas ya envenenadas en images-cdn-cache.
             urlPattern: /^https:\/\/(?:dpkjxhjkzdlkvyotoeai\.supabase\.co\/storage\/v1\/(?:render\/image|object)\/public\/media\/|res\.cloudinary\.com\/).*/i,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'images-cdn-cache',
+              cacheName: 'images-cdn-cache-v2',
               expiration: {
                 maxEntries: 150,
                 maxAgeSeconds: 60 * 60 * 24 * 30 // Cache for 30 days
               },
               cacheableResponse: {
-                statuses: [0, 200]
+                statuses: [200]
               }
             }
           }
