@@ -14,10 +14,15 @@
 export const ANALYTICS_PERIODS = [
   { id: "7", label: "Últimos 7 días", short: "7 días" },
   { id: "30", label: "Últimos 30 días", short: "30 días" },
+  { id: "90", label: "Últimos 90 días", short: "90 días" },
   { id: "month", label: "Este mes", short: "Este mes" },
   { id: "prevMonth", label: "Mes anterior", short: "Mes anterior" },
   { id: "all", label: "Todo el tiempo", short: "Todo" },
 ];
+
+// Periodos del Resumen general del admin: 7/30/90 días y todo el tiempo
+// (sin "Este mes" ni "Mes anterior", que son del detalle de actividad).
+export const DASHBOARD_ANALYTICS_PERIODS = ["7", "30", "90", "all"];
 
 // Tipos que la gráfica y las tarjetas cuentan. "view_event" (vistas de
 // evento) no es actividad del negocio y queda fuera, como hasta ahora.
@@ -45,6 +50,13 @@ export function analyticsPeriodRange(period, now = new Date()) {
   const today = ymdLocal(now);
   if (period === "30") {
     return { startYMD: ymdLocal(addDays(now, -29)), endYMD: today, label: "Últimos 30 días", chartLabel: "últimos 30 días" };
+  }
+  if (period === "90") {
+    // -90 (no -89 como 7/30): el inicio coincide con el corte de la
+    // carga del admin (ADMIN_ANALYTICS_DAYS = 90, medianoche local),
+    // así el pill "90 días" muestra lo mismo que mostraba el resumen
+    // antes (3.999 vistas) y la carga cubre el periodo exacto.
+    return { startYMD: ymdLocal(addDays(now, -90)), endYMD: today, label: "Últimos 90 días", chartLabel: "últimos 90 días" };
   }
   if (period === "month") {
     const first = new Date(now.getFullYear(), now.getMonth(), 1);
