@@ -4,8 +4,9 @@
 //   $$ 459, $$$ 98; medido 28 nov 2026): el trabajo es mostrarlo.
 // - La tarjeta (BusinessCard, sus 3 variantes) y la ficha
 //   (DetailView) lo pintan junto a la calificación: «★ 4.7 (1,234) · $$».
-// - Sin price no se muestra nada; un valor que no sea $/$$/$$$/$$$$
-//   tampoco se muestra (formatPriceRange lo filtra).
+// - Sin price no se muestra nada; un precio no estándar («Desde $44 USD»,
+//   «14 €») se muestra tal cual desde la TARJ-M2 (7 dic 2026): antes
+//   formatPriceRange lo filtraba y esos negocios salían sin precio.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { formatPriceRange } from '../lib/utils.js';
@@ -28,12 +29,19 @@ describe('formatPriceRange', () => {
     expect(formatPriceRange('   ')).toBe(null);
   });
 
-  it('valores que no son un rango devuelven null', () => {
-    expect(formatPriceRange('Gratis')).toBe(null);
-    expect(formatPriceRange('$100')).toBe(null);
-    expect(formatPriceRange('$$$$$')).toBe(null);
+  it('precios no estándar se muestran tal cual (TARJ-M2, 7 dic 2026)', () => {
+    expect(formatPriceRange('Gratis')).toBe('Gratis');
+    expect(formatPriceRange('$100')).toBe('$100');
+    expect(formatPriceRange('$$$$$')).toBe('$$$$$');
+    expect(formatPriceRange('Desde $44 USD')).toBe('Desde $44 USD');
+    expect(formatPriceRange('14 €')).toBe('14 €');
+    expect(formatPriceRange('$ $')).toBe('$ $');
+  });
+
+  it('valores no textuales devuelven null', () => {
     expect(formatPriceRange(2)).toBe(null);
-    expect(formatPriceRange('$ $')).toBe(null);
+    expect(formatPriceRange(0)).toBe(null);
+    expect(formatPriceRange({})).toBe(null);
   });
 });
 

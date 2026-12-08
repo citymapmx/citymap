@@ -552,12 +552,6 @@ export default function DetailView() {
 
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8, marginTop: business.logo_url && (["premium", "elite", "fideliza", "pro", "destacado"].includes(business.plan)) ? 38 : 0 }}>
                 <div style={{ flex: 1, textAlign: "left" }}>
-                  {business.badge && (
-                    <div style={{ display: 'inline-block', fontSize: 10, fontWeight: 800, color: "#C9A84C", textTransform: "uppercase", letterSpacing: 1.2, marginBottom: 6, background: "rgba(201,168,76,0.1)", padding: "4px 8px", borderRadius: 12 }}>
-                      {business.badge}
-                    </div>
-                  )}
-                  
                   <h1 className="text-2xl" style={{ fontFamily: FONT_BIZ, color: dText, lineHeight: 1.15, fontWeight: 800, margin: "0", display: "flex", alignItems: "center" }}>
                     {business.name}
                     {(() => {
