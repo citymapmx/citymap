@@ -263,11 +263,16 @@ export default memo(function BusinessCard({
   // Subcategoría bajo el nombre (TARJ-R1, 7 dic 2026): una línea con el
   // primer valor de subcategory («Mariscos», «Hotel»); sin subcategory
   // no se pinta nada, nunca una línea vacía.
+  // Anclada a la izquierda (8 dic 2026, Jonathan): #root lleva
+  // text-align: center (index.css) y la línea lo heredaba, así que en
+  // featured la categoría («Sushi») salía centrada bajo un nombre que
+  // va a la izquierda. El textAlign explícito aquí la ancla al inicio
+  // del nombre en las 3 variantes; ninguna llamada lo sobrescribe.
   const renderSubcategoryLine = (style = {}) => {
     const raw = typeof b?.subcategory === "string" ? b.subcategory.split(/[,/•|]/)[0].trim() : "";
     if (!raw) return null;
     return (
-      <div style={{ fontSize: 12, color: T.sub, lineHeight: 1.3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", ...style }}>{raw}</div>
+      <div style={{ fontSize: 12, color: T.sub, lineHeight: 1.3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textAlign: "left", ...style }}>{raw}</div>
     );
   };
 
@@ -484,7 +489,7 @@ export default memo(function BusinessCard({
               <VerifiedBadge size={18} label={t("card_verificado", "Verificado")} style={{ marginLeft: 6 }} />
             )}
           </h3>
-          {renderSubcategoryLine({ textAlign: "center" })}
+          {renderSubcategoryLine({ textAlign: "left" })}
           
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -575,7 +580,7 @@ export default memo(function BusinessCard({
                 <VerifiedBadge size={18} label={t("card_verificado", "Verificado")} style={{ marginLeft: 6, filter: "drop-shadow(0px 1px 2px rgba(0,0,0,0.5))" }} />
               )}
             </h3>
-            {renderSubcategoryLine({ color: "rgba(255,255,255,0.75)", textShadow: "0 1px 2px rgba(0,0,0,0.8)", marginBottom: 4 })}
+            {renderSubcategoryLine({ color: "rgba(255,255,255,0.75)", textShadow: "0 1px 2px rgba(0,0,0,0.8)", marginBottom: 4, textAlign: "left" })}
             
             {/* Fila inferior (15 nov 2026, distancia 22 nov 2026): con
             envoltura. En tarjetas angostas (4 columnas en escritorio) la
