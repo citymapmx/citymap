@@ -193,15 +193,43 @@ describe('lo más buscado: agregación top 5 del día', () => {
 });
 
 describe('cableado «del día» en el inicio y el admin', () => {
-  it('HomeView monta clima, menú del día y lo más buscado bajo el hero, solo en explorar y sin búsqueda', () => {
+  it('HomeView monta menú del día y lo más buscado bajo el hero, solo en explorar y sin búsqueda', () => {
     const src = read('../views/HomeView.jsx');
-    expect(src).toContain('WeatherWidget');
     expect(src).toContain('DailySpecialsSection');
     expect(src).toContain('TopSearchesSection');
-    expect(src).toContain('<WeatherWidget cities={cities} activeCity={activeCity}');
     expect(src).toContain('<DailySpecialsSection activeCity={activeCity}');
     expect(src).toContain('<TopSearchesSection activeCity={activeCity}');
     expect(src).toContain('onSelect={(q) => setSearch(q)}');
+  });
+
+  it('clima opción A (8 dic 2026): el hero monta el widget mínimo arriba del buscador; HomeView ya no lo monta', () => {
+    const view = read('../views/HomeView.jsx');
+    expect(view).not.toContain('WeatherWidget');
+    const hero = read('../components/home/HomeHero.jsx');
+    expect(hero).toContain('<WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} />');
+    // Entre el subtítulo y el buscador: después del mensaje de contexto y
+    // antes de la fila del buscador.
+    expect(hero.indexOf('contextMessage')).toBeLessThan(hero.indexOf('<WeatherWidget'));
+    expect(hero.indexOf('<WeatherWidget')).toBeLessThan(hero.indexOf('hero-search-magic-container'));
+  });
+
+  it('el widget mínimo solo pinta emoji + grados, centrado, sin tarjeta ni línea de plan', () => {
+    const widget = read('../components/home/WeatherWidget.jsx');
+    expect(widget).toContain('data-testid="weather-widget"');
+    expect(widget).toContain("textAlign: 'center'");
+    expect(widget).toContain('{condition.icon}');
+    expect(widget).toContain('{temp}');
+    // La condición solo vive en el aria-label (lector de pantalla).
+    expect(widget).toContain('aria-label={`${temp}, ${condition.label}`}');
+    // Sin tarjeta ni plan: nada de esto existe en la variante mínima.
+    expect(widget).not.toContain('PLAN_LINES');
+    expect(widget).not.toContain('weatherPlanKind');
+    expect(widget).not.toContain('borderRadius: 16');
+    expect(widget).not.toContain('home_clima_');
+    // El fetch y la caché no cambian.
+    expect(widget).toContain('openMeteoUrl(coords.lat, coords.lng)');
+    expect(widget).toContain('WEATHER_CACHE_TTL_MS');
+    expect(widget).toContain('if (!coords || !weather) return null;');
   });
 
   it('el hero pasa la ciudad activa al buscador para registrar la búsqueda', () => {

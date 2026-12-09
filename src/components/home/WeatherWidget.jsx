@@ -3,23 +3,22 @@
 // min en localStorage. Si la ciudad no tiene coordenadas se usan las de
 // Guadalajara; si tampoco hay, o no hay internet, el widget simplemente
 // no se pinta: sin error visible ni botón de reintentar.
+//
+// Variante mínima (8 dic 2026, opción A elegida por Jonathan): solo el
+// emoji y los grados, centrado arriba del buscador en el hero. Sin
+// tarjeta, sin la condición («Despejado») y sin la línea de plan. La
+// condición solo vive en el `aria-label`, para el lector de pantalla.
+// La tarjeta grande bajo las categorías se quitó (misma fecha).
 import React from 'react';
 import {
   openMeteoUrl,
   resolveWeatherCoords,
   weatherCacheKey,
   weatherCondition,
-  weatherPlanKind,
   WEATHER_CACHE_TTL_MS,
 } from '../../lib/delDia.js';
 
-const PLAN_LINES = {
-  rain: ['home_clima_lluvia', 'Hoy llueve: mejor bajo techo.'],
-  heat: ['home_clima_calor', 'Calor de 30° o más: terrazas y helados.'],
-  neutral: ['home_clima_neutro', 'Buen día para salir a explorar la ciudad.'],
-};
-
-export default function WeatherWidget({ cities, activeCity, dark, T, t }) {
+export default function WeatherWidget({ cities, activeCity, dark, hasBg, T }) {
   const coords = React.useMemo(
     () => resolveWeatherCoords(cities, activeCity),
     [cities, activeCity],
@@ -64,42 +63,31 @@ export default function WeatherWidget({ cities, activeCity, dark, T, t }) {
 
   if (!coords || !weather) return null;
   const condition = weatherCondition(weather.code);
-  const planKind = weatherPlanKind(weather.code, weather.temp);
-  const [planKey, planFallback] = PLAN_LINES[planKind];
   const temp =
     typeof weather.temp === 'number' ? `${Math.round(weather.temp)}°` : null;
   if (temp === null) return null;
 
+  // Sobre la foto del hero: blanco con sombra para que se lea en claro y
+  // oscuro (mismo tratamiento que el saludo). Sin foto y en claro, texto
+  // oscuro del tema.
+  const overPhoto = Boolean(hasBg) || Boolean(dark);
   return (
     <div
       data-testid="weather-widget"
+      role="status"
+      aria-label={`${temp}, ${condition.label}`}
       style={{
-        margin: '14px 20px 0',
-        padding: '12px 16px',
-        borderRadius: 16,
-        background: dark ? 'rgba(255,255,255,0.06)' : '#F8FAFC',
-        border: `1px solid ${T.border}`,
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
+        marginTop: 10,
+        textAlign: 'center',
+        fontSize: 20,
+        fontWeight: 800,
+        lineHeight: 1.2,
+        letterSpacing: '-0.3px',
+        color: overPhoto ? '#fff' : T.text,
+        textShadow: overPhoto ? '0 1px 10px rgba(0,0,0,0.45)' : 'none',
       }}
     >
-      <span aria-hidden="true" style={{ fontSize: 30, lineHeight: 1 }}>
-        {condition.icon}
-      </span>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-          <span style={{ fontSize: 22, fontWeight: 900, color: T.text, lineHeight: 1.1 }}>
-            {temp}
-          </span>
-          <span style={{ fontSize: 13, fontWeight: 700, color: T.text }}>
-            {condition.label}
-          </span>
-        </div>
-        <div style={{ fontSize: 12, color: T.sub, marginTop: 2, lineHeight: 1.35 }}>
-          {t(planKey, planFallback)}
-        </div>
-      </div>
+      <span aria-hidden="true">{condition.icon}</span> {temp}
     </div>
   );
 }
