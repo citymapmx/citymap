@@ -2,6 +2,7 @@ import React from "react";
 import Icon from "../ui/Icon.jsx";
 import { useTranslation } from "../../hooks/useTranslation.js";
 import { useTypewriter, TYPEWRITER_CARET_STYLE } from "../../lib/useTypewriter.js";
+import { logSearchQuery } from "../../lib/searchLog.js";
 
 // Frases del buscador, verificadas contra los datos reales: cada una devuelve
 // resultados si se escribe tal cual (por eso van en singular: "pizza" da 6,
@@ -20,7 +21,10 @@ const SEARCH_HINT_KEYS = [
   ['home_hint_museo', 'Buscar museo...'],
 ];
 
-export default function DebouncedSearchBar({ initialValue, onSearch, dark }) {
+// `citySlug` (opcional): si viene, cada búsqueda confirmada se registra
+// en search_logs para «Lo más buscado hoy» (una fila por búsqueda enviada,
+// no por tecla; sin citySlug — el muro — no se registra nada).
+export default function DebouncedSearchBar({ initialValue, onSearch, dark, citySlug }) {
   const { t } = useTranslation();
   const [localSearch, setLocalSearch] = React.useState(initialValue || "");
   const [focusedPlaceholder, setFocusedPlaceholder] = React.useState(null);
@@ -49,15 +53,17 @@ export default function DebouncedSearchBar({ initialValue, onSearch, dark }) {
     pendingSearch.current = setTimeout(() => {
       lastSubmitted.current = localSearch;
       onSearch(localSearch);
+      logSearchQuery(localSearch, citySlug);
     }, 300);
     return () => clearTimeout(pendingSearch.current);
-  }, [localSearch, onSearch]);
+  }, [localSearch, onSearch, citySlug]);
 
   const submit = value => {
     clearTimeout(pendingSearch.current);
     lastSubmitted.current = value;
     setLocalSearch(value);
     onSearch(value);
+    logSearchQuery(value, citySlug);
   };
   const handleClear = () => submit("");
 

@@ -34,6 +34,9 @@ import HomeEvents from "../components/home/HomeEvents.jsx";
 import SurpriseModal from "../components/SurpriseModal.jsx";
 import HomeTopGrids from "../components/home/HomeTopGrids.jsx";
 import HomeHero from "../components/home/HomeHero.jsx";
+import WeatherWidget from "../components/home/WeatherWidget.jsx";
+import DailySpecialsSection from "../components/home/DailySpecialsSection.jsx";
+import TopSearchesSection from "../components/home/TopSearchesSection.jsx";
 
 // Seed determinista que rota cada 6 horas (0-5, 6-11, 12-17, 18-23)
 const CURRENT_SEED = (() => {
@@ -397,6 +400,20 @@ export default function HomeView({ isBackground }) {
     <div data-city-home={activeCity} style={{ paddingBottom: 84, position: "relative", ...viewStyle }}>
           {/* ── HERO HEADER ── */}
           <HomeHero dark={dark} T={T} t={t} search={search} setSearch={setSearch} locating={locating} detectCity={detectCity} userCoords={userCoords} dbReady={dbReady} cats={cats} activeCat={activeCat} setActiveCat={setActiveCat} activeCity={activeCity} city={city} cities={cities} haptic={haptic} detectedTown={detectedTown} onSurprise={() => { haptic("light"); setShowSurprise(true); }} navigate={navigate} cityImg={cityImg} />
+
+          {/* ── DEL DÍA (8 dic 2026, ideas 1, 4 y 7) ── clima bajo el hero,
+              menú del día y lo más buscado hoy. Cada pieza se oculta sola
+              si no tiene datos (sin huecos ni errores visibles). Solo en
+              «explorar» y sin búsqueda, como el resto de secciones. */}
+          {!search && activeCat === "explorar" && (
+            <WeatherWidget cities={cities} activeCity={activeCity} dark={dark} T={T} t={t} />
+          )}
+          {!search && activeCat === "explorar" && (
+            <DailySpecialsSection activeCity={activeCity} cities={cities} dark={dark} T={T} t={t} navigate={navigate} />
+          )}
+          {!search && activeCat === "explorar" && (
+            <TopSearchesSection activeCity={activeCity} cities={cities} dark={dark} T={T} t={t} onSelect={(q) => setSearch(q)} />
+          )}
 
           {/* ── CERCA DE TI ── negocios a ≤15 km por distancia real, sin
               importar la ciudad activa (28 nov 2026). Va ANTES del aviso

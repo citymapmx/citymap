@@ -7,6 +7,7 @@ import BookingManager from '../BookingManager';
 import FI from './FI';
 import { PLAN_META } from '../../lib/constants';
 import { sb, cloudDeleteBatch } from '../../lib/supabase';
+import DailySpecialForm from './DailySpecialForm.jsx';
 import { createSlug } from "../../lib/utils";
 import { normalizeSchedule } from '../../lib/scheduleFormat.js';
 import { useGMaps } from "../GMap.jsx";
@@ -265,6 +266,8 @@ export default function AdminBizTab({
   return (
     <>
       {!bizForm && <div>
+        {/* ─ MENÚ DEL DÍA (8 dic 2026, idea 4) ─ */}
+        <DailySpecialForm data={data} onToast={onToast} />
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <span className="text-sm" style={{ fontWeight: 600, color: "#5A6872" }}>Listado de negocios</span>
           <div style={{ display: "flex", gap: 8 }}>
