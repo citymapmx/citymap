@@ -8,6 +8,22 @@
 //
 // La variante dorada de Navidad se retiró el 1 dic 2026 (Jonathan:
 // «quita el trineo y los destellos dorados»): siempre blancas.
+//
+// POSICIONAMIENTO (dic 2026, bug de la capa suelta al final): la capa
+// era `position: fixed; inset: 0`, pero el modal vive bajo un ancestro
+// con `transform` distinto de `none` (el viewStyle de App.jsx) y el
+// propio modal anima con framer-motion; en Safari un transform en un
+// ancestro convierte a ese ancestro en el containing block
+// de los descendientes `fixed`, así que la capa dejaba de ser relativa
+// al viewport y se repartía por toda la altura de la página: solo se
+// veía en el hueco vacío del final, después de «CONSULTAR ENTRADAS».
+// Por eso la capa es `position: sticky` DENTRO del contenedor con
+// scroll del modal (el modal es el que hace `overflowY: auto`): con
+// `top: 0` y alto de viewport se queda pegada arriba del área visible
+// al hacer scroll, y con `marginBottom: -100vh` no ocupa espacio en el
+// flujo, así el contenido empieza donde siempre. Un ancestro con
+// transform NO rompe `sticky` como rompe `fixed`, así que el arreglo es
+// local al detalle y no toca viewStyle ni la animación de entrada.
 
 const twinkleStars = [...Array(42)].map((_, i) => ({
   size: Math.random() * 1.8 + 1,
@@ -19,7 +35,7 @@ const twinkleStars = [...Array(42)].map((_, i) => ({
 
 const TwinklingStars = () => {
   return (
-    <div aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: 0, overflow: "hidden", pointerEvents: "none" }}>
+    <div aria-hidden="true" style={{ position: "sticky", top: 0, height: "100vh", marginBottom: "-100vh", zIndex: 0, overflow: "hidden", pointerEvents: "none" }}>
       <style>{`
         @keyframes twinkleStar {
           0%, 100% { opacity: 0.12; }

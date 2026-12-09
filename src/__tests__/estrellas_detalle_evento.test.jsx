@@ -29,14 +29,33 @@ describe('detalle de evento: estrellas titilantes', () => {
     expect(starsSrc).toContain('opacity: 0.9');
   });
 
-  it('la capa es fija, no tapa nada y respeta reducir movimiento', () => {
+  it('la capa es sticky dentro del contenedor con scroll, no tapa nada y respeta reducir movimiento', () => {
     const html = renderToStaticMarkup(<TwinklingStars />);
-    expect(html).toContain('position:fixed');
+    // Dic 2026 (bug de la capa suelta al final en Safari): NUNCA más
+    // `fixed` — el ancestro con transform de App.jsx lo convierte en
+    // containing block y la capa se repartía por toda la página.
+    expect(html).not.toContain('position:fixed');
+    expect(starsSrc).not.toContain('position: "fixed"');
+    // `sticky` dentro del modal (que es el contenedor con scroll):
+    // pegada arriba del área visible, alto de viewport, y margen
+    // negativo igual al alto para no ocupar espacio en el flujo.
+    expect(html).toContain('position:sticky');
+    expect(html).toContain('top:0');
+    expect(html).toContain('height:100vh');
+    expect(html).toContain('margin-bottom:-100vh');
     expect(html).toContain('pointer-events:none');
     expect(html).toContain('aria-hidden="true"');
     // Sin animación si el sistema pide reducir movimiento.
     expect(html).toContain('@media (prefers-reduced-motion: reduce)');
     expect(html).toContain('animation: none');
+  });
+
+  it('el modal es el contenedor con scroll donde la capa sticky se pega', () => {
+    // El modal hace scroll él mismo (overflowY auto) y la capa de
+    // estrellas es su primer hijo, así `top: 0` la pega al área visible
+    // en cualquier posición del scroll.
+    expect(modalSrc).toContain('overflowY: "auto"');
+    expect(modalSrc.indexOf('<TwinklingStars />')).toBeLessThan(modalSrc.indexOf('maxWidth: 460'));
   });
 
   it('el modal del evento pinta las estrellas solo en modo oscuro', () => {
