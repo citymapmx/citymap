@@ -1,0 +1,315 @@
+// «Del día» (8 dic 2026, ideas 1, 4 y 7): mapeo de weather_code, línea de
+// plan según el clima, filtro de especiales por fecha de hoy, agregación
+// top 5 del día y normalización/deduplicado de consultas.
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import {
+  filterTodaySpecials,
+  isPaidPlan,
+  normalizeQuery,
+  openMeteoUrl,
+  resolveWeatherCoords,
+  SEARCH_LOG_DEDUPE_MS,
+  shouldLogQuery,
+  todayInTimezone,
+  topSearches,
+  weatherCacheKey,
+  weatherCondition,
+  weatherPlanKind,
+} from '../lib/delDia.js';
+
+const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+
+describe('clima: mapeo de weather_code (Open-Meteo / WMO)', () => {
+  it('códigos de cielo despejado y nublado', () => {
+    expect(weatherCondition(0).label).toBe('Despejado');
+    expect(weatherCondition(1).label).toBe('Mayormente despejado');
+    expect(weatherCondition(2).label).toBe('Parcialmente nublado');
+    expect(weatherCondition(3).label).toBe('Nublado');
+  });
+
+  it('lluvia, tormenta, nieve y niebla', () => {
+    expect(weatherCondition(51).label).toBe('Llovizna');
+    expect(weatherCondition(61).label).toBe('Lluvia ligera');
+    expect(weatherCondition(63).label).toBe('Lluvia');
+    expect(weatherCondition(80).label).toBe('Chubascos');
+    expect(weatherCondition(95).label).toBe('Tormenta');
+    expect(weatherCondition(96).label).toBe('Tormenta con granizo');
+    expect(weatherCondition(71).label).toBe('Nieve ligera');
+    expect(weatherCondition(45).label).toBe('Niebla');
+  });
+
+  it('código desconocido o ausente no rompe: etiqueta genérica', () => {
+    expect(weatherCondition(999).label).toBe('Clima no disponible');
+    expect(weatherCondition(null).label).toBe('Clima no disponible');
+    expect(weatherCondition(undefined).label).toBe('Clima no disponible');
+  });
+
+  it('la URL de Open-Meteo es la del encargo (sin llave)', () => {
+    expect(openMeteoUrl(20.67, -103.35)).toBe(
+      'https://api.open-meteo.com/v1/forecast?latitude=20.67&longitude=-103.35&current=temperature_2m,weather_code&timezone=America/Mexico_City',
+    );
+    expect(weatherCacheKey(20.6767, -103.3474)).toBe('citymap_weather_20.68_-103.35');
+  });
+});
+
+describe('clima: línea de plan según el clima', () => {
+  it('lluvia, llovizna o tormenta → bajo techo', () => {
+    expect(weatherPlanKind(63, 22)).toBe('rain');
+    expect(weatherPlanKind(51, 22)).toBe('rain');
+    expect(weatherPlanKind(95, 22)).toBe('rain');
+    expect(weatherPlanKind(80, 22)).toBe('rain');
+  });
+
+  it('calor ≥30° sin lluvia → terrazas y helados', () => {
+    expect(weatherPlanKind(0, 30)).toBe('heat');
+    expect(weatherPlanKind(2, 35)).toBe('heat');
+  });
+
+  it('29° o menos sin lluvia → línea neutra', () => {
+    expect(weatherPlanKind(0, 29)).toBe('neutral');
+    expect(weatherPlanKind(3, 18)).toBe('neutral');
+    expect(weatherPlanKind(45, 12)).toBe('neutral');
+  });
+
+  it('la lluvia manda sobre el calor', () => {
+    expect(weatherPlanKind(63, 35)).toBe('rain');
+  });
+});
+
+describe('clima: coordenadas de la ciudad activa', () => {
+  const cities = [
+    { slug: 'guadalajara', lat: 20.6767, lng: -103.3474 },
+    { slug: 'tlaquepaque', lat: 20.6407, lng: -103.293 },
+    { slug: 'madrid', lat: null, lng: null },
+  ];
+
+  it('usa las de la ciudad activa cuando las tiene', () => {
+    expect(resolveWeatherCoords(cities, 'tlaquepaque')).toEqual({ lat: 20.6407, lng: -103.293 });
+  });
+
+  it('sin lat/lng en la activa, cae a Guadalajara', () => {
+    expect(resolveWeatherCoords(cities, 'madrid')).toEqual({ lat: 20.6767, lng: -103.3474 });
+  });
+
+  it('sin Guadalajara tampoco, devuelve null (widget oculto)', () => {
+    expect(resolveWeatherCoords([{ slug: 'madrid', lat: null, lng: null }], 'madrid')).toBeNull();
+    expect(resolveWeatherCoords([], 'guadalajara')).toBeNull();
+  });
+});
+
+describe('fechas: «hoy» en la zona horaria de la ciudad', () => {
+  it('las 04:00 UTC son todavía el día anterior en Ciudad de México', () => {
+    const d = new Date('2026-12-08T04:00:00Z');
+    expect(todayInTimezone('America/Mexico_City', d)).toBe('2026-12-07');
+    expect(todayInTimezone('UTC', d)).toBe('2026-12-08');
+  });
+});
+
+describe('menú del día: filtro por fecha de hoy', () => {
+  it('solo las filas con date = hoy', () => {
+    const rows = [
+      { id: 1, date: '2026-12-08', title: 'Birria' },
+      { id: 2, date: '2026-12-07', title: 'Pozole' },
+      { id: 3, date: '2026-12-08', title: 'Tacos' },
+      null,
+    ];
+    expect(filterTodaySpecials(rows, '2026-12-08').map((r) => r.id)).toEqual([1, 3]);
+    expect(filterTodaySpecials(null, '2026-12-08')).toEqual([]);
+  });
+
+  it('solo pro/elite/fideliza son plan de pago', () => {
+    expect(isPaidPlan('pro')).toBe(true);
+    expect(isPaidPlan('elite')).toBe(true);
+    expect(isPaidPlan('fideliza')).toBe(true);
+    expect(isPaidPlan('free')).toBe(false);
+    expect(isPaidPlan('menu')).toBe(false);
+    expect(isPaidPlan('destacado')).toBe(false);
+    expect(isPaidPlan('premium')).toBe(false);
+    expect(isPaidPlan(undefined)).toBe(false);
+  });
+});
+
+describe('lo más buscado: normalización de consultas', () => {
+  it('minúsculas, sin espacios de más, sin extremos', () => {
+    expect(normalizeQuery('  Tacos   al   Pastor ')).toBe('tacos al pastor');
+    expect(normalizeQuery('PIZZA')).toBe('pizza');
+    expect(normalizeQuery('  ')).toBe('');
+    expect(normalizeQuery(null)).toBe('');
+    expect(normalizeQuery('café\tdel\ncentro')).toBe('café del centro');
+  });
+
+  it('deduplicado: misma consulta en corto plazo = una sola fila', () => {
+    const now = 1_000_000;
+    expect(shouldLogQuery('tacos', null, now)).toBe(true);
+    expect(shouldLogQuery('tacos', { query: 'tacos', at: now - 1000 }, now)).toBe(false);
+    expect(shouldLogQuery('tacos', { query: 'tacos', at: now - SEARCH_LOG_DEDUPE_MS }, now)).toBe(true);
+    expect(shouldLogQuery('pizza', { query: 'tacos', at: now - 1000 }, now)).toBe(true);
+  });
+
+  it('menos de 2 caracteres nunca se registra', () => {
+    expect(shouldLogQuery('a', null, 1000)).toBe(false);
+    expect(shouldLogQuery('', null, 1000)).toBe(false);
+    expect(shouldLogQuery('ta', null, 1000)).toBe(true);
+  });
+});
+
+describe('lo más buscado: agregación top 5 del día', () => {
+  const TZ = 'America/Mexico_City';
+  const TODAY = '2026-12-08';
+  // 2026-12-08 02:00 UTC = 2026-12-07 20:00 en CDMX (día anterior).
+  const rows = [
+    { query: 'Tacos', created_at: '2026-12-08T15:00:00Z' },
+    { query: ' tacos ', created_at: '2026-12-08T16:00:00Z' },
+    { query: 'TACOS', created_at: '2026-12-08T17:00:00Z' },
+    { query: 'pizza', created_at: '2026-12-08T15:30:00Z' },
+    { query: 'pizza', created_at: '2026-12-08T16:30:00Z' },
+    { query: 'sushi', created_at: '2026-12-08T15:00:00Z' },
+    { query: 'café', created_at: '2026-12-08T15:00:00Z' },
+    { query: 'mariscos', created_at: '2026-12-08T15:00:00Z' },
+    { query: 'helados', created_at: '2026-12-08T15:00:00Z' },
+    { query: 'ramen', created_at: '2026-12-08T15:00:00Z' },
+    { query: 'tacos', created_at: '2026-12-08T02:00:00Z' }, // día anterior en CDMX
+    { query: 'a', created_at: '2026-12-08T15:00:00Z' }, // < 2 caracteres
+  ];
+
+  it('cuenta por consulta normalizada y solo del día (en la zona de la ciudad)', () => {
+    const top = topSearches(rows, { today: TODAY, timezone: TZ, limit: 5 });
+    expect(top[0]).toEqual({ query: 'tacos', count: 3 });
+    expect(top[1]).toEqual({ query: 'pizza', count: 2 });
+    expect(top).toHaveLength(5);
+    expect(top.map((t) => t.query)).not.toContain('a');
+  });
+
+  it('el empate se desempata por orden alfabético', () => {
+    const top = topSearches(rows, { today: TODAY, timezone: TZ, limit: 5 });
+    expect(top.slice(2).map((t) => t.query)).toEqual(['café', 'helados', 'mariscos']);
+  });
+
+  it('sin filas de hoy, lista vacía (la sección se oculta)', () => {
+    expect(topSearches(rows, { today: '2026-12-09', timezone: TZ })).toEqual([]);
+    expect(topSearches([], { today: TODAY, timezone: TZ })).toEqual([]);
+  });
+});
+
+describe('cableado «del día» en el inicio y el admin', () => {
+  it('HomeView monta clima, menú del día y lo más buscado bajo el hero, solo en explorar y sin búsqueda', () => {
+    const src = read('../views/HomeView.jsx');
+    expect(src).toContain('WeatherWidget');
+    expect(src).toContain('DailySpecialsSection');
+    expect(src).toContain('TopSearchesSection');
+    expect(src).toContain('<WeatherWidget cities={cities} activeCity={activeCity}');
+    expect(src).toContain('<DailySpecialsSection activeCity={activeCity}');
+    expect(src).toContain('<TopSearchesSection activeCity={activeCity}');
+    expect(src).toContain('onSelect={(q) => setSearch(q)}');
+  });
+
+  it('el hero pasa la ciudad activa al buscador para registrar la búsqueda', () => {
+    const hero = read('../components/home/HomeHero.jsx');
+    expect(hero).toContain('citySlug={activeCity}');
+    const bar = read('../components/home/DebouncedSearchBar.jsx');
+    expect(bar).toContain('logSearchQuery(localSearch, citySlug)');
+    expect(bar).toContain('logSearchQuery(value, citySlug)');
+  });
+
+  it('el muro no registra búsquedas (sin ciudad activa)', () => {
+    const wall = read('../views/GlobalHomeView.jsx');
+    expect(wall).not.toContain('citySlug=');
+  });
+
+  it('la pestaña de negocios del admin monta el formulario del menú del día', () => {
+    const biz = read('../components/admin/AdminBizTab.jsx');
+    expect(biz).toContain("import DailySpecialForm from './DailySpecialForm.jsx';");
+    expect(biz).toContain('<DailySpecialForm data={data} onToast={onToast} />');
+    const form = read('../components/admin/DailySpecialForm.jsx');
+    expect(form).toContain('sb.post(\'daily_specials\'');
+    expect(form).toContain('isPaidPlan(b.plan)');
+    expect(form).toContain('if (!res || !res[0])');
+  });
+
+  it('las secciones se ocultan solas si la tabla no existe (catch → lista vacía)', () => {
+    const specials = read('../components/home/DailySpecialsSection.jsx');
+    expect(specials).toContain('.catch(() => {');
+    expect(specials).toContain('if (!specials || specials.length === 0) return null;');
+    const top = read('../components/home/TopSearchesSection.jsx');
+    expect(top).toContain('.catch(() => {');
+    expect(top).toContain('if (!items || items.length === 0) return null;');
+  });
+});
+
+// Registro real (fire-and-forget con deduplicado) — sb mockeado.
+vi.mock('../lib/supabase.js', () => ({
+  sb: {
+    post: vi.fn(() => Promise.resolve([{}])),
+    get: vi.fn(() => Promise.resolve([])),
+    del: vi.fn(() => Promise.resolve(true)),
+  },
+}));
+import { sb } from '../lib/supabase.js';
+import { logSearchQuery, _resetSearchLogForTests } from '../lib/searchLog.js';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import DailySpecialForm from '../components/admin/DailySpecialForm.jsx';
+
+describe('registro de búsquedas (search_logs)', () => {
+  beforeEach(() => {
+    _resetSearchLogForTests();
+    vi.mocked(sb.post).mockClear();
+    vi.mocked(sb.post).mockImplementation(() => Promise.resolve([{}]));
+  });
+
+  it('una búsqueda enviada genera una fila', () => {
+    expect(logSearchQuery('Tacos', 'guadalajara')).toBe(true);
+    expect(sb.post).toHaveBeenCalledTimes(1);
+    expect(sb.post).toHaveBeenCalledWith('search_logs', {
+      query: 'tacos',
+      city_slug: 'guadalajara',
+    });
+  });
+
+  it('repetir la misma consulta enseguida no genera otra fila', () => {
+    logSearchQuery('Tacos', 'guadalajara');
+    expect(logSearchQuery('tacos', 'guadalajara')).toBe(false);
+    expect(logSearchQuery('  TACOS  ', 'guadalajara')).toBe(false);
+    expect(sb.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('otra consulta sí genera fila; de 1 carácter no; sin ciudad no', () => {
+    logSearchQuery('tacos', 'guadalajara');
+    expect(logSearchQuery('pizza', 'guadalajara')).toBe(true);
+    expect(logSearchQuery('a', 'guadalajara')).toBe(false);
+    expect(logSearchQuery('sushi', null)).toBe(false);
+    expect(sb.post).toHaveBeenCalledTimes(2);
+  });
+
+  it('si el POST falla, no lanza (la búsqueda no se bloquea)', async () => {
+    vi.mocked(sb.post).mockImplementation(() => Promise.reject(new Error('tabla no existe')));
+    expect(() => logSearchQuery('tacos', 'guadalajara')).not.toThrow();
+    // Se marca como registrada aunque falle: no se reintenta en bucle.
+    expect(logSearchQuery('tacos', 'guadalajara')).toBe(false);
+  });
+});
+
+describe('formulario del menú del día en el admin', () => {
+  const data = {
+    biz: [
+      { id: 'b1', name: 'SSAM Comida Coreana', plan: 'fideliza', status: 'approved' },
+      { id: 'b2', name: 'Qin Chapultepec', plan: 'pro', status: 'approved' },
+      { id: 'b3', name: 'Taquería Gratis', plan: 'free', status: 'approved' },
+      { id: 'b4', name: 'Pendiente Pago', plan: 'elite', status: 'pending' },
+    ],
+  };
+
+  it('lista solo negocios con plan de pago y aprobados', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(DailySpecialForm, { data, onToast: () => {} }),
+    );
+    expect(html).toContain('Menú del día');
+    expect(html).toContain('SSAM Comida Coreana');
+    expect(html).toContain('Qin Chapultepec');
+    expect(html).not.toContain('Taquería Gratis');
+    expect(html).not.toContain('Pendiente Pago');
+    expect(html).toContain('Platillo');
+    expect(html).toContain('Guardar especial de hoy');
+  });
+});
