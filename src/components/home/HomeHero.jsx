@@ -133,8 +133,15 @@ export default memo(function HomeHero({
 
   // Subtítulo por franja horaria (src/lib/heroSubtitle.js): de noche
   // (22:00–05:59) nunca habla de desayuno/brunch; la frase rota por día,
-  // estable dentro del día, sin aleatorio en cada render.
-  const contextMessage = React.useMemo(() => getHeroSubtitle(t), [t]);
+  // estable dentro del día, sin aleatorio en cada render. Se calcula EN
+  // CADA render, como el saludo, y a propósito SIN useMemo: el diccionario
+  // en inglés llega en diferido (useTranslation) y `t` NO cambia de
+  // identidad cuando llega, así que un useMemo(..., [t]) congelaba el
+  // respaldo en español del primer render — en Vancouver el saludo ya
+  // salía en inglés («Have a lovely evening!») y el subtítulo seguía en
+  // español (8 dic 2026, reporte de Jonathan). getHeroSubtitle es barato
+  // y determinista por día, no necesita memo.
+  const contextMessage = getHeroSubtitle(t);
 
 
 
@@ -276,8 +283,16 @@ export default memo(function HomeHero({
             intactos, y el espacio que se mueve queda ENTRE el subtítulo
             y el buscador, sobre la foto — que es justo lo que Jonathan
             pidió el 4 dic («bajar el buscador para que se vea más la
-            foto»). En modo búsqueda (`search`) no cambia: sigue 76. */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', marginTop: search ? 76 : 38, zIndex: 10 }}>
+            foto»). En modo búsqueda (`search`) no cambia: sigue 76.
+            8 dic 2026 (Jonathan, captura de Vancouver): con el clima
+            (opción A) entre el subtítulo y el buscador, ese mismo
+            `marginTop: 38` deja 38 px de aire entre la línea «☀️ N°» y
+            la píldora. Se recorta a 16 px (−58%): el hueco
+            clima→buscador queda en 16 px y el de buscador→categorías
+            pasa de 26 px a 39 px (el contenido del hero ya supera el
+            `minHeight: 228`, que no se toca, y el desvanecido tampoco).
+            Medido en el render real a 390 px, claro y oscuro. */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', marginTop: search ? 76 : 16, zIndex: 10 }}>
         <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
             <style>{`
               @keyframes magicBorderSpin {

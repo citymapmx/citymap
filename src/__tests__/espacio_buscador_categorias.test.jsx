@@ -22,7 +22,8 @@
 // padding 5, gap 2; enlace con padding "0 12px") y quitó el
 // subrayado por la píldora blanca de la activa; los iconos (#595),
 // el scroll horizontal y el arreglo del hueco (hero 228, buscador
-// en marginTop 38) siguen intactos.
+// en marginTop 16) siguen intactos (38 hasta el 8 dic 2026, cuando se
+// recortó a 16 por el hueco clima→buscador; ver el test nuevo).
 // La variante 12 «Google Maps · Chips con Más» (6 dic 2026) REEMPLAZÓ
 // a la 3: fila transparente sin cápsula (padding 6px 12px, gap 8;
 // chip con padding "0 14px"), activa negra #111; el arreglo del
@@ -35,12 +36,17 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 describe('espacio buscador → categorías del inicio', () => {
   const hero = read('../components/home/HomeHero.jsx');
 
-  it('el buscador baja 28 px en modo no-búsqueda (marginTop 10 → 38)', () => {
-    expect(hero).toContain('marginTop: search ? 76 : 38');
+  it('el buscador baja en modo no-búsqueda (marginTop 10 → 38 el 5 dic; 16 el 8 dic, ver abajo)', () => {
+    expect(hero).toContain('marginTop: search ? 76 : 16');
   });
 
   it('en modo búsqueda el buscador no cambia (sigue 76)', () => {
-    expect(hero).toContain('marginTop: search ? 76 : 38');
+    expect(hero).toContain('marginTop: search ? 76 : 16');
+  });
+
+  it('hueco clima→buscador (8 dic 2026, reporte de Jonathan, captura de Vancouver): 38 px era demasiado aire entre la línea «☀️ N°» y la píldora; con marginTop 16 queda en 16 px medidos a 390 px, y el hueco buscador→categorías queda en 39 px (el contenido ya supera el minHeight 228, que no se toca)', () => {
+    expect(hero).toContain('marginTop: search ? 76 : 16');
+    expect(hero).toContain('minHeight: 228');
   });
 
   it('el alto del hero no se recorta: minHeight sigue en 228', () => {
@@ -59,7 +65,8 @@ describe('espacio buscador → categorías del inicio', () => {
     // La variante 12 reemplazó a la 3: fila transparente sin cápsula
     // (padding "6px 12px", gap 8; chip con padding "0 14px"): el
     // arreglo del hueco del 5 dic sigue intacto — el hero sigue en
-    // 228 y el buscador sigue en marginTop 38 (tests de arriba).
+    // 228 y el buscador sigue en marginTop 16 (38 hasta el 8 dic 2026,
+    // cuando se recortó por el hueco clima→buscador; tests de arriba).
     expect(hero).toContain('padding: "6px 12px"');
     expect(hero).toContain('padding: "0 14px"');
     expect(hero).toContain('<Icon name={categoryIcon(c.id)} size={16} />');

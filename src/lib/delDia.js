@@ -67,8 +67,12 @@ export function weatherCacheKey(lat, lng) {
   return `citymap_weather_${Number(lat).toFixed(2)}_${Number(lng).toFixed(2)}`;
 }
 
-// Coordenadas de la ciudad activa (del store `cities`); si no tiene
-// lat/lng, las de Guadalajara; si tampoco hay, null (el widget se oculta).
+// Coordenadas de la ciudad activa (del store `cities`). Si la ciudad no
+// tiene lat/lng (10 de 40 en base, entre ellas Vancouver), devuelve null:
+// NUNCA cae a Guadalajara en silencio (8 dic 2026, reporte de Jonathan:
+// Vancouver mostraba 20°, la temperatura de Guadalajara). Esas ciudades
+// se resuelven por geocoding (Open-Meteo, gratis y sin llave) en el
+// widget; aquí solo se resuelve lo que la base ya trae.
 export function resolveWeatherCoords(cities, activeCitySlug) {
   const list = Array.isArray(cities) ? cities : [];
   const toCoords = (c) => {
@@ -78,11 +82,55 @@ export function resolveWeatherCoords(cities, activeCitySlug) {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
     return { lat, lng };
   };
-  return (
-    toCoords(list.find((c) => c.slug === activeCitySlug)) ||
-    toCoords(list.find((c) => c.slug === 'guadalajara')) ||
-    null
-  );
+  return toCoords(list.find((c) => c.slug === activeCitySlug)) || null;
+}
+
+// ─── Geocoding (ciudades sin lat/lng en base) ──────────────────────────────
+// Open-Meteo Geocoding API, gratis y sin llave. `count=5` para poder
+// desambiguar por país (hay un Vancouver en Canadá y otro en EE. UU.).
+export function geocodeCityUrl(name) {
+  return `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=5&language=es&format=json`;
+}
+
+// Elige el resultado del geocoding: primero el que coincida con el
+// country_code de la ciudad (ca, us, es…); si ninguno coincide, el
+// primero; sin resultados, null. Nunca inventa coordenadas.
+export function pickGeocodeResult(results, countryCode) {
+  if (!Array.isArray(results) || results.length === 0) return null;
+  const cc = String(countryCode || '').toLowerCase();
+  const match =
+    (cc && results.find((r) => String(r.country_code || '').toLowerCase() === cc)) ||
+    results[0];
+  const lat = parseFloat(match.latitude);
+  const lng = parseFloat(match.longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng };
+}
+
+// Caché en localStorage de las coords geocodificadas por ciudad: las
+// coordenadas no cambian, 30 días bastan (la caché del clima sigue en
+// 30 min, por coordenadas).
+export const GEOCODED_COORDS_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+export function geocodedCoordsCacheKey(citySlug) {
+  return `citymap_weather_geo_${String(citySlug || '').toLowerCase()}`;
+}
+
+// Lee una entrada de esa caché (`{ lat, lng, at }` en JSON): coords
+// válidas y dentro del TTL, o null (ausente, corrupta o vencida).
+export function parseCachedGeocodedCoords(raw, nowMs = Date.now()) {
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    const lat = parseFloat(parsed.lat);
+    const lng = parseFloat(parsed.lng);
+    const at = Number(parsed.at);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    if (!Number.isFinite(at) || nowMs - at > GEOCODED_COORDS_TTL_MS) return null;
+    return { lat, lng };
+  } catch {
+    return null;
+  }
 }
 
 // ─── Fechas («hoy» en la zona horaria de la ciudad) ─────────────────────────

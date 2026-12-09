@@ -182,3 +182,50 @@ describe('HomeHero usa el subtítulo por franja, sin aleatorio', () => {
     // repite la cadena aquí para no romperlo).
   });
 });
+
+// Subtítulo en inglés (8 dic 2026, reporte de Jonathan, captura de
+// Vancouver): el saludo sí salía en inglés («Have a lovely evening!»)
+// pero el subtítulo quedaba en español («Una cena tranquila para
+// terminar el día»). Causa: el diccionario en inglés llega en diferido
+// y `t` no cambiaba de identidad cuando llegaba, así que el
+// useMemo(..., [t]) del héroe congelaba el respaldo en español del
+// primer render. El arreglo: el héroe calcula el subtítulo en cada
+// render (como el saludo) y `t` cambia de identidad al llegar el
+// diccionario (useTranslation).
+import { EN_TRANSLATIONS } from '../lib/i18n-en.js';
+
+describe('subtítulo en inglés cuando el idioma activo es inglés', () => {
+  const tEn = (key, fallback) => EN_TRANSLATIONS[key] ?? fallback;
+
+  it('con t en inglés, la frase sale en inglés, no el respaldo en español', () => {
+    // Mar 8 dic 2026, 20:56 (la captura de Jonathan): noche, día
+    // laborable → home_hero_msg_70.
+    const frase = getHeroSubtitle(tEn, new Date(2026, 11, 8, 20, 56));
+    expect(frase).toBe('A relaxed dinner to end the day');
+    expect(frase).not.toBe('Una cena tranquila para terminar el día');
+  });
+
+  it('en todas las franjas y tipos de día, la versión en inglés difiere de la española', () => {
+    for (const slot of HERO_SUBTITLE_SLOTS) {
+      for (const tipo of ['weekend', 'weekday']) {
+        for (const entry of HERO_SUBTITLE_POOLS[slot][tipo]) {
+          const en = EN_TRANSLATIONS[entry.key];
+          expect(en, entry.key).toBeTruthy();
+          expect(en).not.toBe(entry.es);
+        }
+      }
+    }
+  });
+
+  it('HomeHero calcula el subtítulo en cada render, sin useMemo sobre [t]', () => {
+    const src = read('../components/home/HomeHero.jsx');
+    expect(src).toContain('const contextMessage = getHeroSubtitle(t);');
+    expect(src).not.toContain('useMemo(() => getHeroSubtitle(t)');
+  });
+
+  it('useTranslation: t cambia de identidad cuando llega el diccionario en inglés', () => {
+    const hook = read('../hooks/useTranslation.js');
+    expect(hook).toContain('const [i18nTick, setI18nTick] = useState(0);');
+    expect(hook).toContain('}, [lang, i18nTick]);');
+  });
+});

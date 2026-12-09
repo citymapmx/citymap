@@ -7,7 +7,7 @@ export function useTranslation() {
   // El diccionario en inglés se carga en diferido (ver i18n.js): cuando
   // llega, este contador fuerza un re-render para que t() ya lo use. Hasta
   // entonces t() usa el español (el fallback de siempre).
-  const [, setI18nTick] = useState(0);
+  const [i18nTick, setI18nTick] = useState(0);
   useEffect(() => {
     if (lang !== 'en' || TRANSLATIONS.en) return undefined;
     let live = true;
@@ -67,7 +67,14 @@ export function useTranslation() {
     }
     
     return value;
-  }, [lang]);
+  // i18nTick va en las dependencias a propósito: cuando el diccionario en
+  // inglés llega en diferido, t() cambia de COMPORTAMIENTO (deja de
+  // devolver el respaldo en español) sin que cambie `lang`, así que su
+  // identidad también debe cambiar — si no, los useMemo/memo que
+  // dependen de t se quedan con el resultado en español congelado (8 dic
+  // 2026: el subtítulo del héroe en Vancouver seguía en español aunque
+  // el saludo ya salía en inglés).
+  }, [lang, i18nTick]);
   
   return {
     t,

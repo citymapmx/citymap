@@ -36,7 +36,7 @@ describe('foto del hero más alta (desvanecido termina más abajo)', () => {
     expect(hero).toContain('objectFit: "cover"');
   });
 
-  it('el buscador bajó 28 px dentro del hero (5 dic 2026: hueco buscador→categorías de 72,6 a 44,6 px); el alto y el desvanecido no se tocan', () => {
-    expect(hero).toContain('marginTop: search ? 76 : 38');
+  it('el buscador bajó 28 px dentro del hero (5 dic 2026: hueco buscador→categorías de 72,6 a 44,6 px); el alto y el desvanecido no se tocan. El 8 dic 2026 el marginTop pasó de 38 a 16 por el hueco clima→buscador (38 px de aire entre «☀️ N°» y la píldora)', () => {
+    expect(hero).toContain('marginTop: search ? 76 : 16');
   });
 });
