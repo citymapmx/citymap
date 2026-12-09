@@ -295,11 +295,15 @@ export default function EventDetailModal() {
             style={{ position: "fixed", inset: 0, background: luma ? `linear-gradient(180deg, ${LUMA_TINT_TOP} 0%, #F7FAF8 220px, #FFFFFF 420px)` : T.bg, zIndex: 100000, overflowY: "auto", overflowX: "hidden", WebkitOverflowScrolling: "touch", overscrollBehavior:"contain", outline:"none", fontFamily: "inherit" }}
           >
             {/* Estrellas titilantes (nov 2026, Jonathan: solo en el
-                detalle del evento, solo en modo oscuro): capa fija
-                detrás del contenido, no se mueve al hacer scroll y no
-                tapa nada (pointer-events: none). En temporada navideña
-                (1 dic–6 ene) los destellos son dorados y rojos, como
-                luces del árbol; fuera de temporada, blancos. */}
+                detalle del evento, solo en modo oscuro; siempre blancas,
+                la variante dorada se retiró el 1 dic): capa `sticky`
+                dentro de este contenedor con scroll (`top: 0`, alto de
+                viewport, margen negativo para no ocupar espacio), detrás
+                del contenido, que se queda pegada al área visible al
+                hacer scroll y no tapa nada (pointer-events: none). Antes
+                era `fixed`, pero el ancestro con transform de App.jsx
+                la convertía en capa suelta al final de la página en
+                Safari (dic 2026); `sticky` no lo rompe ese transform. */}
             {dark && <TwinklingStars />}
             <div style={{ position: "relative", zIndex: 1, width: "100%", maxWidth: 460, margin: "0 auto", padding: 0, display: "flex", flexDirection: "column", minHeight: "100%" }}>
               
