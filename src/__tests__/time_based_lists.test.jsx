@@ -70,9 +70,15 @@ describe('getTimeSlot', () => {
     [11, 'morning', 'Para iniciar el día'],
     [12, 'lunch', 'Hora de comer'],
     [16, 'lunch', 'Hora de comer'],
-    [17, 'night', 'Para cerrar el día'],
+    [17, 'lunch', 'Hora de comer'],
+    [18, 'lunch', 'Hora de comer'],
   ])('%s h -> %s (%s)', (hour, key, title) => {
     expect(getTimeSlot(hour)).toEqual({ key, title });
+  });
+
+  it('la noche arranca a las 19:00, no a las 17:00 (8 dic 2026, reporte de Jonathan)', () => {
+    expect(getTimeSlot(18)).toEqual({ key: 'lunch', title: 'Hora de comer' });
+    expect(getTimeSlot(19)).toEqual({ key: 'night', title: 'Para cerrar el día' });
   });
 });
 
