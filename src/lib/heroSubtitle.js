@@ -10,6 +10,21 @@
 // viernes, sábado y domingo, igual que antes. Las claves home_hero_msg_01
 // a home_hero_msg_50 ya existían; las 51 a 70 son las frases nuevas de
 // este cambio (2 por franja y tipo de día).
+//
+// Hora local de la ciudad (8 dic 2026, reporte de Jonathan con captura
+// de Barcelona): el saludo y el subtítulo se calculan con la hora local
+// de la ciudad que se muestra, no con la del teléfono — en Barcelona eran
+// las 5:00 y el subtítulo hablaba de cena. La franja, el día de semana y
+// el día del año salen de resolveCityLocalParts (zona IANA de base o del
+// geocoding, o utc_offset_seconds del forecast; sin nada, el dispositivo).
+//
+// Clima (mismo día): cuando el clima es notable (lluvia, frío <10°,
+// calor ≥30°), el subtítulo es una recomendación acorde al clima, del
+// pool WEATHER_SUBTITLE_POOLS — varios mensajes por condición, que rotan
+// igual que el pool por franja (día del año % nº de frases), en español
+// e inglés. Con clima neutro o sin clima cargado, queda el subtítulo
+// normal de la franja horaria.
+import { resolveCityLocalParts, weatherPlanKind } from './delDia.js';
 export const HERO_SUBTITLE_SLOTS = ['madrugada', 'manana', 'mediodia', 'tarde', 'noche'];
 
 // Cada entrada es { key, es }: la clave i18n y el texto en español como
@@ -134,6 +149,36 @@ export function heroSubtitleSlot(hour) {
   return 'noche';
 }
 
+// Pools del subtítulo según el clima: varios mensajes por condición para
+// que se vea que cambia (petición de Jonathan, 8 dic 2026). Rotan con el
+// mismo mecanismo que el pool por franja (día del año local % nº de
+// frases). Claves home_hero_msg_71 a 85; textos en español aquí y en
+// inglés en src/lib/i18n-en.js con la misma clave. Sin ciudades
+// hardcodeadas: la recomendación vale para cualquier ciudad.
+export const WEATHER_SUBTITLE_POOLS = {
+  rain: [
+    { key: 'home_hero_msg_71', es: 'Llueve: mejor un lugar bajo techo' },
+    { key: 'home_hero_msg_72', es: 'Día de lluvia: un café calientito cae bien' },
+    { key: 'home_hero_msg_73', es: 'Con esta lluvia, busca un lugar con techo' },
+    { key: 'home_hero_msg_74', es: 'Lluvia afuera, buen plan adentro' },
+    { key: 'home_hero_msg_75', es: '¿Lluvia? Un restaurante acogedor te espera' },
+  ],
+  cold: [
+    { key: 'home_hero_msg_76', es: 'Hace frío: algo caliente te espera' },
+    { key: 'home_hero_msg_77', es: 'Frío afuera: busca un lugar calientito' },
+    { key: 'home_hero_msg_78', es: 'Con este frío, un café o un caldo' },
+    { key: 'home_hero_msg_79', es: 'Abrígate y sal por algo caliente' },
+    { key: 'home_hero_msg_80', es: 'Frío de verdad: mejor bajo techo' },
+  ],
+  heat: [
+    { key: 'home_hero_msg_81', es: 'Calor: una terraza con algo frío' },
+    { key: 'home_hero_msg_82', es: 'Con este calor, un helado cae perfecto' },
+    { key: 'home_hero_msg_83', es: 'Día de calor: busca sombra y algo fresco' },
+    { key: 'home_hero_msg_84', es: 'El calor pide algo bien frío' },
+    { key: 'home_hero_msg_85', es: 'Terraza, sombra y bebida fría' },
+  ],
+};
+
 // Día del año (1–366), hora local. Estable dentro del día.
 export function dayOfYear(date) {
   const start = new Date(date.getFullYear(), 0, 0);
@@ -146,13 +191,47 @@ export function pickStableForDay(list, date) {
   return list[dayOfYear(date) % list.length];
 }
 
+// Igual que pickStableForDay, pero con el día del año ya calculado en la
+// zona horaria de la ciudad (la rotación del clima y de la franja usan el
+// día local de la ciudad, no el del dispositivo).
+export function pickByDayOfYear(list, dayOfYearValue) {
+  if (!list || !list.length) return null;
+  const d = Number(dayOfYearValue);
+  if (!Number.isFinite(d)) return list[0];
+  return list[((d % list.length) + list.length) % list.length];
+}
+
+// Saludo grande del héroe («¡Buen martes!», «¡Excelente martes!»,
+// «¡Linda noche!»): misma lógica que tenía HomeHero, pero con la hora y
+// el día locales de la ciudad. `t` es la función de traducción
+// t(clave, respaldo).
+export function getHeroGreeting(t, date = new Date(), { timezone, utcOffsetSeconds } = {}) {
+  const parts = resolveCityLocalParts({ timezone, utcOffsetSeconds }, date);
+  const days = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const dayKeys = ['home_dia_domingo', 'home_dia_lunes', 'home_dia_martes', 'home_dia_miercoles', 'home_dia_jueves', 'home_dia_viernes', 'home_dia_sabado'];
+  const day = t(dayKeys[parts.weekday], days[parts.weekday]);
+  if (parts.hour >= 5 && parts.hour < 12) return `${t('home_saludo_buen', '¡Buen')} ${day}!`;
+  if (parts.hour >= 12 && parts.hour < 19) return `${t('home_saludo_excelente', '¡Excelente')} ${day}!`;
+  return t('home_saludo_linda_noche', '¡Linda noche!');
+}
+
 // Subtítulo del héroe para una fecha/hora. `t` es la función de
 // traducción t(clave, respaldo). Fin de semana: viernes, sábado y domingo.
-export function getHeroSubtitle(t, date = new Date()) {
-  const dayIndex = date.getDay();
-  const isWeekend = dayIndex === 0 || dayIndex === 5 || dayIndex === 6;
-  const slot = heroSubtitleSlot(date.getHours());
+// `opts`: { timezone, utcOffsetSeconds } para la hora local de la ciudad
+// y { weather: { code, temp } } para la recomendación según el clima.
+// Sin clima o con clima neutro, el subtítulo es el normal de la franja.
+export function getHeroSubtitle(t, date = new Date(), { timezone, utcOffsetSeconds, weather } = {}) {
+  const parts = resolveCityLocalParts({ timezone, utcOffsetSeconds }, date);
+  const isWeekend = parts.weekday === 0 || parts.weekday === 5 || parts.weekday === 6;
+  if (weather) {
+    const kind = weatherPlanKind(weather.code, weather.temp);
+    if (kind === 'rain' || kind === 'cold' || kind === 'heat') {
+      const entry = pickByDayOfYear(WEATHER_SUBTITLE_POOLS[kind], parts.dayOfYear);
+      if (entry) return t(entry.key, entry.es);
+    }
+  }
+  const slot = heroSubtitleSlot(parts.hour);
   const pool = HERO_SUBTITLE_POOLS[slot][isWeekend ? 'weekend' : 'weekday'];
-  const entry = pickStableForDay(pool, date);
+  const entry = pickByDayOfYear(pool, parts.dayOfYear);
   return t(entry.key, entry.es);
 }

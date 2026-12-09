@@ -48,17 +48,22 @@ export function weatherCondition(code) {
   return WEATHER_CONDITIONS[Number(code)] || WEATHER_UNKNOWN;
 }
 
-// Una línea de plan según el clima: lluvia → bajo techo; calor ≥30° →
-// terrazas y helados; si no, neutra. La lluvia manda sobre el calor.
+// Una línea de plan según el clima: lluvia → bajo techo; frío <10° →
+// algo caliente / bajo techo; calor ≥30° → terrazas y helados; si no,
+// neutra. La lluvia manda sobre el frío y el calor.
 export function weatherPlanKind(code, tempC) {
   const { kind } = weatherCondition(code);
   if (kind === 'rain' || kind === 'drizzle' || kind === 'storm') return 'rain';
+  if (typeof tempC === 'number' && tempC < 10) return 'cold';
   if (typeof tempC === 'number' && tempC >= 30) return 'heat';
   return 'neutral';
 }
 
 export function openMeteoUrl(lat, lng) {
-  return `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code&timezone=America/Mexico_City`;
+  // timezone=auto: el «current» viene en la hora local de la ciudad y
+  // la respuesta trae utc_offset_seconds. El America/Mexico_City fijo
+  // estaba mal para cualquier ciudad fuera de México (8 dic 2026).
+  return `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code&timezone=auto`;
 }
 
 export const WEATHER_CACHE_TTL_MS = 30 * 60 * 1000;
@@ -94,7 +99,10 @@ export function geocodeCityUrl(name) {
 
 // Elige el resultado del geocoding: primero el que coincida con el
 // country_code de la ciudad (ca, us, es…); si ninguno coincide, el
-// primero; sin resultados, null. Nunca inventa coordenadas.
+// primero; sin resultados, null. Nunca inventa coordenadas. Devuelve
+// también la zona horaria IANA del resultado (el geocoding la trae):
+// es la fuente de la hora local para las ciudades que no la traen en
+// base (34 de 40, entre ellas Barcelona y Vancouver).
 export function pickGeocodeResult(results, countryCode) {
   if (!Array.isArray(results) || results.length === 0) return null;
   const cc = String(countryCode || '').toLowerCase();
@@ -104,7 +112,8 @@ export function pickGeocodeResult(results, countryCode) {
   const lat = parseFloat(match.latitude);
   const lng = parseFloat(match.longitude);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  return { lat, lng };
+  const timezone = String(match.timezone || '').trim() || null;
+  return { lat, lng, timezone };
 }
 
 // Caché en localStorage de las coords geocodificadas por ciudad: las
@@ -116,8 +125,11 @@ export function geocodedCoordsCacheKey(citySlug) {
   return `citymap_weather_geo_${String(citySlug || '').toLowerCase()}`;
 }
 
-// Lee una entrada de esa caché (`{ lat, lng, at }` en JSON): coords
-// válidas y dentro del TTL, o null (ausente, corrupta o vencida).
+// Lee una entrada de esa caché (`{ lat, lng, timezone, at }` en JSON):
+// coords válidas y dentro del TTL, o null (ausente, corrupta o vencida).
+// `timezone` es null en las entradas viejas (de antes de guardar la zona
+// horaria): las coords siguen valiendo, la hora local sale entonces del
+// utc_offset_seconds del forecast.
 export function parseCachedGeocodedCoords(raw, nowMs = Date.now()) {
   try {
     const parsed = JSON.parse(raw);
@@ -127,7 +139,8 @@ export function parseCachedGeocodedCoords(raw, nowMs = Date.now()) {
     const at = Number(parsed.at);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
     if (!Number.isFinite(at) || nowMs - at > GEOCODED_COORDS_TTL_MS) return null;
-    return { lat, lng };
+    const timezone = String(parsed.timezone || '').trim() || null;
+    return { lat, lng, timezone };
   } catch {
     return null;
   }
@@ -142,6 +155,82 @@ export function todayInTimezone(timezone, now = new Date()) {
     month: '2-digit',
     day: '2-digit',
   }).format(now);
+}
+
+// ─── Hora local de la ciudad (saludo y subtítulo) ───────────────────────────
+// El saludo y el subtítulo usan la hora de la CIUDAD que se muestra, no
+// la del teléfono (8 dic 2026, reporte de Jonathan: en Barcelona eran
+// las 5:00 de la mañana y el subtítulo hablaba de cena). Las tres
+// funciones devuelven { hour (0–23), weekday (0=domingo…6=sábado),
+// dayOfYear (1–366) } para que la rotación por día también sea la del
+// día local de la ciudad, no la del dispositivo.
+const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+// Partes locales del dispositivo (respaldo cuando no hay zona horaria).
+export function deviceLocalParts(now = new Date()) {
+  const start = new Date(now.getFullYear(), 0, 0);
+  return {
+    hour: now.getHours(),
+    weekday: now.getDay(),
+    dayOfYear: Math.floor((now - start) / 86400000),
+  };
+}
+
+// Partes locales en una zona horaria IANA (de `cities.timezone` o del
+// geocoding). Sin zona o con zona inválida, las del dispositivo.
+export function cityLocalParts(timezone, now = new Date()) {
+  const tz = String(timezone || '').trim();
+  if (!tz) return deviceLocalParts(now);
+  try {
+    const fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      hour: 'numeric',
+      hourCycle: 'h23',
+      weekday: 'short',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+    });
+    const parts = {};
+    for (const p of fmt.formatToParts(now)) parts[p.type] = p.value;
+    const year = Number(parts.year);
+    const month = Number(parts.month);
+    const day = Number(parts.day);
+    const dayOfYear =
+      Math.floor((Date.UTC(year, month - 1, day) - Date.UTC(year, 0, 1)) / 86400000) + 1;
+    return {
+      hour: Number(parts.hour),
+      weekday: WEEKDAY_SHORT.indexOf(parts.weekday),
+      dayOfYear,
+    };
+  } catch {
+    return deviceLocalParts(now);
+  }
+}
+
+// Partes locales desde un desplazamiento UTC en segundos (el forecast
+// con timezone=auto devuelve utc_offset_seconds): la hora local es
+// UTC + offset. El offset es el vigente al pedir el clima (caché 30
+// min), así que el cambio de horario no se queda viejo.
+export function localPartsFromOffset(offsetSeconds, now = new Date()) {
+  if (!Number.isFinite(offsetSeconds)) return deviceLocalParts(now);
+  const shifted = new Date(now.getTime() + offsetSeconds * 1000);
+  const start = Date.UTC(shifted.getUTCFullYear(), 0, 0);
+  return {
+    hour: shifted.getUTCHours(),
+    weekday: shifted.getUTCDay(),
+    dayOfYear: Math.floor((shifted.getTime() - start) / 86400000),
+  };
+}
+
+// Resolución en orden: zona horaria IANA (base o geocoding) → offset UTC
+// del forecast → hora del dispositivo. El saludo NO espera al fetch del
+// clima: la zona geocodificada vive 30 días en caché, así que en la
+// segunda visita la hora ya es la de la ciudad desde el primer pintado.
+export function resolveCityLocalParts({ timezone, utcOffsetSeconds } = {}, now = new Date()) {
+  if (String(timezone || '').trim()) return cityLocalParts(timezone, now);
+  if (Number.isFinite(utcOffsetSeconds)) return localPartsFromOffset(utcOffsetSeconds, now);
+  return deviceLocalParts(now);
 }
 
 // ─── Menú del día ───────────────────────────────────────────────────────────

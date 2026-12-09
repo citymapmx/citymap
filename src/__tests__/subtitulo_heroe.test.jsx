@@ -5,20 +5,34 @@
 // a las 6:00 y de 22:00 a 05:59 el subtítulo es de noche, nunca de
 // desayuno/brunch. La frase rota por día (día del año % nº de frases),
 // estable dentro del día.
+//
+// 8 dic 2026 (reporte de Jonathan con captura de Barcelona): saludo y
+// subtítulo con la HORA LOCAL DE LA CIUDAD, no la del teléfono (en
+// Barcelona eran las 5:00 y el subtítulo hablaba de cena); y con clima
+// notable (lluvia, frío <10°, calor ≥30°) el subtítulo es una
+// recomendación acorde al clima, de un pool por condición que rota igual
+// que el pool por franja.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   HERO_SUBTITLE_POOLS,
   HERO_SUBTITLE_SLOTS,
+  WEATHER_SUBTITLE_POOLS,
   dayOfYear,
+  getHeroGreeting,
   getHeroSubtitle,
   heroSubtitleSlot,
+  pickByDayOfYear,
   pickStableForDay,
 } from '../lib/heroSubtitle.js';
+import { TRANSLATIONS } from '../lib/i18n.js';
+import { EN_TRANSLATIONS } from '../lib/i18n-en.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 // t de mentira que devuelve el respaldo en español (como t(clave, es)).
 const tEs = (_key, fallback) => fallback;
+// t real en inglés (diccionario importado).
+const tEn = (key, fallback) => EN_TRANSLATIONS[key] ?? fallback;
 const PROHIBIDO_NOCHE = ['desayuno', 'brunch', 'empieza tu día', 'empieza el día'];
 
 // 9–15 nov 2026: lunes a domingo (vie 13 = fin de semana para el héroe).
@@ -174,9 +188,19 @@ describe('HomeHero usa el subtítulo por franja, sin aleatorio', () => {
     expect(src).not.toContain('home_hero_msg_');
   });
 
-  it('el saludo grande no se tocó', () => {
+  it('el saludo grande se calcula con la hora local de la ciudad (getHeroGreeting en la lib)', () => {
     const src = read('../components/home/HomeHero.jsx');
-    expect(src).toContain('home_saludo_linda_noche');
+    expect(src).toContain('getHeroGreeting');
+    expect(src).toContain('getHeroSubtitle');
+    // El saludo ya no se calcula en línea en el componente (usaba la
+    // hora del teléfono): vive en heroSubtitle.js, con la zona horaria
+    // de la ciudad.
+    expect(src).not.toContain('home_saludo_linda_noche');
+    expect(src).not.toContain('new Date().getHours()');
+    const lib = read('../lib/heroSubtitle.js');
+    expect(lib).toContain('home_saludo_linda_noche');
+    expect(lib).toContain('home_saludo_buen');
+    expect(lib).toContain('home_saludo_excelente');
     // La clase del efecto Animista en el h1 la cubre animista_heroe.test.js
     // (ese test exige que solo 4 archivos contengan esa cadena; no se
     // repite la cadena aquí para no romperlo).
@@ -192,10 +216,7 @@ describe('HomeHero usa el subtítulo por franja, sin aleatorio', () => {
 // primer render. El arreglo: el héroe calcula el subtítulo en cada
 // render (como el saludo) y `t` cambia de identidad al llegar el
 // diccionario (useTranslation).
-import { EN_TRANSLATIONS } from '../lib/i18n-en.js';
-
 describe('subtítulo en inglés cuando el idioma activo es inglés', () => {
-  const tEn = (key, fallback) => EN_TRANSLATIONS[key] ?? fallback;
 
   it('con t en inglés, la frase sale en inglés, no el respaldo en español', () => {
     // Mar 8 dic 2026, 20:56 (la captura de Jonathan): noche, día
@@ -219,7 +240,7 @@ describe('subtítulo en inglés cuando el idioma activo es inglés', () => {
 
   it('HomeHero calcula el subtítulo en cada render, sin useMemo sobre [t]', () => {
     const src = read('../components/home/HomeHero.jsx');
-    expect(src).toContain('const contextMessage = getHeroSubtitle(t);');
+    expect(src).toContain('const contextMessage = getHeroSubtitle(t, now, { timezone: cityTimezone, utcOffsetSeconds: cityClock.utcOffsetSeconds, weather });');
     expect(src).not.toContain('useMemo(() => getHeroSubtitle(t)');
   });
 
@@ -227,5 +248,137 @@ describe('subtítulo en inglés cuando el idioma activo es inglés', () => {
     const hook = read('../hooks/useTranslation.js');
     expect(hook).toContain('const [i18nTick, setI18nTick] = useState(0);');
     expect(hook).toContain('}, [lang, i18nTick]);');
+  });
+});
+
+describe('saludo y subtítulo con la hora local de la ciudad (8 dic 2026)', () => {
+  // Mismo instante: en el teléfono 21:57 CST del 8 dic; en Barcelona
+  // 04:57 del 9 dic; en Guadalajara 21:57 del 8 dic.
+  const instant = new Date('2026-12-09T03:57:00Z');
+
+  it('Barcelona de madrugada vs Guadalajara de noche, mismo reloj del dispositivo', () => {
+    const bcn = getHeroSubtitle(tEs, instant, { timezone: 'Europe/Madrid' });
+    const gdl = getHeroSubtitle(tEs, instant, { timezone: 'America/Mexico_City' });
+    const madrugada = HERO_SUBTITLE_POOLS.madrugada.weekday.map((e) => e.es);
+    const noche = HERO_SUBTITLE_POOLS.noche.weekday.map((e) => e.es);
+    expect(madrugada).toContain(bcn);
+    expect(noche).toContain(gdl);
+    expect(bcn).not.toBe(gdl);
+    // El bug: con la hora del teléfono, Barcelona decía «Una cena
+    // tranquila para terminar el día» (msg_70, pool de noche).
+    expect(bcn).not.toBe('Una cena tranquila para terminar el día');
+  });
+
+  it('el saludo también es por ciudad: mismo instante, saludo distinto', () => {
+    // 10:57 UTC = 11:57 en Madrid (mañana) y 04:57 en CDMX (noche).
+    const manana = new Date('2026-12-09T10:57:00Z');
+    expect(getHeroGreeting(tEs, manana, { timezone: 'Europe/Madrid' })).toBe('¡Buen miércoles!');
+    expect(getHeroGreeting(tEs, manana, { timezone: 'America/Mexico_City' })).toBe('¡Linda noche!');
+  });
+
+  it('a las 04:57 en Barcelona el saludo aún es de noche (la mañana del saludo empieza a las 05:00, regla sin tocar)', () => {
+    expect(getHeroGreeting(tEs, instant, { timezone: 'Europe/Madrid' })).toBe('¡Linda noche!');
+    const cinco = new Date('2026-12-09T04:00:00Z'); // 05:00 en Madrid
+    expect(getHeroGreeting(tEs, cinco, { timezone: 'Europe/Madrid' })).toBe('¡Buen miércoles!');
+  });
+
+  it('el offset UTC del forecast también resuelve la hora (sin zona IANA)', () => {
+    const bcn = getHeroSubtitle(tEs, instant, { utcOffsetSeconds: 3600 });
+    expect(HERO_SUBTITLE_POOLS.madrugada.weekday.map((e) => e.es)).toContain(bcn);
+    expect(getHeroGreeting(tEs, instant, { utcOffsetSeconds: 3600 })).toBe('¡Linda noche!');
+  });
+
+  it('pickByDayOfYear rota por el día local de la ciudad, no el del dispositivo', () => {
+    const pool = WEATHER_SUBTITLE_POOLS.cold;
+    expect(pickByDayOfYear(pool, 343)).toBe(pool[343 % pool.length]);
+    expect(pickByDayOfYear(pool, 342)).toBe(pool[342 % pool.length]);
+    expect(pickByDayOfYear([], 343)).toBeNull();
+    expect(pickByDayOfYear(null, 343)).toBeNull();
+  });
+});
+
+describe('subtítulo según el clima: pools por condición, en ES e inglés', () => {
+  const instant = new Date('2026-12-09T03:57:00Z');
+
+  it('cada condición tiene un pool de 5 mensajes, sin claves repetidas con el pool por franja', () => {
+    for (const kind of ['rain', 'cold', 'heat']) {
+      expect(WEATHER_SUBTITLE_POOLS[kind]).toHaveLength(5);
+    }
+    const slotKeys = new Set(
+      Object.values(HERO_SUBTITLE_POOLS).flatMap((p) => [...p.weekend, ...p.weekday].map((e) => e.key)),
+    );
+    for (const kind of ['rain', 'cold', 'heat']) {
+      for (const { key } of WEATHER_SUBTITLE_POOLS[kind]) {
+        expect(slotKeys.has(key)).toBe(false);
+      }
+    }
+  });
+
+  it('lluvia, frío y calor salen del pool del clima, no del de la franja', () => {
+    const rain = getHeroSubtitle(tEs, instant, { weather: { code: 63, temp: 22 } });
+    expect(WEATHER_SUBTITLE_POOLS.rain.map((e) => e.es)).toContain(rain);
+    const cold = getHeroSubtitle(tEs, instant, { weather: { code: 0, temp: 6 } });
+    expect(WEATHER_SUBTITLE_POOLS.cold.map((e) => e.es)).toContain(cold);
+    const heat = getHeroSubtitle(tEs, instant, { weather: { code: 0, temp: 33 } });
+    expect(WEATHER_SUBTITLE_POOLS.heat.map((e) => e.es)).toContain(heat);
+  });
+
+  it('la lluvia manda sobre el frío; el frío y el calor no se solapan', () => {
+    expect(WEATHER_SUBTITLE_POOLS.rain.map((e) => e.es)).toContain(
+      getHeroSubtitle(tEs, instant, { weather: { code: 63, temp: 5 } }),
+    );
+    expect(WEATHER_SUBTITLE_POOLS.cold.map((e) => e.es)).toContain(
+      getHeroSubtitle(tEs, instant, { weather: { code: 0, temp: 9 } }),
+    );
+    expect(WEATHER_SUBTITLE_POOLS.heat.map((e) => e.es)).toContain(
+      getHeroSubtitle(tEs, instant, { weather: { code: 0, temp: 30 } }),
+    );
+  });
+
+  it('neutro o sin clima: el subtítulo normal de la franja', () => {
+    const slot = getHeroSubtitle(tEs, instant, { timezone: 'Europe/Madrid' });
+    expect(getHeroSubtitle(tEs, instant, { timezone: 'Europe/Madrid', weather: { code: 0, temp: 21 } })).toBe(slot);
+    expect(getHeroSubtitle(tEs, instant, { timezone: 'Europe/Madrid', weather: null })).toBe(slot);
+    expect(getHeroSubtitle(tEs, instant, { timezone: 'Europe/Madrid' })).toBe(slot);
+  });
+
+  it('el pool del clima rota por día: más de un mensaje distinto en 30 días por condición', () => {
+    for (const [kind, weather] of [
+      ['rain', { code: 63, temp: 22 }],
+      ['cold', { code: 0, temp: 6 }],
+      ['heat', { code: 0, temp: 33 }],
+    ]) {
+      const vistas = new Set();
+      for (let d = 0; d < 30; d++) {
+        const fecha = new Date(2026, 0, 5 + d);
+        vistas.add(getHeroSubtitle(tEs, fecha, { weather }));
+      }
+      expect(vistas.size).toBeGreaterThan(1);
+      expect(vistas.size).toBeLessThanOrEqual(WEATHER_SUBTITLE_POOLS[kind].length);
+    }
+  });
+
+  it('en inglés, las recomendaciones también salen del pool en inglés', () => {
+    // Vancouver en inglés, 6°: frío en inglés.
+    const coldEn = getHeroSubtitle(tEn, instant, { timezone: 'America/Vancouver', weather: { code: 0, temp: 6 } });
+    expect(WEATHER_SUBTITLE_POOLS.cold.map((e) => EN_TRANSLATIONS[e.key])).toContain(coldEn);
+    const rainEn = getHeroSubtitle(tEn, instant, { weather: { code: 63, temp: 22 } });
+    expect(WEATHER_SUBTITLE_POOLS.rain.map((e) => EN_TRANSLATIONS[e.key])).toContain(rainEn);
+    const heatEn = getHeroSubtitle(tEn, instant, { weather: { code: 0, temp: 33 } });
+    expect(WEATHER_SUBTITLE_POOLS.heat.map((e) => EN_TRANSLATIONS[e.key])).toContain(heatEn);
+  });
+
+  it('todas las claves del clima existen en ES e inglés, con texto distinto', () => {
+    const es = read('../lib/i18n.js');
+    const en = read('../lib/i18n-en.js');
+    for (const kind of ['rain', 'cold', 'heat']) {
+      for (const { key, es: textoEs } of WEATHER_SUBTITLE_POOLS[kind]) {
+        expect(es).toContain(`"${key}":`);
+        expect(en).toContain(`"${key}":`);
+        expect(EN_TRANSLATIONS[key]).toBeTruthy();
+        expect(EN_TRANSLATIONS[key]).not.toBe(textoEs);
+        expect(TRANSLATIONS.es[key]).toBe(textoEs);
+      }
+    }
   });
 });

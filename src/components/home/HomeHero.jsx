@@ -9,7 +9,7 @@ import { SRCSET_CARD } from '../../lib/utils.js';
 import { Sk } from '../ui/Skeleton.jsx';
 import Icon from '../ui/Icon.jsx';
 import MiniRouletteWheel from './MiniRouletteWheel.jsx';
-import { getHeroSubtitle } from '../../lib/heroSubtitle.js';
+import { getHeroGreeting, getHeroSubtitle } from '../../lib/heroSubtitle.js';
 import WeatherWidget from './WeatherWidget.jsx';
 
 // Icono de línea de cada categoría del inicio, variante A (4 dic 2026,
@@ -41,7 +41,7 @@ const categoryIcon = (id) => CATEGORY_ICONS[(id || '').trim().toLowerCase()] || 
 export default memo(function HomeHero({
   dark, T, t, search, setSearch,
   locating, detectCity, userCoords, dbReady, cats, activeCat, setActiveCat,
-  activeCity, city, haptic, detectedTown, cities, onSurprise, navigate, cityImg
+  activeCity, city, haptic, detectedTown, cities, onSurprise, navigate, cityImg, now
 }) {
   const routerNavigate = useNavigate();
   // Hoja «Todas las categorías» del chip «Más» (variante 12, 6 dic
@@ -120,16 +120,29 @@ export default memo(function HomeHero({
     };
   }, [hasBg]);
 
-  const getGreeting = () => {
-    const h = new Date().getHours();
-    const days = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
-    const dayKeys = ["home_dia_domingo", "home_dia_lunes", "home_dia_martes", "home_dia_miercoles", "home_dia_jueves", "home_dia_viernes", "home_dia_sabado"];
-    const dayIdx = new Date().getDay();
-    const day = t(dayKeys[dayIdx], days[dayIdx]);
-    if (h >= 5 && h < 12) return `${t("home_saludo_buen", "¡Buen")} ${day}!`;
-    if (h >= 12 && h < 19) return `${t("home_saludo_excelente", "¡Excelente")} ${day}!`;
-    return t("home_saludo_linda_noche", "¡Linda noche!");
-  };
+  // Hora local de la ciudad (8 dic 2026, reporte de Jonathan con captura
+  // de Barcelona): el saludo y el subtítulo usan la hora de la ciudad que
+  // se muestra, no la del teléfono. Fuente de la zona horaria, en orden:
+  // `cities.timezone` en base (solo 6 de 40 ciudades la traen) → zona
+  // geocodificada (caché 30 días, la reporta el widget) → utc_offset_seconds
+  // del forecast → hora del dispositivo. El saludo NO espera al fetch del
+  // clima: con la zona en caché ya es la de la ciudad desde el primer
+  // pintado; en la primera visita se corrige al llegar el geocoding.
+  const [weather, setWeather] = React.useState(null);
+  const [cityClock, setCityClock] = React.useState({ timezone: null, utcOffsetSeconds: null });
+  const cityTimezone = city?.timezone || cityClock.timezone || null;
+  const onCityClock = React.useCallback((patch) => {
+    setCityClock((prev) => {
+      const next = { ...prev, ...patch };
+      if (next.timezone === prev.timezone && next.utcOffsetSeconds === prev.utcOffsetSeconds) return prev;
+      return next;
+    });
+  }, []);
+  const onWeather = React.useCallback((w) => {
+    setWeather((prev) => (prev && prev.temp === w.temp && prev.code === w.code ? prev : w));
+  }, []);
+
+  const greeting = getHeroGreeting(t, now, { timezone: cityTimezone, utcOffsetSeconds: cityClock.utcOffsetSeconds });
 
   // Subtítulo por franja horaria (src/lib/heroSubtitle.js): de noche
   // (22:00–05:59) nunca habla de desayuno/brunch; la frase rota por día,
@@ -140,8 +153,10 @@ export default memo(function HomeHero({
   // respaldo en español del primer render — en Vancouver el saludo ya
   // salía en inglés («Have a lovely evening!») y el subtítulo seguía en
   // español (8 dic 2026, reporte de Jonathan). getHeroSubtitle es barato
-  // y determinista por día, no necesita memo.
-  const contextMessage = getHeroSubtitle(t);
+  // y determinista por día, no necesita memo. Con clima notable (lluvia,
+  // frío <10°, calor ≥30°) la frase es una recomendación acorde al clima;
+  // sin clima cargado, la normal de la franja.
+  const contextMessage = getHeroSubtitle(t, now, { timezone: cityTimezone, utcOffsetSeconds: cityClock.utcOffsetSeconds, weather });
 
 
 
@@ -250,7 +265,7 @@ export default memo(function HomeHero({
                 
               `}</style>
               <h1 className="text-focus-in" style={{ fontFamily: "'Montserrat', sans-serif", fontSize: "clamp(22px, 5.5vw, 28px)", fontWeight: 800, lineHeight: 1.1, margin: 0, letterSpacing: "-0.5px", color: (dark || hasBg) ? "#fff" : T.text }}>
-                {getGreeting()} <span className={hasBg ? undefined : "animated-city"}>{cityName}</span>
+                {greeting} <span className={hasBg ? undefined : "animated-city"}>{cityName}</span>
 
               </h1>
               <p style={{ margin: "6px 0 0 0", fontSize: 14, fontWeight: 600, color: hasBg ? "rgba(255,255,255,0.85)" : (dark ? "rgba(255,255,255,0.7)" : "#6B7280") }}>
@@ -262,7 +277,7 @@ export default memo(function HomeHero({
                   bloque del título, así que se oculta al buscar, como el
                   saludo. Si no hay coords o no hay internet, no se
                   pinta nada. */}
-              <WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} />
+              <WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} />
             </div>
           );
         })()}

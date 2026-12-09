@@ -4,15 +4,19 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
+  cityLocalParts,
+  deviceLocalParts,
   filterTodaySpecials,
   geocodeCityUrl,
   geocodedCoordsCacheKey,
   GEOCODED_COORDS_TTL_MS,
   isPaidPlan,
+  localPartsFromOffset,
   normalizeQuery,
   openMeteoUrl,
   parseCachedGeocodedCoords,
   pickGeocodeResult,
+  resolveCityLocalParts,
   resolveWeatherCoords,
   SEARCH_LOG_DEDUPE_MS,
   shouldLogQuery,
@@ -50,9 +54,12 @@ describe('clima: mapeo de weather_code (Open-Meteo / WMO)', () => {
     expect(weatherCondition(undefined).label).toBe('Clima no disponible');
   });
 
-  it('la URL de Open-Meteo es la del encargo (sin llave)', () => {
+  it('la URL de Open-Meteo es la del encargo (sin llave, timezone=auto)', () => {
+    // timezone=auto (8 dic 2026): el America/Mexico_City fijo estaba mal
+    // para cualquier ciudad fuera de México; con auto el «current» viene
+    // en la hora local de la ciudad y la respuesta trae utc_offset_seconds.
     expect(openMeteoUrl(20.67, -103.35)).toBe(
-      'https://api.open-meteo.com/v1/forecast?latitude=20.67&longitude=-103.35&current=temperature_2m,weather_code&timezone=America/Mexico_City',
+      'https://api.open-meteo.com/v1/forecast?latitude=20.67&longitude=-103.35&current=temperature_2m,weather_code&timezone=auto',
     );
     expect(weatherCacheKey(20.6767, -103.3474)).toBe('citymap_weather_20.68_-103.35');
   });
@@ -71,14 +78,24 @@ describe('clima: línea de plan según el clima', () => {
     expect(weatherPlanKind(2, 35)).toBe('heat');
   });
 
-  it('29° o menos sin lluvia → línea neutra', () => {
+  it('frío <10° sin lluvia → algo caliente / bajo techo', () => {
+    expect(weatherPlanKind(0, 9)).toBe('cold');
+    expect(weatherPlanKind(0, 6)).toBe('cold');
+    expect(weatherPlanKind(3, 0)).toBe('cold');
+    expect(weatherPlanKind(0, -2)).toBe('cold');
+  });
+
+  it('10° ya no es frío: neutro (y 29° o menos sin lluvia → línea neutra)', () => {
+    expect(weatherPlanKind(0, 10)).toBe('neutral');
     expect(weatherPlanKind(0, 29)).toBe('neutral');
     expect(weatherPlanKind(3, 18)).toBe('neutral');
     expect(weatherPlanKind(45, 12)).toBe('neutral');
   });
 
-  it('la lluvia manda sobre el calor', () => {
+  it('la lluvia manda sobre el frío y sobre el calor', () => {
     expect(weatherPlanKind(63, 35)).toBe('rain');
+    expect(weatherPlanKind(63, 5)).toBe('rain');
+    expect(weatherPlanKind(95, 2)).toBe('rain');
   });
 });
 
@@ -109,10 +126,12 @@ describe('clima: coordenadas de la ciudad activa', () => {
 
 describe('clima: geocoding de ciudades sin lat/lng en base', () => {
   // Respuesta real de geocoding-api.open-meteo.com para «Vancouver»
-  // (8 dic 2026): Canadá primero, EE. UU. después.
+  // (8 dic 2026): Canadá primero, EE. UU. después. El geocoding trae
+  // `timezone`: es la fuente de la hora local para las ciudades que no
+  // la traen en base (34 de 40).
   const vancouverResults = [
-    { name: 'Vancouver', latitude: 49.24966, longitude: -123.11934, country_code: 'CA' },
-    { name: 'Vancouver', latitude: 45.63873, longitude: -122.66149, country_code: 'US' },
+    { name: 'Vancouver', latitude: 49.24966, longitude: -123.11934, country_code: 'CA', timezone: 'America/Vancouver' },
+    { name: 'Vancouver', latitude: 45.63873, longitude: -122.66149, country_code: 'US', timezone: 'America/Los_Angeles' },
   ];
 
   it('la URL es la de Open-Meteo Geocoding, sin llave, con el nombre codificado', () => {
@@ -123,17 +142,22 @@ describe('clima: geocoding de ciudades sin lat/lng en base', () => {
   });
 
   it('desambigua por country_code: Vancouver CA, no la de EE. UU.', () => {
-    expect(pickGeocodeResult(vancouverResults, 'ca')).toEqual({ lat: 49.24966, lng: -123.11934 });
-    expect(pickGeocodeResult(vancouverResults, 'CA')).toEqual({ lat: 49.24966, lng: -123.11934 });
-    expect(pickGeocodeResult(vancouverResults, 'us')).toEqual({ lat: 45.63873, lng: -122.66149 });
+    expect(pickGeocodeResult(vancouverResults, 'ca')).toEqual({ lat: 49.24966, lng: -123.11934, timezone: 'America/Vancouver' });
+    expect(pickGeocodeResult(vancouverResults, 'CA')).toEqual({ lat: 49.24966, lng: -123.11934, timezone: 'America/Vancouver' });
+    expect(pickGeocodeResult(vancouverResults, 'us')).toEqual({ lat: 45.63873, lng: -122.66149, timezone: 'America/Los_Angeles' });
   });
 
   it('sin coincidencia de país, toma el primer resultado; sin resultados, null', () => {
-    expect(pickGeocodeResult(vancouverResults, 'mx')).toEqual({ lat: 49.24966, lng: -123.11934 });
-    expect(pickGeocodeResult(vancouverResults, null)).toEqual({ lat: 49.24966, lng: -123.11934 });
+    expect(pickGeocodeResult(vancouverResults, 'mx')).toEqual({ lat: 49.24966, lng: -123.11934, timezone: 'America/Vancouver' });
+    expect(pickGeocodeResult(vancouverResults, null)).toEqual({ lat: 49.24966, lng: -123.11934, timezone: 'America/Vancouver' });
     expect(pickGeocodeResult([], 'ca')).toBeNull();
     expect(pickGeocodeResult(null, 'ca')).toBeNull();
     expect(pickGeocodeResult([{ name: 'X' }], 'ca')).toBeNull();
+  });
+
+  it('sin timezone en el resultado, timezone null (no se inventa)', () => {
+    expect(pickGeocodeResult([{ latitude: 49.24, longitude: -123.11, country_code: 'CA' }], 'ca'))
+      .toEqual({ lat: 49.24, lng: -123.11, timezone: null });
   });
 
   it('la caché de coords geocodificadas es por slug y dura 30 días', () => {
@@ -141,8 +165,13 @@ describe('clima: geocoding de ciudades sin lat/lng en base', () => {
     expect(geocodedCoordsCacheKey('Vancouver')).toBe('citymap_weather_geo_vancouver');
     expect(GEOCODED_COORDS_TTL_MS).toBe(30 * 24 * 60 * 60 * 1000);
     const now = 1_700_000_000_000;
+    // Entrada vieja sin timezone: las coords valen, timezone null.
     expect(parseCachedGeocodedCoords(JSON.stringify({ lat: 49.24966, lng: -123.11934, at: now }), now))
-      .toEqual({ lat: 49.24966, lng: -123.11934 });
+      .toEqual({ lat: 49.24966, lng: -123.11934, timezone: null });
+    // Con timezone guardada, vuelve con ella.
+    expect(parseCachedGeocodedCoords(
+      JSON.stringify({ lat: 49.24966, lng: -123.11934, timezone: 'America/Vancouver', at: now }), now,
+    )).toEqual({ lat: 49.24966, lng: -123.11934, timezone: 'America/Vancouver' });
     // Vencida (31 días) y corrupta: null.
     expect(parseCachedGeocodedCoords(
       JSON.stringify({ lat: 49.24966, lng: -123.11934, at: now - 31 * 24 * 60 * 60 * 1000 }), now,
@@ -170,6 +199,51 @@ describe('fechas: «hoy» en la zona horaria de la ciudad', () => {
     const d = new Date('2026-12-08T04:00:00Z');
     expect(todayInTimezone('America/Mexico_City', d)).toBe('2026-12-07');
     expect(todayInTimezone('UTC', d)).toBe('2026-12-08');
+  });
+});
+
+describe('hora local de la ciudad (saludo y subtítulo, 8 dic 2026)', () => {
+  // El instante del reporte de Jonathan: en su teléfono 21:57 CST del
+  // 8 dic; en Barcelona 04:57 del 9 dic; en Vancouver 20:57 del 8 dic
+  // (UTC-7 desde nov 2026, ver test de cityLocalParts).
+  const instant = new Date('2026-12-09T03:57:00Z');
+
+  it('cityLocalParts: mismo instante, hora distinta por ciudad', () => {
+    // OJO Vancouver: desde nov 2026 BC ya no vuelve a PST y se queda en
+    // UTC-7 todo el año (tzdata: 1 nov 2026 09:00 UT → MST, -25200; lo
+    // confirman el `date` del sistema, Node y Open-Meteo en vivo).
+    expect(cityLocalParts('Europe/Madrid', instant)).toEqual({ hour: 4, weekday: 3, dayOfYear: 343 });
+    expect(cityLocalParts('America/Mexico_City', instant)).toEqual({ hour: 21, weekday: 2, dayOfYear: 342 });
+    expect(cityLocalParts('America/Vancouver', instant)).toEqual({ hour: 20, weekday: 2, dayOfYear: 342 });
+  });
+
+  it('localPartsFromOffset: UTC + offset, sin nombre IANA', () => {
+    expect(localPartsFromOffset(3600, instant)).toEqual({ hour: 4, weekday: 3, dayOfYear: 343 });
+    expect(localPartsFromOffset(-21600, instant)).toEqual({ hour: 21, weekday: 2, dayOfYear: 342 });
+    expect(localPartsFromOffset(-25200, instant)).toEqual({ hour: 20, weekday: 2, dayOfYear: 342 });
+  });
+
+  it('resolveCityLocalParts: la zona IANA manda sobre el offset; sin nada, el dispositivo', () => {
+    expect(resolveCityLocalParts({ timezone: 'Europe/Madrid', utcOffsetSeconds: -21600 }, instant))
+      .toEqual({ hour: 4, weekday: 3, dayOfYear: 343 });
+    expect(resolveCityLocalParts({ utcOffsetSeconds: 3600 }, instant))
+      .toEqual({ hour: 4, weekday: 3, dayOfYear: 343 });
+    const device = resolveCityLocalParts({}, instant);
+    expect(device).toEqual(deviceLocalParts(instant));
+    expect(resolveCityLocalParts(undefined, instant)).toEqual(deviceLocalParts(instant));
+  });
+
+  it('zona inválida o ausente: cae a la hora del dispositivo, sin lanzar', () => {
+    expect(cityLocalParts('Zona/NoExiste', instant)).toEqual(deviceLocalParts(instant));
+    expect(cityLocalParts('', instant)).toEqual(deviceLocalParts(instant));
+    expect(cityLocalParts(null, instant)).toEqual(deviceLocalParts(instant));
+    expect(localPartsFromOffset(null, instant)).toEqual(deviceLocalParts(instant));
+    expect(localPartsFromOffset(undefined, instant)).toEqual(deviceLocalParts(instant));
+  });
+
+  it('deviceLocalParts coincide con los métodos del Date', () => {
+    expect(deviceLocalParts(instant).hour).toBe(instant.getHours());
+    expect(deviceLocalParts(instant).weekday).toBe(instant.getDay());
   });
 });
 
@@ -273,7 +347,7 @@ describe('cableado «del día» en el inicio y el admin', () => {
     const view = read('../views/HomeView.jsx');
     expect(view).not.toContain('WeatherWidget');
     const hero = read('../components/home/HomeHero.jsx');
-    expect(hero).toContain('<WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} />');
+    expect(hero).toContain('<WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} />');
     // Entre el subtítulo y el buscador: después del mensaje de contexto y
     // antes de la fila del buscador.
     expect(hero.indexOf('contextMessage')).toBeLessThan(hero.indexOf('<WeatherWidget'));
@@ -297,6 +371,12 @@ describe('cableado «del día» en el inicio y el admin', () => {
     expect(widget).toContain('openMeteoUrl(coords.lat, coords.lng)');
     expect(widget).toContain('WEATHER_CACHE_TTL_MS');
     expect(widget).toContain('if (!coords || !weather) return null;');
+    // El widget reporta el clima y la hora local al héroe (8 dic 2026):
+    // la zona geocodificada y el utc_offset_seconds del forecast.
+    expect(widget).toContain('onWeather?.(current)');
+    expect(widget).toContain('onCityClock?.({ timezone: coords.timezone })');
+    expect(widget).toContain('onCityClock?.({ utcOffsetSeconds: offset })');
+    expect(widget).toContain('utc_offset_seconds');
   });
 
   it('el hero pasa la ciudad activa al buscador para registrar la búsqueda', () => {
