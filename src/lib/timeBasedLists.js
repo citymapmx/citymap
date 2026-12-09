@@ -32,12 +32,12 @@ export function hasTag(b, tag) {
   return Array.isArray(b?.tags) && b.tags.some(t => typeof t === "string" && t.toLowerCase() === tag);
 }
 
-// Noche (17:00-04:00): restaurantes, cafeterías y bares/antros, o con tag "cenas".
+// Noche (19:00-04:00): restaurantes, cafeterías y bares/antros, o con tag "cenas".
 export function isNightSpot(b) {
   return NIGHT_CATEGORIES.has(businessCategory(b)) || hasTag(b, "cenas");
 }
 
-// Mediodía (12:00-17:00): lugares para comer, o con tag "comidas".
+// Mediodía (12:00-19:00): lugares para comer, o con tag "comidas".
 export function isLunchSpot(b) {
   return LUNCH_CATEGORIES.has(businessCategory(b)) || hasTag(b, "comidas");
 }
@@ -53,9 +53,11 @@ export function isFoodSpot(b) {
   return ["restaurantes", "restaurante", "cafeterias", "cafeteria", "cafe"].includes(businessCategory(b));
 }
 
-// Franja según la hora local (0-23).
+// Franja según la hora local (0-23). La noche arranca a las 19:00
+// (8 dic 2026, reporte de Jonathan: a las 17:49 ya salía
+// "Para cerrar el día" y se veía muy temprano).
 export function getTimeSlot(hour) {
-  if (hour >= 17 || hour < 4) return { key: "night", title: "Para cerrar el día" };
+  if (hour >= 19 || hour < 4) return { key: "night", title: "Para cerrar el día" };
   if (hour >= 12) return { key: "lunch", title: "Hora de comer" };
   return { key: "morning", title: "Para iniciar el día" };
 }

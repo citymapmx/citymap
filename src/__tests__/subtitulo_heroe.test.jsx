@@ -34,7 +34,8 @@ describe('franjas horarias del subtítulo', () => {
     expect(heroSubtitleSlot(13)).toBe('mediodia');
     expect(heroSubtitleSlot(14)).toBe('tarde');
     expect(heroSubtitleSlot(17)).toBe('tarde');
-    expect(heroSubtitleSlot(18)).toBe('noche');
+    expect(heroSubtitleSlot(18)).toBe('tarde');
+    expect(heroSubtitleSlot(19)).toBe('noche');
     expect(heroSubtitleSlot(21)).toBe('noche');
     expect(heroSubtitleSlot(22)).toBe('madrugada');
     expect(heroSubtitleSlot(23)).toBe('madrugada');
@@ -77,6 +78,30 @@ describe('de noche nunca se habla de desayuno ni de empezar el día', () => {
         }
       }
     }
+  });
+
+  it('la frase "antes de que caiga la noche" solo sale desde las 19:00 (8 dic 2026, reporte de Jonathan)', () => {
+    const NIGHT_MSG = 'Descubre algo nuevo antes de que caiga la noche';
+    // En el pool de noche, no en el de tarde.
+    const nocheKeys = HERO_SUBTITLE_POOLS.noche.weekday.map((e) => e.key);
+    const tardeKeys = [
+      ...HERO_SUBTITLE_POOLS.tarde.weekend.map((e) => e.key),
+      ...HERO_SUBTITLE_POOLS.tarde.weekday.map((e) => e.key),
+    ];
+    expect(nocheKeys).toContain('home_hero_msg_66');
+    expect(tardeKeys).not.toContain('home_hero_msg_66');
+    // A las 17:49 nunca sale, en ningún día de una semana.
+    for (let day = 9; day <= 15; day++) {
+      expect(getHeroSubtitle(tEs, at(day, 17, 49))).not.toBe(NIGHT_MSG);
+    }
+    // Desde las 19:00 sí rota y aparece a lo largo de 30 días.
+    const vistas = new Set();
+    for (let d = 0; d < 30; d++) {
+      const fecha = new Date(2026, 0, 5 + d); // enero 2026, lunes 5 en adelante
+      fecha.setHours(19, 5, 0, 0);
+      vistas.add(getHeroSubtitle(tEs, fecha));
+    }
+    expect(vistas).toContain(NIGHT_MSG);
   });
 
   it('ninguna frase del pool de madrugada menciona desayuno/brunch', () => {

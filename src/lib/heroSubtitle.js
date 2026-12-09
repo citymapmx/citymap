@@ -93,7 +93,6 @@ export const HERO_SUBTITLE_POOLS = {
       { key: 'home_hero_msg_29', es: 'Escapa de la rutina y descubre algo nuevo' },
       { key: 'home_hero_msg_30', es: '¿Qué plan hay para salir del trabajo?' },
       { key: 'home_hero_msg_65', es: 'La tarde pide una pausa: ¿un café?' },
-      { key: 'home_hero_msg_66', es: 'Descubre algo nuevo antes de que caiga la noche' },
     ],
   },
   noche: {
@@ -114,19 +113,24 @@ export const HERO_SUBTITLE_POOLS = {
       { key: 'home_hero_msg_40', es: 'Relájate en un buen bar o terraza' },
       { key: 'home_hero_msg_69', es: 'Después del trabajo, la ciudad te espera' },
       { key: 'home_hero_msg_70', es: 'Una cena tranquila para terminar el día' },
+      // En el pool de noche desde el 8 dic 2026 (reporte de Jonathan):
+      // en tarde salía desde las 14:00 y a las 17:49 ya hablaba de que
+      // "caiga la noche", muy temprano. Solo aparece desde las 19:00.
+      { key: 'home_hero_msg_66', es: 'Descubre algo nuevo antes de que caiga la noche' },
     ],
   },
 };
 
 // Franja horaria del subtítulo según la hora (0–23). La mañana empieza
 // a las 6:00, como el saludo "¡Buen {día}!": de 0:00 a 5:59 y de 22:00
-// a 23:59 es madrugada/noche.
+// a 23:59 es madrugada/noche. La noche arranca a las 19:00 (8 dic 2026,
+// reporte de Jonathan: a las 17:49 el subtítulo ya hablaba de la noche).
 export function heroSubtitleSlot(hour) {
   const h = ((hour % 24) + 24) % 24;
   if (h < 6 || h >= 22) return 'madrugada';
   if (h < 11) return 'manana';
   if (h < 14) return 'mediodia';
-  if (h < 18) return 'tarde';
+  if (h < 19) return 'tarde';
   return 'noche';
 }
 
