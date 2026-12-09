@@ -377,7 +377,7 @@ export default memo(function HomeHero({
             <div className="hero-search-magic-container">
               <div className="hero-search-magic-inner"></div>
             </div>
-            <DebouncedSearchBar initialValue={search} onSearch={setSearch} dark={dark} citySlug={activeCity} />
+            <DebouncedSearchBar initialValue={search} onSearch={setSearch} dark={dark} />
         </div>
 
         {/* Botón «Sorpréndeme»: mini ruleta que gira despacio (opción 2 de

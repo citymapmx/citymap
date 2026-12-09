@@ -35,7 +35,6 @@ import SurpriseModal from "../components/SurpriseModal.jsx";
 import HomeTopGrids from "../components/home/HomeTopGrids.jsx";
 import HomeHero from "../components/home/HomeHero.jsx";
 import DailySpecialsSection from "../components/home/DailySpecialsSection.jsx";
-import TopSearchesSection from "../components/home/TopSearchesSection.jsx";
 
 // Seed determinista que rota cada 6 horas (0-5, 6-11, 12-17, 18-23)
 const CURRENT_SEED = (() => {
@@ -400,17 +399,15 @@ export default function HomeView({ isBackground }) {
           {/* ── HERO HEADER ── */}
           <HomeHero dark={dark} T={T} t={t} search={search} setSearch={setSearch} locating={locating} detectCity={detectCity} userCoords={userCoords} dbReady={dbReady} cats={cats} activeCat={activeCat} setActiveCat={setActiveCat} activeCity={activeCity} city={city} cities={cities} haptic={haptic} detectedTown={detectedTown} onSurprise={() => { haptic("light"); setShowSurprise(true); }} navigate={navigate} cityImg={cityImg} now={now} />
 
-          {/* ── DEL DÍA (8 dic 2026, ideas 1, 4 y 7) ── menú del día y lo
-              más buscado hoy. El clima ya no vive aquí: opción A (8 dic
-              2026) lo pone mínimo (solo emoji y grados) en el hero,
-              arriba del buscador. Cada pieza se oculta sola si no tiene
-              datos (sin huecos ni errores visibles). Solo en «explorar»
-              y sin búsqueda, como el resto de secciones. */}
+          {/* ── DEL DÍA (8 dic 2026) ── solo el menú del día. «Lo más
+              buscado hoy» se quitó el 9 dic 2026 (se veía mal: solo las
+              búsquedas de prueba de Jonathan). El clima ya no vive aquí:
+              opción A (8 dic 2026) lo pone mínimo (solo emoji y grados)
+              en el hero, arriba del buscador. La pieza se oculta sola si
+              no tiene datos (sin huecos ni errores visibles). Solo en
+              «explorar» y sin búsqueda, como el resto de secciones. */}
           {!search && activeCat === "explorar" && (
             <DailySpecialsSection activeCity={activeCity} cities={cities} dark={dark} T={T} t={t} navigate={navigate} />
-          )}
-          {!search && activeCat === "explorar" && (
-            <TopSearchesSection activeCity={activeCity} cities={cities} dark={dark} T={T} t={t} onSelect={(q) => setSearch(q)} />
           )}
 
           {/* ── CERCA DE TI ── negocios a ≤15 km por distancia real, sin
