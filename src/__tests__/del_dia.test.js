@@ -5,9 +5,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   filterTodaySpecials,
+  geocodeCityUrl,
+  geocodedCoordsCacheKey,
+  GEOCODED_COORDS_TTL_MS,
   isPaidPlan,
   normalizeQuery,
   openMeteoUrl,
+  parseCachedGeocodedCoords,
+  pickGeocodeResult,
   resolveWeatherCoords,
   SEARCH_LOG_DEDUPE_MS,
   shouldLogQuery,
@@ -88,13 +93,75 @@ describe('clima: coordenadas de la ciudad activa', () => {
     expect(resolveWeatherCoords(cities, 'tlaquepaque')).toEqual({ lat: 20.6407, lng: -103.293 });
   });
 
-  it('sin lat/lng en la activa, cae a Guadalajara', () => {
-    expect(resolveWeatherCoords(cities, 'madrid')).toEqual({ lat: 20.6767, lng: -103.3474 });
+  it('sin lat/lng en la activa, NO cae a Guadalajara en silencio: null', () => {
+    // 8 dic 2026 (reporte de Jonathan, captura de Vancouver): Vancouver
+    // no trae lat/lng en base y la caída a Guadalajara le pintaba 20°,
+    // la temperatura de Guadalajara. La ciudad sin coords se resuelve
+    // por geocoding en el widget (ver tests de abajo); aquí, null.
+    expect(resolveWeatherCoords(cities, 'madrid')).toBeNull();
   });
 
   it('sin Guadalajara tampoco, devuelve null (widget oculto)', () => {
     expect(resolveWeatherCoords([{ slug: 'madrid', lat: null, lng: null }], 'madrid')).toBeNull();
     expect(resolveWeatherCoords([], 'guadalajara')).toBeNull();
+  });
+});
+
+describe('clima: geocoding de ciudades sin lat/lng en base', () => {
+  // Respuesta real de geocoding-api.open-meteo.com para «Vancouver»
+  // (8 dic 2026): Canadá primero, EE. UU. después.
+  const vancouverResults = [
+    { name: 'Vancouver', latitude: 49.24966, longitude: -123.11934, country_code: 'CA' },
+    { name: 'Vancouver', latitude: 45.63873, longitude: -122.66149, country_code: 'US' },
+  ];
+
+  it('la URL es la de Open-Meteo Geocoding, sin llave, con el nombre codificado', () => {
+    expect(geocodeCityUrl('Vancouver')).toBe(
+      'https://geocoding-api.open-meteo.com/v1/search?name=Vancouver&count=5&language=es&format=json',
+    );
+    expect(geocodeCityUrl('San Pedro Garza García')).toContain('name=San%20Pedro%20Garza%20Garc%C3%ADa');
+  });
+
+  it('desambigua por country_code: Vancouver CA, no la de EE. UU.', () => {
+    expect(pickGeocodeResult(vancouverResults, 'ca')).toEqual({ lat: 49.24966, lng: -123.11934 });
+    expect(pickGeocodeResult(vancouverResults, 'CA')).toEqual({ lat: 49.24966, lng: -123.11934 });
+    expect(pickGeocodeResult(vancouverResults, 'us')).toEqual({ lat: 45.63873, lng: -122.66149 });
+  });
+
+  it('sin coincidencia de país, toma el primer resultado; sin resultados, null', () => {
+    expect(pickGeocodeResult(vancouverResults, 'mx')).toEqual({ lat: 49.24966, lng: -123.11934 });
+    expect(pickGeocodeResult(vancouverResults, null)).toEqual({ lat: 49.24966, lng: -123.11934 });
+    expect(pickGeocodeResult([], 'ca')).toBeNull();
+    expect(pickGeocodeResult(null, 'ca')).toBeNull();
+    expect(pickGeocodeResult([{ name: 'X' }], 'ca')).toBeNull();
+  });
+
+  it('la caché de coords geocodificadas es por slug y dura 30 días', () => {
+    expect(geocodedCoordsCacheKey('vancouver')).toBe('citymap_weather_geo_vancouver');
+    expect(geocodedCoordsCacheKey('Vancouver')).toBe('citymap_weather_geo_vancouver');
+    expect(GEOCODED_COORDS_TTL_MS).toBe(30 * 24 * 60 * 60 * 1000);
+    const now = 1_700_000_000_000;
+    expect(parseCachedGeocodedCoords(JSON.stringify({ lat: 49.24966, lng: -123.11934, at: now }), now))
+      .toEqual({ lat: 49.24966, lng: -123.11934 });
+    // Vencida (31 días) y corrupta: null.
+    expect(parseCachedGeocodedCoords(
+      JSON.stringify({ lat: 49.24966, lng: -123.11934, at: now - 31 * 24 * 60 * 60 * 1000 }), now,
+    )).toBeNull();
+    expect(parseCachedGeocodedCoords('no-json', now)).toBeNull();
+    expect(parseCachedGeocodedCoords(JSON.stringify({ lat: null, lng: -123.1, at: now }), now)).toBeNull();
+    expect(parseCachedGeocodedCoords(null, now)).toBeNull();
+  });
+
+  it('el widget geocodifica cuando no hay coords en base y nunca usa las de Guadalajara', () => {
+    const widget = read('../components/home/WeatherWidget.jsx');
+    expect(widget).toContain('geocodeCityUrl(');
+    expect(widget).toContain('pickGeocodeResult(');
+    expect(widget).toContain('geocodedCoordsCacheKey(');
+    expect(widget).toContain('parseCachedGeocodedCoords(');
+    expect(widget).toContain('city.country_code');
+    const lib = read('../lib/delDia.js');
+    // resolveWeatherCoords ya no menciona Guadalajara: la caída murió.
+    expect(lib.slice(lib.indexOf('export function resolveWeatherCoords'), lib.indexOf('// ─── Geocoding'))).not.toContain('guadalajara');
   });
 });
 
