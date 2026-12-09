@@ -10,6 +10,7 @@ import {
   geocodeCityUrl,
   geocodedCoordsCacheKey,
   GEOCODED_COORDS_TTL_MS,
+  isDaytime,
   isPaidPlan,
   localPartsFromOffset,
   normalizeQuery,
@@ -54,14 +55,88 @@ describe('clima: mapeo de weather_code (Open-Meteo / WMO)', () => {
     expect(weatherCondition(undefined).label).toBe('Clima no disponible');
   });
 
-  it('la URL de Open-Meteo es la del encargo (sin llave, timezone=auto)', () => {
+  it('la URL de Open-Meteo es la del encargo (sin llave, timezone=auto, is_day)', () => {
     // timezone=auto (8 dic 2026): el America/Mexico_City fijo estaba mal
     // para cualquier ciudad fuera de México; con auto el «current» viene
     // en la hora local de la ciudad y la respuesta trae utc_offset_seconds.
+    // is_day (9 dic 2026): sin él, a medianoche el icono era un sol.
     expect(openMeteoUrl(20.67, -103.35)).toBe(
-      'https://api.open-meteo.com/v1/forecast?latitude=20.67&longitude=-103.35&current=temperature_2m,weather_code&timezone=auto',
+      'https://api.open-meteo.com/v1/forecast?latitude=20.67&longitude=-103.35&current=temperature_2m,weather_code,is_day&timezone=auto',
     );
     expect(weatherCacheKey(20.6767, -103.3474)).toBe('citymap_weather_20.68_-103.35');
+  });
+});
+
+describe('clima: icono de día y de noche (9 dic 2026)', () => {
+  // Reporte de Jonathan con captura a medianoche: «Es de noche y en el
+  // clima sale un sol» (☀️ 17° a las 00:02 en Guadalajara). De noche, luna.
+  it('despejado: sol de día, luna de noche', () => {
+    expect(weatherCondition(0, true).icon).toBe('☀️');
+    expect(weatherCondition(0, 1).icon).toBe('☀️');
+    expect(weatherCondition(0, false).icon).toBe('🌙');
+    expect(weatherCondition(0, 0).icon).toBe('🌙');
+  });
+
+  it('mayormente despejado y parcialmente nublado: sin sol de noche', () => {
+    expect(weatherCondition(1, true).icon).toBe('🌤️');
+    expect(weatherCondition(1, false).icon).toBe('🌙');
+    expect(weatherCondition(2, true).icon).toBe('⛅');
+    expect(weatherCondition(2, false).icon).toBe('🌙');
+  });
+
+  it('nublado, niebla, lluvia, nieve y tormenta: igual de día y de noche', () => {
+    expect(weatherCondition(3, false).icon).toBe('☁️');
+    expect(weatherCondition(45, false).icon).toBe('🌫️');
+    expect(weatherCondition(63, false).icon).toBe('🌧️');
+    expect(weatherCondition(71, false).icon).toBe('🌨️');
+    expect(weatherCondition(95, false).icon).toBe('⛈️');
+    expect(weatherCondition(3, true).icon).toBe('☁️');
+    expect(weatherCondition(63, true).icon).toBe('🌧️');
+  });
+
+  it('llovizna: sol tras la nube de día, solo lluvia de noche', () => {
+    expect(weatherCondition(51, true).icon).toBe('🌦️');
+    expect(weatherCondition(51, false).icon).toBe('🌧️');
+    expect(weatherCondition(55, false).icon).toBe('🌧️');
+  });
+
+  it('sin is_day (llamada vieja): día, y la etiqueta no cambia de noche', () => {
+    expect(weatherCondition(0).icon).toBe('☀️');
+    expect(weatherCondition(0, false).label).toBe('Despejado');
+    expect(weatherCondition(999, false).label).toBe('Clima no disponible');
+    expect(weatherCondition(999, false).icon).toBe('🌡️');
+  });
+
+  it('isDaytime: is_day manda; sin él, la hora local de la ciudad', () => {
+    // is_day del forecast, sin importar la hora del instante.
+    const noon = new Date('2026-12-09T18:00:00Z');
+    expect(isDaytime({ isDay: 1 }, noon)).toBe(true);
+    expect(isDaytime({ isDay: 0 }, noon)).toBe(false);
+    // Guadalajara 00:02 (medianoche, el reporte): de noche.
+    const gdlMidnight = new Date('2026-12-09T06:02:00Z');
+    expect(isDaytime({ utcOffsetSeconds: -21600 }, gdlMidnight)).toBe(false);
+    expect(isDaytime({ timezone: 'America/Mexico_City' }, gdlMidnight)).toBe(false);
+    // Guadalajara al mediodía: de día.
+    expect(isDaytime({ utcOffsetSeconds: -21600 }, noon)).toBe(true);
+    // Barcelona de madrugada con el teléfono en noche de México: el
+    // instante 2026-12-09T03:57:00Z son las 21:57 en México y las
+    // 04:57 en Barcelona; en los dos lados es de noche, pero a las
+    // 11:00 UTC Madrid ya es mediodía y México sigue de madrugada.
+    const bcnDawn = new Date('2026-12-09T03:57:00Z');
+    expect(isDaytime({ timezone: 'Europe/Madrid' }, bcnDawn)).toBe(false);
+    expect(isDaytime({ utcOffsetSeconds: 3600 }, bcnDawn)).toBe(false);
+    const bcnNoon = new Date('2026-12-09T11:00:00Z');
+    expect(isDaytime({ timezone: 'Europe/Madrid' }, bcnNoon)).toBe(true);
+    expect(isDaytime({ utcOffsetSeconds: -21600 }, bcnNoon)).toBe(false);
+  });
+
+  it('el widget pide is_day, lo guarda y pinta el icono con isDaytime', () => {
+    const widget = read('../components/home/WeatherWidget.jsx');
+    expect(widget).toContain('is_day');
+    expect(widget).toContain('isDaytime(');
+    expect(widget).toContain('weatherCondition(weather.code, day)');
+    // Caché vieja sin is_day: no vale, se vuelve a pedir.
+    expect(widget).toContain('cached.data.isDay === 0 || cached.data.isDay === 1');
   });
 });
 

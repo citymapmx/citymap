@@ -26,6 +26,7 @@ import React from 'react';
 import {
   geocodeCityUrl,
   geocodedCoordsCacheKey,
+  isDaytime,
   openMeteoUrl,
   parseCachedGeocodedCoords,
   pickGeocodeResult,
@@ -113,7 +114,12 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWe
     const key = weatherCacheKey(coords.lat, coords.lng);
     try {
       const cached = JSON.parse(localStorage.getItem(key) || 'null');
-      if (cached && cached.at && Date.now() - cached.at < WEATHER_CACHE_TTL_MS && cached.data) {
+      // Entrada vieja sin is_day (de antes del 9 dic 2026): no vale,
+      // se vuelve a pedir para que el icono sepa si es de noche.
+      if (
+        cached && cached.at && Date.now() - cached.at < WEATHER_CACHE_TTL_MS && cached.data &&
+        (cached.data.isDay === 0 || cached.data.isDay === 1)
+      ) {
         setWeather(cached.data);
         onWeather?.(cached.data);
         if (Number.isFinite(cached.data.utcOffsetSeconds)) {
@@ -131,11 +137,14 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWe
         // timezone=auto: el forecast trae utc_offset_seconds, el
         // desplazamiento vigente de la ciudad; alimenta la hora local
         // del saludo cuando no hay zona IANA (ni en base ni geocodificada).
+        // is_day: 1 de día, 0 de noche, en la hora local de la ciudad.
         const offset = Number(data.utc_offset_seconds);
+        const isDay = data.current.is_day;
         const current = {
           temp: data.current.temperature_2m,
           code: data.current.weather_code,
           ...(Number.isFinite(offset) ? { utcOffsetSeconds: offset } : {}),
+          ...(isDay === 0 || isDay === 1 ? { isDay } : {}),
         };
         try {
           localStorage.setItem(key, JSON.stringify({ at: Date.now(), data: current }));
@@ -155,7 +164,15 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWe
   }, [coords, onWeather, onCityClock]);
 
   if (!coords || !weather) return null;
-  const condition = weatherCondition(weather.code);
+  // De noche, luna y no sol (9 dic 2026): el día/noche es el de la
+  // ciudad que se muestra — is_day del forecast; sin él, la hora local
+  // por la cadena de la #636 (zona IANA, offset UTC, dispositivo).
+  const day = isDaytime({
+    isDay: weather.isDay,
+    timezone: (city && city.timezone) || (geoCoords && geoCoords.timezone) || null,
+    utcOffsetSeconds: weather.utcOffsetSeconds,
+  });
+  const condition = weatherCondition(weather.code, day);
   const temp =
     typeof weather.temp === 'number' ? `${Math.round(weather.temp)}°` : null;
   if (temp === null) return null;

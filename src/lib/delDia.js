@@ -43,9 +43,41 @@ export const WEATHER_CONDITIONS = {
 
 const WEATHER_UNKNOWN = { label: 'Clima no disponible', icon: '🌡️', kind: 'unknown' };
 
-export function weatherCondition(code) {
+// Iconos de noche (9 dic 2026, reporte de Jonathan: a medianoche el
+// clima mostraba un sol). De día el icono lleva sol; de noche, luna:
+// despejado / mayormente despejado / parcialmente nublado → 🌙, y la
+// llovizna (🌦️, sol tras la nube de lluvia) → 🌧️. Nublado, niebla,
+// lluvia, nieve y tormenta no llevan sol y quedan igual de día y de
+// noche. La etiqueta no cambia: «Despejado» vale de día y de noche.
+const NIGHT_ICON_BY_CODE = {
+  0: '🌙',
+  1: '🌙',
+  2: '🌙',
+  51: '🌧️',
+  53: '🌧️',
+  55: '🌧️',
+  56: '🌧️',
+  57: '🌧️',
+};
+
+export function weatherCondition(code, isDay = true) {
   if (code === null || code === undefined) return WEATHER_UNKNOWN;
-  return WEATHER_CONDITIONS[Number(code)] || WEATHER_UNKNOWN;
+  const cond = WEATHER_CONDITIONS[Number(code)] || WEATHER_UNKNOWN;
+  const night = isDay === 0 || isDay === false;
+  const nightIcon = night ? NIGHT_ICON_BY_CODE[Number(code)] : null;
+  return nightIcon ? { ...cond, icon: nightIcon } : cond;
+}
+
+// Día o noche en la CIUDAD que se muestra, no en el teléfono (9 dic
+// 2026). Fuente principal: `is_day` del forecast (Open-Meteo lo calcula
+// con el amanecer y el atardecer del lugar, con timezone=auto). Sin
+// `is_day` (respuesta vieja), la hora local de la ciudad por la cadena
+// de la #636: de 6:00 a 19:00 es de día.
+export function isDaytime({ isDay, timezone, utcOffsetSeconds } = {}, now = new Date()) {
+  if (isDay === 1 || isDay === true) return true;
+  if (isDay === 0 || isDay === false) return false;
+  const { hour } = resolveCityLocalParts({ timezone, utcOffsetSeconds }, now);
+  return hour >= 6 && hour < 19;
 }
 
 // Una línea de plan según el clima: lluvia → bajo techo; frío <10° →
@@ -63,7 +95,9 @@ export function openMeteoUrl(lat, lng) {
   // timezone=auto: el «current» viene en la hora local de la ciudad y
   // la respuesta trae utc_offset_seconds. El America/Mexico_City fijo
   // estaba mal para cualquier ciudad fuera de México (8 dic 2026).
-  return `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code&timezone=auto`;
+  // is_day (9 dic 2026): 1 de día, 0 de noche, en la hora local de la
+  // ciudad — sin él, a medianoche el icono era un sol.
+  return `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,weather_code,is_day&timezone=auto`;
 }
 
 export const WEATHER_CACHE_TTL_MS = 30 * 60 * 1000;
