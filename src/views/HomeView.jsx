@@ -398,7 +398,7 @@ export default function HomeView({ isBackground }) {
   return (
     <div data-city-home={activeCity} style={{ paddingBottom: 84, position: "relative", ...viewStyle }}>
           {/* ── HERO HEADER ── */}
-          <HomeHero dark={dark} T={T} t={t} search={search} setSearch={setSearch} locating={locating} detectCity={detectCity} userCoords={userCoords} dbReady={dbReady} cats={cats} activeCat={activeCat} setActiveCat={setActiveCat} activeCity={activeCity} city={city} cities={cities} haptic={haptic} detectedTown={detectedTown} onSurprise={() => { haptic("light"); setShowSurprise(true); }} navigate={navigate} cityImg={cityImg} />
+          <HomeHero dark={dark} T={T} t={t} search={search} setSearch={setSearch} locating={locating} detectCity={detectCity} userCoords={userCoords} dbReady={dbReady} cats={cats} activeCat={activeCat} setActiveCat={setActiveCat} activeCity={activeCity} city={city} cities={cities} haptic={haptic} detectedTown={detectedTown} onSurprise={() => { haptic("light"); setShowSurprise(true); }} navigate={navigate} cityImg={cityImg} now={now} />
 
           {/* ── DEL DÍA (8 dic 2026, ideas 1, 4 y 7) ── menú del día y lo
               más buscado hoy. El clima ya no vive aquí: opción A (8 dic

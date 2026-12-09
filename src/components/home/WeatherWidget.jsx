@@ -13,6 +13,15 @@
 // tarjeta, sin la condición («Despejado») y sin la línea de plan. La
 // condición solo vive en el `aria-label`, para el lector de pantalla.
 // La tarjeta grande bajo las categorías se quitó (misma fecha).
+//
+// El widget además alimenta el saludo y el subtítulo del héroe (8 dic
+// 2026): `onWeather({ temp, code })` para la recomendación según el
+// clima, y `onCityClock({ timezone })` / `({ utcOffsetSeconds })` para
+// la hora local de la ciudad. La zona horaria geocodificada se guarda
+// junto con las coords (30 días) para que el saludo no espere al fetch
+// del clima; el offset UTC viene del forecast con timezone=auto y se
+// guarda junto con el clima (30 min). Sin coords, sin geocoding o sin
+// internet, simplemente no se pinta nada y no se reporta nada.
 import React from 'react';
 import {
   geocodeCityUrl,
@@ -26,7 +35,7 @@ import {
   WEATHER_CACHE_TTL_MS,
 } from '../../lib/delDia.js';
 
-export default function WeatherWidget({ cities, activeCity, dark, hasBg, T }) {
+export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWeather, onCityClock }) {
   const city = React.useMemo(
     () => (Array.isArray(cities) ? cities.find((c) => c.slug === activeCity) : undefined),
     [cities, activeCity],
@@ -45,6 +54,8 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T }) {
 
   // Sin coords en base: caché local y, si no hay, geocoding por nombre
   // (desambiguado por country_code: Vancouver CA, no la de EE. UU.).
+  // La zona horaria que trae el geocoding se reporta al héroe (es la
+  // hora local de la ciudad) y se guarda con las coords 30 días.
   React.useEffect(() => {
     if (storeCoords || !city) return;
     const slug = city.slug || activeCity;
@@ -57,7 +68,13 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T }) {
       );
       if (cached) {
         setGeoCoords(cached);
-        return;
+        if (cached.timezone) {
+          onCityClock?.({ timezone: cached.timezone });
+          return;
+        }
+        // Entrada vieja sin zona horaria: las coords valen, pero se
+        // pide el geocoding en segundo plano solo para traer la zona
+        // (una vez; al guardarla ya no se vuelve a pedir).
       }
     } catch {
       // Caché corrupto: se vuelve a pedir.
@@ -77,6 +94,7 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T }) {
           // Sin almacenamiento: el widget igual se pinta esta vez.
         }
         setGeoCoords(coords);
+        if (coords.timezone) onCityClock?.({ timezone: coords.timezone });
       })
       .catch(() => {
         // Sin internet o geocoding caído: el widget no se pinta.
@@ -84,7 +102,7 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T }) {
     return () => {
       cancelled = true;
     };
-  }, [storeCoords, city, activeCity]);
+  }, [storeCoords, city, activeCity, onCityClock]);
 
   const coords = storeCoords || geoCoords;
   const [weather, setWeather] = React.useState(null);
@@ -97,6 +115,10 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T }) {
       const cached = JSON.parse(localStorage.getItem(key) || 'null');
       if (cached && cached.at && Date.now() - cached.at < WEATHER_CACHE_TTL_MS && cached.data) {
         setWeather(cached.data);
+        onWeather?.(cached.data);
+        if (Number.isFinite(cached.data.utcOffsetSeconds)) {
+          onCityClock?.({ utcOffsetSeconds: cached.data.utcOffsetSeconds });
+        }
         return;
       }
     } catch {
@@ -106,9 +128,14 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T }) {
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((data) => {
         if (cancelled || !data || !data.current) return;
+        // timezone=auto: el forecast trae utc_offset_seconds, el
+        // desplazamiento vigente de la ciudad; alimenta la hora local
+        // del saludo cuando no hay zona IANA (ni en base ni geocodificada).
+        const offset = Number(data.utc_offset_seconds);
         const current = {
           temp: data.current.temperature_2m,
           code: data.current.weather_code,
+          ...(Number.isFinite(offset) ? { utcOffsetSeconds: offset } : {}),
         };
         try {
           localStorage.setItem(key, JSON.stringify({ at: Date.now(), data: current }));
@@ -116,6 +143,8 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T }) {
           // Sin almacenamiento: el widget igual se pinta esta vez.
         }
         setWeather(current);
+        onWeather?.(current);
+        if (Number.isFinite(offset)) onCityClock?.({ utcOffsetSeconds: offset });
       })
       .catch(() => {
         // Sin internet o Open-Meteo caído: el widget no se pinta.
@@ -123,7 +152,7 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T }) {
     return () => {
       cancelled = true;
     };
-  }, [coords]);
+  }, [coords, onWeather, onCityClock]);
 
   if (!coords || !weather) return null;
   const condition = weatherCondition(weather.code);
