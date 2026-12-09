@@ -42,6 +42,9 @@ describe('tolerant public business search',()=>{
       expect(url).toContain('category=ilike.*fitness*');
       expect(url).toContain('offset=20');
       expect(url).toContain('limit=20');
+      // La miniatura de sugerencias prefiere logo_url: la búsqueda
+      // tiene que traer la columna (9 dic 2026).
+      expect(url).toContain('logo_url');
       expect(onBatch).toHaveBeenCalledWith([expect.objectContaining({id:'padel'})]);
     } finally {mock.mockRestore();}
   });
@@ -63,5 +66,20 @@ describe('search thumbnails',()=>{
     const results=[1,2,3,4,5,6].map(id=>({id,name:`Lugar ${id}`,photos:[]}));
     const html=renderToStaticMarkup(React.createElement(SearchSuggestions,{results,T:{border:'#ddd',card:'#fff',text:'#111',sub:'#555'},onSelect:()=>{},onViewAll:()=>{}}));
     expect(html).toContain('Ver todos los resultados');
+  });
+  it('prefers the logo over the photo, and an empty logo falls back to the photo',()=>{
+    const results=[
+      {id:1,name:'Tía Martina Tlaquepaque',logo_url:'https://example.com/tia-logo.jpg',photos:[{url:'https://example.com/tia-foto.jpg'}]},
+      {id:2,name:'Café sin logo',photos:[{url:'https://example.com/cafe.jpg'}]},
+      {id:3,name:'Logo vacío',logo_url:'  ',photos:[{url:'https://example.com/vacio.jpg'}]},
+      {id:4,name:'Sin nada'},
+    ];
+    const html=renderToStaticMarkup(React.createElement(SearchSuggestions,{results,T:{border:'#ddd',card:'#fff',text:'#111',sub:'#555'},onSelect:()=>{},onViewAll:()=>{}}));
+    expect(html).toContain('tia-logo.jpg');
+    expect(html).not.toContain('tia-foto.jpg');
+    expect(html).toContain('cafe.jpg');
+    expect(html).toContain('vacio.jpg');
+    expect(html).toContain('Sin nada');
+    expect(html.match(/<img /g)).toHaveLength(3);
   });
 });
