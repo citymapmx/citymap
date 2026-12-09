@@ -10,6 +10,7 @@ import { Sk } from '../ui/Skeleton.jsx';
 import Icon from '../ui/Icon.jsx';
 import MiniRouletteWheel from './MiniRouletteWheel.jsx';
 import { getHeroSubtitle } from '../../lib/heroSubtitle.js';
+import WeatherWidget from './WeatherWidget.jsx';
 
 // Icono de línea de cada categoría del inicio, variante A (4 dic 2026,
 // elección de Jonathan en `propuestas-iconos-categorias-inicio`): icono de
@@ -248,6 +249,13 @@ export default memo(function HomeHero({
               <p style={{ margin: "6px 0 0 0", fontSize: 14, fontWeight: 600, color: hasBg ? "rgba(255,255,255,0.85)" : (dark ? "rgba(255,255,255,0.7)" : "#6B7280") }}>
                 {contextMessage}
               </p>
+              {/* Clima, opción A (8 dic 2026, elección de Jonathan): solo
+                  el emoji y los grados, centrado arriba del buscador.
+                  Sin tarjeta, sin condición ni línea de plan. Vive en el
+                  bloque del título, así que se oculta al buscar, como el
+                  saludo. Si no hay coords o no hay internet, no se
+                  pinta nada. */}
+              <WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} />
             </div>
           );
         })()}
