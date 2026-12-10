@@ -1,21 +1,21 @@
 // Plantilla de la tarjeta para compartir el evento (PR #152): 2
 // estilos a elegir en la hoja (10 dic 2026, Jonathan) — Festival
 // («Historia Instagram»: título enorme en mayúsculas) y Póster libre
-// (la tarjeta adaptada a la proporción del póster, solo logo y pie en
-// blanco sobre él, con ligeros degradados arriba y abajo). En Festival
-// la foto es el póster del evento y crece (flex: 1, con altura mínima)
-// para comerse el espacio libre: nunca queda franja vacía entre la
-// información y el pie. El logotipo es /logo-brand.png: en blanco en
-// Oscura y en negro (brightness(0)) en Clara, salvo en Póster libre,
-// que va siempre en blanco sobre el póster. Sin foto no hay imagen
-// rota: sale un bloque con la inicial del título. Dos formatos:
-// Historia 1080×1920 y Post VERTICAL 1080×1350 (25 nov 2026, Jonathan:
-// sustituye al cuadrado 1080×1080; SIN descripción para ahorrar
-// espacio: en Post el subtítulo no se produce; y desde el 11 nov 2026
-// TAMPOCO lleva la categoría: en Post no se produce el chip).
-// Póster libre no usa formato: su tamaño es el del póster. El título
-// va DEBAJO de la foto, como siempre (decisión de Jonathan 25 nov
-// 2026).
+// (el póster completo, sin nada encima, con 2 barras negras delgadas
+// fuera de la imagen: arriba el logotipo, abajo la web + badges).
+// En Festival la foto es el póster del evento y crece (flex: 1, con
+// altura mínima) para comerse el espacio libre: nunca queda franja
+// vacía entre la información y el pie. El logotipo es /logo-brand.png:
+// en blanco en Oscura y en negro (brightness(0)) en Clara, salvo en
+// Póster libre, que va siempre en blanco sobre la barra negra. Sin
+// foto no hay imagen rota: sale un bloque con la inicial del título.
+// Dos formatos: Historia 1080×1920 y Post VERTICAL 1080×1350 (25 nov
+// 2026, Jonathan: sustituye al cuadrado 1080×1080; SIN descripción
+// para ahorrar espacio: en Post el subtítulo no se produce; y desde
+// el 11 nov 2026 TAMPOCO lleva la categoría: en Post no se produce
+// el chip). Póster libre no usa formato: su tamaño es el del póster
+// más las 2 barras. El título va DEBAJO de la foto, como siempre
+// (decisión de Jonathan 25 nov 2026).
 // La foto se puede reposicionar en Festival: el usuario la arrastra
 // en la hoja y la plantilla aplica el desplazamiento con object-position
 // (layout.photoOffset), la misma matemática que el canvas, así lo que
@@ -34,14 +34,6 @@ import {
   EVENT_SHARE_CARD_LAYOUT,
   computeEventShareCardLayout,
 } from '../lib/eventShareCard.js';
-
-// Póster libre (10 dic 2026, Jonathan): ligeros degradados oscuros sobre
-// el póster para que el logo (arriba) y el pie (abajo) se lean en
-// blanco sobre cualquier póster, en los dos temas.
-const LIBRE_SCRIM_TOP =
-  'linear-gradient(180deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 100%)';
-const LIBRE_SCRIM_BOTTOM =
-  'linear-gradient(0deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 100%)';
 
 export default function EventShareCardTemplate({ data, format, onPhotoError, onPhotoAspect }) {
   const f = format || SHARE_CARD_FORMATS.story;
@@ -71,11 +63,12 @@ export default function EventShareCardTemplate({ data, format, onPhotoError, onP
   const fontFamily =
     "var(--heading), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
-  // Póster libre: la tarjeta ES el póster, sin medidas fijas ni fondo
-  // del tema — su tamaño es el del póster (layout.width ×
-  // layout.height) y no hay franjas. Logo y pie van SOBRE el póster,
-  // en blanco, con ligeros degradados arriba y abajo. Sin título,
-  // fecha, recinto, precio, píldora, chip ni código de barras.
+  // Póster libre: el póster COMPLETO entre 2 barras negras delgadas
+  // — arriba el logotipo, abajo la web + badges — sin nada encima de
+  // la imagen (sin logo, sin pie, sin degradados). La tarjeta total
+  // es barra superior + póster + barra inferior (layout.width ×
+  // layout.height). Sin título, fecha, recinto, precio, píldora, chip
+  // ni código de barras.
   if (layout.style === 'libre') {
     const p = layout.photo;
     return (
@@ -85,13 +78,37 @@ export default function EventShareCardTemplate({ data, format, onPhotoError, onP
           height: layout.height,
           boxSizing: 'border-box',
           display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
+          flexDirection: 'column',
           overflow: 'hidden',
           position: 'relative',
+          background: '#000000',
           fontFamily,
         }}
       >
+        {/* Barra superior negra con el logotipo centrado. */}
+        <div
+          style={{
+            width: layout.topBar.w,
+            height: layout.topBar.h,
+            background: '#000000',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
+        >
+          <img
+            src="/logo-brand.png"
+            alt="CityMap"
+            style={{
+              height: layout.L.logoH,
+              width: 'auto',
+              display: 'block',
+              filter: 'brightness(0) invert(1)',
+            }}
+          />
+        </div>
+        {/* El póster, completo y sin nada encima. */}
         <div
           style={{
             width: p.w,
@@ -102,6 +119,7 @@ export default function EventShareCardTemplate({ data, format, onPhotoError, onP
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            flexShrink: 0,
           }}
         >
           {photoSrc ? (
@@ -137,58 +155,20 @@ export default function EventShareCardTemplate({ data, format, onPhotoError, onP
               {initial}
             </span>
           )}
-          {/* Degradado superior para que el logo se lea en blanco. */}
-          <div
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              height: layout.topScrim.h,
-              background: LIBRE_SCRIM_TOP,
-            }}
-          />
-          {/* Degradado inferior para que el pie se lea en blanco. */}
-          <div
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              bottom: 0,
-              left: 0,
-              right: 0,
-              height: layout.bottomScrim.h,
-              background: LIBRE_SCRIM_BOTTOM,
-            }}
-          />
-          {/* Logotipo en blanco sobre el póster, en los dos temas. */}
-          <img
-            src="/logo-brand.png"
-            alt="CityMap"
-            style={{
-              position: 'absolute',
-              top: layout.logo.y - p.y,
-              left: '50%',
-              transform: 'translateX(-50%)',
-              height: layout.L.logoH,
-              width: 'auto',
-              display: 'block',
-              filter: 'brightness(0) invert(1)',
-            }}
-          />
-          {/* Pie en blanco sobre el póster, en los dos temas. */}
-          <div
-            style={{
-              position: 'absolute',
-              top: layout.footerRow.y - p.y,
-              left: 0,
-              right: 0,
-              display: 'flex',
-              justifyContent: 'center',
-            }}
-          >
-            <ShareCardFooterRow row={layout.footerRow} />
-          </div>
+        </div>
+        {/* Barra inferior negra con la web + badges. */}
+        <div
+          style={{
+            width: layout.bottomBar.w,
+            height: layout.bottomBar.h,
+            background: '#000000',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}
+        >
+          <ShareCardFooterRow row={layout.footerRow} />
         </div>
       </div>
     );

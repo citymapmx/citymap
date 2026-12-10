@@ -3,8 +3,7 @@
 // esquinas redondeadas, entrada con scale-in-center, vista previa
 // chica y botones en flujo normal al final — pero con la tarjeta del
 // evento (2 estilos a elegir: Festival —«Historia Instagram»— y
-// Póster libre; por defecto el automático, que siempre es Festival) en
-// vez de la del negocio. Al presionar Compartir se genera un PNG con
+// Póster libre; por defecto Festival) en vez de la del negocio. Al presionar Compartir se genera un PNG con
 // el póster y los datos del evento, listo para Instagram/Facebook. El
 // «Compartir enlace» de abajo conserva el comportamiento anterior
 // (compartir la liga del evento). En web NO se puede publicar directo
@@ -31,7 +30,7 @@ import {
   buildEventShareCardData,
   computeEventShareCardLayout,
   eventShareCardFileName,
-  eventShareCardStyle,
+  resolveEventShareCardStyle,
   exportEventShareCardPng,
   EVENT_SHARE_CARD_FORMAT_LIST,
   EVENT_SHARE_CARD_STYLE_LIST,
@@ -53,10 +52,11 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
   const cities = useDataStore((s) => s.cities);
   const [themeId, setThemeId] = useState('oscura');
   const [formatId, setFormatId] = useState('story');
-  // Estilo de la tarjeta (10 dic 2026, Jonathan): 'auto' = Festival
-  // (Historia Instagram), el automático, o uno de los 2 elegidos en
-  // el selector.
-  const [styleId, setStyleId] = useState('auto');
+  // Estilo de la tarjeta (10 dic 2026, Jonathan): solo los 2 estilos
+  // del selector; por defecto Festival. Ya no hay chip automático:
+  // un valor guardado viejo ('automatico', 'auto') o desconocido
+  // resuelve a Festival (resolveEventShareCardStyle).
+  const [styleId, setStyleId] = useState('festival');
   // Proporción real del póster (ancho / alto), medida por la plantilla
   // al cargar la foto: Póster libre adapta su tamaño a ella. Sin ella,
   // la vista previa calculaba el alto con el 4:5 por defecto y un
@@ -85,10 +85,10 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
     .map((s) => s.trim())
     .filter(Boolean)[0] || '';
   const cityName = cities.find((c) => c.slug === evCitySlug)?.name || '';
-  // Estilo efectivo: el elegido en el selector o, por defecto, el
-  // automático por categoría.
-  const autoStyle = eventShareCardStyle(event);
-  const style = styleId === 'auto' ? autoStyle : styleId;
+  // Estilo efectivo: el elegido en el selector; un valor viejo o
+  // desconocido resuelve a Festival (compatibilidad hacia atrás con
+  // el automático borrado el 10 dic 2026).
+  const style = resolveEventShareCardStyle(styleId) || 'festival';
   // Póster libre no usa formato: su tamaño es el del póster.
   const isLibre = style === 'libre';
   const data = buildEventShareCardData(event, { cityName, style });
@@ -357,10 +357,9 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
 
         {/* Selector de estilo (10 dic 2026, Jonathan): Festival
             («Historia Instagram») y Póster libre, en chips con scroll
-            horizontal. «Automático» es Festival y es el valor por
-            defecto; al elegir uno, ese queda fijo para la vista previa
-            y el PNG. El chip Automático dice solo «Automático», sin
-            sufijo con el estilo (antes repetía el primero). */}
+            horizontal. Sin chip automático (borrado el mismo día):
+            el estilo por defecto es Festival. Al elegir uno, ese
+            queda fijo para la vista previa y el PNG. */}
         <div style={{ marginTop: 10, marginBottom: 8 }}>
           <div
             style={{
@@ -381,26 +380,6 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
               WebkitOverflowScrolling: 'touch',
             }}
           >
-            <button
-              key="auto"
-              onClick={() => setStyleId('auto')}
-              className="press"
-              style={{
-                flexShrink: 0,
-                padding: '8px 12px',
-                borderRadius: 999,
-                border: `1.5px solid ${styleId === 'auto' ? '#000000' : dark ? '#3F3F46' : '#E4E4E7'}`,
-                background: styleId === 'auto' ? '#000000' : 'transparent',
-                color: styleId === 'auto' ? '#FFFFFF' : dark ? '#FAFAFA' : '#18181B',
-                cursor: 'pointer',
-                fontFamily: 'inherit',
-                fontSize: 13,
-                fontWeight: 800,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              Automático
-            </button>
             {EVENT_SHARE_CARD_STYLE_LIST.map((s) => (
               <button
                 key={s.id}

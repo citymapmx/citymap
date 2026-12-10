@@ -2,11 +2,14 @@
 // de los negocios (PRs #142–#147) pero con los datos del evento y uno de
 // los dos estilos a elegir en la hoja (10 dic 2026, Jonathan): Festival
 // —«Historia Instagram»— y Póster libre (la tarjeta adaptada a la
-// proporción del póster, solo logo y pie sobre él). El estilo explícito
-// viaja en `data.style`; por defecto sigue el automático, que siempre
-// es Festival. Experiencias, Agenda y Póster + datos se borraron el
-// 10 dic 2026 por decisión de Jonathan; antes, Editorial, Boleto y
-// Completa (mismo día).
+// proporción del póster, con el logo y el pie FUERA de la imagen, en 2
+// barras negras delgadas arriba y abajo). El estilo explícito viaja en
+// `data.style`; por defecto es Festival ('festival'). El chip
+// «Automático» se borró el 10 dic 2026 por decisión de Jonathan: un
+// valor guardado viejo ('automatico', 'auto') o desconocido resuelve a
+// Festival (resolveEventShareCardStyle), sin romper nada.
+// Experiencias, Agenda y Póster + datos se borraron el 10 dic 2026 por
+// decisión de Jonathan; antes, Editorial, Boleto y Completa (mismo día).
 //
 // Reutiliza TODA la base de la tarjeta de negocios (lib/shareCard.js):
 // los formatos Historia 1080×1920 y Post VERTICAL 1080×1350 (25 nov
@@ -105,11 +108,15 @@ export const EVENT_SHARE_CARD_STYLE_LIST = [
   EVENT_SHARE_CARD_STYLES.libre,
 ];
 
-// Estilo explícito o null si no es uno válido (la hoja usa null para
-// «Automático»: el estilo por categoría).
+// Estilo explícito o 'festival' si no es uno válido: ya no hay
+// «Automático» (borrado el 10 dic 2026, Jonathan) y el estilo por
+// defecto es Festival. Un valor guardado viejo ('automatico', 'auto'),
+// un estilo borrado o cualquier otro valor desconocido resuelve a
+// Festival, sin romper nada.
 export function resolveEventShareCardStyle(value) {
   const id = String(value || '').trim().toLowerCase();
-  return EVENT_SHARE_CARD_STYLES[id] ? id : null;
+  if (EVENT_SHARE_CARD_STYLES[id]) return id;
+  return 'festival';
 }
 
 // Estilos con la foto en cover dentro del marco: son los únicos en los
@@ -120,8 +127,8 @@ export const EVENT_SHARE_CARD_COVER_STYLES = ['festival'];
 // Tema de la tarjeta (10 nov 2026, Jonathan): Oscura (la de siempre,
 // fondo oscuro) y Clara (fondo blanco, texto oscuro, como la Clara de
 // las tarjetas de negocios). El tema viaja en `data.theme` ('oscura'
-// por defecto) y lo elige el usuario en la hoja de compartir; el estilo
-// automático sigue siendo Festival.
+// por defecto) y lo elige el usuario en la hoja de compartir; el
+// estilo por defecto es Festival.
 // La plantilla y el canvas leen los mismos colores de la paleta, así la
 // vista previa y el PNG coinciden (igual que SHARE_CARD_STYLE_COLORS
 // en las tarjetas de negocios).
@@ -260,9 +267,9 @@ export const EVENT_SHARE_CARD_LAYOUT = {
 // ─── Estilo por tipo de evento ───
 
 // 10 dic 2026 (Jonathan): solo quedan Festival y Póster libre, y el
-// automático siempre es Festival, sea cual sea la categoría del
-// evento. La función se conserva (la hoja y los tests la llaman) pero
-// ya no ramifica por categoría.
+// estilo por defecto siempre es Festival, sea cual sea la categoría
+// del evento. La función se conserva (los datos y los tests la llaman)
+// pero ya no ramifica por categoría.
 export function eventShareCardStyle() {
   return 'festival';
 }
@@ -356,7 +363,8 @@ export function formatEventShareCardPriceAmount(amount) {
 
 export function buildEventShareCardData(event, { cityName = '', style: styleOpt } = {}) {
   // Estilo explícito (el que elige el usuario en la hoja) o, por
-  // defecto, el automático por categoría.
+  // defecto, Festival (resolveEventShareCardStyle ya cae a Festival
+  // con un valor desconocido o sin valor).
   const style = resolveEventShareCardStyle(styleOpt) || eventShareCardStyle(event);
   const price = getEventPrice(event);
   const amount = formatEventShareCardPriceAmount(getEventPriceAmount(event));
@@ -490,6 +498,12 @@ export function resolveEventShareCardPhotoAspect(value) {
   return Number.isFinite(a) && a > 0 ? a : 4 / 5;
 }
 
+// Aire arriba y abajo del logo y del pie dentro de las barras negras
+// de Póster libre (10 dic 2026, Jonathan): las barras son delgadas,
+// apenas lo necesario para el logo y el pie con un poco de aire.
+// Barra superior: logoH + 2×20 = 96; barra inferior: footSize + 2×20 = 84.
+export const EVENT_SHARE_CARD_LIBRE_BAR_PAD = 20;
+
 // Geometría completa de la tarjeta de evento. La foto es el único bloque
 // flexible: su alto es todo lo que sobra tras reservar logo, textos,
 // píldora y pie, con photoMinH como mínimo — por eso nunca queda hueco
@@ -498,7 +512,7 @@ export function resolveEventShareCardPhotoAspect(value) {
 // la tarjeta de negocios.
 export function computeEventShareCardLayout(data, format) {
   const f = format || SHARE_CARD_FORMATS.story;
-  // Estilo explícito o el automático por categoría (buildEventShareCardData
+  // Estilo explícito o Festival por defecto (buildEventShareCardData
   // ya lo resuelve); un valor desconocido cae a festival.
   const style = resolveEventShareCardStyle(data?.style) || 'festival';
   // Póster libre no tiene medidas fijas: el formato no aplica y la
@@ -522,48 +536,44 @@ export function computeEventShareCardLayout(data, format) {
   const logoW = Math.round(L.logoH * (400 / 120));
   const logo = { x: Math.round((W - logoW) / 2), y: L.pad, w: logoW, h: L.logoH };
 
-  // Póster libre (10 dic 2026, Jonathan; antes «A sangre»): la
-  // tarjeta ES el póster, sin medidas fijas ni fondo del tema — el
-  // alto es el del póster a 1080 de ancho y no hay franjas. El
-  // logotipo va arriba SOBRE el póster (en blanco) con un ligero
-  // degradado oscuro en la parte superior, y abajo van solo los datos
-  // de la app (web + botones, en blanco) SOBRE el póster, con un
-  // ligero degradado oscuro en la parte inferior. Sin título, fecha,
-  // recinto, precio, píldora, chip ni código de barras. En los dos
-  // temas el logo y el pie van en blanco con los degradados oscuros,
-  // para que se lean sobre cualquier póster.
+  // Póster libre (10 dic 2026, Jonathan; antes «A sangre»): el póster
+  // sale COMPLETO, sin nada encima — sin logo, sin pie y sin
+  // degradados sobre la imagen — y FUERA de ella van 2 barras negras
+  // delgadas: arriba el logotipo de citymap centrado, abajo solo los
+  // datos de la app (web + botones, en blanco). La tarjeta total es
+  // barra superior + póster en su proporción real + barra inferior
+  // (ancho 1080; el alto total varía con el póster). Sin título,
+  // fecha, recinto, precio, píldora, chip ni código de barras. En los
+  // dos temas las barras son negras con logo y pie en blanco, para que
+  // se lean sobre cualquier póster sin taparlo.
   if (style === 'libre') {
     const photoAspect = resolveEventShareCardPhotoAspect(data?.photoAspect);
-    // La foto ES la tarjeta: a todo lo ancho y con el alto del póster.
-    const photo = { x: 0, y: 0, w: W, h: H, radius: 0 };
-    // Degradados ligeros sobre el póster: cubren el logo y el pie con
-    // margen (logoH + 2×logoGap arriba, footSize + 2×footGap abajo).
-    const topScrimH = L.logoH + L.logoGap * 2;
-    const bottomScrimH = L.footSize + L.footGap * 2;
-    const topScrim = { x: photo.x, y: photo.y, w: photo.w, h: topScrimH };
-    const bottomScrim = {
-      x: photo.x,
-      y: photo.y + photo.h - bottomScrimH,
-      w: photo.w,
-      h: bottomScrimH,
-    };
-    const logoOnPhoto = {
+    const photoH = Math.round(W / photoAspect);
+    const topBarH = L.logoH + EVENT_SHARE_CARD_LIBRE_BAR_PAD * 2;
+    const bottomBarH = L.footSize + EVENT_SHARE_CARD_LIBRE_BAR_PAD * 2;
+    const totalH = topBarH + photoH + bottomBarH;
+    const topBar = { x: 0, y: 0, w: W, h: topBarH };
+    // La foto va ENTRE las barras: empieza donde termina la superior
+    // y termina donde empieza la inferior, sin nada encima.
+    const photo = { x: 0, y: topBarH, w: W, h: photoH, radius: 0 };
+    const bottomBar = { x: 0, y: topBarH + photoH, w: W, h: bottomBarH };
+    const logoOnBar = {
       x: Math.round((W - logoW) / 2),
-      y: photo.y + L.logoGap,
+      y: topBar.y + EVENT_SHARE_CARD_LIBRE_BAR_PAD,
       w: logoW,
       h: L.logoH,
     };
     const footer = {
-      y: photo.y + photo.h - L.footGap - L.footSize / 2,
+      y: bottomBar.y + bottomBarH / 2,
       size: L.footSize,
     };
-    // El pie va en blanco sobre el degradado oscuro, en los dos temas.
+    // El pie va en blanco sobre la barra negra, en los dos temas.
     const footerRow = computeShareCardFooterRow({
       centerX: W / 2,
       maxW,
       y: footer.y,
       height: L.footSize,
-      pill: { bg: 'rgba(0,0,0,0.35)', border: null, text: '#FFFFFF' },
+      pill: { bg: 'rgba(255,255,255,0.12)', border: null, text: '#FFFFFF' },
     });
     return {
       format: f,
@@ -572,8 +582,8 @@ export function computeEventShareCardLayout(data, format) {
       theme,
       palette,
       width: W,
-      height: H,
-      logo: logoOnPhoto,
+      height: totalH,
+      logo: logoOnBar,
       photo,
       photoOffset: { x: 0, y: 0 },
       firstGap: null,
@@ -585,9 +595,10 @@ export function computeEventShareCardLayout(data, format) {
       barcode: null,
       footer,
       footerRow,
-      topScrim,
-      bottomScrim,
-      // El logo siempre va en blanco sobre el póster, en los dos temas.
+      topBar,
+      bottomBar,
+      // El logo siempre va en blanco sobre la barra negra, en los dos
+      // temas. No hay degradados sobre el póster: nada lo tapa.
       logoWhite: true,
       photoAspect,
       draggable: false,
@@ -758,7 +769,8 @@ export function drawEventShareCardCanvas(data, format, assets, layout) {
   const ctx = canvas.getContext('2d');
 
   // Fondo degradado (oscuro en Oscura, casi blanco en Clara).
-  // Póster libre no lleva fondo del tema: la tarjeta es el póster.
+  // Póster libre no lleva fondo del tema: el fondo es negro (las
+  // barras) y el póster va completo entre ellas.
   if (geo.style !== 'libre') {
     const bg = ctx.createLinearGradient(0, 0, 0, geo.height);
     bg.addColorStop(0, palette.bg[0]);
@@ -767,9 +779,13 @@ export function drawEventShareCardCanvas(data, format, assets, layout) {
     ctx.fillRect(0, 0, geo.width, geo.height);
   }
 
-  // Póster libre: la tarjeta es el póster, con degradados
-  // ligeros arriba y abajo y logo + pie en blanco sobre él.
+  // Póster libre: el póster completo entre 2 barras negras delgadas
+  // (arriba el logo, abajo el pie), sin nada sobre la imagen. El
+  // fondo de la tarjeta es negro: las barras y lo que haya detrás del
+  // póster.
   if (geo.style === 'libre') {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, geo.width, geo.height);
     const p = geo.photo;
     if (assets?.photo) {
       drawContainImage(ctx, assets.photo, p.x, p.y, p.w, p.h);
@@ -783,22 +799,11 @@ export function drawEventShareCardCanvas(data, format, assets, layout) {
       ctx.textBaseline = 'middle';
       ctx.fillText(initial, p.x + p.w / 2, p.y + p.h / 2);
     }
-    // Degradado superior: oscuro arriba, transparente abajo.
-    const top = ctx.createLinearGradient(0, geo.topScrim.y, 0, geo.topScrim.y + geo.topScrim.h);
-    top.addColorStop(0, 'rgba(0,0,0,0.55)');
-    top.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = top;
-    ctx.fillRect(geo.topScrim.x, geo.topScrim.y, geo.topScrim.w, geo.topScrim.h);
-    // Degradado inferior: transparente arriba, oscuro abajo.
-    const bottom = ctx.createLinearGradient(0, geo.bottomScrim.y, 0, geo.bottomScrim.y + geo.bottomScrim.h);
-    bottom.addColorStop(0, 'rgba(0,0,0,0)');
-    bottom.addColorStop(1, 'rgba(0,0,0,0.55)');
-    ctx.fillStyle = bottom;
-    ctx.fillRect(geo.bottomScrim.x, geo.bottomScrim.y, geo.bottomScrim.w, geo.bottomScrim.h);
-    // Logotipo en blanco sobre el póster, en los dos temas.
+    // Logotipo en blanco en la barra superior, en los dos temas.
     if (assets?.logoWhite) {
       ctx.drawImage(assets.logoWhite, geo.logo.x, geo.logo.y, geo.logo.w, geo.logo.h);
     }
+    // Pie en blanco en la barra inferior, en los dos temas.
     drawShareCardFooterRow(ctx, geo.footerRow, assets);
     return canvas;
   }

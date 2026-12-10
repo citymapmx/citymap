@@ -26,6 +26,7 @@ import {
   EVENT_SHARE_CARD_STYLES,
   EVENT_SHARE_CARD_STYLE_LIST,
   EVENT_SHARE_CARD_COVER_STYLES,
+  EVENT_SHARE_CARD_LIBRE_BAR_PAD,
   EVENT_SHARE_CARD_THEMES,
   EVENT_SHARE_CARD_THEME_LIST,
   EVENT_SHARE_CARD_THEME_COLORS,
@@ -41,8 +42,10 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 // con los datos del evento y uno de los 2 estilos a elegir en la hoja
 // (10 dic 2026, Jonathan): Festival («Historia Instagram») y Póster
 // libre (la tarjeta adaptada a la proporción del póster). Por defecto
-// el estilo es el automático, que siempre es Festival. Sin círculo de
-// logo (eso es solo para negocios con plan de pago).
+// el estilo es Festival. Sin círculo de logo (eso es solo para
+// negocios con plan de pago). El chip «Automático» se borró el 10 dic
+// 2026 por decisión de Jonathan: un valor viejo ('automatico', 'auto')
+// o desconocido resuelve a Festival.
 // Experiencias, Agenda y Póster + datos se borraron el 10 dic 2026
 // por decisión de Jonathan; antes, Editorial, Boleto y Completa;
 // «A sangre» se renombró a «Póster libre».
@@ -167,7 +170,7 @@ describe('tarjeta para compartir el evento: estilo por tipo', () => {
     expect(eventShareCardStyle({ event_category: 'Festival de tequila' })).toBe('festival');
   });
 
-  it('cata, cocina, gastronomía y experiencia → festival (Automático siempre es Festival)', () => {
+  it('cata, cocina, gastronomía y experiencia → festival (por defecto siempre es Festival)', () => {
     expect(eventShareCardStyle({ event_category: 'Gastronomía' })).toBe('festival');
     expect(eventShareCardStyle({ event_category: 'Experiencia' })).toBe('festival');
     expect(eventShareCardStyle({ event_category: 'Cata de vinos' })).toBe('festival');
@@ -175,7 +178,7 @@ describe('tarjeta para compartir el evento: estilo por tipo', () => {
     expect(eventShareCardStyle({ event_category: 'Taller de cocina' })).toBe('festival');
   });
 
-  it('mercado, conferencia, congreso y taller local → festival (Automático siempre es Festival)', () => {
+  it('mercado, conferencia, congreso y taller local → festival (por defecto siempre es Festival)', () => {
     expect(eventShareCardStyle({ event_category: 'Mercado' })).toBe('festival');
     expect(eventShareCardStyle({ event_category: 'Conferencia ' })).toBe('festival');
     expect(eventShareCardStyle({ event_category: 'Congreso / Turismo de aventura' })).toBe('festival');
@@ -1090,34 +1093,41 @@ describe('tarjeta para compartir el evento: estilo explícito (opciones, 10 dic 
     expect(EVENT_SHARE_CARD_STYLES.libre.label).toBe('Póster libre');
   });
 
-  it('el estilo se resuelve o cae a null (Automático)', () => {
+  it('el estilo se resuelve a Festival si no es válido (sin Automático)', () => {
     expect(resolveEventShareCardStyle('festival')).toBe('festival');
     expect(resolveEventShareCardStyle('LIBRE')).toBe('libre');
-    expect(resolveEventShareCardStyle('')).toBeNull();
-    expect(resolveEventShareCardStyle(undefined)).toBeNull();
-    expect(resolveEventShareCardStyle('otro')).toBeNull();
-    // Los estilos borrados ya no resuelven: caen a Automático.
-    expect(resolveEventShareCardStyle('editorial')).toBeNull();
-    expect(resolveEventShareCardStyle('boleto')).toBeNull();
-    expect(resolveEventShareCardStyle('completa')).toBeNull();
-    expect(resolveEventShareCardStyle('a-sangre')).toBeNull();
-    expect(resolveEventShareCardStyle('experiencias')).toBeNull();
-    expect(resolveEventShareCardStyle('agenda')).toBeNull();
-    expect(resolveEventShareCardStyle('poster-datos')).toBeNull();
+    // Sin chip «Automático» (10 dic 2026, Jonathan): un valor guardado
+    // viejo o desconocido resuelve a Festival, nunca a null.
+    expect(resolveEventShareCardStyle('automatico')).toBe('festival');
+    expect(resolveEventShareCardStyle('auto')).toBe('festival');
+    expect(resolveEventShareCardStyle('')).toBe('festival');
+    expect(resolveEventShareCardStyle(undefined)).toBe('festival');
+    expect(resolveEventShareCardStyle('otro')).toBe('festival');
+    // Los estilos borrados tampoco resuelven: caen a Festival.
+    expect(resolveEventShareCardStyle('editorial')).toBe('festival');
+    expect(resolveEventShareCardStyle('boleto')).toBe('festival');
+    expect(resolveEventShareCardStyle('completa')).toBe('festival');
+    expect(resolveEventShareCardStyle('a-sangre')).toBe('festival');
+    expect(resolveEventShareCardStyle('experiencias')).toBe('festival');
+    expect(resolveEventShareCardStyle('agenda')).toBe('festival');
+    expect(resolveEventShareCardStyle('poster-datos')).toBe('festival');
   });
 
-  it('por defecto el estilo es el automático (siempre Festival); con estilo explícito manda el elegido', () => {
-    // La Posada es Fiesta → festival automático; forzada a libre, es libre.
-    const auto = buildEventShareCardData(POSADA, { cityName: 'Tepic' });
-    expect(auto.style).toBe('festival');
+  it('por defecto el estilo es Festival; con estilo explícito manda el elegido', () => {
+    // La Posada es Fiesta → festival por defecto; forzada a libre, es libre.
+    const def = buildEventShareCardData(POSADA, { cityName: 'Tepic' });
+    expect(def.style).toBe('festival');
     const forced = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' });
     expect(forced.style).toBe('libre');
-    // Un estilo inválido vuelve al automático, nunca rompe.
+    // Un estilo inválido vuelve a Festival, nunca rompe.
     const invalid = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'otro' });
     expect(invalid.style).toBe('festival');
+    // Un valor guardado viejo ('automatico') también vuelve a Festival.
+    const oldAuto = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'automatico' });
+    expect(oldAuto.style).toBe('festival');
     // La geometría con estilo desconocido cae a festival.
     const geo = computeEventShareCardLayout(
-      { ...auto, style: 'otro' },
+      { ...def, style: 'otro' },
       EVENT_SHARE_CARD_FORMATS.story,
     );
     expect(geo.style).toBe('festival');
@@ -1210,7 +1220,7 @@ describe('tarjeta para compartir el evento: el canvas dibuja cada estilo (sin DO
     expect(joined).toContain('Boletosdesde$1200MXN');
   });
 
-  it('Póster libre en canvas: la tarjeta es el póster apaisado 16:9 (1080×608), sin fondo del tema', () => {
+  it('Póster libre en canvas: la tarjeta es el póster apaisado 16:9 entre 2 barras negras (1080×788), sin fondo del tema', () => {
     const d = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' });
     // Assets con marca propia para distinguir el logo blanco del oscuro.
     const photo = { naturalWidth: 1600, naturalHeight: 900 };
@@ -1230,42 +1240,46 @@ describe('tarjeta para compartir el evento: el canvas dibuja cada estilo (sin DO
       if (prevDocument === undefined) delete globalThis.document;
       else globalThis.document = prevDocument;
     }
-    // El canvas mide lo que mide el póster: 1080×608, no 1080×1920.
+    // El canvas mide barra superior (96) + póster (608) + barra
+    // inferior (84) = 788, no 1080×608 ni 1080×1920.
     expect(out.width).toBe(1080);
-    expect(out.height).toBe(608);
-    // El póster llena todo el ancho de la tarjeta (contain en la
-    // tarjeta, que ya es su proporción: 1080×607.5).
+    expect(out.height).toBe(788);
+    // El póster llena todo el ancho ENTRE las barras (y=96, 1080×608).
     const draws = calls.filter(([k]) => k === 'drawImage');
     const poster = draws.find(
       (c) =>
         c[1] === photo &&
         Math.abs(c[2]) < 1 &&
+        Math.abs(c[3] - 96) < 1 &&
         Math.abs(c[4] - 1080) < 1 &&
         Math.abs(c[5] - 608) < 1,
     );
     expect(poster).toBeDefined();
-    // Sin fondo del tema: no hay degradado de fondo ni rectángulo que
-    // cubra la tarjeta (las franjas blancas del bug de Jonathan).
+    // Fondo negro de la tarjeta (las barras): un rectángulo negro de
+    // toda la tarjeta; sin fondo del tema (las franjas blancas del
+    // bug de Jonathan).
     const themeStops = calls.filter(
       ([k, _o, v]) => k === 'addColorStop' && (v === '#1B1B1B' || v === '#0B0B0B'),
     );
     expect(themeStops).toEqual([]);
-    const fullFills = calls.filter(
-      ([k, _x, _y, w, h]) => k === 'fillRect' && w === 1080 && h === 608,
+    const blackFills = calls.filter(
+      ([k, _x, _y, w, h]) => k === 'fillRect' && w === 1080 && h === 788,
     );
-    expect(fullFills).toEqual([]);
+    expect(blackFills.length).toBe(1);
     // Sin blur: Póster libre no difumina nada.
     const filterSets = calls.filter(([k, p]) => k === 'set' && p === 'filter');
     expect(filterSets).toEqual([]);
-    // Dos degradados oscuros (arriba y abajo): 2 paradas a 0.55.
+    // Sin degradados sobre el póster: nada tapa la imagen.
     const darkStops = calls.filter(
       ([k, _o, v]) => k === 'addColorStop' && v === 'rgba(0,0,0,0.55)',
     );
-    expect(darkStops.length).toBe(2);
-    // El logo que se dibuja es el blanco, nunca el oscuro.
+    expect(darkStops).toEqual([]);
+    // El logo que se dibuja es el blanco, nunca el oscuro, y va en la
+    // barra superior (y=20, el aire de la barra), no sobre el póster.
     const logoDraws = draws.filter((c) => c[1] === logoWhite || c[1] === logoDark);
     expect(logoDraws.length).toBe(1);
     expect(logoDraws[0][1]).toBe(logoWhite);
+    expect(logoDraws[0][3]).toBe(EVENT_SHARE_CARD_LIBRE_BAR_PAD);
     // Ningún texto del evento (título, fecha, recinto, precio).
     const texts = calls.filter(([k]) => k === 'fillText').map((c) => c[1]);
     expect(texts.join(' ')).not.toContain('Posada Navideña');
@@ -1275,7 +1289,7 @@ describe('tarjeta para compartir el evento: el canvas dibuja cada estilo (sin DO
     expect(texts.join(' ')).toContain('www.citymap.mx');
   });
 
-  it('Póster libre en canvas: el póster 3:4 del Croquetón sale 1080×1440, completo', () => {
+  it('Póster libre en canvas: el póster 3:4 del Croquetón sale 1080×1440 entre las barras, completo', () => {
     const d = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' });
     // El póster real del Croquetón: 1086×1448 (aspecto 0.75).
     const photo = { naturalWidth: 1086, naturalHeight: 1448 };
@@ -1295,15 +1309,17 @@ describe('tarjeta para compartir el evento: el canvas dibuja cada estilo (sin DO
       if (prevDocument === undefined) delete globalThis.document;
       else globalThis.document = prevDocument;
     }
-    // El canvas mide lo que mide el póster: 1080×1440, no 1080×1350.
+    // El canvas mide barra superior (96) + póster (1440) + barra
+    // inferior (84) = 1620, no 1080×1440 ni 1080×1350.
     expect(out.width).toBe(1080);
-    expect(out.height).toBe(1440);
-    // El póster llena toda la tarjeta, sin recorte.
+    expect(out.height).toBe(1620);
+    // El póster llena todo el ancho ENTRE las barras, sin recorte.
     const draws = calls.filter(([k]) => k === 'drawImage');
     const poster = draws.find(
       (c) =>
         c[1] === photo &&
         Math.abs(c[2]) < 1 &&
+        Math.abs(c[3] - 96) < 1 &&
         Math.abs(c[4] - 1080) < 1 &&
         Math.abs(c[5] - 1440) < 1,
     );
@@ -1314,15 +1330,17 @@ describe('tarjeta para compartir el evento: el canvas dibuja cada estilo (sin DO
       ([k, _o, v]) => k === 'addColorStop' && (v === '#1B1B1B' || v === '#0B0B0B'),
     );
     expect(themeStops).toEqual([]);
-    // Dos degradados oscuros (arriba y abajo): 2 paradas a 0.55.
+    // Sin degradados sobre el póster: nada tapa la imagen.
     const darkStops = calls.filter(
       ([k, _o, v]) => k === 'addColorStop' && v === 'rgba(0,0,0,0.55)',
     );
-    expect(darkStops.length).toBe(2);
-    // El logo que se dibuja es el blanco, nunca el oscuro.
+    expect(darkStops).toEqual([]);
+    // El logo que se dibuja es el blanco, nunca el oscuro, y va en la
+    // barra superior (y=20), no sobre el póster.
     const logoDraws = draws.filter((c) => c[1] === logoWhite || c[1] === logoDark);
     expect(logoDraws.length).toBe(1);
     expect(logoDraws[0][1]).toBe(logoWhite);
+    expect(logoDraws[0][3]).toBe(EVENT_SHARE_CARD_LIBRE_BAR_PAD);
     // El pie sí va: web + badges.
     const texts = calls.filter(([k]) => k === 'fillText').map((c) => c[1]);
     expect(texts.join(' ')).toContain('www.citymap.mx');
@@ -1347,9 +1365,10 @@ describe('tarjeta para compartir el evento: Póster libre (10 dic 2026)', () => 
     expect(resolveEventShareCardPhotoAspect(16 / 9)).toBe(16 / 9);
   });
 
-  it('la geometría: la tarjeta ES el póster — 1080 de ancho y el alto de su proporción, sin bloques de texto', () => {
+  it('la geometría: barra superior + póster + barra inferior — 1080 de ancho y el alto del póster más las barras, sin bloques de texto', () => {
     // Póster apaisado 16:9 (el ballet de la captura de Jonathan):
-    // 1080×608, igual en Historia y en Post — el formato no aplica.
+    // 96 (barra superior) + 608 (póster) + 84 (barra inferior) = 788,
+    // igual en Historia y en Post — el formato no aplica.
     for (const format of [EVENT_SHARE_CARD_FORMATS.story, EVENT_SHARE_CARD_FORMATS.post]) {
       const d = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' });
       const geo = computeEventShareCardLayout(
@@ -1358,8 +1377,13 @@ describe('tarjeta para compartir el evento: Póster libre (10 dic 2026)', () => 
       );
       expect(geo.style).toBe('libre');
       expect(geo.width).toBe(1080);
-      expect(geo.height).toBe(608);
-      expect(geo.photo).toEqual({ x: 0, y: 0, w: 1080, h: 608, radius: 0 });
+      expect(geo.height).toBe(788);
+      // Las barras son delgadas: logo (56) + aire (2×20) arriba, pie
+      // (44) + aire (2×20) abajo.
+      expect(geo.topBar).toEqual({ x: 0, y: 0, w: 1080, h: 96 });
+      expect(geo.bottomBar).toEqual({ x: 0, y: 704, w: 1080, h: 84 });
+      // El póster va ENTRE las barras, completo y sin nada encima.
+      expect(geo.photo).toEqual({ x: 0, y: 96, w: 1080, h: 608, radius: 0 });
       expect(geo.chip).toBeNull();
       expect(geo.title).toBeNull();
       expect(geo.subtitle).toBeNull();
@@ -1368,36 +1392,44 @@ describe('tarjeta para compartir el evento: Póster libre (10 dic 2026)', () => 
       expect(geo.barcode).toBeNull();
       expect(geo.draggable).toBe(false);
       expect(geo.logoWhite).toBe(true);
-      // El logo va dentro del degradado superior del póster.
-      expect(geo.logo.y).toBe(geo.photo.y + geo.L.logoGap);
-      expect(geo.logo.y + geo.logo.h).toBeLessThanOrEqual(
-        geo.topScrim.y + geo.topScrim.h,
-      );
-      // El pie va dentro del degradado inferior del póster.
+      // Sin degradados sobre el póster: nada lo tapa.
+      expect(geo.topScrim).toBeUndefined();
+      expect(geo.bottomScrim).toBeUndefined();
+      // El logo va dentro de la barra superior (con el aire de la
+      // barra arriba y abajo) y nunca sobre el póster.
+      expect(geo.logo.y).toBe(geo.topBar.y + EVENT_SHARE_CARD_LIBRE_BAR_PAD);
+      expect(geo.logo.y + geo.logo.h).toBeLessThanOrEqual(geo.topBar.y + geo.topBar.h);
+      expect(geo.logo.y + geo.logo.h).toBeLessThanOrEqual(geo.photo.y);
+      // El pie va dentro de la barra inferior y nunca sobre el póster.
+      const footTop = geo.footer.y - geo.footer.size / 2;
       const footBottom = geo.footer.y + geo.footer.size / 2;
-      expect(footBottom).toBeLessThanOrEqual(geo.photo.y + geo.photo.h);
-      expect(geo.bottomScrim.y + geo.bottomScrim.h).toBe(geo.photo.y + geo.photo.h);
-      expect(geo.footer.y - geo.footer.size / 2).toBeGreaterThanOrEqual(geo.bottomScrim.y);
-      // El pie es la fila en blanco sobre el degradado oscuro, en los
-      // dos temas: misma píldora en Oscura y en Clara.
+      expect(footTop).toBeGreaterThanOrEqual(geo.bottomBar.y);
+      expect(footBottom).toBeLessThanOrEqual(geo.bottomBar.y + geo.bottomBar.h);
+      expect(footTop).toBeGreaterThanOrEqual(geo.photo.y + geo.photo.h);
+      expect(geo.footerRow.y).toBeGreaterThanOrEqual(geo.bottomBar.y);
+      expect(geo.footerRow.y + geo.footerRow.h).toBeLessThanOrEqual(
+        geo.bottomBar.y + geo.bottomBar.h,
+      );
+      // El pie es la fila en blanco sobre la barra negra, en los dos
+      // temas: misma píldora en Oscura y en Clara.
       expect(geo.footerRow.pill.text).toBe('#FFFFFF');
       expect(geo.footerRow.web.text).toBe('🌐 www.citymap.mx');
     }
-    // Póster vertical 4:5 (la Posada): 1080×1350.
+    // Póster vertical 4:5 (la Posada): 96 + 1350 + 84 = 1530.
     const vertical = computeEventShareCardLayout(
       { ...buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' }), photoAspect: 0.8 },
       EVENT_SHARE_CARD_FORMATS.story,
     );
     expect(vertical.width).toBe(1080);
-    expect(vertical.height).toBe(1350);
-    expect(vertical.photo).toEqual({ x: 0, y: 0, w: 1080, h: 1350, radius: 0 });
-    // Sin proporción conocida, 4:5 por defecto: 1080×1350.
+    expect(vertical.height).toBe(1530);
+    expect(vertical.photo).toEqual({ x: 0, y: 96, w: 1080, h: 1350, radius: 0 });
+    // Sin proporción conocida, 4:5 por defecto: 96 + 1350 + 84 = 1530.
     const def = computeEventShareCardLayout(
       buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' }),
       EVENT_SHARE_CARD_FORMATS.story,
     );
     expect(def.width).toBe(1080);
-    expect(def.height).toBe(1350);
+    expect(def.height).toBe(1530);
     // En Clara la geometría es la misma: solo cambian los colores.
     const light = computeEventShareCardLayout(
       { ...buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' }), theme: 'clara', photoAspect: 0.8 },
@@ -1409,9 +1441,10 @@ describe('tarjeta para compartir el evento: Póster libre (10 dic 2026)', () => 
     expect(light.logoWhite).toBe(true);
   });
 
-  it('póster 3:4 (el Croquetón de la captura de Jonathan): 1080×1440, logo y pie dentro del póster', () => {
+  it('póster 3:4 (el Croquetón de la captura de Jonathan): 1080×1440 entre las barras, logo y pie fuera del póster', () => {
     // El póster real del Croquetón mide 1086×1448 (aspecto 0.75): la
-    // tarjeta es 1080×1440, no 1080×1350 (el 4:5 por defecto).
+    // tarjeta es 96 + 1440 + 84 = 1620, no 1080×1440 (el póster solo)
+    // ni 1080×1350 (el 4:5 por defecto).
     for (const format of [EVENT_SHARE_CARD_FORMATS.story, EVENT_SHARE_CARD_FORMATS.post]) {
       const d = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' });
       const geo = computeEventShareCardLayout(
@@ -1420,18 +1453,22 @@ describe('tarjeta para compartir el evento: Póster libre (10 dic 2026)', () => 
       );
       expect(geo.style).toBe('libre');
       expect(geo.width).toBe(1080);
-      expect(geo.height).toBe(1440);
-      expect(geo.photo).toEqual({ x: 0, y: 0, w: 1080, h: 1440, radius: 0 });
-      // El logo va dentro del degradado superior y el pie dentro del
-      // inferior: nada se sale de la tarjeta ni se recorta.
-      expect(geo.logo.y).toBe(geo.photo.y + geo.L.logoGap);
-      expect(geo.logo.y + geo.logo.h).toBeLessThanOrEqual(
-        geo.topScrim.y + geo.topScrim.h,
-      );
+      expect(geo.height).toBe(1620);
+      expect(geo.photo).toEqual({ x: 0, y: 96, w: 1080, h: 1440, radius: 0 });
+      expect(geo.topBar).toEqual({ x: 0, y: 0, w: 1080, h: 96 });
+      expect(geo.bottomBar).toEqual({ x: 0, y: 1536, w: 1080, h: 84 });
+      // El logo va dentro de la barra superior y el pie dentro de la
+      // inferior: nada se sale de la tarjeta, nada tapa el póster ni
+      // se recorta.
+      expect(geo.logo.y).toBe(geo.topBar.y + EVENT_SHARE_CARD_LIBRE_BAR_PAD);
+      expect(geo.logo.y + geo.logo.h).toBeLessThanOrEqual(geo.topBar.y + geo.topBar.h);
+      expect(geo.logo.y + geo.logo.h).toBeLessThanOrEqual(geo.photo.y);
+      const footTop = geo.footer.y - geo.footer.size / 2;
       const footBottom = geo.footer.y + geo.footer.size / 2;
-      expect(footBottom).toBeLessThanOrEqual(geo.photo.y + geo.photo.h);
-      expect(geo.bottomScrim.y + geo.bottomScrim.h).toBe(geo.photo.y + geo.photo.h);
-      expect(geo.footer.y - geo.footer.size / 2).toBeGreaterThanOrEqual(geo.bottomScrim.y);
+      expect(footTop).toBeGreaterThanOrEqual(geo.bottomBar.y);
+      expect(footBottom).toBeLessThanOrEqual(geo.bottomBar.y + geo.bottomBar.h);
+      expect(footTop).toBeGreaterThanOrEqual(geo.photo.y + geo.photo.h);
+      expect(geo.footerRow.y + geo.footerRow.h).toBeLessThanOrEqual(1620);
     }
   });
 
@@ -1450,8 +1487,8 @@ describe('tarjeta para compartir el evento: Póster libre (10 dic 2026)', () => 
     expect(post.photo).toEqual(story.photo);
     expect(post.logo).toEqual(story.logo);
     expect(post.footer).toEqual(story.footer);
-    expect(post.topScrim).toEqual(story.topScrim);
-    expect(post.bottomScrim).toEqual(story.bottomScrim);
+    expect(post.topBar).toEqual(story.topBar);
+    expect(post.bottomBar).toEqual(story.bottomBar);
   });
 
   it('el nombre de archivo lleva -libre, sin depender del formato', () => {
@@ -1463,7 +1500,7 @@ describe('tarjeta para compartir el evento: Póster libre (10 dic 2026)', () => 
     ).toBe('citymap-evento-posada-navidena-puerta-negra-libre.png');
   });
 
-  it('la plantilla: tamaño del póster, degradados superior e inferior, logo y pie en blanco, sin fondo del tema ni texto del evento', () => {
+  it('la plantilla: tamaño del póster más las barras, logo y pie en barras negras, sin degradados sobre el póster ni fondo del tema', () => {
     for (const theme of [undefined, 'clara']) {
       const d = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' });
       const html = renderToStaticMarkup(
@@ -1473,17 +1510,23 @@ describe('tarjeta para compartir el evento: Póster libre (10 dic 2026)', () => 
         />,
       );
       expect(html).toContain('/logo-brand.png');
-      // El logo va en blanco en los dos temas (sobre el póster).
+      // El logo va en blanco en los dos temas (sobre la barra negra).
       expect(html).toContain('filter:brightness(0) invert(1)');
-      // Degradados ligeros oscuros arriba y abajo del póster.
-      expect(html).toContain('linear-gradient(180deg, rgba(0,0,0,0.55)');
-      expect(html).toContain('linear-gradient(0deg, rgba(0,0,0,0.55)');
+      // Sin degradados sobre el póster: nada tapa la imagen (el logo
+      // y el pie van en las barras, fuera de ella).
+      expect(html).not.toContain('rgba(0,0,0,0.55)');
+      expect(html).not.toContain('linear-gradient(180deg, rgba(0,0,0,0.55)');
+      expect(html).not.toContain('linear-gradient(0deg, rgba(0,0,0,0.55)');
       // El póster completo (contain), sin recorte.
       expect(html).toContain('object-fit:contain');
-      // La tarjeta mide lo que mide el póster (4:5 por defecto en el
-      // render estático, sin carga real): 1080×1350, no 1080×1920.
+      // La tarjeta mide barra superior (96) + póster (1350) + barra
+      // inferior (84) = 1530 en el render estático (4:5 por defecto,
+      // sin carga real), no 1080×1350 ni 1080×1920.
       expect(html).toContain('width:1080px');
-      expect(html).toContain('height:1350px');
+      expect(html).toContain('height:1530px');
+      // Las barras son negras: fondo negro en la tarjeta y en las 2
+      // barras.
+      expect(html).toContain('background:#000000');
       // Sin fondo del tema: el degradado del tema no aparece (las
       // franjas blancas del bug de Jonathan).
       expect(html).not.toContain('linear-gradient(180deg, #1B1B1B');
@@ -1500,11 +1543,12 @@ describe('tarjeta para compartir el evento: Póster libre (10 dic 2026)', () => 
     }
   });
 
-  it('la plantilla con la proporción real 3:4 mide 1080×1440 y el pie queda dentro (sin recorte)', () => {
+  it('la plantilla con la proporción real 3:4 mide 1080×1620 y el pie queda en la barra inferior (sin recorte)', () => {
     // El bug de Jonathan (10 dic 2026): la vista previa calculaba el
     // alto con el 4:5 por defecto (1350) y el póster 3:4 (1440) se
     // recortaba por abajo con el pie a medias. Con la proporción real
-    // en el dato, la plantilla mide 1080×1440 y el pie queda dentro.
+    // en el dato, la plantilla mide 96 + 1440 + 84 = 1620 y el pie
+    // queda en la barra inferior, fuera del póster.
     for (const theme of [undefined, 'clara']) {
       const d = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' });
       const html = renderToStaticMarkup(
@@ -1518,17 +1562,16 @@ describe('tarjeta para compartir el evento: Póster libre (10 dic 2026)', () => 
         />,
       );
       expect(html).toContain('width:1080px');
-      expect(html).toContain('height:1440px');
-      expect(html).not.toContain('height:1350px');
-      // El pie (web + badges) va dentro de la tarjeta: su borde
-      // inferior no pasa de 1440 y su posición en el HTML es la de la
-      // geometría, no cortada por el borde del hueco.
+      expect(html).toContain('height:1620px');
+      expect(html).not.toContain('height:1530px');
+      // El pie (web + badges) va en la barra inferior: su borde
+      // inferior no pasa de 1620 y empieza después del póster.
       const geo = computeEventShareCardLayout(
         { ...d, photoAspect: 1086 / 1448 },
         EVENT_SHARE_CARD_FORMATS.story,
       );
-      expect(html).toContain(`top:${geo.footerRow.y}px`);
-      expect(geo.footerRow.y + geo.footerRow.h).toBeLessThanOrEqual(1440);
+      expect(geo.footerRow.y).toBeGreaterThanOrEqual(geo.bottomBar.y);
+      expect(geo.footerRow.y + geo.footerRow.h).toBeLessThanOrEqual(1620);
       expect(html).toContain('🌐 www.citymap.mx');
       expect(html).toContain('/badges/app-store.svg');
       expect(html).toContain('/badges/google-play.svg');
@@ -1551,17 +1594,19 @@ describe('tarjeta para compartir el evento: Póster libre (10 dic 2026)', () => 
 describe('tarjeta para compartir el evento: selector de estilo en la hoja (10 dic 2026)', () => {
   const sheet = read('../components/EventShareCardSheet.jsx');
 
-  it('la hoja ofrece «Estilo» con Automático + los 2 estilos en chips con scroll', () => {
+  it('la hoja ofrece «Estilo» solo con los 2 estilos en chips con scroll, sin Automático', () => {
     expect(sheet).toContain('Estilo');
     expect(sheet).toContain('EVENT_SHARE_CARD_STYLE_LIST');
-    expect(sheet).toContain("useState('auto')");
-    expect(sheet).toContain('Automático');
+    expect(sheet).toContain("useState('festival')");
     expect(sheet).toContain('setStyleId');
     expect(sheet).toContain("overflowX: 'auto'");
     // Los 2 estilos salen de la lista, no hardcodeados uno por uno.
     expect(sheet).toContain('EVENT_SHARE_CARD_STYLE_LIST.map');
-    // Automático dice solo «Automático»: no repite el estilo (antes
-    // decía «Automático · Festival» y repetía el primero).
+    // Sin chip «Automático» (borrado el 10 dic 2026, Jonathan): ni el
+    // chip, ni el estado 'auto', ni el sufijo viejo.
+    expect(sheet).not.toContain('Automático');
+    expect(sheet).not.toContain("useState('auto')");
+    expect(sheet).not.toContain('key="auto"');
     expect(sheet).not.toContain('Automático ·');
     expect(sheet).not.toContain('EVENT_SHARE_CARD_STYLE_LIST.find((s) => s.id === autoStyle)');
   });
@@ -1582,9 +1627,11 @@ describe('tarjeta para compartir el evento: selector de estilo en la hoja (10 di
     expect(template).toContain('onPhotoAspect?.(iw / ih)');
   });
 
-  it('por defecto el estilo es el automático por categoría; al elegir uno, ese manda', () => {
-    expect(sheet).toContain('eventShareCardStyle(event)');
-    expect(sheet).toContain("const style = styleId === 'auto' ? autoStyle : styleId");
+  it('por defecto el estilo es Festival; al elegir uno, ese manda', () => {
+    expect(sheet).toContain("useState('festival')");
+    expect(sheet).toContain('resolveEventShareCardStyle(styleId)');
+    expect(sheet).not.toContain("styleId === 'auto'");
+    expect(sheet).not.toContain('eventShareCardStyle(event)');
     expect(sheet).toContain('buildEventShareCardData(event, { cityName, style })');
     expect(sheet).toContain('exportData = { ...exportData, theme: themeId, photoOffset }');
   });
