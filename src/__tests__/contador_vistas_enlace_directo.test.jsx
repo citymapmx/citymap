@@ -40,8 +40,12 @@ describe('Contador: la visita por enlace directo también cuenta', () => {
     const db = readFileSync(new URL('../services/dbService.js', import.meta.url), 'utf8');
     expect(db).toContain('sb.post("analytics"');
     expect(db).toContain('event_type: type');
+    // La Actividad ya no menciona "view" en su fuente: el conteo vive en
+    // activityByBiz (los 6 tipos contados, "view" incluido).
+    const ba = readFileSync(new URL('../lib/businessAnalytics.js', import.meta.url), 'utf8');
+    expect(ba).toContain('"view"');
     const panel = readFileSync(new URL('../components/admin/AdminActivityTab.jsx', import.meta.url), 'utf8');
-    expect(panel).toContain('"view"');
+    expect(panel).toContain('activityByBiz');
     expect(panel).toContain('data.analytics');
   });
 });

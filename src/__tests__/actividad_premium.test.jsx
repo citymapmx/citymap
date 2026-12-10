@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { activityByBiz } from '../lib/businessAnalytics.js';
 
-// Rediseño premium de la Actividad del admin (10 dic 2026):
-// tarjetas negras, desglose por tipo, últimas 24 h y Menú solo con menú.
+// Reversión de la Actividad del admin (10 dic 2026): filas blancas y
+// compactas de nuevo, en la fila solo queda el conteo de visitas; el
+// desglose y las últimas 24 h viven en la tarjeta de detalle del negocio,
+// que se abre al presionar la fila. El helper activityByBiz no cambia.
 const NOW = new Date(2026, 11, 10, 14, 30); // jue 10 dic 2026, 14:30 local
 const BIZ = '11111111-1111-1111-1111-111111111111';
 const OTHER = '22222222-2222-2222-2222-222222222222';
@@ -55,14 +57,17 @@ describe('activityByBiz: total, desglose y últimas 24 h por negocio', () => {
   });
 });
 
-describe('AdminActivityTab: tarjetas negras sin cajas de colores', () => {
+describe('AdminActivityTab: filas blancas compactas, solo el conteo', () => {
   const src = read('../components/admin/AdminActivityTab.jsx');
 
-  it('la fila es caja negra con texto claro', () => {
-    expect(src).toContain('CARD_BG = "#111111"');
-    expect(src).toContain('CARD_TEXT = "#FFFFFF"');
-    expect(src).toContain('CARD_SUB = "#A1A1AA"');
-    expect(src).toContain('background: CARD_BG');
+  it('la fila es blanca y compacta, no negra', () => {
+    expect(src).not.toContain('CARD_BG');
+    expect(src).not.toContain('#111111');
+    expect(src).not.toContain('#262626');
+    expect(src).not.toContain('#A1A1AA');
+    expect(src).toContain('background: LT.bg');
+    expect(src).toContain('padding: "12px 14px"');
+    expect(src).toContain('borderRadius: 12');
   });
 
   it('no queda categoría ni icono: la lista no trae esos datos', () => {
@@ -71,10 +76,28 @@ describe('AdminActivityTab: tarjetas negras sin cajas de colores', () => {
     expect(src).not.toContain('img1');
   });
 
-  it('no quedan fondos de color: ni en los chips ni en el badge de vistas', () => {
+  it('en la fila no hay desglose ni últimas 24 h: eso vive en el detalle', () => {
+    expect(src).not.toContain('Últimas 24 h:');
+    expect(src).not.toContain('Sin actividad en este periodo');
+    expect(src).not.toContain('BREAKDOWN_LABELS');
+    expect(src).not.toContain('"Vistas"');
+    expect(src).not.toContain('"WhatsApp"');
+    expect(src).not.toContain('"Llamadas"');
+    expect(src).not.toContain('"Mapa"');
+    expect(src).not.toContain('"Web"');
+    expect(src).not.toContain('"Menú"');
+    expect(src).not.toContain('menu_order');
+    expect(src).not.toContain('store_categories');
+    expect(src).not.toContain('MENU_PLANS');
+    // El conteo total sí se sigue calculando con el helper.
+    expect(src).toContain('activityByBiz');
+  });
+
+  it('no quedan fondos de color: ni en los chips ni en el botón de eliminar', () => {
     expect(src).not.toContain('#FEF2F2');
     expect(src).not.toContain('#FFFBEB');
     expect(src).not.toContain('#ECFDF5');
+    expect(src).not.toContain('#FECACA');
   });
 
   it('el número de visitas sí cambia de color con los umbrales sin tocar', () => {
@@ -85,20 +108,12 @@ describe('AdminActivityTab: tarjetas negras sin cajas de colores', () => {
     expect(src).toContain('trafficColor(b.views)');
   });
 
-  it('muestra desglose por tipo, últimas 24 h y Menú solo con menú', () => {
-    expect(src).toContain('activityByBiz');
-    expect(src).toContain('Últimas 24 h:');
-    expect(src).toContain('"Vistas"');
-    expect(src).toContain('"WhatsApp"');
-    expect(src).toContain('"Llamadas"');
-    expect(src).toContain('"Mapa"');
-    expect(src).toContain('"Web"');
-    expect(src).toContain('"Menú"');
-    // Menú: misma comprobación que la ficha (plan de pago + fila en
-    // store_categories); sin menú no sale la línea, nunca «Menú: 0».
-    expect(src).toContain('store_categories');
-    expect(src).toContain('MENU_PLANS');
-    expect(src).toContain('menu_order');
+  it('al presionar la fila se abre la tarjeta de detalle del negocio', () => {
+    expect(src).toContain('onOpenAnalytics');
+    expect(src).toContain('role="button"');
+    expect(src).toContain('onClick={() => onOpenAnalytics?.(b.id)}');
+    // Eliminar no abre el detalle.
+    expect(src).toContain('e.stopPropagation()');
   });
 
   it('conserva filtros, resumen, eliminar sin tráfico y «Todo el tiempo» bajo demanda', () => {
@@ -107,6 +122,27 @@ describe('AdminActivityTab: tarjetas negras sin cajas de colores', () => {
     expect(src).toContain('Sin tráfico');
     expect(src).toContain('Bajo tráfico');
     expect(src).toContain('Activos');
+  });
+});
+
+describe('AdminPanel: el detalle del negocio tiene Últimas 24 horas y vuelve a la pestaña de origen', () => {
+  const src = read('../components/AdminPanel.jsx');
+
+  it('la tarjeta de detalle agrega la métrica Últimas 24 horas', () => {
+    expect(src).toContain('activityByBiz');
+    expect(src).toContain('aLast24h');
+    expect(src).toContain('label="Últimas 24 horas"');
+    expect(src).toContain('icon="clock"');
+  });
+
+  it('la fila de Actividad abre el detalle y la X vuelve a Actividad', () => {
+    expect(src).toContain('onOpenAnalytics={(id) => { openAnalytics(id, "activity"); setTab("analytics"); }}');
+    expect(src).toContain('analyticsBackTab');
+    expect(src).toContain('setTab(analyticsBackTab)');
+  });
+
+  it('el detalle de Negocios sigue volviendo a Negocios', () => {
+    expect(src).toContain('setAnalyticsTarget={openAnalytics}');
   });
 });
 

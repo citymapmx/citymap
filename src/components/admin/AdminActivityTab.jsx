@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { activityByBiz } from "../../lib/businessAnalytics.js";
-import { MENU_PLANS } from "../../lib/antojos.js";
 
 const TRAFFIC_THRESHOLDS = {
   dead: 5,    // 0-5 vistas = rojo
@@ -31,48 +30,17 @@ function TrafficDot({ views }) {
   );
 }
 
-// Etiquetas del desglose por tipo, en orden fijo. «Menú» es menu_order
-// (pedidos enviados desde el menú: la única interacción con el menú que
-// registra analytics) y solo se muestra si el negocio tiene menú.
-const BREAKDOWN_LABELS = [
-  ["view", "Vistas"],
-  ["whatsapp", "WhatsApp"],
-  ["phone", "Llamadas"],
-  ["maps", "Mapa"],
-  ["website", "Web"],
-  ["menu_order", "Menú"],
-];
-
-// Tarjetas negras premium (10 dic 2026, pedido de Jonathan): fondo
-// oscuro y texto claro en ambos modos, sin cajas de colores. El único
-// color es el del tráfico (punto y número de visitas).
-const CARD_BG = "#111111";
-const CARD_BORDER = "#262626";
-const CARD_TEXT = "#FFFFFF";
-const CARD_SUB = "#A1A1AA";
-
-export default function AdminActivityTab({ data, sb, onToast, load, T }) {
+// Filas blancas y compactas (reversión 10 dic 2026, pedido de Jonathan:
+// las tarjetas negras eran muy grandes). En la fila solo queda el conteo
+// de visitas; el desglose y las últimas 24 h viven en la tarjeta de
+// detalle del negocio, que se abre al presionar la fila (onOpenAnalytics).
+export default function AdminActivityTab({ data, sb, onToast, load, T, onOpenAnalytics }) {
   // Vive sobre la cáscara clara fija del admin: paleta clara local en oscuro.
   const LT = T.dark ? { text: "#0F1A14", sub: "#5A6872", border: "#E5E7EB", white: "#FFFFFF", bg: "#FFFFFF" } : T;
   const [cityFilter, setCityFilter] = useState("all");
   const [sortBy, setSortBy] = useState("views_asc");
   const [search, setSearch] = useState("");
   const [period, setPeriod] = useState("30"); // días
-
-  // Negocios con menú (misma comprobación que la ficha: plan de pago +
-  // al menos una fila en store_categories). Se carga una vez al montar;
-  // mientras no resuelve, la línea de Menú no se muestra (nunca
-  // «Menú: 0» en negocios sin menú). Con sb de pruebas (sin .get) no
-  // se pide nada.
-  const [menuBizIds, setMenuBizIds] = useState(null);
-  useEffect(() => {
-    let alive = true;
-    if (typeof sb?.get !== "function") return undefined;
-    sb.get("store_categories", "?select=business_id&limit=1000")
-      .then((rows) => { if (alive) setMenuBizIds(new Set((rows || []).map((r) => r.business_id))); })
-      .catch(() => { if (alive) setMenuBizIds(new Set()); });
-    return () => { alive = false; };
-  }, []);
 
   const cities = useMemo(() => {
     const seen = new Set();
@@ -104,8 +72,8 @@ export default function AdminActivityTab({ data, sb, onToast, load, T }) {
       .filter(b => cityFilter === "all" || (b.city_slug && b.city_slug.split(",").map(s => s.trim()).includes(cityFilter)))
       .filter(b => !search || b.name?.toLowerCase().includes(search.toLowerCase()))
       .map(b => {
-        const a = perBiz[b.id] || { total: 0, breakdown: { view: 0, phone: 0, whatsapp: 0, menu_order: 0, maps: 0, website: 0 }, last24h: 0 };
-        return { ...b, views: a.total, breakdown: a.breakdown, views24h: a.last24h };
+        const a = perBiz[b.id] || { total: 0 };
+        return { ...b, views: a.total };
       });
 
     if (sortBy === "views_asc") list.sort((a, b) => a.views - b.views);
@@ -186,76 +154,68 @@ export default function AdminActivityTab({ data, sb, onToast, load, T }) {
           <div style={{ textAlign: "center", padding: 40, color: LT.sub, fontSize: 14 }}>No hay negocios con estos filtros</div>
         )}
         {bizWithViews.map(b => {
-          // «Menú» solo si el negocio tiene menú (plan de pago + fila en
-          // store_categories, como la ficha); sin menú no sale la línea.
-          const hasMenu = MENU_PLANS.includes(b.plan) && !!menuBizIds?.has(b.id);
-          const breakdownItems = BREAKDOWN_LABELS.filter(([type]) => {
-            if (type === "menu_order" && !hasMenu) return false;
-            return (b.breakdown?.[type] || 0) > 0;
-          }).map(([type, label]) => `${label} ${b.breakdown[type]}`);
           return (
-            <div key={b.id} style={{
-              background: CARD_BG,
-              border: `1px solid ${CARD_BORDER}`,
-              borderRadius: 14,
-              padding: "14px 16px",
-              display: "flex",
-              flexDirection: "column",
-              gap: 6,
-            }}>
-              {/* Nombre + visitas */}
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center" }}>
+            <div
+              key={b.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => onOpenAnalytics?.(b.id)}
+              onKeyDown={(e) => {
+                if (e.target !== e.currentTarget) return;
+                if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpenAnalytics?.(b.id); }
+              }}
+              style={{
+                background: LT.bg,
+                border: `1px solid ${LT.border}`,
+                borderRadius: 12,
+                padding: "12px 14px",
+                display: "flex",
+                alignItems: "center",
+                gap: 10,
+                boxShadow: "0 1px 4px rgba(0,0,0,0.05)",
+                cursor: onOpenAnalytics ? "pointer" : "default",
+              }}
+            >
+              {/* Nombre + ciudad y plan (sin categoría: la lista no la trae) */}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: "flex", alignItems: "center" }}>
                   <TrafficDot views={b.views} />
-                  <span style={{ fontWeight: 800, fontSize: 15, color: CARD_TEXT, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.name}</span>
+                  <span style={{ fontWeight: 700, fontSize: 14, color: LT.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.name}</span>
                 </div>
-                <div style={{ textAlign: "right", flexShrink: 0 }}>
-                  <div style={{ fontSize: 20, fontWeight: 900, color: trafficColor(b.views), lineHeight: 1.1 }}>
-                    {b.views}
-                  </div>
-                  <div style={{ fontSize: 10, fontWeight: 600, color: CARD_SUB }}>vistas</div>
+                <div style={{ fontSize: 12, color: LT.sub, marginTop: 2, display: "flex", gap: 8 }}>
+                  <span>{b.city_slug || "—"}</span>
+                  {b.plan && <><span>·</span><span style={{ fontWeight: 600, color: "#6366F1" }}>{b.plan}</span></>}
                 </div>
-                {/* Delete */}
-                {b.views <= TRAFFIC_THRESHOLDS.dead && (
-                  <button
-                    onClick={() => deleteBiz(b.id, b.name)}
-                    style={{
-                      padding: "8px",
-                      background: "transparent",
-                      border: `1px solid ${CARD_BORDER}`,
-                      borderRadius: 8,
-                      cursor: "pointer",
-                      color: "#EF4444",
-                      fontSize: 13,
-                      fontWeight: 700,
-                      flexShrink: 0,
-                    }}
-                    title="Eliminar negocio"
-                  >
-                    🗑
-                  </button>
-                )}
               </div>
 
-              {/* Ciudad y plan (sin categoría: la lista no la trae) */}
-              <div style={{ fontSize: 12, color: CARD_SUB }}>
-                <span>{b.city_slug || "—"}</span>
-                {b.plan && <><span> · </span><span style={{ fontWeight: 700 }}>{b.plan}</span></>}
+              {/* Conteo de visitas (número con color de tráfico) */}
+              <div style={{ textAlign: "center", flexShrink: 0 }}>
+                <div style={{ fontSize: 16, fontWeight: 900, color: trafficColor(b.views), lineHeight: 1.1 }}>
+                  {b.views}
+                </div>
+                <div style={{ fontSize: 9, fontWeight: 600, color: LT.sub }}>vistas</div>
               </div>
 
-              {/* Desglose por tipo en el periodo (solo tipos con actividad) */}
-              {b.views > 0 ? (
-                <div style={{ fontSize: 12, color: CARD_SUB }}>
-                  {breakdownItems.join(" · ")}
-                </div>
-              ) : (
-                <div style={{ fontSize: 12, color: CARD_SUB }}>Sin actividad en este periodo</div>
+              {/* Delete */}
+              {b.views <= TRAFFIC_THRESHOLDS.dead && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); deleteBiz(b.id, b.name); }}
+                  style={{
+                    padding: "8px",
+                    background: "transparent",
+                    border: `1px solid ${LT.border}`,
+                    borderRadius: 8,
+                    cursor: "pointer",
+                    color: "#EF4444",
+                    fontSize: 13,
+                    fontWeight: 700,
+                    flexShrink: 0,
+                  }}
+                  title="Eliminar negocio"
+                >
+                  🗑
+                </button>
               )}
-
-              {/* Últimas 24 horas (ventana móvil) */}
-              <div style={{ fontSize: 12, color: CARD_SUB }}>
-                Últimas 24 h: {b.views24h}
-              </div>
             </div>
           );
         })}

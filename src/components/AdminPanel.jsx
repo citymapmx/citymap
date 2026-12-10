@@ -6,7 +6,7 @@ import { getThumbUrl, whatsappLink } from "../lib/utils.js";
 import Icon from "./ui/Icon.jsx";
 import Uploader from "./Uploader.jsx";
 import { useGMaps } from "./GMap.jsx";
-import { ANALYTICS_PERIODS, analyticsBuckets, analyticsInPeriod, analyticsPeriodRange, countAnalyticsByType } from "../lib/businessAnalytics.js";
+import { ANALYTICS_PERIODS, activityByBiz, analyticsBuckets, analyticsInPeriod, analyticsPeriodRange, countAnalyticsByType } from "../lib/businessAnalytics.js";
 
 // Select ligero para la lista de experiencias del Admin (optimización
 // Admin 24 nov 2026, PR #465): solo lo que lee la lista (título, galería,
@@ -72,7 +72,10 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
   const [analyticsTarget, setAnalyticsTarget] = useState(null);
   const [analyticsPeriod, setAnalyticsPeriod] = useState("7"); // detalle de actividad: 7 días por defecto
   // Al abrir el detalle de un negocio el periodo vuelve a 7 días.
-  const openAnalytics = (id) => { setAnalyticsTarget(id); setAnalyticsPeriod("7"); };
+  // Pestaña a la que vuelve la X del detalle (Negocios por defecto; la
+  // Actividad pone "activity" al abrirlo desde una fila).
+  const [analyticsBackTab, setAnalyticsBackTab] = useState("biz");
+  const openAnalytics = (id, backTab = "biz") => { setAnalyticsTarget(id); setAnalyticsPeriod("7"); setAnalyticsBackTab(backTab); };
   const gok = useGMaps();
 
   const parseJSON = (val) => {
@@ -524,7 +527,7 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
         {/* ─ ACTIVITY ─ */}
         {tab === "activity" && (
           <Suspense fallback={null}>
-            <AdminActivityTab data={data} sb={sb} load={load} onToast={onToast} T={T} />
+            <AdminActivityTab data={data} sb={sb} load={load} onToast={onToast} T={T} onOpenAnalytics={(id) => { openAnalytics(id, "activity"); setTab("analytics"); }} />
           </Suspense>
         )}
 
@@ -546,6 +549,9 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
           const aWeb = counts.website;
           const aMenuOrders = counts.menu_order;
           const aReservations = analyticsInPeriod(data.reservations.filter(r => r.biz_id === b.id), analyticsPeriod).length;
+          // Últimas 24 horas (ventana móvil, mismo criterio que el total
+          // de la lista: los 6 tipos contados, view_event fuera).
+          const aLast24h = (activityByBiz(bizAn)[b.id] || {}).last24h || 0;
           const range = analyticsPeriodRange(analyticsPeriod);
           const chartData = analyticsBuckets(bizAn, analyticsPeriod);
           const chartTotals = chartData.reduce((acc, d) => ({ vistas: acc.vistas + d.vistas, llamadas: acc.llamadas + d.llamadas, whatsapp: acc.whatsapp + d.whatsapp, pedidos: acc.pedidos + d.pedidos }), { vistas: 0, llamadas: 0, whatsapp: 0, pedidos: 0 });
@@ -555,7 +561,7 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
 
           return <div>
             <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 20 }}>
-              <button onClick={() => { setTab("biz"); setAnalyticsTarget(null); }} style={{ background: "#F3F4F6", border: "none", borderRadius: 10, padding: 10, cursor: "pointer", display: "flex", alignItems: "center" }}><Icon name="x" size={16} color="#5A6872" /></button>
+              <button onClick={() => { setTab(analyticsBackTab); setAnalyticsTarget(null); }} style={{ background: "#F3F4F6", border: "none", borderRadius: 10, padding: 10, cursor: "pointer", display: "flex", alignItems: "center" }}><Icon name="x" size={16} color="#5A6872" /></button>
               <h2 className="text-xl" style={{ fontFamily: "var(--heading)", color: "#0F1A14", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{b.name}</h2>
             </div>
 
@@ -627,6 +633,7 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <MetricCard label="Últimas 24 horas" value={aLast24h} icon="clock" color="#0F1A14" T={T} />
               <MetricCard label="Vistas Perfil" value={aViews} icon="eye" color="#3B82F6" T={T} />
               <MetricCard label="WhatsApp" value={aWa} icon="whatsapp" color="#25D366" T={T} />
               <MetricCard label="Pedidos Menú" value={aMenuOrders} icon="shopping-bag" color="#F97316" T={T} />

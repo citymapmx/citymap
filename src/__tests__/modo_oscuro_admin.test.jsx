@@ -107,17 +107,19 @@ describe('AdminWelcomeTab: saludo y accesos legibles en oscuro, iguales en claro
   });
 });
 
-describe('AdminActivityTab: tarjetas negras premium, iguales en claro y en oscuro', () => {
+describe('AdminActivityTab: filas blancas compactas, iguales en claro y en oscuro', () => {
   const renderActivity = (dark) => renderToStaticMarkup(
     React.createElement(AdminActivityTab, { data: { biz: [BIZ_ACT], analytics: [] }, sb: {}, onToast: noop, load: noop, T: getT(dark) })
   );
 
-  it('en oscuro la fila es caja negra con texto claro (rediseño premium 10 dic 2026)', () => {
+  it('en oscuro la fila es blanca y compacta (reversión 10 dic 2026)', () => {
     const html = renderActivity(true);
-    // Tarjeta negra: fondo y texto de la fila, sin cajas de colores.
-    expect(html).toContain('background:#111111');
-    expect(html).toContain('color:#FFFFFF');
-    expect(html).toContain('color:#A1A1AA');
+    // Fila blanca: fondo y texto de la fila, sin cajas de colores.
+    expect(html).toContain('background:#FFFFFF');
+    expect(html).toContain('color:#0F1A14');
+    expect(html).toContain('color:#5A6872');
+    expect(html).not.toContain('background:#111111');
+    expect(html).not.toContain('color:#A1A1AA');
     expect(html).not.toContain('background:#FEF2F2');
     expect(html).not.toContain('background:#FFFBEB');
     expect(html).not.toContain('background:#ECFDF5');
@@ -128,15 +130,14 @@ describe('AdminActivityTab: tarjetas negras premium, iguales en claro y en oscur
     expect(html).toContain('background:#FFFFFF');
   });
 
-  it('en claro se ve igual: fila negra con texto claro', () => {
+  it('en claro se ve igual: fila blanca y compacta', () => {
     const html = renderActivity(false);
-    expect(html).toContain('background:#111111');
-    expect(html).toContain('color:#FFFFFF');
-    expect(html).toContain('color:#A1A1AA');
-    expect(html).not.toContain('Sin categoría');
+    expect(html).toContain('background:#FFFFFF');
     expect(html).toContain('color:#0F1A14');
     expect(html).toContain('color:#6B7280');
-    expect(html).toContain('background:#FFFFFF');
+    expect(html).not.toContain('background:#111111');
+    expect(html).not.toContain('color:#A1A1AA');
+    expect(html).not.toContain('Sin categoría');
   });
 });
 
