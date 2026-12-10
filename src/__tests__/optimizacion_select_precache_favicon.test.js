@@ -32,7 +32,12 @@ describe('optimización 1: selects recortados en el arranque', () => {
       expect(cols).toContain(col);
     }
     // Muertas en el arranque (medido: nadie las lee): fuera.
-    for (const col of ['updated_at', 'created_at', 'tag', 'whatsapp']) {
+    // H11 (rapidez gama baja, 10 dic 2026) es la excepción: `updated_at`
+    // VA porque es la huella de cambio (id+updated_at) con la que la
+    // revalidación sabe si los eventos cambiaron sin comparar JSON
+    // completo; no se muestra en ningún lado y pesa ~30 B por fila.
+    expect(cols).toContain('updated_at');
+    for (const col of ['created_at', 'tag', 'whatsapp']) {
       expect(cols).not.toContain(col);
     }
   });
@@ -54,7 +59,10 @@ describe('optimización 1: selects recortados en el arranque', () => {
     for (const col of ['meeting_point', 'meeting_url', 'route_url', 'includes', 'not_includes', 'faq', 'author_name', 'affiliate_products', 'biz_id']) {
       expect(cols).not.toContain(col);
     }
-    for (const col of ['updated_at', 'status', 'active', 'rating', 'review_count']) {
+    // H11 (rapidez gama baja, 10 dic 2026): `updated_at` VA como huella
+    // de cambio de la revalidación (ver el test de eventos arriba).
+    expect(cols).toContain('updated_at');
+    for (const col of ['status', 'active', 'rating', 'review_count']) {
       expect(cols).not.toContain(col);
     }
   });

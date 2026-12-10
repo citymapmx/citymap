@@ -615,6 +615,104 @@ useEffect(() => {
       }
       // Cargar sesión y datos en paralelo
       
+      // Rapidez H10 (10 dic 2026): el dato propio de la ficha/evento se
+      // pide EN PARALELO con loadData, no después: en frío la ficha
+      // esperaba a toda la oleada de la home (~220 KB) para pedir su fila
+      // de 1,4 KB, y el contenido llegaba 3–5 s tarde. La promesa arranca
+      // aquí y su continuación monta la vista en cuanto resuelve
+      // (setSelected / setSelectedEvent); la rama de abajo solo la espera
+      // para no caer en las ramas de vista/categoría. El resolver es el
+      // mismo, solo el orden: sin cambio visual. La guarda de ruta evita
+      // aplicar un enlace si el visitante ya navegó a otro lado mientras
+      // resolvía; el catch vacío evita unhandledRejection si el efecto
+      // retorna antes (rama de manage) — la rama de abajo lo espera y su
+      // try/catch manda.
+      const urlB = initialBizParam.current;
+      const urlEv = resolveEventSlug(initialEvParam.current);
+      const deepLinkPathname = window.location.pathname;
+      const parseDeepLinkJSON = (val) => {
+        if (typeof val === 'string') {
+          try { return JSON.parse(val); } catch(e) { return {}; }
+        }
+        return val || {};
+      };
+      let deepLinkPromise = null;
+      if (urlB) {
+        deepLinkPromise = (async () => {
+          try {
+            const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(urlB);
+            const q = isUUID ? `?id=eq.${urlB}` : `?slug=eq.${urlB}`;
+            let r = await dbService.getBusinesses(`${q}&status=eq.approved`);
+            if (!r?.[0] && !isUUID) {
+              const searchName = urlB.split("-").join("%25");
+              r = await dbService.getBusinesses(`?name=ilike.*${searchName}*&status=eq.approved`);
+            }
+            if (window.location.pathname !== deepLinkPathname) return;
+            if (r?.[0]) {
+              const parsedB = {
+                ...r[0],
+                schedule: parseDeepLinkJSON(r[0].schedule),
+                social_links: parseDeepLinkJSON(r[0].social_links),
+                booking_config: parseDeepLinkJSON(r[0].booking_config),
+                blocked_slots: parseDeepLinkJSON(r[0].blocked_slots),
+                photos: parseDeepLinkJSON(r[0].photos)
+              };
+              setSelected(parsedB);
+              navigate("detail");
+              // Visita por enlace directo (Google, enlace compartido, QR):
+              // el contador de Actividad de Negocios solo registraba el
+              // toque en la tarjeta (handleCardTap), así que estas visitas
+              // no aparecían. Este resolver corre una sola vez al arranque
+              // (deepLinkHandled), así que no cuenta doble con el toque.
+              trackEvent(parsedB.id, "view");
+            }
+            else navigate("home");
+          } catch { if (window.location.pathname === deepLinkPathname) navigate("home"); }
+          finally { setResolvingDeepLink(false); }
+        })();
+      } else if (urlEv) {
+        deepLinkPromise = (async () => {
+          try {
+            const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(urlEv);
+            let r = await dbService.getEvents(isUUID ? `?id=eq.${urlEv}` : `?slug=eq.${urlEv}`);
+            if (!r?.[0] && !isUUID) {
+              // Slug corto sin ciudad (p. ej. `?ev=alfredo-olivas-en-tepic`):
+              // reintentar con la ciudad guardada antes de buscar por título.
+              const citySlug = initialParams.current.citySlug;
+              if (citySlug && !urlEv.startsWith(citySlug + "-")) {
+                r = await dbService.getEvents(`?slug=eq.${citySlug}-${urlEv}`);
+              }
+            }
+            if (!r?.[0] && !isUUID) {
+              const searchName = urlEv.split("-").join("%25");
+              r = await dbService.getEvents(`?title=ilike.*${searchName}*&status=eq.approved`);
+              // La búsqueda por título es aproximada: nunca debe abrir un evento
+              // privado (el privado solo se abre con su enlace exacto).
+              if (Array.isArray(r)) r = r.filter((ev) => ev.visibility !== 'private');
+            }
+            if (window.location.pathname !== deepLinkPathname) return;
+            if (r?.[0]) {
+              setSelectedEvent(r[0]);
+              const eventPath = eventUrl(r[0]);
+              // Reloading a detail must not execute home navigation, which clears it.
+              if (window.location.pathname !== eventPath) routerNavigate(eventPath, { replace:true });
+              if (r[0].city_slug && r[0].city_slug !== initialParams.current.citySlug) {
+                setActiveCity(r[0].city_slug);
+                loadData(r[0].city_slug);
+              }
+            } else {
+              // El enlace apunta a un evento que ya no existe (borrado o slug
+              // erróneo): NO redirigir en silencio a la lista — eso es lo que
+              // veía el visitante («no encontraron nada», caso Mesitas 25 nov
+              // 2026). Se abre la página de «no disponible» con los próximos
+              // eventos de la ciudad; la URL se queda como está.
+              setEventNotFound({ slug: urlEv, city: initialParams.current.citySlug || '' });
+            }
+          } catch { if (window.location.pathname === deepLinkPathname) navigate("events"); }
+          finally { setResolvingDeepLink(false); }
+        })();
+      }
+      if (deepLinkPromise) deepLinkPromise.catch(() => {});
       const [u] = await Promise.all([
         sb.getUser(),
         (async () => {
@@ -714,86 +812,14 @@ useEffect(() => {
         }
       }
       // Abrir negocio directo si la URL tiene ?b=
-     const urlB = initialBizParam.current;
-     const urlEv = resolveEventSlug(initialEvParam.current);
+      // Rapidez H10 (10 dic 2026): la resolución ya corrió en paralelo
+      // con loadData (arriba) y la vista se montó en cuanto resolvió su
+      // propio dato. Aquí solo se espera a que termine para no caer en
+      // las ramas de vista/categoría de abajo.
       if (urlB) {
-        try {
-          const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(urlB);
-          const q = isUUID ? `?id=eq.${urlB}` : `?slug=eq.${urlB}`;
-          let r = await dbService.getBusinesses(`${q}&status=eq.approved`);
-          if (!r?.[0] && !isUUID) {
-            const searchName = urlB.split("-").join("%25");
-            r = await dbService.getBusinesses(`?name=ilike.*${searchName}*&status=eq.approved`);
-          }
-          if (r?.[0]) { 
-            const parseJSON = (val) => {
-              if (typeof val === 'string') {
-                try { return JSON.parse(val); } catch(e) { return {}; }
-              }
-              return val || {};
-            };
-            const parsedB = {
-              ...r[0],
-              schedule: parseJSON(r[0].schedule),
-              social_links: parseJSON(r[0].social_links),
-              booking_config: parseJSON(r[0].booking_config),
-              blocked_slots: parseJSON(r[0].blocked_slots),
-              photos: parseJSON(r[0].photos)
-            };
-             
-            setSelected(parsedB);
-            navigate("detail");
-            // Visita por enlace directo (Google, enlace compartido, QR):
-            // el contador de Actividad de Negocios solo registraba el
-            // toque en la tarjeta (handleCardTap), así que estas visitas
-            // no aparecían. Este resolver corre una sola vez al arranque
-            // (deepLinkHandled), así que no cuenta doble con el toque.
-            trackEvent(parsedB.id, "view");
-          }
-          else navigate("home");
-        } catch { navigate("home"); }
-         
-        finally { setResolvingDeepLink(false); }
+        await deepLinkPromise;
       } else if (urlEv) {
-        try {
-          const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(urlEv);
-          let r = await dbService.getEvents(isUUID ? `?id=eq.${urlEv}` : `?slug=eq.${urlEv}`);
-          if (!r?.[0] && !isUUID) {
-            // Slug corto sin ciudad (p. ej. `?ev=alfredo-olivas-en-tepic`):
-            // reintentar con la ciudad guardada antes de buscar por título.
-            const citySlug = initialParams.current.citySlug;
-            if (citySlug && !urlEv.startsWith(citySlug + "-")) {
-              r = await dbService.getEvents(`?slug=eq.${citySlug}-${urlEv}`);
-            }
-          }
-          if (!r?.[0] && !isUUID) {
-            const searchName = urlEv.split("-").join("%25");
-            r = await dbService.getEvents(`?title=ilike.*${searchName}*&status=eq.approved`);
-            // La búsqueda por título es aproximada: nunca debe abrir un evento
-            // privado (el privado solo se abre con su enlace exacto).
-            if (Array.isArray(r)) r = r.filter((ev) => ev.visibility !== 'private');
-          }
-           
-          if (r?.[0]) {
-            setSelectedEvent(r[0]);
-            const eventPath = eventUrl(r[0]);
-            // Reloading a detail must not execute home navigation, which clears it.
-            if (window.location.pathname !== eventPath) routerNavigate(eventPath, { replace:true });
-            if (r[0].city_slug && r[0].city_slug !== initialParams.current.citySlug) {
-              setActiveCity(r[0].city_slug);
-              loadData(r[0].city_slug);
-            }
-          } else {
-            // El enlace apunta a un evento que ya no existe (borrado o slug
-            // erróneo): NO redirigir en silencio a la lista — eso es lo que
-            // veía el visitante («no encontraron nada», caso Mesitas 25 nov
-            // 2026). Se abre la página de «no disponible» con los próximos
-            // eventos de la ciudad; la URL se queda como está.
-            setEventNotFound({ slug: urlEv, city: initialParams.current.citySlug || '' });
-          }
-        } catch { navigate("events"); }
-         
-        finally { setResolvingDeepLink(false); }
+        await deepLinkPromise;
       } else if (initialJoinParam.current) {
         navigate("mis-planes");
       } else if (initialPlanParam.current) {

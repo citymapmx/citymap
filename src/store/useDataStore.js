@@ -9,6 +9,7 @@ import { METRO_ZONES, updateMetroZones } from '../lib/utils.js';
 import { boundingBox, nearbyCacheKey, nearbyPoolKind, shouldRecomputeNearby, sortNearbyBusinesses, NEARBY_DEFAULT_RADIUS_KM } from '../lib/nearby.js';
 import { topLugaresCandidates } from '../lib/lugaresIncreibles.js';
 import { safeSetItem } from '../lib/safeStorage.js';
+import { sameRows } from '../lib/rowsFingerprint.js';
 
 const getCityFilterEq = (city) => {
   const zone = METRO_ZONES[city];
@@ -77,7 +78,7 @@ const mergeById = (first, second) => {
 //   «Lo más cerca de ti», booking_config es obligatoria en todas las
 //   listas (botón «Reservar», test reservar_boton_siempre) y photos la
 //   usan el popup del mapa y las tarjetas cercanas.
-const EVENTS_SELECT = "id,title,title_en,description_en,slug,date,end_date,time,end_time,venue_name,venue_address,lat,lng,city_slug,img_url,img,status,description,event_category,is_recurring,biz_id,price,price_type,currency,website,visibility,active";
+const EVENTS_SELECT = "id,title,title_en,description_en,slug,date,end_date,time,end_time,venue_name,venue_address,lat,lng,city_slug,img_url,img,status,description,event_category,is_recurring,biz_id,price,price_type,currency,website,visibility,active,updated_at";
 // Select LIGERO para el listado del arranque (auditoría Supabase 24 nov 2026,
 // PR #464): solo lo que leen las tarjetas y la hoja de compartir — título,
 // galería, precio, duración, tema, personas, idiomas y booking_config (el
@@ -94,7 +95,7 @@ const EVENTS_SELECT = "id,title,title_en,description_en,slug,date,end_date,time,
 // campos): sin ellas el filtro nunca matcheaba nada (INICIO-E3, 4 dic
 // 2026). También las usa el lookup del deep link de un artículo, que
 // antes nunca traía la descripción.
-const EXPERIENCES_SELECT = "id,slug,title,title_en,description,description_en,city_slug,price,duration,gallery,activity_type,theme,people,created_at,languages,booking_config";
+const EXPERIENCES_SELECT = "id,slug,title,title_en,description,description_en,city_slug,price,duration,gallery,activity_type,theme,people,created_at,languages,booking_config,updated_at";
 const CITIES_SELECT = "id,slug,name,state,country,country_code,lat,lng,bg_image,timezone,active";
 
 let inFlightLoadPromise = null;
@@ -235,7 +236,13 @@ export const useDataStore = create((set, get) => ({
           if (!r?.business_id) return;
           map[r.business_id] = { rating: r.rating != null ? Number(r.rating) : null, count: Number(r.review_count) || 0 };
         });
-        set({ googleRatings: map, googleRatingsLoaded: true });
+        // Rapidez H11 (10 dic 2026): si el mapa es el mismo que ya está
+        // en memoria no se publica: el set() re-ordenaba «Mejor
+        // calificados» tras el montaje aunque nada hubiera cambiado. Solo
+        // se marca como cargado para no volver a pedirlo en la sesión.
+        // (No se toca el refresco del caché: Jonathan no lo quiere.)
+        const same = JSON.stringify(Object.entries(map).sort()) === JSON.stringify(Object.entries(get().googleRatings).sort());
+        set(same ? { googleRatingsLoaded: true } : { googleRatings: map, googleRatingsLoaded: true });
       } catch (err) {
         console.warn("Could not load Google ratings cache", err);
       } finally {
@@ -350,7 +357,7 @@ export const useDataStore = create((set, get) => ({
       // nunca, si esa consulta falla con red floja. No quitarla de
       // ninguna lista de columnas de negocios (esta, la de abajo, la de
       // búsqueda, la de destacados ni la de pines del mapa).
-      let selectCols = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,schedule,plan,city_slug,status,address,created_at,slug,is_place,type,tagline,whatsapp,phone,facebook,instagram,social_links,hide_location,tags,mercado_libre_url,mercado_libre_nickname,banner_url,is_catalog,booking_config,price";
+      let selectCols = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,schedule,plan,city_slug,status,address,created_at,updated_at,slug,is_place,type,tagline,whatsapp,phone,facebook,instagram,social_links,hide_location,tags,mercado_libre_url,mercado_libre_nickname,banner_url,is_catalog,booking_config,price";
       
       const processBatch = (batch) => Array.isArray(batch) ? batch.map(b => ({
         ...b,
@@ -372,7 +379,18 @@ export const useDataStore = create((set, get) => ({
       }
       if (requestId !== businessLoadId) return;
       const initialPins = processBatch(firstBatch);
-      set({ mapPins: initialPins, initialBizCount: initialPins.length });
+      // Rapidez H11 (10 dic 2026): la revalidación diferida vuelve a pedir
+      // los mismos 20 pines y el set() re-renderiza la home aunque nada
+      // haya cambiado. Si son los mismos (misma huella id+updated_at),
+      // no se publican los pines: las listas quedan quietas tras el
+      // montaje. El conteo SÍ se fija siempre que difiera: sin caché y
+      // sin negocios la red devuelve [] y el conteo quedaría en null, y
+      // el gate del splash (initialBizCount !== null) no saldría nunca.
+      if (!sameRows(get().mapPins, initialPins)) {
+        set({ mapPins: initialPins, initialBizCount: initialPins.length });
+      } else if (get().initialBizCount !== initialPins.length) {
+        set({ initialBizCount: initialPins.length });
+      }
       pinsRetryCity = null;
       if (typeof localStorage !== 'undefined') safeSetItem(cacheKey, JSON.stringify(initialPins));
       // Further rows are requested only by pagination or the map viewport.
@@ -448,7 +466,7 @@ export const useDataStore = create((set, get) => ({
       // con la ciudad completa. Se ven los pines viejos un instante.
       set({ cityPinsCity: targetCity });
       try {
-        const selectCols = "id,name,lat,lng,category,emoji,logo_url,plan,slug,city_slug,status,schedule,rating,review_count,booking_config,photos,subcategory,price";
+        const selectCols = "id,name,lat,lng,category,emoji,logo_url,plan,slug,city_slug,status,schedule,rating,review_count,booking_config,photos,subcategory,price,updated_at";
         const pageSize = 1000;
         const all = [];
         let offset = 0;
@@ -466,7 +484,15 @@ export const useDataStore = create((set, get) => ({
         // las mismas filas (schedule, rating, review_count, plan, photos)
         // que usaban las secciones; la tercera descarga (200 filas
         // pesadas, que además truncaba Guadalajara) ya no existe.
-        set({ cityPins: pins, cityPinsCity: targetCity, timeBasedBiz: pins, timeBasedBizCity: targetCity });
+        // Rapidez H11 (10 dic 2026): como en loadMapPins, si la ciudad
+        // completa es la misma que ya está en memoria no se publica: el
+        // set() re-renderizaría el mapa y las secciones por horario sin
+        // que nada haya cambiado. El salto solo ocurre cuando los pines
+        // ya son los de esta ciudad (misma ciudad, revalidación); al
+        // cambiar de ciudad las filas difieren y se publica como siempre.
+        if (!sameRows(get().cityPins, pins)) {
+          set({ cityPins: pins, cityPinsCity: targetCity, timeBasedBiz: pins, timeBasedBizCity: targetCity });
+        }
       } catch (e) {
         console.warn("Error fetching city pins", e);
         // Si falló y nadie más pidió otra ciudad, limpiar para no
@@ -992,8 +1018,15 @@ export const useDataStore = create((set, get) => ({
               const { booking_config, website } = deriveEventBooking(ev);
               return { ...ev, booking_config, website };
             });
-            updates.events = validEvents;
-            cacheUpdates.e = validEvents;
+            // Rapidez H11 (10 dic 2026): si los eventos son los mismos
+            // que ya están montados no se publican (ni se reescribe la
+            // caché): el set() re-renderizaría la rueda y las listas.
+            // homeSecondaryCity sí se fija siempre: es lo que monta la
+            // rueda, y no depende de que los eventos hayan cambiado.
+            if (!sameRows(get().events, validEvents)) {
+              updates.events = validEvents;
+              cacheUpdates.e = validEvents;
+            }
           }
 
           // El muro ya tiene eventos: publicarlos ahora, sin esperar a
@@ -1028,21 +1061,30 @@ export const useDataStore = create((set, get) => ({
           ]);
 
           const ex = await pExperiences;
+          // Rapidez H11 (10 dic 2026): como en la fase 1, solo se publica
+          // lo que cambió; si todo es idéntico no hay set() ni reescritura
+          // de caché y las secciones bajo el pliegue quedan quietas.
           if (Array.isArray(ex)) {
-            updates.experiences = ex;
-            cacheUpdates.ex = ex;
+            if (!sameRows(get().experiences, ex)) {
+              updates.experiences = ex;
+              cacheUpdates.ex = ex;
+            }
           }
 
           if (Array.isArray(r)) {
-            updates.raffles = r;
+            if (!sameRows(get().raffles, r)) updates.raffles = r;
           }
           if (Array.isArray(p)) {
-            updates.promos = p;
-            cacheUpdates.p = p;
+            if (!sameRows(get().promos, p)) {
+              updates.promos = p;
+              cacheUpdates.p = p;
+            }
           }
           if (Array.isArray(c)) {
-            updates.coupons = c;
-            cacheUpdates.c = c;
+            if (!sameRows(get().coupons, c)) {
+              updates.coupons = c;
+              cacheUpdates.c = c;
+            }
           }
 
           if(get().mapPinsCity !== targetCity)return;
@@ -1084,9 +1126,17 @@ export const useDataStore = create((set, get) => ({
 
       const stateUpdates = {};
 
-      if (Array.isArray(bn)) stateUpdates.banners = bn.filter(Boolean);
+      // Rapidez H11 (10 dic 2026): cada sección solo se publica si cambió
+      // (sameRows: huella id+updated_at, o JSON para las tablas chicas sin
+      // esa columna). Si todo es idéntico no hay set() y la home no se
+      // re-renderiza tras el montaje. `cities` sí actualiza las zonas
+      // siempre: es idempotente y barato.
+      if (Array.isArray(bn)) {
+        const banners = bn.filter(Boolean);
+        if (!sameRows(get().banners, banners)) stateUpdates.banners = banners;
+      }
       if (Array.isArray(cc)) {
-        stateUpdates.cityCats = cc;
+        if (!sameRows(get().cityCats, cc)) stateUpdates.cityCats = cc;
       }
       if (Array.isArray(ca)) {
         const cityLinks = Array.isArray(cc) ? cc : [];
@@ -1097,7 +1147,8 @@ export const useDataStore = create((set, get) => ({
           // Has entries = only show in specified cities
           return cityLinks.some(l => l.category_slug === cat.slug && l.city_slug === targetCity);
         });
-        stateUpdates.cats = filteredCa.map(c => ({ id: c.slug, label: c.name.trim(), icon: c.icon || "pin", slug: c.slug, emoji: c.emoji, img_url: c.img_url || null, subtitle: c.subtitle || null }));
+        const cats = filteredCa.map(c => ({ id: c.slug, label: c.name.trim(), icon: c.icon || "pin", slug: c.slug, emoji: c.emoji, img_url: c.img_url || null, subtitle: c.subtitle || null }));
+        if (!sameRows(get().cats, cats)) stateUpdates.cats = cats;
       }
       if (Array.isArray(globalFavs)) {
         const counts = {};
@@ -1106,11 +1157,12 @@ export const useDataStore = create((set, get) => ({
         } else {
           globalFavs.forEach(f => { if (f.biz_id) counts[f.biz_id] = (counts[f.biz_id] || 0) + 1; });
         }
-        stateUpdates.globalFavCounts = counts;
+        // Mapa de conteos, no filas: JSON directo (pocas claves).
+        if (JSON.stringify(counts) !== JSON.stringify(get().globalFavCounts)) stateUpdates.globalFavCounts = counts;
       }
 
       if (Array.isArray(ci)) {
-        stateUpdates.cities = ci;
+        if (!sameRows(get().cities, ci)) stateUpdates.cities = ci;
         updateMetroZones(ci);
       }
 
@@ -1119,7 +1171,10 @@ export const useDataStore = create((set, get) => ({
       // vieja. mapPinsCity lo fija loadMapPins al arrancar la carga
       // vigente, así que si ya no coincide, esta carga quedó obsoleta.
       if (get().mapPinsCity !== targetCity) return;
-      set(stateUpdates);
+      // Rapidez H11 (10 dic 2026): si nada cambió, stateUpdates queda
+      // vacío y no se hace el set(): un set({}) vacío seguiría avisando
+      // a todos los suscriptores y re-renderizando la home sin motivo.
+      if (Object.keys(stateUpdates).length > 0) set(stateUpdates);
 
       // Solo se guarda lo que llegó bien: un fetch fallido (null) no pisa
       // la caché guardada con vacíos.
