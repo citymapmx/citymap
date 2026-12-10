@@ -128,6 +128,35 @@ export function countAnalyticsByType(rows) {
   return out;
 }
 
+// Actividad de negocios (lista del admin, rediseño premium 10 dic 2026):
+// por negocio, en una sola pasada: total del periodo con el mismo
+// criterio que hoy (los 6 tipos contados; `view_event` queda fuera),
+// desglose por tipo y total de las últimas 24 horas (ventana móvil,
+// mismo criterio). Las filas sin created_at cuentan en el periodo «todo
+// el tiempo» como hasta ahora, pero nunca en las últimas 24 h.
+export function activityByBiz(rows, cutoffISO = null, now = new Date()) {
+  const out = {};
+  const since24h = now.getTime() - 24 * 60 * 60 * 1000;
+  const nowMs = now.getTime();
+  for (const a of rows || []) {
+    if (!a?.biz_id) continue;
+    if (!ANALYTICS_COUNTED_TYPES.includes(a?.event_type)) continue;
+    if (cutoffISO && !(a.created_at && a.created_at >= cutoffISO)) continue;
+    const b = (out[a.biz_id] ||= {
+      total: 0,
+      breakdown: { view: 0, phone: 0, whatsapp: 0, menu_order: 0, maps: 0, website: 0 },
+      last24h: 0,
+    });
+    b.total += 1;
+    b.breakdown[a.event_type] += 1;
+    if (a.created_at) {
+      const t = new Date(a.created_at).getTime();
+      if (Number.isFinite(t) && t >= since24h && t <= nowMs) b.last24h += 1;
+    }
+  }
+  return out;
+}
+
 function emptyBucket(key, label) {
   return { key, label, vistas: 0, llamadas: 0, whatsapp: 0, pedidos: 0, total: 0 };
 }
