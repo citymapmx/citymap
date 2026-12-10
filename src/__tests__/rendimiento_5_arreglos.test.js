@@ -109,7 +109,7 @@ describe('rendimiento: arreglo 1a — el carrusel no espera a rifas/promos/cupon
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-  it('fija homeSecondaryCity con eventos+experiencias aunque rifas/promos/cupones sigan pendientes y devuelvan 0 filas', async () => {
+  it('fija homeSecondaryCity con eventos aunque experiences y rifas/promos/cupones sigan pendientes', async () => {
     const round2 = deferred();
     get.mockImplementation((table) => {
       if (table === 'cities') return Promise.resolve([{ id: 'c1', slug: 'tepic', name: 'Tepic' }]);
@@ -286,33 +286,39 @@ describe('rendimiento: arreglo 2 — precarga de Google Maps tras la primera pan
     expect(shouldSkipMapsPreload({})).toBe(false);
   });
 
-  it('con ciudad y primera pantalla lista, inyecta el script en el primer sondeo; antes, nada', async () => {
+  it('con ciudad y primera pantalla lista, espera 30 s tras el primer sondeo; antes, nada', async () => {
     vi.useFakeTimers();
     const doc = makeSchedDoc({ ready: true });
     scheduleGoogleMapsPreload(makeWin(), doc, { citySlug: 'tepic' });
     await vi.advanceTimersByTimeAsync(0);
     expect(doc.scripts).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(500);
+    // El sondeo disparó, pero la espera larga (H6) aún no termina.
+    expect(doc.scripts).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(30000);
     expect(doc.scripts).toHaveLength(1);
     expect(doc.scripts[0].src).toContain('maps.googleapis.com/maps/api/js');
   });
 
-  it('con la primera pantalla sin pintar, espera al tope de 10 s', async () => {
+  it('con la primera pantalla sin pintar, espera al tope de 10 s y luego 30 s más', async () => {
     vi.useFakeTimers();
     const doc = makeSchedDoc({ ready: false });
     scheduleGoogleMapsPreload(makeWin(), doc, { citySlug: 'tepic' });
     await vi.advanceTimersByTimeAsync(5000);
     expect(doc.scripts).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(5000);
+    // Tope de 10 s alcanzado: arranca la espera larga, aún sin script.
+    expect(doc.scripts).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(30000);
     expect(doc.scripts).toHaveLength(1);
   });
 
-  it('cancelar la espera impide la inyección aunque llegue el tope', async () => {
+  it('cancelar la espera impide la inyección aunque lleguen el tope y los 30 s', async () => {
     vi.useFakeTimers();
     const doc = makeSchedDoc({ ready: false });
     const cancel = scheduleGoogleMapsPreload(makeWin(), doc, { citySlug: 'tepic' });
     cancel();
-    await vi.advanceTimersByTimeAsync(15000);
+    await vi.advanceTimersByTimeAsync(45000);
     expect(doc.scripts).toHaveLength(0);
   });
 
@@ -320,15 +326,15 @@ describe('rendimiento: arreglo 2 — precarga de Google Maps tras la primera pan
     vi.useFakeTimers();
     const doc = makeSchedDoc({ ready: true });
     scheduleGoogleMapsPreload(makeWin({ saveData: true }), doc, { citySlug: 'tepic' });
-    await vi.advanceTimersByTimeAsync(15000);
+    await vi.advanceTimersByTimeAsync(45000);
     expect(doc.scripts).toHaveLength(0);
   });
 
-  it('sin ciudad sigue el camino viejo: 2 s + reposo', async () => {
+  it('sin ciudad sigue el camino viejo pero con 30 s + reposo', async () => {
     vi.useFakeTimers();
     const doc = makeSchedDoc({ ready: true });
     scheduleGoogleMapsPreload(makeWin(), doc);
-    await vi.advanceTimersByTimeAsync(1999);
+    await vi.advanceTimersByTimeAsync(29999);
     expect(doc.scripts).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(1);
     expect(doc.scripts).toHaveLength(1);

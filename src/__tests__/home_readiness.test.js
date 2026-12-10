@@ -19,7 +19,7 @@ import {vi} from 'vitest';
 import {useDataStore} from '../store/useDataStore.js';
 import {sb} from '../lib/supabase.js';
 describe('home data readiness',()=>{
- it('keeps secondary data pending after core data is available',async()=>{
+ it('la rueda monta con eventos aunque experiences siga pendiente (H3, 10 dic 2026)',async()=>{
   const storage={getItem:key=>key==='cg_city_slug'?'tepic':null,setItem:vi.fn()};
   vi.stubGlobal('localStorage',storage);
   let finishExperiences;
@@ -30,7 +30,10 @@ describe('home data readiness',()=>{
    await useDataStore.getState().loadData('tepic');
    expect(useDataStore.getState().homeCoreCity).toBe('tepic');
    expect(useDataStore.getState().initialBizCount).toBe(0);
-   expect(useDataStore.getState().homeSecondaryCity).toBeNull();
+   // H3 (rapidez gama baja): la rueda ya no espera a experiences;
+   // secondary se fija con los eventos aunque experiences siga pendiente.
+   await vi.waitFor(()=>expect(useDataStore.getState().homeSecondaryCity).toBe('tepic'));
+   expect(useDataStore.getState().experiences).toHaveLength(0);
    finishExperiences([]);
    await vi.waitFor(()=>expect(useDataStore.getState().homeSecondaryCity).toBe('tepic'));
    expect(useDataStore.getState().homeSecondaryError).toBe(false);

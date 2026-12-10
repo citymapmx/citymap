@@ -4,9 +4,12 @@
 // H1 — en frío los datos se pedían dos veces (oleada estrecha + refetch
 //   de zona, ~208 KB duplicados + ~5 s secuenciales): ahora cities se
 //   resuelve primero si la zona no se conoce y la única oleada ya sale
-//   con el filtro ancho. La rama de refetch de fetchSecondary NO se
-//   toca (red de seguridad de la #166, por si el early fetch sale
-//   estrecho cuando refreshCities falla).
+//   con el filtro ancho. La rama de refetch de eventos de fetchSecondary
+//   NO se toca (red de seguridad de la #166, por si el early fetch sale
+//   estrecho cuando refreshCities falla). El refetch de experiences se
+//   quitó el 10 dic 2026 (H2, rapidez gama baja): la fase 2 ya pide
+//   experiences con el filtro ancho, tras refreshCities, así que no
+//   necesita refetch.
 import fs from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { useDataStore } from '../store/useDataStore.js';
@@ -78,9 +81,9 @@ describe('H1: una sola oleada ancha (fuente)', () => {
   it('cities se resuelve ANTES del early fetch cuando la zona no se conoce', () => {
     const s = src();
     const prefetch = s.indexOf('if (earlyCity && !METRO_ZONES[earlyCity])');
-    const earlySecondary = s.indexOf('const earlySecondary = earlyCity');
+    const earlyEvents = s.indexOf('const earlyEvents = earlyCity');
     expect(prefetch).toBeGreaterThan(-1);
-    expect(earlySecondary).toBeGreaterThan(prefetch);
+    expect(earlyEvents).toBeGreaterThan(prefetch);
   });
 
   it('refreshCities se reutiliza: no hay segunda descarga de cities', () => {
@@ -96,11 +99,15 @@ describe('H1: una sola oleada ancha (fuente)', () => {
     expect(s).not.toContain('if (METRO_ZONES[targetCity] && METRO_ZONES[targetCity].some((s) => s !== targetCity)) {');
   });
 
-  it('la rama de refetch de fetchSecondary NO se toca (red de seguridad #166)', () => {
+  it('la rama de refetch de eventos de fetchSecondary NO se toca (red de seguridad #166); el refetch de experiences se quitó en H2 porque la fase 2 ya pide ancho', () => {
     const s = src();
-    expect(s).toContain('if (earlySecondary && !earlyZoneReady && METRO_ZONES[targetCity] && METRO_ZONES[targetCity].length > 1)');
+    expect(s).toContain('if (earlyEvents && !earlyZoneReady && METRO_ZONES[targetCity] && METRO_ZONES[targetCity].length > 1)');
     expect(s).toContain('e = mergeById(e, e2);');
-    expect(s).toContain('ex = mergeById(ex, ex2);');
+    // H2 (10 dic 2026): experiences se pide una sola vez, en la fase 2,
+    // con el filtro ya ancho (refreshCities resolvió antes): no hay
+    // refetch de experiences ni earlySecondary.
+    expect(s).not.toContain('ex = mergeById(ex, ex2);');
+    expect(s).not.toContain('earlySecondary');
   });
 });
 
