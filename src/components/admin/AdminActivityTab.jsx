@@ -7,6 +7,9 @@ const TRAFFIC_THRESHOLDS = {
   // 31+ = verde
 };
 
+// La lista muestra solo los primeros 10 y carga de 10 en 10 (10 dic 2026).
+const PAGE_SIZE = 10;
+
 // Color del tráfico (umbrales sin tocar, 10 dic 2026): lo llevan el
 // punto y el NÚMERO de visitas. Las cajas ya no tienen color.
 function trafficColor(views) {
@@ -38,9 +41,10 @@ export default function AdminActivityTab({ data, sb, onToast, load, T, onOpenAna
   // Vive sobre la cáscara clara fija del admin: paleta clara local en oscuro.
   const LT = T.dark ? { text: "#0F1A14", sub: "#5A6872", border: "#E5E7EB", white: "#FFFFFF", bg: "#FFFFFF" } : T;
   const [cityFilter, setCityFilter] = useState("all");
-  const [sortBy, setSortBy] = useState("views_asc");
+  const [sortBy, setSortBy] = useState("views_desc"); // Más vistas primero al abrir (10 dic 2026)
   const [search, setSearch] = useState("");
-  const [period, setPeriod] = useState("30"); // días
+  const [period, setPeriod] = useState("7"); // días; Últimos 7 días al abrir (10 dic 2026)
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const cities = useMemo(() => {
     const seen = new Set();
@@ -82,6 +86,18 @@ export default function AdminActivityTab({ data, sb, onToast, load, T, onOpenAna
 
     return list;
   }, [data.biz, data.analytics, cityFilter, search, sortBy, cutoff]);
+
+  // Paginación de 10 en 10 (10 dic 2026): la lista muestra solo los
+  // primeros 10 y «Cargar más» suma 10. Al cambiar cualquier filtro
+  // (búsqueda, periodo, ciudad, orden) vuelve a los primeros 10.
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [search, period, cityFilter, sortBy]);
+
+  const visibleBiz = useMemo(
+    () => bizWithViews.slice(0, visibleCount),
+    [bizWithViews, visibleCount]
+  );
 
   const stats = useMemo(() => ({
     dead: bizWithViews.filter(b => b.views <= TRAFFIC_THRESHOLDS.dead).length,
@@ -153,7 +169,7 @@ export default function AdminActivityTab({ data, sb, onToast, load, T, onOpenAna
         {bizWithViews.length === 0 && (
           <div style={{ textAlign: "center", padding: 40, color: LT.sub, fontSize: 14 }}>No hay negocios con estos filtros</div>
         )}
-        {bizWithViews.map(b => {
+        {visibleBiz.map(b => {
           return (
             <div
               key={b.id}
@@ -219,6 +235,23 @@ export default function AdminActivityTab({ data, sb, onToast, load, T, onOpenAna
             </div>
           );
         })}
+        {visibleCount < bizWithViews.length && (
+          <button
+            onClick={() => setVisibleCount(c => c + PAGE_SIZE)}
+            style={{
+              width: "100%", padding: "10px 14px", borderRadius: 10,
+              border: `1px solid ${LT.border}`, background: LT.bg, color: LT.text,
+              fontSize: 14, fontWeight: 700, fontFamily: "inherit", cursor: "pointer",
+            }}
+          >
+            Cargar más
+          </button>
+        )}
+        {bizWithViews.length > 0 && (
+          <div style={{ textAlign: "center", fontSize: 12, color: LT.sub, padding: "4px 0" }}>
+            Mostrando {visibleBiz.length} de {bizWithViews.length} negocios
+          </div>
+        )}
       </div>
     </div>
   );
