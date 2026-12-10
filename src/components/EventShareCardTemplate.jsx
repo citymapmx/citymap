@@ -1,28 +1,25 @@
-// Plantilla de la tarjeta para compartir el evento (PR #152): 5
-// estilos a elegir en la hoja (10 dic 2026, Jonathan) — festival
-// (título enorme en mayúsculas), experiencias (chip, título, subtítulo,
-// «Cupo limitado»), agenda (información clara y directa, sin píldora),
-// Póster + datos (foto en cover arriba, solo título y píldora con
-// fecha + precio) y Póster libre (la tarjeta adaptada a la proporción
-// del póster, solo logo y pie en blanco sobre él, con ligeros
-// degradados arriba y abajo). En Festival, Experiencias, Agenda y
-// Póster + datos la foto es el póster del evento y crece (flex: 1,
-// con altura mínima) para comerse el espacio libre: nunca queda franja
-// vacía entre la información y el pie. El logotipo es /logo-brand.png:
-// en blanco en Oscura y en negro (brightness(0)) en Clara, salvo en
-// Póster libre, que va siempre en blanco sobre el póster. Sin foto no
-// hay imagen rota: sale un bloque con la inicial del título. Dos
-// formatos: Historia 1080×1920 y Post VERTICAL 1080×1350 (25 nov 2026,
-// Jonathan: sustituye al cuadrado 1080×1080; SIN descripción para
-// ahorrar espacio: en Post el subtítulo no se produce; y desde el 11
-// nov 2026 TAMPOCO lleva la categoría: en Post no se produce el chip).
+// Plantilla de la tarjeta para compartir el evento (PR #152): 2
+// estilos a elegir en la hoja (10 dic 2026, Jonathan) — Festival
+// («Historia Instagram»: título enorme en mayúsculas) y Póster libre
+// (la tarjeta adaptada a la proporción del póster, solo logo y pie en
+// blanco sobre él, con ligeros degradados arriba y abajo). En Festival
+// la foto es el póster del evento y crece (flex: 1, con altura mínima)
+// para comerse el espacio libre: nunca queda franja vacía entre la
+// información y el pie. El logotipo es /logo-brand.png: en blanco en
+// Oscura y en negro (brightness(0)) en Clara, salvo en Póster libre,
+// que va siempre en blanco sobre el póster. Sin foto no hay imagen
+// rota: sale un bloque con la inicial del título. Dos formatos:
+// Historia 1080×1920 y Post VERTICAL 1080×1350 (25 nov 2026, Jonathan:
+// sustituye al cuadrado 1080×1080; SIN descripción para ahorrar
+// espacio: en Post el subtítulo no se produce; y desde el 11 nov 2026
+// TAMPOCO lleva la categoría: en Post no se produce el chip).
 // Póster libre no usa formato: su tamaño es el del póster. El título
 // va DEBAJO de la foto, como siempre (decisión de Jonathan 25 nov
 // 2026).
-// La foto se puede reposicionar en los estilos con cover: el usuario
-// la arrastra en la hoja y la plantilla aplica el desplazamiento con
-// object-position (layout.photoOffset), la misma matemática que el
-// canvas, así lo que se ve es lo que se descarga.
+// La foto se puede reposicionar en Festival: el usuario la arrastra
+// en la hoja y la plantilla aplica el desplazamiento con object-position
+// (layout.photoOffset), la misma matemática que el canvas, así lo que
+// se ve es lo que se descarga.
 // La vista previa (EventShareCardTemplate.jsx) y el PNG exportado
 // comparten la misma geometría: EVENT_SHARE_CARD_LAYOUT +
 // computeEventShareCardLayout en lib/eventShareCard.js, así que lo que
@@ -46,7 +43,7 @@ const LIBRE_SCRIM_TOP =
 const LIBRE_SCRIM_BOTTOM =
   'linear-gradient(0deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0) 100%)';
 
-export default function EventShareCardTemplate({ data, format, onPhotoError }) {
+export default function EventShareCardTemplate({ data, format, onPhotoError, onPhotoAspect }) {
   const f = format || SHARE_CARD_FORMATS.story;
   const L = EVENT_SHARE_CARD_LAYOUT[f.id] || EVENT_SHARE_CARD_LAYOUT.story;
   const width = f.width;
@@ -54,6 +51,11 @@ export default function EventShareCardTemplate({ data, format, onPhotoError }) {
   // Póster libre mide la proporción real del póster al cargar la foto: el
   // tamaño de la tarjeta se adapta a ella (por defecto 4:5 hasta que carga;
   // en el render estático de las pruebas nunca carga y queda en 4:5).
+  // La proporción medida se sube a la hoja (onPhotoAspect) para que el
+  // hueco de la vista previa crezca con la tarjeta real: sin esto, la
+  // hoja calculaba el alto con el 4:5 por defecto y el póster más alto
+  // (p. ej. el Croquetón 3:4) se recortaba por abajo con el pie a medias
+  // (captura de Jonathan, 10 dic 2026).
   const [photoAspect, setPhotoAspect] = useState(null);
   const layoutData =
     data?.style === 'libre' && photoAspect ? { ...data, photoAspect } : data;
@@ -110,7 +112,10 @@ export default function EventShareCardTemplate({ data, format, onPhotoError }) {
               onLoad={(e) => {
                 const iw = e.currentTarget.naturalWidth;
                 const ih = e.currentTarget.naturalHeight;
-                if (iw && ih) setPhotoAspect(iw / ih);
+                if (iw && ih) {
+                  setPhotoAspect(iw / ih);
+                  onPhotoAspect?.(iw / ih);
+                }
               }}
               alt=""
               style={{
@@ -193,13 +198,11 @@ export default function EventShareCardTemplate({ data, format, onPhotoError }) {
     ? 'chip'
     : layout.title && layout.title.lines.length
       ? 'title'
-      : layout.subtitle && layout.subtitle.lines.length
-        ? 'subtitle'
-        : layout.info.length
-          ? 'info'
-          : layout.pill
-            ? 'pill'
-            : 'foot';
+      : layout.info.length
+        ? 'info'
+        : layout.pill
+          ? 'pill'
+          : 'foot';
 
   return (
     <div
@@ -310,30 +313,6 @@ export default function EventShareCardTemplate({ data, format, onPhotoError }) {
                 fontWeight: 800,
                 lineHeight: L.titleLineH,
                 letterSpacing: -1,
-              }}
-            >
-              {line}
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      {layout.subtitle && layout.subtitle.lines.length ? (
-        <div
-          style={{
-            marginTop: firstBlock === 'subtitle' ? layout.firstGap : L.subGap,
-            width: photoW,
-            flexShrink: 0,
-          }}
-        >
-          {layout.subtitle.lines.map((line, i) => (
-            <div
-              key={i}
-              style={{
-                fontSize: layout.subtitle.size,
-                fontWeight: 600,
-                lineHeight: L.subLineH,
-                color: palette.sub,
               }}
             >
               {line}

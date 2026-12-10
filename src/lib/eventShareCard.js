@@ -1,15 +1,12 @@
 // Tarjeta para compartir el EVENTO (PR #152): lo mismo que la tarjeta
 // de los negocios (PRs #142–#147) pero con los datos del evento y uno de
-// los estilos según el tipo de evento: concierto/feria → festival,
-// cata/taller/clase de cocina → experiencias,
-// mercado/conferencia/taller local → agenda. Cualquier otro tipo →
-// festival (estilo por defecto). Desde el 10 dic 2026 (Jonathan) el
-// estilo ya no es solo automático: la hoja ofrece 5 opciones —
-// Festival, Experiencias, Agenda, «Póster + datos» y «Póster libre»
-// (la tarjeta adaptada a la proporción del póster, solo logo y pie
-// sobre él). El estilo explícito viaja en `data.style`; por defecto
-// sigue el automático por categoría. El 10 dic 2026 Jonathan pidió
-// borrar Editorial, Boleto y Completa: ya no existen.
+// los dos estilos a elegir en la hoja (10 dic 2026, Jonathan): Festival
+// —«Historia Instagram»— y Póster libre (la tarjeta adaptada a la
+// proporción del póster, solo logo y pie sobre él). El estilo explícito
+// viaja en `data.style`; por defecto sigue el automático, que siempre
+// es Festival. Experiencias, Agenda y Póster + datos se borraron el
+// 10 dic 2026 por decisión de Jonathan; antes, Editorial, Boleto y
+// Completa (mismo día).
 //
 // Reutiliza TODA la base de la tarjeta de negocios (lib/shareCard.js):
 // los formatos Historia 1080×1920 y Post VERTICAL 1080×1350 (25 nov
@@ -92,23 +89,19 @@ export const EVENT_SHARE_CARD_FORMAT_LIST = [
 ];
 
 export const EVENT_SHARE_CARD_STYLES = {
-  festival: { id: 'festival', label: 'Festival' },
-  experiencias: { id: 'experiencias', label: 'Experiencias' },
-  agenda: { id: 'agenda', label: 'Agenda' },
-  // 10 dic 2026: dos opciones nuevas de la página de ejemplos.
-  'poster-datos': { id: 'poster-datos', label: 'Póster + datos' },
+  // 10 dic 2026 (Jonathan): Festival se llama «Historia Instagram»
+  // (el id interno sigue siendo 'festival').
+  festival: { id: 'festival', label: 'Historia Instagram' },
   // 10 dic 2026 (Jonathan): «A sangre» se renombra a «Póster libre»:
   // la tarjeta ya no tiene medidas fijas, se adapta a la proporción
-  // del póster. Editorial, Boleto y Completa se borraron el mismo día
-  // por decisión de Jonathan.
+  // del póster. Experiencias, Agenda y Póster + datos se borraron el
+  // mismo día por decisión de Jonathan (antes, Editorial, Boleto y
+  // Completa).
   libre: { id: 'libre', label: 'Póster libre' },
 };
 // Orden del selector «Estilo» de la hoja.
 export const EVENT_SHARE_CARD_STYLE_LIST = [
   EVENT_SHARE_CARD_STYLES.festival,
-  EVENT_SHARE_CARD_STYLES.experiencias,
-  EVENT_SHARE_CARD_STYLES.agenda,
-  EVENT_SHARE_CARD_STYLES['poster-datos'],
   EVENT_SHARE_CARD_STYLES.libre,
 ];
 
@@ -122,18 +115,13 @@ export function resolveEventShareCardStyle(value) {
 // Estilos con la foto en cover dentro del marco: son los únicos en los
 // que se puede arrastrar la foto para reposicionarla. Póster libre
 // muestra el póster en contain, sin nada que reposicionar.
-export const EVENT_SHARE_CARD_COVER_STYLES = [
-  'festival',
-  'experiencias',
-  'agenda',
-  'poster-datos',
-];
+export const EVENT_SHARE_CARD_COVER_STYLES = ['festival'];
 
 // Tema de la tarjeta (10 nov 2026, Jonathan): Oscura (la de siempre,
 // fondo oscuro) y Clara (fondo blanco, texto oscuro, como la Clara de
 // las tarjetas de negocios). El tema viaja en `data.theme` ('oscura'
 // por defecto) y lo elige el usuario en la hoja de compartir; el estilo
-// por categoría (festival/experiencias/agenda/…) sigue siendo automático.
+// automático sigue siendo Festival.
 // La plantilla y el canvas leen los mismos colores de la paleta, así la
 // vista previa y el PNG coinciden (igual que SHARE_CARD_STYLE_COLORS
 // en las tarjetas de negocios).
@@ -183,9 +171,8 @@ export function resolveEventShareCardTheme(value) {
 // Geometría de la tarjeta de evento, por formato. Reutiliza las medidas
 // La geometría de la tarjeta de evento: su propia base (pad, logo,
 // foto mínima, radio, categoría, píldoras y pie) y las medidas propias
-// del evento: título (más grande y en mayúsculas en festival),
-// subtítulo, filas de información (fecha/hora y lugar) y la tira del
-// código de barras.
+// del evento: título en mayúsculas y más grande, filas de información
+// (fecha/hora y lugar) y píldora de precio.
 // La base era un spread de SHARE_CARD_LAYOUT (la de negocios), pero el
 // PR #155 cambió las medidas de negocios (logo más grande, foto más
 // corta, sin categoría) y ese cambio se colaba en la tarjeta de
@@ -207,14 +194,14 @@ export const EVENT_SHARE_CARD_LAYOUT = {
     footSize: 44,
     footGap: 44,
     // La tarjeta de evento lleva más bloques que la de negocios
-    // (subtítulo + 2 filas de información), así que el mínimo de la
+    // (2 filas de información + píldora), así que el mínimo de la
     // foto es más bajo: con el heredado (1080/480) el peor caso (título
-    // a 2 líneas + subtítulo a 2 líneas + 2 filas + píldora) desbordaba
-    // el pie hasta 95 px. Con 960/300 el peor caso deja la foto en
-    // 988/318 y la geometría nunca desborda la tarjeta — el mínimo se
-    // bajó de 1000/360 en el PR #153 porque el título ahora puede ir a
-    // 3 líneas (ver fitEventShareCardTitle): la tercera línea a tamaño
-    // completo come ~85 px en Historia y ~68 px en Post.
+    // a 2 líneas + 2 filas + píldora) desbordaba el pie hasta 95 px.
+    // Con 960/300 el peor caso deja la foto en 988/318 y la geometría
+    // nunca desborda la tarjeta — el mínimo se bajó de 1000/360 en el
+    // PR #153 porque el título ahora puede ir a 3 líneas (ver
+    // fitEventShareCardTitle): la tercera línea a tamaño completo come
+    // ~85 px en Historia y ~68 px en Post.
     photoMinH: 960,
     titleSize: 76,
     titleSizeFestival: 96,
@@ -232,14 +219,14 @@ export const EVENT_SHARE_CARD_LAYOUT = {
   },
   // Post VERTICAL 1080×1350 (25 nov 2026, Jonathan): sustituye al
   // cuadrado 1080×1080 (que volvió tras quitarse en el #183, el 11 nov
-  // 2026). La descripción NO va en Post (para ahorrar espacio):
-  // computeEventShareCardLayout no produce subtítulo en este formato,
-  // así que subSize/subGap no se usan aquí; la foto crece y se come ese
-  // espacio. La categoría TAMPOCO va en Post (11 nov 2026, Jonathan:
-  // para ahorrar espacio): el chip no se produce en este formato y la
-  // foto crece también ese hueco (catGap + catSize). Con el alto nuevo
-  // la foto crece sola (computeEventShareCardLayout la estira hasta
-  // comerse el espacio libre): con título a 2 líneas queda en ~734 px.
+  // 2026). La descripción NO va en Post (para ahorrar espacio): la
+  // tarjeta nunca lleva subtítulo, así que subSize/subGap no se usan
+  // aquí; la foto crece y se come ese espacio. La categoría TAMPOCO va
+  // en Post (11 nov 2026, Jonathan: para ahorrar espacio): el chip no
+  // se produce en este formato y la foto crece también ese hueco
+  // (catGap + catSize). Con el alto nuevo la foto crece sola
+  // (computeEventShareCardLayout la estira hasta comerse el espacio
+  // libre): con título a 2 líneas queda en ~734 px.
   post: {
     pad: 48,
     logoH: 44,
@@ -272,41 +259,11 @@ export const EVENT_SHARE_CARD_LAYOUT = {
 
 // ─── Estilo por tipo de evento ───
 
-// La categoría en la base viene con mayúsculas, espacios de más y
-// tildes («Concierto », «Conferencia », «Exposición»): se normaliza
-// antes de comparar para que el estilo no dependa de cómo se escribió.
-function normalizeCategory(value) {
-  return String(value || '')
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-}
-
-export function eventShareCardStyle(event) {
-  const cat = normalizeCategory(event?.event_category || event?.category);
-  if (cat.startsWith('concierto')) return 'festival';
-  if (cat.includes('feria')) return 'festival';
-  if (cat.includes('festival')) return 'festival';
-  if (
-    cat.includes('cata') ||
-    cat.includes('clase de cocina') ||
-    cat.includes('cocina') ||
-    cat.includes('gastronom') ||
-    cat.startsWith('experiencia') ||
-    cat.includes('taller de cocina')
-  ) {
-    return 'experiencias';
-  }
-  if (
-    cat.includes('mercado') ||
-    cat.startsWith('conferencia') ||
-    cat.startsWith('congreso') ||
-    cat.includes('convencion') ||
-    cat.includes('taller')
-  ) {
-    return 'agenda';
-  }
+// 10 dic 2026 (Jonathan): solo quedan Festival y Póster libre, y el
+// automático siempre es Festival, sea cual sea la categoría del
+// evento. La función se conserva (la hoja y los tests la llaman) pero
+// ya no ramifica por categoría.
+export function eventShareCardStyle() {
   return 'festival';
 }
 
@@ -418,12 +375,6 @@ export function buildEventShareCardData(event, { cityName = '', style: styleOpt 
     priceText = 'Precio no publicado';
     priceKind = 'none';
   }
-  // Precio corto para la píldora de «Póster + datos» («Desde $1,228»,
-  // «Gratis» o vacío si no hay precio publicado).
-  let priceShort;
-  if (price?.free) priceShort = 'Gratis';
-  else if (amount) priceShort = `Desde ${amount}`;
-  else priceShort = '';
   const dateText = eventShareCardDateShort(event?.date) || 'Fecha por confirmar';
   const dateRangeText = eventShareCardDateRange(event) || dateText;
   const timeParts = [
@@ -455,7 +406,6 @@ export function buildEventShareCardData(event, { cityName = '', style: styleOpt 
     infoLines,
     priceText,
     priceKind,
-    priceShort,
     shareUrl: eventUrl(event, 'https://citymap.mx'),
     slug: eventShortSlug(event) || '',
   };
@@ -475,41 +425,6 @@ export function eventShareCardFileName(event, format, style) {
 }
 
 // ─── Medición de texto ───
-
-// Parte un texto en líneas (máximo maxLines, con … si sobra), con la
-// misma medición que usa el canvas.
-export function wrapShareCardLines(text, maxW, size, weight, maxLines) {
-  const words = String(text || '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (!words.length) return [];
-  const lines = [];
-  let i = 0;
-  while (i < words.length && lines.length < maxLines) {
-    const isLast = lines.length === maxLines - 1;
-    let line = words[i];
-    i += 1;
-    while (i < words.length) {
-      const test = `${line} ${words[i]}`;
-      if (measureShareCardText(test, size, weight) > maxW) break;
-      line = test;
-      i += 1;
-    }
-    if (
-      measureShareCardText(line, size, weight) > maxW ||
-      (isLast && i < words.length)
-    ) {
-      let t = line;
-      while (t.length > 1 && measureShareCardText(`${t}…`, size, weight) > maxW) {
-        t = t.slice(0, -1).trimEnd();
-      }
-      line = `${t}…`;
-    }
-    lines.push(line);
-  }
-  return lines;
-}
 
 // Una línea cortada con … si no cabe en el ancho.
 export function truncateShareCardLine(text, maxW, size, weight = 600) {
@@ -557,20 +472,12 @@ function fitEventShareCardTitle(titleText, maxW, L, baseSize) {
 
 // ─── Geometría (vista previa y canvas dibujan lo mismo) ───
 
-// La píldora según el estilo: festival lleva el precio
-// (Boletos desde $X / Entrada gratuita); sin precio publicado la
-// píldora dice «Precio no publicado» (R2). Experiencias lleva «Cupo
-// limitado»; agenda no lleva píldora (solo la información). Póster +
-// datos lleva fecha corta + precio corto («Vie, 18 Dic · Gratis»); sin
-// precio publicado, solo la fecha.
+// La píldora de Festival lleva el precio (Boletos desde $X /
+// Entrada gratuita); sin precio publicado la píldora dice «Precio no
+// publicado» (R2). Póster libre no lleva píldora.
 function eventPillText(data) {
   if (data?.style === 'festival') {
     return data?.priceText || '';
-  }
-  if (data?.style === 'experiencias') return 'Cupo limitado';
-  if (data?.style === 'poster-datos') {
-    const date = data?.dateText || '';
-    return data?.priceShort ? `${date} · ${data.priceShort}` : date;
   }
   return '';
 }
@@ -585,10 +492,10 @@ export function resolveEventShareCardPhotoAspect(value) {
 
 // Geometría completa de la tarjeta de evento. La foto es el único bloque
 // flexible: su alto es todo lo que sobra tras reservar logo, textos,
-// píldora o código de barras y pie, con photoMinH como mínimo — por eso
-// nunca queda hueco vacío. Las `y` de chip, título, subtítulo e
-// información son el CENTRO vertical del texto (el canvas dibuja con
-// textBaseline 'middle'), igual que en la tarjeta de negocios.
+// píldora y pie, con photoMinH como mínimo — por eso nunca queda hueco
+// vacío. Las `y` de chip, título e información son el CENTRO vertical
+// del texto (el canvas dibuja con textBaseline 'middle'), igual que en
+// la tarjeta de negocios.
 export function computeEventShareCardLayout(data, format) {
   const f = format || SHARE_CARD_FORMATS.story;
   // Estilo explícito o el automático por categoría (buildEventShareCardData
@@ -690,11 +597,8 @@ export function computeEventShareCardLayout(data, format) {
   // En Post NO va la categoría (11 nov 2026, Jonathan: para ahorrar
   // espacio): sin chip, el bloque de categoría no se reserva y la foto
   // crece y se come ese espacio. En Historia se queda como está.
-  // Póster + datos tampoco lleva chip: solo título y píldora.
   const category =
-    f.id === 'post' || style === 'poster-datos'
-      ? ''
-      : (data?.category || '').trim().toUpperCase();
+    f.id === 'post' ? '' : (data?.category || '').trim().toUpperCase();
 
   // Desplazamiento de la foto dentro del marco (11 nov 2026, Jonathan:
   // se arrastra en la hoja antes de guardar; solo vive en la sesión,
@@ -704,36 +608,25 @@ export function computeEventShareCardLayout(data, format) {
   // descarga.
   const photoOffset = normalizePhotoOffset(data?.photoOffset);
 
-  // En festival el título va en mayúsculas y más grande: se pasa a
-  // mayúsculas ANTES de medirlo, así la vista previa y el canvas
-  // cortan las líneas igual. El título se ajusta (fitEventShareCardTitle):
+  // El título va en mayúsculas y más grande: se pasa a mayúsculas
+  // ANTES de medirlo, así la vista previa y el canvas cortan las
+  // líneas igual. El título se ajusta (fitEventShareCardTitle):
   // hasta 3 líneas y fuente más chica si hace falta, para que quepa
   // completo y nunca se corte con «…».
-  const titleSize = style === 'festival' ? L.titleSizeFestival : L.titleSize;
-  const titleText =
-    style === 'festival' ? (data?.title || '').toUpperCase() : data?.title || '';
+  const titleSize = L.titleSizeFestival;
+  const titleText = (data?.title || '').toUpperCase();
   const fittedTitle = fitEventShareCardTitle(titleText, maxW, L, titleSize);
   const titleLines = fittedTitle.lines;
   const fittedTitleSize = fittedTitle.size;
 
-  // En Post NO va la descripción (11 nov 2026, Jonathan: para ahorrar
-  // espacio): el subtítulo solo se produce en Historia. Sin subtítulo,
-  // la foto crece y se come ese espacio — la geometría ya lo contempla
-  // (subBlock = 0 en Post).
-  const showSubtitle =
-    f.id !== 'post' &&
-    ['experiencias', 'agenda'].includes(style) &&
-    (data?.subtitle || '').trim();
-  const subtitleLines = showSubtitle
-    ? wrapShareCardLines(data.subtitle, maxW, L.subSize, 600, L.subMaxLines)
-    : [];
+  // Festival nunca lleva subtítulo (era solo de Experiencias y
+  // Agenda, borrados el 10 dic 2026): sin subtítulo, la foto crece y
+  // se come ese espacio.
+  const subtitle = null;
 
-  const infoLines =
-    style === 'poster-datos'
-      ? []
-      : (data?.infoLines || [])
-          .map((t) => truncateShareCardLine(t, maxW, L.infoSize, 600))
-          .filter(Boolean);
+  const infoLines = (data?.infoLines || [])
+    .map((t) => truncateShareCardLine(t, maxW, L.infoSize, 600))
+    .filter(Boolean);
 
   const pillText = eventPillText(data);
   const pillW = pillText
@@ -744,8 +637,6 @@ export function computeEventShareCardLayout(data, format) {
   const catBlock = category ? L.catGap + L.catSize : 0;
   const titleBlockH = titleLines.length * fittedTitleSize * L.titleLineH;
   const titleBlock = titleLines.length ? L.titleGap + titleBlockH : 0;
-  const subBlockH = subtitleLines.length * L.subSize * L.subLineH;
-  const subBlock = subtitleLines.length ? L.subGap + subBlockH : 0;
   const infoBlockH = infoLines.length * L.infoSize * L.infoLineH;
   const infoBlock = infoLines.length ? L.infoGap + infoBlockH : 0;
   const pillBlock = pillText ? L.pillGap + pillH : 0;
@@ -758,7 +649,6 @@ export function computeEventShareCardLayout(data, format) {
       (L.logoH + L.logoGap) -
       catBlock -
       titleBlock -
-      subBlock -
       infoBlock -
       pillBlock -
       footBlock,
@@ -796,20 +686,6 @@ export function computeEventShareCardLayout(data, format) {
       lineH: fittedTitleSize * L.titleLineH,
     };
     y += titleBlockH;
-  }
-
-  let subtitle = null;
-  if (subtitleLines.length) {
-    const g = gapAfter(L.subGap);
-    y += g;
-    subtitle = {
-      lines: subtitleLines,
-      x: W / 2,
-      y: y + (L.subSize * L.subLineH) / 2,
-      size: L.subSize,
-      lineH: L.subSize * L.subLineH,
-    };
-    y += subBlockH;
   }
 
   const info = [];
@@ -984,19 +860,6 @@ export function drawEventShareCardCanvas(data, format, assets, layout) {
     });
   }
 
-  // Subtítulo, hasta 2 líneas.
-  if (geo.subtitle) {
-    const s = geo.subtitle;
-    ctx.font = `600 ${s.size}px ${SHARE_CARD_FONT_STACK}`;
-    ctx.fillStyle = palette.sub;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    s.lines.forEach((line, i) => {
-      const w = ctx.measureText(line).width;
-      ctx.fillText(line, s.x - w / 2, s.y + i * s.lineH);
-    });
-  }
-
   // Filas de información (fecha/hora y lugar).
   for (const row of geo.info) {
     ctx.font = `600 ${row.size}px ${SHARE_CARD_FONT_STACK}`;
@@ -1007,7 +870,7 @@ export function drawEventShareCardCanvas(data, format, assets, layout) {
     ctx.fillText(row.text, row.x - w / 2, row.y);
   }
 
-  // Píldora (precio o «Cupo limitado»).
+  // Píldora (precio).
   if (geo.pill) {
     const pill = geo.pill;
     ctx.fillStyle = palette.pillBg;
