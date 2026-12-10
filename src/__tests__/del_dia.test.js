@@ -1,7 +1,7 @@
-// «Del día» (8 dic 2026, ideas 1, 4 y 7): mapeo de weather_code, línea de
-// plan según el clima, filtro de especiales por fecha de hoy, agregación
-// top 5 del día y normalización/deduplicado de consultas.
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+// «Del día» (8 dic 2026): mapeo de weather_code, línea de plan según el
+// clima y filtro de especiales por fecha de hoy. «Lo más buscado hoy» se
+// quitó el 9 dic 2026 (se veía mal: solo las búsquedas de prueba).
+import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   cityLocalParts,
@@ -13,16 +13,12 @@ import {
   isDaytime,
   isPaidPlan,
   localPartsFromOffset,
-  normalizeQuery,
   openMeteoUrl,
   parseCachedGeocodedCoords,
   pickGeocodeResult,
   resolveCityLocalParts,
   resolveWeatherCoords,
-  SEARCH_LOG_DEDUPE_MS,
-  shouldLogQuery,
   todayInTimezone,
-  topSearches,
   weatherCacheKey,
   weatherCondition,
   weatherPlanKind,
@@ -346,76 +342,15 @@ describe('menú del día: filtro por fecha de hoy', () => {
   });
 });
 
-describe('lo más buscado: normalización de consultas', () => {
-  it('minúsculas, sin espacios de más, sin extremos', () => {
-    expect(normalizeQuery('  Tacos   al   Pastor ')).toBe('tacos al pastor');
-    expect(normalizeQuery('PIZZA')).toBe('pizza');
-    expect(normalizeQuery('  ')).toBe('');
-    expect(normalizeQuery(null)).toBe('');
-    expect(normalizeQuery('café\tdel\ncentro')).toBe('café del centro');
-  });
-
-  it('deduplicado: misma consulta en corto plazo = una sola fila', () => {
-    const now = 1_000_000;
-    expect(shouldLogQuery('tacos', null, now)).toBe(true);
-    expect(shouldLogQuery('tacos', { query: 'tacos', at: now - 1000 }, now)).toBe(false);
-    expect(shouldLogQuery('tacos', { query: 'tacos', at: now - SEARCH_LOG_DEDUPE_MS }, now)).toBe(true);
-    expect(shouldLogQuery('pizza', { query: 'tacos', at: now - 1000 }, now)).toBe(true);
-  });
-
-  it('menos de 2 caracteres nunca se registra', () => {
-    expect(shouldLogQuery('a', null, 1000)).toBe(false);
-    expect(shouldLogQuery('', null, 1000)).toBe(false);
-    expect(shouldLogQuery('ta', null, 1000)).toBe(true);
-  });
-});
-
-describe('lo más buscado: agregación top 5 del día', () => {
-  const TZ = 'America/Mexico_City';
-  const TODAY = '2026-12-08';
-  // 2026-12-08 02:00 UTC = 2026-12-07 20:00 en CDMX (día anterior).
-  const rows = [
-    { query: 'Tacos', created_at: '2026-12-08T15:00:00Z' },
-    { query: ' tacos ', created_at: '2026-12-08T16:00:00Z' },
-    { query: 'TACOS', created_at: '2026-12-08T17:00:00Z' },
-    { query: 'pizza', created_at: '2026-12-08T15:30:00Z' },
-    { query: 'pizza', created_at: '2026-12-08T16:30:00Z' },
-    { query: 'sushi', created_at: '2026-12-08T15:00:00Z' },
-    { query: 'café', created_at: '2026-12-08T15:00:00Z' },
-    { query: 'mariscos', created_at: '2026-12-08T15:00:00Z' },
-    { query: 'helados', created_at: '2026-12-08T15:00:00Z' },
-    { query: 'ramen', created_at: '2026-12-08T15:00:00Z' },
-    { query: 'tacos', created_at: '2026-12-08T02:00:00Z' }, // día anterior en CDMX
-    { query: 'a', created_at: '2026-12-08T15:00:00Z' }, // < 2 caracteres
-  ];
-
-  it('cuenta por consulta normalizada y solo del día (en la zona de la ciudad)', () => {
-    const top = topSearches(rows, { today: TODAY, timezone: TZ, limit: 5 });
-    expect(top[0]).toEqual({ query: 'tacos', count: 3 });
-    expect(top[1]).toEqual({ query: 'pizza', count: 2 });
-    expect(top).toHaveLength(5);
-    expect(top.map((t) => t.query)).not.toContain('a');
-  });
-
-  it('el empate se desempata por orden alfabético', () => {
-    const top = topSearches(rows, { today: TODAY, timezone: TZ, limit: 5 });
-    expect(top.slice(2).map((t) => t.query)).toEqual(['café', 'helados', 'mariscos']);
-  });
-
-  it('sin filas de hoy, lista vacía (la sección se oculta)', () => {
-    expect(topSearches(rows, { today: '2026-12-09', timezone: TZ })).toEqual([]);
-    expect(topSearches([], { today: TODAY, timezone: TZ })).toEqual([]);
-  });
-});
-
 describe('cableado «del día» en el inicio y el admin', () => {
-  it('HomeView monta menú del día y lo más buscado bajo el hero, solo en explorar y sin búsqueda', () => {
+  it('HomeView monta solo el menú del día bajo el hero, solo en explorar y sin búsqueda', () => {
     const src = read('../views/HomeView.jsx');
     expect(src).toContain('DailySpecialsSection');
-    expect(src).toContain('TopSearchesSection');
     expect(src).toContain('<DailySpecialsSection activeCity={activeCity}');
-    expect(src).toContain('<TopSearchesSection activeCity={activeCity}');
-    expect(src).toContain('onSelect={(q) => setSearch(q)}');
+    // «Lo más buscado hoy» se quitó el 9 dic 2026: ya no se monta ni se
+    // menciona en el inicio.
+    expect(src).not.toContain('TopSearchesSection');
+    expect(src).not.toContain('top-searches-section');
   });
 
   it('clima opción A (8 dic 2026): el hero monta el widget mínimo arriba del buscador; HomeView ya no lo monta', () => {
@@ -454,14 +389,6 @@ describe('cableado «del día» en el inicio y el admin', () => {
     expect(widget).toContain('utc_offset_seconds');
   });
 
-  it('el hero pasa la ciudad activa al buscador para registrar la búsqueda', () => {
-    const hero = read('../components/home/HomeHero.jsx');
-    expect(hero).toContain('citySlug={activeCity}');
-    const bar = read('../components/home/DebouncedSearchBar.jsx');
-    expect(bar).toContain('logSearchQuery(localSearch, citySlug)');
-    expect(bar).toContain('logSearchQuery(value, citySlug)');
-  });
-
   it('el muro no registra búsquedas (sin ciudad activa)', () => {
     const wall = read('../views/GlobalHomeView.jsx');
     expect(wall).not.toContain('citySlug=');
@@ -477,68 +404,16 @@ describe('cableado «del día» en el inicio y el admin', () => {
     expect(form).toContain('if (!res || !res[0])');
   });
 
-  it('las secciones se ocultan solas si la tabla no existe (catch → lista vacía)', () => {
+  it('el menú del día se oculta solo si la tabla no existe (catch → lista vacía)', () => {
     const specials = read('../components/home/DailySpecialsSection.jsx');
     expect(specials).toContain('.catch(() => {');
     expect(specials).toContain('if (!specials || specials.length === 0) return null;');
-    const top = read('../components/home/TopSearchesSection.jsx');
-    expect(top).toContain('.catch(() => {');
-    expect(top).toContain('if (!items || items.length === 0) return null;');
   });
 });
 
-// Registro real (fire-and-forget con deduplicado) — sb mockeado.
-vi.mock('../lib/supabase.js', () => ({
-  sb: {
-    post: vi.fn(() => Promise.resolve([{}])),
-    get: vi.fn(() => Promise.resolve([])),
-    del: vi.fn(() => Promise.resolve(true)),
-  },
-}));
-import { sb } from '../lib/supabase.js';
-import { logSearchQuery, _resetSearchLogForTests } from '../lib/searchLog.js';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import DailySpecialForm from '../components/admin/DailySpecialForm.jsx';
-
-describe('registro de búsquedas (search_logs)', () => {
-  beforeEach(() => {
-    _resetSearchLogForTests();
-    vi.mocked(sb.post).mockClear();
-    vi.mocked(sb.post).mockImplementation(() => Promise.resolve([{}]));
-  });
-
-  it('una búsqueda enviada genera una fila', () => {
-    expect(logSearchQuery('Tacos', 'guadalajara')).toBe(true);
-    expect(sb.post).toHaveBeenCalledTimes(1);
-    expect(sb.post).toHaveBeenCalledWith('search_logs', {
-      query: 'tacos',
-      city_slug: 'guadalajara',
-    });
-  });
-
-  it('repetir la misma consulta enseguida no genera otra fila', () => {
-    logSearchQuery('Tacos', 'guadalajara');
-    expect(logSearchQuery('tacos', 'guadalajara')).toBe(false);
-    expect(logSearchQuery('  TACOS  ', 'guadalajara')).toBe(false);
-    expect(sb.post).toHaveBeenCalledTimes(1);
-  });
-
-  it('otra consulta sí genera fila; de 1 carácter no; sin ciudad no', () => {
-    logSearchQuery('tacos', 'guadalajara');
-    expect(logSearchQuery('pizza', 'guadalajara')).toBe(true);
-    expect(logSearchQuery('a', 'guadalajara')).toBe(false);
-    expect(logSearchQuery('sushi', null)).toBe(false);
-    expect(sb.post).toHaveBeenCalledTimes(2);
-  });
-
-  it('si el POST falla, no lanza (la búsqueda no se bloquea)', async () => {
-    vi.mocked(sb.post).mockImplementation(() => Promise.reject(new Error('tabla no existe')));
-    expect(() => logSearchQuery('tacos', 'guadalajara')).not.toThrow();
-    // Se marca como registrada aunque falle: no se reintenta en bucle.
-    expect(logSearchQuery('tacos', 'guadalajara')).toBe(false);
-  });
-});
 
 describe('formulario del menú del día en el admin', () => {
   const data = {
