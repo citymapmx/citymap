@@ -240,6 +240,19 @@ export default function AppRouter(props) {
             <Route path="/revista/*" element={null} />
             <Route path="/experiencias/*" element={null} />
 
+            {/* El detalle de un negocio abierto desde el detalle de un
+                evento lleva el evento como fondo (background): sin estas
+                rutas el "*" de abajo redirigía a "/" y la ficha del
+                negocio se cerraba sola (dic 2026, Posada Puerta Negra:
+                al tocar «Ofrecido por» se abría el muro «¡Buen día!
+                CityMap» y solo dejaba elegir ciudad). Igual que Revista:
+                solo evitan la redirección; el modal del evento no se
+                pinta aquí, vive en App.jsx. También cubre el enlace
+                frío del evento (sin fondo): antes el "*" lo mandaba a
+                "/" y se veía un flash del muro al abrirlo. */}
+            <Route path="/evento/:city/:slug" element={null} />
+            <Route path="/evento/:slug" element={null} />
+
             <Route path="/favoritos" element={<FavsView />} />
             <Route path="/login" element={<AppLoginView T={T} dark={dark} navigate={navigate} />} />
             <Route path="/cuenta" element={<AccountView

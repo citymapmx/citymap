@@ -49,7 +49,29 @@ export default function EventDetailModal() {
   const { user } = useAuthStore();
   const { handleCardTap, savedEventIds, toggleSaveEvent } = useAppContext();
   const mapPins = useDataStore(s => s.mapPins);
+  const cityPins = useDataStore(s => s.cityPins);
   const cities = useDataStore(s => s.cities);
+  // «Ofrecido por» (dic 2026, Posada Puerta Negra): el negocio del evento
+  // se resolvía solo desde mapPins (los primeros 20 de la ciudad), así que
+  // la sección no salía «en ratos» — un Fideliza al final de la lista
+  // nunca aparecía en sesión nueva. Ahora se busca también en cityPins
+  // (la ciudad completa) y, si tampoco está ahí (evento de otra ciudad
+  // sin sus pines cargados), se pide directo por id. Sin esta última vía,
+  // abrir el evento desde otra ciudad seguiría sin mostrarlo.
+  const [fetchedBiz, setFetchedBiz] = useState(null);
+  const fetchedBizForRef = useRef(null);
+  useEffect(() => {
+    const bizId = selectedEvent?.biz_id;
+    if (!bizId) { setFetchedBiz(null); fetchedBizForRef.current = null; return; }
+    if (mapPins.some(b => b.id === bizId) || cityPins.some(b => b.id === bizId)) { setFetchedBiz(null); fetchedBizForRef.current = null; return; }
+    if (fetchedBizForRef.current === bizId) return;
+    fetchedBizForRef.current = bizId;
+    let cancelled = false;
+    sb.get("businesses", `?id=eq.${bizId}&select=id,name,slug,city_slug,logo_url,photos&limit=1`)
+      .then(rows => { if (!cancelled && Array.isArray(rows) && rows[0]) setFetchedBiz(rows[0]); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [selectedEvent?.biz_id, mapPins, cityPins]);
   const [upcoming, setUpcoming] = useState([]);
   // Hoja para compartir el evento como imagen (PR #152).
   const [showShareCard, setShowShareCard] = useState(false);
@@ -259,7 +281,7 @@ export default function EventDetailModal() {
         // EventInformation muestra la descripción: recibe la copia con
         // los campos ya localizados (el resto de campos no cambia).
         const evLocalized = { ...ev, title: displayTitle, description: displayDescription };
-        const associatedBiz = ev.biz_id ? mapPins.find(b => b.id === ev.biz_id) : null;
+        const associatedBiz = ev.biz_id ? (mapPins.find(b => b.id === ev.biz_id) || cityPins.find(b => b.id === ev.biz_id) || (fetchedBiz?.id === ev.biz_id ? fetchedBiz : null)) : null;
         const imgSrc = ev.img_url || ev.img;
         const isHost = Boolean(user?.id && ev.user_id && user.id === ev.user_id);
         // Guardado del evento (corazón arriba, sobre la foto): mismo
