@@ -167,7 +167,9 @@ export const TRANSLATIONS = {
     // Fase 1 inglés — Inicio
     "home_abierto_ahora": "Abierto ahora",
     "home_antojo_cafe": "Café",
+    "home_antojo_desayunos": "Desayunos",
     "home_antojo_hamburguesas": "Hamburguesas",
+    "home_antojo_italiana": "Italiana",
     "home_antojo_mariscos": "Mariscos",
     "home_antojo_noodles": "Noodles",
     "home_antojo_pizza": "Pizza",
