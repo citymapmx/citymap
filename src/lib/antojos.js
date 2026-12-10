@@ -17,6 +17,11 @@
 //   tacos 18, café 33 (nombre) + cafeterías 40 (categoría), sushi 2,
 //   pizza 7, mariscos 10, noodles 4 (ramen 3 + Comida Coreana 1),
 //   hamburguesas 3, postres 9.
+// Revisión 10 dic 2026 (868 aprobados, solo con foto): se suman italiana
+//   13 y desayunos 6 al final del orden. Huecos corregidos ese día:
+//   hamburguesas no miraba la subcategoría (4 Black Friday de Monterrey
+//   quedaban fuera) y tacos buscaba 'taqueria' pero no 'tacos' en la
+//   subcategoría (El Gran Pastor quedaba fuera).
 // Fuera del conjunto por demasiado escasos (2-3 en todo el país y en una
 // sola ciudad): birria (2, Tepic) y tortas (3). Si crecen, se añaden aquí.
 // «dona» NO se usa como pista de postres: casa con nombres propios
@@ -32,6 +37,8 @@ export const ANTOJO_ORDER = [
   'noodles',
   'hamburguesas',
   'postres',
+  'italiana',
+  'desayunos',
 ];
 
 // Clave i18n de la etiqueta de cada antojo.
@@ -44,6 +51,8 @@ export const ANTOJO_LABEL_KEYS = {
   noodles: 'home_antojo_noodles',
   hamburguesas: 'home_antojo_hamburguesas',
   postres: 'home_antojo_postres',
+  italiana: 'home_antojo_italiana',
+  desayunos: 'home_antojo_desayunos',
 };
 
 // Término en español para «Ver todos los …»: abre la búsqueda existente,
@@ -58,6 +67,8 @@ export const ANTOJO_SEARCH_TERMS = {
   noodles: 'ramen',
   hamburguesas: 'hamburguesa',
   postres: 'pastel',
+  italiana: 'italiana',
+  desayunos: 'desayuno',
 };
 
 // Planes que PUEDEN tener menú: el mismo portón que la consulta `hasMenu`
@@ -75,7 +86,7 @@ export function bizCanHaveMenu(b) {
 // Pistas por campo. `name` y `subcategory` se buscan por subcadena sobre
 // el texto normalizado; `category` por igualdad de categoría normalizada.
 const ANTOJO_MATCHERS = {
-  tacos: { name: ['taco', 'taqueria'], subcategory: ['taqueria'] },
+  tacos: { name: ['taco', 'taqueria'], subcategory: ['taqueria', 'tacos'] },
   cafe: {
     name: ['cafe', 'matcha'],
     subcategory: ['cafeteria', 'matcha'],
@@ -85,10 +96,12 @@ const ANTOJO_MATCHERS = {
   pizza: { name: ['pizza'], subcategory: ['pizzeria'] },
   mariscos: { name: ['marisco'], subcategory: ['mariscos'] },
   noodles: { name: ['ramen', 'noodle', 'fideo'], subcategory: ['comida coreana'] },
-  hamburguesas: { name: ['burger', 'hamburguesa'] },
+  hamburguesas: { name: ['burger', 'hamburguesa'], subcategory: ['hamburguesas'] },
   postres: {
     name: ['panader', 'pastel', 'crepa', 'waffle', 'helad', 'postre'],
   },
+  italiana: { name: ['italiana', 'pasta'], subcategory: ['comida italiana'] },
+  desayunos: { name: ['desayuno'], subcategory: ['desayunos'] },
 };
 
 export function normalizeAntojoText(s) {

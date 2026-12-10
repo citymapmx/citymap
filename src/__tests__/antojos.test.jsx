@@ -66,6 +66,38 @@ describe('derivación de antojos solo desde datos reales', () => {
     expect(antojoIdForBiz(biz({ name: 'Pastelería Dulce' }))).toBe('postres');
   });
 
+  it('tacos casa por subcategoría "Tacos" aunque el nombre no diga taco (10 dic 2026)', () => {
+    // El Gran Pastor (Monterrey) quedaba fuera: la subcategoría era
+    // "Tacos" y el matcher solo buscaba "taqueria".
+    expect(antojoIdForBiz(biz({ name: 'El Gran Pastor', subcategory: 'Tacos' }))).toBe('tacos');
+  });
+
+  it('hamburguesas casa por subcategoría aunque el nombre no diga burger (10 dic 2026)', () => {
+    // Los 4 Black Friday de Monterrey quedaban fuera: el matcher solo
+    // miraba el nombre y su subcategoría es "Hamburguesas".
+    expect(antojoIdForBiz(biz({ name: 'Black Friday Barragán', subcategory: 'Hamburguesas' }))).toBe('hamburguesas');
+    expect(antojoIdForBiz(biz({ name: 'Black Friday Contry', subcategory: 'Hamburguesas' }))).toBe('hamburguesas');
+  });
+
+  it('los antojos nuevos: italiana y desayunos (10 dic 2026)', () => {
+    expect(antojoIdForBiz(biz({ name: 'Trattoria Italiana' }))).toBe('italiana');
+    expect(antojoIdForBiz(biz({ name: 'Pasta Fresca' }))).toBe('italiana');
+    expect(antojoIdForBiz(biz({ name: 'La Esquina', subcategory: 'Comida Italiana' }))).toBe('italiana');
+    expect(antojoIdForBiz(biz({ name: 'Desayunos Doña Mary' }))).toBe('desayunos');
+    expect(antojoIdForBiz(biz({ name: 'La Esquina', subcategory: 'Desayunos' }))).toBe('desayunos');
+  });
+
+  it('italiana y desayunos van al final del orden fijo', () => {
+    expect(ANTOJO_ORDER).toHaveLength(10);
+    expect(ANTOJO_ORDER.slice(-2)).toEqual(['italiana', 'desayunos']);
+    const groups = groupAntojos([
+      biz({ name: 'Desayunos Doña Mary' }),
+      biz({ name: 'Trattoria Italiana' }),
+      biz({ name: 'Tacos El Güero' }),
+    ]);
+    expect(groups.map((g) => g.id)).toEqual(['tacos', 'italiana', 'desayunos']);
+  });
+
   it('sin antojos inventados: un negocio sin pista no entra en ningún antojo', () => {
     expect(antojoIdForBiz(biz({ name: 'Gimnasio Norte', category: 'fitness' }))).toBe(null);
     expect(deriveAntojos([biz({ name: 'Gimnasio Norte', category: 'fitness' })], isOpen)).toEqual([]);
@@ -144,6 +176,44 @@ describe('filtro de abierto-ahora con hora simulada', () => {
   });
 });
 
+describe('Monterrey / San Pedro: de 1 círculo a 3 (10 dic 2026)', () => {
+  // Datos reales de la base: Los Arcos es el único mariscos; los 4 Black
+  // Friday (subcategoría Hamburguesas) y El Gran Pastor (subcategoría
+  // Tacos) quedaban fuera por los matchers. Todos con foto y `open: true`
+  // (sin horario cargado: `isOpenNow` cae al campo `open`).
+  const real = (over) => ({
+    id: over.id,
+    name: over.name,
+    category: 'restaurantes',
+    subcategory: over.subcategory ?? null,
+    photos: PHOTO,
+    schedule: over.schedule ?? null,
+    open: true,
+    plan: 'free',
+    rating: null,
+  });
+
+  it('sin horario, `isOpenNow` usa el campo `open`', () => {
+    expect(isOpenNow({ schedule: null, open: true }, TZ, FRIDAY_2PM)).toBe(true);
+    expect(isOpenNow({ schedule: null, open: false }, TZ, FRIDAY_2PM)).toBe(false);
+    expect(isOpenNow({ schedule: null }, TZ, FRIDAY_2PM)).toBe(false);
+  });
+
+  it('los círculos pasan de 1 (solo Mariscos) a 3', () => {
+    const groups = deriveAntojos([
+      real({ id: 'arcos', name: 'Los Arcos', subcategory: 'Mariscos', schedule: OPEN_DAY }),
+      real({ id: 'bf1', name: 'Black Friday Barragán', subcategory: 'Hamburguesas' }),
+      real({ id: 'bf2', name: 'Black Friday Contry', subcategory: 'Hamburguesas' }),
+      real({ id: 'bf3', name: 'Black Friday Cumbres', subcategory: 'Hamburguesas' }),
+      real({ id: 'bf4', name: 'Black Friday Apodaca', subcategory: 'Hamburguesas' }),
+      real({ id: 'pastor', name: 'El Gran Pastor', subcategory: 'Tacos' }),
+    ], isOpen);
+    expect(groups.map((g) => g.id)).toEqual(['tacos', 'mariscos', 'hamburguesas']);
+    expect(groups.find((g) => g.id === 'hamburguesas').places).toHaveLength(4);
+    expect(groups.find((g) => g.id === 'tacos').places[0].name).toBe('El Gran Pastor');
+  });
+});
+
 describe('foto del círculo: la del primer lugar (mejor valorado)', () => {
   it('los lugares de un antojo van por calificación y el círculo usa el primero', () => {
     const groups = groupAntojos([
@@ -203,6 +273,8 @@ describe('montaje y textos', () => {
         'home_antojo_noodles',
         'home_antojo_hamburguesas',
         'home_antojo_postres',
+        'home_antojo_italiana',
+        'home_antojo_desayunos',
       ]) {
         expect(src).toContain(`"${key}"`);
       }
