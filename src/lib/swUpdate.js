@@ -1,32 +1,33 @@
-// Banner «Nueva versión disponible» (M16, fluidez 4ª pasada, nov 2026):
-// con registerType 'autoUpdate' el cliente de vite-plugin-pwa corre la
-// rama auto: ahí NO existe onNeedRefresh (solo vive en la rama `prompt`,
-// listener `waiting`). La rama auto escucha `activated` y, si el SW nuevo
-// se activó con isUpdate, llama a onNeedReload si existe — y si no,
-// recarga la página por su cuenta. Por eso la #497 nunca encendía el
-// banner Y la app se auto-recargaba en cada despliegue. Estos handlers
-// cubren los dos callbacks con el mismo aviso; la recarga solo la
-// dispara el usuario con el botón «Actualizar» del banner. Nada aquí
-// recarga por su cuenta: el bucle de la #229 lo causaba selfDestroying
-// (ya no existe) y aquí no hay ningún reload automático.
-import { useUIStore } from '../store/useUIStore.js';
-
+// Actualización sin aviso (10 dic 2026, pedido de Jonathan: quitar el
+// banner «Nueva versión disponible»): cuando hay un despliegue nuevo,
+// el SW nuevo ya toma el control en segundo plano (skipWaiting +
+// clientsClaim en vite.config.js) y la página sigue con el JS viejo en
+// memoria hasta que el usuario refresca o reabre la app — ahí ya llega
+// lo nuevo, sin haber visto ningún aviso. Nada aquí recarga por su
+// cuenta: una recarga a mitad de uso puede matar una navegación
+// (lección de la #617/#622), y el bucle de la #229 lo causaba
+// selfDestroying (ya no existe).
+//
+// OJO con vite-plugin-pwa (cliente 1.3.0, rama auto): en `activated`
+// hace «si hay onNeedReload, lo llama; si no, recarga la página por
+// su cuenta». Por eso onNeedReload DEBE existir aunque no haga nada
+// visible: sin este callback, el cliente recargaría la página solo en
+// cada despliegue. Lo mismo vale para onNeedRefresh en la rama `prompt`
+// (por si el registerType cambia algún día): sin él, el cliente
+// también recarga solo. Ambos callbacks solo registran en consola.
 export function createSwUpdateHandlers() {
   return {
     onNeedRefresh() {
-      // Rama `prompt` (por si el registerType cambia algún día): solo
-      // dispara cuando el sw.js servido es distinto al instalado
-      // (despliegue nuevo de verdad); sin versión nueva no hay evento
-      // y el banner no aparece.
-      console.log('[SW] Update available, showing update banner.');
-      useUIStore.getState().setSwUpdateAvailable(true);
+      // Rama `prompt` (no corre con registerType 'autoUpdate', pero se
+      // mantiene como guarda): solo se anota; nada visible, nada de
+      // recarga. El SW nuevo ya está activo en segundo plano.
+      console.log('[SW] Update ready in background; will apply on next load.');
     },
     onNeedReload() {
       // Rama auto: el SW nuevo ya se activó (skipWaiting) y la página
-      // sigue con el JS viejo en memoria. Sin este callback el cliente
-      // recargaría solo; aquí solo se avisa.
-      console.log('[SW] Update available, showing update banner.');
-      useUIStore.getState().setSwUpdateAvailable(true);
+      // sigue con el JS viejo en memoria. Solo se anota: sin este
+      // callback el cliente recargaría solo; aquí no hay ningún reload.
+      console.log('[SW] Update ready in background; will apply on next load.');
     },
     onRegistered(r) {
       // Revisar si hay versión nueva en cuanto arranca (no solo cada
