@@ -142,7 +142,7 @@ describe('i18n: las 58 claves negocios_* existen en es y en', () => {
 describe('/precios redirige a /negocios y PlansPage ya no existe', () => {
   it('AppRouter.jsx: la ruta /precios es una redirección a /negocios', () => {
     const src = read('../router/AppRouter.jsx');
-    expect(src).toContain('<Route path="/precios" element={<Navigate to="/negocios" replace />} />');
+    expect(src).toContain('<Route path="/precios" element={<Navigate to={{ pathname: "/negocios", search: location.search }} replace />} />');
     expect(src).not.toContain('PlansPage');
   });
 
@@ -180,7 +180,7 @@ describe('/precios redirige a /negocios y PlansPage ya no existe', () => {
     expect(existsSync(new URL('../components/PlanPaymentModal.jsx', import.meta.url))).toBe(true);
     const src = read('../components/PlanPaymentModal.jsx');
     expect(src).toContain('/api/stripe-checkout');
-    expect(src).toContain('isTrialSelection');
+    expect(src).toContain('isTrialEligible');
     expect(src).toContain('onConsumePendingPlan');
   });
 });

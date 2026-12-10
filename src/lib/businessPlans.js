@@ -29,7 +29,11 @@ export function getBusinessPricing(countryCode) {
       fidelizaAnnual: "299€",
       oldFidelizaAnnual: "599€",
     };
-  } else if (countryCode === "us") {
+  } else if (countryCode === "us" || countryCode === "co" || countryCode === "jp") {
+    // EE. UU., Colombia y Japón cobran en dólares (9 dic 2026, PLAN-R2):
+    // Bogotá y Tokio caían al default MXN por no tener rama propia.
+    // Mismos montos que Nueva York: $9.99/$19.99/$29.99 al mes,
+    // $99/$199/$299 al año.
     return {
       currency: "USD",
       symbol: "$",

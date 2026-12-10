@@ -4,7 +4,7 @@ import Icon from "./ui/Icon.jsx";
 import { useUIStore } from "../store/useUIStore.js";
 import { useDataStore } from "../store/useDataStore.js";
 import { getCountryCode } from "../lib/domain.js";
-import { isTrialSelection } from "../lib/plans.js";
+import { isTrialEligible } from "../lib/plans.js";
 import { getBusinessPricing, buildBusinessPlans } from "../lib/businessPlans.js";
 import { useTranslation } from "../hooks/useTranslation.js";
 import { sb } from "../lib/supabase.js";
@@ -49,8 +49,13 @@ export default function PlanPaymentModal({ myBizList, onStartPaidPlan, pendingPl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingPlan, myBizList, onConsumePendingPlan]);
 
-  const bizId = myBizList?.[0]?.id;
-  const isTrialPlan = isTrialSelection(selectedPlan?.plan?.key, selectedPlan?.billing);
+  const biz = myBizList?.[0];
+  const bizId = biz?.id;
+  // La prueba solo se promete si el servidor la va a dar (PLAN-E4):
+  // un negocio que ya tuvo suscripción de Stripe no recibe otra prueba
+  // (el servidor pone trialDays = 0). myBizList trae las columnas de
+  // Stripe porque loadMyBiz no filtra columnas.
+  const isTrialPlan = isTrialEligible(selectedPlan?.plan?.key, selectedPlan?.billing, biz);
 
   if (!selectedPlan) return null;
 

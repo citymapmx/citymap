@@ -208,11 +208,11 @@ describe('stripe checkout', () => {
   it('keeps an allowed host_url and falls back to citymap.mx for an external one', async () => {
     const world = await createSession({ biz_id: 'b1', plan_id: 'pro', interval: 'month', host_url: 'https://citymap.world', currency: 'MXN' });
     expect(world.success_url.startsWith('https://citymap.world/cuenta')).toBe(true);
-    expect(world.cancel_url.startsWith('https://citymap.world/precios')).toBe(true);
+    expect(world.cancel_url).toBe('https://citymap.world/negocios?canceled=true');
 
     const evil = await createSession({ biz_id: 'b1', plan_id: 'pro', interval: 'month', host_url: 'https://evil.example.com', currency: 'MXN' });
     expect(evil.success_url.startsWith('https://citymap.mx/cuenta')).toBe(true);
-    expect(evil.cancel_url.startsWith('https://citymap.mx/precios')).toBe(true);
+    expect(evil.cancel_url).toBe('https://citymap.mx/negocios?canceled=true');
   });
 
   it('fails closed (500) when the Supabase keys are missing', async () => {
