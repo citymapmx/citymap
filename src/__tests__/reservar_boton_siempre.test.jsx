@@ -55,6 +55,15 @@ describe('causa raíz: la lista trae booking_config desde el primer render', () 
     });
     expect(state.mode).toBe('ready');
   });
+
+  it('la ruleta también trae booking_config (9 dic 2026, barra amarilla en Qin Gran Plaza)', () => {
+    // Sin ella, el negocio llegaba a la ficha con booking_config undefined
+    // y el botón «Reservar…» parpadeaba en amarillo (modo loading) hasta
+    // que fullBusiness resolvía que no hay reserva.
+    const src = read('../lib/surpriseSelection.js');
+    const columns = src.match(/const COLUMNS = '([^']*)'/)?.[1] || '';
+    expect(columns.split(',')).toContain('booking_config');
+  });
 });
 
 describe('reproducción del fallo: objeto de lista sin booking_config', () => {
