@@ -59,15 +59,17 @@ if (isAdminRoute) {
       // (hallazgo #5). Los callbacks viven en src/lib/swUpdate.js
       // (createSwUpdateHandlers): con registerType 'autoUpdate' el
       // cliente del plugin corre la rama auto, donde NO existe
-      // onNeedRefresh — solo onNeedReload, que es el que enciende el
-      // banner «Nueva versión disponible» (M16). La recarga solo la
-      // dispara el usuario con el botón del banner (SwUpdateBanner.jsx);
-      // sin onNeedReload el cliente recargaba solo en cada despliegue
-      // (fluidez 4ª pasada), y forzar una recarga en el callback
-      // causaba el bucle infinito de la #229. Ese bucle no puede
-      // volver: lo causaba selfDestroying (el SW se desinstalaba y
-      // recargaba en cada visita) y ya no existe en vite.config.js,
-      // y aquí no hay ningún reload automático.
+      // onNeedRefresh — solo onNeedReload. Desde el 10 dic 2026 ya NO
+      // hay banner «Nueva versión disponible»: ambos callbacks solo
+      // anotan en consola y el SW nuevo toma el control en segundo
+      // plano (skipWaiting + clientsClaim), así la versión nueva llega
+      // sola al refrescar o reabrir, sin aviso y sin recargar mientras
+      // se usa. OJO: los callbacks deben existir aunque no hagan nada
+      // visible — sin onNeedReload, el cliente recargaría la página
+      // solo en cada despliegue (y una recarga a mitad de uso puede
+      // matar una navegación, lección #617/#622). El bucle de la #229
+      // no puede volver: lo causaba selfDestroying (ya no existe en
+      // vite.config.js) y aquí no hay ningún reload automático.
       // (El SW de push, /firebase-messaging-sw.js, es otro registro aparte
       // y sigue intacto en useWebPush.js.)
       import('virtual:pwa-register').then(({ registerSW }) => {

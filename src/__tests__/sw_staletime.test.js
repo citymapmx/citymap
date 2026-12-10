@@ -100,23 +100,27 @@ describe('main.jsx: el cliente vuelve a registrar /sw.js', () => {
     expect(src).not.toContain('Sin registro del Service Worker, a conciencia');
   });
 
-  it('onNeedReload/onNeedRefresh NUNCA recargan: solo muestran el banner (M16)', () => {
+  it('onNeedReload/onNeedRefresh NUNCA recargan ni avisan: solo anotan (sin banner, 10 dic 2026)', () => {
     const src = readSource('../../src/lib/swUpdate.js');
-    // Los cuerpos de ambos callbacks solo avisan al store: ni reload() ni
-    // updateSW(true) — forzar una recarga al actualizar causaba el
-    // bucle infinito de la #229. La recarga la dispara el usuario con
-    // el botón del banner (SwUpdateBanner.jsx). (El comentario de
-    // arriba nombra «recarga» para advertirlo, así que se revisan los
-    // cuerpos, no todo el archivo.)
+    // Los cuerpos de ambos callbacks solo anotan en consola: ni reload()
+    // ni updateSW(true) ni aviso al store — forzar una recarga al
+    // actualizar causaba el bucle infinito de la #229, y una recarga a
+    // mitad de uso puede matar una navegación (#617/#622). El SW nuevo
+    // ya toma el control en segundo plano (skipWaiting + clientsClaim)
+    // y la versión nueva llega sola al refrescar o reabrir. (El
+    // comentario de arriba nombra «recarga» para advertirlo, así que
+    // se revisan los cuerpos, no todo el archivo.)
     const bodyOf = (name, next) => src.split(name)[1].split(next)[0];
     const refreshBody = bodyOf('onNeedRefresh()', 'onNeedReload()');
     const reloadBody = bodyOf('onNeedReload()', 'onRegistered');
-    expect(refreshBody).toContain('setSwUpdateAvailable(true)');
-    expect(reloadBody).toContain('setSwUpdateAvailable(true)');
+    expect(refreshBody).not.toContain('setSwUpdateAvailable');
+    expect(reloadBody).not.toContain('setSwUpdateAvailable');
     expect(refreshBody).not.toContain('reload(');
     expect(reloadBody).not.toContain('reload(');
     expect(refreshBody).not.toContain('updateSW');
     expect(reloadBody).not.toContain('updateSW');
+    expect(refreshBody).toContain('console.log');
+    expect(reloadBody).toContain('console.log');
   });
 
   it('el SW de push sigue intacto (otro registro aparte)', () => {
