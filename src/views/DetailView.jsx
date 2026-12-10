@@ -4,6 +4,8 @@ import {isCatalogBusiness} from '../lib/storePresentation.js';
 import BusinessHours from '../components/detail/BusinessHours.jsx';
 import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { bookingButtonState } from "../lib/bookingButtonState.js";
+import { formatWheelDayPill } from "../lib/eventListing.js";
+import { eventDayKey } from "../lib/homeEventSelection.js";
 import { useQuery } from "@tanstack/react-query";
 import { useGMapsStatus } from "../components/map/useGMaps.js";
 import { FONT_BIZ } from "../lib/constants.js";
@@ -1069,40 +1071,32 @@ export default function DetailView() {
           {(() => {
             const bizEvents = events.filter(e => e.biz_id === business.id && e.status === "approved" && e.active !== false);
             if (bizEvents.length === 0) return null;
-            const fmtDate = d => {
-              if (!d) return "";
-              const [y, m, day] = d.split("-").map(Number);
-              const months = lang === 'en' ? ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"] : ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
-              return { day, month: months[m - 1] };
-            };
-            const fmtTime = t => {
-              if (!t) return "";
-              const [h, mn] = t.split(":").map(Number);
-              return `${h % 12 || 12}:${String(mn).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
-            };
             return <div style={{ paddingTop: 24 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, paddingLeft: 20, paddingRight: 20 }}>
                 <div className="text-base" style={{ fontWeight: 800, color: dText }}>{t('detalle_agenda', 'Agenda')}</div>
                 <div className="text-xs" style={{ color: dSub, fontWeight: 600 }}>{bizEvents.length} {bizEvents.length === 1 ? t('detalle_evento', 'evento') : t('detalle_eventos', 'eventos')}</div>
               </div>
-              <div className="scroll-fade-x" style={{ display: "flex", gap: 12, overflowX: "auto", paddingLeft: 20, paddingRight: 20, paddingBottom: 8, scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
+              {/* Con UN solo evento la tarjeta quedaba pegada a la izquierda
+                  (10 dic 2026, Jonathan: «un poquito más grande centrada»):
+                  mismo criterio que el carrusel del inicio
+                  (EventPeekCarousel): centrar solo con n === 1, con 2 o más
+                  el centrado rompería el scroll. */}
+              <div className="scroll-fade-x" style={{ display: "flex", gap: 12, overflowX: "auto", paddingLeft: 20, paddingRight: 20, paddingBottom: 8, scrollbarWidth: "none", WebkitOverflowScrolling: "touch", justifyContent: bizEvents.length === 1 ? "center" : undefined }}>
                 {bizEvents.map(ev => {
-                  const d = fmtDate(ev.date);
+                  // Píldora de fecha como la del inicio (10 dic 2026,
+                  // Jonathan): «Hoy» / «Mañana» / día de semana + número
+                  // («Viernes 18»), mismo texto y estilo que
+                  // EventPeekCarousel. Sin título ni fecha encima del
+                  // póster: el póster ya los trae y tapaban la imagen.
+                  const pill = formatWheelDayPill(ev, { today: eventDayKey(new Date(), window.CITY_TZ), lang });
                   return (
                     <div key={ev.id} className="press" onClick={() => handleEventTap(ev)}
-                      style={{ position: "relative", flexShrink: 0, width: 140, height: 210, borderRadius: 16, overflow: "hidden", cursor: "pointer", background: dBg, boxShadow: "0 8px 24px rgba(0,0,0,0.18)" }}>
+                      style={{ position: "relative", flexShrink: 0, width: 160, height: 240, borderRadius: 16, overflow: "hidden", cursor: "pointer", background: dBg, boxShadow: "0 8px 24px rgba(0,0,0,0.18)" }}>
                       {(ev.img_url || ev.img)
                         ? <img src={getThumbUrl(ev.img_url || ev.img || "", 300, 420)} alt={ev.title} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }} />
                         : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 48 }}>🎭</div>
                       }
-                      {/* R9 (UX 26 nov 2026): la tarjeta de Agenda ya no es
-                          solo foto — título y fecha/hora encima del
-                          degradado inferior. fmtDate/fmtTime ya se
-                          calculaban y nunca se pintaban. */}
-                      <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "28px 10px 10px", background: "linear-gradient(180deg, transparent, rgba(0,0,0,0.78))", textAlign: "left" }}>
-                        <div style={{ color: "#FFFFFF", fontSize: 13, fontWeight: 800, lineHeight: 1.25, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{ev.title}</div>
-                        {(d || fmtTime(ev.time)) && <div style={{ marginTop: 3, color: "rgba(255,255,255,0.85)", fontSize: 11.5, fontWeight: 600 }}>{[d ? `${d.day} ${d.month}` : null, fmtTime(ev.time)].filter(Boolean).join(' · ')}</div>}
-                      </div>
+                      {pill && <span aria-hidden="true" style={{ position: "absolute", top: 6, left: "50%", transform: "translateX(-50%)", zIndex: 5, background: "#111111", color: "#fff", padding: "3px 8px", borderRadius: 8, fontSize: 8, fontWeight: 800, lineHeight: 1.2, letterSpacing: 0.5, boxShadow: "0 2px 8px rgba(0, 0, 0, 0.5)", whiteSpace: "nowrap", pointerEvents: "none" }}>{pill}</span>}
                     </div>
                   );
                 })}

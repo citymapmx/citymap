@@ -49,9 +49,10 @@ describe('UX arreglos rápidos R1–R20', () => {
   it('R8: al guardar un evento se dispara el prompt de recordatorio', () => {
     expect(read('../App.jsx')).toContain('if (savedEvent) useUIStore.getState().setEventReminder(savedEvent);');
   });
-  it('R9: la agenda del negocio pinta título y fecha sobre la foto', () => {
+  it('R9: la agenda del negocio YA NO pinta título y fecha sobre la foto (10 dic 2026, Jonathan: solo la píldora como el inicio)', () => {
     const src = read('../views/DetailView.jsx');
-    expect(src).toContain("[d ? `${d.day} ${d.month}` : null, fmtTime(ev.time)].filter(Boolean).join(' · ')");
+    expect(src).not.toContain("[d ? `${d.day} ${d.month}` : null, fmtTime(ev.time)].filter(Boolean).join(' · ')");
+    expect(src).toContain('formatWheelDayPill(ev, { today: eventDayKey(new Date(), window.CITY_TZ), lang })');
   });
   it('R10: sin reseñas se lee «Sin reseñas aún», no 5 estrellas vacías', () => {
     expect(read('../views/DetailView.jsx')).toContain("t('detalle_sin_resenas', 'Sin reseñas aún')");
