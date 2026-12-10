@@ -2,21 +2,22 @@
 // centrada de la tarjeta de negocios (PR #147) — tarjeta con las 4
 // esquinas redondeadas, entrada con scale-in-center, vista previa
 // chica y botones en flujo normal al final — pero con la tarjeta del
-// evento (8 estilos a elegir: las 5 de siempre, la completa y las 2
-// nuevas; por defecto el automático por categoría) en vez de la del
-// negocio. Al presionar Compartir se genera un PNG con el póster y los
-// datos del evento, listo para Instagram/Facebook. El «Compartir
-// enlace» de abajo conserva el comportamiento anterior (compartir la
-// liga del evento). En web NO se puede publicar directo a Instagram:
-// la hoja comparte la imagen con el menú del sistema o la descarga,
-// nunca promete publicarla. Sin foto la tarjeta sale con el bloque de
-// la inicial, nunca rota. Dos formatos: Historia IG 1080×1920 y Post
-// IG 1080×1080 (el Post volvió el 11 nov 2026, sin descripción y sin
-// categoría) y dos temas: Oscura (la de siempre) y Clara (fondo
-// blanco, texto oscuro). La foto se puede reposicionar arrastrándola
-// en la vista previa (11 nov 2026, Jonathan) en los estilos con la
-// foto en cover; en Completa y A sangre el póster va en contain y no
-// hay nada que reposicionar.
+// evento (5 estilos a elegir: Festival, Experiencias, Agenda, Póster
+// + datos y Póster libre; por defecto el automático por categoría) en
+// vez de la del negocio. Al presionar Compartir se genera un PNG con
+// el póster y los datos del evento, listo para Instagram/Facebook. El
+// «Compartir enlace» de abajo conserva el comportamiento anterior
+// (compartir la liga del evento). En web NO se puede publicar directo
+// a Instagram: la hoja comparte la imagen con el menú del sistema o la
+// descarga, nunca promete publicarla. Sin foto la tarjeta sale con el
+// bloque de la inicial, nunca rota. Dos formatos: Historia IG 1080×1920
+// y Post IG 1080×1350 (el Post volvió el 11 nov 2026, sin descripción
+// y sin categoría) y dos temas: Oscura (la de siempre) y Clara (fondo
+// blanco, texto oscuro). Póster libre no usa formato: su tamaño es el
+// del póster. La foto se puede reposicionar arrastrándola en la vista
+// previa (11 nov 2026, Jonathan) en los estilos con la foto en cover;
+// en Póster libre el póster va en contain y no hay nada que
+// reposicionar.
 import React, { useRef, useState } from 'react';
 import { useDataStore } from '../store/useDataStore.js';
 import { useUIStore } from '../store/useUIStore.js';
@@ -54,8 +55,8 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
   const [themeId, setThemeId] = useState('oscura');
   const [formatId, setFormatId] = useState('story');
   // Estilo de la tarjeta (10 dic 2026, Jonathan): 'auto' = el
-  // automático por categoría (festival/editorial/boleto/experiencias/
-  // agenda) o uno de los 8 elegidos en el selector.
+  // automático por categoría (festival/experiencias/agenda) o uno de
+  // los 5 elegidos en el selector.
   const [styleId, setStyleId] = useState('auto');
   const [status, setStatus] = useState('idle'); // idle | generating | error
   const [error, setError] = useState('');
@@ -83,6 +84,8 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
   // automático por categoría.
   const autoStyle = eventShareCardStyle(event);
   const style = styleId === 'auto' ? autoStyle : styleId;
+  // Póster libre no usa formato: su tamaño es el del póster.
+  const isLibre = style === 'libre';
   const data = buildEventShareCardData(event, { cityName, style });
   // Sin foto, la tarjeta sale sin esa parte (nunca rota): el fallo de
   // carga quita el dato y la geometría se recalcula sin él. El tema
@@ -105,14 +108,16 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
   // un offset de 1 en ese eje (de un borde al otro). Se fija al
   // [-1, 1] con clampPhotoOffset: la ventana de origen nunca se sale
   // de la foto, así que el arrastre se detiene en el borde.
-  const previewScale = PREVIEW_W / format.width;
-  const previewH = Math.round(format.height * previewScale);
   const previewLayout = computeEventShareCardLayout(exportData, format);
+  // La vista previa usa las medidas del layout, no las del formato:
+  // Póster libre no tiene medidas fijas y su alto es el del póster.
+  const previewScale = PREVIEW_W / previewLayout.width;
+  const previewH = Math.round(previewLayout.height * previewScale);
   const photoFrameW = previewLayout.photo.w;
   const photoFrameH = previewLayout.photo.h;
   // El arrastre solo existe en los estilos con la foto en cover
-  // (layout.draggable): en Completa y A sangre el póster va en
-  // contain y no hay nada que reposicionar.
+  // (layout.draggable): en Póster libre el póster va en contain y no
+  // hay nada que reposicionar.
   const canDragPhoto =
     Boolean(exportData.photoUrl) && !photoFailed && previewLayout.draggable;
   const photoMoved = photoOffset.x !== 0 || photoOffset.y !== 0;
@@ -163,7 +168,7 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
       // La imagen se dibuja directo en canvas (PR #143): lo que se
       // descarga es lo mismo que la vista previa, nunca en blanco.
       const blob = await exportEventShareCardPng(dataToExport, format);
-      const how = await shareOrDownloadPng(blob, eventShareCardFileName(event, format));
+      const how = await shareOrDownloadPng(blob, eventShareCardFileName(event, format, style));
       toast$(how === 'shared' ? 'Imagen lista para compartir' : 'Imagen descargada');
       setStatus('idle');
       onClose();
@@ -253,12 +258,15 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
 
         {/* Selector de formato (Historia/Post), igual que la hoja de
             artículos: el cambio es instantáneo, la vista previa y el
-            PNG usan el formato elegido. En Post no va la descripción. */}
+            PNG usan el formato elegido. En Post no va la descripción.
+            En Póster libre el formato no aplica (el tamaño es el del
+            póster) y los botones se deshabilitan. */}
         <div style={{ display: 'flex', gap: 8, marginBottom: 8, marginTop: 10 }}>
           {EVENT_SHARE_CARD_FORMAT_LIST.map((f) => (
             <button
               key={f.id}
               onClick={() => setFormatId(f.id)}
+              disabled={isLibre}
               className="press"
               style={{
                 flex: 1,
@@ -267,7 +275,8 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
                 border: `1.5px solid ${formatId === f.id ? '#000000' : dark ? '#3F3F46' : '#E4E4E7'}`,
                 background: formatId === f.id ? '#000000' : 'transparent',
                 color: formatId === f.id ? '#FFFFFF' : dark ? '#FAFAFA' : '#18181B',
-                cursor: 'pointer',
+                cursor: isLibre ? 'not-allowed' : 'pointer',
+                opacity: isLibre ? 0.45 : 1,
                 fontFamily: 'inherit',
               }}
             >
@@ -285,6 +294,18 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
             </button>
           ))}
         </div>
+        {isLibre ? (
+          <p
+            style={{
+              margin: '0 0 8px 0',
+              fontSize: 12,
+              color: dark ? '#A1A1AA' : '#71717A',
+              textAlign: 'center',
+            }}
+          >
+            Póster libre usa el tamaño del póster, sin formato fijo.
+          </p>
+        ) : null}
 
         {/* Selector de tema (Oscura/Clara): aquí solo cambia el fondo. */}
         <div style={{ display: 'flex', gap: 8, marginBottom: 8, marginTop: 10 }}>
@@ -319,11 +340,11 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
           ))}
         </div>
 
-        {/* Selector de estilo (10 dic 2026, Jonathan): las 5 de
-            siempre, la completa y las 2 nuevas, en chips con scroll
-            horizontal. «Automático» es el estilo por categoría y es el
-            valor por defecto; al elegir uno, ese queda fijo para la
-            vista previa y el PNG. */}
+        {/* Selector de estilo (10 dic 2026, Jonathan): Festival,
+            Experiencias, Agenda, Póster + datos y Póster libre, en
+            chips con scroll horizontal. «Automático» es el estilo por
+            categoría y es el valor por defecto; al elegir uno, ese
+            queda fijo para la vista previa y el PNG. */}
         <div style={{ marginTop: 10, marginBottom: 8 }}>
           <div
             style={{
@@ -393,8 +414,8 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
             (11 nov 2026, Jonathan) para ajustar su posición antes de
             guardar. touchAction 'none': el dedo mueve la foto, no hace
             scroll del panel. Sin foto no hay nada que arrastrar. En
-            Completa y A sangre el póster va en contain y el arrastre
-            se oculta (no hay nada que reposicionar). */}
+            Póster libre el póster va en contain y el arrastre se
+            oculta (no hay nada que reposicionar). */}
         <div
           onPointerDown={onPhotoPointerDown}
           onPointerMove={onPhotoPointerMove}
@@ -414,8 +435,8 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
         >
           <div
             style={{
-              width: format.width,
-              height: format.height,
+              width: previewLayout.width,
+              height: previewLayout.height,
               transform: `scale(${previewScale})`,
               transformOrigin: 'top left',
             }}
