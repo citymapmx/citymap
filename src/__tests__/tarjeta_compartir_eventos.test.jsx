@@ -1289,6 +1289,59 @@ describe('tarjeta para compartir el evento: el canvas dibuja cada estilo (sin DO
     expect(texts.join(' ')).toContain('www.citymap.mx');
   });
 
+  it('Póster libre en canvas: el póster horizontal 3:2 del Cascanueces sale 1080×720 entre las barras, sin franjas', () => {
+    const d = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' });
+    // El póster real del Cascanueces: 900×600 (aspecto 1.5).
+    const photo = { naturalWidth: 900, naturalHeight: 600 };
+    const logoWhite = { naturalWidth: 400, naturalHeight: 120, white: true };
+    const logoDark = { naturalWidth: 400, naturalHeight: 120, white: false };
+    const { canvas, calls } = mockCanvas();
+    const prevDocument = globalThis.document;
+    globalThis.document = { createElement: () => canvas };
+    let out;
+    try {
+      out = drawEventShareCardCanvas(
+        { ...d, photoAspect: 900 / 600 },
+        EVENT_SHARE_CARD_FORMATS.story,
+        { photo, logoWhite, logoDark, appStore: null, googlePlay: null },
+      );
+    } finally {
+      if (prevDocument === undefined) delete globalThis.document;
+      else globalThis.document = prevDocument;
+    }
+    // El canvas mide barra superior (96) + póster (720) + barra
+    // inferior (84) = 900: la tarjeta abraza el póster horizontal,
+    // sin franjas vacías arriba ni abajo (bug de Jonathan, 10 dic 2026).
+    expect(out.width).toBe(1080);
+    expect(out.height).toBe(900);
+    // El póster llena todo el ancho ENTRE las barras (y=96, 1080×720).
+    const draws = calls.filter(([k]) => k === 'drawImage');
+    const poster = draws.find(
+      (c) =>
+        c[1] === photo &&
+        Math.abs(c[2]) < 1 &&
+        Math.abs(c[3] - 96) < 1 &&
+        Math.abs(c[4] - 1080) < 1 &&
+        Math.abs(c[5] - 720) < 1,
+    );
+    expect(poster).toBeDefined();
+    // Fondo negro de la tarjeta (las barras): un rectángulo negro de
+    // toda la tarjeta; sin fondo del tema.
+    const blackFills = calls.filter(
+      ([k, _x, _y, w, h]) => k === 'fillRect' && w === 1080 && h === 900,
+    );
+    expect(blackFills.length).toBe(1);
+    // El logo que se dibuja es el blanco, nunca el oscuro, y va en la
+    // barra superior (y=20), no sobre el póster.
+    const logoDraws = draws.filter((c) => c[1] === logoWhite || c[1] === logoDark);
+    expect(logoDraws.length).toBe(1);
+    expect(logoDraws[0][1]).toBe(logoWhite);
+    expect(logoDraws[0][3]).toBe(EVENT_SHARE_CARD_LIBRE_BAR_PAD);
+    // El pie sí va: web + badges.
+    const texts = calls.filter(([k]) => k === 'fillText').map((c) => c[1]);
+    expect(texts.join(' ')).toContain('www.citymap.mx');
+  });
+
   it('Póster libre en canvas: el póster 3:4 del Croquetón sale 1080×1440 entre las barras, completo', () => {
     const d = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' });
     // El póster real del Croquetón: 1086×1448 (aspecto 0.75).
@@ -1472,6 +1525,59 @@ describe('tarjeta para compartir el evento: Póster libre (10 dic 2026)', () => 
     }
   });
 
+  it('póster horizontal 3:2 (el Cascanueces de la captura de Jonathan): 1080×720 entre las barras, sin franjas vacías', () => {
+    // El póster real del Cascanueces mide 900×600 (aspecto 1.5): la
+    // tarjeta es 96 + 720 + 84 = 900. Con el 4:5 por defecto (1350)
+    // la imagen quedaba en una banda angosta con franjas vacías
+    // arriba y abajo (captura de Jonathan, 10 dic 2026): el hueco
+    // debe abrazar la proporción real, no reservar el alto por
+    // defecto.
+    for (const format of [EVENT_SHARE_CARD_FORMATS.story, EVENT_SHARE_CARD_FORMATS.post]) {
+      const d = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' });
+      const geo = computeEventShareCardLayout(
+        { ...d, photoAspect: 900 / 600 },
+        format,
+      );
+      expect(geo.style).toBe('libre');
+      expect(geo.width).toBe(1080);
+      expect(geo.height).toBe(900);
+      expect(geo.photo).toEqual({ x: 0, y: 96, w: 1080, h: 720, radius: 0 });
+      expect(geo.topBar).toEqual({ x: 0, y: 0, w: 1080, h: 96 });
+      expect(geo.bottomBar).toEqual({ x: 0, y: 816, w: 1080, h: 84 });
+      // La foto ocupa TODO el espacio entre las barras: su alto es
+      // exactamente el del póster a 1080 de ancho, sin hueco del tema
+      // arriba ni abajo.
+      expect(geo.photo.h).toBe(Math.round(1080 / (900 / 600)));
+      expect(geo.photo.y).toBe(geo.topBar.h);
+      expect(geo.photo.y + geo.photo.h).toBe(geo.bottomBar.y);
+      // El logo va dentro de la barra superior y el pie dentro de la
+      // inferior: nada se sale de la tarjeta, nada tapa el póster.
+      expect(geo.logo.y).toBe(geo.topBar.y + EVENT_SHARE_CARD_LIBRE_BAR_PAD);
+      expect(geo.logo.y + geo.logo.h).toBeLessThanOrEqual(geo.topBar.y + geo.topBar.h);
+      expect(geo.logo.y + geo.logo.h).toBeLessThanOrEqual(geo.photo.y);
+      const footTop = geo.footer.y - geo.footer.size / 2;
+      const footBottom = geo.footer.y + geo.footer.size / 2;
+      expect(footTop).toBeGreaterThanOrEqual(geo.bottomBar.y);
+      expect(footBottom).toBeLessThanOrEqual(geo.bottomBar.y + geo.bottomBar.h);
+      expect(footTop).toBeGreaterThanOrEqual(geo.photo.y + geo.photo.h);
+      expect(geo.footerRow.y + geo.footerRow.h).toBeLessThanOrEqual(900);
+    }
+  });
+
+  it('póster horizontal 21:9 (otro aspecto ancho): la tarjeta abraza la proporción, sin franjas', () => {
+    const d = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' });
+    const geo = computeEventShareCardLayout(
+      { ...d, photoAspect: 21 / 9 },
+      EVENT_SHARE_CARD_FORMATS.story,
+    );
+    // 96 + 463 (1080 / (21/9) = 462.86 → 463) + 84 = 643.
+    expect(geo.width).toBe(1080);
+    expect(geo.height).toBe(643);
+    expect(geo.photo).toEqual({ x: 0, y: 96, w: 1080, h: 463, radius: 0 });
+    expect(geo.photo.y).toBe(geo.topBar.h);
+    expect(geo.photo.y + geo.photo.h).toBe(geo.bottomBar.y);
+  });
+
   it('el formato no cambia sus medidas: Historia y Post dan la misma tarjeta', () => {
     const d = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' });
     const story = computeEventShareCardLayout(
@@ -1579,6 +1685,27 @@ describe('tarjeta para compartir el evento: Póster libre (10 dic 2026)', () => 
     }
   });
 
+  it('la plantilla con la proporción real 3:2 mide 1080×900, sin franjas vacías', () => {
+    // El Cascanueces (900×600, aspecto 1.5): 96 + 720 + 84 = 900.
+    // Con el 4:5 por defecto la plantilla medía 1530 y la imagen
+    // quedaba en una banda angosta con franjas vacías arriba y abajo
+    // (captura de Jonathan, 10 dic 2026).
+    for (const theme of [undefined, 'clara']) {
+      const d = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' });
+      const html = renderToStaticMarkup(
+        <EventShareCardTemplate
+          data={theme ? { ...d, theme, photoAspect: 900 / 600 } : { ...d, photoAspect: 900 / 600 }}
+          format={EVENT_SHARE_CARD_FORMATS.story}
+        />,
+      );
+      expect(html).toContain('width:1080px');
+      expect(html).toContain('height:900px');
+      expect(html).not.toContain('height:1530px');
+      expect(html).toContain('🌐 www.citymap.mx');
+      expect(html).toContain('/logo-brand.png');
+    }
+  });
+
   it('sin foto: sale el bloque con la inicial dentro del área del póster, con logo y pie', () => {
     const d = buildEventShareCardData(EXPOSICION, { cityName: 'Puerto Vallarta', style: 'libre' });
     const html = renderToStaticMarkup(
@@ -1624,7 +1751,41 @@ describe('tarjeta para compartir el evento: selector de estilo en la hoja (10 di
     expect(sheet).toContain('if (isLibre && photoAspect) exportData = { ...exportData, photoAspect }');
     const template = read('../components/EventShareCardTemplate.jsx');
     expect(template).toContain('onPhotoAspect');
-    expect(template).toContain('onPhotoAspect?.(iw / ih)');
+    expect(template).toContain('onLoad={(e) => measurePhoto(e.currentTarget)}');
+  });
+
+  it('la proporción se mide precargando la foto en la hoja (también si ya está en caché), no solo con el onLoad de la plantilla', () => {
+    // Causa raíz de las franjas vacías (captura de Jonathan, 10 dic
+    // 2026): el póster horizontal del Cascanueces (900×600) se quedaba
+    // en el 4:5 por defecto porque la única medición era el onLoad
+    // del <img> de la plantilla, que se pierde cuando la imagen ya
+    // está en caché: la hoja se abre desde la ficha, donde el póster
+    // ya se mostró, y el <img> monta completo sin disparar load. La
+    // hoja precarga la misma miniatura que dibuja la plantilla y mide
+    // también si ya está completa (img.complete), en useLayoutEffect
+    // para que el hueco nazca con el alto real, sin salto.
+    expect(sheet).toContain('useLayoutEffect');
+    expect(sheet).toContain('new Image()');
+    expect(sheet).toContain('img.complete');
+    expect(sheet).toContain('getThumbUrl(data.photoUrl, 1080)');
+    expect(sheet).toContain('img.naturalWidth');
+    expect(sheet).toContain('img.naturalHeight');
+    expect(sheet).toContain("setPhotoAspect(img.naturalWidth / img.naturalHeight)");
+    // Ya no hay un efecto que solo olvide la proporción sin medir la
+    // nueva al cambiar la foto.
+    expect(sheet).not.toContain(
+      "useEffect(() => {\n    setPhotoAspect(null);\n  }, [data.photoUrl]);",
+    );
+    const template = read('../components/EventShareCardTemplate.jsx');
+    // La plantilla también mide si la imagen ya está completa al
+    // montar (ref), no solo con onLoad.
+    expect(template).toContain('el.complete');
+    expect(template).toContain('el.naturalWidth');
+    expect(template).toContain('el.naturalHeight');
+    expect(template).toContain('onPhotoAspect?.(a)');
+    // El onLoad sigue como respaldo para la carga en red, midiendo con
+    // la misma función que el ref.
+    expect(template).toContain('onLoad={(e) => measurePhoto(e.currentTarget)}');
   });
 
   it('por defecto el estilo es Festival; al elegir uno, ese manda', () => {

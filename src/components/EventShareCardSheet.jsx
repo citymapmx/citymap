@@ -16,9 +16,10 @@
 // del póster. La foto se puede reposicionar arrastrándola en la vista
 // previa (11 nov 2026, Jonathan) en Festival; en Póster libre el
 // póster va en contain y no hay nada que reposicionar.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useDataStore } from '../store/useDataStore.js';
 import { useUIStore } from '../store/useUIStore.js';
+import { getThumbUrl } from '../lib/utils.js';
 import EventShareCardTemplate from './EventShareCardTemplate.jsx';
 import {
   canShareImageFiles,
@@ -57,11 +58,13 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
   // un valor guardado viejo ('automatico', 'auto') o desconocido
   // resuelve a Festival (resolveEventShareCardStyle).
   const [styleId, setStyleId] = useState('festival');
-  // Proporción real del póster (ancho / alto), medida por la plantilla
-  // al cargar la foto: Póster libre adapta su tamaño a ella. Sin ella,
-  // la vista previa calculaba el alto con el 4:5 por defecto y un
-  // póster más alto (p. ej. el Croquetón 3:4) se recortaba por abajo
-  // con el pie a medias (captura de Jonathan, 10 dic 2026).
+  // Proporción real del póster (ancho / alto), medida al cargar la
+  // foto: Póster libre adapta su tamaño a ella. Sin ella, la vista
+  // previa calculaba el alto con el 4:5 por defecto y un póster más
+  // alto (p. ej. el Croquetón 3:4) se recortaba por abajo con el pie
+  // a medias (captura de Jonathan, 10 dic 2026). La medición vive en
+  // el efecto de precarga de abajo: la plantilla sola no basta (su
+  // onLoad se pierde si la imagen ya está en caché).
   const [photoAspect, setPhotoAspect] = useState(null);
   const [status, setStatus] = useState('idle'); // idle | generating | error
   const [error, setError] = useState('');
@@ -93,9 +96,39 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
   const isLibre = style === 'libre';
   const data = buildEventShareCardData(event, { cityName, style });
   // Al cambiar la foto (otro evento), la proporción medida se olvida
-  // y vuelve al 4:5 por defecto hasta que cargue la nueva.
-  useEffect(() => {
+  // y se mide la nueva precargando la misma miniatura que dibuja la
+  // plantilla (getThumbUrl a 1080, igual que el canvas). No basta el
+  // onLoad del <img> de la plantilla: si la imagen ya está en caché,
+  // el <img> monta completo sin disparar load y la proporción se
+  // quedaba en el 4:5 por defecto para siempre — con el póster
+  // horizontal del Cascanueces (900×600) la vista previa dejaba dos
+  // franjas vacías enormes arriba y abajo (captura de Jonathan, 10
+  // dic 2026). Por eso aquí también se mide si la precarga ya está
+  // completa (img.complete), y en useLayoutEffect para que el hueco
+  // nazca con el alto real y no haya salto feo. Si la carga queda
+  // obsoleta (otra foto), se ignora.
+  useLayoutEffect(() => {
     setPhotoAspect(null);
+    const url = data.photoUrl ? getThumbUrl(data.photoUrl, 1080) : null;
+    if (!url) return undefined;
+    let alive = true;
+    const img = new Image();
+    const measure = () => {
+      if (!alive) return;
+      if (img.naturalWidth && img.naturalHeight) {
+        setPhotoAspect(img.naturalWidth / img.naturalHeight);
+      }
+    };
+    img.onload = measure;
+    img.onerror = () => {};
+    img.src = url;
+    // Imagen ya en caché: el load puede no dispararse; medir en el acto.
+    if (img.complete) measure();
+    return () => {
+      alive = false;
+      img.onload = null;
+      img.onerror = null;
+    };
   }, [data.photoUrl]);
   // Sin foto, la tarjeta sale sin esa parte (nunca rota): el fallo de
   // carga quita el dato y la geometría se recalcula sin él. El tema

@@ -25,7 +25,7 @@
 // computeEventShareCardLayout en lib/eventShareCard.js, así que lo que
 // se ve es lo que se descarga. Los colores vienen de layout.palette
 // (el tema Oscura/Clara de data.theme), igual que el canvas.
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { getThumbUrl } from '../lib/utils.js';
 import { coverObjectPosition } from '../lib/shareCard.js';
 import ShareCardFooterRow from './ShareCardFooterRow.jsx';
@@ -41,14 +41,31 @@ export default function EventShareCardTemplate({ data, format, onPhotoError, onP
   const width = f.width;
   const photoW = width - L.pad * 2;
   // Póster libre mide la proporción real del póster al cargar la foto: el
-  // tamaño de la tarjeta se adapta a ella (por defecto 4:5 hasta que carga;
-  // en el render estático de las pruebas nunca carga y queda en 4:5).
-  // La proporción medida se sube a la hoja (onPhotoAspect) para que el
+  // tamaño de la tarjeta se adapta a ella (por defecto 4:5 hasta que se
+  // mide; en el render estático de las pruebas nunca se mide y queda en
+  // 4:5). La proporción medida se sube a la hoja (onPhotoAspect) para que el
   // hueco de la vista previa crezca con la tarjeta real: sin esto, la
   // hoja calculaba el alto con el 4:5 por defecto y el póster más alto
   // (p. ej. el Croquetón 3:4) se recortaba por abajo con el pie a medias
-  // (captura de Jonathan, 10 dic 2026).
+  // (captura de Jonathan, 10 dic 2026). El onLoad no basta: si la imagen
+  // ya está en caché, el <img> monta completo sin disparar load y la
+  // proporción se quedaba en el 4:5 para siempre — con un póster
+  // horizontal (el Cascanueces 900×600) la imagen quedaba en una banda
+  // angosta con franjas vacías arriba y abajo (captura de Jonathan, 10
+  // dic 2026). Por eso también se mide con el ref al montar si ya está
+  // completa; la hoja además precarga la foto y mide por su cuenta.
   const [photoAspect, setPhotoAspect] = useState(null);
+  const measurePhoto = useCallback(
+    (el) => {
+      if (!el) return;
+      if (el.complete && el.naturalWidth && el.naturalHeight) {
+        const a = el.naturalWidth / el.naturalHeight;
+        setPhotoAspect(a);
+        onPhotoAspect?.(a);
+      }
+    },
+    [onPhotoAspect],
+  );
   const layoutData =
     data?.style === 'libre' && photoAspect ? { ...data, photoAspect } : data;
   // Las líneas (título, subtítulo, información, píldora, barras) se
@@ -126,15 +143,9 @@ export default function EventShareCardTemplate({ data, format, onPhotoError, onP
             <img
               src={photoSrc}
               crossOrigin="anonymous"
+              ref={measurePhoto}
               onError={onPhotoError}
-              onLoad={(e) => {
-                const iw = e.currentTarget.naturalWidth;
-                const ih = e.currentTarget.naturalHeight;
-                if (iw && ih) {
-                  setPhotoAspect(iw / ih);
-                  onPhotoAspect?.(iw / ih);
-                }
-              }}
+              onLoad={(e) => measurePhoto(e.currentTarget)}
               alt=""
               style={{
                 width: '100%',
