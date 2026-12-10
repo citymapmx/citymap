@@ -80,7 +80,7 @@ describe('lazyWithTimeout: tope y reintento', () => {
   });
 });
 
-describe('warmProfileChunks: calentamiento de los 4 chunks del perfil', () => {
+describe('warmProfileChunks: calentamiento en ocioso (rapidez H8)', () => {
   it('warmChunks llama a cada cargador una vez y traga los fallos en silencio', async () => {
     const calls = [];
     const ok = () => { calls.push('ok'); return Promise.resolve({}); };
@@ -107,12 +107,16 @@ describe('warmProfileChunks: calentamiento de los 4 chunks del perfil', () => {
     expect(setSpy).toHaveBeenCalledWith(expect.any(Function), 5000);
   });
 
-  it('calienta los 4 destinos del perfil', () => {
+  // Rapidez H8 (10 dic 2026): solo se calienta Notificaciones.
+  // BusinessLanding, AddBizModal y FavsView bajaban ~68 KB en ocioso
+  // (con Uploader y lottieAnimaciones que arrastran) compitiendo con el
+  // contenido: van bajo demanda al abrir el modal/vista que los usa.
+  it('rapidez H8: solo calienta Notificaciones; BusinessLanding, AddBizModal y FavsView van bajo demanda', () => {
     const src = read('../lib/warmProfileChunks.js');
-    expect(src).toContain("import('../views/FavsView.jsx')");
     expect(src).toContain("import('../components/UserNotifs.jsx')");
-    expect(src).toContain("import('../components/BusinessLanding.jsx')");
-    expect(src).toContain("import('../components/AddBizModal.jsx')");
+    expect(src).not.toContain("import('../views/FavsView.jsx')");
+    expect(src).not.toContain("import('../components/BusinessLanding.jsx')");
+    expect(src).not.toContain("import('../components/AddBizModal.jsx')");
   });
 });
 
