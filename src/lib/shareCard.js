@@ -2218,7 +2218,7 @@ export function drawCoverImage(ctx, img, dx, dy, dw, dh, offset) {
 // Como object-fit: contain — el logo entero dentro del marco, centrado
 // (igual que la ficha: el logo no se recorta, se ve completo sobre el
 // círculo blanco).
-function drawContainImage(ctx, img, dx, dy, dw, dh) {
+export function drawContainImage(ctx, img, dx, dy, dw, dh) {
   const iw = img.naturalWidth || img.width;
   const ih = img.naturalHeight || img.height;
   if (!iw || !ih) return;
