@@ -2,9 +2,11 @@ import { sb, cloudDelete } from '../lib/supabase';
 import { saveBizCache, readBizCache } from '../lib/offlineCache.js';
 
 // ── Analytics ─────────────────────────────────────────────────────────────
-export const trackAnalyticsEvent = async (bizId, type, citySlug) => {
+export const trackAnalyticsEvent = async (bizId, type, citySlug, extra = {}) => {
   try {
-    await sb.post("analytics", { biz_id: bizId, event_type: type, city_slug: citySlug });
+    // extra: columnas adicionales (p. ej. { event_id } en view_event).
+    // Se mandan solo cuando vienen; los demás tipos no cambian.
+    await sb.post("analytics", { biz_id: bizId ?? null, event_type: type, city_slug: citySlug, ...extra });
   } catch (e) {
     console.warn("Analytics error:", e);
   }

@@ -1,9 +1,9 @@
 import React from 'react';
 import Icon from '../ui/Icon';
 import { PLAN_META } from '../../lib/constants';
-import { ANALYTICS_PERIODS, DASHBOARD_ANALYTICS_PERIODS, analyticsInPeriod, analyticsPeriodRange } from '../../lib/businessAnalytics.js';
+import { ANALYTICS_PERIODS, DASHBOARD_ANALYTICS_PERIODS, analyticsInPeriod, analyticsPeriodRange, countEventViews, countEventViewsLast24h } from '../../lib/businessAnalytics.js';
 
-function MetricCard({ label, value, icon, color, T }) {
+function MetricCard({ label, value, icon, color, T, sub }) {
   // Vive sobre la cáscara clara fija del admin: paleta clara local en oscuro.
   const LT = T.dark ? { white: "#FFFFFF", sub: "#6B7280", text: "#0F1A14", shadow: "0 2px 16px rgba(0,0,0,.07)" } : T;
   return (
@@ -15,6 +15,7 @@ function MetricCard({ label, value, icon, color, T }) {
         </div>
       </div>
       <div className="text-2xl" style={{ fontWeight: 800, color: LT.text }}>{value}</div>
+      {sub ? <div className="text-xs" style={{ color: LT.sub, fontWeight: 600, marginTop: 4 }}>{sub}</div> : null}
     </div>
   );
 }
@@ -146,7 +147,11 @@ export default function AdminDashboardTab({ data, dashCityFilter, setDashCityFil
     whatsapp: periodAn.filter(a => a.event_type === "whatsapp").length,
     phone: periodAn.filter(a => a.event_type === "phone").length,
     website: periodAn.filter(a => a.event_type === "website").length,
-    maps: periodAn.filter(a => a.event_type === "maps").length
+    maps: periodAn.filter(a => a.event_type === "maps").length,
+    // Visitas a eventos (10 dic 2026): cada apertura cuenta, desde hoy.
+    // La de 24 horas es ventana móvil, no día calendario.
+    eventViews: countEventViews(dashAn, dashAnalyticsPeriod),
+    eventViews24h: countEventViewsLast24h(dashAn)
   };
 
   return (
@@ -170,6 +175,7 @@ export default function AdminDashboardTab({ data, dashCityFilter, setDashCityFil
         <MetricCard label="Aprobados" value={stats.approved} icon="check_sq" color="#16A34A" T={T} />
         <MetricCard label="Pendientes" value={stats.pending} icon="calendar" color="#F59E0B" T={T} />
         <MetricCard label="Vistas a negocios" value={stats.views} icon="eye" color="#3B82F6" T={T} />
+        <MetricCard label="Vistas a eventos" value={stats.eventViews} icon="eye" color="#8B5CF6" sub={`Últimas 24 horas: ${stats.eventViews24h}`} T={T} />
       </div>
       <p className="text-lg" style={{ fontFamily: "var(--heading)", color: "#0F1A14", marginBottom: 12 }}>Analíticas de leads</p>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 20 }}>
