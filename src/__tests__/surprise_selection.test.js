@@ -1,5 +1,6 @@
 import {describe,it,expect,vi} from 'vitest';
 import {MOODS,isValidMatch,closesLate,surpriseBusinessQuery,loadSurpriseCandidates} from '../lib/surpriseSelection.js';
+import {bookingButtonState} from '../lib/bookingButtonState.js';
 const mood=id=>MOODS.find(m=>m.id===id);
 const match=(b,id)=>isValidMatch(b,id,mood(id).cats);
 const late={vie:'18:00 – 02:00'};
@@ -84,5 +85,50 @@ describe('surprise candidate pagination',()=>{
    await loadSurpriseCandidates({...options,get,citySlugs:['guadalajara']});
    await loadSurpriseCandidates({...options,get,mood:mood('tomar')});
    expect(get).toHaveBeenCalledTimes(3);
+ });
+});
+
+describe('barra amarilla al abrir la ficha desde la ruleta (9 dic 2026)',()=>{
+ // La barra era el botón «Reservar…» en modo loading (#FACC15): la ruleta
+ // traía sus candidatos sin booking_config, así que el negocio llegaba a
+ // la ficha con booking_config === undefined y el botón se mostraba
+ // cargando hasta que fullBusiness resolvía que no hay reserva.
+ it('el select de la ruleta incluye booking_config, como la lista normal',()=>{
+   const select=new URLSearchParams(surpriseBusinessQuery(['guadalajara'],mood('comer'),0)).get('select');
+   expect(select.split(',')).toContain('booking_config');
+ });
+
+ it('los candidatos del servidor conservan booking_config (null, objeto o serializado)',async()=>{
+   const get=vi.fn(async()=>[
+     bar('sin-reserva',{booking_config:null}),
+     bar('con-reserva',{booking_config:{type:'native',enabled:true,services:[]}}),
+     bar('serializado',{booking_config:JSON.stringify({type:'native',enabled:true})}),
+   ]);
+   const rows=await loadSurpriseCandidates({...base(),get});
+   const byId=id=>rows.find(row=>row.id===id);
+   expect(byId('sin-reserva').booking_config).toBe(null);
+   expect(byId('con-reserva').booking_config).toEqual({type:'native',enabled:true,services:[]});
+   expect(byId('serializado').booking_config).toEqual({type:'native',enabled:true});
+ });
+
+ it('negocio sin reserva desde la ruleta: el botón nunca pasa por loading',()=>{
+   // booking_config null desde el primer fotograma, con fullBusiness aún
+   // pendiente -> hidden, no loading (antes: undefined -> loading ->
+   // barra amarilla que desaparecía al resolver).
+   expect(bookingButtonState({bookingConfig:null,fullPending:true,fullError:false}).mode).toBe('hidden');
+ });
+
+ it('booking_config vacío ({}) tampoco pasa por loading (valor real de Qin en base)',()=>{
+   // Qin trae booking_config {} en base (9 dic 2026, verificado por
+   // PostgREST): definido pero sin enabled -> hidden desde el primer
+   // fotograma, igual que null.
+   expect(bookingButtonState({bookingConfig:{},fullPending:true,fullError:false}).mode).toBe('hidden');
+ });
+
+ it('negocio con reserva desde la ruleta: el botón aparece listo desde el primer fotograma',()=>{
+   expect(bookingButtonState({
+     bookingConfig:{type:'native',enabled:true,services:[{id:'s1',name:'Corte'}]},
+     fullPending:true,fullError:false,
+   }).mode).toBe('ready');
  });
 });

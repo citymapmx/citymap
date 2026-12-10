@@ -51,7 +51,7 @@ export function isValidMatch(business, moodId, terms) {
   return terms.length === 0 || fields.some(field => matches(field,terms));
 }
 
-const COLUMNS = 'id,name,category,type,city_slug,status,plan,schedule,photos,logo_url,banner_url,rating,review_count,lat,lng,address,slug,phone,whatsapp,social_links,is_place';
+const COLUMNS = 'id,name,category,type,city_slug,status,plan,schedule,photos,logo_url,banner_url,rating,review_count,lat,lng,address,slug,phone,whatsapp,social_links,is_place,booking_config';
 export function surpriseBusinessQuery(citySlugs, mood, offset = 0, limit = 100) {
   const cities = [...new Set(citySlugs)].filter(slug => /^[a-z0-9-]+$/.test(slug));
   if (!cities.length) throw new Error('Missing city');
@@ -76,7 +76,7 @@ export async function loadSurpriseCandidates({get, cache, citySlugs, mood, local
     const page = await get('businesses',surpriseBusinessQuery(citySlugs,mood,entry.offset,pageSize));
     if (!isCurrent()) return [];
     if (!Array.isArray(page)) throw new Error('Invalid business response');
-    entry.rows.push(...page.map(row=>({...row,schedule:parseJSON(row.schedule),photos:parseJSON(row.photos),social_links:parseJSON(row.social_links)})));
+    entry.rows.push(...page.map(row=>({...row,schedule:parseJSON(row.schedule),photos:parseJSON(row.photos),social_links:parseJSON(row.social_links),booking_config:parseJSON(row.booking_config)})));
     entry.offset += page.length; entry.loaded = true; entry.done = page.length < pageSize;
   }
   return merge();
