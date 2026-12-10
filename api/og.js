@@ -116,6 +116,32 @@ async function getReviews(bizId) {
   }
 }
 
+// Calificación real de Google en caché, solo fila vigente: la ficha
+// muestra este dato (ver src/lib/googleRatings.js) y la descripción OG
+// debe mostrar el mismo, no el conteo interno de CityMap. Mismo filtro
+// que el front (useDataStore.loadGoogleRatings): expires_at > ahora.
+// Las reseñas guardadas no se tocan: esto solo cambia el número que se
+// muestra al compartir.
+async function getGoogleRating(bizId) {
+  try {
+    const now = encodeURIComponent(new Date().toISOString());
+    const r = await fetch(
+      `${SUPABASE_URL}/rest/v1/google_ratings_cache?business_id=eq.${bizId}&select=rating,review_count&expires_at=gt.${now}&limit=1`,
+      { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}` } }
+    );
+    if (!r.ok) return null;
+    const rows = await r.json();
+    return Array.isArray(rows) ? rows[0] || null : null;
+  } catch {
+    return null;
+  }
+}
+
+// Google solo en planes de pago (decisión 12 nov 2026; misma lista que
+// src/lib/googleRatings.js GOOGLE_REVIEWS_PLANS y
+// api/actualizar-calificaciones-google.js isPaidPlan).
+const GOOGLE_RATING_PLANS = ['destacado', 'premium', 'pro', 'elite', 'fideliza'];
+
 async function getCityData(citySlug) {
   if (!citySlug) return { country_code: "mx", bg_image: null };
   try {
@@ -448,7 +474,7 @@ async function getBiz(id, city) {
     }
 
     let r = await fetch(
-      `${SUPABASE_URL}/rest/v1/businesses?${q}&select=id,slug,name,tagline,description,address,rating,review_count,category,photos,city_slug,schedule,lat,lng`,
+      `${SUPABASE_URL}/rest/v1/businesses?${q}&select=id,slug,name,tagline,description,address,rating,review_count,category,photos,city_slug,schedule,lat,lng,plan`,
       { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}` } }
     );
     if (!r.ok) return null;
@@ -457,7 +483,7 @@ async function getBiz(id, city) {
       const searchName = id.split("-").join("%25");
       const cityFilter = (city && !RESERVED_SLUGS.has(city.toLowerCase())) ? `&city_slug=eq.${encodeURIComponent(city)}` : "";
       r = await fetch(
-        `${SUPABASE_URL}/rest/v1/businesses?name=ilike.*${searchName}*${cityFilter}&select=id,slug,name,tagline,description,address,rating,review_count,category,photos,city_slug,schedule,lat,lng`,
+        `${SUPABASE_URL}/rest/v1/businesses?name=ilike.*${searchName}*${cityFilter}&select=id,slug,name,tagline,description,address,rating,review_count,category,photos,city_slug,schedule,lat,lng,plan`,
         { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}` } }
       );
       if (r.ok) d = await r.json();
@@ -1018,8 +1044,24 @@ ${bodyExtra}
     const rawImg = biz.photos?.[0]?.url || "";
     img = esc(rawImg || `${BASE_URL}/og-image.png`);
     category = esc(biz.category || "");
-    const stars = biz.rating ? `⭐ ${biz.rating} · ` : "";
-    const reviewInfo = biz.review_count ? `${biz.review_count} reseñas` : "";
+    // La descripción compartida muestra la calificación REAL de Google
+    // cuando hay una fila vigente en caché y el negocio es de pago
+    // (misma regla que la ficha); si no, el conteo propio de CityMap.
+    // Las reseñas guardadas no se tocan: esto solo cambia el número
+    // que se muestra al compartir.
+    let ratingValue = biz.rating;
+    let reviewCountValue = biz.review_count;
+    let ratingSourceGoogle = false;
+    if (GOOGLE_RATING_PLANS.includes(biz.plan)) {
+      const g = await getGoogleRating(biz.id);
+      if (g && typeof g.rating === "number" && typeof g.review_count === "number") {
+        ratingValue = g.rating;
+        reviewCountValue = g.review_count;
+        ratingSourceGoogle = true;
+      }
+    }
+    const stars = ratingValue ? `⭐ ${ratingValue} · ` : "";
+    const reviewInfo = reviewCountValue ? `${reviewCountValue} reseñas${ratingSourceGoogle ? " en Google" : ""}` : "";
     
     fullDesc = isMenu 
       ? desc 

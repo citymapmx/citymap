@@ -88,3 +88,74 @@ describe('puerta de ciudad: las páginas estáticas no piden elegir ciudad', () 
     expect(app).toContain('!["about", "privacy", "terms"].includes(initialView)');
   });
 });
+
+// Descripción OG de la ficha de negocio (10 dic 2026): al compartir un
+// negocio por WhatsApp la vista previa decía «⭐ 5 · 1 reseñas» (conteo
+// interno de CityMap) mientras la ficha muestra 4.8 (6) de Google. La
+// descripción debe mostrar la calificación real de Google cuando hay
+// una fila vigente en caché y el negocio es de pago (misma regla que la
+// ficha); si no, el conteo propio. Las reseñas guardadas no se tocan.
+describe('og ficha de negocio: la descripción compartida muestra la calificación real de Google', () => {
+  const bizRow = (over = {}) => ({
+    id: '8f07056c-19d1-480f-9fa7-1a22f060be03',
+    slug: 'tepic-puerta-negra-cantina',
+    name: 'Puerta Negra Cantina',
+    tagline: null,
+    description: 'Cantina mexicana en Tepic.',
+    address: 'Av. Insurgentes 542, Cd del Valle, 63150 Tepic, Nayarit',
+    rating: 5.0,
+    review_count: 1,
+    category: 'antros-y-bares',
+    photos: [],
+    city_slug: 'tepic',
+    schedule: null,
+    lat: null,
+    lng: null,
+    plan: 'fideliza',
+    ...over,
+  });
+  const cacheRow = { rating: 4.8, review_count: 6 };
+
+  const stubFetch = (biz, cache) => vi.fn(async (url) => {
+    const u = String(url);
+    if (u.includes('google_ratings_cache')) return json(cache ? [cache] : []);
+    if (u.includes('/rest/v1/businesses?')) return json([biz]);
+    if (u.includes('/rest/v1/reviews?')) return json([]);
+    return json([]);
+  });
+
+  const getOgDescription = async () => {
+    const html = await (await og(request('/api/og?b=puerta-negra-cantina&city=tepic'))).text();
+    const m = html.match(/<meta property="og:description" content="([^"]*)"/);
+    return m ? m[1] : '';
+  };
+
+  it('con caché vigente de Google muestra 4.8 · 6 reseñas en Google, no el 5 · 1 interno', async () => {
+    vi.stubGlobal('fetch', stubFetch(bizRow(), cacheRow));
+    const desc = await getOgDescription();
+    expect(desc).toContain('⭐ 4.8 · 6 reseñas en Google');
+    expect(desc).not.toContain('⭐ 5 · 1 reseñas');
+  });
+
+  it('sin caché vigente usa el conteo interno de CityMap', async () => {
+    vi.stubGlobal('fetch', stubFetch(bizRow(), null));
+    const desc = await getOgDescription();
+    expect(desc).toContain('⭐ 5 · 1 reseñas');
+    expect(desc).not.toContain('en Google');
+  });
+
+  it('en plan gratuito no usa el caché aunque haya fila vigente', async () => {
+    vi.stubGlobal('fetch', stubFetch(bizRow({ plan: 'free' }), cacheRow));
+    const desc = await getOgDescription();
+    expect(desc).toContain('⭐ 5 · 1 reseñas');
+    expect(desc).not.toContain('en Google');
+  });
+
+  it('la consulta del caché pide solo filas vigentes (expires_at mayor que ahora)', async () => {
+    const f = stubFetch(bizRow(), cacheRow);
+    vi.stubGlobal('fetch', f);
+    await getOgDescription();
+    const cacheCall = f.mock.calls.map((c) => String(c[0])).find((u) => u.includes('google_ratings_cache'));
+    expect(cacheCall).toContain('expires_at=gt.');
+  });
+});
