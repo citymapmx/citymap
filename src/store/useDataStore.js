@@ -897,14 +897,11 @@ export const useDataStore = create((set, get) => ({
         // serial de una ronda de cities es lo que permite una sola
         // oleada ancha; el costo de ~1 ronda se compensa con creces
         // al eliminar la segunda oleada completa.
-        const earlySecondary = earlyCity ? Promise.all([
-          // EVENTOS-R2 (tanda 3): order + limit explícitos. Sin ellos,
-          // PostgREST corta en 1000 en silencio el día que los eventos
-          // vigentes superen 1000 filas; con date.asc el corte se queda
-          // con los más próximos. Hoy hay ~400, no pica.
-          sb.get("events", `?select=${EVENTS_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(earlyCity)})&${eventsDateFilterOr(localTodayStr())}&order=date.asc&limit=1000`).catch(() => null),
-          sb.get("experiences", `?select=${EXPERIENCES_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(earlyCity)})`).catch(() => null),
-        ]) : null;
+        // H2+H3 (rapidez gama baja, 10 dic 2026): solo los EVENTOS salen
+        // en el early fetch. La rueda solo necesita eventos; experiences
+        // (143 KB, 65 % de la oleada, y su sección está bajo el pliegue)
+        // se pide DESPUÉS de que la rueda monte (ver fetchSecondary).
+        const earlyEvents = earlyCity ? sb.get("events", `?select=${EVENTS_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(earlyCity)})&${eventsDateFilterOr(localTodayStr())}&order=date.asc&limit=1000`).catch(() => null) : null;
         // Las descargas grandes tampoco dependen de la lista de
         // ciudades, solo del slug: pines y precarga ligera salen con
         // el filtro ancho cuando la zona ya se conoce (resuelta arriba
@@ -951,14 +948,16 @@ export const useDataStore = create((set, get) => ({
       // Secondary fetches (Non-blocking)
       const fetchSecondary = async () => {
         try {
-          // Si la petición ya se disparó en paralelo con refreshCities,
-          // se espera esa misma promesa en vez de pedir de nuevo.
-          let [e, ex] = earlySecondary
-            ? await earlySecondary
-            : await Promise.all([
-              sb.get("events", `?select=${EVENTS_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(targetCity)})&${eventsDateFilterOr(localTodayStr())}&order=date.asc&limit=1000`).catch(() => null),
-              sb.get("experiences", `?select=${EXPERIENCES_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(targetCity)})`).catch(() => null),
-            ]);
+          // Fase 1 — eventos (H3): la rueda solo necesita eventos. Si la
+          // petición ya se disparó en paralelo con refreshCities, se
+          // espera esa misma promesa en vez de pedir de nuevo.
+          // EVENTOS-R2 (tanda 3): order + limit explícitos. Sin ellos,
+          // PostgREST corta en 1000 en silencio el día que los eventos
+          // vigentes superen 1000 filas; con date.asc el corte se queda
+          // con los más próximos. Hoy hay ~400, no pica.
+          let e = earlyEvents
+            ? await earlyEvents
+            : await sb.get("events", `?select=${EVENTS_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(targetCity)})&${eventsDateFilterOr(localTodayStr())}&order=date.asc&limit=1000`).catch(() => null);
 
           // El early fetch se disparó en paralelo con refreshCities: si
           // la zona aún no se conocía, su filtro fue estrecho (solo la
@@ -968,13 +967,9 @@ export const useDataStore = create((set, get) => ({
           // ciudad tiene zona (si no, la consulta sería idéntica).
           // Costo: una consulta extra solo en la primera carga en frío;
           // con ciudades en caché la zona ya está y no se repite.
-          if (earlySecondary && !earlyZoneReady && METRO_ZONES[targetCity] && METRO_ZONES[targetCity].length > 1) {
-            const [e2, ex2] = await Promise.all([
-              sb.get("events", `?select=${EVENTS_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(targetCity)})&${eventsDateFilterOr(localTodayStr())}&order=date.asc&limit=1000`).catch(() => null),
-              sb.get("experiences", `?select=${EXPERIENCES_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(targetCity)})`).catch(() => null),
-            ]);
+          if (earlyEvents && !earlyZoneReady && METRO_ZONES[targetCity] && METRO_ZONES[targetCity].length > 1) {
+            const e2 = await sb.get("events", `?select=${EVENTS_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(targetCity)})&${eventsDateFilterOr(localTodayStr())}&order=date.asc&limit=1000`).catch(() => null);
             e = mergeById(e, e2);
-            ex = mergeById(ex, ex2);
           }
           
           const now = new Date();
@@ -1001,13 +996,8 @@ export const useDataStore = create((set, get) => ({
             cacheUpdates.e = validEvents;
           }
 
-          if (Array.isArray(ex)) {
-            updates.experiences = ex;
-            cacheUpdates.ex = ex;
-          }
-
-          // El muro ya tiene eventos y experiencias: publicarlos ahora,
-          // sin esperar a rifas, promos y cupones.
+          // El muro ya tiene eventos: publicarlos ahora, sin esperar a
+          // experiences ni a rifas, promos y cupones.
           if (get().mapPinsCity === targetCity) {
             // El carrusel va a pintarse con estos eventos: precargar la
             // primera imagen ahora, antes del re-render.
@@ -1024,11 +1014,24 @@ export const useDataStore = create((set, get) => ({
             }
           }
 
+          // Fase 2 — experiences (H2): se pide DESPUÉS de que la rueda
+          // monte (su sección está bajo el pliegue). La zona ya se
+          // conoce (refreshCities resolvió antes de que fetchSecondary
+          // arrancara), así que el filtro ya es ancho y no necesita el
+          // refetch de la #166. Se dispara en paralelo con
+          // rifas/promos/cupones para no sumar otra ronda.
+          const pExperiences = sb.get("experiences", `?select=${EXPERIENCES_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(targetCity)})`).catch(() => null);
           const [r, p, c] = await Promise.all([
             sb.get("raffles", `?select=*,businesses!inner(city_slug)&businesses.city_slug=eq.${targetCity}`).catch(() => null),
             sb.get("promos", `?select=*,businesses!inner(city_slug)&businesses.city_slug=eq.${targetCity}`).catch(() => null),
             sb.get("coupons", `?select=*,businesses!inner(city_slug)&businesses.city_slug=eq.${targetCity}`).catch(() => null)
           ]);
+
+          const ex = await pExperiences;
+          if (Array.isArray(ex)) {
+            updates.experiences = ex;
+            cacheUpdates.ex = ex;
+          }
 
           if (Array.isArray(r)) {
             updates.raffles = r;

@@ -68,9 +68,12 @@ describe('optimización 1: selects recortados en el arranque', () => {
     expect(cols).not.toContain('created_at');
   });
 
-  it('las 3 consultas de eventos/experiencias y las 2 de ciudades usan las constantes', () => {
+  it('las consultas de eventos (3), experiencias (1) y ciudades (2) usan las constantes', () => {
     expect(store.match(/\?select=\$\{EVENTS_SELECT\}/g)).toHaveLength(3);
-    expect(store.match(/\?select=\$\{EXPERIENCES_SELECT\}/g)).toHaveLength(3);
+    // H2 (rapidez gama baja, 10 dic 2026): experiences se pide una sola
+    // vez, en la fase 2 tras montar la rueda; el early + el refetch de
+    // la #166 ya no existen.
+    expect(store.match(/\?select=\$\{EXPERIENCES_SELECT\}/g)).toHaveLength(1);
     expect(store.match(/\?select=\$\{CITIES_SELECT\}/g)).toHaveLength(2);
     // No queda ningún select=* en el arranque para estas tres tablas.
     expect(store).not.toMatch(/sb\.get\("events", `\?status=/);

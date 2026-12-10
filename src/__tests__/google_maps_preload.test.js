@@ -32,11 +32,12 @@ function fakeWin({ withIdle = true } = {}) {
   const timers = new Map();
   let nextId = 1;
   const win = {
-    setTimeout: (fn) => { const id = nextId++; timers.set(id, fn); return id; },
+    setTimeout: (fn, ms) => { const id = nextId++; timers.set(id, fn); win.delays.push(ms); return id; },
     clearTimeout: (id) => { timers.delete(id); },
     cancelIdleCallback: vi.fn(),
     runTimers: () => { [...timers.values()].forEach((fn) => fn()); timers.clear(); },
     idleFn: null,
+    delays: [],
   };
   if (withIdle) win.requestIdleCallback = (fn) => { win.idleFn = fn; return 7; };
   return win;
@@ -59,11 +60,12 @@ describe('precarga de Google Maps (M18)', () => {
     expect(appended).toHaveLength(1);
   });
 
-  it('programa la descarga en reposo con tope de 2 s, sin bloquear el pintado', () => {
+  it('sin ciudad espera 30 s y luego programa la descarga en reposo, sin bloquear el pintado', () => {
     const { doc, appended } = fakeDoc();
     const win = fakeWin();
     scheduleGoogleMapsPreload(win, doc);
-    // Antes de que corra el temporizador no hay script.
+    // Antes de que corra el temporizador de 30 s no hay script.
+    expect(win.delays).toContain(30000);
     expect(appended).toHaveLength(0);
     win.runTimers();
     // El temporizador pidió el idle; el script sale cuando corre el idle.

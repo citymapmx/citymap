@@ -130,7 +130,6 @@ function isHomePath(pathname) {
   return segments.length <= maxHomeSegments;
 }
 
-import useThirdPartyScripts from './hooks/useThirdPartyScripts.js';
 import useGoogleMapsPreload from './hooks/useGoogleMapsPreload.js';
 
 export default function CityGuide() {
@@ -1144,7 +1143,6 @@ useEffect(() => {
     // La visita se cuenta en el efecto de selectedEvent (abajo): así
     // cuentan también los pines del mapa, los eventos relacionados y
     // los enlaces directos, que no pasan por aquí.
-    window.gtag?.('event', 'view_event', { event_id:ev.id, city_slug:activeCity });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trackEvent, activeCity, location]);
 
@@ -1727,10 +1725,20 @@ useEffect(() => {
     LoaderFallback, GMap
   }), [businessListReady, businessListError, requestWebNotifications, viewStyle, cityImg, locating, detectCity, handleCitySelect, setShowCountryPicker, city, isAdmin, setShowAdmin, search, setSearch, user, setShowAuth, toast$, setShowAddBiz, dbReady, dark, cats, activeCat, setActiveCat, T, mapPins, activeCity, filteredBanners, displayList, businessTotalCount, userCoords, getKm, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, isOpen, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, globalFavCounts, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, coupons, filteredBiz, detectedTown, detectedState, mapPin, setMapPin, requestLocation, allNearby, collections, activeCollection, setActiveCollection, newColModal, setNewColModal, newColForm, setNewColForm, createCollection, updateCollection, deleteCollection, setMovingBiz, movingBiz, setCollections, filteredEvents, savedEventIds, toggleSaveEvent, selectedEvent, setSelectedEvent, setShowCreateEvent, setSavedEventIds, savedExpIds, setSavedExpIds, selected, setFade, showGallery, setShowGallery, reviews, promos, wallet, setWallet, setShowMenuGallery, goWeb, showReview, setShowReview, reviewStar, setReviewStar, reviewText, setReviewText, reviewImgFile, setReviewImgFile, reviewImgLoading, postReview, postExperienceReview, loadExperienceReviews, setReviews, setMapPins, toggleLikeReview, setClaimBiz, callPhone]);
 
-  useThirdPartyScripts(!requireCitySelection && homeCoreCity===activeCity && homeSecondaryCity===activeCity);
-  // M18: precarga de Google Maps en segundo plano, con la misma condición
-  // que los scripts de terceros (ciudad cargada, nunca durante la
-  // selección de ciudad).
+  // H1 (rapidez gama baja, 10 dic 2026): quitar el #boot-splash en cuanto
+  // el fast-path haya montado contenido real — misma condición que el
+  // splash de llegada — sin esperar a loadData(). En frío nada cambia: la
+  // condición solo se cumple al final de la oleada. NO es soltar el splash
+  // temprano: sigue esperando a que haya contenido real montado
+  // (homeCoreCity + pines + dbReady). El remove del efecto de arranque y
+  // el respaldo de 15 s de index.html quedan como red de seguridad.
+  useEffect(() => {
+    if (dbReady && mapPinsCity === activeCity && initialBizCount !== null && homeCoreCity === activeCity && !bootingToSavedCity) {
+      document.getElementById("boot-splash")?.remove();
+    }
+  }, [dbReady, mapPinsCity, initialBizCount, homeCoreCity, activeCity, bootingToSavedCity]);
+  // M18: precarga de Google Maps en segundo plano, solo cuando la ciudad
+  // está cargada, nunca durante la selección de ciudad.
   // S6 (2 dic 2026, imprescindible): pausada mientras una ficha está
   // abierta (detalle de negocio o de evento). Sin esto, en enlace frío
   // la precarga disparaba el script a los 10 s y la deferencia de la

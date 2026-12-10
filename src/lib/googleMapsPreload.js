@@ -84,12 +84,14 @@ export function shouldSkipMapsPreload(win = typeof window !== 'undefined' ? wind
   return conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g' || conn.effectiveType === '3g';
 }
 
-// Inyecta el script de Google Maps en segundo plano, cuando el navegador
-// está en reposo (o a los 2 s como tope), para que el mapa abra casi al
-// instante la primera vez que se toca. No calienta tiles (dependen del
-// viewport) ni los logos de los pines. Costo: la descarga ocurre aunque
-// el usuario nunca abra el mapa; el script queda cacheado entre
-// sesiones, así que en visitas repetidas es casi gratis.
+// H6 (rapidez gama baja, 10 dic 2026): la precarga espera 30 s tras la
+// primera pantalla lista (antes: en cuanto estaba lista + reposo). La
+// ejecución del script (1,7–2,6 s de bloqueo medidos) caía a los ~18 s,
+// justo cuando el usuario empieza a desplazar. Con 30 s de colchón, si
+// el usuario abre el mapa antes, useGMaps lo carga bajo demanda (1–2 s
+// más lento la primera vez, costo aceptado por Jonathan); si lo abre
+// después, la precarga ya lo hizo. No toca pines ni su easing.
+export const MAPS_PRELOAD_DELAY_MS = 30000;
 //
 // 2 dic 2026 (rendimiento gama baja): la precarga caía a los 2–4 s del
 // arranque, justo cuando la rueda empezaba a pedir sus imágenes (426 KB
@@ -97,14 +99,16 @@ export function shouldSkipMapsPreload(win = typeof window !== 'undefined' ? wind
 // primera pantalla esté pintada CON fotos (cuando hay ciudad: señal
 // `visual==='ready'` del splash, con tope de 10 s) y se salta con
 // ahorro de datos o conexión lenta. Sin ciudad (o sin DOM, en pruebas)
-// sigue el camino viejo de 2 s + reposo. El trueque aceptado por
-// Jonathan: el mapa tarda un poco más solo la primera vez que se abre.
+// sigue el camino viejo de espera + reposo, con la misma espera larga
+// de 30 s (H6). El trueque aceptado por Jonathan: el mapa tarda un poco
+// más solo la primera vez que se abre.
 export function scheduleGoogleMapsPreload(win = window, doc = document, opts = {}) {
   if (shouldSkipMapsPreload(win)) return () => {};
   const { citySlug = null, maxWaitMs = 10000 } = opts || {};
   if (citySlug && doc && typeof doc.querySelectorAll === 'function') {
     let cancelWait = null;
     let cancelIdle = null;
+    let delayTimer;
     let fired = false;
     const fire = () => {
       if (fired) return;
@@ -120,20 +124,27 @@ export function scheduleGoogleMapsPreload(win = window, doc = document, opts = {
         loadGoogleMapsScript(doc).catch(() => {});
       }
     };
-    cancelWait = whenFirstScreenReady(doc, citySlug, fire, {
+    // H6: la espera larga (30 s) corre tras la primera pantalla lista,
+    // no antes: el script no compite con las fotos ni se ejecuta en
+    // plena interacción inicial.
+    const fireDelayed = () => {
+      delayTimer = win.setTimeout(fire, MAPS_PRELOAD_DELAY_MS);
+    };
+    cancelWait = whenFirstScreenReady(doc, citySlug, fireDelayed, {
       maxWaitMs,
       viewport: { width: win.innerWidth || 0, height: win.innerHeight || 0 },
     });
     return () => {
       cancelWait?.();
       cancelIdle?.();
+      if (delayTimer !== undefined) win.clearTimeout(delayTimer);
     };
   }
   let idle;
   const timer = win.setTimeout(() => {
     if (win.requestIdleCallback) idle = win.requestIdleCallback(() => { loadGoogleMapsScript(doc).catch(() => {}); }, { timeout: 2000 });
     else loadGoogleMapsScript(doc).catch(() => {});
-  }, 2000);
+  }, MAPS_PRELOAD_DELAY_MS);
   return () => {
     win.clearTimeout(timer);
     if (idle !== undefined) win.cancelIdleCallback?.(idle);
