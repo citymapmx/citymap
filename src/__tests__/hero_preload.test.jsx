@@ -104,7 +104,7 @@ describe('heroPreload: cableado en App.jsx (H4)', () => {
   it('App precarga el héroe cuando cambia cityImg y solo en la home de ciudad', () => {
     const appPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'App.jsx');
     const src = readFileSync(appPath, 'utf8');
-    expect(src).toContain("import { preloadCityHeroImage } from './lib/heroPreload.js'");
+    expect(src).toContain("import { preloadCityHeroImage, preloadDetailHeroImage, preloadEventPosterImage } from './lib/heroPreload.js'");
     expect(src).toContain('preloadCityHeroImage(onCityHero ? cityImg : null)');
     // El efecto depende de cityImg y onCityHero: se dispara en cuanto se
     // conocen las ciudades, sin esperar al splash ni a HomeView.

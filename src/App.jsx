@@ -117,7 +117,8 @@ const isEventsRoute = (pathname) => {
 };
 import { categoryFromUrl, isDirectCategoryPath, isBusinessDetailPath } from './lib/categoryRouting.js';
 import { rankTopRated } from './lib/googleRatings.js';
-import { preloadCityHeroImage } from './lib/heroPreload.js';
+import { preloadCityHeroImage, preloadDetailHeroImage, preloadEventPosterImage } from './lib/heroPreload.js';
+import { getCityHeroBgImage } from './lib/cityHeroImages.js';
 import { shouldHoldSplashForSavedCity } from './lib/savedCityBoot.js';
 import { shouldSkipCityLoadOnRoot } from './lib/arranque.js';
 const NON_HOME_PREFIXES = ['/mapa', '/eventos', '/explorar', '/explorer', '/mis-planes', '/revista', '/experiencias', '/tours', '/negocios', '/planes', '/favoritos', '/cuenta', '/itinerarios', '/itinerario', '/plan', '/about', '/privacy', '/terms', '/admin_notifs', '/user_notifs', '/manage', '/stats', '/precios', '/lealtad', '/wallet', '/scan', '/login', '/reservar'];
@@ -495,7 +496,13 @@ export default function CityGuide() {
   // getT(dark) construye un objeto nuevo en cada llamada: sin memo, T
   // invalidaría el appContextValue memoizado en cada render.
   const T = useMemo(() => getT(dark), [dark]);
-  const cityImg = cities.find(c => c.slug === activeCity)?.bg_image || null;
+  // Rapidez H9 (10 dic 2026): el héroe por ciudad tiene URL fija por slug
+  // (cityHeroImages.js, foto de cities.bg_image): en frío ya se conoce
+  // al resolver la ciudad de la URL, sin esperar a la oleada de `cities`
+  // (antes el héroe se pedía a los 12,3 s y era el LCP). Si `cities` trae
+  // otra URL (el fondo cambió en base), manda la de base y el enlace se
+  // reemplaza solo.
+  const cityImg = cities.find(c => c.slug === activeCity)?.bg_image || getCityHeroBgImage(activeCity) || null;
   // El encabezado de la ciudad tiene la foto de fondo: mientras no se haya
   // hecho scroll, los iconos del encabezado fijo van en blanco para que se vean
   // sobre la foto; al bajar, el encabezado toma fondo sólido y vuelven a su color.
@@ -511,6 +518,22 @@ export default function CityGuide() {
   useEffect(() => {
     preloadCityHeroImage(onCityHero ? cityImg : null);
   }, [cityImg, onCityHero]);
+
+  // Rapidez H9 (10 dic 2026): la foto de la ficha y el póster del evento
+  // se precargan en cuanto resuelve su propio dato (selected /
+  // selectedEvent), sin esperar a que monte el chunk perezoso de la
+  // vista. Mismos href/srcset/sizes que el <img> para que el navegador
+  // reutilice la descarga; al cerrar se quita el enlace. heroUrl es el
+  // mismo que usa DetailView (photos con url, si no banner_url, si no
+  // logo_url); el póster es img_url o img del evento.
+  const detailHeroUrl = selected?.photos?.find(p => p?.url)?.url || selected?.banner_url || selected?.logo_url || null;
+  useEffect(() => {
+    preloadDetailHeroImage(detailHeroUrl);
+  }, [detailHeroUrl]);
+  const eventPosterUrl = selectedEvent?.img_url || selectedEvent?.img || null;
+  useEffect(() => {
+    preloadEventPosterImage(eventPosterUrl);
+  }, [eventPosterUrl]);
   const rawTz = cities.find(c => c.slug === activeCity)?.timezone || CITY_TZ[activeCity] || "America/Mexico_City";
   const cityTz = rawTz.includes(";") ? rawTz.split(";")[0] : rawTz;
   if (typeof window !== "undefined") {
@@ -1077,12 +1100,14 @@ useEffect(() => {
     return () => document.removeEventListener('visibilitychange', onVis);
   }, [selected, selectedEvent]);
 
-  // Calentar los chunks del perfil (dic 2026, app congelada): los 4
-  // destinos alcanzables desde /cuenta (Favoritos, Notificaciones, Ver
-  // planes, Agregar mi negocio) se descargan cuando el navegador está
+  // Calentar el chunk de Notificaciones (dic 2026, app congelada): el
+  // destino alcanzable desde /cuenta se descarga cuando el navegador está
   // ocioso tras el arranque, para que su primer tap no dependa de la
-  // red al reanudar. Si el calentamiento falla, no pasa nada: el chunk
-  // se carga bajo demanda como antes (con el timeout de lazyWithTimeout).
+  // red al reanudar. Rapidez H8 (10 dic 2026): BusinessLanding,
+  // AddBizModal y FavsView ya no se calientan (bajaban ~68 KB en ocioso
+  // compitiendo con el contenido) y se cargan bajo demanda. Si el
+  // calentamiento falla, no pasa nada: el chunk se carga bajo demanda
+  // como antes (con el timeout de lazyWithTimeout).
   useEffect(() => {
     warmProfileChunks();
   }, []);
