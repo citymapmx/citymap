@@ -52,7 +52,10 @@ describe('el store trae price en las consultas de negocios', () => {
     // mapa, búsqueda/paginación, destacados y cerca de ti. Top lugares
     // ya no consulta: deriva de cityPins, cuyo select también trae
     // price, así que sus tarjetas siguen mostrando el rango.
-    expect((store.match(/,price"/g) || []).length).toBe(5);
+    // H11 (rapidez gama baja, 10 dic 2026): el select de cityPins ya no
+    // termina en ,price" sino en ,price,updated_at" (la huella de
+    // cambio de la revalidación); sigue pidiendo price igual.
+    expect((store.match(/,price("|,updated_at")/g) || []).length).toBe(5);
     expect(store).toContain('topLugaresCandidates(get().cityPins)');
   });
 

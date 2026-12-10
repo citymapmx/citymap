@@ -5,9 +5,10 @@
 // eventos de la ciudad debajo, igual que la de «ya terminó».
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const read = (p) => readFileSync(join(process.cwd(), p), "utf8");
+const read = (p) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "..", p), "utf8");
 
 describe("useUIStore: estado del evento no encontrado", () => {
   const src = read("src/store/useUIStore.js");
@@ -27,7 +28,11 @@ describe("App.jsx: el resolver ya no redirige en silencio a la lista", () => {
   });
 
   it("un error de red sigue cayendo en la lista (no es un «no existe»)", () => {
-    expect(src).toContain('} catch { navigate("events"); }');
+    // H10 (rapidez gama baja, 10 dic 2026): el resolver del evento corre
+    // en paralelo con loadData y su catch lleva la guarda de ruta (no
+    // aplicar si el visitante ya navegó a otro lado); el destino en error
+    // de red sigue siendo la lista de eventos, no el «no disponible».
+    expect(src).toContain('catch { if (window.location.pathname === deepLinkPathname) navigate("events"); }');
   });
 
   it("la página se monta solo cuando hay un enlace roto, como el detalle", () => {
