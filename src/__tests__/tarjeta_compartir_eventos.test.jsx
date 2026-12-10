@@ -16,12 +16,10 @@ import {
   eventShareCardDateShort,
   eventShareCardDateRange,
   eventShareCardTimeLabel,
-  eventBarcodeBars,
   computeEventShareCardLayout,
   drawEventShareCardCanvas,
   resolveEventShareCardStyle,
   resolveEventShareCardPhotoAspect,
-  eventShareCardContainRect,
   EVENT_SHARE_CARD_FORMATS,
   EVENT_SHARE_CARD_FORMAT_LIST,
   EVENT_SHARE_CARD_LAYOUT,
@@ -40,13 +38,14 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 // Tarjeta para compartir el EVENTO (PR #152): lo mismo que la tarjeta
 // de los negocios (PRs #142–#147) — botón Compartir en el detalle del
 // evento, hoja centrada Historia y Post, PNG dibujado en canvas — pero con
-// los datos del evento y uno de los 8 estilos a elegir en la hoja
-// (10 dic 2026, Jonathan): concierto → festival, exposición/cultural →
-// editorial, feria → boleto (código de barras decorativo), cata/taller →
-// experiencias, mercado/conferencia → agenda, y como opciones la
-// Completa (póster completo con fondo difuminado), Póster + datos y
-// A sangre. Por defecto el estilo es el automático por categoría. Sin
+// los datos del evento y uno de los 5 estilos a elegir en la hoja
+// (10 dic 2026, Jonathan): concierto/feria → festival, cata/taller →
+// experiencias, mercado/conferencia → agenda, y como opciones Póster
+// + datos y Póster libre (la tarjeta adaptada a la proporción del
+// póster). Por defecto el estilo es el automático por categoría. Sin
 // círculo de logo (eso es solo para negocios con plan de pago).
+// Editorial, Boleto y Completa se borraron el 10 dic 2026 por
+// decisión de Jonathan; «A sangre» se renombró a «Póster libre».
 
 // Eventos reales de la base (167 en total, leídos de PostgREST el 10 nov
 // 2026) como casos de prueba: un concierto con precio, una exposición
@@ -136,7 +135,7 @@ const POSADA = {
 };
 // Peor caso de geometría (PR #153): título que necesita 3 líneas +
 // subtítulo a 2 líneas + 2 filas de información + píldora.
-const LARGO_EDITORIAL = {
+const LARGO_TITULO = {
   title: 'Gran Exposición Internacional de Arte Contemporáneo y Fotografía de Guadalajara 2026',
   event_category: 'Exposición',
   date: '2026-11-21',
@@ -161,8 +160,8 @@ describe('tarjeta para compartir el evento: estilo por tipo', () => {
     expect(eventShareCardStyle({ event_category: 'Concierto gratuito' })).toBe('festival');
   });
 
-  it('feria → boleto; festival (el evento) → festival', () => {
-    expect(eventShareCardStyle({ event_category: 'Feria del libro' })).toBe('boleto');
+  it('feria → festival; festival (el evento) → festival', () => {
+    expect(eventShareCardStyle({ event_category: 'Feria del libro' })).toBe('festival');
     expect(eventShareCardStyle({ event_category: 'Festival' })).toBe('festival');
     expect(eventShareCardStyle({ event_category: 'Festival de tequila' })).toBe('festival');
   });
@@ -182,12 +181,12 @@ describe('tarjeta para compartir el evento: estilo por tipo', () => {
     expect(eventShareCardStyle({ event_category: 'Taller' })).toBe('agenda');
   });
 
-  it('exposición, cultural y el resto → editorial (por defecto)', () => {
-    expect(eventShareCardStyle({ event_category: 'Exposición' })).toBe('editorial');
-    expect(eventShareCardStyle({ event_category: 'Danza / Ballet' })).toBe('editorial');
-    expect(eventShareCardStyle({ event_category: 'Obra de teatro' })).toBe('editorial');
-    expect(eventShareCardStyle({ event_category: '' })).toBe('editorial');
-    expect(eventShareCardStyle({})).toBe('editorial');
+  it('exposición, cultural y el resto → festival (por defecto)', () => {
+    expect(eventShareCardStyle({ event_category: 'Exposición' })).toBe('festival');
+    expect(eventShareCardStyle({ event_category: 'Danza / Ballet' })).toBe('festival');
+    expect(eventShareCardStyle({ event_category: 'Obra de teatro' })).toBe('festival');
+    expect(eventShareCardStyle({ event_category: '' })).toBe('festival');
+    expect(eventShareCardStyle({})).toBe('festival');
   });
 });
 
@@ -246,9 +245,9 @@ describe('tarjeta para compartir el evento: datos reales', () => {
     expect(unknown.priceKind).toBe('none');
   });
 
-  it('exposición sin foto ni hora: editorial, sin foto y sin inventar nada', () => {
+  it('exposición sin foto ni hora: festival (por defecto), sin foto y sin inventar nada', () => {
     const d = buildEventShareCardData(EXPOSICION, { cityName: 'Puerto Vallarta' });
-    expect(d.style).toBe('editorial');
+    expect(d.style).toBe('festival');
     expect(d.photoUrl).toBeNull();
     expect(d.dateText).toBe('Sáb, 21 Nov');
     expect(d.timeText).toBe('');
@@ -292,7 +291,7 @@ describe('tarjeta para compartir el evento: datos reales', () => {
 
   it('feria: rango de fechas «28 Nov – 6 Dic» y precio desde $30', () => {
     const d = buildEventShareCardData(FERIA, { cityName: 'Guadalajara' });
-    expect(d.style).toBe('boleto');
+    expect(d.style).toBe('festival');
     expect(d.dateRangeText).toBe('28 Nov – 6 Dic');
     expect(d.priceText).toBe('Boletos desde $30 MXN');
     expect(eventShareCardDateShort('2026-11-28')).toBe('Sáb, 28 Nov');
@@ -309,14 +308,6 @@ describe('tarjeta para compartir el evento: datos reales', () => {
     expect(eventShareCardTimeLabel('')).toBe('');
   });
 
-  it('el código de barras es determinista para el mismo evento', () => {
-    const a = eventBarcodeBars('guadalajara-fil-guadalajara-2026', 800);
-    const b = eventBarcodeBars('guadalajara-fil-guadalajara-2026', 800);
-    expect(a).toEqual(b);
-    expect(a.length).toBeGreaterThan(10);
-    const c = eventBarcodeBars('guadalajara-otro-evento', 800);
-    expect(c).not.toEqual(a);
-  });
 });
 
 describe('tarjeta para compartir el evento: geometría (vista previa = PNG)', () => {
@@ -347,7 +338,6 @@ describe('tarjeta para compartir el evento: geometría (vista previa = PNG)', ()
         }
         for (const row of geo.info) ends.push(row.y + (row.size * geo.L.infoLineH) / 2);
         if (geo.pill) ends.push(geo.pill.y + geo.pill.h);
-        if (geo.barcode) ends.push(geo.barcode.y + geo.barcode.h);
         const lastEnd = Math.max(...ends);
         const footTop = geo.height - geo.L.pad - geo.L.footSize;
         // Tolerancia de 1e-9 px: las alturas de línea (tamaño × 1.12)
@@ -359,18 +349,25 @@ describe('tarjeta para compartir el evento: geometría (vista previa = PNG)', ()
     }
   });
 
-  it('la píldora es el precio en festival/editorial, «Cupo limitado» en experiencias y no hay en boleto/agenda', () => {
+  it('la píldora es el precio en festival, «Cupo limitado» en experiencias y no hay en agenda', () => {
     const fest = computeEventShareCardLayout(
       buildEventShareCardData(CONCIERTO, { cityName: 'Guadalajara' }),
       EVENT_SHARE_CARD_FORMATS.story,
     );
     expect(fest.pill?.text).toBe('Boletos desde $1200 MXN');
-    const edit = computeEventShareCardLayout(
+    // Exposición y feria caen a festival por defecto: también llevan
+    // píldora de precio. Sin precio publicado dice «Precio no
+    // publicado» (R2).
+    const expo = computeEventShareCardLayout(
       buildEventShareCardData(EXPOSICION, { cityName: 'Puerto Vallarta' }),
       EVENT_SHARE_CARD_FORMATS.story,
     );
-    // Sin precio publicado la píldora dice «Precio no publicado» (R2).
-    expect(edit.pill?.text).toBe('Precio no publicado');
+    expect(expo.pill?.text).toBe('Precio no publicado');
+    const feria = computeEventShareCardLayout(
+      buildEventShareCardData(FERIA, { cityName: 'Guadalajara' }),
+      EVENT_SHARE_CARD_FORMATS.story,
+    );
+    expect(feria.pill?.text).toBe('Boletos desde $30 MXN');
     const exp = computeEventShareCardLayout(
       buildEventShareCardData(
         { ...CONCIERTO, event_category: 'Gastronomía', price: '', price_type: 'paid' },
@@ -379,11 +376,6 @@ describe('tarjeta para compartir el evento: geometría (vista previa = PNG)', ()
       EVENT_SHARE_CARD_FORMATS.story,
     );
     expect(exp.pill?.text).toBe('Cupo limitado');
-    const bol = computeEventShareCardLayout(
-      buildEventShareCardData(FERIA, { cityName: 'Guadalajara' }),
-      EVENT_SHARE_CARD_FORMATS.story,
-    );
-    expect(bol.pill).toBeNull();
     const ag = computeEventShareCardLayout(
       buildEventShareCardData(
         { ...CONCIERTO, event_category: 'Conferencia ' },
@@ -394,27 +386,7 @@ describe('tarjeta para compartir el evento: geometría (vista previa = PNG)', ()
     expect(ag.pill).toBeNull();
   });
 
-  it('el código de barras solo existe en el estilo boleto', () => {
-    const bol = computeEventShareCardLayout(
-      buildEventShareCardData(FERIA, { cityName: 'Guadalajara' }),
-      EVENT_SHARE_CARD_FORMATS.story,
-    );
-    expect(bol.barcode).not.toBeNull();
-    expect(bol.barcode.bars.length).toBeGreaterThan(10);
-    // Todas las barras caben dentro de la tira blanca.
-    for (const bar of bol.barcode.bars) {
-      expect(bar.x + bar.w).toBeLessThanOrEqual(
-        bol.barcode.w - bol.barcode.padX + 1,
-      );
-    }
-    const fest = computeEventShareCardLayout(
-      buildEventShareCardData(CONCIERTO, { cityName: 'Guadalajara' }),
-      EVENT_SHARE_CARD_FORMATS.story,
-    );
-    expect(fest.barcode).toBeNull();
-  });
-
-  it('el título en festival va en mayúsculas y más grande; el subtítulo solo en editorial/experiencias/agenda', () => {
+  it('el título en festival va en mayúsculas y más grande; el subtítulo solo en experiencias/agenda', () => {
     const fest = computeEventShareCardLayout(
       buildEventShareCardData(CONCIERTO, { cityName: 'Guadalajara' }),
       EVENT_SHARE_CARD_FORMATS.story,
@@ -425,17 +397,24 @@ describe('tarjeta para compartir el evento: geometría (vista previa = PNG)', ()
       EVENT_SHARE_CARD_LAYOUT.story.titleSize,
     );
     expect(fest.subtitle).toBeNull();
-    const edit = computeEventShareCardLayout(
+    // Exposición y feria caen a festival: título en mayúsculas, grande
+    // y sin subtítulo.
+    const expo = computeEventShareCardLayout(
       buildEventShareCardData(EXPOSICION, { cityName: 'Puerto Vallarta' }),
       EVENT_SHARE_CARD_FORMATS.story,
     );
-    expect(edit.title.size).toBe(EVENT_SHARE_CARD_LAYOUT.story.titleSize);
-    expect(edit.subtitle.lines.length).toBeGreaterThan(0);
-    const bol = computeEventShareCardLayout(
-      buildEventShareCardData(FERIA, { cityName: 'Guadalajara' }),
+    expect(expo.title.size).toBe(EVENT_SHARE_CARD_LAYOUT.story.titleSizeFestival);
+    expect(expo.subtitle).toBeNull();
+    // Experiencias sí lleva subtítulo, con el título en tamaño normal.
+    const exp = computeEventShareCardLayout(
+      buildEventShareCardData(
+        { ...CONCIERTO, event_category: 'Gastronomía' },
+        { cityName: 'Guadalajara' },
+      ),
       EVENT_SHARE_CARD_FORMATS.story,
     );
-    expect(bol.subtitle).toBeNull();
+    expect(exp.title.size).toBe(EVENT_SHARE_CARD_LAYOUT.story.titleSize);
+    expect(exp.subtitle.lines.length).toBeGreaterThan(0);
   });
 });
 
@@ -459,24 +438,15 @@ describe('tarjeta para compartir el evento: la plantilla se renderiza (vista pre
     expect(html).toContain('/badges/google-play.svg');
   });
 
-  it('boleto: la tira del código de barras se renderiza con sus barras', () => {
-    const d = buildEventShareCardData(FERIA, { cityName: 'Guadalajara' });
-    const html = renderToStaticMarkup(
-      <EventShareCardTemplate data={d} format={EVENT_SHARE_CARD_FORMATS.story} />,
-    );
-    expect(html).toContain('FIL Guadalajara 2026');
-    expect(html).toContain('28 Nov – 6 Dic');
-    expect(html).toContain('background:#111111');
-  });
-
   it('sin foto: sale el bloque con la inicial, no una imagen rota', () => {
     const d = buildEventShareCardData(EXPOSICION, { cityName: 'Puerto Vallarta' });
     const html = renderToStaticMarkup(
       <EventShareCardTemplate data={d} format={EVENT_SHARE_CARD_FORMATS.story} />,
     );
-    // El título va en dos líneas (una por div) en Historia.
-    expect(html).toContain('Expo Tattoo Puerto');
-    expect(html).toContain('Vallarta 2026');
+    // El título va en mayúsculas (festival) en varias líneas.
+    for (const word of ['EXPO', 'TATTOO', 'PUERTO', 'VALLARTA']) {
+      expect(html).toContain(word);
+    }
     expect(html).toContain('>E</span>');
     expect(html).not.toContain('<img src=""');
   });
@@ -485,7 +455,7 @@ describe('tarjeta para compartir el evento: la plantilla se renderiza (vista pre
 describe('tarjeta para compartir el evento: sin precio se lee «Precio no publicado» (R2, UX 26 nov 2026)', () => {
   it('sin precio: la geometría lleva la píldora «Precio no publicado» en cualquier formato y estilo', () => {
     for (const format of [EVENT_SHARE_CARD_FORMATS.story, EVENT_SHARE_CARD_FORMATS.post]) {
-      // Editorial sin precio (Expo Tattoo) y festival sin precio (Eslabón).
+      // Festival sin precio (Expo Tattoo y Eslabón).
       for (const ev of [EXPOSICION, ESLABON]) {
         const geo = computeEventShareCardLayout(
           buildEventShareCardData(ev, { cityName: 'Guadalajara' }),
@@ -545,27 +515,27 @@ describe('tarjeta para compartir el evento: el título siempre completo (PR #153
     }
   });
 
-  it('título muy largo en editorial: la fuente se achica hasta caber en 3 líneas', () => {
+  it('título muy largo en festival: la fuente se achica hasta caber en 3 líneas', () => {
     for (const format of [EVENT_SHARE_CARD_FORMATS.story, EVENT_SHARE_CARD_FORMATS.post]) {
-      const d = buildEventShareCardData(LARGO_EDITORIAL, {
+      const d = buildEventShareCardData(LARGO_TITULO, {
         cityName: 'Guadalajara',
       });
       const geo = computeEventShareCardLayout(d, format);
       expect(geo.title.lines.length).toBeLessThanOrEqual(3);
       for (const line of geo.title.lines) expect(line).not.toContain('…');
       expect(geo.title.lines.join(' ')).toBe(
-        'Gran Exposición Internacional de Arte Contemporáneo y Fotografía de Guadalajara 2026',
+        'GRAN EXPOSICIÓN INTERNACIONAL DE ARTE CONTEMPORÁNEO Y FOTOGRAFÍA DE GUADALAJARA 2026',
       );
       // Tuvo que achicarse: a tamaño completo no cabe en 3 líneas.
       expect(geo.title.size).toBeLessThan(
-        EVENT_SHARE_CARD_LAYOUT[format.id].titleSize,
+        EVENT_SHARE_CARD_LAYOUT[format.id].titleSizeFestival,
       );
     }
   });
 
   it('la geometría no desborda con el peor caso (título a 3 líneas + subtítulo + 2 filas + píldora)', () => {
     for (const format of [EVENT_SHARE_CARD_FORMATS.story, EVENT_SHARE_CARD_FORMATS.post]) {
-      for (const ev of [LARGO_EDITORIAL, ESLABON, FERIA]) {
+      for (const ev of [LARGO_TITULO, ESLABON, FERIA]) {
         const d = buildEventShareCardData(ev, { cityName: 'Guadalajara' });
         const geo = computeEventShareCardLayout(d, format);
         // La foto nunca baja de su mínimo: nada se sale de la tarjeta.
@@ -588,7 +558,6 @@ describe('tarjeta para compartir el evento: el título siempre completo (PR #153
         }
         for (const row of geo.info) ends.push(row.y + (row.size * geo.L.infoLineH) / 2);
         if (geo.pill) ends.push(geo.pill.y + geo.pill.h);
-        if (geo.barcode) ends.push(geo.barcode.y + geo.barcode.h);
         const lastEnd = Math.max(...ends);
         const footTop = geo.height - geo.L.pad - geo.L.footSize;
         // Misma tolerancia de 1e-9 px que el test de geometría de
@@ -653,7 +622,7 @@ describe('tarjeta para compartir el evento: cableado', () => {
     expect(sheet).toContain("e?.name === 'AbortError'");
     expect(sheet).toContain('buildEventShareCardData(event, { cityName, style })');
     expect(sheet).toContain('exportEventShareCardPng(dataToExport, format)');
-    expect(sheet).toContain('eventShareCardFileName(event, format)');
+    expect(sheet).toContain('eventShareCardFileName(event, format, style)');
     expect(sheet).toContain('La foto no se pudo cargar');
     // Tarjeta centrada con las 4 esquinas redondeadas (PR #147).
     expect(sheet).toContain("alignItems: 'center'");
@@ -758,7 +727,11 @@ describe('tarjeta para compartir el evento: Post de vuelta, sin descripción (11
   });
 
   it('en Post no va la descripción: sin subtítulo en la geometría ni en la plantilla; en Historia sigue', () => {
-    const d = buildEventShareCardData(EXPOSICION, { cityName: 'Puerto Vallarta' });
+    // Gastronomía → experiencias, que sí lleva subtítulo en Historia.
+    const d = buildEventShareCardData(
+      { ...EXPOSICION, event_category: 'Gastronomía' },
+      { cityName: 'Puerto Vallarta' },
+    );
     expect(d.subtitle).toContain('Exposición de tatuajes');
     const post = computeEventShareCardLayout(d, EVENT_SHARE_CARD_FORMATS.post);
     expect(post.subtitle).toBeNull();
@@ -866,8 +839,6 @@ describe('tarjeta para compartir el evento: versión Clara', () => {
     expect(light.palette.bg).toEqual(['#FFFFFF', '#FAF9F6']);
     expect(light.palette.text).toBe('#111111');
     expect(light.palette.logoWhite).toBe(false);
-    expect(light.palette.barcodeBg).toBe('#111111');
-    expect(light.palette.barcodeBar).toBe('#FFFFFF');
     // La geometría (foto, título, pie) es la misma en los dos temas:
     // solo cambian los colores.
     expect(light.photo.h).toBe(dark.photo.h);
@@ -911,18 +882,6 @@ describe('tarjeta para compartir el evento: versión Clara', () => {
     expect(html).toContain('/badges/google-play.svg');
   });
 
-  it('boleto en Clara: la tira del código de barras es negra con barras blancas', () => {
-    const d = buildEventShareCardData(FERIA, { cityName: 'Guadalajara' });
-    const html = renderToStaticMarkup(
-      <EventShareCardTemplate
-        data={{ ...d, theme: 'clara' }}
-        format={EVENT_SHARE_CARD_FORMATS.story}
-      />,
-    );
-    expect(html).toContain('background:#111111');
-    expect(html).toContain('background:#FFFFFF');
-  });
-
   it('la hoja ofrece Clara como opción junto a Oscura', () => {
     const sheet = read('../components/EventShareCardSheet.jsx');
     expect(sheet).toContain('EVENT_SHARE_CARD_THEME_LIST.map');
@@ -939,11 +898,11 @@ describe('tarjeta para compartir el evento: Post sin categoría (11 nov 2026)', 
   // el chip no se produce en la geometría ni en la plantilla, y la
   // foto crece y se come ese hueco (catGap + catSize). En Historia
   // se queda como está.
-  it('en Post el chip es null en los 5 estilos; en Historia sigue', () => {
+  it('en Post el chip es null en todos los casos; en Historia sigue', () => {
     const cases = [
       CONCIERTO, // festival
-      EXPOSICION, // editorial
-      FERIA, // boleto
+      EXPOSICION, // festival (por defecto)
+      FERIA, // festival (por defecto)
       { ...CONCIERTO, event_category: 'Gastronomía', price: '' }, // experiencias
       { ...CONCIERTO, event_category: 'Conferencia ' }, // agenda
     ];
@@ -1115,54 +1074,53 @@ describe('tarjeta para compartir el evento: foto reposicionable (11 nov 2026)', 
 });
 
 describe('tarjeta para compartir el evento: estilo explícito (opciones, 10 dic 2026)', () => {
-  it('los 8 estilos existen con su etiqueta, en el orden del selector', () => {
+  it('los 5 estilos existen con su etiqueta, en el orden del selector', () => {
     expect(EVENT_SHARE_CARD_STYLE_LIST.map((s) => s.id)).toEqual([
       'festival',
-      'editorial',
-      'boleto',
       'experiencias',
       'agenda',
-      'completa',
       'poster-datos',
-      'a-sangre',
+      'libre',
     ]);
-    expect(EVENT_SHARE_CARD_STYLES.completa.label).toBe('Completa');
     expect(EVENT_SHARE_CARD_STYLES['poster-datos'].label).toBe('Póster + datos');
-    expect(EVENT_SHARE_CARD_STYLES['a-sangre'].label).toBe('A sangre');
+    expect(EVENT_SHARE_CARD_STYLES.libre.label).toBe('Póster libre');
   });
 
   it('el estilo se resuelve o cae a null (Automático)', () => {
     expect(resolveEventShareCardStyle('festival')).toBe('festival');
-    expect(resolveEventShareCardStyle('A-SANGRE')).toBe('a-sangre');
+    expect(resolveEventShareCardStyle('LIBRE')).toBe('libre');
     expect(resolveEventShareCardStyle(' poster-datos ')).toBe('poster-datos');
     expect(resolveEventShareCardStyle('')).toBeNull();
     expect(resolveEventShareCardStyle(undefined)).toBeNull();
     expect(resolveEventShareCardStyle('otro')).toBeNull();
+    // Los estilos borrados ya no resuelven: caen a Automático.
+    expect(resolveEventShareCardStyle('editorial')).toBeNull();
+    expect(resolveEventShareCardStyle('boleto')).toBeNull();
+    expect(resolveEventShareCardStyle('completa')).toBeNull();
+    expect(resolveEventShareCardStyle('a-sangre')).toBeNull();
   });
 
   it('por defecto el estilo es el automático por categoría; con estilo explícito manda el elegido', () => {
-    // La Posada es Fiesta → editorial automático; forzada a boleto, es boleto.
+    // La Posada es Fiesta → festival automático; forzada a libre, es libre.
     const auto = buildEventShareCardData(POSADA, { cityName: 'Tepic' });
-    expect(auto.style).toBe('editorial');
-    const forced = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'boleto' });
-    expect(forced.style).toBe('boleto');
+    expect(auto.style).toBe('festival');
+    const forced = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' });
+    expect(forced.style).toBe('libre');
     // Un estilo inválido vuelve al automático, nunca rompe.
     const invalid = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'otro' });
-    expect(invalid.style).toBe('editorial');
-    // La geometría con estilo desconocido cae a editorial.
+    expect(invalid.style).toBe('festival');
+    // La geometría con estilo desconocido cae a festival.
     const geo = computeEventShareCardLayout(
       { ...auto, style: 'otro' },
       EVENT_SHARE_CARD_FORMATS.story,
     );
-    expect(geo.style).toBe('editorial');
+    expect(geo.style).toBe('festival');
     expect(geo.title).not.toBeNull();
   });
 
   it('el arrastre solo existe en los estilos con foto en cover', () => {
     expect(EVENT_SHARE_CARD_COVER_STYLES).toEqual([
       'festival',
-      'editorial',
-      'boleto',
       'experiencias',
       'agenda',
       'poster-datos',
@@ -1174,104 +1132,13 @@ describe('tarjeta para compartir el evento: estilo explícito (opciones, 10 dic 
       );
       expect(geo.draggable).toBe(true);
     }
-    for (const style of ['completa', 'a-sangre']) {
+    for (const style of ['libre']) {
       const geo = computeEventShareCardLayout(
         buildEventShareCardData(POSADA, { cityName: 'Tepic', style }),
         EVENT_SHARE_CARD_FORMATS.story,
       );
       expect(geo.draggable).toBe(false);
     }
-  });
-});
-
-describe('tarjeta para compartir el evento: versión imagen completa (10 dic 2026)', () => {
-  const CASES = [
-    CONCIERTO, // festival
-    EXPOSICION, // editorial
-    FERIA, // boleto
-    { ...CONCIERTO, event_category: 'Gastronomía', price: '' }, // experiencias
-    { ...CONCIERTO, event_category: 'Conferencia ' }, // agenda
-  ];
-
-  it('la foto va del logo al pie: sin chip, título, subtítulo, información, píldora ni código de barras', () => {
-    for (const format of [EVENT_SHARE_CARD_FORMATS.story, EVENT_SHARE_CARD_FORMATS.post]) {
-      for (const ev of CASES) {
-        const d = buildEventShareCardData(ev, { cityName: 'Guadalajara', style: 'completa' });
-        const geo = computeEventShareCardLayout(d, format);
-        expect(geo.style).toBe('completa');
-        expect(geo.chip).toBeNull();
-        expect(geo.title).toBeNull();
-        expect(geo.subtitle).toBeNull();
-        expect(geo.info).toEqual([]);
-        expect(geo.pill).toBeNull();
-        expect(geo.barcode).toBeNull();
-        expect(geo.draggable).toBe(false);
-      }
-    }
-  });
-
-  it('la foto ocupa todo el espacio entre el logo y el pie, sin hueco ni desbordamiento', () => {
-    for (const format of [EVENT_SHARE_CARD_FORMATS.story, EVENT_SHARE_CARD_FORMATS.post]) {
-      for (const ev of CASES) {
-        const d = buildEventShareCardData(ev, { cityName: 'Guadalajara', style: 'completa' });
-        const geo = computeEventShareCardLayout(d, format);
-        const L = geo.L;
-        expect(geo.photo.y).toBe(L.pad + L.logoH + L.logoGap);
-        expect(geo.photo.h).toBe(
-          geo.height - L.pad * 2 - (L.logoH + L.logoGap) - (L.footGap + L.footSize),
-        );
-        // Entre el fin de la foto y el pie hay exactamente footGap.
-        expect(geo.height - L.pad - L.footSize - (geo.photo.y + geo.photo.h)).toBe(L.footGap);
-        // firstGap queda definido para el pie.
-        expect(geo.firstGap).toBe(L.footGap);
-        expect(geo.footer.y).toBe(geo.height - L.pad - L.footSize / 2);
-      }
-    }
-    // Valores exactos: Historia 1616 px de foto, Post 1110 px.
-    const story = computeEventShareCardLayout(
-      buildEventShareCardData(CONCIERTO, { cityName: 'Guadalajara', style: 'completa' }),
-      EVENT_SHARE_CARD_FORMATS.story,
-    );
-    expect(story.photo.h).toBe(1616);
-    const post = computeEventShareCardLayout(
-      buildEventShareCardData(CONCIERTO, { cityName: 'Guadalajara', style: 'completa' }),
-      EVENT_SHARE_CARD_FORMATS.post,
-    );
-    expect(post.photo.h).toBe(1110);
-  });
-
-  it('el pie no cambia: sigue la fila web + App Store + Google Play', () => {
-    for (const format of [EVENT_SHARE_CARD_FORMATS.story, EVENT_SHARE_CARD_FORMATS.post]) {
-      const d = buildEventShareCardData(CONCIERTO, { cityName: 'Guadalajara', style: 'completa' });
-      const geo = computeEventShareCardLayout(d, format);
-      expect(geo.footerRow.web.text).toBe('🌐 www.citymap.mx');
-      expect(geo.footerRow.appStore).toBeDefined();
-      expect(geo.footerRow.googlePlay).toBeDefined();
-    }
-  });
-
-  it('la plantilla Completa: solo logo, foto completa con capa difuminada y pie — sin título, fecha, recinto ni precio', () => {
-    const d = buildEventShareCardData(CONCIERTO, { cityName: 'Guadalajara', style: 'completa' });
-    const html = renderToStaticMarkup(
-      <EventShareCardTemplate data={d} format={EVENT_SHARE_CARD_FORMATS.story} />,
-    );
-    expect(html).toContain('/logo-brand.png');
-    // La capa nítida es el póster completo (contain) y la difuminada
-    // es el mismo póster en cover ampliado con blur.
-    expect(html).toContain('object-fit:contain');
-    expect(html).toContain('object-fit:cover');
-    expect(html).toContain('blur(26px)');
-    expect(html).toContain('transform:scale(1.25)');
-    // Pie con las 3 opciones en una fila (22 nov 2026).
-    expect(html).toContain('🌐 www.citymap.mx');
-    expect(html).toContain('/badges/app-store.svg');
-    expect(html).toContain('/badges/google-play.svg');
-    // Nada de texto encima ni debajo del póster: el póster ya lo trae.
-    expect(html).not.toContain('CARLOS RIVERA');
-    expect(html).not.toContain('Boletos desde');
-    expect(html).not.toContain('Lun, 2 Nov');
-    expect(html).not.toContain('Fiestas de octubre');
-    expect(html).not.toContain('Precio no publicado');
   });
 });
 
@@ -1327,60 +1194,10 @@ describe('tarjeta para compartir el evento: el canvas dibuja cada estilo (sin DO
     }
   }
 
-  it('Completa con foto: capa difuminada en cover ampliado + velo + póster contenido, sin texto del evento', () => {
-    const d = buildEventShareCardData(CONCIERTO, { cityName: 'Guadalajara', style: 'completa' });
-    const { out, calls } = drawWithMock(d, EVENT_SHARE_CARD_FORMATS.story);
-    expect(out.width).toBe(1080);
-    expect(out.height).toBe(1920);
-    // El filtro de la capa difuminada lleva los valores aprobados.
-    const filterSets = calls.filter(([k, p, v]) => k === 'set' && p === 'filter');
-    expect(filterSets.length).toBe(1);
-    expect(filterSets[0][2]).toContain('blur(26px)');
-    expect(filterSets[0][2]).toContain('saturate(1.3)');
-    expect(filterSets[0][2]).toContain('brightness(0.62)');
-    // Dos dibujos de la foto: el cover ampliado 1.25× (difuminado) y
-    // el contain centrado (nítido). Foto 800×1000 en el marco
-    // 952×1616 (x 64, y 152): el contain queda en 952×1190 centrado.
-    const draws = calls.filter(([k]) => k === 'drawImage');
-    const photo = { naturalWidth: 800, naturalHeight: 1000 };
-    const blurred = draws.find((c) => c[8] === 1190 && c[9] === 2020);
-    expect(blurred).toBeDefined();
-    expect(blurred[1]).toEqual(photo);
-    const sharp = draws.find((c) => c[2] === 64 && c[3] === 365 && c[4] === 952 && c[5] === 1190);
-    expect(sharp).toBeDefined();
-    expect(sharp[1]).toEqual(photo);
-    // El velo oscuro va entre las dos capas.
-    const veilFills = calls.filter(
-      ([k, _p, v]) => k === 'set' && v === 'rgba(8,8,10,0.18)',
-    );
-    expect(veilFills.length).toBe(1);
-    // Ningún texto del evento (título, precio, fecha, recinto).
-    const texts = calls.filter(([k]) => k === 'fillText').map((c) => c[1]);
-    expect(texts.join(' ')).not.toContain('CARLOS RIVERA');
-    expect(texts.join(' ')).not.toContain('Boletos desde');
-    expect(texts.join(' ')).not.toContain('Lun, 2 Nov');
-  });
-
-  it('Completa en Clara: el blur lleva brightness 1.55 y el velo es claro', () => {
-    const d = buildEventShareCardData(CONCIERTO, { cityName: 'Guadalajara', style: 'completa' });
-    const { calls } = drawWithMock(
-      { ...d, theme: 'clara' },
-      EVENT_SHARE_CARD_FORMATS.story,
-    );
-    const filterSets = calls.filter(([k, p, v]) => k === 'set' && p === 'filter');
-    expect(filterSets[0][2]).toContain('blur(26px)');
-    expect(filterSets[0][2]).toContain('saturate(1.15)');
-    expect(filterSets[0][2]).toContain('brightness(1.55)');
-    const veilFills = calls.filter(
-      ([k, _p, v]) => k === 'set' && v === 'rgba(255,255,255,0.22)',
-    );
-    expect(veilFills.length).toBe(1);
-  });
-
   it('festival en canvas: título en mayúsculas y píldora de precio, sin blur', () => {
     const d = buildEventShareCardData(CONCIERTO, { cityName: 'Guadalajara' });
     const { calls } = drawWithMock(d, EVENT_SHARE_CARD_FORMATS.story);
-    // Sin filtro de blur: el blur solo existe en Completa.
+    // Sin filtro de blur: ningún estilo difumina.
     const filterSets = calls.filter(([k, p]) => k === 'set' && p === 'filter');
     expect(filterSets).toEqual([]);
     const texts = calls.filter(([k]) => k === 'fillText').map((c) => c[1]);
@@ -1392,10 +1209,10 @@ describe('tarjeta para compartir el evento: el canvas dibuja cada estilo (sin DO
     expect(joined).toContain('Boletosdesde$1200MXN');
   });
 
-  it('A sangre en canvas: póster contenido a todo lo ancho + 2 degradados + logo en blanco, sin texto del evento', () => {
-    const d = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'a-sangre' });
+  it('Póster libre en canvas: la tarjeta es el póster apaisado 16:9 (1080×608), sin fondo del tema', () => {
+    const d = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' });
     // Assets con marca propia para distinguir el logo blanco del oscuro.
-    const photo = { naturalWidth: 800, naturalHeight: 1000 };
+    const photo = { naturalWidth: 1600, naturalHeight: 900 };
     const logoWhite = { naturalWidth: 400, naturalHeight: 120, white: true };
     const logoDark = { naturalWidth: 400, naturalHeight: 120, white: false };
     const { canvas, calls } = mockCanvas();
@@ -1404,7 +1221,7 @@ describe('tarjeta para compartir el evento: el canvas dibuja cada estilo (sin DO
     let out;
     try {
       out = drawEventShareCardCanvas(
-        { ...d, photoAspect: 0.8 },
+        { ...d, photoAspect: 16 / 9 },
         EVENT_SHARE_CARD_FORMATS.story,
         { photo, logoWhite, logoDark, appStore: null, googlePlay: null },
       );
@@ -1412,15 +1229,31 @@ describe('tarjeta para compartir el evento: el canvas dibuja cada estilo (sin DO
       if (prevDocument === undefined) delete globalThis.document;
       else globalThis.document = prevDocument;
     }
+    // El canvas mide lo que mide el póster: 1080×608, no 1080×1920.
     expect(out.width).toBe(1080);
-    expect(out.height).toBe(1920);
-    // El póster contenido: foto 800×1000 en la tarjeta 1080×1920
-    // queda en 1080×1350, y 285 (contain centrado).
+    expect(out.height).toBe(608);
+    // El póster llena todo el ancho de la tarjeta (contain en la
+    // tarjeta, que ya es su proporción: 1080×607.5).
     const draws = calls.filter(([k]) => k === 'drawImage');
-    const poster = draws.find((c) => c[2] === 0 && c[3] === 285 && c[4] === 1080 && c[5] === 1350);
+    const poster = draws.find(
+      (c) =>
+        c[1] === photo &&
+        Math.abs(c[2]) < 1 &&
+        Math.abs(c[4] - 1080) < 1 &&
+        Math.abs(c[5] - 608) < 1,
+    );
     expect(poster).toBeDefined();
-    expect(poster[1]).toEqual(photo);
-    // Sin blur: A sangre no difumina nada.
+    // Sin fondo del tema: no hay degradado de fondo ni rectángulo que
+    // cubra la tarjeta (las franjas blancas del bug de Jonathan).
+    const themeStops = calls.filter(
+      ([k, _o, v]) => k === 'addColorStop' && (v === '#1B1B1B' || v === '#0B0B0B'),
+    );
+    expect(themeStops).toEqual([]);
+    const fullFills = calls.filter(
+      ([k, _x, _y, w, h]) => k === 'fillRect' && w === 1080 && h === 608,
+    );
+    expect(fullFills).toEqual([]);
+    // Sin blur: Póster libre no difumina nada.
     const filterSets = calls.filter(([k, p]) => k === 'set' && p === 'filter');
     expect(filterSets).toEqual([]);
     // Dos degradados oscuros (arriba y abajo): 2 paradas a 0.55.
@@ -1513,47 +1346,29 @@ describe('tarjeta para compartir el evento: Póster + datos (10 dic 2026)', () =
   });
 });
 
-describe('tarjeta para compartir el evento: A sangre (10 dic 2026, revisado)', () => {
-  it('el rectángulo contain: póster vertical a todo lo ancho, centrado', () => {
-    // Póster 4:5 (1280×1600) en Historia 1080×1920: 1080×1350, y 285.
-    expect(eventShareCardContainRect(0.8, 0, 0, 1080, 1920)).toEqual({
-      x: 0,
-      y: 285,
-      w: 1080,
-      h: 1350,
-    });
-    // En Post 1080×1350 el mismo póster llena la tarjeta exacta.
-    expect(eventShareCardContainRect(0.8, 0, 0, 1080, 1350)).toEqual({
-      x: 0,
-      y: 0,
-      w: 1080,
-      h: 1350,
-    });
-    // Póster cuadrado en Historia: 1080×1080 centrado.
-    expect(eventShareCardContainRect(1, 0, 0, 1080, 1920)).toEqual({
-      x: 0,
-      y: 420,
-      w: 1080,
-      h: 1080,
-    });
-    // Sin proporción conocida, 4:5 por defecto.
+describe('tarjeta para compartir el evento: Póster libre (10 dic 2026)', () => {
+  it('la proporción del póster: real cuando se conoce, 4:5 por defecto', () => {
     expect(resolveEventShareCardPhotoAspect(undefined)).toBe(4 / 5);
     expect(resolveEventShareCardPhotoAspect(0)).toBe(4 / 5);
     expect(resolveEventShareCardPhotoAspect(-1)).toBe(4 / 5);
     expect(resolveEventShareCardPhotoAspect('x')).toBe(4 / 5);
     expect(resolveEventShareCardPhotoAspect(1.5)).toBe(1.5);
+    expect(resolveEventShareCardPhotoAspect(16 / 9)).toBe(16 / 9);
   });
 
-  it('la geometría: foto a todo lo ancho adaptada al póster, logo y pie sobre ella, sin bloques de texto', () => {
+  it('la geometría: la tarjeta ES el póster — 1080 de ancho y el alto de su proporción, sin bloques de texto', () => {
+    // Póster apaisado 16:9 (el ballet de la captura de Jonathan):
+    // 1080×608, igual en Historia y en Post — el formato no aplica.
     for (const format of [EVENT_SHARE_CARD_FORMATS.story, EVENT_SHARE_CARD_FORMATS.post]) {
-      const d = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'a-sangre' });
+      const d = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' });
       const geo = computeEventShareCardLayout(
-        { ...d, photoAspect: 0.8 },
+        { ...d, photoAspect: 16 / 9 },
         format,
       );
-      expect(geo.style).toBe('a-sangre');
-      expect(geo.photo.w).toBe(1080);
-      expect(geo.photo.radius).toBe(0);
+      expect(geo.style).toBe('libre');
+      expect(geo.width).toBe(1080);
+      expect(geo.height).toBe(608);
+      expect(geo.photo).toEqual({ x: 0, y: 0, w: 1080, h: 608, radius: 0 });
       expect(geo.chip).toBeNull();
       expect(geo.title).toBeNull();
       expect(geo.subtitle).toBeNull();
@@ -1577,27 +1392,63 @@ describe('tarjeta para compartir el evento: A sangre (10 dic 2026, revisado)', (
       expect(geo.footerRow.pill.text).toBe('#FFFFFF');
       expect(geo.footerRow.web.text).toBe('🌐 www.citymap.mx');
     }
-    // Valores exactos en Historia con póster 4:5: foto 1080×1350 en y 285.
-    const story = computeEventShareCardLayout(
-      { ...buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'a-sangre' }), photoAspect: 0.8 },
+    // Póster vertical 4:5 (la Posada): 1080×1350.
+    const vertical = computeEventShareCardLayout(
+      { ...buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' }), photoAspect: 0.8 },
       EVENT_SHARE_CARD_FORMATS.story,
     );
-    expect(story.photo).toEqual({ x: 0, y: 285, w: 1080, h: 1350, radius: 0 });
-    expect(story.logo.y).toBe(285 + story.L.logoGap);
-    // En Clara la geometría es la misma: solo cambian los colores del fondo.
+    expect(vertical.width).toBe(1080);
+    expect(vertical.height).toBe(1350);
+    expect(vertical.photo).toEqual({ x: 0, y: 0, w: 1080, h: 1350, radius: 0 });
+    // Sin proporción conocida, 4:5 por defecto: 1080×1350.
+    const def = computeEventShareCardLayout(
+      buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' }),
+      EVENT_SHARE_CARD_FORMATS.story,
+    );
+    expect(def.width).toBe(1080);
+    expect(def.height).toBe(1350);
+    // En Clara la geometría es la misma: solo cambian los colores.
     const light = computeEventShareCardLayout(
-      { ...buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'a-sangre' }), theme: 'clara', photoAspect: 0.8 },
+      { ...buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' }), theme: 'clara', photoAspect: 0.8 },
       EVENT_SHARE_CARD_FORMATS.story,
     );
-    expect(light.photo).toEqual(story.photo);
-    expect(light.logo).toEqual(story.logo);
-    expect(light.footerRow.pill).toEqual(story.footerRow.pill);
+    expect(light.photo).toEqual(vertical.photo);
+    expect(light.logo).toEqual(vertical.logo);
+    expect(light.footerRow.pill).toEqual(vertical.footerRow.pill);
     expect(light.logoWhite).toBe(true);
   });
 
-  it('la plantilla: degradados superior e inferior, logo y pie en blanco, sin texto del evento', () => {
+  it('el formato no cambia sus medidas: Historia y Post dan la misma tarjeta', () => {
+    const d = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' });
+    const story = computeEventShareCardLayout(
+      { ...d, photoAspect: 16 / 9 },
+      EVENT_SHARE_CARD_FORMATS.story,
+    );
+    const post = computeEventShareCardLayout(
+      { ...d, photoAspect: 16 / 9 },
+      EVENT_SHARE_CARD_FORMATS.post,
+    );
+    expect(post.width).toBe(story.width);
+    expect(post.height).toBe(story.height);
+    expect(post.photo).toEqual(story.photo);
+    expect(post.logo).toEqual(story.logo);
+    expect(post.footer).toEqual(story.footer);
+    expect(post.topScrim).toEqual(story.topScrim);
+    expect(post.bottomScrim).toEqual(story.bottomScrim);
+  });
+
+  it('el nombre de archivo lleva -libre, sin depender del formato', () => {
+    expect(
+      eventShareCardFileName(POSADA, EVENT_SHARE_CARD_FORMATS.story, 'libre'),
+    ).toBe('citymap-evento-posada-navidena-puerta-negra-libre.png');
+    expect(
+      eventShareCardFileName(POSADA, EVENT_SHARE_CARD_FORMATS.post, 'libre'),
+    ).toBe('citymap-evento-posada-navidena-puerta-negra-libre.png');
+  });
+
+  it('la plantilla: tamaño del póster, degradados superior e inferior, logo y pie en blanco, sin fondo del tema ni texto del evento', () => {
     for (const theme of [undefined, 'clara']) {
-      const d = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'a-sangre' });
+      const d = buildEventShareCardData(POSADA, { cityName: 'Tepic', style: 'libre' });
       const html = renderToStaticMarkup(
         <EventShareCardTemplate
           data={theme ? { ...d, theme } : d}
@@ -1612,6 +1463,14 @@ describe('tarjeta para compartir el evento: A sangre (10 dic 2026, revisado)', (
       expect(html).toContain('linear-gradient(0deg, rgba(0,0,0,0.55)');
       // El póster completo (contain), sin recorte.
       expect(html).toContain('object-fit:contain');
+      // La tarjeta mide lo que mide el póster (4:5 por defecto en el
+      // render estático, sin carga real): 1080×1350, no 1080×1920.
+      expect(html).toContain('width:1080px');
+      expect(html).toContain('height:1350px');
+      // Sin fondo del tema: el degradado del tema no aparece (las
+      // franjas blancas del bug de Jonathan).
+      expect(html).not.toContain('linear-gradient(180deg, #1B1B1B');
+      expect(html).not.toContain('linear-gradient(180deg, #FFFFFF');
       // Pie con las 3 opciones en una fila.
       expect(html).toContain('🌐 www.citymap.mx');
       expect(html).toContain('/badges/app-store.svg');
@@ -1625,7 +1484,7 @@ describe('tarjeta para compartir el evento: A sangre (10 dic 2026, revisado)', (
   });
 
   it('sin foto: sale el bloque con la inicial dentro del área del póster, con logo y pie', () => {
-    const d = buildEventShareCardData(EXPOSICION, { cityName: 'Puerto Vallarta', style: 'a-sangre' });
+    const d = buildEventShareCardData(EXPOSICION, { cityName: 'Puerto Vallarta', style: 'libre' });
     const html = renderToStaticMarkup(
       <EventShareCardTemplate data={d} format={EVENT_SHARE_CARD_FORMATS.story} />,
     );
@@ -1639,14 +1498,14 @@ describe('tarjeta para compartir el evento: A sangre (10 dic 2026, revisado)', (
 describe('tarjeta para compartir el evento: selector de estilo en la hoja (10 dic 2026)', () => {
   const sheet = read('../components/EventShareCardSheet.jsx');
 
-  it('la hoja ofrece «Estilo» con Automático + los 8 estilos en chips con scroll', () => {
+  it('la hoja ofrece «Estilo» con Automático + los 5 estilos en chips con scroll', () => {
     expect(sheet).toContain('Estilo');
     expect(sheet).toContain('EVENT_SHARE_CARD_STYLE_LIST');
     expect(sheet).toContain("useState('auto')");
     expect(sheet).toContain('Automático');
     expect(sheet).toContain('setStyleId');
     expect(sheet).toContain("overflowX: 'auto'");
-    // Los 8 estilos salen de la lista, no hardcodeados uno por uno.
+    // Los 5 estilos salen de la lista, no hardcodeados uno por uno.
     expect(sheet).toContain('EVENT_SHARE_CARD_STYLE_LIST.map');
     expect(sheet).toContain('EVENT_SHARE_CARD_STYLE_LIST.find((s) => s.id === autoStyle)');
   });
@@ -1662,5 +1521,19 @@ describe('tarjeta para compartir el evento: selector de estilo en la hoja (10 di
     expect(sheet).toContain('previewLayout.draggable');
     expect(sheet).toContain('const canDragPhoto =');
     expect(sheet).toContain('!photoFailed && previewLayout.draggable');
+  });
+
+  it('en Póster libre el formato se deshabilita: no aplica y la vista previa usa las medidas del layout', () => {
+    expect(sheet).toContain("const isLibre = style === 'libre'");
+    expect(sheet).toContain('disabled={isLibre}');
+    expect(sheet).toContain('Póster libre usa el tamaño del póster, sin formato fijo.');
+    // La vista previa usa las medidas del layout (que en Libre son
+    // las del póster), no las del formato.
+    expect(sheet).toContain('const previewScale = PREVIEW_W / previewLayout.width');
+    expect(sheet).toContain('const previewH = Math.round(previewLayout.height * previewScale)');
+    expect(sheet).toContain('width: previewLayout.width');
+    expect(sheet).toContain('height: previewLayout.height');
+    // El archivo de Póster libre lleva su propio sufijo.
+    expect(sheet).toContain('eventShareCardFileName(event, format, style)');
   });
 });
