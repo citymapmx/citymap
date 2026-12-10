@@ -1,10 +1,12 @@
 // Tarjeta para compartir el EVENTO (PR #152): lo mismo que la tarjeta
-// de los negocios (PRs #142–#147) pero con los datos del evento y uno de
-// los 5 estilos de la imagen de Jonathan, según el tipo de evento:
-// concierto → festival, exposición/cultural → editorial, feria → boleto
-// (con código de barras decorativo), cata/taller/clase de cocina →
-// experiencias, mercado/conferencia/taller local → agenda. Cualquier
-// otro tipo → editorial (estilo por defecto).
+// de los negocios (PRs #142–#147) pero con los datos del evento.
+// Desde el 10 dic 2026 (Jonathan, versión imagen completa): la tarjeta
+// ya no lleva los 5 estilos por tipo (festival/editorial/boleto/
+// experiencias/agenda) ni título, fecha, recinto o precio encima —
+// solo el logotipo arriba, el póster COMPLETO sin recorte y el pie con
+// la web + los botones de apps; el hueco que deja el póster se rellena
+// con el mismo póster difuminado. buildEventShareCardData sigue
+// calculando el estilo y el precio, pero el layout ya no los usa.
 //
 // Reutiliza TODA la base de la tarjeta de negocios (lib/shareCard.js):
 // los formatos Historia 1080×1920 y Post VERTICAL 1080×1350 (25 nov
@@ -16,11 +18,10 @@
 // ahorrar espacio — ver computeEventShareCardLayout — y desde el 11 nov
 // 2026 TAMPOCO lleva la categoría en Post), el logotipo oficial en
 // blanco, la exportación a canvas 2D (nada de html-to-image: el PNG
-// salía transparente, PR #143), la foto flexible que llena la tarjeta,
-// el guarda anti-blanco y los helpers de medición/dibujo. La foto se
-// puede reposicionar arrastrándola en la hoja (data.photoOffset,
-// { x, y } en [-1, 1], solo en la sesión): la vista previa y el canvas
-// usan la misma matemática, así lo que se ve es lo que se descarga.
+// salía transparente, PR #143), la foto completa con su capa
+// difuminada detrás, el guarda anti-blanco y los helpers de
+// medición/dibujo. Sin foto la tarjeta usa el bloque degradado con la
+// inicial, nunca una tarjeta en blanco ni un hueco roto.
 // NO lleva el círculo de logo del negocio: eso es solo para negocios
 // con plan de pago (PR #144); en eventos no hay círculo.
 //
@@ -47,15 +48,12 @@ import {
   drawShareCardFooterRow,
   loadShareCardFooterBadges,
   measureShareCardText,
-  wrapShareCardName,
   loadShareCardPhoto,
   loadShareCardLogoWhite,
   loadShareCardLogoDark,
   drawCoverImage,
-  normalizePhotoOffset,
+  drawContainImage,
   roundRectPath,
-  spacedWidth,
-  drawSpacedText,
   assertCanvasNotBlank,
 } from './shareCard.js';
 
@@ -174,15 +172,12 @@ export const EVENT_SHARE_CARD_LAYOUT = {
     pillGap: 16,
     footSize: 44,
     footGap: 44,
-    // La tarjeta de evento lleva más bloques que la de negocios
-    // (subtítulo + 2 filas de información), así que el mínimo de la
-    // foto es más bajo: con el heredado (1080/480) el peor caso (título
-    // a 2 líneas + subtítulo a 2 líneas + 2 filas + píldora) desbordaba
-    // el pie hasta 95 px. Con 960/300 el peor caso deja la foto en
-    // 988/318 y la geometría nunca desborda la tarjeta — el mínimo se
-    // bajó de 1000/360 en el PR #153 porque el título ahora puede ir a
-    // 3 líneas (ver fitEventShareCardTitle): la tercera línea a tamaño
-    // completo come ~85 px en Historia y ~68 px en Post.
+    // Versión imagen completa (10 dic 2026): la foto es el único
+    // bloque entre el logo y el pie, así que su alto real (1616 en
+    // Historia, 1110 en Post) queda muy por encima de este mínimo; el
+    // mínimo solo protege el caso sin foto. Las medidas de texto
+    // (titleSize, subSize, infoSize, pillSize, barcodeH…) ya no se
+    // usan, pero se conservan para no tocar la forma del layout.
     photoMinH: 960,
     titleSize: 76,
     titleSizeFestival: 96,
@@ -528,59 +523,16 @@ export function truncateShareCardLine(text, maxW, size, weight = 600) {
   return `${out}…`;
 }
 
-// El título cabe SIEMPRE completo (PR #153): se reparte en hasta
-// titleMaxLines (3) líneas y la fuente se achica desde el tamaño del
-// estilo hasta titleMinSize, de 4 en 4 px, hasta que entra entero sin
-// «…». Se devuelve el primer tamaño que cabe: un título corto queda a
-// tamaño completo y solo los largos se achican. La vista previa
-// (EventShareCardTemplate.jsx) y el canvas usan esta misma función vía
-// computeEventShareCardLayout, así que lo que se ve es lo que se
-// descarga. Caso que lo motivó: «ESLABÓN ARMADO TOUR E...» cortado en
-// la tarjeta de Eslabón Armado.
-function fitEventShareCardTitle(titleText, maxW, L, baseSize) {
-  const minSize = L.titleMinSize || 40;
-  for (let size = baseSize; size >= minSize; size -= 4) {
-    const lines = wrapShareCardName(titleText, maxW, {
-      ...L,
-      nameSize: size,
-      nameMaxLines: L.titleMaxLines,
-    });
-    if (lines.length && !lines.some((line) => line.endsWith('…'))) {
-      return { lines, size };
-    }
-  }
-  // Título patológico (una sola palabra más ancha que la tarjeta
-  // incluso al mínimo): se devuelve al mínimo y wrapShareCardName lo
-  // corta con «…». Los títulos reales de la base no llegan ahí.
-  const lines = wrapShareCardName(titleText, maxW, {
-    ...L,
-    nameSize: minSize,
-    nameMaxLines: L.titleMaxLines,
-  });
-  return { lines, size: minSize };
-}
-
 // ─── Geometría (vista previa y canvas dibujan lo mismo) ───
 
-// La píldora según el estilo: festival y editorial llevan el precio
-// (Boletos desde $X / Entrada gratuita); sin precio publicado NO hay
-// píldora (PR #153). Experiencias lleva «Cupo limitado»; boleto y
-// agenda no llevan píldora (la feria lleva el código de barras y la
-// agenda solo la información).
-function eventPillText(data) {
-  if (data?.style === 'festival' || data?.style === 'editorial') {
-    return data?.priceText || '';
-  }
-  if (data?.style === 'experiencias') return 'Cupo limitado';
-  return '';
-}
-
-// Geometría completa de la tarjeta de evento. La foto es el único bloque
-// flexible: su alto es todo lo que sobra tras reservar logo, textos,
-// píldora o código de barras y pie, con photoMinH como mínimo — por eso
-// nunca queda hueco vacío. Las `y` de chip, título, subtítulo e
-// información son el CENTRO vertical del texto (el canvas dibuja con
-// textBaseline 'middle'), igual que en la tarjeta de negocios.
+// Versión imagen completa (10 dic 2026, Jonathan): la foto ocupa TODO
+// el espacio entre el logo y el pie — sin chip, título, subtítulo,
+// filas de información, píldora ni código de barras. El estilo por
+// tipo (festival/editorial/boleto/…) ya no afecta al diseño:
+// buildEventShareCardData lo sigue calculando (y los tests de datos
+// siguen afirmándolo), pero el layout no lo usa. La foto es el único
+// bloque flexible: su alto es todo lo que sobra tras reservar logo y
+// pie, con photoMinH como mínimo — por eso nunca queda hueco vacío.
 export function computeEventShareCardLayout(data, format) {
   const f = format || SHARE_CARD_FORMATS.story;
   const L = EVENT_SHARE_CARD_LAYOUT[f.id] || EVENT_SHARE_CARD_LAYOUT.story;
@@ -594,169 +546,12 @@ export function computeEventShareCardLayout(data, format) {
   const logoW = Math.round(L.logoH * (400 / 120));
   const logo = { x: Math.round((W - logoW) / 2), y: L.pad, w: logoW, h: L.logoH };
 
-  // En Post NO va la categoría (11 nov 2026, Jonathan: para ahorrar
-  // espacio): sin chip, el bloque de categoría no se reserva y la foto
-  // crece y se come ese espacio. En Historia se queda como está.
-  const category = f.id === 'post' ? '' : (data?.category || '').trim().toUpperCase();
-
-  // Desplazamiento de la foto dentro del marco (11 nov 2026, Jonathan:
-  // se arrastra en la hoja antes de guardar; solo vive en la sesión,
-  // no se guarda en la base). Viaja en `data.photoOffset` ({ x, y } en
-  // [-1, 1], 0 = centrada) y el layout lo normaliza: la vista previa y
-  // el canvas leen este mismo valor, así lo que se ve es lo que se
-  // descarga.
-  const photoOffset = normalizePhotoOffset(data?.photoOffset);
-
-  // En festival el título va en mayúsculas y más grande: se pasa a
-  // mayúsculas ANTES de medirlo, así la vista previa y el canvas
-  // cortan las líneas igual. El título se ajusta (fitEventShareCardTitle):
-  // hasta 3 líneas y fuente más chica si hace falta, para que quepa
-  // completo y nunca se corte con «…».
-  const titleSize = style === 'festival' ? L.titleSizeFestival : L.titleSize;
-  const titleText =
-    style === 'festival' ? (data?.title || '').toUpperCase() : data?.title || '';
-  const fittedTitle = fitEventShareCardTitle(titleText, maxW, L, titleSize);
-  const titleLines = fittedTitle.lines;
-  const fittedTitleSize = fittedTitle.size;
-
-  // En Post NO va la descripción (11 nov 2026, Jonathan: para ahorrar
-  // espacio): el subtítulo solo se produce en Historia. Sin subtítulo,
-  // la foto crece y se come ese espacio — la geometría ya lo contempla
-  // (subBlock = 0 en Post).
-  const showSubtitle =
-    f.id !== 'post' &&
-    ['editorial', 'experiencias', 'agenda'].includes(style) &&
-    (data?.subtitle || '').trim();
-  const subtitleLines = showSubtitle
-    ? wrapShareCardLines(data.subtitle, maxW, L.subSize, 600, L.subMaxLines)
-    : [];
-
-  const infoLines = (data?.infoLines || [])
-    .map((t) => truncateShareCardLine(t, maxW, L.infoSize, 600))
-    .filter(Boolean);
-
-  const pillText = eventPillText(data);
-  const pillW = pillText
-    ? measureShareCardText(pillText, L.pillSize, 700) + L.pillPadX * 2
-    : 0;
-  const pillH = L.pillSize + L.pillPadY * 2;
-
-  const bars =
-    style === 'boleto'
-      ? eventBarcodeBars(data?.slug, maxW - L.barcodePadX * 2)
-      : null;
-
-  const catBlock = category ? L.catGap + L.catSize : 0;
-  const titleBlockH = titleLines.length * fittedTitleSize * L.titleLineH;
-  const titleBlock = titleLines.length ? L.titleGap + titleBlockH : 0;
-  const subBlockH = subtitleLines.length * L.subSize * L.subLineH;
-  const subBlock = subtitleLines.length ? L.subGap + subBlockH : 0;
-  const infoBlockH = infoLines.length * L.infoSize * L.infoLineH;
-  const infoBlock = infoLines.length ? L.infoGap + infoBlockH : 0;
-  const pillBlock = pillText ? L.pillGap + pillH : 0;
-  const barcodeBlock = bars ? L.barcodeGap + L.barcodeH : 0;
   const footBlock = L.footGap + L.footSize;
-
   const photoH = Math.max(
     L.photoMinH,
-    H -
-      L.pad * 2 -
-      (L.logoH + L.logoGap) -
-      catBlock -
-      titleBlock -
-      subBlock -
-      infoBlock -
-      pillBlock -
-      barcodeBlock -
-      footBlock,
+    H - L.pad * 2 - (L.logoH + L.logoGap) - footBlock,
   );
-
-  let y = L.pad + L.logoH + L.logoGap;
-  const photo = { x: L.pad, y, w: maxW, h: photoH, radius: L.photoRadius };
-  y += photoH;
-
-  // firstGap es el hueco del primer bloque tras la foto: la plantilla
-  // lo aplica tal cual, así vista previa y canvas coinciden.
-  let firstGap = null;
-  const gapAfter = (g) => {
-    if (firstGap === null) firstGap = g;
-    return g;
-  };
-
-  let chip = null;
-  if (category) {
-    const g = gapAfter(L.catGap);
-    y += g;
-    chip = { text: category, x: W / 2, y: y + L.catSize / 2, size: L.catSize };
-    y += L.catSize;
-  }
-
-  let title = null;
-  if (titleLines.length) {
-    const g = gapAfter(L.titleGap);
-    y += g;
-    title = {
-      lines: titleLines,
-      x: W / 2,
-      y: y + (fittedTitleSize * L.titleLineH) / 2,
-      size: fittedTitleSize,
-      lineH: fittedTitleSize * L.titleLineH,
-    };
-    y += titleBlockH;
-  }
-
-  let subtitle = null;
-  if (subtitleLines.length) {
-    const g = gapAfter(L.subGap);
-    y += g;
-    subtitle = {
-      lines: subtitleLines,
-      x: W / 2,
-      y: y + (L.subSize * L.subLineH) / 2,
-      size: L.subSize,
-      lineH: L.subSize * L.subLineH,
-    };
-    y += subBlockH;
-  }
-
-  const info = [];
-  if (infoLines.length) {
-    const g = gapAfter(L.infoGap);
-    y += g;
-    infoLines.forEach((line, i) => {
-      info.push({
-        text: line,
-        x: W / 2,
-        y: y + (L.infoSize * L.infoLineH) / 2 + i * L.infoSize * L.infoLineH,
-        size: L.infoSize,
-      });
-    });
-    y += infoBlockH;
-  }
-
-  let pill = null;
-  if (pillText) {
-    const g = gapAfter(L.pillGap);
-    y += g;
-    pill = { text: pillText, x: Math.round((W - pillW) / 2), y, w: pillW, h: pillH };
-    y += pillH;
-  }
-
-  let barcode = null;
-  if (bars) {
-    const g = gapAfter(L.barcodeGap);
-    y += g;
-    barcode = {
-      x: L.pad,
-      y,
-      w: maxW,
-      h: L.barcodeH,
-      padX: L.barcodePadX,
-      padY: L.barcodePadY,
-      bars,
-    };
-    y += L.barcodeH;
-  }
+  const photo = { x: L.pad, y: L.pad + L.logoH + L.logoGap, w: maxW, h: photoH, radius: L.photoRadius };
 
   const footer = { y: H - L.pad - L.footSize / 2, size: L.footSize };
   // Pie con las 3 opciones en una fila (22 nov 2026): la píldora web
@@ -778,14 +573,16 @@ export function computeEventShareCardLayout(data, format) {
     height: H,
     logo,
     photo,
-    photoOffset,
-    firstGap,
-    chip,
-    title,
-    subtitle,
-    info,
-    pill,
-    barcode,
+    // firstGap es el hueco del primer bloque tras la foto: aquí el
+    // único bloque tras la foto es el pie, así que es footGap. La
+    // plantilla lo aplica tal cual, así vista previa y canvas coinciden.
+    firstGap: L.footGap,
+    chip: null,
+    title: null,
+    subtitle: null,
+    info: [],
+    pill: null,
+    barcode: null,
     footer,
     footerRow,
   };
@@ -815,105 +612,46 @@ export function drawEventShareCardCanvas(data, format, assets, layout) {
     ctx.drawImage(logoImg, geo.logo.x, geo.logo.y, geo.logo.w, geo.logo.h);
   }
 
-  // Foto (o bloque con la inicial si no hay foto). El desplazamiento
-  // que el usuario ajustó arrastrando en la hoja (geo.photoOffset)
-  // mueve la ventana de origen del cover: la vista previa aplica el
-  // mismo con object-position, así el PNG refleja exactamente lo que
-  // se ve.
+  // Foto (o bloque con la inicial si no hay foto). Versión imagen
+  // completa (10 dic 2026, Jonathan): dos capas dentro del mismo
+  // marco redondeado — abajo el mismo póster en cover, ampliado y
+  // difuminado para rellenar el hueco que deja el póster completo, y
+  // encima el póster nítido contenido (contain), centrado, sin
+  // recorte. Mismos valores que el ejemplo aprobado: blur 26 px,
+  // saturate 1.3 y brightness .62 en Oscura; saturate 1.15 y
+  // brightness 1.55 en Clara; velo rgba(8,8,10,.18) / rgba(255,255,255,.22).
+  // ctx.filter no existe en navegadores viejos: la asignación se
+  // ignora y el cover sin blur sigue rellenando (degradación aceptable).
   const p = geo.photo;
   ctx.save();
   roundRectPath(ctx, p.x, p.y, p.w, p.h, p.radius);
   ctx.clip();
   if (assets?.photo) {
-    drawCoverImage(ctx, assets.photo, p.x, p.y, p.w, p.h, geo.photoOffset);
+    ctx.save();
+    ctx.filter = palette.logoWhite
+      ? 'blur(26px) saturate(1.3) brightness(0.62)'
+      : 'blur(26px) saturate(1.15) brightness(1.55)';
+    // El cover ampliado 1.25× centrado: la ampliación evita que el
+    // blur deje bordes transparentes en el marco.
+    drawCoverImage(ctx, assets.photo, p.x - p.w * 0.125, p.y - p.h * 0.125, p.w * 1.25, p.h * 1.25);
+    ctx.restore();
+    ctx.fillStyle = palette.logoWhite ? 'rgba(8,8,10,0.18)' : 'rgba(255,255,255,0.22)';
+    ctx.fillRect(p.x, p.y, p.w, p.h);
+    drawContainImage(ctx, assets.photo, p.x, p.y, p.w, p.h);
   } else {
     ctx.fillStyle = palette.photoBg;
     ctx.fillRect(p.x, p.y, p.w, p.h);
     const initial = (data?.title || 'C').trim().charAt(0).toUpperCase() || 'C';
     ctx.fillStyle = palette.initial;
-    ctx.font = `800 ${Math.round(L.photoMinH * 0.45)}px ${SHARE_CARD_FONT_STACK}`;
+    ctx.font = `800 ${Math.round(Math.min(p.w, p.h) * 0.45)}px ${SHARE_CARD_FONT_STACK}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(initial, p.x + p.w / 2, p.y + p.h / 2);
   }
   ctx.restore();
 
-  // Chip de categoría en versales espaciadas.
-  if (geo.chip) {
-    const c = geo.chip;
-    ctx.font = `700 ${c.size}px ${SHARE_CARD_FONT_STACK}`;
-    ctx.fillStyle = palette.muted;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    const w = spacedWidth(ctx, c.text, 6);
-    drawSpacedText(ctx, c.text, c.x - w / 2, c.y, 6);
-  }
-
-  // Título, hasta 2 líneas.
-  if (geo.title) {
-    const n = geo.title;
-    ctx.font = `800 ${n.size}px ${SHARE_CARD_FONT_STACK}`;
-    ctx.fillStyle = palette.text;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    n.lines.forEach((line, i) => {
-      const w = spacedWidth(ctx, line, -1);
-      drawSpacedText(ctx, line, n.x - w / 2, n.y + i * n.lineH, -1);
-    });
-  }
-
-  // Subtítulo, hasta 2 líneas.
-  if (geo.subtitle) {
-    const s = geo.subtitle;
-    ctx.font = `600 ${s.size}px ${SHARE_CARD_FONT_STACK}`;
-    ctx.fillStyle = palette.sub;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    s.lines.forEach((line, i) => {
-      const w = ctx.measureText(line).width;
-      ctx.fillText(line, s.x - w / 2, s.y + i * s.lineH);
-    });
-  }
-
-  // Filas de información (fecha/hora y lugar).
-  for (const row of geo.info) {
-    ctx.font = `600 ${row.size}px ${SHARE_CARD_FONT_STACK}`;
-    ctx.fillStyle = palette.info;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    const w = ctx.measureText(row.text).width;
-    ctx.fillText(row.text, row.x - w / 2, row.y);
-  }
-
-  // Píldora (precio o «Cupo limitado»).
-  if (geo.pill) {
-    const pill = geo.pill;
-    ctx.fillStyle = palette.pillBg;
-    roundRectPath(ctx, pill.x, pill.y, pill.w, pill.h, pill.h / 2);
-    ctx.fill();
-    ctx.font = `700 ${L.pillSize}px ${SHARE_CARD_FONT_STACK}`;
-    ctx.fillStyle = palette.pillText;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    const textW = ctx.measureText(pill.text).width;
-    ctx.fillText(pill.text, pill.x + (pill.w - textW) / 2, pill.y + pill.h / 2);
-  }
-
-  // Código de barras decorativo (estilo boleto): tira con barras. En
-  // Oscura es tira blanca con barras negras; en Clara, tira negra con
-  // barras blancas para que se lea sobre fondo claro. No es un código
-  // real, no se escanea.
-  if (geo.barcode) {
-    const b = geo.barcode;
-    ctx.fillStyle = palette.barcodeBg;
-    roundRectPath(ctx, b.x, b.y, b.w, b.h, 20);
-    ctx.fill();
-    ctx.fillStyle = palette.barcodeBar;
-    const barH = b.h - b.padY * 2;
-    for (const bar of b.bars) {
-      ctx.fillRect(b.x + b.padX + bar.x, b.y + b.padY, bar.w, barH);
-    }
-  }
+  // Sin chip, título, subtítulo, información, píldora ni código de
+  // barras: la tarjeta es solo logo, foto completa y pie.
 
   // Pie con las 3 opciones en una fila (22 nov 2026): enlace web +
   // badges de App Store y Google Play (misma geometría que la vista
