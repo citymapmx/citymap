@@ -2,8 +2,8 @@
 // centrada de la tarjeta de negocios (PR #147) — tarjeta con las 4
 // esquinas redondeadas, entrada con scale-in-center, vista previa
 // chica y botones en flujo normal al final — pero con la tarjeta del
-// evento (5 estilos a elegir: Festival, Experiencias, Agenda, Póster
-// + datos y Póster libre; por defecto el automático por categoría) en
+// evento (2 estilos a elegir: Festival —«Historia Instagram»— y
+// Póster libre; por defecto el automático, que siempre es Festival) en
 // vez de la del negocio. Al presionar Compartir se genera un PNG con
 // el póster y los datos del evento, listo para Instagram/Facebook. El
 // «Compartir enlace» de abajo conserva el comportamiento anterior
@@ -15,10 +15,9 @@
 // y sin categoría) y dos temas: Oscura (la de siempre) y Clara (fondo
 // blanco, texto oscuro). Póster libre no usa formato: su tamaño es el
 // del póster. La foto se puede reposicionar arrastrándola en la vista
-// previa (11 nov 2026, Jonathan) en los estilos con la foto en cover;
-// en Póster libre el póster va en contain y no hay nada que
-// reposicionar.
-import React, { useRef, useState } from 'react';
+// previa (11 nov 2026, Jonathan) en Festival; en Póster libre el
+// póster va en contain y no hay nada que reposicionar.
+import React, { useEffect, useRef, useState } from 'react';
 import { useDataStore } from '../store/useDataStore.js';
 import { useUIStore } from '../store/useUIStore.js';
 import EventShareCardTemplate from './EventShareCardTemplate.jsx';
@@ -54,10 +53,16 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
   const cities = useDataStore((s) => s.cities);
   const [themeId, setThemeId] = useState('oscura');
   const [formatId, setFormatId] = useState('story');
-  // Estilo de la tarjeta (10 dic 2026, Jonathan): 'auto' = el
-  // automático por categoría (festival/experiencias/agenda) o uno de
-  // los 5 elegidos en el selector.
+  // Estilo de la tarjeta (10 dic 2026, Jonathan): 'auto' = Festival
+  // (Historia Instagram), el automático, o uno de los 2 elegidos en
+  // el selector.
   const [styleId, setStyleId] = useState('auto');
+  // Proporción real del póster (ancho / alto), medida por la plantilla
+  // al cargar la foto: Póster libre adapta su tamaño a ella. Sin ella,
+  // la vista previa calculaba el alto con el 4:5 por defecto y un
+  // póster más alto (p. ej. el Croquetón 3:4) se recortaba por abajo
+  // con el pie a medias (captura de Jonathan, 10 dic 2026).
+  const [photoAspect, setPhotoAspect] = useState(null);
   const [status, setStatus] = useState('idle'); // idle | generating | error
   const [error, setError] = useState('');
   const [photoFailed, setPhotoFailed] = useState(false);
@@ -87,6 +92,11 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
   // Póster libre no usa formato: su tamaño es el del póster.
   const isLibre = style === 'libre';
   const data = buildEventShareCardData(event, { cityName, style });
+  // Al cambiar la foto (otro evento), la proporción medida se olvida
+  // y vuelve al 4:5 por defecto hasta que cargue la nueva.
+  useEffect(() => {
+    setPhotoAspect(null);
+  }, [data.photoUrl]);
   // Sin foto, la tarjeta sale sin esa parte (nunca rota): el fallo de
   // carga quita el dato y la geometría se recalcula sin él. El tema
   // (Oscura/Clara) viaja en el dato para que la vista previa y el PNG
@@ -95,6 +105,11 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
   let exportData = data;
   if (photoFailed) exportData = { ...exportData, photoUrl: null };
   exportData = { ...exportData, theme: themeId, photoOffset };
+  // Póster libre: la proporción medida viaja en el dato para que la
+  // vista previa (plantilla y hueco) y el PNG usen el tamaño real del
+  // póster; sin ella, el hueco se quedaba en el 4:5 por defecto y la
+  // tarjeta se recortaba por abajo con el pie a medias.
+  if (isLibre && photoAspect) exportData = { ...exportData, photoAspect };
 
   // Arrastre de la foto (11 nov 2026, Jonathan): arrastrar la vista
   // previa mueve la foto dentro del marco. Eventos de puntero (ratón
@@ -340,11 +355,12 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
           ))}
         </div>
 
-        {/* Selector de estilo (10 dic 2026, Jonathan): Festival,
-            Experiencias, Agenda, Póster + datos y Póster libre, en
-            chips con scroll horizontal. «Automático» es el estilo por
-            categoría y es el valor por defecto; al elegir uno, ese
-            queda fijo para la vista previa y el PNG. */}
+        {/* Selector de estilo (10 dic 2026, Jonathan): Festival
+            («Historia Instagram») y Póster libre, en chips con scroll
+            horizontal. «Automático» es Festival y es el valor por
+            defecto; al elegir uno, ese queda fijo para la vista previa
+            y el PNG. El chip Automático dice solo «Automático», sin
+            sufijo con el estilo (antes repetía el primero). */}
         <div style={{ marginTop: 10, marginBottom: 8 }}>
           <div
             style={{
@@ -383,7 +399,7 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
                 whiteSpace: 'nowrap',
               }}
             >
-              Automático · {EVENT_SHARE_CARD_STYLE_LIST.find((s) => s.id === autoStyle)?.label || autoStyle}
+              Automático
             </button>
             {EVENT_SHARE_CARD_STYLE_LIST.map((s) => (
               <button
@@ -445,6 +461,7 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
               data={exportData}
               format={format}
               onPhotoError={() => setPhotoFailed(true)}
+              onPhotoAspect={setPhotoAspect}
             />
           </div>
         </div>
