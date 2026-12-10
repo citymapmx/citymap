@@ -533,6 +533,14 @@ export default function CityGuide() {
       try { await dbService.trackAnalyticsEvent(bizId, type, activeCity); } catch (e) { console.error(e); }
   }, [activeCity]);
 
+  // Visita a un evento (10 dic 2026): se registra con el id del evento
+  // (columna event_id de analytics) y el negocio si lo tiene. No usar
+  // trackEvent: ese manda el id como biz_id y el evento no es un negocio.
+  const trackEventView = useCallback(async (ev) => {
+    if (!ev?.id) return;
+    try { await dbService.trackAnalyticsEvent(ev.biz_id || null, "view_event", ev.city_slug || activeCity, { event_id: ev.id }); } catch (e) { console.error(e); }
+  }, [activeCity]);
+
 useEffect(() => {
     (async () => {
       // Limpieza de caché por versión (Punto 9)
@@ -1134,11 +1142,27 @@ useEffect(() => {
     setSelectedEvent(ev);
     const targetPath = eventUrl(ev);
     routerNavigate(targetPath, { state: { background: location } });
-    // Business analytics has a business FK; event IDs must never be sent as biz IDs.
-    if (ev.biz_id) trackEvent(ev.biz_id, "view_event");
+    // La visita se cuenta en el efecto de selectedEvent (abajo): así
+    // cuentan también los pines del mapa, los eventos relacionados y
+    // los enlaces directos, que no pasan por aquí.
     window.gtag?.('event', 'view_event', { event_id:ev.id, city_slug:activeCity });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trackEvent, activeCity, location]);
+
+  // Contar la visita cada vez que se abre un evento, venga de donde
+  // venga (toque en tarjeta, pin del mapa, evento relacionado dentro
+  // del modal, enlace directo): todos desembocan en selectedEvent. El
+  // ref evita contar dos veces el mismo abierto (la ficha repone
+  // selectedEvent con la foto nueva sin cambiar el id) y al cerrar se
+  // olvida, así reabrir el mismo evento sí cuenta de nuevo.
+  const lastCountedEventIdRef = useRef(null);
+  useEffect(() => {
+    const ev = selectedEvent;
+    if (!ev?.id) { lastCountedEventIdRef.current = null; return; }
+    if (lastCountedEventIdRef.current === ev.id) return;
+    lastCountedEventIdRef.current = ev.id;
+    trackEventView(ev);
+  }, [selectedEvent, trackEventView]);
 
   const doAuth = async () => {
     const uid = await handleAuth();

@@ -28,6 +28,35 @@ export const DASHBOARD_ANALYTICS_PERIODS = ["7", "30", "90", "all"];
 // evento) no es actividad del negocio y queda fuera, como hasta ahora.
 export const ANALYTICS_COUNTED_TYPES = ["view", "phone", "whatsapp", "menu_order", "maps", "website"];
 
+// Visitas a eventos: el conteo arranca el 10 dic 2026, cuando Jonathan
+// pidió contarlas. Las filas view_event anteriores (solo eventos con
+// negocio, sin event_id) no se mezclan: quedan fuera por fecha local.
+export const EVENT_VIEWS_START_YMD = "2026-12-10";
+
+// Filas view_event desde el inicio del conteo, dentro del periodo.
+export function eventViewsInPeriod(rows, period, now = new Date()) {
+  return analyticsInPeriod(rows, period, now).filter(
+    (a) => a?.event_type === "view_event" && a?.created_at && ymdLocal(new Date(a.created_at)) >= EVENT_VIEWS_START_YMD
+  );
+}
+
+// Conteo de visitas a eventos en el periodo elegido.
+export function countEventViews(rows, period, now = new Date()) {
+  return eventViewsInPeriod(rows, period, now).length;
+}
+
+// Visitas a eventos en las últimas 24 horas (ventana móvil, no día
+// calendario), también desde el inicio del conteo.
+export function countEventViewsLast24h(rows, now = new Date()) {
+  const since = now.getTime() - 24 * 60 * 60 * 1000;
+  return (rows || []).filter((a) => {
+    if (a?.event_type !== "view_event" || !a?.created_at) return false;
+    const t = new Date(a.created_at).getTime();
+    if (!Number.isFinite(t) || t < since || t > now.getTime()) return false;
+    return ymdLocal(new Date(a.created_at)) >= EVENT_VIEWS_START_YMD;
+  }).length;
+}
+
 export function ymdLocal(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
