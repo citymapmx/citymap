@@ -76,20 +76,54 @@ export default async function handler(req, res) {
         break;
       }
       
-      case 'customer.subscription.deleted':
+      case 'customer.subscription.deleted': {
+        const subscription = event.data.object;
+        const customer_id = subscription.customer;
+
+        // La suscripción se acabó: el negocio baja al plan Gratuito
+        // (PLAN-E1, 9 dic 2026). Antes solo se escribía plan_status y
+        // nada en la app lo leía, así que el plan de pago quedaba para
+        // siempre aunque ya no se pagara. Los IDs de Stripe NO se borran:
+        // son la marca anti-repetición de la prueba (si vuelve a
+        // suscribirse, no recibe otra prueba gratis).
+        const { error } = await supabase
+          .from('businesses')
+          .update({
+            plan: 'free',
+            plan_status: 'canceled',
+          })
+          .eq('stripe_customer_id', customer_id);
+
+        if (error) throw error;
+        console.log(`Plan bajado a Gratuito para el cliente ${customer_id} (suscripción eliminada)`);
+        break;
+      }
+
       case 'customer.subscription.updated': {
         const subscription = event.data.object;
         const status = subscription.status; // active, trialing, past_due, canceled, unpaid
         const customer_id = subscription.customer;
 
-        // Buscar el negocio por customer_id y actualizar su estado.
         // 'trialing' es un plan activo (prueba gratis): no debe marcarse
         // como vencido cuando Stripe avisa del cambio de estado.
+        // 'canceled' = la suscripción terminó: el plan baja a Gratuito,
+        // igual que al eliminarse (PLAN-E1). 'past_due'/'unpaid' solo
+        // marcan el estado: el plan se mantiene mientras Stripe reintenta
+        // el cobro. 'canceling' = cancelada al final del periodo pagado:
+        // el plan sigue activo hasta entonces, pero la app ya puede
+        // decirlo (PLAN-E2).
+        const update = {};
+        if (status === 'canceled') {
+          update.plan = 'free';
+          update.plan_status = 'canceled';
+        } else if (status === 'active' || status === 'trialing') {
+          update.plan_status = subscription.cancel_at_period_end ? 'canceling' : 'active';
+        } else {
+          update.plan_status = status === 'unpaid' ? 'canceled' : 'past_due';
+        }
         const { error } = await supabase
           .from('businesses')
-          .update({
-            plan_status: status === 'active' || status === 'trialing' ? 'active' : (status === 'canceled' || status === 'unpaid' ? 'canceled' : 'past_due')
-          })
+          .update(update)
           .eq('stripe_customer_id', customer_id);
 
         if (error) throw error;

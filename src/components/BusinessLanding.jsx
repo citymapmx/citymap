@@ -16,6 +16,7 @@ import { useCountUp } from "../hooks/useCountUp.js";
 import { useTranslation } from "../hooks/useTranslation.js";
 import { Reveal } from "./ui/Reveal.jsx";
 import { safeAreaTop } from "../lib/safeArea.js";
+import { sb } from "../lib/supabase.js";
 
 // Cifra con conteo animado: sube de 0 a su valor cuando la sección entra en
 // pantalla (una sola vez). Antes de eso muestra el valor tal cual.
@@ -182,6 +183,41 @@ export default function BusinessLanding({ T, dark, navigate, user, myBizList, on
   // destacado (destacado = pro). 'fideliza' es clave propia desde
   // 15 nov 2026: sin este caso caería a 'free'.
   const rawPlan = myBizList?.[0]?.plan || "free";
+  const biz = myBizList?.[0];
+  // Cancelar la suscripción (PLAN-E2, 9 dic 2026): el botón vive bajo
+  // «Tu plan actual», solo cuando el negocio tiene suscripción en Stripe
+  // (los planes puestos a mano en el admin no tienen nada que cancelar).
+  const [cancelState, setCancelState] = useState({ status: "idle" }); // idle | busy | done | error
+  const cancelSubscription = async () => {
+    if (!biz?.stripe_subscription_id || cancelState.status === "busy") return;
+    if (!window.confirm(t("cuenta_cancelar_confirm", "¿Cancelar tu suscripción? Tu plan sigue activo hasta el final del periodo pagado y después tu negocio baja al plan Gratuito."))) return;
+    setCancelState({ status: "busy" });
+    try {
+      const apiUrl = window.location.origin.includes('localhost') || window.location.origin.includes('capacitor')
+        ? 'https://citymap.mx/api/stripe-checkout'
+        : '/api/stripe-checkout';
+      const res = await fetch(apiUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sb._token || localStorage.getItem("cg_t") || ""}`,
+        },
+        // La cancelación vive en el endpoint del checkout (mismo
+        // endpoint, acción distinta) para no superar el límite de 12
+        // funciones serverless del plan Hobby de Vercel.
+        body: JSON.stringify({ action: "cancel", biz_id: biz.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Error al cancelar");
+      const end = data.current_period_end ? new Date(data.current_period_end * 1000) : null;
+      setCancelState({ status: "done", end });
+      // Recargar para que plan_status ('canceling') se vea al instante.
+      await useDataStore.getState().loadMyBiz(user?.id);
+    } catch (e) {
+      console.error(e);
+      setCancelState({ status: "error", message: e.message });
+    }
+  };
   const currentPlanKey = rawPlan === "premium" ? "elite" : ["pro", "destacado"].includes(rawPlan) ? "pro" : rawPlan === "elite" ? "elite" : rawPlan === "fideliza" ? "fideliza" : "free";
   const isCurrent = p => Boolean(myBizList?.length) && p.key === currentPlanKey;
 
@@ -404,6 +440,23 @@ export default function BusinessLanding({ T, dark, navigate, user, myBizList, on
                   <p style={{ minHeight: 34, margin: '7px 0 18px', fontSize: 12, lineHeight: 1.5, color: muted }}>{priceNote(p)}</p>
                   <div className="plans-features">{p.features.map(f => <div className="plans-feature" key={f}><span aria-hidden="true" style={{ color: p.key === 'pro' || p.key === 'fideliza' ? planAccent : muted, fontSize: 15 }}>✓</span><span>{f}</span></div>)}</div>
                   <button className="plans-action" disabled={btn.disabled} onClick={btn.onClick} style={{ background: p.key === 'pro' ? accent : p.key === 'fideliza' ? planAccent : 'transparent', border: `1px solid ${p.key === 'pro' ? accent : p.key === 'fideliza' ? planAccent : line}`, color: p.key === 'pro' || p.key === 'fideliza' ? (dark ? '#101827' : '#FFFFFF') : ink }}>{btn.label}</button>
+                  {/* Cancelar la suscripción (PLAN-E2, 9 dic 2026): bajo
+                      «Tu plan actual», solo si el negocio tiene suscripción
+                      en Stripe. Se cancela al final del periodo pagado; el
+                      plan sigue activo hasta entonces y después baja a
+                      Gratuito por webhook (PLAN-E1). */}
+                  {isCurrent(p) && p.key !== "free" && biz?.stripe_subscription_id && (
+                    cancelState.status === "done" ? (
+                      <p style={{ fontSize: 13, lineHeight: 1.5, color: muted, textAlign: "center", margin: "12px 0 0" }}>{cancelState.end ? t("cuenta_cancelada_hasta", `Tu suscripción se cancela el ${cancelState.end.toLocaleDateString(lang === "en" ? "en-US" : "es-MX", { day: "numeric", month: "long", year: "numeric" })}. Después tu negocio baja al plan Gratuito.`, { date: cancelState.end.toLocaleDateString(lang === "en" ? "en-US" : "es-MX", { day: "numeric", month: "long", year: "numeric" }) }) : t("cuenta_cancelada_periodo", "Tu suscripción se cancela al final del periodo pagado. Después tu negocio baja al plan Gratuito.")}</p>
+                    ) : biz?.plan_status === "canceling" ? (
+                      <p style={{ fontSize: 13, lineHeight: 1.5, color: muted, textAlign: "center", margin: "12px 0 0" }}>{t("cuenta_cancelada_periodo", "Tu suscripción se cancela al final del periodo pagado. Después tu negocio baja al plan Gratuito.")}</p>
+                    ) : (
+                      <>
+                        <button onClick={cancelSubscription} disabled={cancelState.status === "busy"} style={{ width: "100%", background: "transparent", border: "none", color: muted, fontSize: 13, fontWeight: 600, cursor: "pointer", padding: "12px 0 0", textDecoration: "underline" }}>{cancelState.status === "busy" ? t("cuenta_cancelando", "Cancelando…") : t("cuenta_cancelar_suscripcion", "Cancelar suscripción")}</button>
+                        {cancelState.status === "error" && <p style={{ fontSize: 12, color: "#D94F3D", textAlign: "center", margin: "8px 0 0" }}>{cancelState.message}</p>}
+                      </>
+                    )
+                  )}
                   <section aria-label={t("cuenta_vista_previa_plan", `Vista previa del plan ${p.name}`, { name: p.name })} style={{ marginTop: 24, paddingTop: 20, borderTop: `1px solid ${line}`, color: muted }}>
                     <Reveal><h3 style={{ fontSize: 13, fontWeight: 600, textAlign: "center", margin: "0 0 8px" }}>{t("cuenta_asi_se_vera", "Así se verá tu negocio")}</h3></Reveal>
                     {/* Insignia «Ejemplo» (15 nov 2026): la tarjeta y los

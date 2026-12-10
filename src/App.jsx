@@ -363,19 +363,18 @@ export default function CityGuide() {
     setAddBizForm(bizToForm(first));
   }, [showAddBiz, editBizId, user, myBizList, setEditBizId, setAddBizForm]);
 
-  // Regreso de Stripe: leer ?success=true / ?canceled=true una sola vez y
-  // limpiar la URL para no repetir el aviso al recargar.
+  // Regreso de Stripe: leer ?success=true una sola vez y limpiar la URL
+  // para no repetir el aviso al recargar. ?canceled=true se lee DESPUÉS
+  // de quitar el splash de arranque (init, junto al remove de
+  // boot-splash): el toast vive 3 s y el splash (z-index 9999999) lo
+  // tapa, así que dispararlo al montar no se ve en un arranque frío.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('success') === 'true') {
       payReturnRef.current = { success: true, trial: params.get('trial') === '1' };
-    } else if (params.get('canceled') === 'true') {
-      toast$('Pago cancelado. Tu plan no cambió.');
-    } else {
-      return;
+      window.history.replaceState({}, '', window.location.pathname);
     }
-    window.history.replaceState({}, '', window.location.pathname);
-  }, [toast$]);
+  }, []);
 
   // Confirmar el pago al volver: recargar los negocios y ver si el plan ya
   // quedó activo (el webhook puede tardar unos segundos).
@@ -605,6 +604,14 @@ useEffect(() => {
       // La carga inicial terminó: quitar la pantalla de arranque (index.html).
       // Desde aquí cubre la pantalla React (BrandSplash / splash de ciudad).
       document.getElementById("boot-splash")?.remove();
+
+      // Regreso de Stripe cancelado (PLAN-E3): avisar AHORA que ya se ve
+      // la app. El toast vive 3 s y el boot-splash (z-index 9999999) lo
+      // tapaba: dispararlo al montar no se veía en un arranque frío.
+      if (new URLSearchParams(window.location.search).get('canceled') === 'true') {
+        toast$('Pago cancelado. Tu plan no cambió.');
+        window.history.replaceState({}, '', window.location.pathname);
+      }
       
       if (u?.id) {
          

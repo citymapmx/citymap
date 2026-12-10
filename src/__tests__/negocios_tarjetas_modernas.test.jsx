@@ -173,7 +173,7 @@ describe('Modal de registro: abrirlo ya no navega al inicio', () => {
     expect(src).toContain('setShowAddBiz(true)');
     // Con negocio existente abre su edición en vez de un registro nuevo.
     expect(src).toContain('setEditBizId(first.id)');
-    expect(src).toContain('<Route path="/precios" element={<Navigate to="/negocios" replace />} />');
+    expect(src).toContain('<Route path="/precios" element={<Navigate to={{ pathname: "/negocios", search: location.search }} replace />} />');
     expect(src).not.toContain('PlansPage');
   });
 

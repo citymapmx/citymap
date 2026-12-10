@@ -214,8 +214,11 @@ export default function AppRouter(props) {
           <div inert={showDetail || undefined}><Routes location={contentLocation}>
             {/* /precios ya no existe como página: redirige a /negocios, LA
                 página de planes (10 nov 2026). Se mantiene la ruta para no
-                romper enlaces ni marcadores viejos. */}
-            <Route path="/precios" element={<Navigate to="/negocios" replace />} />
+                romper enlaces ni marcadores viejos. La búsqueda se
+                conserva: el regreso de Stripe (?canceled=true) llegaba
+                aquí y se perdía antes de que App pudiera leer el aviso
+                (PLAN-E3, 9 dic 2026). */}
+            <Route path="/precios" element={<Navigate to={{ pathname: "/negocios", search: location.search }} replace />} />
             <Route path="/negocios" element={<BusinessLanding T={T} dark={dark} navigate={navigate} user={user} myBizList={myBizList} onBusinessTap={handleCardTap} onAddBiz={() => { if (!user) { setShowAuth(true); return; } const first = myBizList?.[0]; if (first) { setEditBizId(first.id); setAddBizForm(bizToForm(first)); setShowAddBiz(true); return; } setShowAddBiz(true); }} onStartPaidPlan={startPaidPlan} setShowAuth={setShowAuth} />} />
             
             <Route path="/:city/:slug/menu" element={<MenuView T={T} dark={dark} navigate={navigate} />} />

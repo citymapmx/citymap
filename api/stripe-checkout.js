@@ -73,6 +73,14 @@ export default async function handler(req, res) {
   }
   const user = caller.user;
 
+  // Cancelar la suscripción (PLAN-E2, 9 dic 2026): vive en este mismo
+  // endpoint para no superar el límite de 12 funciones serverless del
+  // plan Hobby de Vercel (el próximo endpoint nuevo exige consolidar
+  // funciones o subir de plan). El cliente manda { action: 'cancel', biz_id }.
+  if (req.body?.action === 'cancel') {
+    return cancelSubscription(req, res, stripe, user);
+  }
+
   try {
     const { biz_id, plan_id, interval, host_url, currency: clientCurrency } = req.body;
     const currency = (clientCurrency || 'mxn').toLowerCase();
@@ -188,7 +196,7 @@ export default async function handler(req, res) {
       mode: 'subscription',
       ...(trialDays ? { subscription_data: { trial_period_days: trialDays } } : {}),
       success_url: `${host}/cuenta?success=true&session_id={CHECKOUT_SESSION_ID}${trialDays ? '&trial=1' : ''}`,
-      cancel_url: `${host}/precios?canceled=true`,
+      cancel_url: `${host}/negocios?canceled=true`,
       client_reference_id: biz_id, // Para saber a qué negocio aplicar el plan
       metadata: {
         // El user_id verificado, no el del cuerpo: es lo que lee el
@@ -202,5 +210,90 @@ export default async function handler(req, res) {
   } catch (error) {
     console.error("Stripe Checkout Error:", error);
     res.status(500).json({ error: error.message });
+  }
+}
+
+// Cancelar la suscripción de un plan (PLAN-E2, 9 dic 2026): el modal
+// promete «Cancela cuando quieras» pero no había forma de hacerlo desde
+// la app. El dueño cancela aquí mismo, desde su plan actual en /negocios.
+//
+// La cancelación es al final del periodo pagado (cancel_at_period_end):
+// el negocio conserva su plan hasta entonces y después Stripe lo elimina,
+// con lo que el webhook lo baja a Gratuito (PLAN-E1). Cancelar de
+// inmediato le quitaría al dueño días que ya pagó.
+// No usa el portal de Stripe: no necesita nada activado en el Dashboard,
+// solo STRIPE_SECRET_KEY (la misma que el checkout).
+async function cancelSubscription(req, res, stripe, user) {
+  try {
+    const { biz_id } = req.body || {};
+    if (!biz_id) {
+      return res.status(400).json({ error: 'Falta biz_id' });
+    }
+
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!serviceRoleKey) {
+      return res.status(500).json({ error: 'Falta configurar SUPABASE_SERVICE_ROLE_KEY en Vercel' });
+    }
+    const supabase = createClient(SUPABASE_URL, serviceRoleKey);
+    const { data: business, error: businessError } = await supabase
+      .from('businesses')
+      .select('owner_id,stripe_subscription_id,plan')
+      .eq('id', biz_id)
+      .maybeSingle();
+    if (businessError) {
+      console.error('Stripe Cancel business lookup failed:', businessError.message);
+      return res.status(500).json({ error: 'No se pudo verificar el negocio' });
+    }
+    if (!business) {
+      return res.status(404).json({ error: 'Negocio no encontrado' });
+    }
+    if (business.owner_id !== user.id && !isAdminUser(user)) {
+      return res.status(403).json({ error: 'Forbidden: solo el dueño del negocio puede cancelar su plan' });
+    }
+    if (!business.stripe_subscription_id) {
+      return res.status(400).json({ error: 'Este negocio no tiene una suscripción activa en Stripe' });
+    }
+
+    // Leer la suscripción para no cancelar dos veces ni una ya borrada.
+    let subscription;
+    try {
+      subscription = await stripe.subscriptions.retrieve(business.stripe_subscription_id);
+    } catch (err) {
+      // La suscripción ya no existe en Stripe: el plan debería haber
+      // bajado por webhook; si no, se baja aquí para no dejarlo colgado.
+      if (err?.statusCode === 404 || err?.code === 'resource_missing') {
+        await supabase.from('businesses').update({ plan: 'free', plan_status: 'canceled' }).eq('id', biz_id);
+        return res.status(200).json({ canceled: true, already_gone: true, current_period_end: null });
+      }
+      throw err;
+    }
+    if (subscription.status === 'canceled' || subscription.status === 'incomplete_expired') {
+      return res.status(400).json({ error: 'La suscripción ya está cancelada' });
+    }
+    if (subscription.cancel_at_period_end) {
+      return res.status(200).json({ canceled: true, already_canceled: true, current_period_end: subscription.current_period_end || null });
+    }
+
+    const updated = await stripe.subscriptions.update(business.stripe_subscription_id, {
+      cancel_at_period_end: true,
+    });
+
+    // Marcarlo en la base de inmediato (sin esperar al webhook, que puede
+    // tardar o fallar): la app ya puede mostrar que se cancela al final
+    // del periodo. El webhook lo confirma y luego baja el plan a Gratuito.
+    try {
+      await supabase.from('businesses').update({ plan_status: 'canceling' }).eq('id', biz_id);
+    } catch (err) {
+      console.error('Stripe Cancel plan_status update failed:', err?.message);
+    }
+
+    return res.status(200).json({
+      canceled: true,
+      already_canceled: false,
+      current_period_end: updated.current_period_end || null,
+    });
+  } catch (error) {
+    console.error('Stripe Cancel Error:', error);
+    return res.status(500).json({ error: error.message });
   }
 }
