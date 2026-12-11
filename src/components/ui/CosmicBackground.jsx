@@ -1,4 +1,22 @@
-const CosmicBackground = ({ light = false }) => {
+import { useEffect, useState } from "react";
+
+// Aurora que pausa tapada (11 dic 2026, hallazgo 1 de la auditoría de
+// desperdicio, elección de Jonathan): con `paused` (una vista opaca la
+// cubre por completo: mapa completo, menú, ficha, detalle de evento;
+// ver src/lib/auroraCovered.js) o con la app en segundo plano, las 5
+// manchas se quedan quietas con animation-play-state: paused — mismo
+// fotograma, sin salto al reanudar — y dejan de re-desenfocar el
+// cristal de encima cada frame. Cuando se ve, se ve EXACTAMENTE igual
+// que siempre: mismos colores, mismo movimiento y mismo blur(36px);
+// quitar el blur sería decisión aparte con captura.
+const CosmicBackground = ({ light = false, paused = false }) => {
+  const [hidden, setHidden] = useState(() => typeof document !== "undefined" && document.hidden);
+  useEffect(() => {
+    const onVisibility = () => setHidden(document.hidden);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+  const animationPlayState = paused || hidden ? "paused" : "running";
   return (
     <div style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", zIndex: 0, background: light ? "transparent" : "#0F172A", overflow: "hidden", pointerEvents: "none" }}>
       {/* Fondo oscuro con aurora boreal en TODO el fondo (29 nov 2026,
@@ -112,6 +130,7 @@ const CosmicBackground = ({ light = false }) => {
               background: light ? "radial-gradient(ellipse, rgba(134,239,172,0.55) 0%, rgba(134,239,172,0) 70%)" : "radial-gradient(ellipse, rgba(52,211,153,0.30) 0%, rgba(52,211,153,0) 70%)",
               animation: "auroraDrift 9s ease-in-out infinite",
               animationDelay: "-4s",
+              animationPlayState,
             }}
           />
           <div
@@ -121,6 +140,7 @@ const CosmicBackground = ({ light = false }) => {
               background: light ? "radial-gradient(ellipse, rgba(125,211,252,0.52) 0%, rgba(125,211,252,0) 70%)" : "radial-gradient(ellipse, rgba(56,189,248,0.26) 0%, rgba(56,189,248,0) 70%)",
               animation: "auroraDriftAlt 10s ease-in-out infinite",
               animationDelay: "-11s",
+              animationPlayState,
             }}
           />
           <div
@@ -130,6 +150,7 @@ const CosmicBackground = ({ light = false }) => {
               background: light ? "radial-gradient(ellipse, rgba(167,139,250,0.50) 0%, rgba(167,139,250,0) 70%)" : "radial-gradient(ellipse, rgba(45,212,191,0.20) 0%, rgba(45,212,191,0) 70%)",
               animation: "auroraDrift 8s ease-in-out infinite",
               animationDelay: "-7s",
+              animationPlayState,
             }}
           />
           <div
@@ -139,6 +160,7 @@ const CosmicBackground = ({ light = false }) => {
               background: light ? "radial-gradient(ellipse, rgba(253,186,116,0.48) 0%, rgba(253,186,116,0) 70%)" : "radial-gradient(ellipse, rgba(56,189,248,0.22) 0%, rgba(56,189,248,0) 70%)",
               animation: "auroraDriftAlt 10s ease-in-out infinite",
               animationDelay: "-2s",
+              animationPlayState,
             }}
           />
           <div
@@ -148,6 +170,7 @@ const CosmicBackground = ({ light = false }) => {
               background: light ? "radial-gradient(ellipse, rgba(94,234,212,0.46) 0%, rgba(94,234,212,0) 70%)" : "radial-gradient(ellipse, rgba(52,211,153,0.20) 0%, rgba(52,211,153,0) 70%)",
               animation: "auroraDrift 9s ease-in-out infinite",
               animationDelay: "-9s",
+              animationPlayState,
             }}
           />
         </div>

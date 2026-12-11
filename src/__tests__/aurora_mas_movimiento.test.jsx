@@ -85,9 +85,9 @@ describe('aurora variante B: más movimiento, mismo contraste', () => {
   it('la aurora ya no es solo de modo oscuro: en claro va la versión pastel con el mismo movimiento', () => {
     const app = read('../App.jsx');
     // Las dos monturas oscuras siguen, y ahora hay dos claras.
-    const mounts = [...app.matchAll(/\{dark && <CosmicBackground \/>\}/g)];
+    const mounts = [...app.matchAll(/\{dark && <CosmicBackground( paused=\{auroraCovered\})? \/>\}/g)];
     expect(mounts.length).toBe(2);
-    const lightMounts = [...app.matchAll(/\{!dark && <CosmicBackground light \/>\}/g)];
+    const lightMounts = [...app.matchAll(/\{!dark && <CosmicBackground light( paused=\{auroraCovered\})? \/>\}/g)];
     expect(lightMounts.length).toBe(2);
   });
 });
