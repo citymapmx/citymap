@@ -763,33 +763,40 @@ useEffect(() => {
       if (u?.id) {
          
         setUser(u);
-        let myProf = await useAuthStore.getState().loadProfile(u.id);
-        
-        if (myProf && (!myProf.name || !myProf.avatar_url) && u.user_metadata) {
-          const mName = u.user_metadata.full_name || u.user_metadata.name;
-          const mAv = u.user_metadata.avatar_url || u.user_metadata.picture;
-          if ((!myProf.name && mName) || (!myProf.avatar_url && mAv)) {
-            const updates = {};
-            if (!myProf.name && mName) updates.name = mName;
-            if (!myProf.avatar_url && mAv) updates.avatar_url = mAv;
-            const savedCity = localStorage.getItem("cg_city_slug");
-            if (!myProf.city && savedCity) updates.city = savedCity;
-            
-            if (Object.keys(updates).length > 0) {
-              await dbService.updateUserProfile(u.id, updates);
-              myProf = { ...myProf, ...updates };
+        // Arranque logueado en paralelo (auditoría de desperdicio,
+        // 11 dic 2026): perfil, favoritos, eventos guardados, negocios
+        // propios e itinerarios solo dependen del id del usuario, no
+        // entre sí; antes cada uno esperaba al anterior. El ajuste de
+        // nombre/avatar/ciudad del perfil sí depende del perfil y va
+        // dentro de su rama. `myBizLoaded` se sigue esperando porque
+        // el enlace ?manage= de abajo lo necesita.
+        const loadProfileWithFixes = async () => {
+          let myProf = await useAuthStore.getState().loadProfile(u.id);
+          if (myProf && (!myProf.name || !myProf.avatar_url) && u.user_metadata) {
+            const mName = u.user_metadata.full_name || u.user_metadata.name;
+            const mAv = u.user_metadata.avatar_url || u.user_metadata.picture;
+            if ((!myProf.name && mName) || (!myProf.avatar_url && mAv)) {
+              const updates = {};
+              if (!myProf.name && mName) updates.name = mName;
+              if (!myProf.avatar_url && mAv) updates.avatar_url = mAv;
+              const savedCity = localStorage.getItem("cg_city_slug");
+              if (!myProf.city && savedCity) updates.city = savedCity;
+              if (Object.keys(updates).length > 0) {
+                await dbService.updateUserProfile(u.id, updates);
+                myProf = { ...myProf, ...updates };
+              }
             }
           }
-        }
-        
-         
-        setProfile(myProf);
-        await loadFavs(u.id);
-        await loadSavedEvents(u.id);
-        const myBizLoaded = await loadMyBiz(u.id);
-        
-        const myItin = await dbService.getUserItineraries(u.id);
-         
+          setProfile(myProf);
+          return myProf;
+        };
+        const [, , , myBizLoaded, myItin] = await Promise.all([
+          loadProfileWithFixes(),
+          loadFavs(u.id),
+          loadSavedEvents(u.id),
+          loadMyBiz(u.id),
+          dbService.getUserItineraries(u.id),
+        ]);
         useDataStore.getState().setMyItineraries(myItin);
 
         // Asociar token de push al usuario recién autenticado
@@ -1235,8 +1242,7 @@ useEffect(() => {
   const doAuth = async () => {
     const uid = await handleAuth();
     if (uid) {
-      await loadFavs(uid);
-      await loadSavedEvents(uid);
+      await Promise.all([loadFavs(uid), loadSavedEvents(uid)]);
       setShowAuth(false);
       toast$("Bienvenido a CityMap");
     }

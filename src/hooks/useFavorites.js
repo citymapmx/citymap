@@ -68,12 +68,12 @@ export function useFavorites({ sb, user, setShowAuth, toast$ }) {
       return; 
     }
     try { 
-      // Load favorites
-      const r = await sb.get("favorites", `?user_id=eq.${uid}&select=biz_id`); 
-      setFavIds(r.map(f => f.biz_id)); 
-      
-      // Load collections
-      const c = await sb.get("collections", `?user_id=eq.${uid}&order=created_at.desc`);
+      // Favoritos y colecciones en paralelo: solo dependen del uid.
+      const [r, c] = await Promise.all([
+        sb.get("favorites", `?user_id=eq.${uid}&select=biz_id`),
+        sb.get("collections", `?user_id=eq.${uid}&order=created_at.desc`),
+      ]);
+      setFavIds(r.map(f => f.biz_id));
       if (c && c.length > 0) {
         setCollections(c);
         didMigrate.current = true;

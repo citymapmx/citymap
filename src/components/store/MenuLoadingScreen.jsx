@@ -58,20 +58,22 @@ export default function MenuLoadingScreen({ business = null, storeLabel = 'menú
           Las barras usan el color del tema atenuado (loadBar) con el
           pulso de siempre; sin foto ni animación de logo. El logo y el
           nombre de arriba no cambian. */}
+      <div style={{ animation: 'menuSkeletonPulse 1.4s ease-in-out infinite' }}>
       {[0, 1].map((cat) => (
         <div key={cat} aria-hidden="true" style={{ marginBottom: 24 }}>
-          <div style={{ height: 21, width: cat === 0 ? '46%' : '38%', background: loadBar, borderRadius: 6, marginBottom: 12, animation: 'menuSkeletonPulse 1.4s ease-in-out infinite' }} />
+          <div style={{ height: 21, width: cat === 0 ? '46%' : '38%', background: loadBar, borderRadius: 6, marginBottom: 12 }} />
           <div style={{ borderRadius: 20, border: menuTheme ? `1px solid ${menuHexAlpha(menuTheme.text, '33')}` : `1px solid ${effectiveDark ? '#3F3F46' : '#F3F4F6'}`, background: menuTheme ? 'transparent' : (effectiveDark ? '#232326' : '#FFFFFF'), overflow: 'hidden' }}>
             {[0, 1, 2].map((row) => (
               <div key={row} style={{ padding: '12px 16px', borderBottom: row < 2 ? `1px solid ${menuTheme ? menuHexAlpha(menuTheme.text, '14') : (effectiveDark ? '#3F3F46' : '#F3F4F6')}` : 'none' }}>
-                <div style={{ height: 17, width: `${[62, 48, 70][row]}%`, background: loadBar, borderRadius: 4, animation: 'menuSkeletonPulse 1.4s ease-in-out infinite' }} />
-                <div style={{ height: 15, width: '88%', background: loadBar, borderRadius: 4, marginTop: 6, animation: 'menuSkeletonPulse 1.4s ease-in-out infinite' }} />
-                <div style={{ height: 18, width: 56, background: loadBar, borderRadius: 4, marginTop: 8, animation: 'menuSkeletonPulse 1.4s ease-in-out infinite' }} />
+                <div style={{ height: 17, width: `${[62, 48, 70][row]}%`, background: loadBar, borderRadius: 4 }} />
+                <div style={{ height: 15, width: '88%', background: loadBar, borderRadius: 4, marginTop: 6 }} />
+                <div style={{ height: 18, width: 56, background: loadBar, borderRadius: 4, marginTop: 8 }} />
               </div>
             ))}
           </div>
         </div>
       ))}
+      </div>
     </div>
   );
 }
@@ -92,9 +94,11 @@ export function MenuSectionSkeleton({ title = null, dark = false }) {
           <h3 style={{ fontSize: 21, fontWeight: 800, color: dark ? '#F87171' : '#EF4444', margin: 0, letterSpacing: '-0.5px', textTransform: 'uppercase' }}>{title}</h3>
         </div>
       )}
+      <div style={{ animation: 'menuSkeletonPulse 1.4s ease-in-out infinite' }}>
       {[1, 2, 3].map((row) => (
-        <div key={row} aria-hidden="true" style={{ height: 84, borderRadius: 14, margin: '0 16px 12px 16px', background: bar, animation: 'menuSkeletonPulse 1.4s ease-in-out infinite' }} />
+        <div key={row} aria-hidden="true" style={{ height: 84, borderRadius: 14, margin: '0 16px 12px 16px', background: bar }} />
       ))}
+      </div>
     </div>
   );
 }

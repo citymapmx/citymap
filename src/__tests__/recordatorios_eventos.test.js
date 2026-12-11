@@ -394,8 +394,9 @@ describe('recordatorios: cableado (fuente)', () => {
     expect(src).toContain("sb.upsert('event_favorites'");
     expect(src).toContain("sb.delWhere2('event_favorites'");
     expect(src).toContain("sb.get('event_favorites'");
-    expect(src).toContain('await loadSavedEvents(u.id);');
-    expect(src).toContain('await loadSavedEvents(uid);');
+    // En paralelo con el resto del arranque logueado (detalles chicos).
+    expect(src).toContain('loadSavedEvents(u.id),');
+    expect(src).toContain('Promise.all([loadFavs(uid), loadSavedEvents(uid)])');
   });
   it('vercel.json tiene el cron diario de recordatorios en send-notification a las 15:00 UTC', () => {
     const raw = fs.readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8');

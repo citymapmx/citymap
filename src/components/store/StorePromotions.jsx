@@ -1,6 +1,6 @@
 import React,{useEffect,useState,memo} from 'react';
 import {getProductPriceLabel,getProductDisplayPrice} from '../../lib/menuPricing.js';
-import {isPromotionActive,getPromotionProduct,promotionScheduleLabel} from '../../lib/menuPromotions.js';
+import {isPromotionActive,getPromotionProduct,promotionScheduleLabel,validatePromotion} from '../../lib/menuPromotions.js';
 import {getThumbUrl} from '../../lib/utils.js';
 
 // Memoizado (hallazgo #8): el padre (BusinessStore) re-renderiza por
@@ -10,7 +10,27 @@ import {getThumbUrl} from '../../lib/utils.js';
 // re-pintando solo este componente.
 export default memo(function StorePromotions({products = [],intent,timeZone,T,onSelect}) {
   const [now,setNow]=useState(()=>new Date());
-  useEffect(()=>{const update=()=>setNow(new Date());const timer=setInterval(update,15000);window.addEventListener('focus',update);document.addEventListener('visibilitychange',update);return()=>{clearInterval(timer);window.removeEventListener('focus',update);document.removeEventListener('visibilitychange',update);};},[]);
+  // Sin promos que puedan activarse (ninguna, deshabilitadas, inválidas,
+  // de otra modalidad o ya vencidas) no hay tick de 15 s: el componente
+  // ni se pinta y antes repintaba igual para siempre. Si hay una vigente
+  // o programada, el tick sigue para que entre/salga a su hora; al
+  // vencerse la última, `hasScheduledPromotion` cae y el tick se apaga.
+  const todayInZone=(()=>{try{return new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}catch{return null;}})();
+  const hasScheduledPromotion=products.some(product=>{
+    const promo=product?.promotion;
+    return promo?.enabled && Number(product.price)>0 && product.is_available!==false && !validatePromotion(promo)
+      && (!promo.intents?.length || promo.intents.includes(intent))
+      && (!promo.ends_on || !todayInZone || promo.ends_on>=todayInZone);
+  });
+  useEffect(()=>{
+    if(!hasScheduledPromotion) return undefined;
+    const update=()=>setNow(new Date());
+    update();
+    const timer=setInterval(update,15000);
+    window.addEventListener('focus',update);
+    document.addEventListener('visibilitychange',update);
+    return()=>{clearInterval(timer);window.removeEventListener('focus',update);document.removeEventListener('visibilitychange',update);};
+  },[hasScheduledPromotion,products,intent,timeZone]);
   const active=products.filter(product=>isPromotionActive(product,{now,timeZone,intent}));
   if(!active.length) return null;
   return <section aria-label="Promociones del menú" style={{margin:'4px 0 18px'}}>

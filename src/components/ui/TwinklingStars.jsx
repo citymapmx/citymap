@@ -45,7 +45,6 @@ const TwinklingStars = () => {
           position: absolute;
           background: rgba(255, 255, 255, 0.9);
           border-radius: 50%;
-          box-shadow: 0 0 6px rgba(255, 255, 255, 0.5);
           animation: twinkleStar 3s ease-in-out infinite;
         }
         @media (prefers-reduced-motion: reduce) {
