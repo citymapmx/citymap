@@ -8,8 +8,8 @@ import { useUIStore } from "../../store/useUIStore.js";
 import { useDataStore } from "../../store/useDataStore.js";
 import { useTranslation } from "../../hooks/useTranslation.js";
 import {
-  MENU_CAROUSEL_AUTOPLAY_MS,
   MENU_CAROUSEL_SWIPE_MIN_PX,
+  createMenuCarouselAutoplay,
   loadMenuMinPrices,
   menuBusinessesForCity,
   formatMenuPrice,
@@ -23,10 +23,12 @@ import {
 // cocina (10 dic 2026, Jonathan): la ciudad no se muestra, y si el
 // negocio no tiene cocina la línea no sale.
 //
-// Comportamiento: solo negocios CON menú de la ciudad activa (filas en
-// store_categories + precio mínimo de comida, ver lib/menuCarousel.js);
-// rota solo cada 5 s; se desliza con el dedo y con puntos; al
-// interactuar se pausa y ya no gira solo en esta visita. Sin menús en la
+// Comportamiento: solo negocios CON menú ACTIVO de la ciudad activa
+// (plan de pago + filas en store_categories + precio mínimo de comida,
+// ver lib/menuCarousel.js); rota solo cada 5 s; se desliza con el dedo
+// y con puntos; al interactuar se pausa y se REANUDA solo tras 8 s sin
+// tocarlo (10 dic 2026: antes la pausa era para siempre en esa visita
+// y el carrusel «no tenía movimiento automático»). Sin menús en la
 // ciudad no se muestra nada. Mientras la consulta ligera no resuelve,
 // reserva el hueco exacto (156 px) para que lo de abajo no salte al
 // aparecer, como BannerSlider.
@@ -66,10 +68,10 @@ export default function MenuCarousel({ T }) {
   const mapPins = useDataStore(s => s.mapPins);
   const [idx, setIdx] = React.useState(0);
   const [dir, setDir] = React.useState(1);
-  const [paused, setPaused] = React.useState(false);
   const [minPrices, setMinPrices] = React.useState(null);
   const touchRef = React.useRef({ x: 0, y: 0, moved: false });
   const suppressClickRef = React.useRef(false);
+  const autoplayRef = React.useRef(null);
 
   // Una sola consulta ligera, AL MONTAR (10 dic 2026: antes se pedía
   // en ocioso con hasta 3 s de espera y el carrusel tardaba segundos en
@@ -92,21 +94,57 @@ export default function MenuCarousel({ T }) {
     [pool, minPrices, activeCity]
   );
   const count = items.length;
+  const safeIdx = count === 0 ? 0 : idx % count;
 
-  // Precarga de la foto del primer slide (10 dic 2026: la foto tardaba
-  // en aparecer porque solo se pedía al montar el slide). Un thumb de
-  // 400 px calienta la caché del navegador y del service worker antes de
-  // que el usuario vea la tarjeta.
+  // Autoplay cada 5 s, con el controlador del lib (la lógica de
+  // pausa/reanudación se prueba con temporizadores falsos, ver
+  // banner_menus_carrusel.test.jsx). El intervalo ya no se reinicia en
+  // cada avance: el controlador usa setIdx funcional, sin cerrar sobre
+  // `idx`, así la cadencia es estable.
+  React.useEffect(() => {
+    if (count <= 1) {
+      if (autoplayRef.current) { autoplayRef.current.stop(); autoplayRef.current = null; }
+      return;
+    }
+    const ctrl = createMenuCarouselAutoplay({
+      onTick: () => { setDir(1); setIdx((prev) => (prev + 1) % count); },
+    });
+    autoplayRef.current = ctrl;
+    ctrl.start();
+    return () => {
+      ctrl.stop();
+      if (autoplayRef.current === ctrl) autoplayRef.current = null;
+    };
+  }, [count]);
+
+  // Al interactuar, el autoplay se pausa y se reanuda solo tras
+  // MENU_CAROUSEL_RESUME_MS sin tocarlo (el controlador programa la
+  // reanudación; si se vuelve a tocar antes, el temporizador reinicia).
+  const pauseAutoplay = React.useCallback(() => { autoplayRef.current?.pause(); }, []);
+
+  // Precarga de las fotos del slide actual Y del siguiente (10 dic
+  // 2026, Jonathan: en Humo Parrilla el área de la foto se veía en
+  // blanco mientras el texto ya estaba). Antes solo se precargaba la
+  // primera y solo en 400w, pero con el srcset el navegador pide el
+  // candidato de 800w en teléfonos 3x y esa transformación en frío
+  // tarda ~1,4 s: se calientan LOS DOS candidatos del srcset (400w y
+  // 800w, ~8–16 KB) de ambos slides, así la caché del navegador y del
+  // service worker los sirve al instante cuando el slide entra. La
+  // transformación sigue siendo más rápida que la URL directa (medido
+  // 10 dic 2026: original 21 KB en 3,0 s; thumb 400w 7,5 KB en 1,1 s),
+  // así que no se cambia a la directa.
   React.useEffect(() => {
     if (count === 0) return;
-    const first = items[0];
-    if (!first?.photo) return;
-    const img = new Image();
-    img.src = getThumbUrl(first.photo, 400);
-  }, [items, count]);
+    const urls = new Set();
+    for (const it of [items[safeIdx], items[(safeIdx + 1) % count]]) {
+      if (!it?.photo) continue;
+      for (const w of SRCSET_CARD) urls.add(getThumbUrl(it.photo, w));
+    }
+    urls.forEach((u) => { const img = new Image(); img.src = u; });
+  }, [items, count, safeIdx]);
 
   // Al cambiar de ciudad el carrusel vuelve al primero y reanuda.
-  React.useEffect(() => { setIdx(0); setDir(1); setPaused(false); }, [activeCity]);
+  React.useEffect(() => { setIdx(0); setDir(1); autoplayRef.current?.reset(); }, [activeCity]);
 
   const goTo = (i) => {
     if (count <= 1) return;
@@ -119,16 +157,8 @@ export default function MenuCarousel({ T }) {
     setIdx(target);
   };
 
-  // Autoplay cada 5 s; al interactuar se pausa (paused) y ya no gira
-  // solo. El temporizador se reinicia en cada cambio, como BannerSlider.
-  React.useEffect(() => {
-    if (count <= 1 || paused) return;
-    const interval = setInterval(() => {
-      setDir(1);
-      setIdx((prev) => (prev + 1) % count);
-    }, MENU_CAROUSEL_AUTOPLAY_MS);
-    return () => clearInterval(interval);
-  }, [count, paused, idx]);
+  // Autoplay vive en el controlador (ver arriba): sin temporizador
+  // propio en el componente.
 
   // Sin precios todavía: se reserva el hueco exacto del carrusel para
   // que lo de abajo no salte cuando aparece. Si ya se cargó y no hay
@@ -142,7 +172,6 @@ export default function MenuCarousel({ T }) {
   }
   if (count === 0) return null;
 
-  const safeIdx = idx % count;
   const item = items[safeIdx];
 
   const openMenu = () => {
@@ -166,8 +195,9 @@ export default function MenuCarousel({ T }) {
     const dx = t.clientX - touchRef.current.x;
     const dy = t.clientY - touchRef.current.y;
     if (Math.abs(dx) > MENU_CAROUSEL_SWIPE_MIN_PX && Math.abs(dx) > Math.abs(dy)) {
-      // Deslizar también pausa el autoplay.
-      setPaused(true);
+      // Deslizar también pausa el autoplay (se reanuda solo tras 8 s
+      // sin tocarlo, ver pauseAutoplay).
+      pauseAutoplay();
       if (dx < 0) goTo(idx + 1);
       else goTo(idx - 1);
     }
@@ -178,8 +208,8 @@ export default function MenuCarousel({ T }) {
     }
   };
 
-  // Tocar un punto también pausa el autoplay.
-  const onDot = (i) => { setPaused(true); goTo(i); };
+  // Tocar un punto también pausa el autoplay (se reanuda solo).
+  const onDot = (i) => { pauseAutoplay(); goTo(i); };
 
   return (
     <section aria-label={t("menu_carousel_titulo", "Menús para pedir")} style={{ margin: "6px 20px 8px" }}>
@@ -207,17 +237,25 @@ export default function MenuCarousel({ T }) {
             onTouchEnd={onTouchEnd}
           >
             {item.photo ? (
-              <OptimizedImage
-                src={getThumbUrl(item.photo, 400)}
-                widthRequest={400}
-                priority
-                srcSetWidths={SRCSET_CARD}
-                sizes="(max-width: 640px) 58vw, 400px"
-                alt=""
-                style={{ width: "58%", height: "100%", objectFit: "cover", flexShrink: 0 }}
-              />
+              // Contenedor con fondo gris/oscuro DETRÁS de la foto (10 dic
+              // 2026, Jonathan: en Humo Parrilla el área se veía en blanco
+              // mientras la foto cargaba, porque el <img> es transparente
+              // hasta que llega y detrás solo estaba la tarjeta blanca en
+              // modo claro). Mientras carga se ve el gris; al cargar, la
+              // foto lo tapa por completo.
+              <div aria-hidden="true" style={{ width: "58%", height: "100%", flexShrink: 0, background: dark ? "#232326" : "#d9dee6", position: "relative", overflow: "hidden" }}>
+                <OptimizedImage
+                  src={getThumbUrl(item.photo, 400)}
+                  widthRequest={400}
+                  priority
+                  srcSetWidths={SRCSET_CARD}
+                  sizes="(max-width: 640px) 58vw, 400px"
+                  alt=""
+                  style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                />
+              </div>
             ) : (
-              <div aria-hidden="true" style={{ width: "58%", height: "100%", background: dark ? "#232326" : "#e8ecf0", flexShrink: 0 }} />
+              <div aria-hidden="true" style={{ width: "58%", height: "100%", background: dark ? "#232326" : "#d9dee6", flexShrink: 0 }} />
             )}
             <div style={{ flex: 1, minWidth: 0, padding: "12px", display: "flex", flexDirection: "column", justifyContent: "center", gap: 2, textAlign: "left" }}>
               <div style={{ fontSize: 15, fontWeight: 800, color: T.text, lineHeight: 1.25, flexShrink: 0, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{item.name}</div>
