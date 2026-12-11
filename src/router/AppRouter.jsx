@@ -134,6 +134,7 @@ export default function AppRouter(props) {
     OwnerStatsView,
     LoyaltyCardView,
     ScanView,
+    homeCacheAvailable,
     startPaidPlan
   } = props;
 
@@ -173,7 +174,7 @@ export default function AppRouter(props) {
 
   // Show detail overlay on top of HomeView
   return (
-    <ErrorBoundary>
+    <ErrorBoundary resetKey={pathname} hasCachedContent={homeCacheAvailable}>
       <Suspense fallback={<LoaderFallback/>}>
 
         {/* ── HOME VIEW ──────────────────────────────────────────────────

@@ -2,13 +2,28 @@ import {useEffect, useRef, useState} from 'react';
 import {useTranslation} from '../hooks/useTranslation.js';
 import {useUIStore} from '../store/useUIStore.js';
 import {getT} from '../lib/constants.js';
-import {isOnline, isChunkError, retryPageLoad} from '../lib/loadRecovery.js';
+import {
+  canAutoRetryLoadFailure,
+  claimAutoRetryLoadFailure,
+  isChunkError,
+  isLoadTimeoutError,
+  isOnline,
+  isTransientLoadError,
+  retryPageLoad,
+} from '../lib/loadRecovery.js';
+import ThreeDots from './ui/ThreeDots.jsx';
 
-// Opción A (16 nov 2026, Jonathan): aviso mínimo y centrado, sin tarjeta
-// ni botón. Sin conexión, la sección vuelve sola al recuperar la conexión
-// (reintento automático al evento 'online'); el reintentar manual queda
-// solo como enlace de texto cuando ya hay conexión pero la sección sigue
-// sin cargar, nunca como botón grande apagado.
+// Vista de fallo de carga (rediseño 11 dic 2026, reporte de Jonathan:
+// «me aparece mucho eso y se ve mal»). Antes era texto mínimo sobre la
+// aurora pastel, con icono de wifi tachado y «Comprueba tu conexión»
+// aunque hubiera conexión: parecía «sin internet» y se veía lavada.
+// Ahora: fondo opaco del tema (la aurora no se cuela), tarjeta sobria
+// acorde a la app en claro y oscuro, icono y mensaje según la causa
+// distinguible (sin conexión / carga que tardó / sección que no llegó
+// / problema al mostrar), y mientras el reintento automático con
+// espera está en curso se ve «Estamos reintentando», no un error.
+// Sin conexión sigue sin botón inútil: la sección vuelve sola al
+// recuperar la conexión (evento 'online').
 function WifiOffIcon({color}) {
   return (
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -21,13 +36,43 @@ function WifiOffIcon({color}) {
   );
 }
 
-export default function LoadFailureView({error, fullPage = false, recovering = false}) {
+function RefreshIcon({color}) {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+      <path d="M21 3v6h-6" />
+    </svg>
+  );
+}
+
+function AlertIcon({color}) {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 8v5" />
+      <circle cx="12" cy="16.5" r="1.2" fill={color} stroke="none" />
+    </svg>
+  );
+}
+
+export default function LoadFailureView({
+  error,
+  fullPage = false,
+  recovering = false,
+  autoRetry = false,
+  hasCachedContent = false,
+}) {
   const { t } = useTranslation();
   const T = getT(useUIStore(state => state.dark));
   const [online, setOnline] = useState(isOnline);
   const [wasOffline, setWasOffline] = useState(() => !isOnline());
   const wasOfflineRef = useRef(!isOnline());
   const retriedRef = useRef(false);
+  const autoRetryClaimRef = useRef(null);
+  const [autoRetrying, setAutoRetrying] = useState(
+    () => Boolean(autoRetry && !recovering && error && canAutoRetryLoadFailure(error)),
+  );
+
   useEffect(() => {
     const update = () => {
       const value = isOnline();
@@ -47,20 +92,162 @@ export default function LoadFailureView({error, fullPage = false, recovering = f
     window.addEventListener('offline', update);
     return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update); };
   }, [error]);
-  const title = !online ? t('comun_sin_conexion', 'Sin conexión') : wasOffline ? t('comun_conexion_restablecida', 'Conexión restablecida') : isChunkError(error) ? t('comun_no_pudimos_cargar', 'No pudimos cargar esta sección') : t('comun_algo_salio_mal', 'Algo salió mal');
-  const message = !online ? t('comun_necesita_internet', 'Vuelve sola cuando tengas internet.') : wasOffline ? t('comun_ya_puedes_reintentar', 'Ya puedes reintentar para continuar donde estabas.') : t('comun_comprueba_conexion', 'Comprueba tu conexión e inténtalo de nuevo.');
-  return <div style={{minHeight: fullPage ? '100dvh' : 'calc(100dvh - 190px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, boxSizing: 'border-box', background: fullPage ? T.bg : 'transparent'}}>
-    <section role="status" aria-live="polite" style={{textAlign: 'center', fontFamily: 'inherit', color: T.text}}>
-      <div style={{width: 56, height: 56, borderRadius: '50%', background: T.iconBg, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px'}}><WifiOffIcon color={T.sub} /></div>
-      <h2 style={{fontSize: 17, fontWeight: 700, margin: '0 0 6px', color: T.text}}>{title}</h2>
-      <p style={{fontSize: 13.5, color: T.sub, lineHeight: 1.55, margin: '0 auto', maxWidth: 280}}>{message}</p>
-      {recovering ? (
-        <p style={{fontSize: 13.5, color: T.sub, margin: '14px 0 0'}}>{t('comun_recuperando_seccion', 'Recuperando la sección…')}</p>
-      ) : online ? (
-        <button type="button" onClick={() => retryPageLoad(error)} style={{marginTop: 14, background: 'none', border: 0, padding: 0, color: T.text, fontSize: 14, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3}}>
-          {t('comun_reintentar', 'Reintentar')}
-        </button>
-      ) : null}
-    </section>
-  </div>;
+
+  // Reintento automático con espera y tope (loadRecovery.js): si la
+  // recarga vuelve a caer, el segundo intento de un fallo de carga
+  // limpia las cachés del SW para romper una mezcla de versiones; la
+  // caché de datos de localStorage queda intacta y la home repinta
+  // con ella. Agotados los intentos, se muestra la pantalla final.
+  useEffect(() => {
+    if (!autoRetry || recovering || !online || !error || wasOfflineRef.current) return undefined;
+    if (!autoRetryClaimRef.current) {
+      autoRetryClaimRef.current = claimAutoRetryLoadFailure(error);
+    }
+    const claim = autoRetryClaimRef.current;
+    if (!claim) {
+      setAutoRetrying(false);
+      return undefined;
+    }
+    setAutoRetrying(true);
+    const timer = setTimeout(() => {
+      const result = retryPageLoad(error, {
+        clearStaleAssets: claim.attempt >= 2 && isTransientLoadError(error),
+      });
+      Promise.resolve(result)
+        .then(ok => { if (!ok) setAutoRetrying(false); })
+        .catch(() => setAutoRetrying(false));
+    }, claim.delayMs);
+    return () => clearTimeout(timer);
+  }, [autoRetry, recovering, online, error]);
+
+  const isRecovering = recovering || autoRetrying;
+  const timedOut = isLoadTimeoutError(error);
+  const chunkFailed = isChunkError(error);
+
+  let title;
+  let message;
+  let Icon = AlertIcon;
+  if (!online) {
+    title = t('comun_sin_conexion', 'Sin conexión');
+    message = t('comun_necesita_internet', 'Vuelve sola cuando tengas internet.');
+    Icon = WifiOffIcon;
+  } else if (isRecovering) {
+    title = t('comun_estamos_reintentando', 'Estamos reintentando');
+    message = hasCachedContent
+      ? t('comun_reintentando_con_cache', 'Un momento: volverás a ver tu contenido guardado.')
+      : t('comun_reintentando_carga', 'Un momento, estamos cargando de nuevo.');
+    Icon = RefreshIcon;
+  } else if (wasOffline) {
+    title = t('comun_conexion_restablecida', 'Conexión restablecida');
+    message = t('comun_ya_puedes_reintentar', 'Ya puedes reintentar para continuar donde estabas.');
+    Icon = RefreshIcon;
+  } else if (timedOut) {
+    title = t('comun_carga_tardando', 'La carga está tardando');
+    message = hasCachedContent
+      ? t('comun_tienes_contenido_guardado', 'Tienes contenido guardado en este dispositivo. Reintenta para volver a verlo.')
+      : t('comun_conexion_activa_sin_respuesta', 'Tu conexión sigue activa, pero esta sección no respondió. Inténtalo de nuevo.');
+    Icon = RefreshIcon;
+  } else if (chunkFailed) {
+    title = t('comun_no_pudimos_cargar', 'No pudimos cargar esta sección');
+    message = hasCachedContent
+      ? t('comun_tienes_contenido_guardado', 'Tienes contenido guardado en este dispositivo. Reintenta para volver a verlo.')
+      : t('comun_actualizacion_o_conexion_lenta', 'Puede ser una actualización reciente o una conexión lenta. Inténtalo de nuevo.');
+    Icon = RefreshIcon;
+  } else {
+    title = t('comun_algo_salio_mal', 'Algo salió mal');
+    message = hasCachedContent
+      ? t('comun_tienes_contenido_guardado', 'Tienes contenido guardado en este dispositivo. Reintenta para volver a verlo.')
+      : t('comun_problema_al_mostrar', 'Ocurrió un problema al mostrar esta sección. Inténtalo de nuevo.');
+  }
+
+  return (
+    <div style={{
+      minHeight: fullPage ? '100dvh' : 'calc(100dvh - 190px)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: 20,
+      boxSizing: 'border-box',
+      // Fondo opaco del tema siempre: en sección era transparente y la
+      // aurora pastel se colaba detrás del texto (lo que se veía mal).
+      background: T.bg,
+    }}>
+      <section
+        role="status"
+        aria-live="polite"
+        style={{
+          width: '100%',
+          maxWidth: 360,
+          boxSizing: 'border-box',
+          textAlign: 'center',
+          fontFamily: 'inherit',
+          color: T.text,
+          background: T.card,
+          border: `1px solid ${T.border}`,
+          borderRadius: 24,
+          boxShadow: T.shadowLg,
+          padding: '30px 24px 26px',
+        }}
+      >
+        {fullPage ? (
+          <img
+            src="/logo-brand.png"
+            alt="CityMap"
+            width={132}
+            style={{
+              width: 132,
+              maxWidth: '60%',
+              objectFit: 'contain',
+              display: 'block',
+              margin: '0 auto 22px',
+              filter: T.dark ? undefined : 'brightness(0)',
+            }}
+          />
+        ) : null}
+        <div style={{
+          width: 56,
+          height: 56,
+          borderRadius: '50%',
+          background: T.iconBg,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          margin: '0 auto 16px',
+        }}>
+          <Icon color={T.sub} />
+        </div>
+        <h2 style={{fontSize: 19, fontWeight: 800, letterSpacing: '-0.01em', margin: '0 0 8px', color: T.text}}>
+          {title}
+        </h2>
+        <p style={{fontSize: 14, color: T.sub, lineHeight: 1.55, margin: '0 auto', maxWidth: 300}}>
+          {message}
+        </p>
+        {isRecovering ? (
+          <div style={{display: 'flex', justifyContent: 'center', marginTop: 20}}>
+            <ThreeDots size={8} gap={7} color={T.sub} />
+          </div>
+        ) : online ? (
+          <button
+            type="button"
+            onClick={() => retryPageLoad(error)}
+            style={{
+              marginTop: 20,
+              minHeight: 46,
+              padding: '12px 28px',
+              borderRadius: 999,
+              border: 0,
+              background: T.text,
+              color: T.bg,
+              fontSize: 14.5,
+              fontWeight: 700,
+              fontFamily: 'inherit',
+              cursor: 'pointer',
+            }}
+          >
+            {t('comun_reintentar', 'Reintentar')}
+          </button>
+        ) : null}
+      </section>
+    </div>
+  );
 }

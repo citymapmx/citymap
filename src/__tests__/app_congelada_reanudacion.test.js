@@ -37,13 +37,13 @@ describe('lazyWithTimeout: tope y reintento', () => {
     await assertion;
   });
 
-  it('reintenta una vez un import colgado y luego tira el error', async () => {
+  it('reintenta con espera un import colgado y luego tira el error', async () => {
     vi.useFakeTimers();
     let calls = 0;
     const hanging = () => { calls += 1; return new Promise(() => {}); };
     const pending = loadLazyModule(hanging, { timeoutMs: 100, retries: 1 });
     const assertion = expect(pending).rejects.toThrow(/timed out/);
-    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(1000); // 100 timeout + 700 espera + 100 timeout
     await assertion;
     expect(calls).toBe(2);
   });
@@ -54,7 +54,7 @@ describe('lazyWithTimeout: tope y reintento', () => {
       calls += 1;
       return calls === 1 ? Promise.reject(new Error('boom')) : Promise.resolve({ default: 'ok' });
     };
-    await expect(loadLazyModule(flaky, { timeoutMs: 1000, retries: 1 })).resolves.toEqual({ default: 'ok' });
+    await expect(loadLazyModule(flaky, { timeoutMs: 1000, retries: 1, retryDelaysMs: [0] })).resolves.toEqual({ default: 'ok' });
     expect(calls).toBe(2);
   });
 
@@ -68,9 +68,9 @@ describe('lazyWithTimeout: tope y reintento', () => {
     expect(isStaleAssetError(error)).toBe(false);
   });
 
-  it('constantes: 8 s de tope, 1 reintento', () => {
+  it('constantes: 8 s de tope, 2 reintentos con espera (11 dic 2026)', () => {
     expect(LAZY_IMPORT_TIMEOUT_MS).toBe(8000);
-    expect(LAZY_IMPORT_RETRIES).toBe(1);
+    expect(LAZY_IMPORT_RETRIES).toBe(2);
   });
 
   it('lazyWithTimeout devuelve un componente perezoso de React', () => {
