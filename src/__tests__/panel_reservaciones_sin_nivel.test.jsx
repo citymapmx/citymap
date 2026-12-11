@@ -42,12 +42,12 @@ describe('panel de Reservaciones del dueño: sin Nivel del Negocio, lista primer
     expect(owner).not.toContain('setShowShareCard(true)');
   });
 
-  it('la lógica de nivel queda guardada para volverla a poner: lib y widget existen, sin render', () => {
-    // El cálculo (calculateTierProgress, getBizTier) sigue en el lib y
-    // el componente sigue en su archivo; solo dejó de renderizarse en
-    // el panel. La ficha pública conserva su iconito de nivel.
+  it('la lógica de nivel queda guardada para volverla a poner: el lib existe, sin render', () => {
+    // El cálculo (calculateTierProgress, getBizTier) sigue en el lib.
+    // El widget (GamificationWidget.jsx) se borró el 11 dic 2026 en la
+    // limpieza de huérfanos tanda 1; si se retoma, se reconstruye desde
+    // el lib. La ficha pública conserva su iconito de nivel.
     expect(existsSync(join(here, '../lib/gamification.js'))).toBe(true);
-    expect(existsSync(join(here, '../components/admin/GamificationWidget.jsx'))).toBe(true);
     const gamification = read('../lib/gamification.js');
     expect(gamification).toContain('calculateTierProgress');
     expect(gamification).toContain('getBizTier');

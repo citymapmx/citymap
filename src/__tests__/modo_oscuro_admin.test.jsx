@@ -44,7 +44,6 @@ import AdminDashboardTab from '../components/admin/AdminDashboardTab.jsx';
 import StoreProductsTab from '../components/store/StoreProductsTab.jsx';
 import StoreOptionsTab from '../components/store/StoreOptionsTab.jsx';
 import StoreMonetizationTab from '../components/store/StoreMonetizationTab.jsx';
-import GamificationWidget from '../components/admin/GamificationWidget.jsx';
 
 const lum = (hex) => {
   const c = hex.replace('#', '');
@@ -236,30 +235,6 @@ describe('tienda: botones sobre T.green llevan texto oscuro en oscuro', () => {
     const src = read('../components/store/StoreCategoriesTab.jsx');
     expect(src).toContain("color: T.dark ? '#18181B' : '#FFFFFF'");
     expect(src).not.toContain("background: T.green, color: '#fff'");
-  });
-});
-
-describe('GamificationWidget: insignia de nivel legible en ambos modos', () => {
-  it('en oscuro el nivel Oro lleva texto oscuro sobre dorado (antes blanco, 1,40:1)', () => {
-    MOCK_CTX.dark = true;
-    const html = renderToStaticMarkup(React.createElement(GamificationWidget, { ownerView: { rating: 4.8, reviews_count: 120 } }));
-    expect(html).toContain('background:#FFD700');
-    expect(html).toContain('color:#18181B');
-    expect(html).not.toContain('color:#fff');
-    MOCK_CTX.dark = false;
-  });
-
-  it('en oscuro «Nuevo» usa fondo del tema (antes #f1f5f9 fijo con texto claro, 1,00:1)', () => {
-    MOCK_CTX.dark = true;
-    const html = renderToStaticMarkup(React.createElement(GamificationWidget, { ownerView: { rating: 0, reviews_count: 0 } }));
-    expect(html).toContain('background:#2D2D31');
-    expect(html).not.toContain('background:#f1f5f9');
-    MOCK_CTX.dark = false;
-  });
-
-  it('en claro «Nuevo» queda igual que antes (#F1F5F9)', () => {
-    const html = renderToStaticMarkup(React.createElement(GamificationWidget, { ownerView: { rating: 0, reviews_count: 0 } }));
-    expect(html).toContain('background:#F1F5F9');
   });
 });
 

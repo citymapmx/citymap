@@ -204,10 +204,9 @@ describe('render estático: Terms, ScheduleModal, ClaimModal y OnboardingModal',
 });
 
 describe('archivos verificados sin cambios: todo el texto usa el tema', () => {
-  it('ScheduleModal, ItineraryModal, FavoriteCollectionModal, NotificationSettings, Privacy y CheckConfirmacion no tienen ningún color hex fijo', () => {
+  it('ScheduleModal, FavoriteCollectionModal, NotificationSettings, Privacy y CheckConfirmacion no tienen ningún color hex fijo', () => {
     for (const p of [
       '../components/modals/ScheduleModal.jsx',
-      '../components/modals/ItineraryModal.jsx',
       '../components/FavoriteCollectionModal.jsx',
       '../components/NotificationSettings.jsx',
       '../Privacy.jsx',
@@ -243,15 +242,6 @@ describe('archivos verificados sin cambios: todo el texto usa el tema', () => {
     expect(src).toContain('background: "#000000"');
     expect(src).toContain('color: "#fff"');
     expect(contrast('#FFFFFF', '#000000')).toBeGreaterThanOrEqual(4.5);
-  });
-
-  it('PushPrompt: tarjeta, título y botón ya tenían variante oscura', () => {
-    const src = read('../components/PushPrompt.jsx');
-    expect(src).toContain("background: dark ? '#1E293B' : '#FFFFFF'");
-    expect(src).toContain("color: dark ? '#F8FAFC' : '#0F172A'");
-    expect(src).toContain("color: dark ? '#94A3B8' : '#475569'");
-    expect(contrast('#94A3B8', '#1E293B')).toBeGreaterThanOrEqual(4.5);
-    expect(contrast('#F8FAFC', '#1E293B')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('PlanPaymentModal: superficie, tinta y acento ya tenían variante oscura', () => {
