@@ -29,6 +29,7 @@ import { resolveMenuIntent, readSavedMenuIntent } from '../../lib/menuIntent.js'
 import MenuLoadingScreen, { MenuSectionSkeleton } from './MenuLoadingScreen.jsx';
 import { safeAreaTop } from '../../lib/safeArea.js';
 import { useTouchTapList } from '../../lib/touchTap.js';
+import { currencyForCity } from '../../lib/domain.js';
 
 export default function BusinessStore({ business, T, isElite, inline = false, onBack, initialIntent = null, initialCategories = null, initialPromotions = null, onCategoryNear = null, onNeedAllProducts = null }) {
   const navigate = useNavigate();
@@ -110,7 +111,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
     forceLocal: business?.plan === 'pro',
   }));
   const { dark: appDark } = useUIStore();
-  const { globalFavCounts } = useDataStore();
+  const { globalFavCounts, cities } = useDataStore();
   const { user, setShowAuth } = useAuthStore();
   const appContext = useContext(AppContext);
   const favIds = appContext?.favIds || [];
@@ -138,6 +139,13 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
   // estilo elegido, siempre claro aunque el teléfono/app esté en oscuro.
   // Con estilo, mandan los colores del estilo.
   const dark = menuTheme ? appDark : false;
+  // Leyenda USD al pie del menú (11 dic 2026, Jonathan, opción A):
+  // los menús extranjeros van en dólares y los mexicanos en pesos
+  // (decisión 11 dic 00:29). La moneda sale de la ciudad del negocio
+  // con el mismo helper que tours y experiencias (currencyForCity en
+  // domain.js): fuera de México → USD. Una ciudad sin country_code se
+  // trata como mexicana y no lleva leyenda.
+  const menuCurrency = currencyForCity(business?.city_slug, cities || []);
   // Paleta clara del menú cuando no hay estilo: se ignora el T oscuro que
   // llegue de la app (fondos, textos y bordes claros para el menú, la
   // promo, el modal de producto y el carrito).
@@ -1037,6 +1045,11 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
             <p style={{ fontSize: 13, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#71717A'), lineHeight: 1.5, margin: 0, fontWeight: 500 }}>
               Aviso legal: Los precios, imágenes y descripciones son administrados por cada negocio y pueden cambiar. CityMap no se responsabiliza por diferencias al momento de la compra.
             </p>
+            {menuCurrency === 'USD' && (
+              <p style={{ fontSize: 13, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#71717A'), lineHeight: 1.5, margin: '12px 0 0', fontWeight: 500 }}>
+                Los precios están en dólares (USD) y pueden variar por el tipo de cambio.
+              </p>
+            )}
             <div style={{ marginTop: 24, display: 'flex', justifyContent: 'center', opacity: 1 }}>
               <img src="/citymap.mx.png" alt="CityMap" width={200} height={60} style={{ height: 60, width: 200, filter: menuTheme ? (textOnMenuSurface(menuTheme.lastColor) === '#FFFFFF' ? 'brightness(0) invert(1)' : 'brightness(0)') : (dark ? "brightness(0) invert(1)" : "brightness(0)") }} />
             </div>
