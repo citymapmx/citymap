@@ -52,6 +52,7 @@ import TopImperdibles from "../components/home/TopImperdibles.jsx";
 import TopLugaresIncreibles from "../components/home/TopLugaresIncreibles.jsx";
 import SquareCarousel from "../components/home/SquareCarousel.jsx";
 import BannerSlider from "../components/home/BannerSlider.jsx";
+import MenuCarousel from "../components/home/MenuCarousel.jsx";
 import { getDailyScore, getKm, createSlug, cleanCityPrefix, CAT_EMOJI } from '../lib/utils.js';
 import { FONT_BIZ } from '../lib/constants.js';
 import useTimeStore from '../store/useTimeStore.js';
@@ -559,6 +560,13 @@ export default function HomeView({ isBackground }) {
               si ya cargó y no hay banners, no reserva nada. */}
           {!search && activeCat === "explorar" && (
             <BannerSlider activeBanners={activeBannersMemo} loading={homeCoreCity !== activeCity && !dbError} />
+          )}
+
+          {/* ── CARRUSEL DE MENÚS ── A2 compacto dividido (10 dic 2026):
+              solo negocios con menú de la ciudad activa; abre el menú
+              directo para pedir. Oculto sin menús. */}
+          {!search && activeCat === "explorar" && (
+            <MenuCarousel T={T} cityName={(city || activeCity || "").split(",")[0]} />
           )}
 
           {/* ── EVENTOS ── */}
