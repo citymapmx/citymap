@@ -208,7 +208,11 @@ export default function AuthModal({ T, dark, cities, doAuth }) {
           initGsi();
         }
       }, 100);
-      stopPolling = () => clearInterval(interval);
+      // Tope (tanda 2 de la auditoría de desperdicio): si GIS está
+      // bloqueado, el sondeo de 100 ms no corre para siempre. 60 s
+      // deja margen a una carga tardía, que sigue pintando el botón.
+      const cap = setTimeout(() => clearInterval(interval), 60000);
+      stopPolling = () => { clearInterval(interval); clearTimeout(cap); };
     }
     // Sin respaldo por Supabase (opción A): si GIS no carga en 8 s, la
     // entrada de Google se esconde y solo queda el email. Si GIS llega

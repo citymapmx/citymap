@@ -200,7 +200,9 @@ describe('aviso de sin leer: cableado (fuente)', () => {
     expect(readSrc('../store/useUIStore.js')).toContain('unreadNotifCount');
     expect(readSrc('../store/useUIStore.js')).toContain('setUnreadNotifCount');
     expect(readSrc('../services/dbService.js')).toContain('getUnreadNotificationCount');
-    expect(readSrc('../hooks/useInAppNotifications.js')).toContain('getUnreadNotificationCount');
+    // Tanda 2 de la auditoría de desperdicio: una sola consulta por
+    // ciclo (foto de sin leer) en vez de nuevas + total por separado.
+    expect(readSrc('../hooks/useInAppNotifications.js')).toContain('getUnreadNotificationsSnapshot');
   });
 
   it('BottomNav pinta el punto rojo en Mi Perfil y /cuenta el globito', () => {

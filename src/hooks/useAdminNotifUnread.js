@@ -34,15 +34,22 @@ export function useAdminNotifUnread() {
     }
 
     let cancelled = false;
+    let inFlight = false;
     const check = async () => {
+      if (inFlight) return; // red lenta: no apilar chequeos
       // Sin marca (primera vez) se crea en «ahora» y no hay punto
       // por el historial; solo contará lo que llegue después.
-      if (!ensureAdminNotifsSeenMark()) {
+      const mark = ensureAdminNotifsSeenMark();
+      if (!mark) {
         if (!cancelled) useUIStore.getState().setUnreadAdminNotifCount(0);
         return;
       }
+      inFlight = true;
       try {
-        const items = await loadAdminNotifItems(sb);
+        // Solo lo posterior a la marca, filtrado en servidor (tanda 2
+        // de la auditoría de desperdicio): el ciclo normal ya no
+        // descarga 90 filas cada 30 s. El intervalo no se alarga.
+        const items = await loadAdminNotifItems(sb, { sinceIso: mark.toISOString() });
         if (cancelled) return;
         // La marca se re-lee DESPUÉS de la consulta: si la lista se
         // abrió mientras esta lectura iba en vuelo, el punto no
@@ -53,6 +60,7 @@ export function useAdminNotifUnread() {
           countUnreadAdminNotifs(items, lastSeen, dismissed)
         );
       } catch { /* sin red no hay aviso; el próximo chequeo lo reintenta */ }
+      finally { inFlight = false; }
     };
 
     check();
@@ -61,6 +69,14 @@ export function useAdminNotifUnread() {
       check();
     }, 30000);
 
-    return () => { cancelled = true; clearInterval(interval); };
+    // Al volver a primer plano, revisar ya (antes esperaba al tick).
+    const onVisible = () => { if (!document.hidden) check(); };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [isAdmin]);
 }

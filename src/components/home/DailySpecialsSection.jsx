@@ -7,6 +7,25 @@ import { sb } from '../../lib/supabase.js';
 import { filterTodaySpecials, isPaidPlan, todayInTimezone } from '../../lib/delDia.js';
 import { createSlug } from '../../lib/utils.js';
 
+// Consultas en vuelo por ciudad+fecha: si la sección se remonta
+// mientras una sigue pendiente, se comparte en vez de repetirla
+// (tanda 2 de la auditoría de desperdicio, 11 dic 2026).
+const inFlightSpecials = new Map();
+
+function fetchTodaySpecials(activeCity, today) {
+  const key = `${activeCity}|${today}`;
+  if (!inFlightSpecials.has(key)) {
+    // Filtro de ciudad en servidor (antes bajaban los especiales de
+    // todas las ciudades y se filtraba aquí).
+    const promise = sb.get(
+      'daily_specials',
+      `?date=eq.${today}&businesses.city_slug=eq.${encodeURIComponent(activeCity)}&select=*,businesses!inner(id,name,slug,city_slug,plan,menu_pdf_url)&limit=50`,
+    ).finally(() => inFlightSpecials.delete(key));
+    inFlightSpecials.set(key, promise);
+  }
+  return inFlightSpecials.get(key);
+}
+
 export default function DailySpecialsSection({ activeCity, cities, dark, T, t, navigate }) {
   const [specials, setSpecials] = React.useState(null);
 
@@ -18,10 +37,7 @@ export default function DailySpecialsSection({ activeCity, cities, dark, T, t, n
   React.useEffect(() => {
     let cancelled = false;
     const today = todayInTimezone(timezone);
-    sb.get(
-      'daily_specials',
-      `?date=eq.${today}&select=*,businesses!inner(id,name,slug,city_slug,plan,menu_pdf_url)&limit=50`,
-    )
+    fetchTodaySpecials(activeCity, today)
       .then((rows) => {
         if (cancelled) return;
         const list = filterTodaySpecials(Array.isArray(rows) ? rows : [], today)

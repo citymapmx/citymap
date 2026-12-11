@@ -30,6 +30,20 @@ export const getUnreadNotificationCount = async (userId) => {
   return Array.isArray(rows) ? rows.length : 0;
 };
 
+// Una sola consulta por ciclo de sondeo (tanda 2 de la auditoría de
+// desperdicio, 11 dic 2026): antes cada ciclo pedía las nuevas Y el
+// total por separado (2 peticiones cada 15 s por usuario logueado).
+// De esta foto salen las dos cosas: el total es rows.length y las
+// nuevas son las de created_at posterior a la última revisión.
+export const getUnreadNotificationsSnapshot = async (userId) => {
+  if (!userId) return [];
+  const rows = await sb.get(
+    "notifications",
+    `?user_id=eq.${userId}&read=eq.false&select=id,title,body,created_at&order=created_at.desc`
+  );
+  return Array.isArray(rows) ? rows : [];
+};
+
 // ── Reviews ───────────────────────────────────────────────────────────────
 // La foto del autor vive en profiles.avatar_url; la reseña solo guarda
 // user_name/user_init/user_color. Un solo fetch batch por los user_ids

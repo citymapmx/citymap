@@ -61,17 +61,36 @@ export default function PrivateEventChat({ event, T, dark, toast$, onCountChange
   // forceScrollRef obliga a bajar (al enviar un mensaje).
   const nearBottomRef = useRef(true);
   const forceScrollRef = useRef(false);
+  // Firma de lo último publicado: si el sondeo trae lo mismo, no se
+  // repinta la lista entera cada 5 s (tanda 2 de la auditoría de
+  // desperdicio, 11 dic 2026).
+  const messagesSigRef = useRef('');
+  const likesSigRef = useRef('');
 
   const load = useCallback(() => {
     if (!event?.id) return;
     sb.get('event_messages', `?event_id=eq.${event.id}&order=created_at.asc&limit=100`)
       .then(res => {
         if (!Array.isArray(res)) return;
-        setMessages(res);
+        const sig = JSON.stringify(res);
+        if (sig !== messagesSigRef.current) {
+          messagesSigRef.current = sig;
+          setMessages(res);
+        }
         const ids = res.map(m => m.id).filter(Boolean);
-        if (ids.length === 0) { setLikes([]); return; }
+        if (ids.length === 0) {
+          if (likesSigRef.current !== '[]') { likesSigRef.current = '[]'; setLikes([]); }
+          return;
+        }
         sb.get('event_message_likes', `?select=id,message_id,user_id&message_id=in.(${ids.join(',')})`)
-          .then(lr => { if (Array.isArray(lr)) setLikes(lr); })
+          .then(lr => {
+            if (!Array.isArray(lr)) return;
+            const likesSig = JSON.stringify(lr);
+            if (likesSig !== likesSigRef.current) {
+              likesSigRef.current = likesSig;
+              setLikes(lr);
+            }
+          })
           .catch(() => {});
       })
       .catch(() => {});
@@ -79,10 +98,19 @@ export default function PrivateEventChat({ event, T, dark, toast$, onCountChange
 
   useEffect(() => { load(); }, [load]);
 
-  // Sondeo: mensajes nuevos cada 5 s mientras el detalle está abierto.
+  // Sondeo: mensajes nuevos cada 5 s mientras el detalle está abierto
+  // y visible. En segundo plano no se sondea; al volver se carga ya.
   useEffect(() => {
-    const timer = setInterval(load, POLL_MS);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      load();
+    }, POLL_MS);
+    const onVisible = () => { if (!document.hidden) load(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [load]);
 
   // El campo del nombre empieza vacío: no se prellena con el nombre
