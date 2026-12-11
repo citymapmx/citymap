@@ -11,6 +11,7 @@ import { useGMapsStatus } from "../components/map/useGMaps.js";
 import { FONT_BIZ } from "../lib/constants.js";
 import { isPaidPlanKey } from "../lib/crearNegocio.js";
 import { isBookingPath, bookingModalApplies } from "../lib/bookingLink.js";
+import { buildMenuPath } from "../lib/menuRoute.js";
 import GoogleReviewItem from '../components/detail/GoogleReviewItem.jsx';
 import BusinessMapPreview from '../components/detail/BusinessMapPreview.jsx';
 import VerifiedBadge from '../components/ui/VerifiedBadge.jsx';
@@ -83,6 +84,7 @@ export default function DetailView() {
 
   
   const dbReady = useDataStore(s => s.dbReady);
+  const cities = useDataStore(s => s.cities);
   const promos = useDataStore(s => s.promos);
   const coupons = useDataStore(s => s.coupons);
   const events = useDataStore(s => s.events);
@@ -730,7 +732,7 @@ export default function DetailView() {
               {["pro", "premium", "elite", "fideliza"].includes(business.plan) && hasMenu && (
                 <m.button whileTap={{ scale: 0.95 }} className="press" onClick={() => {
                     const cleanSlug=ctx.cleanCityPrefix?ctx.cleanCityPrefix(business.slug||business.id,business.city_slug||activeCity):(business.slug||business.id);
-                    const menuUrl=`/${business.city_slug||activeCity}/${cleanSlug}/menu`;
+                    const menuUrl=buildMenuPath(business.city_slug||activeCity, cleanSlug, cities);
                     if (business.plan === 'pro') {
                       // Presencia: el menú abre DIRECTO en solo lectura,
                       // como «Estoy en el local» — sin preguntar «Estoy
@@ -1434,7 +1436,7 @@ export default function DetailView() {
                   onClick={() => {
                     setShowIntentModal(false);
                     const cleanSlug = ctx.cleanCityPrefix ? ctx.cleanCityPrefix(business.slug || business.id, business.city_slug || activeCity) : (business.slug || business.id);
-                    localStorage.setItem(`intent_${business.id}`, 'local'); navigate(`/${business.city_slug || activeCity}/${cleanSlug}/menu`);
+                    localStorage.setItem(`intent_${business.id}`, 'local'); navigate(buildMenuPath(business.city_slug || activeCity, cleanSlug, cities));
                   }}
                   className="press"
                   style={{ width: '100%', padding: '16px', background: dark ? '#18181B' : '#FAFAFA', border: `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}`, borderRadius: 16, color: dark ? '#FAFAFA' : '#18181B', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}
@@ -1447,7 +1449,7 @@ export default function DetailView() {
                   onClick={() => {
                     setShowIntentModal(false);
                     const cleanSlug = ctx.cleanCityPrefix ? ctx.cleanCityPrefix(business.slug || business.id, business.city_slug || activeCity) : (business.slug || business.id);
-                    localStorage.setItem(`intent_${business.id}`, 'delivery'); navigate(`/${business.city_slug || activeCity}/${cleanSlug}/menu`);
+                    localStorage.setItem(`intent_${business.id}`, 'delivery'); navigate(buildMenuPath(business.city_slug || activeCity, cleanSlug, cities));
                   }}
                   className="press"
                   style={{ width: '100%', padding: '16px', background: dark ? '#18181B' : '#FAFAFA', border: `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}`, borderRadius: 16, color: dark ? '#FAFAFA' : '#18181B', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}

@@ -9,6 +9,7 @@ import { bizToForm } from '../lib/bizForm.js';
 import { parseRevistaPath } from '../lib/revistaRoute.js';
 import { isDirectCategorySegments } from '../lib/categoryRouting.js';
 import { isBookingPath } from '../lib/bookingLink.js';
+import { isMenuPath } from '../lib/menuRoute.js';
 
 // La carga de las rutas NO es la pantalla negra de marca (BrandSplash):
 // al navegar se ven los tres puntos sobre el fondo de la página, sin
@@ -42,6 +43,11 @@ function isCategoryPath(segments) {
 function isHomePath(pathname) {
   if (pathname === '/') return true;
   if (NON_HOME_PREFIXES.some(p => pathname.startsWith(p))) return false;
+  // El menú de un negocio no es inicio: en .world, /new-york/<slug>/menu
+  // (sin prefijo de país, como navegaba el botón de la ficha) son 3
+  // segmentos y caía en el tope de inicio, así que MenuView nunca se
+  // montaba (Katz's, 11 dic 2026; ver lib/menuRoute.js).
+  if (isMenuPath(pathname)) return false;
   const segments = pathname.split('/').filter(Boolean);
   
   if (isCategoryPath(segments)) return true;
@@ -57,6 +63,10 @@ function isHomePath(pathname) {
 
 function isDetailPath(pathname) {
   if (NON_HOME_PREFIXES.some(p => pathname.startsWith(p))) return false;
+  // El menú no es ficha: en .world, /new-york/<slug>/menu son 3
+  // segmentos y el overlay de detalle lo casaba como
+  // /:country/:city/:slug con slug «menu» (Katz's, 11 dic 2026).
+  if (isMenuPath(pathname)) return false;
   const segments = pathname.split('/').filter(Boolean);
   
   if (isCategoryPath(segments)) return false;
