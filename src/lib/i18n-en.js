@@ -628,7 +628,7 @@ export const EN_TRANSLATIONS = {
     "eventos_quitar_mensaje_fijado": "Unpin message",
     "eventos_reaccion_error": "Couldn't react:",
     "eventos_recordar_aria": "Saved event reminder",
-    "eventos_recordar_desc": "Want to remember this event? Add it to your calendar, check the time and set an alert.",
+    "eventos_recordar_desc": "Want to remember it? Add it to your calendar and set an alert.",
     "eventos_restantes": "remaining",
     "eventos_rsvp_asistira": "Will attend",
     "eventos_rsvp_asistire": "I'll attend",
