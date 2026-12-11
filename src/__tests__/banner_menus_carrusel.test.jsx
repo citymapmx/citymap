@@ -6,6 +6,8 @@ import {
   menuUrlForBusiness,
   formatMenuPrice,
   isDrinkCategoryName,
+  shuffleMenuItems,
+  reorderMenuItemsByIds,
   createMenuCarouselAutoplay,
   MENU_CAROUSEL_AUTOPLAY_MS,
   MENU_CAROUSEL_RESUME_MS,
@@ -260,6 +262,64 @@ describe('menuCarousel: «desde $X» sin bebidas (10 dic 2026)', () => {
   });
 });
 
+describe('menuCarousel: orden aleatorio al inicio (10 dic 2026)', () => {
+  // Jonathan: «quiero que siempre aparezca un menú diferente al
+  // inicio, que sea aleatorio». Sin barajar, el carrusel siempre abría
+  // con el mejor calificado (en Tepic, Carrito La Paz Tostadas de Atún).
+  const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+  const items = ids.map((id) => ({ id, name: id }));
+
+  it('baraja sin perder ni duplicar ningún menú y sin tocar el arreglo original', () => {
+    const shuffled = shuffleMenuItems(items);
+    expect([...shuffled.map((i) => i.id)].sort()).toEqual(ids);
+    expect(shuffled).not.toBe(items);
+    expect(items.map((i) => i.id)).toEqual(ids);
+  });
+
+  it('con un solo menú no hay nada que barajar; vacío devuelve vacío', () => {
+    expect(shuffleMenuItems([{ id: 'a' }]).map((i) => i.id)).toEqual(['a']);
+    expect(shuffleMenuItems([])).toEqual([]);
+    expect(shuffleMenuItems(null)).toEqual([]);
+  });
+
+  it('Fisher-Yates determinista con una fuente fija: cada paso intercambia i con j', () => {
+    // random = 0 siempre: j = 0 en cada paso (i = 3, 2, 1).
+    // [a,b,c,d] → [d,b,c,a] → [c,b,d,a] → [b,c,d,a].
+    expect(shuffleMenuItems(items.slice(0, 4), () => 0).map((i) => i.id))
+      .toEqual(['b', 'c', 'd', 'a']);
+  });
+
+  it('el primer slide varía entre montajes (semillas distintas, PRNG determinista)', () => {
+    // mulberry32: PRNG con semilla, para que la prueba no dependa de
+    // Math.random. Con 20 semillas distintas, el primer menú no puede
+    // ser siempre el mismo.
+    const mulberry32 = (seed) => {
+      let a = seed;
+      return () => {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    };
+    const firsts = new Set();
+    for (let seed = 1; seed <= 20; seed++) {
+      firsts.add(shuffleMenuItems(items, mulberry32(seed))[0].id);
+    }
+    expect(firsts.size).toBeGreaterThanOrEqual(4);
+  });
+
+  it('reorderMenuItemsByIds aplica el orden guardado; lo nuevo va al final sin reordenar', () => {
+    const ordered = reorderMenuItemsByIds(items, ['h', 'c', 'a']);
+    expect(ordered.map((i) => i.id)).toEqual(['h', 'c', 'a', 'b', 'd', 'e', 'f', 'g']);
+  });
+
+  it('reorderMenuItemsByIds ignora ids que ya no están y no duplica', () => {
+    const ordered = reorderMenuItemsByIds(items.slice(0, 3), ['c', 'zzz', 'a']);
+    expect(ordered.map((i) => i.id)).toEqual(['c', 'a', 'b']);
+  });
+});
+
 describe('menuCarousel: URL y precio', () => {
   it('la URL quita el prefijo de ciudad del slug', () => {
     expect(menuUrlForBusiness({ slug: 'guadalajara-qin-punto-sur', city_slug: 'guadalajara' }))
@@ -332,7 +392,7 @@ describe('MenuCarousel: contrato del componente', () => {
     // con el srcset el navegador pide el candidato de 800w en teléfonos
     // 3x y esa transformación en frío tarda ~1,4 s (medido).
     expect(src).toContain('new Image()');
-    expect(src).toContain('items[safeIdx]');
+    expect(src).toContain('displayItems[safeIdx]');
     expect(src).toContain('(safeIdx + 1) % count');
     expect(src).toContain('for (const w of SRCSET_CARD)');
     expect(src).toContain('getThumbUrl(it.photo, w)');
@@ -367,6 +427,33 @@ describe('MenuCarousel: contrato del componente', () => {
     expect(src).toContain('lineHeight: 1.3');
     expect(src).toContain('textAlign: "left"');
     expect(src).toContain('{item.name}');
+  });
+
+  it('el orden inicial es aleatorio y queda fijo durante la visita (10 dic 2026)', () => {
+    // Jonathan: «siempre aparezca un menú diferente al inicio, que
+    // sea aleatorio». El orden se baraja al montar y al cambiar de
+    // ciudad (Fisher-Yates en el lib) y se guarda por ciudad: un
+    // re-render o un refresco de datos NO reordena las tarjetas bajo
+    // el dedo. El slide, los puntos y la precarga usan el orden
+    // barajado (displayItems), no el canónico por rating.
+    expect(lib).toContain('shuffleMenuItems');
+    expect(lib).toContain('reorderMenuItemsByIds');
+    expect(src).toContain('shuffleMenuItems');
+    expect(src).toContain('reorderMenuItemsByIds');
+    expect(src).toContain('displayItems');
+    // La barajada solo ocurre al montar/cambiar de ciudad (patrón
+    // «ajustar el estado durante el render»): si la ciudad no cambió,
+    // el orden guardado se conserva.
+    expect(src).toContain('if (shuffledCity !== activeCity && count > 0) {');
+    expect(src).toContain('setShuffledIds(shuffleMenuItems(items)');
+    expect(src).toContain('const item = displayItems[safeIdx];');
+    expect(src).toContain('{displayItems.map((it, i) => (');
+    expect(src).toContain('displayItems[safeIdx]');
+    // El orden canónico por rating sigue existiendo en el lib (es la
+    // entrada de la barajada), pero el componente nunca lo muestra
+    // directo: no hay `items[safeIdx]` ni `items.map` en el render.
+    expect(src).not.toContain('const item = items[safeIdx];');
+    expect(src).not.toContain('{items.map((it, i) => (');
   });
 
   it('la tarjeta NO muestra el nombre de la ciudad, solo la cocina', () => {

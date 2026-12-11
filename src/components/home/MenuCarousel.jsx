@@ -12,6 +12,8 @@ import {
   createMenuCarouselAutoplay,
   loadMenuMinPrices,
   menuBusinessesForCity,
+  shuffleMenuItems,
+  reorderMenuItemsByIds,
   formatMenuPrice,
 } from "../../lib/menuCarousel.js";
 
@@ -25,13 +27,16 @@ import {
 //
 // Comportamiento: solo negocios CON menú ACTIVO de la ciudad activa
 // (plan de pago + filas en store_categories + precio mínimo de comida,
-// ver lib/menuCarousel.js); rota solo cada 5 s; se desliza con el dedo
-// y con puntos; al interactuar se pausa y se REANUDA solo tras 8 s sin
-// tocarlo (10 dic 2026: antes la pausa era para siempre en esa visita
-// y el carrusel «no tenía movimiento automático»). Sin menús en la
-// ciudad no se muestra nada. Mientras la consulta ligera no resuelve,
-// reserva el hueco exacto (156 px) para que lo de abajo no salte al
-// aparecer, como BannerSlider.
+// ver lib/menuCarousel.js); el orden inicial es ALEATORIO en cada
+// visita (10 dic 2026, Jonathan: «siempre aparezca un menú diferente
+// al inicio»): el carrusel se baraja al montar y al cambiar de ciudad,
+// y el orden barajado queda fijo durante la visita; rota solo cada 5 s;
+// se desliza con el dedo y con puntos; al interactuar se pausa y se
+// REANUDA solo tras 8 s sin tocarlo (10 dic 2026: antes la pausa era
+// para siempre en esa visita y el carrusel «no tenía movimiento
+// automático»). Sin menús en la ciudad no se muestra nada. Mientras la
+// consulta ligera no resuelve, reserva el hueco exacto (156 px) para
+// que lo de abajo no salte al aparecer, como BannerSlider.
 //
 // BUG nombre invisible (10 dic 2026, captura de Jonathan: se veía
 // «Guadalajara · Mariscos», «desde $40» y el botón, pero NO el nombre):
@@ -96,6 +101,28 @@ export default function MenuCarousel({ T }) {
   const count = items.length;
   const safeIdx = count === 0 ? 0 : idx % count;
 
+  // Orden ALEATORIO al inicio (10 dic 2026, Jonathan: «siempre
+  // aparezca un menú diferente al inicio, que sea aleatorio»): el
+  // orden canónico es por rating, así que sin barajar el carrusel
+  // siempre abría con el mismo negocio (en Tepic, Carrito La Paz).
+  // El orden se baraja UNA vez por montaje y por ciudad (Fisher-Yates
+  // en el lib) y el orden barajado queda guardado: un re-render o un
+  // refresco de datos NO reordena las tarjetas bajo el dedo del
+  // usuario (patrón «ajustar el estado durante el render» de React:
+  // el setState de aquí se aplica antes del commit, así que no hay
+  // parpadeo del primer slide). Un negocio que aparece después por un
+  // refresco va al final (ver reorderMenuItemsByIds); con un solo menú
+  // no hay nada que barajar.
+  const [shuffledIds, setShuffledIds] = React.useState(null);
+  const [shuffledCity, setShuffledCity] = React.useState(null);
+  if (shuffledCity !== activeCity && count > 0) {
+    setShuffledCity(activeCity);
+    setShuffledIds(shuffleMenuItems(items).map((it) => it.id));
+  }
+  const displayItems = (shuffledIds && shuffledCity === activeCity)
+    ? reorderMenuItemsByIds(items, shuffledIds)
+    : items;
+
   // Autoplay cada 5 s, con el controlador del lib (la lógica de
   // pausa/reanudación se prueba con temporizadores falsos, ver
   // banner_menus_carrusel.test.jsx). El intervalo ya no se reinicia en
@@ -136,12 +163,12 @@ export default function MenuCarousel({ T }) {
   React.useEffect(() => {
     if (count === 0) return;
     const urls = new Set();
-    for (const it of [items[safeIdx], items[(safeIdx + 1) % count]]) {
+    for (const it of [displayItems[safeIdx], displayItems[(safeIdx + 1) % count]]) {
       if (!it?.photo) continue;
       for (const w of SRCSET_CARD) urls.add(getThumbUrl(it.photo, w));
     }
     urls.forEach((u) => { const img = new Image(); img.src = u; });
-  }, [items, count, safeIdx]);
+  }, [displayItems, count, safeIdx]);
 
   // Al cambiar de ciudad el carrusel vuelve al primero y reanuda.
   React.useEffect(() => { setIdx(0); setDir(1); autoplayRef.current?.reset(); }, [activeCity]);
@@ -172,7 +199,7 @@ export default function MenuCarousel({ T }) {
   }
   if (count === 0) return null;
 
-  const item = items[safeIdx];
+  const item = displayItems[safeIdx];
 
   const openMenu = () => {
     // No abrir el menú si el toque fue un deslizamiento.
@@ -272,7 +299,7 @@ export default function MenuCarousel({ T }) {
       </div>
       {count > 1 && (
         <div style={{ display: "flex", justifyContent: "center", gap: 6, marginTop: 8 }}>
-          {items.map((it, i) => (
+          {displayItems.map((it, i) => (
             <button
               key={it.id || i}
               type="button"
