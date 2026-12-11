@@ -14,7 +14,7 @@ import {
   menuBusinessesForCity,
   shuffleMenuItems,
   reorderMenuItemsByIds,
-  menuCardColorForId,
+  menuCardColorForCuisine,
   menuCardColors,
   formatMenuPrice,
 } from "../../lib/menuCarousel.js";
@@ -203,13 +203,13 @@ export default function MenuCarousel({ T }) {
 
   const item = displayItems[safeIdx];
 
-  // Color del negocio (10 dic 2026, Jonathan, opción C «Color del
-  // negocio»): el panel de texto toma el color propio del negocio
-  // (paleta determinista por id, ver lib/menuCarousel.js), con texto y
-  // botón por luminancia. Es síncrono: el primer pintado ya sale con
-  // color, sin parpadeo. Sin color (sin id) la tarjeta queda como hoy:
-  // fondo del tema y botón ámbar.
-  const cardColors = menuCardColors(menuCardColorForId(item.id));
+  // Color por COCINA (10 dic 2026, Jonathan, opción B «Color por
+  // cocina»): el panel de texto toma el color de la cocina del negocio
+  // (tabla en lib/menuCarousel.js), con texto y botón por luminancia.
+  // Es síncrono: el primer pintado ya sale con color, sin parpadeo.
+  // Sin cocina en la tabla (desconocida o sin subcategoría) la tarjeta
+  // queda como hoy: fondo del tema y botón ámbar.
+  const cardColors = menuCardColors(menuCardColorForCuisine(item.cuisine));
   const panelBg = cardColors ? cardColors.background : undefined;
   const panelText = cardColors ? cardColors.text : T.text;
   const panelSub = cardColors ? cardColors.sub : T.sub;

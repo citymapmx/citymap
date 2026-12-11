@@ -251,54 +251,67 @@ export function menuUrlForBusiness(b) {
   return `/${citySlug}/${slug}/menu`;
 }
 
-// Color de la tarjeta por negocio (10 dic 2026, Jonathan, opción C
-// «Color del negocio»): el panel de texto de la tarjeta toma un color
-// propio de cada negocio en vez del blanco de hoy, con texto blanco
-// (o oscuro si el color es claro) y botón en el tono contrario.
-// Mecanismo elegido: PALETA FIJA DETERMINISTA por id del negocio
-// (hash FNV-1a → índice), NO color dominante de la foto. Por qué:
-// medir la foto en el cliente (canvas) es asíncrono, depende de CORS
-// del storage y el promedio de una foto de comida suele salir un
-// marrón apagado; además el color llegaría DESPUÉS del primer pintado
-// y la tarjeta cambiaría de blanco a color bajo el dedo. La paleta se
-// calcula en el render (síncrono, sin red, sin caché que poblar): el
-// mismo negocio siempre tiene el mismo color en cada visita y en cada
-// teléfono, y el primer pintado ya sale con color, sin parpadeo. Los
-// tonos -700 son saturados y pasan ≥ 4,9 de contraste con texto
-// blanco; los 2 claros (ámbar y lima) llevan texto oscuro por
-// luminancia (ver menuCardColors), no a ojo.
-export const MENU_CARD_PALETTE = [
-  '#B91C1C', // rojo
-  '#C2410C', // naranja
-  '#A16207', // mostaza
-  '#4D7C0F', // lima oscuro
-  '#15803D', // verde
-  '#0F766E', // teal
-  '#0369A1', // azul cielo
-  '#1D4ED8', // azul
-  '#6D28D9', // violeta
-  '#BE185D', // rosa
-  '#92400E', // café
-  '#BE123C', // rojo rosado
-  '#F59E0B', // ámbar (claro: texto oscuro)
-  '#84CC16', // lima (claro: texto oscuro)
-];
-
-function hashFNV1a(str) {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return h >>> 0;
+// Color de la tarjeta por COCINA (10 dic 2026, Jonathan, opción B
+// «Color por cocina»): el panel de texto de la tarjeta toma el color
+// de la cocina (subcategoría) del negocio en vez del blanco de hoy,
+// con texto blanco (o oscuro si el color es claro) y botón en el tono
+// contrario. Antes era una paleta fija por hash del id (PR #666) y el
+// color NO se relacionaba con el negocio: a Varadero Restaurant Bar
+// (Mariscos, logo azul marino) le tocó rojo, a Akami Sushi verde y a
+// Don Birrias Campestre magenta. La tabla se midió en base el 10 dic
+// 2026: 23 negocios con menú activo (plan de pago + filas en
+// store_categories). Sus cocinas: Mariscos 5, Hamburguesas 5, Tacos 4,
+// Sushi 1, Comida Asiática 1, Snacks 1, Ramen 1; 5 sin subcategoría
+// (cocina genérica 'restaurantes' ⇒ neutro). Los 3 colores fijos los
+// eligió Jonathan en la preview: Mariscos azul, Sushi rojo, Tacos
+// naranja. El resto son colores sensatos por cocina, distintos entre
+// cocinas vecinas y sin chocar con la foto típica de esa cocina; toda
+// la tabla pasa ≥ 4,5 de contraste con su texto y su botón (ver test).
+// Es una tabla síncrona en el render (sin red ni medición asíncrona):
+// el primer pintado ya sale con color, sin parpadeo, y todos los
+// negocios de la misma cocina comparten color. Cocina desconocida o
+// sin subcategoría ⇒ null y la tarjeta queda con el neutro de hoy
+// (fondo del tema y botón ámbar). La clave se normaliza (minúsculas,
+// sin acentos, sin espacios de más) porque en base hay 'Café' y
+// 'Comida Asiática' con acento y mayúsculas varias.
+export function normalizeCuisineName(cuisine) {
+  return String(cuisine || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, ' ');
 }
 
-// Color del negocio, estable por id (mismo id ⇒ mismo color siempre).
-// Sin id no hay color: devuelve null y la tarjeta queda con el neutro
-// de hoy (blanco en claro / T.card en oscuro).
-export function menuCardColorForId(id) {
-  if (!id) return null;
-  return MENU_CARD_PALETTE[hashFNV1a(String(id)) % MENU_CARD_PALETTE.length];
+// Cocina (normalizada) → color del panel. 'restaurantes' NO está: es
+// la categoría genérica que heredan los negocios sin subcategoría y
+// esos quedan en neutro, como pide Jonathan.
+export const MENU_CARD_CUISINE_COLORS = {
+  mariscos: '#0369A1', // azul (fijo, Jonathan)
+  sushi: '#DC2626', // rojo (fijo, Jonathan)
+  tacos: '#EA580C', // naranja (fijo, Jonathan)
+  hamburguesas: '#92400E', // café (pan y carne)
+  'comida asiatica': '#A16207', // mostaza/dorado (tigre de Qin)
+  ramen: '#0F766E', // teal (caldo)
+  snacks: '#DB2777', // rosa (fresas con crema)
+  'comida mexicana': '#15803D', // verde
+  cafe: '#78350F', // café oscuro
+  'cafe de especialidad': '#78350F', // KAVA (alias de café)
+  cafeteria: '#78350F', // alias de café
+  'carnes y parrilla': '#7F1D1D', // rojo brasa
+  'comida italiana': '#9F1239', // rosa oscuro (salsa)
+  pizza: '#F59E0B', // ámbar (queso; claro: texto oscuro)
+  // Alias habituales: la taquería es tacos.
+  taqueria: '#EA580C',
+  hamburguesa: '#92400E',
+  marisco: '#0369A1',
+};
+
+// Color del panel por cocina (subcategoría del negocio). Sin cocina o
+// cocina fuera de la tabla ⇒ null (neutro).
+export function menuCardColorForCuisine(cuisine) {
+  if (!cuisine) return null;
+  return MENU_CARD_CUISINE_COLORS[normalizeCuisineName(cuisine)] || null;
 }
 
 // Luminancia relativa WCAG (0 negro, 1 blanco) de un '#rrggbb'.
