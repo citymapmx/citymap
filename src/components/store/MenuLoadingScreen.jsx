@@ -50,8 +50,27 @@ export default function MenuLoadingScreen({ business = null, storeLabel = 'menú
         <div aria-hidden="true" style={{ width: '60%', height: 24, background: loadBar, borderRadius: 8, margin: '0 auto 4px', animation: 'menuSkeletonPulse 1.4s ease-in-out infinite' }} />
       )}
       <p style={{ fontSize: 14, margin: '0 0 24px', textAlign: 'center' }}>Cargando {storeLabel}…</p>
-      {[1, 2, 3].map((row) => (
-        <div key={row} aria-hidden="true" style={{ height: 84, borderRadius: 14, marginBottom: 12, background: loadBar, animation: 'menuSkeletonPulse 1.4s ease-in-out infinite' }} />
+      {/* Esqueleto con forma de menú (opción A, dic 2026, elegida por
+          Jonathan): en vez de 3 cuadros grises, títulos de categoría
+          + filas de platillo (nombre, descripción, precio) con las
+          mismas medidas del menú real (BusinessStore, vista lista):
+          título 21 px, nombre 17 px, descripción 15 px, precio 18 px.
+          Las barras usan el color del tema atenuado (loadBar) con el
+          pulso de siempre; sin foto ni animación de logo. El logo y el
+          nombre de arriba no cambian. */}
+      {[0, 1].map((cat) => (
+        <div key={cat} aria-hidden="true" style={{ marginBottom: 24 }}>
+          <div style={{ height: 21, width: cat === 0 ? '46%' : '38%', background: loadBar, borderRadius: 6, marginBottom: 12, animation: 'menuSkeletonPulse 1.4s ease-in-out infinite' }} />
+          <div style={{ borderRadius: 20, border: menuTheme ? `1px solid ${menuHexAlpha(menuTheme.text, '33')}` : `1px solid ${effectiveDark ? '#3F3F46' : '#F3F4F6'}`, background: menuTheme ? 'transparent' : (effectiveDark ? '#232326' : '#FFFFFF'), overflow: 'hidden' }}>
+            {[0, 1, 2].map((row) => (
+              <div key={row} style={{ padding: '12px 16px', borderBottom: row < 2 ? `1px solid ${menuTheme ? menuHexAlpha(menuTheme.text, '14') : (effectiveDark ? '#3F3F46' : '#F3F4F6')}` : 'none' }}>
+                <div style={{ height: 17, width: `${[62, 48, 70][row]}%`, background: loadBar, borderRadius: 4, animation: 'menuSkeletonPulse 1.4s ease-in-out infinite' }} />
+                <div style={{ height: 15, width: '88%', background: loadBar, borderRadius: 4, marginTop: 6, animation: 'menuSkeletonPulse 1.4s ease-in-out infinite' }} />
+                <div style={{ height: 18, width: 56, background: loadBar, borderRadius: 4, marginTop: 8, animation: 'menuSkeletonPulse 1.4s ease-in-out infinite' }} />
+              </div>
+            ))}
+          </div>
+        </div>
       ))}
     </div>
   );
