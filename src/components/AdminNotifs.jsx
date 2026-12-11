@@ -1,41 +1,34 @@
 import { useState, useEffect } from 'react';
 import Icon from './ui/Icon.jsx';
 import { sb } from '../lib/supabase.js';
-import { buildAdminNotifItems } from '../lib/adminNotifs.js';
+import { loadAdminNotifItems, markAdminNotifsSeen, ADMIN_NOTIFS_DISMISSED_KEY } from '../lib/adminNotifs.js';
+import { useUIStore } from '../store/useUIStore.js';
 import { safeAreaTop } from '../lib/safeArea.js';
 
 export default function AdminNotifs({ T, onBack }) {
   const [loading, setLoading] = useState(true);
   const [notifs, setNotifs] = useState([]);
   const [dismissed, setDismissed] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('admin_dismissed_notifs')) || []; }
+    try { return JSON.parse(localStorage.getItem(ADMIN_NOTIFS_DISMISSED_KEY)) || []; }
     catch { return []; }
   });
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    // Abrir la lista = verlas: se actualiza la marca de última
+    // apertura y el punto rojo desaparece (11 dic 2026).
+    markAdminNotifsSeen();
+    useUIStore.getState().setUnreadAdminNotifCount(0);
     loadData();
   }, []);
 
   const loadData = async () => {
     try {
       setLoading(true);
-      const [profiles, businesses, orders] = await Promise.all([
-        sb.get("profiles", "?select=id,name,city,avatar_url,created_at&order=created_at.desc&limit=30").catch(() => []),
-        sb.get("businesses", "?select=id,name,category,status,city_slug,created_at&order=created_at.desc&limit=30").catch(() => []),
-        // Pedidos por WhatsApp: el checkout ya los registra en
-        // analytics como menu_order; aquí solo se leen (11 dic 2026).
-        sb.get("analytics", "?select=id,biz_id,city_slug,created_at&event_type=eq.menu_order&order=created_at.desc&limit=30").catch(() => [])
-      ]);
-
-      // Nombre y ciudad del negocio de cada pedido (la lista de
-      // negocios recientes de arriba puede no traerlos).
-      const orderBizIds = [...new Set((orders || []).map(o => o.biz_id).filter(Boolean))];
-      const orderBusinesses = orderBizIds.length
-        ? await sb.get("businesses", `?select=id,name,city_slug&id=in.(${orderBizIds.join(',')})`).catch(() => [])
-        : [];
-
-      setNotifs(buildAdminNotifItems({ profiles, businesses, orders, orderBusinesses }));
+      setNotifs(await loadAdminNotifItems(sb));
+      // Lo que haya llegado mientras cargaba también quedó visto.
+      markAdminNotifsSeen();
+      useUIStore.getState().setUnreadAdminNotifCount(0);
     } catch (e) {
       console.error("Error loading notifs", e);
     } finally {
@@ -61,7 +54,7 @@ export default function AdminNotifs({ T, onBack }) {
   const dismissNotif = (id) => {
     setDismissed(prev => {
       const next = Array.from(new Set([...prev, id]));
-      localStorage.setItem('admin_dismissed_notifs', JSON.stringify(next));
+      localStorage.setItem(ADMIN_NOTIFS_DISMISSED_KEY, JSON.stringify(next));
       return next;
     });
   };
@@ -69,7 +62,7 @@ export default function AdminNotifs({ T, onBack }) {
   const dismissAll = () => {
     setDismissed(prev => {
       const next = Array.from(new Set([...prev, ...notifs.map(n => n.id)]));
-      localStorage.setItem('admin_dismissed_notifs', JSON.stringify(next));
+      localStorage.setItem(ADMIN_NOTIFS_DISMISSED_KEY, JSON.stringify(next));
       return next;
     });
   };

@@ -77,12 +77,17 @@ describe('notificación «Pedido por WhatsApp» en Notificaciones de Admin', () 
   });
 
   it('AdminNotifs lee los pedidos de analytics (menu_order) y resuelve el negocio', () => {
-    const src = read('../components/AdminNotifs.jsx');
-    expect(src).toContain('sb.get("analytics"');
-    expect(src).toContain('event_type=eq.menu_order');
-    expect(src).toContain('buildAdminNotifItems');
+    // La lectura de las tres fuentes vive en lib/adminNotifs.js
+    // (loadAdminNotifItems), compartida con el chequeo del punto
+    // rojo de no leídas; la lista solo la invoca.
+    const lib = read('../lib/adminNotifs.js');
+    expect(lib).toContain('sb.get("analytics"');
+    expect(lib).toContain('event_type=eq.menu_order');
+    expect(lib).toContain('buildAdminNotifItems');
     // Si la lectura de pedidos falla, la lista sigue con lo demás.
-    expect(src).toMatch(/event_type=eq\.menu_order[^)]*\)\.catch\(\(\) => \[\]\)/);
+    expect(lib).toMatch(/event_type=eq\.menu_order[^)]*\)\.catch\(\(\) => \[\]\)/);
+    const src = read('../components/AdminNotifs.jsx');
+    expect(src).toContain('loadAdminNotifItems(sb)');
   });
 
   it('el pedido por WhatsApp sale igual aunque falle el registro: WhatsApp se abre antes y el registro va en try/catch', () => {

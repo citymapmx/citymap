@@ -34,7 +34,7 @@ export default function AccountView({
 }) {
   const { t, lang } = useTranslation();
   const isOpen = isOpenNow;
-  const { installPromptEvent, setInstallPromptEvent, unreadNotifCount, themeMode, setThemeMode } = useUIStore();
+  const { installPromptEvent, setInstallPromptEvent, unreadNotifCount, unreadAdminNotifCount, themeMode, setThemeMode } = useUIStore();
   const { events, loadMyBiz } = useDataStore();
   const ctx = useAppContext();
   const { savedEventIds, setSelectedEvent } = ctx;
@@ -522,6 +522,12 @@ export default function AccountView({
                       <span style={{ fontSize: 15, fontWeight: 500, color: T.text, flex: 1 }}>{label}</span>
                       {act === "user_notifs" && unreadNotifCount > 0 && (
                         <span style={{ minWidth: 20, height: 20, padding: "0 6px", borderRadius: 999, background: "#FF3B30", color: "#fff", fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{badgeText(unreadNotifCount)}</span>
+                      )}
+                      {/* Punto rojo de admin sin ver (11 dic 2026): hay
+                          actividad nueva desde la última vez que se
+                          abrió «Notificaciones de Admin». */}
+                      {act === "admin_notifs" && unreadAdminNotifCount > 0 && (
+                        <span role="status" aria-label={`${unreadAdminNotifCount} notificaciones de admin sin ver`} style={{ width: 10, height: 10, borderRadius: "50%", background: "#FF3B30", flexShrink: 0 }} />
                       )}
                       <Icon name="chevron" size={16} color={dark ? "#71717A" : T.border} sw={2} />
                     </div>

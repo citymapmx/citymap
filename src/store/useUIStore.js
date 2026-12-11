@@ -23,6 +23,15 @@ export const useUIStore = create((set) => ({
   unreadNotifCount: 0,
   setUnreadNotifCount: (n) => set({ unreadNotifCount: Math.max(0, n | 0) }),
   decUnreadNotifCount: () => set((s) => ({ unreadNotifCount: Math.max(0, (s.unreadNotifCount || 0) - 1) })),
+  // Notificaciones de ADMIN sin ver (11 dic 2026, Jonathan: «no se
+  // puso el punto rojo en las notificaciones y no me doy cuenta
+  // hasta que me meto»). Cuenta los ítems de «Notificaciones de
+  // Admin» más recientes que la última apertura de esa lista
+  // (marca en localStorage, ver lib/adminNotifs.js). Enciende el
+  // punto rojo de la fila «Notificaciones de Admin» y el de la
+  // pestaña «Mi Perfil»; se limpia al abrir la lista.
+  unreadAdminNotifCount: 0,
+  setUnreadAdminNotifCount: (n) => set({ unreadAdminNotifCount: Math.max(0, n | 0) }),
   dark: false,
   themeMode: 'auto',
   setThemeMode: (themeMode) => set(state => {
