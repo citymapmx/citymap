@@ -251,6 +251,89 @@ export function menuUrlForBusiness(b) {
   return `/${citySlug}/${slug}/menu`;
 }
 
+// Color de la tarjeta por negocio (10 dic 2026, Jonathan, opción C
+// «Color del negocio»): el panel de texto de la tarjeta toma un color
+// propio de cada negocio en vez del blanco de hoy, con texto blanco
+// (o oscuro si el color es claro) y botón en el tono contrario.
+// Mecanismo elegido: PALETA FIJA DETERMINISTA por id del negocio
+// (hash FNV-1a → índice), NO color dominante de la foto. Por qué:
+// medir la foto en el cliente (canvas) es asíncrono, depende de CORS
+// del storage y el promedio de una foto de comida suele salir un
+// marrón apagado; además el color llegaría DESPUÉS del primer pintado
+// y la tarjeta cambiaría de blanco a color bajo el dedo. La paleta se
+// calcula en el render (síncrono, sin red, sin caché que poblar): el
+// mismo negocio siempre tiene el mismo color en cada visita y en cada
+// teléfono, y el primer pintado ya sale con color, sin parpadeo. Los
+// tonos -700 son saturados y pasan ≥ 4,9 de contraste con texto
+// blanco; los 2 claros (ámbar y lima) llevan texto oscuro por
+// luminancia (ver menuCardColors), no a ojo.
+export const MENU_CARD_PALETTE = [
+  '#B91C1C', // rojo
+  '#C2410C', // naranja
+  '#A16207', // mostaza
+  '#4D7C0F', // lima oscuro
+  '#15803D', // verde
+  '#0F766E', // teal
+  '#0369A1', // azul cielo
+  '#1D4ED8', // azul
+  '#6D28D9', // violeta
+  '#BE185D', // rosa
+  '#92400E', // café
+  '#BE123C', // rojo rosado
+  '#F59E0B', // ámbar (claro: texto oscuro)
+  '#84CC16', // lima (claro: texto oscuro)
+];
+
+function hashFNV1a(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+// Color del negocio, estable por id (mismo id ⇒ mismo color siempre).
+// Sin id no hay color: devuelve null y la tarjeta queda con el neutro
+// de hoy (blanco en claro / T.card en oscuro).
+export function menuCardColorForId(id) {
+  if (!id) return null;
+  return MENU_CARD_PALETTE[hashFNV1a(String(id)) % MENU_CARD_PALETTE.length];
+}
+
+// Luminancia relativa WCAG (0 negro, 1 blanco) de un '#rrggbb'.
+// Inválido ⇒ 0 (negro: el texto sale blanco, el caso seguro).
+export function relativeLuminance(hex) {
+  const m = /^#([0-9a-fA-F]{6})$/.exec(String(hex || ''));
+  if (!m) return 0;
+  const v = parseInt(m[1], 16);
+  const ch = (c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * ch((v >> 16) & 0xff) + 0.7152 * ch((v >> 8) & 0xff) + 0.0722 * ch(v & 0xff);
+}
+
+// Colores de texto y botón para un fondo de tarjeta: el texto es el
+// que MÁS contrasta con el fondo (blanco o #111, por luminancia, no a
+// ojo) y el botón va en el tono contrario al texto para que siempre se
+// lea (blanco sobre panel oscuro, negro sobre panel claro). Sin fondo
+// devuelve null y la tarjeta usa los colores del tema.
+export function menuCardColors(bg) {
+  if (!bg) return null;
+  const L = relativeLuminance(bg);
+  const contrastWhite = 1.05 / (L + 0.05);
+  const contrastDark = (L + 0.05) / 0.0558; // #111111 ≈ 0,0058 + 0,05
+  const darkText = contrastDark > contrastWhite;
+  return {
+    background: bg,
+    text: darkText ? '#111111' : '#FFFFFF',
+    sub: darkText ? 'rgba(17,17,17,0.65)' : 'rgba(255,255,255,0.75)',
+    buttonBg: darkText ? '#111111' : '#FFFFFF',
+    buttonText: darkText ? '#FFFFFF' : '#111111',
+  };
+}
+
 export function formatMenuPrice(price) {
   const n = Number(price);
   if (!Number.isFinite(n)) return '';
