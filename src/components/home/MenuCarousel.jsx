@@ -10,23 +10,24 @@ import { useTranslation } from "../../hooks/useTranslation.js";
 import {
   MENU_CAROUSEL_SWIPE_MIN_PX,
   createMenuCarouselAutoplay,
-  loadMenuMinPrices,
+  loadMenuPriceRanges,
   menuBusinessesForCity,
   shuffleMenuItems,
   reorderMenuItemsByIds,
-  formatMenuPriceWithCurrency,
+  formatMenuPriceRangeWithCurrency,
 } from "../../lib/menuCarousel.js";
 
 // Carrusel de menús del inicio (10 dic 2026, Jonathan, opción A2
 // «Compacto dividido», preview `preview-carrusel.html`): tarjeta
 // dividida — foto a la izquierda (~58%), texto a la derecha con nombre,
-// cocina, «desde $X USD/MXN» y botón «Ver menú». Toda la tarjeta abre el menú
+// cocina, rango de precios «$15 – $320 MXN» (11 dic 2026, opción C:
+// el «desde $15» se veía engañoso) y botón «Ver menú». Toda la tarjeta abre el menú
 // directo (/:city/:slug/menu) para pedir. La línea de texto es SOLO la
 // cocina (10 dic 2026, Jonathan): la ciudad no se muestra, y si el
 // negocio no tiene cocina la línea no sale.
 //
 // Comportamiento: solo negocios CON menú ACTIVO de la ciudad activa
-// (plan de pago + filas en store_categories + precio mínimo de comida,
+// (plan de pago + filas en store_categories + precios de comida,
 // ver lib/menuCarousel.js); el orden inicial es ALEATORIO en cada
 // visita (10 dic 2026, Jonathan: «siempre aparezca un menú diferente
 // al inicio»): el carrusel se baraja al montar y al cambiar de ciudad,
@@ -74,7 +75,7 @@ export default function MenuCarousel({ T }) {
   const cities = useDataStore(s => s.cities);
   const [idx, setIdx] = React.useState(0);
   const [dir, setDir] = React.useState(1);
-  const [minPrices, setMinPrices] = React.useState(null);
+  const [priceRanges, setPriceRanges] = React.useState(null);
   const touchRef = React.useRef({ x: 0, y: 0, moved: false });
   const suppressClickRef = React.useRef(false);
   const autoplayRef = React.useRef(null);
@@ -87,7 +88,7 @@ export default function MenuCarousel({ T }) {
   // no la repite.
   React.useEffect(() => {
     let cancelled = false;
-    loadMenuMinPrices().then((map) => { if (!cancelled) setMinPrices(map); });
+    loadMenuPriceRanges().then((map) => { if (!cancelled) setPriceRanges(map); });
     return () => { cancelled = true; };
   }, []);
 
@@ -96,8 +97,8 @@ export default function MenuCarousel({ T }) {
   // que una piscina rancia de otra ciudad no cuela ningún negocio.
   const pool = timeBasedBiz.length > 0 ? timeBasedBiz : mapPins;
   const items = React.useMemo(
-    () => (minPrices ? menuBusinessesForCity(pool, minPrices, activeCity) : []),
-    [pool, minPrices, activeCity]
+    () => (priceRanges ? menuBusinessesForCity(pool, priceRanges, activeCity) : []),
+    [pool, priceRanges, activeCity]
   );
   const count = items.length;
   const safeIdx = count === 0 ? 0 : idx % count;
@@ -191,7 +192,7 @@ export default function MenuCarousel({ T }) {
   // Sin precios todavía: se reserva el hueco exacto del carrusel para
   // que lo de abajo no salte cuando aparece. Si ya se cargó y no hay
   // menús en la ciudad, no se reserva nada.
-  if (minPrices === null) {
+  if (priceRanges === null) {
     return (
       <div style={{ margin: "6px 20px 8px" }} aria-hidden="true">
         <Sk w="100%" h={156} r={14} dark={dark} />
@@ -304,7 +305,7 @@ export default function MenuCarousel({ T }) {
               {item.cuisine ? (
                 <div style={{ fontSize: 11, lineHeight: 1.3, color: panelSub }}>{item.cuisine}</div>
               ) : null}
-              <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.3, color: panelText, marginTop: 4 }}>{t("menu_carousel_desde", "desde")} {formatMenuPriceWithCurrency(item.minPrice, item.citySlug || activeCity, cities || [])}</div>
+              <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.3, color: panelText, marginTop: 4 }}>{formatMenuPriceRangeWithCurrency(item.minPrice, item.maxPrice, item.citySlug || activeCity, cities || [])}</div>
               <div style={{ marginTop: 8 }}>
                 <span style={{ display: "inline-block", background: panelBtnBg, color: panelBtnText, fontWeight: 700, fontSize: 12, lineHeight: 1.3, borderRadius: 999, padding: "7px 14px" }}>{t("detalle_ver_menu_min", "Ver menú")} →</span>
               </div>

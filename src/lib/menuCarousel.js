@@ -3,10 +3,10 @@
 // derecha, que abre el menú directo (/:city/:slug/menu) para pedir.
 //
 // Rendimiento (PRs #656/#658): el inicio NO paga una oleada nueva por
-// esto. El «desde $X» sale de una consulta ligera (una fila por
-// categoría con su producto más barato), cacheada por sesión en el
-// módulo y pedida al montar el componente, así no compite con la oleada
-// del inicio. La consulta va PAGINADA (11 dic 2026): PostgREST devuelve
+// esto. El rango de precios sale de una consulta ligera (una fila por
+// categoría con su producto más barato y el más caro), cacheada por
+// sesión en el módulo y pedida al montar el componente, así no compite
+// con la oleada del inicio. La consulta va PAGINADA (11 dic 2026): PostgREST devuelve
 // máximo 1.000 filas por respuesta y store_categories ya pasó de 1.000
 // categorías con la carga masiva de menús; sin paginar, los negocios
 // cargados después (La Leche, La Palapa, Hacienda San Ángel en Puerto
@@ -24,11 +24,15 @@
 // Si un negocio cambia de plan, el carrusel lo refleja sin tocar
 // código: el filtro lee `b.plan` del pool en cada render.
 //
-// «Desde $X» SIN bebidas (10 dic 2026, Jonathan): el mínimo se calcula
-// solo sobre comida. Las categorías de bebidas se excluyen por NOMBRE
-// (isDrinkCategoryName, ver abajo): el precio de un refresco o un café
-// no debe ser el «desde $X» que vende el menú. Si un negocio solo tiene
-// bebidas con precio, no entra al carrusel.
+// RANGO de precios SIN bebidas (11 dic 2026, Jonathan, opción C: el
+// «desde $15 MXN» de Roma Pizza se veía engañoso porque el mínimo sale
+// de lo más barato del menú — una salsa, un extra — y todos los
+// negocios mostraban mínimos muy bajos; la tarjeta ahora dice
+// «$15 – $320 MXN»). Mínimo y máximo se calculan solo sobre comida:
+// las categorías de bebidas se excluyen por NOMBRE
+// (isDrinkCategoryName, ver abajo), así ni un refresco fija el mínimo
+// ni una botella cara fija el máximo. Si un negocio solo tiene bebidas
+// con precio, no entra al carrusel.
 import { sb } from './supabase.js';
 import { cleanCityPrefix } from './utils.js';
 import { bizCanHaveMenu } from './antojos.js';
@@ -101,18 +105,23 @@ export function createMenuCarouselAutoplay({
   };
 }
 
-// Una fila por categoría con su producto más barato (precio asc, nulos al
-// final, 1 por categoría) y el NOMBRE de la categoría (para excluir
-// bebidas, ver isDrinkCategoryName). El mínimo del negocio es el mínimo
-// de sus categorías de comida. Se pide en tandas de
-// MENU_MIN_PRICES_PAGE_SIZE con limit/offset y order=id.asc (orden
-// estable: sin orden, Postgres puede repetir o saltar filas entre
-// tandas). Verificado contra la API real (11 dic 2026): 1.451 filas /
-// 91 negocios en 2 tandas; sin paginar la respuesta se cortaba en
-// 1.000 filas / 70 negocios.
-const MENU_MIN_PRICES_QUERY =
-  "?select=business_id,name,store_products(price)&store_products.order=price.asc.nullslast&store_products.limit=1";
-export const MENU_MIN_PRICES_PAGE_SIZE = 1000;
+// Una fila por categoría con su producto más barato (`cheapest`,
+// precio asc) y el más caro (`priciest`, precio desc), nulos al final
+// y 1 por embed, más el NOMBRE de la categoría (para excluir bebidas,
+// ver isDrinkCategoryName). PostgREST permite dos embeds de la misma
+// tabla con alias y order/limit propios (verificado contra la API
+// real 11 dic 2026). El rango del negocio es el mínimo de los
+// `cheapest` y el máximo de los `priciest` de sus categorías de
+// comida. Se pide en tandas de MENU_PRICES_PAGE_SIZE con limit/offset
+// y order=id.asc (orden estable: sin orden, Postgres puede repetir o
+// saltar filas entre tandas). Verificado contra la API real (11 dic
+// 2026): 1.451 filas / 91 negocios en 2 tandas; sin paginar la
+// respuesta se cortaba en 1.000 filas / 70 negocios.
+const MENU_PRICE_RANGES_QUERY =
+  "?select=business_id,name,cheapest:store_products(price),priciest:store_products(price)" +
+  "&cheapest.order=price.asc.nullslast&cheapest.limit=1" +
+  "&priciest.order=price.desc.nullslast&priciest.limit=1";
+export const MENU_PRICES_PAGE_SIZE = 1000;
 
 // Categorías de bebidas, por PALABRA del nombre (10 dic 2026, nombres
 // reales de store_categories, 261 distintos): se normaliza (minúsculas,
@@ -121,7 +130,7 @@ export const MENU_MIN_PRICES_PAGE_SIZE = 1000;
 // «AGUACHILE» no se excluye por «aguas» y «TACOS» no cae por «té».
 // Mezcladas («Postres & Bebidas», «SOPAS Y COCTELES») se excluyen
 // enteras: es mejor perder un platillo de esa categoría que vender el
-// menú con el precio de una bebida. NO se excluyen las ambiguas
+// menú con el precio de una bebida en el rango. NO se excluyen las ambiguas
 // («LITROS», «FRESH & LIGHT», «LO FRESCO», «OTROS»): si el nombre no
 // dice claramente bebida, la categoría cuenta como comida.
 const DRINK_WORDS = new Set([
@@ -149,20 +158,30 @@ export function isDrinkCategoryName(name) {
   return words.some((w) => DRINK_WORDS.has(w));
 }
 
-let minPricesPromise = null;
+let priceRangesPromise = null;
 
-// rows: [{ business_id, name, store_products: [{ price }] }]
-// Devuelve Map<businessId, precio mínimo > 0> SOLO sobre comida: las
-// categorías de bebidas no cuentan. Precios 0 (anuncios sin precio) y
-// nulos tampoco: un «desde $0» no vende nada.
-export function minPriceByBusiness(rows) {
+// rows: [{ business_id, name, cheapest: [{ price }], priciest: [{ price }] }]
+// Devuelve Map<businessId, { min, max }> SOLO sobre comida: las
+// categorías de bebidas no cuentan ni para el mínimo ni para el
+// máximo. Precios 0 (anuncios sin precio) y nulos tampoco: un rango
+// que arranca en $0 no vende nada. Se miran los dos extremos de cada
+// categoría para ambos lados del rango (si una categoría tuviera un
+// solo producto, cheapest y priciest son el mismo).
+export function priceRangeByBusiness(rows) {
   const out = new Map();
   for (const row of rows || []) {
     if (isDrinkCategoryName(row?.name)) continue;
-    const price = Number(row?.store_products?.[0]?.price);
-    if (!Number.isFinite(price) || price <= 0) continue;
-    const prev = out.get(row.business_id);
-    if (prev === undefined || price < prev) out.set(row.business_id, price);
+    for (const embed of [row?.cheapest, row?.priciest]) {
+      const price = Number(embed?.[0]?.price);
+      if (!Number.isFinite(price) || price <= 0) continue;
+      const prev = out.get(row.business_id);
+      if (!prev) {
+        out.set(row.business_id, { min: price, max: price });
+      } else {
+        if (price < prev.min) prev.min = price;
+        if (price > prev.max) prev.max = price;
+      }
+    }
   }
   return out;
 }
@@ -174,10 +193,11 @@ export function minPriceByBusiness(rows) {
 // si falló la primera, el arreglo va vacío y el carrusel no se
 // muestra (igual que antes de paginar); si falló una posterior, el
 // carrusel se muestra con los negocios ya traídos en vez de
-// desaparecer completo por un fallo a mitad de camino. El «desde $X»
-// de un negocio a medias solo puede salir igual o más alto que el
-// real, nunca más bajo.
-export async function fetchAllMenuMinPriceRows(getPage, pageSize = MENU_MIN_PRICES_PAGE_SIZE) {
+// desaparecer completo por un fallo a mitad de camino. El rango de un
+// negocio a medias solo puede salir igual o más angosto que el real
+// (mínimo igual o más alto, máximo igual o más bajo), nunca más
+// amplio.
+export async function fetchAllMenuPriceRows(getPage, pageSize = MENU_PRICES_PAGE_SIZE) {
   const rows = [];
   for (let offset = 0; ; offset += pageSize) {
     let page;
@@ -195,16 +215,16 @@ export async function fetchAllMenuMinPriceRows(getPage, pageSize = MENU_MIN_PRIC
 
 // Una sola carga cacheada por sesión (la promesa es una, aunque por
 // dentro pagine): ni por ciudad ni por visita se vuelve a pedir.
-export function loadMenuMinPrices() {
-  if (!minPricesPromise) {
-    minPricesPromise = fetchAllMenuMinPriceRows((offset, limit) =>
+export function loadMenuPriceRanges() {
+  if (!priceRangesPromise) {
+    priceRangesPromise = fetchAllMenuPriceRows((offset, limit) =>
       sb.get(
         'store_categories',
-        `${MENU_MIN_PRICES_QUERY}&order=id.asc&limit=${limit}&offset=${offset}`,
+        `${MENU_PRICE_RANGES_QUERY}&order=id.asc&limit=${limit}&offset=${offset}`,
       ),
-    ).then((rows) => minPriceByBusiness(rows));
+    ).then((rows) => priceRangeByBusiness(rows));
   }
-  return minPricesPromise;
+  return priceRangesPromise;
 }
 
 // pool: negocios de la ciudad (cityPins/timeBasedBiz del store, con id,
@@ -213,16 +233,16 @@ export function loadMenuMinPrices() {
 // activa CON plan que da acceso al menú (bizCanHaveMenu, el mismo
 // portón que MenuView/DetailView: un `free` con categorías cargadas
 // abre «Menú no disponible» y no debe salir en el carrusel) Y con
-// precio mínimo de comida: sin precio no hay «desde $X» que mostrar.
+// rango de precios de comida: sin precios no hay rango que mostrar.
 // Orden: mejor calificados primero, luego por nombre.
-export function menuBusinessesForCity(pool, minPrices, activeCity) {
+export function menuBusinessesForCity(pool, priceRanges, activeCity) {
   const items = [];
   for (const b of pool || []) {
     if (!b || b.status !== 'approved') continue;
     if ((b.city_slug || '') !== activeCity) continue;
     if (!bizCanHaveMenu(b)) continue;
-    const minPrice = minPrices?.get?.(b.id);
-    if (minPrice === undefined) continue;
+    const range = priceRanges?.get?.(b.id);
+    if (!range) continue;
     items.push({
       id: b.id,
       name: b.name,
@@ -230,7 +250,8 @@ export function menuBusinessesForCity(pool, minPrices, activeCity) {
       photo: b.photos?.[0]?.url || b.logo_url || b.banner_url || null,
       cuisine: b.subcategory || b.category || '',
       citySlug: b.city_slug || '',
-      minPrice,
+      minPrice: range.min,
+      maxPrice: range.max,
       rating: b.rating ?? null,
       reviewCount: b.review_count ?? 0,
     });
@@ -305,4 +326,18 @@ export function formatMenuPrice(price) {
 export function formatMenuPriceWithCurrency(price, citySlug, cities = []) {
   const formatted = formatMenuPrice(price);
   return formatted ? `${formatted} ${currencyForCity(citySlug, cities)}` : '';
+}
+
+// Rango de precios de la tarjeta (11 dic 2026, Jonathan, opción C):
+// «$15 – $320 MXN», mínimo y máximo de comida con el código de moneda
+// una sola vez al final. Si mínimo y máximo coinciden (o falta el
+// máximo), un solo precio «$15 MXN», sin rango repetido.
+export function formatMenuPriceRangeWithCurrency(minPrice, maxPrice, citySlug, cities = []) {
+  const minNum = Number(minPrice);
+  if (!Number.isFinite(minNum) || minNum <= 0) return '';
+  const min = formatMenuPrice(minNum);
+  const currency = currencyForCity(citySlug, cities);
+  const max = Number(maxPrice);
+  if (!Number.isFinite(max) || max <= minNum) return `${min} ${currency}`;
+  return `${min} – ${formatMenuPrice(max)} ${currency}`;
 }

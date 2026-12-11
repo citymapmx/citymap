@@ -846,7 +846,6 @@ export const TRANSLATIONS = {
     "menu_acceso_duenos": "Acceso a dueños",
     "menu_agrega_tu_negocio": "Agrega tu negocio",
     "menu_aviso_privacidad": "Aviso de privacidad",
-    "menu_carousel_desde": "desde",
     "menu_carousel_titulo": "Menús para pedir",
     "menu_cerrar_menu": "Cerrar menú",
     "menu_contactanos": "Contáctanos",
