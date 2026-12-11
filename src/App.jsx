@@ -36,6 +36,7 @@ import { IS_WORLD, buildCityPath, buildBizUrl } from './lib/domain.js';
 import { crossDomainCityUrl, cityHomeSlugFromPath } from './lib/seoRoutes.js';
 import { sectionPathForCity, isSectionCityPath } from './lib/sectionRouting.js';
 import { isRevistaArticlePath } from './lib/revistaRoute.js';
+import { hasSolidHomeTopBar, solidHomeTopBarBackground } from './lib/homeTopBar.js';
 import { eventUrl, resolveEventSlug } from './lib/eventUrls.js';
 import { isStayOnInitialPath, resolveHomePath } from './lib/initialRoute.js';
 import { shouldReloadOnResume, claimResumeReload } from './lib/loadRecovery.js';
@@ -506,10 +507,12 @@ export default function CityGuide() {
   // otra URL (el fondo cambió en base), manda la de base y el enlace se
   // reemplaza solo.
   const cityImg = cities.find(c => c.slug === activeCity)?.bg_image || getCityHeroBgImage(activeCity) || null;
-  // El encabezado de la ciudad tiene la foto de fondo: mientras no se haya
-  // hecho scroll, los iconos del encabezado fijo van en blanco para que se vean
-  // sobre la foto; al bajar, el encabezado toma fondo sólido y vuelven a su color.
-  const onCityHero = Boolean(cityImg) && (location.pathname === `/${activeCity}` || location.pathname.startsWith(`/${activeCity}/c/`));
+  // El encabezado de la ciudad tiene la foto de fondo. Desde el 11 dic
+  // 2026 (elección de Jonathan «La a y b para claro y oscuro») en el
+  // inicio la barra superior es sólida desde el primer momento — blanca
+  // en claro, #141416 en oscuro — porque los botones blancos flotando
+  // sobre fotos claras no se veían; ver src/lib/homeTopBar.js.
+  const onCityHero = hasSolidHomeTopBar({ pathname: location.pathname, activeCity, hasCityPhoto: Boolean(cityImg) });
 
   // Velocidad H4 (5 dic 2026): precargar el héroe en cuanto se conoce la
   // ciudad — bg_image llega con la oleada 1 de ciudades (o de la caché) y
@@ -1930,20 +1933,20 @@ useEffect(() => {
             alignItems: "center", 
             padding: "env(safe-area-inset-top, 0px) 16px 0", 
             zIndex: 998, 
-            // Cristal SOLO al bajar (29 nov 2026, Jonathan: «la barra solo
-            // debe aparecer si bajo la página»): el cristal siempre de la
-            // #514 se veía arriba como una banda gris manchada sobre el
-            // hero. Ahora fondo, blur y borde dependen de scrolled: arriba
-            // del todo la barra es transparente (sin fondo, sin blur, sin
-            // borde) y el hero se ve completo y limpio con su propio logo
-            // y saludo; al bajar aparece con cristal en oscuro y sólido en
-            // claro, con transición suave (transition: all 0.3s ease). Los
-            // botones de menú y globo siguen visibles arriba (blancos sobre
-            // el hero) porque el hero no tiene los suyos.
-            background: scrolled ? (dark ? "rgba(6,11,20,0.45)" : T.bg) : "transparent",
-            backdropFilter: (dark && scrolled) ? "blur(16px) saturate(1.3)" : "none",
-            WebkitBackdropFilter: (dark && scrolled) ? "blur(16px) saturate(1.3)" : "none",
-            borderBottom: scrolled ? (dark ? "1px solid rgba(255,255,255,0.10)" : "1px solid rgba(0,0,0,0.05)") : "1px solid transparent",
+            // Barra sólida desde el inicio en la home de ciudad con foto
+            // (11 dic 2026, Jonathan eligió «La a y b para claro y
+            // oscuro»): blanca en claro, #141416 en oscuro, con logo e
+            // iconos en contraste, igual arriba y al bajar — los botones
+            // blancos flotando sobre fotos claras no se veían. Fuera del
+            // inicio queda como estaba (29 nov 2026, «la barra solo debe
+            // aparecer si bajo la página»): transparente arriba y al
+            // bajar cristal en oscuro y sólido en claro, con transición
+            // suave. En el inicio no hay blur ni cambio al bajar: la
+            // barra es la misma siempre, sin salto.
+            background: onCityHero ? solidHomeTopBarBackground(dark, T.bg) : scrolled ? (dark ? "rgba(6,11,20,0.45)" : T.bg) : "transparent",
+            backdropFilter: (!onCityHero && dark && scrolled) ? "blur(16px) saturate(1.3)" : "none",
+            WebkitBackdropFilter: (!onCityHero && dark && scrolled) ? "blur(16px) saturate(1.3)" : "none",
+            borderBottom: (scrolled || onCityHero) ? (dark ? "1px solid rgba(255,255,255,0.10)" : "1px solid rgba(0,0,0,0.05)") : "1px solid transparent",
             transition: "all 0.3s ease" 
           }}>
             {/* Left: Menu */}
@@ -1959,21 +1962,24 @@ useEffect(() => {
                 style={{ 
                   background: "transparent", border: "none", outline: "none", cursor: "pointer", 
                   display: "flex", alignItems: "center", justifyContent: "center", padding: "8px 0",
-                  color: (dark || (!scrolled && onCityHero)) ? "#ffffff" : T.text
+                  color: dark ? "#ffffff" : T.text
                 }}
               >
-                <Icon name="menu" size={24} color={(dark || (!scrolled && onCityHero)) ? "#ffffff" : T.text} />
+                <Icon name="menu" size={24} color={dark ? "#ffffff" : T.text} />
               </button>
             </div>
 
-            {/* Center: Logo */}
+            {/* Center: Logo. En el inicio se ve desde el primer momento
+                dentro de la barra sólida (11 dic 2026) y el hero ya no
+                trae el suyo duplicado; fuera del inicio aparece al bajar,
+                como antes. */}
             <div style={{ 
-              pointerEvents: scrolled ? "auto" : "none", 
-              opacity: scrolled ? 1 : 0, 
+              pointerEvents: (scrolled || onCityHero) ? "auto" : "none", 
+              opacity: (scrolled || onCityHero) ? 1 : 0, 
               display: "flex", 
               alignItems: "center", 
               justifyContent: "center",
-              transform: scrolled ? "translateY(0)" : "translateY(-10px)",
+              transform: (scrolled || onCityHero) ? "translateY(0)" : "translateY(-10px)",
               transition: "all 0.3s ease" 
             }}>
               <img 
@@ -2005,11 +2011,11 @@ useEffect(() => {
                 style={{ 
                   background: "transparent", border: "none", outline: "none", cursor: "pointer", 
                   display: "flex", alignItems: "center", justifyContent: "center", padding: "8px 0",
-                  color: (dark || (!scrolled && onCityHero)) ? "#ffffff" : T.text, 
+                  color: dark ? "#ffffff" : T.text, 
                   transition: "all 0.2s" 
                 }}
               >
-                <Icon name="globe" size={20} color={(dark || (!scrolled && onCityHero)) ? "#ffffff" : T.text} />
+                <Icon name="globe" size={20} color={dark ? "#ffffff" : T.text} />
               </button>
             </div>
           </div>

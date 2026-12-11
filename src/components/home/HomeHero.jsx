@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { buildCityPath } from '../../lib/domain.js';
 import {getCityDisplayName} from '../../hooks/useGeolocation.js';
@@ -10,6 +10,7 @@ import { Sk } from '../ui/Skeleton.jsx';
 import Icon from '../ui/Icon.jsx';
 import MiniRouletteWheel from './MiniRouletteWheel.jsx';
 import { getHeroGreeting, getHeroSubtitle } from '../../lib/heroSubtitle.js';
+import { hasSolidHomeTopBar, HOME_TOP_BAR_HEIGHT } from '../../lib/homeTopBar.js';
 import WeatherWidget from './WeatherWidget.jsx';
 
 // Icono de línea de cada categoría del inicio, variante A (4 dic 2026,
@@ -74,6 +75,14 @@ export default memo(function HomeHero({
   // Fondo con la foto de la ciudad (la misma que sube Jonathan, bg_image):
   // solo cuando la ciudad tiene foto; las demás se quedan como hoy.
   const hasBg = Boolean(cityImg);
+  // Barra superior sólida en el inicio (11 dic 2026, Jonathan: «La a y b
+  // para claro y oscuro»): la barra global de App.jsx ya trae hamburguesa,
+  // logo y mundo sobre fondo sólido desde el primer momento, así que el
+  // hero no repite su logo y su contenido baja el alto de la barra
+  // (HOME_TOP_BAR_HEIGHT + safe-area) para que nada quede tapado. Misma
+  // condición que en App.jsx, vía el helper compartido.
+  const location = useLocation();
+  const solidTopBar = hasSolidHomeTopBar({ pathname: location.pathname, activeCity, hasCityPhoto: hasBg });
 
   const heroRef = React.useRef(null);
   const bgImgRef = React.useRef(null);
@@ -173,7 +182,7 @@ export default memo(function HomeHero({
         donde la foto se desvanece. La máscara (50%→100%) no se toca:
         al ser relativa al contenedor, la zona de fundido pasa de ~88 px
         a ~114 px, más gradual. */}
-    <div ref={heroRef} style={{ position: "relative", minHeight: 228, padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px", display: "flex", flexDirection: "column", background: "transparent" }}>
+    <div ref={heroRef} style={{ position: "relative", minHeight: 228, padding: solidTopBar ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + 10}px) 20px 20px` : "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px", display: "flex", flexDirection: "column", background: "transparent" }}>
 
       {/* Foto de la ciudad como fondo, optimizada a este espacio (800 px WebP),
           con degradado oscuro para que el saludo y el buscador se lean.
@@ -231,6 +240,10 @@ export default memo(function HomeHero({
         {!search && (() => {
           return (
             <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", marginBottom: 0, paddingTop: 0, paddingLeft: 10, paddingRight: 10, textAlign: "center", position: "relative", zIndex: 10 }}>
+              {/* Con barra sólida el logo vive en la barra (11 dic 2026);
+                  el del hero solo sale cuando no hay barra sólida, para
+                  no duplicarlo. */}
+              {!solidTopBar && (
               <div style={{ marginBottom: 4 }}>
                 <img 
                   src="/citymap.mx.png" 
@@ -240,6 +253,7 @@ export default memo(function HomeHero({
                   style={{ height: 38, width: 127, objectFit: "contain", filter: (dark || hasBg) ? "brightness(0) invert(1)" : "brightness(0)", display: "block", margin: "0 auto" }} 
                 />
               </div>
+              )}
               <style>{`
                 @keyframes heroGradientFlow {
                   0% { background-position: 0% center; }
@@ -307,7 +321,11 @@ export default memo(function HomeHero({
             pasa de 26 px a 39 px (el contenido del hero ya supera el
             `minHeight: 228`, que no se toca, y el desvanecido tampoco).
             Medido en el render real a 390 px, claro y oscuro. */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', marginTop: search ? 76 : 16, zIndex: 10 }}>
+        {/* En búsqueda con barra sólida el margen baja de 76 a 26: el
+            padding superior del hero ya creció el alto de la barra
+            (50 px), así el buscador queda en la misma posición absoluta
+            que antes de la barra sólida. */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', marginTop: search ? (solidTopBar ? 26 : 76) : 16, zIndex: 10 }}>
         <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
             <style>{`
               @keyframes magicBorderSpin {

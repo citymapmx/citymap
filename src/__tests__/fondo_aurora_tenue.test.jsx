@@ -113,30 +113,36 @@ describe('fondo con aurora en todo el fondo', () => {
     expect(new Set(durations).size).toBeGreaterThan(1);
   });
 
-  it('la barra superior solo aparece al bajar: arriba no hay banda sobre el hero y al bajar sale con cristal en oscuro', () => {
+  it('la barra superior solo aparece al bajar fuera del inicio; en el inicio es sólida desde arriba', () => {
     const app = read('../App.jsx');
     // 29 nov 2026, Jonathan: «la barra solo debe aparecer si bajo la
     // página» — el cristal siempre de la #514 se veía arriba como una
-    // banda gris manchada sobre el hero. Ahora fondo, blur y borde
-    // dependen de scrolled: arriba (sin bajar) transparente, sin blur
-    // y sin borde, y el hero se ve completo y limpio.
-    expect(app).toContain('background: scrolled ? (dark ? "rgba(6,11,20,0.45)" : T.bg) : "transparent"');
-    expect(app).toContain('backdropFilter: (dark && scrolled) ? "blur(16px) saturate(1.3)" : "none"');
-    expect(app).toContain('WebkitBackdropFilter: (dark && scrolled) ? "blur(16px) saturate(1.3)" : "none"');
-    expect(app).toContain('borderBottom: scrolled ? (dark ? "1px solid rgba(255,255,255,0.10)" : "1px solid rgba(0,0,0,0.05)") : "1px solid transparent"');
+    // banda gris manchada sobre el hero. Fuera del inicio sigue así:
+    // arriba transparente, sin blur y sin borde, y al bajar cristal en
+    // oscuro y sólido en claro. 11 dic 2026, Jonathan eligió «La a y b
+    // para claro y oscuro»: en el inicio de ciudad con foto
+    // (onCityHero) la barra es sólida desde el primer momento — blanca
+    // en claro, #141416 en oscuro — porque los botones blancos sobre
+    // fotos claras no se veían, igual arriba y al bajar, sin blur.
+    expect(app).toContain('background: onCityHero ? solidHomeTopBarBackground(dark, T.bg) : scrolled ? (dark ? "rgba(6,11,20,0.45)" : T.bg) : "transparent"');
+    expect(app).toContain('backdropFilter: (!onCityHero && dark && scrolled) ? "blur(16px) saturate(1.3)" : "none"');
+    expect(app).toContain('WebkitBackdropFilter: (!onCityHero && dark && scrolled) ? "blur(16px) saturate(1.3)" : "none"');
+    expect(app).toContain('borderBottom: (scrolled || onCityHero) ? (dark ? "1px solid rgba(255,255,255,0.10)" : "1px solid rgba(0,0,0,0.05)") : "1px solid transparent"');
     // Ya no hay cristal siempre en oscuro (esa era la banda manchada).
     expect(app).not.toContain('background: dark ? "rgba(6,11,20,0.45)"');
     // Transición suave al aparecer (sin salto brusco).
     expect(app).toContain('transition: "all 0.3s ease"');
-    // En modo claro sigue como antes: sólido al bajar, transparente arriba.
+    // Fuera del inicio, en claro sigue como antes: sólido al bajar,
+    // transparente arriba.
     expect(app).toContain('scrolled ? (dark ? "rgba(6,11,20,0.45)" : T.bg) : "transparent"');
   });
 
   it('el logo de la barra se ve al bajar en los dos modos (en oscuro invertido a blanco)', () => {
     const app = read('../App.jsx');
-    // El logo del centro solo aparece al bajar (opacity/translateY con
-    // scrolled), junto con la barra.
-    expect(app).toContain('opacity: scrolled ? 1 : 0');
+    // El logo del centro aparece al bajar (opacity/translateY con
+    // scrolled) y en el inicio se ve desde arriba dentro de la barra
+    // sólida (11 dic 2026), sin duplicar el del hero.
+    expect(app).toContain('opacity: (scrolled || onCityHero) ? 1 : 0');
     // /citymap.mx.png es NEGRO: en oscuro sin invertirlo quedaba invisible
     // sobre el cristal oscuro (captura de Jonathan 29 nov: barra en oscuro
     // sin logo). Mismo patrón que el logo del hero.
