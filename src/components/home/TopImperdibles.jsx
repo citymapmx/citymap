@@ -5,6 +5,7 @@ import { EXPERIENCIAS_AUTOPLAY_MS, EXPERIENCIAS_RESUME_AFTER_MS, nextExperiencia
 import { useTranslation } from "../../hooks/useTranslation.js";
 import { localizedTitle } from "../../lib/i18nContent.js";
 import { useTouchTapList } from "../../lib/touchTap.js";
+import { useInViewport } from "../../hooks/useInViewport.js";
 
 export default memo(function TopImperdibles({ experiences, T, city }) {
   const { t, lang } = useTranslation();
@@ -38,6 +39,9 @@ export default memo(function TopImperdibles({ experiences, T, city }) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const [tabHidden, setTabHidden] = useState(false);
+  // Pausa fuera de pantalla (11 dic 2026, auditoría de desperdicio):
+  // el avance automático no corre mientras la sección no se ve.
+  const [viewportRef, inView] = useInViewport();
   const [canHover] = useState(() => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(hover: hover) and (pointer: fine)').matches));
   const [reducedMotion] = useState(() => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches));
   // Toque en el carrusel con scroll-snap (27 nov 2026, cacería nº 1):
@@ -113,19 +117,19 @@ export default memo(function TopImperdibles({ experiences, T, city }) {
   // tocar, al pasar el mouse (escritorio) o al esconder la pestaña. Con
   // prefers-reduced-motion no avanza solo.
   useEffect(() => {
-    if (count < 2 || paused || tabHidden || reducedMotion) return;
+    if (count < 2 || paused || tabHidden || reducedMotion || !inView) return;
     const id = setInterval(() => {
       goTo(nextExperienciasIndex(activeRef.current, count));
     }, EXPERIENCIAS_AUTOPLAY_MS);
     return () => clearInterval(id);
-  }, [count, paused, tabHidden, reducedMotion, active, goTo]);
+  }, [count, paused, tabHidden, reducedMotion, active, goTo, inView]);
 
   if (!experiences || experiences.length === 0 || count === 0) return null;
 
   const dark = Boolean(T.dark);
 
   return (
-    <div style={{ padding: "24px 20px 10px" }}>
+    <div ref={viewportRef} style={{ padding: "24px 20px 10px" }}>
       <style>{`.exp-carousel-track::-webkit-scrollbar { display: none; }`}</style>
       <div style={{ marginBottom: 12 }}>
         <h2 style={{ fontFamily: "var(--heading)", fontWeight: 900, fontSize: 22, color: T.text, letterSpacing: "-0.5px", textAlign: "center", margin: 0, textTransform: "uppercase" }}>{t("home_experiencias_destacadas", "Experiencias destacadas")}</h2>

@@ -26,8 +26,19 @@ export function resolveTheme(storage, now = new Date(), timeZone) {
   return readThemePreference(storage) ?? isScheduledDark(now, timeZone);
 }
 
+// Último tema aplicado (11 dic 2026, auditoría de desperdicio): el
+// reloj de initializeTheme llama applyTheme cada 60 s aunque nada
+// cambie, y cada llamada reescribía 5 variables CSS + meta. Si el
+// tema ya es el aplicado y el dataset lo confirma, no hay nada que
+// escribir. La comprobación del dataset cubre un reseteo externo
+// del DOM: si no coincide, se reaplica completo.
+let lastAppliedDark = null;
+
 export function applyTheme(dark) {
   if (typeof document === 'undefined') return;
+  if (lastAppliedDark === dark
+    && document.documentElement.dataset.theme === (dark ? 'dark' : 'light')) return;
+  lastAppliedDark = dark;
   const T = getT(dark);
   const root = document.documentElement;
   root.dataset.theme = dark ? 'dark' : 'light';

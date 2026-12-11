@@ -5,6 +5,7 @@ import { Sk } from "../ui/Skeleton.jsx";
 import { SRCSET_BANNER } from "../../lib/utils.js";
 import { useUIStore } from "../../store/useUIStore.js";
 import { useTranslation } from "../../hooks/useTranslation.js";
+import { useInViewport } from "../../hooks/useInViewport.js";
 
 // Detect URL type
 function getMediaType(url) {
@@ -23,12 +24,12 @@ function getEmbedUrl(url) {
   const ytMatch = u.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
   if (ytMatch) {
     const id = ytMatch[1];
-    return `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&modestbranding=1&playsinline=1`;
+    return `https://www.youtube.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&modestbranding=1&playsinline=1&enablejsapi=1`;
   }
   // Vimeo: extract video ID
   const vimeoMatch = u.match(/vimeo\.com\/(\d+)/);
   if (vimeoMatch) {
-    return `https://player.vimeo.com/video/${vimeoMatch[1]}?autoplay=1&muted=1&loop=1&background=1`;
+    return `https://player.vimeo.com/video/${vimeoMatch[1]}?autoplay=1&muted=1&loop=1&background=1&api=1`;
   }
   return null;
 }
@@ -52,6 +53,11 @@ export default function BannerSlider({ activeBanners, loading = false }) {
   const dark = useUIStore(s => s.dark);
   const [idx, setIdx] = React.useState(0);
   const [dir, setDir] = React.useState(1);
+  // Pausa fuera de pantalla (11 dic 2026, auditoría de desperdicio):
+  // sin rotación ni video decodificando mientras no se ve.
+  const [viewportRef, inView] = useInViewport();
+  const videoRef = React.useRef(null);
+  const embedRef = React.useRef(null);
   const touchRef = React.useRef({ x: 0, y: 0, moved: false });
   const suppressClickRef = React.useRef(false);
 
@@ -72,13 +78,32 @@ export default function BannerSlider({ activeBanners, loading = false }) {
   // temporizador, así después de moverlo con el dedo hay 8 s tranquilos
   // antes del siguiente cambio.
   React.useEffect(() => {
-    if (count <= 1) return;
+    if (count <= 1 || !inView) return;
     const interval = setInterval(() => {
       setDir(1);
       setIdx((prev) => (prev + 1) % count);
     }, AUTOPLAY_MS);
     return () => clearInterval(interval);
-  }, [activeBanners, idx, count]);
+  }, [activeBanners, idx, count, inView]);
+
+  // Video fuera de vista: pausa de verdad (nativo con pause(); embeds
+  // de YouTube/Vimeo por postMessage, sin desmontar el iframe para
+  // que al volver no recargue ni parpadee). Al volver a verse sigue
+  // donde iba, como se veía antes.
+  React.useEffect(() => {
+    const video = videoRef.current;
+    if (video) {
+      if (inView) video.play?.().catch?.(() => {});
+      else video.pause?.();
+    }
+    const frame = embedRef.current;
+    if (frame?.contentWindow) {
+      const msg = inView
+        ? ['{"event":"command","func":"playVideo","args":""}', '{"method":"play"}']
+        : ['{"event":"command","func":"pauseVideo","args":""}', '{"method":"pause"}'];
+      for (const m of msg) frame.contentWindow.postMessage(m, "*");
+    }
+  }, [inView, idx]);
 
   // Sin banners todavía: si aún se están cargando, se reserva el hueco
   // exacto del banner (margen 6px 20px 8px + 21/9) para que la rueda y lo
@@ -87,7 +112,7 @@ export default function BannerSlider({ activeBanners, loading = false }) {
   if (count === 0) {
     if (!loading) return null;
     return (
-      <div style={{ margin: "6px 20px 8px" }} aria-hidden="true">
+      <div ref={viewportRef} style={{ margin: "6px 20px 8px" }} aria-hidden="true">
         <Sk w="100%" h={undefined} r={14} dark={dark} style={{ aspectRatio: "21/9", height: "auto" }} />
       </div>
     );
@@ -134,7 +159,7 @@ export default function BannerSlider({ activeBanners, loading = false }) {
   };
 
   return (
-    <div style={{ margin: "6px 20px 8px" }}>
+    <div ref={viewportRef} style={{ margin: "6px 20px 8px" }}>
       <div style={{ borderRadius: 14, overflow: "hidden", aspectRatio: "21/9", position: "relative", background: "transparent" }}>
         <AnimatePresence initial={false} custom={dir}>
           <m.div
@@ -156,6 +181,7 @@ export default function BannerSlider({ activeBanners, loading = false }) {
           >
             {mediaType === "video" ? (
               <video
+                ref={videoRef}
                 src={bn.img_url}
                 autoPlay
                 muted
@@ -165,6 +191,7 @@ export default function BannerSlider({ activeBanners, loading = false }) {
               />
             ) : embedUrl ? (
               <iframe
+                ref={embedRef}
                 src={embedUrl}
                 title={bn.title || t("home_banner_video", "Banner video")}
                 allow="autoplay; fullscreen"

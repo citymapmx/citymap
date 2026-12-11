@@ -70,7 +70,10 @@ const OptimizedImage = memo(({
         transition: (priority || loaded) ? "none" : "opacity 0.2s ease-out",
         backgroundColor: "transparent",
         transform: "translateZ(0)",
-        willChange: priority ? "auto" : "opacity",
+        // will-change solo mientras carga (11 dic 2026, auditoría de
+        // desperdicio): permanente dejaba decenas de capas GPU
+        // residentes en listas; ya cargada, la imagen no anima nada.
+        willChange: (priority || loaded) ? "auto" : "opacity",
         ...style
       }}
       onLoad={() => {

@@ -387,7 +387,7 @@ ${notes ? `*Notas:* ${notes}` : ""}
             <h2 style={{ fontSize: 20, fontWeight: 900, color: T.text, margin: 0, letterSpacing: "-0.5px" }}>{config.label || t("revista_reservar", "Reservar")}</h2>
             <div style={{ fontSize: 13, color: dark ? T.sub : "#5A6872", marginTop: 2, fontWeight: 600 }}>{biz.name}</div>
           </div>
-          <button onClick={onClose} style={{ background: dark ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.6)", backdropFilter: "blur(4px)", border: dark ? "1px solid rgba(255,255,255,0.12)" : "1px solid rgba(0,0,0,0.05)", width: 40, height: 40, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}><Icon name="x" size={14} color={T.text} /></button>
+          <button onClick={onClose} style={{ background: dark ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.6)", border: dark ? "1px solid rgba(255,255,255,0.12)" : "1px solid rgba(0,0,0,0.05)", width: 40, height: 40, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}><Icon name="x" size={14} color={T.text} /></button>
         </div>
 
         {success ? (
@@ -430,7 +430,7 @@ ${notes ? `*Notas:* ${notes}` : ""}
                               width: "100%", textAlign: "left", padding: "18px", borderRadius: 20,
                               border: isSelected ? (dark ? "1px solid #5CA4FF" : "1px solid #BFDBFE") : (dark ? "1px solid rgba(255,255,255,0.08)" : "1px solid rgba(0,0,0,0.05)"),
                               background: isSelected ? (dark ? "rgba(92,164,255,0.15)" : "#EFF6FF") : T.white,
-                              backdropFilter: "blur(10px)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between",
+                              cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between",
                               transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
                               boxShadow: isSelected ? "none" : (dark ? "none" : "0 4px 12px rgba(0,0,0,0.03), inset 0 2px 4px rgba(255,255,255,0.8)"),
                               transform: isSelected ? "scale(1.02)" : "scale(1)"
@@ -459,7 +459,7 @@ ${notes ? `*Notas:* ${notes}` : ""}
                     </div>
                   </div>
                 ) : (
-                  <div style={{ padding: "30px 20px", textAlign: "center", color: dark ? T.sub : "#5A6872", background: dark ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.5)", backdropFilter: "blur(10px)", borderRadius: 20, border: dark ? "1px solid rgba(255,255,255,0.08)" : "1px solid rgba(255,255,255,0.5)" }}>
+                  <div style={{ padding: "30px 20px", textAlign: "center", color: dark ? T.sub : "#5A6872", background: dark ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.5)", borderRadius: 20, border: dark ? "1px solid rgba(255,255,255,0.08)" : "1px solid rgba(255,255,255,0.5)" }}>
                     <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}>
                       <div style={{ width: 48, height: 48, borderRadius: "50%", background: dark ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.8)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 12px rgba(0,0,0,0.05)" }}>
                         <Icon name="calendar" size={24} color={dark ? T.sub : "#9CA3AF"} />
@@ -523,7 +523,7 @@ ${notes ? `*Notas:* ${notes}` : ""}
                         {t("revista_cargando_disponibilidad", "Cargando disponibilidad...")}
                       </div>
                     ) : (biz.booking_config?.blocked_dates || []).includes(date) ? (
-                    <div style={{ textAlign: "center", padding: "20px", background: dark ? "rgba(220,38,38,0.15)" : "rgba(254, 226, 226, 0.8)", backdropFilter: "blur(10px)", color: dark ? "#FCA5A5" : "#991B1B", borderRadius: 16, fontSize: 14, fontWeight: 700, border: dark ? "1px solid rgba(220,38,38,0.35)" : "1px solid rgba(254, 226, 226, 0.9)" }}>
+                    <div style={{ textAlign: "center", padding: "20px", background: dark ? "rgba(220,38,38,0.15)" : "rgba(254, 226, 226, 0.8)", color: dark ? "#FCA5A5" : "#991B1B", borderRadius: 16, fontSize: 14, fontWeight: 700, border: dark ? "1px solid rgba(220,38,38,0.35)" : "1px solid rgba(254, 226, 226, 0.9)" }}>
                       {t("revista_sin_espacios_fecha", "No hay espacios disponibles para esta fecha.")}
                     </div>
                   ) : availableSlots.length > 0 ? (
@@ -574,7 +574,7 @@ ${notes ? `*Notas:* ${notes}` : ""}
                       </div>
                     )
                   ) : (
-                    <div style={{ textAlign: "center", padding: "20px", background: dark ? "rgba(220,38,38,0.15)" : "rgba(254, 226, 226, 0.8)", backdropFilter: "blur(10px)", color: dark ? "#FCA5A5" : "#991B1B", borderRadius: 16, fontSize: 14, fontWeight: 700, border: dark ? "1px solid rgba(220,38,38,0.35)" : "1px solid rgba(254, 226, 226, 0.9)" }}>
+                    <div style={{ textAlign: "center", padding: "20px", background: dark ? "rgba(220,38,38,0.15)" : "rgba(254, 226, 226, 0.8)", color: dark ? "#FCA5A5" : "#991B1B", borderRadius: 16, fontSize: 14, fontWeight: 700, border: dark ? "1px solid rgba(220,38,38,0.35)" : "1px solid rgba(254, 226, 226, 0.9)" }}>
                       {t("revista_cerrado_sin_disponibilidad", "Cerrado o sin disponibilidad este día.")}
                     </div>
                   )
@@ -606,7 +606,7 @@ ${notes ? `*Notas:* ${notes}` : ""}
                 </div>
 
                 {submitError && (
-                  <div style={{ padding: "16px", background: dark ? "rgba(220,38,38,0.15)" : "rgba(254, 226, 226, 0.8)", backdropFilter: "blur(10px)", color: dark ? "#FCA5A5" : "#991B1B", borderRadius: 16, fontSize: 14, fontWeight: 700, marginTop: 20, border: dark ? "1px solid rgba(220,38,38,0.35)" : "1px solid rgba(254, 226, 226, 0.9)" }}>
+                  <div style={{ padding: "16px", background: dark ? "rgba(220,38,38,0.15)" : "rgba(254, 226, 226, 0.8)", color: dark ? "#FCA5A5" : "#991B1B", borderRadius: 16, fontSize: 14, fontWeight: 700, marginTop: 20, border: dark ? "1px solid rgba(220,38,38,0.35)" : "1px solid rgba(254, 226, 226, 0.9)" }}>
                     {submitError}
                   </div>
                 )}

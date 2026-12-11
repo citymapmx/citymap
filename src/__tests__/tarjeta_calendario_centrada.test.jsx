@@ -49,7 +49,7 @@ afterEach(() => {
 });
 
 describe('tarjeta «Evento guardado» centrada (opción A)', () => {
-  it('se pinta centrada en medio con fondo oscurecido y difuminado, ya no anclada abajo', () => {
+  it('se pinta centrada en medio con fondo oscurecido, ya no anclada abajo', () => {
     const html = render(MOCHAKK);
     expect(html).toContain('position:fixed');
     expect(html).toContain('inset:0');
@@ -57,7 +57,9 @@ describe('tarjeta «Evento guardado» centrada (opción A)', () => {
     expect(html).toContain('align-items:center');
     expect(html).toContain('justify-content:center');
     expect(html).toContain('background:rgba(0,0,0,.55)');
-    expect(html).toContain('backdrop-filter:blur(3px)');
+    // Sin difuminado de pantalla completa desde la #682 (paneles
+    // fluidos en gama baja): el oscurecido se queda, el blur no.
+    expect(html).not.toContain('backdrop-filter');
     expect(html).not.toContain('bottom:calc(84px');
     // Tarjeta blanca de la opción A: radio 24, sombra suave, centrado.
     expect(html).toContain('background:#FFFFFF');

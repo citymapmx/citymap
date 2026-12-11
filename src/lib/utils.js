@@ -260,6 +260,28 @@ export function bizEmoji(biz, catIcon) {
   return CAT_EMOJI[cat] || '📍';
 }
 
+// Caché de formateadores de horario por zona horaria (11 dic 2026,
+// auditoría de desperdicio): crear un Intl.DateTimeFormat es de lo
+// más caro de JS en gama baja y se hacía en CADA llamada de horario
+// (isOpenNow/getMinutesToClose/getSmartScheduleInfo), dos veces por
+// tarjeta y render. El formateador es inmutable y reutilizable: se
+// crea una vez por zona y se comparte. Una zona inválida lanza al
+// crear y no se cachea (el try/catch de cada llamador lo absorbe,
+// como antes).
+const scheduleFormatters = new Map();
+function scheduleFormatter(tz) {
+  const timeZone = tz || (typeof window !== "undefined" && window.CITY_TZ) || "America/Mexico_City";
+  let fmt = scheduleFormatters.get(timeZone);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false
+    });
+    scheduleFormatters.set(timeZone, fmt);
+  }
+  return fmt;
+}
+
 export function isOpenNow(b, tz, now) {
   const sch = b.schedule;
   if (!sch || typeof sch !== "object" || Object.keys(sch).length === 0) return !!b.open;
@@ -267,10 +289,7 @@ export function isOpenNow(b, tz, now) {
   
   try {
     const d = now || (typeof window !== "undefined" && window.APP_NOW) || new Date();
-    const fmt = new Intl.DateTimeFormat("en-US", {
-      timeZone: tz || (typeof window !== "undefined" && window.CITY_TZ) || "America/Mexico_City",
-      weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false
-    }).formatToParts(d);
+    const fmt = scheduleFormatter(tz).formatToParts(d);
     const get = type => fmt.find(p => p.type === type)?.value || "";
     const h = parseInt(get("hour"));
     const min = parseInt(get("minute"));
@@ -338,10 +357,7 @@ export function getMinutesToClose(b, tz, now) {
 
   try {
     const d = now || (typeof window !== "undefined" && window.APP_NOW) || new Date();
-    const fmt = new Intl.DateTimeFormat("en-US", {
-      timeZone: tz || (typeof window !== "undefined" && window.CITY_TZ) || "America/Mexico_City",
-      weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false
-    }).formatToParts(d);
+    const fmt = scheduleFormatter(tz).formatToParts(d);
     const get = type => fmt.find(p => p.type === type)?.value || "";
     const h = parseInt(get("hour"));
     const min = parseInt(get("minute"));
@@ -440,10 +456,7 @@ export function getSmartScheduleInfo(b, tz, now) {
   
   try {
     const d = now || (typeof window !== "undefined" && window.APP_NOW) || new Date();
-    const fmt = new Intl.DateTimeFormat("en-US", {
-      timeZone: tz || (typeof window !== "undefined" && window.CITY_TZ) || "America/Mexico_City",
-      weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false
-    }).formatToParts(d);
+    const fmt = scheduleFormatter(tz).formatToParts(d);
     const get = type => fmt.find(p => p.type === type)?.value || "";
     const h = parseInt(get("hour"));
     const min = parseInt(get("minute"));

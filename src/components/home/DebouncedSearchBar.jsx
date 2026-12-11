@@ -2,6 +2,7 @@ import React from "react";
 import Icon from "../ui/Icon.jsx";
 import { useTranslation } from "../../hooks/useTranslation.js";
 import { useTypewriter, TYPEWRITER_CARET_STYLE } from "../../lib/useTypewriter.js";
+import { useInViewport } from "../../hooks/useInViewport.js";
 
 // Frases del buscador, verificadas contra los datos reales: cada una devuelve
 // resultados si se escribe tal cual (por eso van en singular: "pizza" da 6,
@@ -34,7 +35,18 @@ export default function DebouncedSearchBar({ initialValue, onSearch, dark }) {
     () => SEARCH_HINT_KEYS.map(([key, fallback]) => t(key, fallback)),
     [t],
   );
-  const animatedHint = useTypewriter(SEARCH_HINTS);
+  // La máquina de escribir solo teclea si se ve y la pista se
+  // muestra (11 dic 2026, auditoría de desperdicio): antes tecleaba
+  // cada 75/30 ms para siempre, con el hero fuera de pantalla, con
+  // texto ya buscado y con el input enfocado (la pista ni se ve).
+  // Con prefers-reduced-motion la frase queda fija, sin tecleo.
+  const [viewportRef, inView] = useInViewport();
+  const [reducedMotion] = React.useState(() => typeof window !== "undefined"
+    && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches));
+  const typedHint = useTypewriter(SEARCH_HINTS, {
+    enabled: inView && !localSearch && focusedPlaceholder === null && !reducedMotion,
+  });
+  const animatedHint = reducedMotion ? (SEARCH_HINTS[0] || "") : typedHint;
 
   React.useEffect(() => {
     const value = initialValue || "";
@@ -62,7 +74,7 @@ export default function DebouncedSearchBar({ initialValue, onSearch, dark }) {
   const handleClear = () => submit("");
 
   return (
-    <div style={{display:"grid",position:"relative",zIndex:3}}>
+    <div ref={viewportRef} style={{display:"grid",position:"relative",zIndex:3}}>
       <style>{TYPEWRITER_CARET_STYLE}</style>
       <input role="searchbox" aria-label={t("home_buscar_lugares_eventos", "Buscar lugares y eventos")} autoComplete="off" enterKeyHint="search"
         className="inp hero-search-input"
