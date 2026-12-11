@@ -377,9 +377,14 @@ describe('MenuCarousel: contrato del componente', () => {
     expect(src).toContain('<Sk w="100%" h={156}');
   });
 
-  it('la consulta es UNA sola, ligera y se pide al montar (sin espera a ocioso)', () => {
+  it('la consulta es ligera, paginada y se pide al montar (sin espera a ocioso)', () => {
     expect(lib).toContain('store_products.limit=1');
     expect(lib).toContain('minPricesPromise');
+    // 11 dic 2026: store_categories pasó de 1.000 filas (tope de
+    // PostgREST) y los negocios cargados después quedaban fuera del
+    // carrusel; la consulta pagina con limit/offset (ver
+    // carrusel_menus_paginacion.test.jsx).
+    expect(lib).toContain('fetchAllMenuMinPriceRows');
     expect(src).toContain('loadMenuMinPrices()');
     // 10 dic 2026: requestIdleCallback (hasta 3 s) dejaba el esqueleto
     // gris segundos; ahora se pide al montar.

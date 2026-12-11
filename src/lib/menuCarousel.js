@@ -3,10 +3,15 @@
 // derecha, que abre el menú directo (/:city/:slug/menu) para pedir.
 //
 // Rendimiento (PRs #656/#658): el inicio NO paga una oleada nueva por
-// esto. El «desde $X» sale de UNA sola consulta ligera (~40 KB: una fila
-// por categoría con su producto más barato), cacheada por sesión en el
+// esto. El «desde $X» sale de una consulta ligera (una fila por
+// categoría con su producto más barato), cacheada por sesión en el
 // módulo y pedida al montar el componente, así no compite con la oleada
-// del inicio. La detección de «negocio con menú» es plan de pago +
+// del inicio. La consulta va PAGINADA (11 dic 2026): PostgREST devuelve
+// máximo 1.000 filas por respuesta y store_categories ya pasó de 1.000
+// categorías con la carga masiva de menús; sin paginar, los negocios
+// cargados después (La Leche, La Palapa, Hacienda San Ángel en Puerto
+// Vallarta) no tenían precio mínimo en la respuesta y quedaban fuera
+// del carrusel aunque tuvieran menú y plan Ventas. La detección de «negocio con menú» es plan de pago +
 // filas en store_categories: el plan SOLO no basta (hay que tener el
 // menú cargado) y las filas SOLAS tampoco (10 dic 2026, Jonathan:
 // El Rincón del aguachile tenía 6 categorías cargadas pero plan `free`
@@ -99,10 +104,15 @@ export function createMenuCarouselAutoplay({
 // Una fila por categoría con su producto más barato (precio asc, nulos al
 // final, 1 por categoría) y el NOMBRE de la categoría (para excluir
 // bebidas, ver isDrinkCategoryName). El mínimo del negocio es el mínimo
-// de sus categorías de comida. Verificado contra la API real (10 dic
-// 2026): 419 filas, ~40 KB en total.
+// de sus categorías de comida. Se pide en tandas de
+// MENU_MIN_PRICES_PAGE_SIZE con limit/offset y order=id.asc (orden
+// estable: sin orden, Postgres puede repetir o saltar filas entre
+// tandas). Verificado contra la API real (11 dic 2026): 1.451 filas /
+// 91 negocios en 2 tandas; sin paginar la respuesta se cortaba en
+// 1.000 filas / 70 negocios.
 const MENU_MIN_PRICES_QUERY =
   "?select=business_id,name,store_products(price)&store_products.order=price.asc.nullslast&store_products.limit=1";
+export const MENU_MIN_PRICES_PAGE_SIZE = 1000;
 
 // Categorías de bebidas, por PALABRA del nombre (10 dic 2026, nombres
 // reales de store_categories, 261 distintos): se normaliza (minúsculas,
@@ -157,15 +167,42 @@ export function minPriceByBusiness(rows) {
   return out;
 }
 
-// Una sola consulta ligera, cacheada por sesión: ni por ciudad ni por
-// visita se vuelve a pedir. Si falla (sin red), resuelve un Map vacío y
-// el carrusel simplemente no se muestra.
+// Trae TODAS las filas de categorías paginando: tandas de `pageSize`
+// hasta que una devuelva menos que el tamaño de página (esa es la
+// última). `getPage(offset, limit)` hace la petición de cada tanda.
+// Si una tanda falla (sin red), se devuelve lo acumulado hasta ahí:
+// si falló la primera, el arreglo va vacío y el carrusel no se
+// muestra (igual que antes de paginar); si falló una posterior, el
+// carrusel se muestra con los negocios ya traídos en vez de
+// desaparecer completo por un fallo a mitad de camino. El «desde $X»
+// de un negocio a medias solo puede salir igual o más alto que el
+// real, nunca más bajo.
+export async function fetchAllMenuMinPriceRows(getPage, pageSize = MENU_MIN_PRICES_PAGE_SIZE) {
+  const rows = [];
+  for (let offset = 0; ; offset += pageSize) {
+    let page;
+    try {
+      page = await getPage(offset, pageSize);
+    } catch {
+      break;
+    }
+    if (!Array.isArray(page) || page.length === 0) break;
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return rows;
+}
+
+// Una sola carga cacheada por sesión (la promesa es una, aunque por
+// dentro pagine): ni por ciudad ni por visita se vuelve a pedir.
 export function loadMenuMinPrices() {
   if (!minPricesPromise) {
-    minPricesPromise = sb
-      .get('store_categories', MENU_MIN_PRICES_QUERY)
-      .then((rows) => minPriceByBusiness(rows || []))
-      .catch(() => new Map());
+    minPricesPromise = fetchAllMenuMinPriceRows((offset, limit) =>
+      sb.get(
+        'store_categories',
+        `${MENU_MIN_PRICES_QUERY}&order=id.asc&limit=${limit}&offset=${offset}`,
+      ),
+    ).then((rows) => minPriceByBusiness(rows));
   }
   return minPricesPromise;
 }
