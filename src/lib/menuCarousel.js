@@ -206,6 +206,45 @@ export function menuBusinessesForCity(pool, minPrices, activeCity) {
   return items;
 }
 
+// Orden ALEATORIO al inicio (10 dic 2026, Jonathan: «quiero que
+// siempre aparezca un menú diferente al inicio, que sea aleatorio»):
+// el carrusel siempre abría con el mejor calificado (orden por rating
+// y luego por nombre), así que en Tepic siempre era Carrito La Paz
+// Tostadas de Atún. Fisher-Yates sin sesgo: cada posición tiene la
+// misma probabilidad de acabar en cualquier sitio. Devuelve un arreglo
+// NUEVO, no toca el de entrada (el orden canónico por rating se
+// conserva para la siguiente barajada). `random` es inyectable para
+// probar con una fuente determinista.
+export function shuffleMenuItems(items, random = Math.random) {
+  const arr = [...(items || [])];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+// Aplica un orden barajado GUARDADO (lista de ids) a la lista actual
+// de menús: el orden queda fijo aunque la lista se re-renderice o se
+// refresque. Los negocios que NO estaban cuando se barajó (aparecen
+// después por un refresco de datos) van al final, sin reordenar los
+// que ya estaban; los que ya no están simplemente no salen.
+export function reorderMenuItemsByIds(items, ids) {
+  const byId = new Map((items || []).map((it) => [it.id, it]));
+  const out = [];
+  for (const id of ids || []) {
+    const it = byId.get(id);
+    if (it) {
+      out.push(it);
+      byId.delete(id);
+    }
+  }
+  for (const it of byId.values()) out.push(it);
+  return out;
+}
+
 export function menuUrlForBusiness(b) {
   const citySlug = b.city_slug || '';
   const slug = cleanCityPrefix(b.slug || b.id, citySlug);
