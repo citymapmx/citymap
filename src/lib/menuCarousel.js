@@ -189,32 +189,151 @@ export function priceRangeByBusiness(rows) {
 // Trae TODAS las filas de categorías paginando: tandas de `pageSize`
 // hasta que una devuelva menos que el tamaño de página (esa es la
 // última). `getPage(offset, limit)` hace la petición de cada tanda.
-// Si una tanda falla (sin red), se devuelve lo acumulado hasta ahí:
-// si falló la primera, el arreglo va vacío y el carrusel no se
-// muestra (igual que antes de paginar); si falló una posterior, el
-// carrusel se muestra con los negocios ya traídos en vez de
-// desaparecer completo por un fallo a mitad de camino. El rango de un
-// negocio a medias solo puede salir igual o más angosto que el real
-// (mínimo igual o más alto, máximo igual o más bajo), nunca más
+//
+// Las tandas se piden EN PARALELO (11 dic 2026, Jonathan: el carrusel
+// «tarda mucho en cargar, es lo que más tarda»; medido contra la API
+// real: la consulta tardaba ~6,6 s con las dos tandas secuenciales y
+// ~3,9 s en paralelo, porque el costo está en el cálculo del
+// servidor, no en el peso). Como no se sabe el total de antemano, se
+// piden de a MENU_PRICES_PARALLEL_PAGES tandas especulativas por
+// ronda (offsets 0 y 1.000 a la vez hoy; si la segunda también viene
+// llena, la siguiente ronda pide 2.000 y 3.000). Pedir una tanda de
+// más que regresa vacía es barato: sin filas que devolver, el
+// servidor no evalúa los embeds. Un conteo previo (sb.count) sería
+// una vuelta extra en serie antes de empezar, así que no se usa.
+//
+// Semántica de fallos, la misma que cuando era secuencial: si una
+// tanda falla (sin red), se devuelve lo acumulado de las tandas
+// anteriores a ella y se descarta lo demás — si falló la primera, el
+// arreglo va vacío y el carrusel no se muestra (igual que antes de
+// paginar); si falló una posterior, el carrusel se muestra con los
+// negocios ya traídos en vez de desaparecer completo por un fallo a
+// mitad de camino. Igual con la tanda corta que marca el final: lo
+// que una tanda especulativa posterior trajera se descarta. El rango
+// de un negocio a medias solo puede salir igual o más angosto que el
+// real (mínimo igual o más alto, máximo igual o más bajo), nunca más
 // amplio.
+export const MENU_PRICES_PARALLEL_PAGES = 2;
+
 export async function fetchAllMenuPriceRows(getPage, pageSize = MENU_PRICES_PAGE_SIZE) {
   const rows = [];
-  for (let offset = 0; ; offset += pageSize) {
-    let page;
-    try {
-      page = await getPage(offset, pageSize);
-    } catch {
-      break;
+  for (let base = 0; ; base += MENU_PRICES_PARALLEL_PAGES * pageSize) {
+    const offsets = Array.from(
+      { length: MENU_PRICES_PARALLEL_PAGES },
+      (_, i) => base + i * pageSize,
+    );
+    const pages = await Promise.all(offsets.map(async (offset) => {
+      try {
+        return await getPage(offset, pageSize);
+      } catch {
+        return null;
+      }
+    }));
+    let done = false;
+    for (const page of pages) {
+      if (!Array.isArray(page)) { done = true; break; }
+      rows.push(...page);
+      if (page.length < pageSize) { done = true; break; }
     }
-    if (!Array.isArray(page) || page.length === 0) break;
-    rows.push(...page);
-    if (page.length < pageSize) break;
+    if (done) break;
   }
   return rows;
 }
 
+// Caché del DÍA en el teléfono (11 dic 2026, Jonathan: el carrusel
+// es lo que más tarda en cargar). La consulta de precios tarda
+// segundos en el servidor y la promesa de sesión no sobrevive al
+// cerrar la app: cada arranque en frío pagaba la espera con la caja
+// vacía del esqueleto. El mapa de rangos ya calculado se guarda en
+// localStorage con la fecha local; al arrancar, si es de HOY, el
+// carrusel sale al instante con lo guardado y la consulta se
+// refresca en segundo plano (los precios de menú cambian poco; si el
+// refresco trae cambios, la tarjeta se actualiza sin reordenar, ver
+// reorderMenuItemsByIds). Un caché de otro día NO se sirve como si
+// fuera de hoy: se ignora y se carga normal. Son ~91 negocios: el
+// JSON pesa unos pocos KB; aun así se pone un tope y no se guarda si
+// lo pasa. Un caché corrupto (JSON roto, forma inesperada, precios
+// imposibles) se ignora sin romper nada, y cualquier fallo de
+// localStorage (modo privado, cuota) también.
+export const MENU_PRICE_RANGES_CACHE_KEY = 'cg_menu_price_ranges_v1';
+const MENU_PRICE_RANGES_CACHE_MAX_BYTES = 64 * 1024;
+
+export function menuPriceRangesDayKey(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function defaultCacheStorage() {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+// Devuelve Map<businessId, { min, max }> del caché si es de hoy y
+// está sano; si no, null (y el carrusel carga como siempre).
+export function readCachedMenuPriceRanges(
+  storage = defaultCacheStorage(),
+  today = menuPriceRangesDayKey(),
+) {
+  if (!storage) return null;
+  let parsed;
+  try {
+    const raw = storage.getItem(MENU_PRICE_RANGES_CACHE_KEY);
+    if (!raw) return null;
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!parsed || parsed.day !== today) return null;
+  const ranges = parsed.ranges;
+  if (!ranges || typeof ranges !== 'object' || Array.isArray(ranges)) return null;
+  const out = new Map();
+  for (const [businessId, pair] of Object.entries(ranges)) {
+    if (!businessId || !Array.isArray(pair) || pair.length !== 2) continue;
+    const min = Number(pair[0]);
+    const max = Number(pair[1]);
+    if (!Number.isFinite(min) || !Number.isFinite(max)) continue;
+    if (min <= 0 || max < min) continue;
+    out.set(businessId, { min, max });
+  }
+  return out.size > 0 ? out : null;
+}
+
+// Lectura síncrona para el estado inicial del componente: con caché
+// de hoy no hay esqueleto; sin caché, null y el esqueleto de siempre
+// mientras llega la consulta.
+export function getCachedMenuPriceRanges() {
+  return readCachedMenuPriceRanges();
+}
+
+export function writeCachedMenuPriceRanges(
+  priceRanges,
+  storage = defaultCacheStorage(),
+  today = menuPriceRangesDayKey(),
+) {
+  if (!storage || !priceRanges || priceRanges.size === 0) return;
+  try {
+    const ranges = {};
+    for (const [businessId, range] of priceRanges) {
+      ranges[businessId] = [range.min, range.max];
+    }
+    const raw = JSON.stringify({ day: today, ranges });
+    if (raw.length > MENU_PRICE_RANGES_CACHE_MAX_BYTES) return;
+    storage.setItem(MENU_PRICE_RANGES_CACHE_KEY, raw);
+  } catch {
+    // Sin caché no pasa nada: la siguiente visita carga normal.
+  }
+}
+
 // Una sola carga cacheada por sesión (la promesa es una, aunque por
-// dentro pagine): ni por ciudad ni por visita se vuelve a pedir.
+// dentro pagine en paralelo): ni por ciudad ni por visita se vuelve
+// a pedir. Al resolver con datos, deja el caché del día guardado
+// para el próximo arranque; un resultado vacío (fallo de red) no
+// pisa un caché bueno.
 export function loadMenuPriceRanges() {
   if (!priceRangesPromise) {
     priceRangesPromise = fetchAllMenuPriceRows((offset, limit) =>
@@ -222,7 +341,11 @@ export function loadMenuPriceRanges() {
         'store_categories',
         `${MENU_PRICE_RANGES_QUERY}&order=id.asc&limit=${limit}&offset=${offset}`,
       ),
-    ).then((rows) => priceRangeByBusiness(rows));
+    ).then((rows) => {
+      const priceRanges = priceRangeByBusiness(rows);
+      writeCachedMenuPriceRanges(priceRanges);
+      return priceRanges;
+    });
   }
   return priceRangesPromise;
 }
