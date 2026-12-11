@@ -56,6 +56,7 @@ const carrito = {
   city_slug: 'tepic',
   type: 'Restaurantes',
   plan: 'premium',
+  whatsapp: '3113007620',
   menu_style: 'atardecer',
   logo_url: 'https://example.supabase.co/logo.jpg',
   banner_url: null,

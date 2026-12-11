@@ -608,13 +608,13 @@ export const useDataStore = create((set, get) => ({
         const filters = `status=eq.approved&plan=neq.menu&${getCityFilterEq(targetCity)}`;
         // F2-P2 (4 dic 2026): la fila de highlights ya lleva los campos
         // que la ficha pinta (descripción, web, dirección, horario,
-        // teléfono, tagline). Antes la tarjeta de TOP RATED llegaba sin
+        // teléfono, WhatsApp, tagline). Antes la tarjeta de TOP RATED llegaba sin
         // ellos y la ficha dependía por completo de que la consulta
         // fullBusiness la completara; con la F2-P1 el render ya no
         // depende de eso, pero esta es la defensa en profundidad: si la
         // completitud falla, la ficha igual pinta lo principal. Costo:
         // unas decenas de KB más en esta consulta de 10 filas.
-        const columns = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,plan,city_slug,status,slug,is_catalog,booking_config,description,website,address,schedule,phone,tagline,subcategory,price";
+        const columns = "id,name,lat,lng,category,emoji,logo_url,photos,rating,review_count,plan,city_slug,status,slug,is_catalog,booking_config,description,website,address,schedule,phone,whatsapp,tagline,subcategory,price";
         const ratedRequest = sb.get("businesses", `?select=${columns}&${filters}&review_count=gt.0&order=rating.desc.nullslast,review_count.desc,id.desc&limit=10`);
         const favoriteRequest = (async () => {
           const ids = Object.entries(get().globalFavCounts).filter(([, count]) => count > 0).sort((a, b) => b[1] - a[1]).map(([id]) => id);

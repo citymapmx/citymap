@@ -16,19 +16,31 @@ export function menuIntentKey(businessId) {
   return `intent_${businessId}`;
 }
 
+// El pedido del menú sale por WhatsApp (regla de Jonathan, 11 dic
+// 2026): un negocio sin número usable no puede recibirlo, así que su
+// menú abre directo como visor (modo local), sin botones de agregar,
+// carrito ni envío. El campo puede venir nulo, vacío o solo con
+// espacios/formato sin dígitos; cualquiera de esos casos es «sin
+// WhatsApp». Con número, el flujo de pedido queda como hoy.
+export function businessHasWhatsApp(business) {
+  const whatsapp = business?.whatsapp;
+  return typeof whatsapp === 'string' && /\d/.test(whatsapp);
+}
+
 function isValidMenuIntent(value) {
   return value === MENU_INTENT_LOCAL || value === MENU_INTENT_DELIVERY;
 }
 
-// Resuelve el modo inicial del menú. Precedencia: Presencia (pro)
-// siempre es local —solo lectura, como «Estoy en el local»— y ni la
+// Resuelve el modo inicial del menú. Precedencia: solo lectura
+// forzado (Presencia pro, o negocio sin WhatsApp para recibir el
+// pedido) siempre es local —como «Estoy en el local»— y ni la
 // intención explícita (?intent=delivery) ni la guardada en este
-// dispositivo lo cambian: entrar directo por la URL del menú de un
-// negocio pro también abre en local. Catálogo siempre delivery (no
-// tiene modos), salvo pro, que manda el solo lectura; intención
-// explícita (enlace con ?intent= o location.state); la guardada en
-// este dispositivo; y por defecto delivery, que muestra el menú
-// completo (con pedido) sin puerta obligatoria.
+// dispositivo lo cambian: entrar directo por la URL del menú también
+// abre en local. Catálogo siempre delivery (no tiene modos), salvo
+// el solo lectura forzado, que manda; intención explícita (enlace
+// con ?intent= o location.state); la guardada en este dispositivo; y
+// por defecto delivery, que muestra el menú completo (con pedido)
+// sin puerta obligatoria.
 export function resolveMenuIntent({ isCatalog, initialIntent, saved, forceLocal }) {
   if (forceLocal) return MENU_INTENT_LOCAL;
   if (isCatalog) return MENU_INTENT_DELIVERY;
