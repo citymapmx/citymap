@@ -37,6 +37,7 @@ import { crossDomainCityUrl, cityHomeSlugFromPath } from './lib/seoRoutes.js';
 import { sectionPathForCity, isSectionCityPath } from './lib/sectionRouting.js';
 import { isRevistaArticlePath } from './lib/revistaRoute.js';
 import { hasSolidHomeTopBar, solidHomeTopBarBackground } from './lib/homeTopBar.js';
+import { isAuroraCovered } from './lib/auroraCovered.js';
 import { eventUrl, resolveEventSlug } from './lib/eventUrls.js';
 import { isStayOnInitialPath, resolveHomePath } from './lib/initialRoute.js';
 import { shouldReloadOnResume, claimResumeReload } from './lib/loadRecovery.js';
@@ -1817,6 +1818,12 @@ useEffect(() => {
   // Al cerrar la ficha la condición vuelve a cumplirse y la precarga se
   // reactiva sola (el hook cancela la espera pendiente al desactivarse).
   const isDetailOpen = isBusinessDetailPath(location.pathname, IS_WORLD) || location.pathname.startsWith('/evento/');
+  // Aurora que pausa tapada (11 dic 2026, hallazgo 1 de la auditoría de
+  // desperdicio): si una vista opaca la cubre por completo (mapa
+  // completo, menú, ficha, detalle de evento) las manchas se quedan
+  // quietas; visible, anima exactamente igual que siempre. La pausa
+  // en segundo plano la pone el propio CosmicBackground.
+  const auroraCovered = isAuroraCovered({ pathname: location.pathname, isWorld: IS_WORLD, mapFullScreen, hasSelectedEvent: Boolean(selectedEvent) });
   useGoogleMapsPreload(!isDetailOpen && !requireCitySelection && homeCoreCity===activeCity && homeSecondaryCity===activeCity, activeCity);
   const cityPicker = (
 <Suspense fallback={null}>
@@ -1907,8 +1914,8 @@ useEffect(() => {
           no cambia nada visual: T.bg (#FFFFFF) es igual al --bg del body
           (#fff). */}
       <div style={{ fontFamily: "'DM Sans',system-ui,sans-serif", background: "transparent", minHeight: "100vh", width: "100%", position: "relative", transition: "background .3s" }}>
-        {dark && <CosmicBackground />}
-        {!dark && <CosmicBackground light />}
+        {dark && <CosmicBackground paused={auroraCovered} />}
+        {!dark && <CosmicBackground light paused={auroraCovered} />}
         {/* Main app container */}
         <div style={{ width: "100%", margin: "0 auto", minHeight: "100vh", position: "relative", background: "transparent" }}>
         <style>{css}</style>

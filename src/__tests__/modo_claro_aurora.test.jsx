@@ -55,9 +55,9 @@ describe('modo claro: aurora pastel con el mismo movimiento que la oscura', () =
   });
 
   it('la clara se monta en los dos puntos donde va la oscura, y la oscura sigue igual', () => {
-    const darkMounts = [...app.matchAll(/\{dark && <CosmicBackground \/>\}/g)];
+    const darkMounts = [...app.matchAll(/\{dark && <CosmicBackground( paused=\{auroraCovered\})? \/>\}/g)];
     expect(darkMounts.length).toBe(2);
-    const lightMounts = [...app.matchAll(/\{!dark && <CosmicBackground light \/>\}/g)];
+    const lightMounts = [...app.matchAll(/\{!dark && <CosmicBackground light( paused=\{auroraCovered\})? \/>\}/g)];
     expect(lightMounts.length).toBe(2);
   });
 
