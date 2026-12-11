@@ -1146,6 +1146,14 @@ export const EN_TRANSLATIONS = {
     "detalle_verificado": "Verified",
 
     // Fase 1 inglés — Mensajes comunes
+    "comun_actualizacion_o_conexion_lenta": "It may be a recent update or a slow connection. Please try again.",
+    "comun_carga_tardando": "Loading is taking a while",
+    "comun_conexion_activa_sin_respuesta": "Your connection is still active, but this section did not respond. Please try again.",
+    "comun_estamos_reintentando": "We're retrying",
+    "comun_problema_al_mostrar": "Something went wrong while showing this section. Please try again.",
+    "comun_reintentando_carga": "One moment, we're loading again.",
+    "comun_reintentando_con_cache": "One moment: you'll see your saved content again.",
+    "comun_tienes_contenido_guardado": "You have saved content on this device. Retry to see it again.",
     "comun_algo_salio_mal": "Something went wrong",
     "comun_aun_no_llegamos": "We haven't arrived here yet",
     "comun_cambiar_ciudad": "Change city",

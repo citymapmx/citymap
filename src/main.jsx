@@ -1,4 +1,5 @@
 import LoadFailureView from './components/LoadFailureView.jsx';
+import { hasCachedHomeContent } from './lib/loadRecovery.js';
 import { initializeTheme } from './lib/theme.js';
 import { createSwUpdateHandlers } from './lib/swUpdate.js';
 import { useUIStore } from './store/useUIStore.js';
@@ -28,7 +29,7 @@ const queryClient = new QueryClient({
 // trigger a cache purge/reload merely because the connection failed.
 const renderStartupFailure = error => {
   document.getElementById('boot-splash')?.remove();
-  createRoot(document.getElementById('root')).render(<LoadFailureView error={error} fullPage/>);
+  createRoot(document.getElementById('root')).render(<LoadFailureView error={error} autoRetry hasCachedContent={hasCachedHomeContent()} fullPage/>);
 };
 
 // ─── Ruta /admin — carga sólo el panel sin la app completa ───────────────────

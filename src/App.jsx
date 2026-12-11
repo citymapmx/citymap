@@ -2138,6 +2138,7 @@ useEffect(() => {
             LoyaltyCardView={LoyaltyCardView}
             ScanView={ScanView}
             startPaidPlan={startPaidPlan}
+            homeCacheAvailable={homeCacheAvailable}
           />
 
         {storeAdminBiz && <Suspense fallback={null}><StoreAdminPanel business={storeAdminBiz} onClose={() => setStoreAdminBiz(null)} T={T} /></Suspense>}

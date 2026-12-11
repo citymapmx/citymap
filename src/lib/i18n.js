@@ -1127,6 +1127,14 @@ export const TRANSLATIONS = {
     "detalle_verificado": "Verificado",
 
     // Fase 1 inglés — Mensajes comunes
+    "comun_actualizacion_o_conexion_lenta": "Puede ser una actualización reciente o una conexión lenta. Inténtalo de nuevo.",
+    "comun_carga_tardando": "La carga está tardando",
+    "comun_conexion_activa_sin_respuesta": "Tu conexión sigue activa, pero esta sección no respondió. Inténtalo de nuevo.",
+    "comun_estamos_reintentando": "Estamos reintentando",
+    "comun_problema_al_mostrar": "Ocurrió un problema al mostrar esta sección. Inténtalo de nuevo.",
+    "comun_reintentando_carga": "Un momento, estamos cargando de nuevo.",
+    "comun_reintentando_con_cache": "Un momento: volverás a ver tu contenido guardado.",
+    "comun_tienes_contenido_guardado": "Tienes contenido guardado en este dispositivo. Reintenta para volver a verlo.",
     "comun_algo_salio_mal": "Algo salió mal",
     "comun_aun_no_llegamos": "Aún no llegamos aquí",
     "comun_cambiar_ciudad": "Cambiar de ciudad",

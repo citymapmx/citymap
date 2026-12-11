@@ -10,6 +10,25 @@ export function isStaleAssetError(error) {
   return /not a valid JavaScript MIME type|MIME type.*module|text\/html/i.test(message);
 }
 
+export function isLoadTimeoutError(error) {
+  const message = String(error?.message || error || '');
+  return error?.name === 'LazyImportTimeoutError'
+    || error?.code === 'LAZY_IMPORT_TIMEOUT'
+    || /Lazy import timed out/i.test(message);
+}
+
+// Fallos que pueden desaparecer en un segundo intento sin afirmar que
+// haya una versión nueva: chunk que no llegó, import colgado o red que
+// cortó a mitad de camino. Sirve para el mensaje honesto de la vista;
+// la política de reintento de abajo también cubre un crash de render
+// transitorio, pero siempre con tope para no entrar en bucle.
+export function isTransientLoadError(error) {
+  const message = String(error?.message || error || '');
+  return isChunkError(error)
+    || isLoadTimeoutError(error)
+    || /failed to fetch|networkerror|network error|load failed/i.test(message);
+}
+
 // Un chunk que ya no existe en el servidor tras un despliegue también es
 // evidencia de una versión nueva: Vite renombra los chunks en cada build y
 // el import() falla con "Failed to fetch dynamically imported module" o
@@ -38,6 +57,67 @@ export function claimAutoRecovery(error) {
   try { sessionStorage.setItem('chunk_reload_guard', String(Date.now())); return true; } catch { return false; }
 }
 
+// ── Reintento automático antes de rendirse (11 dic 2026) ────────────
+// La pantalla «Algo salió mal» del inicio no la dispara la carga de
+// datos (con caché del día la home pinta con lo guardado y el splash
+// suprime su error): la dispara el ErrorBoundary cuando el chunk de
+// la vista tarda demasiado (lazyWithTimeout: 8 s + 1 reintento
+// inmediato), llega mezclado tras un despliegue o la vista truena al
+// pintar. Antes, salvo chunk obsoleto evidente, ahí se quedaba hasta
+// que Jonathan tocaba «Reintentar» — y ni cambiar de sección la
+// quitaba, porque el boundary no se reiniciaba con la ruta.
+// Ahora hay hasta 2 reintentos automáticos con espera por ventana de
+// 5 min. El tope es lo que evita el bucle si el fallo es permanente:
+// agotados, la pantalla final sí se muestra. La caché de datos vive
+// en localStorage y no se toca; al recargar, la home vuelve a pintar
+// con ella mientras la red revalida.
+export const LOAD_FAILURE_AUTO_RETRY_DELAYS_MS = [1800, 4200];
+export const LOAD_FAILURE_AUTO_RETRY_WINDOW_MS = 5 * 60 * 1000;
+const LOAD_FAILURE_AUTO_RETRY_KEY = 'load_failure_auto_retry_attempts';
+
+function recentAutoRetryAttempts(now = Date.now()) {
+  try {
+    const parsed = JSON.parse(sessionStorage.getItem(LOAD_FAILURE_AUTO_RETRY_KEY) || '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(ts => Number.isFinite(ts) && now - ts < LOAD_FAILURE_AUTO_RETRY_WINDOW_MS);
+  } catch { return null; }
+}
+
+export function canAutoRetryLoadFailure(error, now = Date.now()) {
+  if (!error || !isOnline()) return false;
+  const attempts = recentAutoRetryAttempts(now);
+  return attempts !== null && attempts.length < LOAD_FAILURE_AUTO_RETRY_DELAYS_MS.length;
+}
+
+// Reclama un reintento y devuelve {attempt, delayMs} (attempt 1-based)
+// o null si ya se agotaron / no hay conexión / no hay sessionStorage.
+export function claimAutoRetryLoadFailure(error, now = Date.now()) {
+  if (!error || !isOnline()) return null;
+  const attempts = recentAutoRetryAttempts(now);
+  if (attempts === null || attempts.length >= LOAD_FAILURE_AUTO_RETRY_DELAYS_MS.length) return null;
+  try {
+    sessionStorage.setItem(LOAD_FAILURE_AUTO_RETRY_KEY, JSON.stringify([...attempts, now]));
+  } catch { return null; }
+  const attempt = attempts.length + 1;
+  return { attempt, delayMs: LOAD_FAILURE_AUTO_RETRY_DELAYS_MS[attempt - 1] };
+}
+
+// ¿Hay contenido del inicio guardado en este dispositivo? Es la misma
+// caché que loadData restaura síncrono (cg_data_<ciudad>_v5 /
+// cg_mapPins_<ciudad>): si existe, al recargar la home pinta con lo
+// guardado aunque la red siga fallando, y la vista de fallo lo dice
+// en vez de culpar a la conexión. Solo lee claves, no parsea datos.
+export function hasCachedHomeContent() {
+  try {
+    const city = localStorage.getItem('cg_city_slug');
+    if (!city) return false;
+    return Boolean(
+      localStorage.getItem(`cg_data_${city}_v5`)
+      || localStorage.getItem(`cg_mapPins_${city}`),
+    );
+  } catch { return false; }
+}
+
 export async function reloadClearingStaleAssets() {
   if (!isOnline()) return false;
   try {
@@ -60,9 +140,13 @@ export async function reloadClearingStaleAssets() {
   return true;
 }
 
-export function retryPageLoad(error) {
+export function retryPageLoad(error, { clearStaleAssets = false } = {}) {
   if (!isOnline()) return false;
-  if (isStaleAssetError(error)) return reloadClearingStaleAssets();
+  // El segundo reintento automático de un chunk/timeout sí limpia las
+  // cachés del SW: si la primera recarga volvió a caer, la mezcla de
+  // versiones (shell viejo + chunks nuevos) es la sospechosa y hay que
+  // romperla. La caché de datos de localStorage no se toca.
+  if (isStaleAssetError(error) || clearStaleAssets) return reloadClearingStaleAssets();
   window.location.reload();
   return true;
 }

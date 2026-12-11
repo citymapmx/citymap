@@ -30,7 +30,7 @@ describe('offline load recovery',()=>{
     expect(win.caches.keys).not.toHaveBeenCalled();expect(win.caches.delete).not.toHaveBeenCalled();
     expect(nav.serviceWorker.getRegistrations).not.toHaveBeenCalled();expect(win.location.reload).not.toHaveBeenCalled();expect(session.clear).not.toHaveBeenCalled();
   });
-  it('shows a minimal centered offline message with no futile reload button (opción A, 16 nov 2026)',()=>{
+  it('shows a sober centered offline card with no futile reload button (rediseño 11 dic 2026)',()=>{
     setup(false);
     const html=renderToStaticMarkup(<LoadFailureView error={networkError} fullPage/>);
     expect(html).toContain('Sin conexión');expect(html).toContain('Vuelve sola cuando tengas internet.');
@@ -39,10 +39,11 @@ describe('offline load recovery',()=>{
     const htmlSection=renderToStaticMarkup(<LoadFailureView error={networkError}/>);
     expect(htmlSection).toContain('calc(100dvh - 190px)');
   });
-  it('keeps a subtle text retry link once the connection is back',()=>{
+  it('shows a solid retry button once the connection is back, without blaming it',()=>{
     setup(true);
     const html=renderToStaticMarkup(<LoadFailureView error={networkError}/>);
-    expect(html).toContain('Reintentar');expect(html).not.toContain('min-height:44px');expect(html).not.toContain('border-radius:12px');
+    expect(html).toContain('Reintentar');expect(html).toContain('min-height:46px');expect(html).toContain('border-radius:999px');
+    expect(html).not.toContain('Comprueba tu conexión');
   });
   it('retries an ordinary load failure without clearing stored data',()=>{
     const {win,nav,session}=setup(true);expect(retryPageLoad(networkError)).toBe(true);
