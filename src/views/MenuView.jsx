@@ -10,6 +10,8 @@ import NoMenuLanding from '../components/store/NoMenuLanding.jsx';
 import { isOpenNow, cleanCityPrefix } from '../lib/utils.js';
 import { Helmet } from 'react-helmet-async';
 import { useUIStore } from '../store/useUIStore.js';
+import { useDataStore } from '../store/useDataStore.js';
+import { buildCityPath } from '../lib/domain.js';
 import { useQuery, useQueries, useQueryClient } from '@tanstack/react-query';
 
 // Caché del menú (hallazgo #5, nov 2026): el contenido del menú (negocio +
@@ -33,6 +35,7 @@ const MENU_RETRY_DELAY = (attempt) => Math.min(1000 * 2 ** attempt, 4000);
 
 export default function MenuView({ T, dark, navigate: propNavigate }) {
   const { city, slug } = useParams();
+  const cities = useDataStore(s => s.cities);
   const setSelected = useUIStore(s => s.setSelected);
   const selected = useUIStore(s => s.selected);
   const routerNavigate = useNavigate();
@@ -226,7 +229,7 @@ export default function MenuView({ T, dark, navigate: propNavigate }) {
       <NoMenuLanding business={biz} T={T} dark={dark} onBack={() => {
         const navCity = biz.city_slug || city;
         const navSlug = cleanCityPrefix(biz.slug || '', navCity) || slug;
-        navigate(`/${navCity}/${navSlug}`);
+        navigate(`${buildCityPath(navCity, cities)}/${navSlug}`);
       }} />
     );
   }
@@ -238,7 +241,7 @@ export default function MenuView({ T, dark, navigate: propNavigate }) {
           setSelected(biz);
           const navCity = biz.city_slug || city;
           const navSlug = cleanCityPrefix(biz.slug || '', navCity) || slug;
-          navigate(`/${navCity}/${navSlug}`);
+          navigate(`${buildCityPath(navCity, cities)}/${navSlug}`);
         }} />
       </div>
     </div>
