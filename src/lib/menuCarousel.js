@@ -40,6 +40,20 @@ import { currencyForCity } from './domain.js';
 
 export const MENU_CAROUSEL_AUTOPLAY_MS = 5000;
 export const MENU_CAROUSEL_SWIPE_MIN_PX = 50;
+// Geometría exacta del bloque (11 dic 2026, Jonathan: «primero
+// aparece sin el espacio y rápido aparece»): tarjeta de 156 px +
+// fila de puntos (8 px de margen + 6 px de punto) = 170 px, sin
+// contar los márgenes exteriores de la sección (6 px arriba y 8 px
+// abajo, iguales en el esqueleto y en el carrusel real). El
+// esqueleto anterior solo reservaba los 156 px de la tarjeta y, con
+// precios en caché pero sin pool de negocios todavía, no reservaba
+// nada: al aparecer el carrusel empujaba «Próximos eventos» hacia
+// abajo. Estas constantes son la única fuente de la altura para que
+// esqueleto y tarjeta no vuelvan a divergir.
+export const MENU_CAROUSEL_CARD_HEIGHT = 156;
+export const MENU_CAROUSEL_DOTS_HEIGHT = 14;
+export const MENU_CAROUSEL_BLOCK_HEIGHT =
+  MENU_CAROUSEL_CARD_HEIGHT + MENU_CAROUSEL_DOTS_HEIGHT;
 // Tras interactuar (deslizar o tocar un punto) el autoplay se pausa y
 // se REANUDA solo tras este rato sin tocarlo (10 dic 2026, Jonathan:
 // antes se pausaba para siempre en esa visita y el carrusel «no tenía
@@ -327,6 +341,103 @@ export function writeCachedMenuPriceRanges(
   } catch {
     // Sin caché no pasa nada: la siguiente visita carga normal.
   }
+}
+
+// Memoria por ciudad de si el carrusel apareció la última vez que se
+// pudo saber con certeza (11 dic 2026, salto de layout en
+// Tlaquepaque): sin ella, cada arranque tenía que adivinar si
+// reservar el hueco — reservar en una ciudad sin menús deja una caja
+// que luego se retira (salto inverso) y no reservar en una con menús
+// empuja todo al aparecer. Se guarda también si llevaba puntos
+// (más de un menú) para reservar 170 px o solo los 156 px de la
+// tarjeta. Es una pista de layout, no un dato: si la ciudad gana o
+// pierde menús, la primera visita puede saltar una vez y la memoria
+// se corrige sola en cuanto el resultado es definitivo. Corrupta o
+// sin storage se ignora sin romper nada.
+export const MENU_CAROUSEL_CITY_MEMORY_KEY = 'cg_menu_carousel_cities_v1';
+const MENU_CAROUSEL_CITY_MEMORY_MAX = 100;
+
+export function readMenuCarouselCityMemory(storage = defaultCacheStorage()) {
+  if (!storage) return {};
+  let parsed;
+  try {
+    const raw = storage.getItem(MENU_CAROUSEL_CITY_MEMORY_KEY);
+    if (!raw) return {};
+    parsed = JSON.parse(raw);
+  } catch {
+    return {};
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+  const out = {};
+  for (const [city, entry] of Object.entries(parsed)) {
+    if (!city || !entry || typeof entry !== 'object') continue;
+    if (typeof entry.hasMenus !== 'boolean') continue;
+    out[city] = {
+      hasMenus: entry.hasMenus,
+      hasDots: entry.hasMenus && entry.hasDots === true,
+    };
+  }
+  return out;
+}
+
+export function rememberMenuCarouselCity(
+  city,
+  entry,
+  storage = defaultCacheStorage(),
+) {
+  const memory = readMenuCarouselCityMemory(storage);
+  if (!city || !entry || typeof entry.hasMenus !== 'boolean') return memory;
+  // Reinsertar al final: al recortar se van las ciudades más viejas.
+  delete memory[city];
+  memory[city] = {
+    hasMenus: entry.hasMenus,
+    hasDots: entry.hasMenus && entry.hasDots === true,
+  };
+  const cities = Object.keys(memory);
+  for (const old of cities.slice(0, Math.max(0, cities.length - MENU_CAROUSEL_CITY_MEMORY_MAX))) {
+    delete memory[old];
+  }
+  if (storage) {
+    try {
+      storage.setItem(MENU_CAROUSEL_CITY_MEMORY_KEY, JSON.stringify(memory));
+    } catch {
+      // Sin memoria no pasa nada: se reserva como ciudad desconocida.
+    }
+  }
+  return memory;
+}
+
+// Qué reservar mientras el carrusel aún no puede pintarse. Devuelve
+// null si no hay que reservar nada (ya hay tarjetas, la ciudad se
+// sabe sin menús, o el resultado ya es definitivo: precios cargados
+// y pool de la ciudad listo y aun así cero menús). Si hay que
+// reservar, la altura es la exacta del bloque real: 170 px con
+// puntos (lo normal y lo desconocido) o 156 px si la ciudad se
+// recuerda con un solo menú. Con caché del día no se muestra
+// esqueleto: solo se reserva el espacio en blanco mientras llega el
+// pool de negocios, y la tarjeta lo ocupa sin saltar. Un mapa de
+// precios vacío es fallo de red, no «no hay menús»: no se reserva
+// para siempre ni se recuerda la ciudad como sin menús.
+export function menuCarouselPlaceholder({
+  count = 0,
+  priceRanges = null,
+  poolReady = false,
+  cityMemory = null,
+  startedWithCache = false,
+} = {}) {
+  if (count > 0) return null;
+  if (cityMemory?.hasMenus === false) return null;
+  if (priceRanges && priceRanges.size === 0) return null;
+  if (priceRanges && poolReady) return null;
+  return {
+    height: cityMemory?.hasDots === false
+      ? MENU_CAROUSEL_CARD_HEIGHT
+      : MENU_CAROUSEL_BLOCK_HEIGHT,
+    // Esqueleto solo mientras los precios aún no llegan y no había
+    // caché del día; con precios (caché o recién cargados) basta el
+    // espacio en blanco hasta que el pool permita pintar.
+    skeleton: !startedWithCache && !priceRanges,
+  };
 }
 
 // Una sola carga cacheada por sesión (la promesa es una, aunque por

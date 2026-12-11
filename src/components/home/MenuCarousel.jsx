@@ -2,17 +2,22 @@ import React from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import OptimizedImage from "../ui/OptimizedImage.jsx";
-import { Sk } from "../ui/Skeleton.jsx";
 import { SRCSET_CARD, getThumbUrl } from "../../lib/utils.js";
 import { useUIStore } from "../../store/useUIStore.js";
 import { useDataStore } from "../../store/useDataStore.js";
 import { useTranslation } from "../../hooks/useTranslation.js";
 import {
+  MENU_CAROUSEL_BLOCK_HEIGHT,
+  MENU_CAROUSEL_CARD_HEIGHT,
+  MENU_CAROUSEL_DOTS_HEIGHT,
   MENU_CAROUSEL_SWIPE_MIN_PX,
   createMenuCarouselAutoplay,
   getCachedMenuPriceRanges,
   loadMenuPriceRanges,
   menuBusinessesForCity,
+  menuCarouselPlaceholder,
+  readMenuCarouselCityMemory,
+  rememberMenuCarouselCity,
   shuffleMenuItems,
   reorderMenuItemsByIds,
   formatMenuPriceRangeWithCurrency,
@@ -36,9 +41,14 @@ import {
 // se desliza con el dedo y con puntos; al interactuar se pausa y se
 // REANUDA solo tras 8 s sin tocarlo (10 dic 2026: antes la pausa era
 // para siempre en esa visita y el carrusel «no tenía movimiento
-// automático»). Sin menús en la ciudad no se muestra nada. Mientras la
-// consulta ligera no resuelve, reserva el hueco exacto (156 px) para
-// que lo de abajo no salte al aparecer, como BannerSlider.
+// automático»). Sin menús en la ciudad no se muestra nada. Mientras
+// falta algo para pintarlo (precios sin caché o pool de negocios de
+// la ciudad), reserva el hueco exacto del bloque (tarjeta + puntos)
+// desde el primer pintado para que lo de abajo no salte al aparecer
+// (11 dic 2026, Jonathan: «primero aparece sin el espacio y rápido
+// aparece»); la memoria por ciudad evita reservar donde se sabe que
+// no hay menús. Con caché del día no hay esqueleto: solo el espacio
+// reservado hasta que el pool permite pintar la tarjeta.
 //
 // BUG nombre invisible (10 dic 2026, captura de Jonathan: se veía
 // «Guadalajara · Mariscos», «desde $40» y el botón, pero NO el nombre):
@@ -59,6 +69,7 @@ import {
 // deslizamiento el mismo patrón (umbral 50 px, clic suprimido 350 ms
 // tras el toque). Sin librerías nuevas, sin 3D, sin bucles de animación.
 const SLIDE_TRANSITION = { type: "tween", duration: 0.7, ease: [0.22, 1, 0.36, 1] };
+const EMPTY_POOL = [];
 
 const slideVariants = {
   enter: (dir) => ({ x: dir >= 0 ? "100%" : "-100%", opacity: 0 }),
@@ -66,13 +77,59 @@ const slideVariants = {
   exit: (dir) => ({ x: dir >= 0 ? "-100%" : "100%", opacity: 0 }),
 };
 
+// Reserva del hueco mientras el carrusel no puede pintarse: mismos
+// márgenes y misma altura exacta que el bloque real (tarjeta de
+// MENU_CAROUSEL_CARD_HEIGHT + fila de puntos de
+// MENU_CAROUSEL_DOTS_HEIGHT cuando la altura reservada los incluye),
+// para que «Próximos eventos» no se mueva ni un píxel al aparecer la
+// tarjeta. Sin caché del día se ve un esqueleto discreto con la
+// forma de la tarjeta (foto a la izquierda, panel oscuro a la
+// derecha, sin animación); con caché solo se reserva el espacio en
+// blanco, sin esqueleto, hasta que llega el pool de negocios.
+function MenuCarouselPlaceholder({ height, skeleton, dark, T }) {
+  const withDots = height === MENU_CAROUSEL_BLOCK_HEIGHT;
+  return (
+    <div
+      data-menu-carousel-placeholder={skeleton ? "skeleton" : "reserved"}
+      aria-hidden="true"
+      style={{ margin: "6px 20px 8px", height, boxSizing: "border-box" }}
+    >
+      {skeleton && (
+        <>
+          <div style={{ borderRadius: 14, overflow: "hidden", display: "flex", height: MENU_CAROUSEL_CARD_HEIGHT, background: T.card, border: `1px solid ${T.border}`, boxSizing: "border-box" }}>
+            <div style={{ width: "58%", height: "100%", flexShrink: 0, background: dark ? "#232326" : "#d9dee6" }} />
+            <div style={{ flex: 1, minWidth: 0, padding: "12px", display: "flex", flexDirection: "column", justifyContent: "center", gap: 8, background: "#18181B" }}>
+              <div style={{ height: 15, width: "82%", borderRadius: 4, background: "rgba(255,255,255,0.22)" }} />
+              <div style={{ height: 11, width: "55%", borderRadius: 4, background: "rgba(255,255,255,0.14)" }} />
+              <div style={{ height: 13, width: "68%", borderRadius: 4, background: "rgba(255,255,255,0.18)", marginTop: 4 }} />
+              <div style={{ width: 92, height: 29, borderRadius: 999, background: "rgba(245,158,11,0.45)", marginTop: 4 }} />
+            </div>
+          </div>
+          {withDots && (
+            <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 6, marginTop: 8, height: 6 }}>
+              <span style={{ width: 18, height: 6, borderRadius: 999, background: dark ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.22)", display: "block" }} />
+              <span style={{ width: 6, height: 6, borderRadius: 999, background: dark ? "rgba(255,255,255,0.18)" : "rgba(0,0,0,0.12)", display: "block" }} />
+              <span style={{ width: 6, height: 6, borderRadius: 999, background: dark ? "rgba(255,255,255,0.18)" : "rgba(0,0,0,0.12)", display: "block" }} />
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function MenuCarousel({ T }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const dark = useUIStore(s => s.dark);
   const activeCity = useUIStore(s => s.activeCity);
   const timeBasedBiz = useDataStore(s => s.timeBasedBiz);
+  const timeBasedBizCity = useDataStore(s => s.timeBasedBizCity);
   const mapPins = useDataStore(s => s.mapPins);
+  const mapPinsCity = useDataStore(s => s.mapPinsCity);
+  const initialBizCount = useDataStore(s => s.initialBizCount);
+  const homeCoreCity = useDataStore(s => s.homeCoreCity);
+  const homeSecondaryCity = useDataStore(s => s.homeSecondaryCity);
   const cities = useDataStore(s => s.cities);
   const [idx, setIdx] = React.useState(0);
   const [dir, setDir] = React.useState(1);
@@ -82,6 +139,14 @@ export default function MenuCarousel({ T }) {
   // esqueleto; la consulta de abajo refresca en segundo plano. Sin
   // caché de hoy arranca en null y se ve el esqueleto de siempre.
   const [priceRanges, setPriceRanges] = React.useState(() => getCachedMenuPriceRanges());
+  // Si se arrancó con caché del día, mientras llega el pool solo se
+  // reserva el espacio en blanco, sin esqueleto (ver
+  // MenuCarouselPlaceholder).
+  const [startedWithCache] = React.useState(() => priceRanges !== null);
+  // Memoria por ciudad (¿tuvo menús? ¿llevaba puntos?) leída en el
+  // primer pintado: decide si reservar el hueco y de qué altura.
+  const [cityMemory, setCityMemory] = React.useState(() => readMenuCarouselCityMemory());
+  const rememberedCity = cityMemory[activeCity] || null;
   const touchRef = React.useRef({ x: 0, y: 0, moved: false });
   const suppressClickRef = React.useRef(false);
   const autoplayRef = React.useRef(null);
@@ -105,16 +170,61 @@ export default function MenuCarousel({ T }) {
     return () => { cancelled = true; };
   }, []);
 
-  // Misma piscina que las listas por horario: cityPins cuando está, si
-  // no mapPins como respaldo. El filtro de ciudad vive en el lib, así
-  // que una piscina rancia de otra ciudad no cuela ningún negocio.
-  const pool = timeBasedBiz.length > 0 ? timeBasedBiz : mapPins;
+  // Pool de la ciudad activa, por etiqueta de ciudad: el pool completo
+  // (timeBasedBiz, derivado de cityPins) si ya es de esta ciudad; si
+  // no, los primeros pines (mapPins) de esta ciudad como adelanto; si
+  // ninguno es de esta ciudad, vacío y a reservar el hueco. Antes se
+  // usaba timeBasedBiz aunque fuera de la ciudad anterior y el filtro
+  // de ciudad dejaba cero tarjetas hasta que llegaba el pool nuevo:
+  // con precios en caché no se reservaba nada y el carrusel aparecía
+  // empujando lo de abajo (11 dic 2026, Tlaquepaque).
+  const pool = timeBasedBizCity === activeCity
+    ? timeBasedBiz
+    : (mapPinsCity === activeCity ? mapPins : EMPTY_POOL);
+  // El pool se da por resuelto para retirar la reserva cuando llegó
+  // la ciudad completa (timeBasedBizCity) o cuando la oleada del
+  // inicio ya resolvió con los pines de esta ciudad (core +
+  // secundaria): a partir de ahí no se deja un hueco permanente. La
+  // memoria de «sin menús» / «un solo menú» es más estricta (ver el
+  // efecto de abajo): solo se graba con la ciudad completa, porque
+  // un menú fuera de los primeros pines aún podría aparecer.
+  const fullPoolReady = timeBasedBizCity === activeCity;
+  const poolReady = fullPoolReady
+    || (homeCoreCity === activeCity
+      && homeSecondaryCity === activeCity
+      && mapPinsCity === activeCity
+      && initialBizCount !== null);
   const items = React.useMemo(
     () => (priceRanges ? menuBusinessesForCity(pool, priceRanges, activeCity) : []),
     [pool, priceRanges, activeCity]
   );
   const count = items.length;
   const safeIdx = count === 0 ? 0 : idx % count;
+
+  // Recordar la ciudad en cuanto el resultado es seguro: con más de
+  // un menú ya se sabe que lleva puntos aunque el pool completo aún
+  // no llegue; con un solo menú se espera a la ciudad completa para
+  // no recordar «sin puntos» si luego aparecen más; y cero tarjetas
+  // solo se recuerda con precios cargados (un mapa vacío es fallo de
+  // red, no una ciudad sin menús) y ciudad completa — o sin ningún
+  // negocio en los pines, que también es definitivo.
+  React.useEffect(() => {
+    if (!activeCity) return;
+    let nextEntry = null;
+    if (count > 0 && (fullPoolReady || count > 1)) {
+      nextEntry = { hasMenus: true, hasDots: count > 1 };
+    } else if (
+      count === 0
+      && priceRanges && priceRanges.size > 0
+      && (fullPoolReady || (poolReady && initialBizCount === 0))
+    ) {
+      nextEntry = { hasMenus: false, hasDots: false };
+    }
+    if (!nextEntry) return;
+    const prev = cityMemory[activeCity];
+    if (prev?.hasMenus === nextEntry.hasMenus && prev?.hasDots === nextEntry.hasDots) return;
+    setCityMemory(rememberMenuCarouselCity(activeCity, nextEntry));
+  }, [activeCity, count, fullPoolReady, poolReady, initialBizCount, priceRanges, cityMemory]);
 
   // Orden ALEATORIO al inicio (10 dic 2026, Jonathan: «siempre
   // aparezca un menú diferente al inicio, que sea aleatorio»): el
@@ -202,14 +312,26 @@ export default function MenuCarousel({ T }) {
   // Autoplay vive en el controlador (ver arriba): sin temporizador
   // propio en el componente.
 
-  // Sin precios todavía: se reserva el hueco exacto del carrusel para
-  // que lo de abajo no salte cuando aparece. Si ya se cargó y no hay
-  // menús en la ciudad, no se reserva nada.
-  if (priceRanges === null) {
+  // Reserva del hueco desde el primer pintado (11 dic 2026): si aún
+  // falta algo para pintar la tarjeta —precios sin caché o pool de
+  // la ciudad— y la ciudad no se sabe sin menús, se reserva la
+  // altura exacta del bloque para que nada salte al aparecer. Si el
+  // resultado ya es definitivo y no hay menús, no se reserva nada.
+  const placeholder = menuCarouselPlaceholder({
+    count,
+    priceRanges,
+    poolReady,
+    cityMemory: rememberedCity,
+    startedWithCache,
+  });
+  if (placeholder) {
     return (
-      <div style={{ margin: "6px 20px 8px" }} aria-hidden="true">
-        <Sk w="100%" h={156} r={14} dark={dark} />
-      </div>
+      <MenuCarouselPlaceholder
+        height={placeholder.height}
+        skeleton={placeholder.skeleton}
+        dark={dark}
+        T={T}
+      />
     );
   }
   if (count === 0) return null;
@@ -269,7 +391,7 @@ export default function MenuCarousel({ T }) {
 
   return (
     <section aria-label={t("menu_carousel_titulo", "Menús para pedir")} style={{ margin: "6px 20px 8px" }}>
-      <div style={{ borderRadius: 14, overflow: "hidden", position: "relative", height: 156, background: T.card, border: `1px solid ${T.border}` }}>
+      <div style={{ borderRadius: 14, overflow: "hidden", position: "relative", height: MENU_CAROUSEL_CARD_HEIGHT, background: T.card, border: `1px solid ${T.border}` }}>
         <AnimatePresence initial={false} custom={dir}>
           <m.div
             key={item.id}
@@ -326,8 +448,8 @@ export default function MenuCarousel({ T }) {
           </m.div>
         </AnimatePresence>
       </div>
-      {count > 1 && (
-        <div style={{ display: "flex", justifyContent: "center", gap: 6, marginTop: 8 }}>
+      {count > 1 ? (
+        <div style={{ display: "flex", justifyContent: "center", gap: 6, marginTop: 8, height: 6 }}>
           {displayItems.map((it, i) => (
             <button
               key={it.id || i}
@@ -367,7 +489,14 @@ export default function MenuCarousel({ T }) {
             </button>
           ))}
         </div>
-      )}
+      ) : (!fullPoolReady && rememberedCity?.hasDots !== false) ? (
+        // Un solo menú visible en el adelanto de pines y el pool
+        // completo aún en camino: se reserva la fila de puntos por si
+        // llegan más menús, para que no empuje al aparecer. Si el
+        // pool definitivo confirma un solo menú, la reserva se retira
+        // y la ciudad se recuerda sin puntos.
+        <div aria-hidden="true" style={{ height: MENU_CAROUSEL_DOTS_HEIGHT }} />
+      ) : null}
     </section>
   );
 }

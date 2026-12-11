@@ -372,11 +372,18 @@ describe('MenuCarousel: contrato del componente', () => {
 
   it('sin menús en la ciudad no se muestra nada', () => {
     expect(src).toContain('if (count === 0) return null;');
+    // Y si la ciudad se recuerda sin menús, ni siquiera se reserva.
+    expect(src).toContain('cityMemory: rememberedCity');
   });
 
-  it('mientras carga reserva el hueco para que nada salte', () => {
-    expect(src).toContain('priceRanges === null');
-    expect(src).toContain('<Sk w="100%" h={156}');
+  it('mientras carga reserva el hueco exacto para que nada salte', () => {
+    // 11 dic 2026: la reserva ya no depende solo de los precios —
+    // con caché del día pero sin pool de la ciudad también se
+    // reserva (en blanco, sin esqueleto), y la altura incluye la
+    // fila de puntos. Ver carrusel_espacio_reservado.test.jsx.
+    expect(src).toContain('menuCarouselPlaceholder({');
+    expect(src).toContain('MenuCarouselPlaceholder');
+    expect(src).toContain('MENU_CAROUSEL_BLOCK_HEIGHT');
   });
 
   it('la consulta es ligera, paginada y se pide al montar (sin espera a ocioso)', () => {
@@ -419,7 +426,7 @@ describe('MenuCarousel: contrato del componente', () => {
 
   it('el diseño A2: foto a la izquierda (~58%), texto a la derecha, rango y botón', () => {
     expect(src).toContain('width: "58%"');
-    expect(src).toContain('height: 156');
+    expect(src).toContain('height: MENU_CAROUSEL_CARD_HEIGHT');
     expect(src).toContain('formatMenuPriceRangeWithCurrency(item.minPrice, item.maxPrice');
     expect(src).toContain('detalle_ver_menu_min');
     expect(src).toContain('#f59e0b');
