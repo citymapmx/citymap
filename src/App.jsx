@@ -107,6 +107,7 @@ import { orderBusinessIds, appendBusinessIds, getBusinessQueryState } from './li
 import EventReminderPrompt from './components/EventReminderPrompt.jsx';
 import { useWebPush } from './hooks/useWebPush.js';
 import { useInAppNotifications } from './hooks/useInAppNotifications.js';
+import { useAdminNotifUnread } from './hooks/useAdminNotifUnread.js';
 import { useAppSEO } from './hooks/useAppSEO.js';
 import { useAppInitialization } from './hooks/useAppInitialization.js';
 import OfflineScreen from './components/OfflineScreen.jsx';
@@ -207,6 +208,8 @@ export default function CityGuide() {
   // --- NOTIFICATIONS ---
   usePushNotifications();
   useInAppNotifications();
+  // Punto rojo de «Notificaciones de Admin» sin ver (solo admin).
+  useAdminNotifUnread();
   const { requestAndRegister: requestWebNotifications } = useWebPush({ citySlug: activeCity, userId: user?.id, enabled: true });
 
 

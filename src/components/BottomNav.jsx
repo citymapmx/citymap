@@ -19,7 +19,7 @@ export default function BottomNav({ dark, navigate }) {
   // #52525B) y la pastilla gris suave rgba(0,0,0,0.08). La prop `dark`
   // vuelve a decidir los colores de la barra.
   const { t } = useTranslation();
-  const { mapFullScreen, unreadNotifCount } = useUIStore(useShallow(s => ({ mapFullScreen: s.mapFullScreen, unreadNotifCount: s.unreadNotifCount })));
+  const { mapFullScreen, unreadNotifCount, unreadAdminNotifCount } = useUIStore(useShallow(s => ({ mapFullScreen: s.mapFullScreen, unreadNotifCount: s.unreadNotifCount, unreadAdminNotifCount: s.unreadAdminNotifCount })));
   const { user, setShowAuth } = useAuthStore(useShallow(s => ({ user: s.user, setShowAuth: s.setShowAuth })));
 
 
@@ -46,8 +46,11 @@ export default function BottomNav({ dark, navigate }) {
         return <m.button whileTap={{ scale: 0.96 }} key={n.id} aria-label={n.label} aria-current={isActive ? 'page' : undefined} onClick={() => { if (n.id === "account" && !user) { setShowAuth(true); return; } navigate(n.id); }} style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 2, padding: "4px 10px", background: isActive ? (dark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.08)") : "none", borderRadius: 12, border: "none", cursor: "pointer", fontFamily: "inherit", minWidth: 48, minHeight: 48 }}>
           <div style={{ position: "relative", zIndex: 1, transform: isActive ? "scale(1.2)" : "scale(1)", transition: "transform .2s ease-out", display: 'flex', alignItems: 'center', justifyContent: 'center', height: 24 }}>
             <Icon name={n.icon} size={20} color={isActive ? (dark ? "#F4F4F5" : "#18181B") : (dark ? "#A1A1AA" : "#52525B")} sw={isActive ? 2.2 : 1.8} />
-            {n.id === "account" && user && unreadNotifCount > 0 && (
-              <span role="status" aria-label={`${unreadNotifCount} notificaciones sin leer`} style={{ position: "absolute", top: -2, right: -6, width: 8, height: 8, borderRadius: "50%", background: "#FF3B30", border: dark ? "1.5px solid #2D2D31" : "1.5px solid #FFFFFF", zIndex: 2 }} />
+            {/* Punto rojo: notificaciones personales sin leer o, para
+                el admin, actividad de «Notificaciones de Admin» sin
+                ver desde la última apertura (11 dic 2026). */}
+            {n.id === "account" && user && (unreadNotifCount > 0 || unreadAdminNotifCount > 0) && (
+              <span role="status" aria-label={unreadAdminNotifCount > 0 && unreadNotifCount === 0 ? `${unreadAdminNotifCount} notificaciones de admin sin ver` : `${unreadNotifCount} notificaciones sin leer`} style={{ position: "absolute", top: -2, right: -6, width: 8, height: 8, borderRadius: "50%", background: "#FF3B30", border: dark ? "1.5px solid #2D2D31" : "1.5px solid #FFFFFF", zIndex: 2 }} />
             )}
           </div>
           <span className="text-micro" style={{ position: "relative", zIndex: 1, fontWeight: isActive ? 800 : 600, color: isActive ? (dark ? "#F4F4F5" : "#18181B") : (dark ? "#A1A1AA" : "#52525B"), whiteSpace: "nowrap", transition: "color .2s" }}>{n.label}</span>
