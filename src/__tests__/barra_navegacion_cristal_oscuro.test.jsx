@@ -19,9 +19,9 @@ const navSrc = readFileSync(new URL('../components/BottomNav.jsx', import.meta.u
 
 describe('barra de navegación: cristal oscuro en modo oscuro (propuesta A)', () => {
   it('el fondo es el cristal del buscador en modo oscuro', () => {
-    expect(navSrc).toContain('background: dark ? "rgba(45,45,49,0.55)" : "rgba(255,255,255,0.65)"');
-    expect(navSrc).toContain('backdropFilter: "blur(24px)"');
-    expect(navSrc).toContain('WebkitBackdropFilter: "blur(24px)"');
+    expect(navSrc).toContain('background: dark ? "rgba(45,45,49,0.82)" : "rgba(255,255,255,0.82)"');
+    expect(navSrc).toContain('backdropFilter: "blur(8px)"');
+    expect(navSrc).toContain('WebkitBackdropFilter: "blur(8px)"');
     expect(navSrc).toContain('borderTop: dark ? "1px solid rgba(255,255,255,0.14)" : "1px solid rgba(0,0,0,0.08)"');
     expect(navSrc).not.toContain('background: T.white');
     expect(navSrc).not.toContain('T.border');

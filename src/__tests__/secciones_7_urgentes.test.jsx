@@ -132,24 +132,24 @@ describe('E-A aurora: raíces transparentes en oscuro en /tours y /eventos', () 
   it('/tours: raíz transparente en oscuro y cabecera sticky con el cristal de la barra global', () => {
     const src = read('../components/ToursView.jsx');
     expect(src).toContain(`background: dark ? "transparent" : T.bg, color: T.text`);
-    expect(src).toContain('background: dark ? "rgba(6,11,20,0.45)" : T.glassBg');
+    expect(src).toContain('background: dark ? "rgba(6,11,20,0.82)" : T.glassBg');
     expect(src).not.toContain(`background: T.bg, color: T.text`);
     expect(src).not.toContain(`background: T.glassBg, backdropFilter: 'blur(24px) saturate(180%)'`);
   });
 
   it('/eventos: las dos bandas del encabezado son cristal en oscuro y T.bg en claro', () => {
     const src = read('../views/EventsView.jsx');
-    expect(src.match(/background: dark \? "rgba\(6,11,20,0\.45\)" : T\.bg/g)?.length).toBe(2);
-    expect(src.match(/backdropFilter: dark \? "blur\(24px\) saturate\(180%\)" : undefined/g)?.length).toBe(2);
+    expect(src.match(/background: dark \? "rgba\(6,11,20,0\.82\)" : T\.bg/g)?.length).toBe(2);
+    expect(src.match(/backdropFilter: dark \? "blur\(8px\) saturate\(140%\)" : undefined/g)?.length).toBe(2);
     expect(src).not.toContain('background: T.bg,\n        borderBottom');
   });
 
   it('en claro nada cambia: las bandas siguen con T.bg y la raíz de /tours también', () => {
     const tours = read('../components/ToursView.jsx');
     expect(tours).toContain('dark ? "transparent" : T.bg');
-    expect(tours).toContain('dark ? "rgba(6,11,20,0.45)" : T.glassBg');
+    expect(tours).toContain('dark ? "rgba(6,11,20,0.82)" : T.glassBg');
     const events = read('../views/EventsView.jsx');
-    expect(events).toContain('dark ? "rgba(6,11,20,0.45)" : T.bg');
+    expect(events).toContain('dark ? "rgba(6,11,20,0.82)" : T.bg');
   });
 });
 

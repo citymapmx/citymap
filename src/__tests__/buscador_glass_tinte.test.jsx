@@ -28,7 +28,7 @@ import DebouncedSearchBar from '../components/home/DebouncedSearchBar.jsx';
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 const DARK_GRADIENT =
-  'linear-gradient(115deg, rgba(56,150,255,0.30), rgba(45,45,49,0.42) 55%, rgba(150,90,255,0.22))';
+  'linear-gradient(115deg, rgba(56,150,255,0.45), rgba(45,45,49,0.72) 55%, rgba(150,90,255,0.40))';
 const LIGHT_GRADIENT =
   'linear-gradient(115deg, rgba(125,199,255,0.48), rgba(255,255,255,0.45) 55%, rgba(196,181,253,0.42))';
 
@@ -41,7 +41,7 @@ describe('buscador del hero: cristal tintado (D) en oscuro, blanca sólida (C+A)
     // sólido la rama clara: no basta con que existan, cada uno va en
     // su modo.
     expect(heroSrc).toMatch(
-      /dark \? 'linear-gradient\(115deg, rgba\(56,150,255,0\.30\)/,
+      /dark \? 'linear-gradient\(115deg, rgba\(56,150,255,0\.45\)/,
     );
     expect(heroSrc).toContain(DARK_GRADIENT);
     expect(heroSrc).toContain("' : '#FFFFFF'");
@@ -60,10 +60,10 @@ describe('buscador del hero: cristal tintado (D) en oscuro, blanca sólida (C+A)
 
   it('blur 24px + saturate 160% con prefijo para iOS, solo en oscuro', () => {
     expect(heroSrc).toContain(
-      "backdrop-filter: ${dark ? 'blur(24px) saturate(160%)' : 'none'};",
+      "backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'};",
     );
     expect(heroSrc).toContain(
-      "-webkit-backdrop-filter: ${dark ? 'blur(24px) saturate(160%)' : 'none'};",
+      "-webkit-backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'};",
     );
   });
 
@@ -139,8 +139,8 @@ describe('buscador del hero: cristal tintado (D) en oscuro, blanca sólida (C+A)
 
   it('el buscador del muro conserva su vidrio (solo hereda los grises del componente compartido)', () => {
     const wallSrc = read('../views/GlobalHomeView.jsx');
-    expect(wallSrc).toContain("rgba(45,45,49,0.55)");
-    expect(wallSrc).toContain("rgba(255,255,255,0.55)");
+    expect(wallSrc).toContain("rgba(45,45,49,0.82)");
+    expect(wallSrc).toContain("rgba(255,255,255,0.82)");
     // Y esos grises se leen bien sobre su vidrio: en oscuro el vidrio
     // es oscuro (pista clara #CCD6E4), en claro es claro (pista oscura
     // #374151, más oscura que la #59616C anterior). El texto tecleado

@@ -545,12 +545,12 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
           es sticky y se desplaza con la página como el hero del
           inicio. Solo queda la barra global de App.jsx. ── */}
       {/* Cristal translúcido en oscuro (30 nov 2026, aurora en
-          Revista): el mismo `rgba(6,11,20,0.45)` de la barra global
+          Revista): el mismo `rgba(6,11,20,0.82)` de la barra global
           de App.jsx (#514) para que la aurora se vea también detrás
           de la marca; con `T.glassBg` (0.92) quedaba tapada. El blur
           mantiene legible el logo y el subtítulo. En claro nada
           cambia. */}
-      <div style={{ background: dark ? "rgba(6,11,20,0.45)" : T.glassBg, backdropFilter: "blur(24px) saturate(180%)", WebkitBackdropFilter: "blur(24px) saturate(180%)" }}>
+      <div style={{ background: dark ? "rgba(6,11,20,0.82)" : T.glassBg, backdropFilter: "blur(8px) saturate(140%)", WebkitBackdropFilter: "blur(8px) saturate(140%)" }}>
         <style>{`
           @keyframes expGradientFlow {
             0% { background-position: 100% center; }
@@ -610,7 +610,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
           temas) quedan fijas en su lugar dentro de la página y al bajar
           se van con ella, como cualquier contenido — nada de colapso
           rápido con maxHeight/opacidad. Solo queda la barra global. ── */}
-      <div style={{ background: dark ? "rgba(6,11,20,0.45)" : T.glassBg, backdropFilter: "blur(24px) saturate(180%)", WebkitBackdropFilter: "blur(24px) saturate(180%)", borderBottom: `1px solid ${T.glassBorder}`, paddingTop: 8 }}>
+      <div style={{ background: dark ? "rgba(6,11,20,0.82)" : T.glassBg, backdropFilter: "blur(8px) saturate(140%)", WebkitBackdropFilter: "blur(8px) saturate(140%)", borderBottom: `1px solid ${T.glassBorder}`, paddingTop: 8 }}>
         <style>{`
           @keyframes pillGradientFlow {
             0% { background-position: 0% 50%; }

@@ -195,7 +195,7 @@ const getT = dark => dark ? {
   shadowLg: "0 8px 40px rgba(0,0,0,.13)",
   skBase:   "#EAECEB",
   skShine:  "#F4F5F4",
-  glassBg:  "rgba(255,255,255,0.75)",
+  glassBg:  "rgba(255,255,255,0.82)",
   glassBorder: "rgba(255,255,255,0.7)",
   overlay:  "rgba(0,0,0,0.5)",
   iconBg:   "#F1F5F9",

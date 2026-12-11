@@ -14,9 +14,9 @@ describe('Aurora en el mapa: el encabezado deja ver la aurora en oscuro', () => 
 
   it('las dos bandas del encabezado son cristal en oscuro y T.white en claro', () => {
     const map = src();
-    expect(map.match(/background: dark \? "rgba\(6,11,20,0\.45\)" : T\.white/g)?.length).toBe(2);
-    expect(map.match(/backdropFilter: dark \? "blur\(24px\) saturate\(180%\)" : undefined/g)?.length).toBe(2);
-    expect(map.match(/WebkitBackdropFilter: dark \? "blur\(24px\) saturate\(180%\)" : undefined/g)?.length).toBe(2);
+    expect(map.match(/background: dark \? "rgba\(6,11,20,0\.82\)" : T\.white/g)?.length).toBe(2);
+    expect(map.match(/backdropFilter: dark \? "blur\(8px\) saturate\(140%\)" : undefined/g)?.length).toBe(2);
+    expect(map.match(/WebkitBackdropFilter: dark \? "blur\(8px\) saturate\(140%\)" : undefined/g)?.length).toBe(2);
   });
 
   it('la banda del logo ya no es T.white opaco', () => {
@@ -28,7 +28,7 @@ describe('Aurora en el mapa: el encabezado deja ver la aurora en oscuro', () => 
   });
 
   it('en claro nada cambia: ambas bandas siguen con T.white', () => {
-    expect(src()).toContain('dark ? "rgba(6,11,20,0.45)" : T.white');
+    expect(src()).toContain('dark ? "rgba(6,11,20,0.82)" : T.white');
   });
 
   it('la raíz de la vista no tiene fondo opaco (la aurora ya pasaba por ahí)', () => {

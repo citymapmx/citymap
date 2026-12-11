@@ -1969,9 +1969,9 @@ useEffect(() => {
             // bajar cristal en oscuro y sólido en claro, con transición
             // suave. En el inicio no hay blur ni cambio al bajar: la
             // barra es la misma siempre, sin salto.
-            background: onCityHero ? solidHomeTopBarBackground(dark, T.bg) : scrolled ? (dark ? "rgba(6,11,20,0.45)" : T.bg) : "transparent",
-            backdropFilter: (!onCityHero && dark && scrolled) ? "blur(16px) saturate(1.3)" : "none",
-            WebkitBackdropFilter: (!onCityHero && dark && scrolled) ? "blur(16px) saturate(1.3)" : "none",
+            background: onCityHero ? solidHomeTopBarBackground(dark, T.bg) : scrolled ? (dark ? "rgba(6,11,20,0.82)" : T.bg) : "transparent",
+            backdropFilter: (!onCityHero && dark && scrolled) ? "blur(8px) saturate(1.2)" : "none",
+            WebkitBackdropFilter: (!onCityHero && dark && scrolled) ? "blur(8px) saturate(1.2)" : "none",
             borderBottom: (scrolled || onCityHero) ? (dark ? "1px solid rgba(255,255,255,0.10)" : "1px solid rgba(0,0,0,0.05)") : "1px solid transparent",
             transition: "all 0.3s ease" 
           }}>

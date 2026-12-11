@@ -35,9 +35,9 @@ function contrast(fg, bg) {
 
 describe('barra de navegación: cristal claro en modo claro', () => {
   it('el fondo es cristal claro en claro y cristal oscuro en oscuro', () => {
-    expect(navSrc).toContain('background: dark ? "rgba(45,45,49,0.55)" : "rgba(255,255,255,0.65)"');
-    expect(navSrc).toContain('backdropFilter: "blur(24px)"');
-    expect(navSrc).toContain('WebkitBackdropFilter: "blur(24px)"');
+    expect(navSrc).toContain('background: dark ? "rgba(45,45,49,0.82)" : "rgba(255,255,255,0.82)"');
+    expect(navSrc).toContain('backdropFilter: "blur(8px)"');
+    expect(navSrc).toContain('WebkitBackdropFilter: "blur(8px)"');
     expect(navSrc).toContain('borderTop: dark ? "1px solid rgba(255,255,255,0.14)" : "1px solid rgba(0,0,0,0.08)"');
   });
 

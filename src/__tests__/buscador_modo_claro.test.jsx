@@ -46,7 +46,7 @@ describe('buscador del hero en modo claro (C + A)', () => {
   it('la píldora en claro es blanca sólida, sin degradado ni desenfoque', () => {
     // La rama clara del ternario de background es '#FFFFFF'.
     expect(heroSrc).toContain(
-      "linear-gradient(115deg, rgba(56,150,255,0.30), rgba(45,45,49,0.42) 55%, rgba(150,90,255,0.22))' : '#FFFFFF'",
+      "linear-gradient(115deg, rgba(56,150,255,0.45), rgba(45,45,49,0.72) 55%, rgba(150,90,255,0.40))' : '#FFFFFF'",
     );
     // El degradado claro de la D ya no existe en el hero (solo queda
     // en comentarios que explican el reemplazo).
@@ -57,10 +57,10 @@ describe('buscador del hero en modo claro (C + A)', () => {
     // El desenfoque solo vive en oscuro (con fondo sólido no haría
     // nada, y la maqueta C dice "sin desenfoque").
     expect(heroSrc).toContain(
-      "backdrop-filter: ${dark ? 'blur(24px) saturate(160%)' : 'none'};",
+      "backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'};",
     );
     expect(heroSrc).toContain(
-      "-webkit-backdrop-filter: ${dark ? 'blur(24px) saturate(160%)' : 'none'};",
+      "-webkit-backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'};",
     );
   });
 
@@ -102,7 +102,7 @@ describe('buscador del hero en modo claro (C + A)', () => {
 
   it('el modo oscuro queda intacto (variante D de la #581)', () => {
     expect(heroSrc).toContain(
-      'linear-gradient(115deg, rgba(56,150,255,0.30), rgba(45,45,49,0.42) 55%, rgba(150,90,255,0.22))',
+      'linear-gradient(115deg, rgba(56,150,255,0.45), rgba(45,45,49,0.72) 55%, rgba(150,90,255,0.40))',
     );
     expect(heroSrc).toContain("1px solid rgba(147,197,253,0.38)");
     expect(barSrc).toContain("color: dark ? '#CCD6E4' : '#374151'");
@@ -146,8 +146,8 @@ describe('buscador del hero en modo claro (C + A)', () => {
 
   it('el buscador del muro conserva su vidrio (solo hereda los textos más oscuros)', () => {
     const wallSrc = read('../views/GlobalHomeView.jsx');
-    expect(wallSrc).toContain('rgba(45,45,49,0.55)');
-    expect(wallSrc).toContain('rgba(255,255,255,0.55)');
+    expect(wallSrc).toContain('rgba(45,45,49,0.82)');
+    expect(wallSrc).toContain('rgba(255,255,255,0.82)');
     expect(wallSrc).toContain("color: ${dark ? '#F4F4F5' : '#111'} !important;");
   });
 });

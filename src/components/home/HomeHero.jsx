@@ -371,17 +371,17 @@ export default memo(function HomeHero({
                    0 4px 16px rgba(96,165,250,0.25); textos más oscuros
                    (pista #374151, palabra azul #1D4ED8, tecleado
                    #111827, lupa #1F2937). El modo OSCURO queda con la
-                   variante D: celeste rgba(56,150,255,0.30) →
-                   rgba(45,45,49,0.42) → violeta rgba(150,90,255,0.22),
-                   blur 24px + saturate(160%), borde
+                   variante D: celeste rgba(56,150,255,0.45) →
+                   rgba(45,45,49,0.72) → violeta rgba(150,90,255,0.40),
+                   blur 8px + saturate(140%) (cristal leve, 11 dic 2026), borde
                    rgba(147,197,253,0.38), texto #FFFFFF, pista #CCD6E4,
                    palabra azul #60A5FA, lupa #DBEAFE. El subtítulo
                    rotativo no se toca (el dado del botón sí se cambió el
                    6 dic 2026 por la mini ruleta, opción 2 de
                    propuestas-boton-ruleta). */
-                background: ${dark ? 'linear-gradient(115deg, rgba(56,150,255,0.30), rgba(45,45,49,0.42) 55%, rgba(150,90,255,0.22))' : '#FFFFFF'};
-                backdrop-filter: ${dark ? 'blur(24px) saturate(160%)' : 'none'};
-                -webkit-backdrop-filter: ${dark ? 'blur(24px) saturate(160%)' : 'none'};
+                background: ${dark ? 'linear-gradient(115deg, rgba(56,150,255,0.45), rgba(45,45,49,0.72) 55%, rgba(150,90,255,0.40))' : '#FFFFFF'};
+                backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'};
+                -webkit-backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'};
                 box-shadow: ${dark ? '0 4px 12px rgba(0,0,0,0.1)' : '0 4px 16px rgba(96,165,250,0.25)'};
                 z-index: 2;
                 border: ${dark ? '1px solid rgba(147,197,253,0.38)' : '1.5px solid #C7D6F5'};

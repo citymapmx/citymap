@@ -84,13 +84,13 @@ function HeroSearchBar({ dark, query, setQuery }) {
             /* Cristal estilo iOS (29 nov 2026, Jonathan: el buscador
                también con efecto vidrio): fondo translúcido en los dos
                modos para que la foto de la ciudad (y la aurora en
-               oscuro) se vean a través; el blur(24px) ya estaba, pero
+               oscuro) se vean a través; el blur ya estaba, pero
                con el fondo sólido no se notaba nada. Placeholder, lupa
                y texto siguen legibles: el velo + blur suavizan la foto
                detrás. */
-            background: ${dark ? 'rgba(45,45,49,0.55)' : 'rgba(255,255,255,0.55)'};
-            backdrop-filter: blur(24px);
-            -webkit-backdrop-filter: blur(24px);
+            background: ${dark ? 'rgba(45,45,49,0.82)' : 'rgba(255,255,255,0.82)'};
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
             box-shadow: ${dark ? 'inset 0 1px 1px rgba(255,255,255,0.15), 0 4px 12px rgba(0,0,0,0.1)' : 'inset 0 1px 2px rgba(0,0,0,0.03), 0 2px 6px rgba(0,0,0,0.02)'};
             z-index: 2;
             border: ${dark ? '1px solid #3F3F46' : '1px solid #ECEFF2'};

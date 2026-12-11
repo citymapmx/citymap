@@ -124,9 +124,9 @@ describe('fondo con aurora en todo el fondo', () => {
     // (onCityHero) la barra es sólida desde el primer momento — blanca
     // en claro, #141416 en oscuro — porque los botones blancos sobre
     // fotos claras no se veían, igual arriba y al bajar, sin blur.
-    expect(app).toContain('background: onCityHero ? solidHomeTopBarBackground(dark, T.bg) : scrolled ? (dark ? "rgba(6,11,20,0.45)" : T.bg) : "transparent"');
-    expect(app).toContain('backdropFilter: (!onCityHero && dark && scrolled) ? "blur(16px) saturate(1.3)" : "none"');
-    expect(app).toContain('WebkitBackdropFilter: (!onCityHero && dark && scrolled) ? "blur(16px) saturate(1.3)" : "none"');
+    expect(app).toContain('background: onCityHero ? solidHomeTopBarBackground(dark, T.bg) : scrolled ? (dark ? "rgba(6,11,20,0.82)" : T.bg) : "transparent"');
+    expect(app).toContain('backdropFilter: (!onCityHero && dark && scrolled) ? "blur(8px) saturate(1.2)" : "none"');
+    expect(app).toContain('WebkitBackdropFilter: (!onCityHero && dark && scrolled) ? "blur(8px) saturate(1.2)" : "none"');
     expect(app).toContain('borderBottom: (scrolled || onCityHero) ? (dark ? "1px solid rgba(255,255,255,0.10)" : "1px solid rgba(0,0,0,0.05)") : "1px solid transparent"');
     // Ya no hay cristal siempre en oscuro (esa era la banda manchada).
     expect(app).not.toContain('background: dark ? "rgba(6,11,20,0.45)"');
@@ -134,7 +134,7 @@ describe('fondo con aurora en todo el fondo', () => {
     expect(app).toContain('transition: "all 0.3s ease"');
     // Fuera del inicio, en claro sigue como antes: sólido al bajar,
     // transparente arriba.
-    expect(app).toContain('scrolled ? (dark ? "rgba(6,11,20,0.45)" : T.bg) : "transparent"');
+    expect(app).toContain('scrolled ? (dark ? "rgba(6,11,20,0.82)" : T.bg) : "transparent"');
   });
 
   it('el logo de la barra se ve al bajar en los dos modos (en oscuro invertido a blanco)', () => {
@@ -180,7 +180,7 @@ describe('fondo con aurora en todo el fondo', () => {
         // Hero: variante D en oscuro (degradado con tinte celeste →
         // violeta) y C+A en claro (blanco sólido #FFFFFF, sin
         // degradado ni desenfoque), no el cristal negro anterior.
-        expect(block).toContain('rgba(56,150,255,0.30)');
+        expect(block).toContain('rgba(56,150,255,0.45)');
         expect(block).toContain("'#FFFFFF'");
         expect(block).not.toContain('rgba(125,199,255,0.48)');
         expect(block).not.toContain('rgba(45,45,49,0.55)');
@@ -190,8 +190,8 @@ describe('fondo con aurora en todo el fondo', () => {
         expect(src).toContain("color: ${dark ? '#FFFFFF' : '#111827'} !important;");
       } else {
         // Translúcido (no sólido): la foto se ve a través.
-        expect(block).toContain('rgba(45,45,49,0.55)');
-        expect(block).toContain('rgba(255,255,255,0.55)');
+        expect(block).toContain('rgba(45,45,49,0.82)');
+        expect(block).toContain('rgba(255,255,255,0.82)');
         expect(src).toContain("color: ${dark ? '#F4F4F5' : '#111'} !important;");
       }
       expect(block).not.toContain('#2D2D31');
@@ -200,11 +200,11 @@ describe('fondo con aurora en todo el fondo', () => {
       // solo vive en oscuro (en claro la píldora es blanca sólida,
       // C+A); en el muro, en los dos modos.
       if (blackOnly) {
-        expect(block).toContain("backdrop-filter: ${dark ? 'blur(24px) saturate(160%)' : 'none'}");
-        expect(block).toContain("-webkit-backdrop-filter: ${dark ? 'blur(24px) saturate(160%)' : 'none'}");
+        expect(block).toContain("backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'}");
+        expect(block).toContain("-webkit-backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'}");
       } else {
-        expect(block).toContain('backdrop-filter: blur(24px)');
-        expect(block).toContain('-webkit-backdrop-filter: blur(24px)');
+        expect(block).toContain('backdrop-filter: blur(8px)');
+        expect(block).toContain('-webkit-backdrop-filter: blur(8px)');
       }
       // El input sigue transparente (el cristal es la capa de atrás).
       expect(src).toContain("background: transparent !important;");
