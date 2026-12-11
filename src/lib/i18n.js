@@ -609,7 +609,7 @@ export const TRANSLATIONS = {
     "eventos_quitar_mensaje_fijado": "Quitar mensaje fijado",
     "eventos_reaccion_error": "No se pudo reaccionar:",
     "eventos_recordar_aria": "Recordar evento guardado",
-    "eventos_recordar_desc": "¿Quieres recordar este evento? Añádelo a tu calendario, revisa la hora y configura una alerta.",
+    "eventos_recordar_desc": "¿Quieres recordarlo? Añádelo a tu calendario y configura una alerta.",
     "eventos_restantes": "restantes",
     "eventos_rsvp_asistira": "Asistirá",
     "eventos_rsvp_asistire": "Asistiré",
