@@ -1,6 +1,7 @@
 import {describe,it,expect} from 'vitest';
-import {getSearchPrompts} from '../lib/searchPrompts.js';
-import {getSearchPrompts as nextPrompts} from '../../web-next/src/lib/searchPrompts.js';
+// La copia Vite de searchPrompts se borró el 11 dic 2026 (huérfana,
+// limpieza tanda 1); queda solo la de web-next, pendiente de decisión.
+import {getSearchPrompts} from '../../web-next/src/lib/searchPrompts.js';
 import {eventMatchesQuery} from '../lib/eventSearch.js';
 
 describe('contextual search prompts',()=>{
@@ -20,9 +21,8 @@ describe('contextual search prompts',()=>{
     expect(weekday.every(text=>!text.includes('{city}'))).toBe(true);
     expect(weekday.every(text=>text.length<45)).toBe(true);
   });
-  it('keeps both clients consistent and tolerates an unknown timezone',()=>{
+  it('tolerates an unknown timezone',()=>{
     const date=new Date('2026-10-20T03:00:00Z');
-    expect(getSearchPrompts('Tepic',date,'America/Mazatlan')).toEqual(nextPrompts('Tepic',date,'America/Mazatlan'));
     expect(()=>getSearchPrompts('Tepic',date,'invalid-zone')).not.toThrow();
   });
 });

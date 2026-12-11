@@ -1,11 +1,12 @@
 import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import EventCoverflow from '../components/home/EventCoverflow.jsx';
+// La copia Vite de EventCoverflow se borró el 11 dic 2026 (huérfana,
+// limpieza tanda 1); queda solo la de web-next, pendiente de decisión.
 import NextCoverflow from '../../web-next/src/components/home/EventCoverflow.jsx';
 const T={text:'#111',sub:'#666',bg:'#fff'};
 const events=Array.from({length:8},(_,i)=>({id:`event-${i}`,title:`Festival ${i}`,date:'2099-10-18',venue_name:'Teatro de Tepic',img_url:`https://example.supabase.co/storage/v1/object/public/media/poster-${i}.webp`}));
-describe.each([['Vite',EventCoverflow],['Next',NextCoverflow]])('%s event coverflow',(_name,Carousel)=>{
+describe.each([['Next',NextCoverflow]])('%s event coverflow',(_name,Carousel)=>{
   it('keeps posters mounted and preloads neighbours without cropping',()=>{
     const html=renderToStaticMarkup(<Carousel events={events} T={T} onOpen={()=>{}}/>);
     const urls=[...html.matchAll(/<img[^>]+src="([^"]+)"/g)].map(match=>new URL(match[1].replaceAll('&amp;','&')));

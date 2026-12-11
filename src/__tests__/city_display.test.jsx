@@ -6,7 +6,6 @@ import {getCityDisplayName,useGeolocation} from '../hooks/useGeolocation.js';
 import HomeHero from '../components/home/HomeHero.jsx';
 import {getT} from '../lib/constants.js';
 vi.mock('../lib/supabase.js',()=>({sb:{get:vi.fn()}}));
-vi.mock('../components/home/useSearchPlaceholder.js',()=>({default:()=> 'Buscar lugares y eventos'}));
 afterEach(()=>vi.unstubAllGlobals());
 const cities=[{slug:'tepic',name:'Tepic',state:'Nayarit;metro'},{slug:'guadalajara',name:'Guadalajara',state:'Jalisco'},{slug:'ciudad-de-mexico',name:'Ciudad de México'}];
 function CityProbe({activeCity,catalogue=cities}){

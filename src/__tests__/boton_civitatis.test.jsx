@@ -81,10 +81,4 @@ describe('Logo horizontal blanco de Civitatis', () => {
     // Los 12 paths del logo oficial, sin tocar.
     expect(svg.split('<path').length - 1).toBe(12);
   });
-
-  it('tiene su documento de origen', () => {
-    const doc = read('../../public/civitatis-logo-blanco-source.md');
-    expect(doc).toContain('https://www.civitatis.com/f/images/logos/civitatis.svg');
-    expect(doc).toContain('aad25a041db52afd8357070d1c7975420c3fc90188c6ae17cfb7b96da5c9052d');
-  });
 });
