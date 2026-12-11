@@ -14,8 +14,6 @@ import {
   menuBusinessesForCity,
   shuffleMenuItems,
   reorderMenuItemsByIds,
-  menuCardColorForCuisine,
-  menuCardColors,
   formatMenuPrice,
 } from "../../lib/menuCarousel.js";
 
@@ -203,18 +201,19 @@ export default function MenuCarousel({ T }) {
 
   const item = displayItems[safeIdx];
 
-  // Color por COCINA (10 dic 2026, Jonathan, opción B «Color por
-  // cocina»): el panel de texto toma el color de la cocina del negocio
-  // (tabla en lib/menuCarousel.js), con texto y botón por luminancia.
-  // Es síncrono: el primer pintado ya sale con color, sin parpadeo.
-  // Sin cocina en la tabla (desconocida o sin subcategoría) la tarjeta
-  // queda como hoy: fondo del tema y botón ámbar.
-  const cardColors = menuCardColors(menuCardColorForCuisine(item.cuisine));
-  const panelBg = cardColors ? cardColors.background : undefined;
-  const panelText = cardColors ? cardColors.text : T.text;
-  const panelSub = cardColors ? cardColors.sub : T.sub;
-  const panelBtnBg = cardColors ? cardColors.buttonBg : "#f59e0b";
-  const panelBtnText = cardColors ? cardColors.buttonText : "#111";
+  // Panel OSCURO fijo (10 dic 2026, Jonathan, opción A «Oscura»):
+  // después de probar el color por negocio (PR #666, paleta por hash
+  // del id) y el color por cocina (PR #667), Jonathan eligió el panel
+  // negro para TODAS las tarjetas: #18181B en modo claro y en modo
+  // oscuro (es el negro que ya usa la app como superficie oscura, así
+  // que en oscuro se funde con el tema y en claro destaca como pide el
+  // diseño), texto blanco y botón ámbar con texto oscuro, igual que
+  // era antes del color por negocio/cocina. Sin cableado de color.
+  const panelBg = "#18181B";
+  const panelText = "#FFFFFF";
+  const panelSub = "rgba(255,255,255,0.75)";
+  const panelBtnBg = "#f59e0b";
+  const panelBtnText = "#111";
 
   const openMenu = () => {
     // No abrir el menú si el toque fue un deslizamiento.
