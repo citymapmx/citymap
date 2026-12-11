@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   minPriceByBusiness,
@@ -6,6 +6,9 @@ import {
   menuUrlForBusiness,
   formatMenuPrice,
   isDrinkCategoryName,
+  createMenuCarouselAutoplay,
+  MENU_CAROUSEL_AUTOPLAY_MS,
+  MENU_CAROUSEL_RESUME_MS,
 } from '../lib/menuCarousel.js';
 
 // Carrusel de menús del inicio (10 dic 2026, Jonathan, opción A2
@@ -14,10 +17,10 @@ import {
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 const pool = [
-  { id: 'a', name: 'Qin Oriental Food Punto Sur', slug: 'guadalajara-qin-punto-sur', city_slug: 'guadalajara', status: 'approved', category: 'restaurantes', subcategory: 'Comida oriental', photos: [{ url: 'https://x/qin.webp' }], rating: 4.5, review_count: 10 },
-  { id: 'b', name: 'Tía Martina Tlaquepaque', slug: 'tlaquepaque-tia-martina-tlaquepaque', city_slug: 'tlaquepaque', status: 'approved', category: 'restaurantes', subcategory: '', photos: [], logo_url: 'https://x/tia.jpg', rating: 4.8, review_count: 6 },
-  { id: 'c', name: 'Cerrado Sin Menú', slug: 'guadalajara-cerrado', city_slug: 'guadalajara', status: 'approved', category: 'restaurantes', photos: [], rating: 5, review_count: 99 },
-  { id: 'd', name: 'Borrador', slug: 'guadalajara-borrador', city_slug: 'guadalajara', status: 'draft', category: 'restaurantes', photos: [], rating: 5, review_count: 99 },
+  { id: 'a', name: 'Qin Oriental Food Punto Sur', slug: 'guadalajara-qin-punto-sur', city_slug: 'guadalajara', status: 'approved', plan: 'fideliza', category: 'restaurantes', subcategory: 'Comida oriental', photos: [{ url: 'https://x/qin.webp' }], rating: 4.5, review_count: 10 },
+  { id: 'b', name: 'Tía Martina Tlaquepaque', slug: 'tlaquepaque-tia-martina-tlaquepaque', city_slug: 'tlaquepaque', status: 'approved', plan: 'pro', category: 'restaurantes', subcategory: '', photos: [], logo_url: 'https://x/tia.jpg', rating: 4.8, review_count: 6 },
+  { id: 'c', name: 'Cerrado Sin Menú', slug: 'guadalajara-cerrado', city_slug: 'guadalajara', status: 'approved', plan: 'elite', category: 'restaurantes', photos: [], rating: 5, review_count: 99 },
+  { id: 'd', name: 'Borrador', slug: 'guadalajara-borrador', city_slug: 'guadalajara', status: 'draft', plan: 'fideliza', category: 'restaurantes', photos: [], rating: 5, review_count: 99 },
 ];
 
 describe('menuCarousel: mínimo por negocio', () => {
@@ -79,13 +82,126 @@ describe('menuCarousel: solo menús de la ciudad activa', () => {
   });
 });
 
+describe('menuCarousel: solo planes con menú activo (10 dic 2026)', () => {
+  // Filas REALES de base (Tepic): El Rincón del aguachile y Humo
+  // Parrilla tenían categorías cargadas pero plan `free` y salían en el
+  // carrusel, pero al tocarlos abría «Menú no disponible» (MenuView
+  // solo carga el menú con plan de pago). De los 32 negocios con filas
+  // en store_categories, 9 son `free`, todos en Tepic.
+  const rincon = { id: 'ee3d0527-52eb-4ae5-ac8d-5b56612f2afe', name: 'El Rincón del aguachile', slug: 'tepic-el-rincon-del-aguachile', city_slug: 'tepic', status: 'approved', plan: 'free', category: 'restaurantes', subcategory: 'Mariscos', photos: [{ url: 'https://x/rincon.webp' }], rating: 5.0, review_count: 1 };
+  const humo = { id: '2be62012-466e-40b8-96fb-b7bdb267f5f8', name: 'Humo Parrilla', slug: 'tepic-humo-parrilla', city_slug: 'tepic', status: 'approved', plan: 'free', category: 'restaurantes', subcategory: 'Carnes y Parrilla', photos: [{ url: 'https://x/humo.webp' }], rating: 5.0, review_count: 1 };
+  const akami = { id: 'akami', name: 'Akami Sushi', slug: 'tepic-akami-sushi', city_slug: 'tepic', status: 'approved', plan: 'fideliza', category: 'restaurantes', subcategory: 'Sushi', photos: [{ url: 'https://x/akami.webp' }], rating: 5.0, review_count: 10 };
+
+  it('un `free` con categorías cargadas NO entra, aunque tenga precio mínimo', () => {
+    const prices = new Map([[rincon.id, 30], [humo.id, 45], [akami.id, 50]]);
+    const items = menuBusinessesForCity([rincon, humo, akami], prices, 'tepic');
+    expect(items.map((i) => i.id)).toEqual(['akami']);
+  });
+
+  it('el plan `menu` (Solo Menú QR privado) tampoco entra: MenuView no lo sirve en la ruta pública', () => {
+    const soloQr = { ...akami, id: 'qr', plan: 'menu' };
+    const items = menuBusinessesForCity([soloQr], new Map([['qr', 50]]), 'tepic');
+    expect(items).toHaveLength(0);
+  });
+
+  it('los planes de pago entran, incluida la clave vieja `premium`', () => {
+    const legacy = { ...akami, id: 'legacy', plan: 'premium' };
+    const pro = { ...akami, id: 'pro', plan: 'pro' };
+    const elite = { ...akami, id: 'elite', plan: 'elite' };
+    const items = menuBusinessesForCity([legacy, pro, elite], new Map([['legacy', 50], ['pro', 50], ['elite', 50]]), 'tepic');
+    expect(items.map((i) => i.id).sort()).toEqual(['elite', 'legacy', 'pro']);
+  });
+
+  it('sin plan (fila vieja del pool) no entra: no se puede saber si el menú está activo', () => {
+    const sinPlan = { ...akami, id: 'sin-plan' };
+    delete sinPlan.plan;
+    const items = menuBusinessesForCity([sinPlan], new Map([['sin-plan', 50]]), 'tepic');
+    expect(items).toHaveLength(0);
+  });
+});
+
+describe('menuCarousel: autoplay con reanudación (10 dic 2026)', () => {
+  // El controlador vive en el lib sin React para probarlo con
+  // temporizadores falsos (el repo no tiene jsdom/Testing Library).
+  // Bug reportado: tras deslizar, el autoplay se pausaba PARA SIEMPRE
+  // en esa visita y el carrusel «no tenía movimiento automático».
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('avanza solo cada 5 s sin tocarlo', () => {
+    expect(MENU_CAROUSEL_AUTOPLAY_MS).toBe(5000);
+    const onTick = vi.fn();
+    const ctrl = createMenuCarouselAutoplay({ onTick });
+    ctrl.start();
+    expect(onTick).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(5000);
+    expect(onTick).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(5000);
+    expect(onTick).toHaveBeenCalledTimes(2);
+    ctrl.stop();
+  });
+
+  it('al pausar deja de avanzar y reanuda solo tras 8 s sin tocarlo', () => {
+    expect(MENU_CAROUSEL_RESUME_MS).toBe(8000);
+    const onTick = vi.fn();
+    const ctrl = createMenuCarouselAutoplay({ onTick });
+    ctrl.start();
+    vi.advanceTimersByTime(5000);
+    expect(onTick).toHaveBeenCalledTimes(1);
+    ctrl.pause();
+    expect(ctrl.isPaused()).toBe(true);
+    vi.advanceTimersByTime(7000);
+    expect(onTick).toHaveBeenCalledTimes(1);
+    expect(ctrl.isPaused()).toBe(true);
+    vi.advanceTimersByTime(1000);
+    expect(ctrl.isPaused()).toBe(false);
+    expect(onTick).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(5000);
+    expect(onTick).toHaveBeenCalledTimes(2);
+    ctrl.stop();
+  });
+
+  it('si se vuelve a tocar antes de reanudar, el temporizador reinicia', () => {
+    const onTick = vi.fn();
+    const ctrl = createMenuCarouselAutoplay({ onTick });
+    ctrl.start();
+    ctrl.pause();
+    vi.advanceTimersByTime(7000);
+    ctrl.pause();
+    vi.advanceTimersByTime(7000);
+    expect(ctrl.isPaused()).toBe(true);
+    expect(onTick).toHaveBeenCalledTimes(0);
+    vi.advanceTimersByTime(1000);
+    expect(ctrl.isPaused()).toBe(false);
+    ctrl.stop();
+  });
+
+  it('stop cancela avance y reanudación; reset reanuda aunque estuviera pausado', () => {
+    const onTick = vi.fn();
+    const ctrl = createMenuCarouselAutoplay({ onTick });
+    ctrl.start();
+    ctrl.pause();
+    ctrl.stop();
+    vi.advanceTimersByTime(30000);
+    expect(onTick).toHaveBeenCalledTimes(0);
+    expect(ctrl.isPaused()).toBe(true);
+    ctrl.start();
+    ctrl.pause();
+    ctrl.reset();
+    expect(ctrl.isPaused()).toBe(false);
+    vi.advanceTimersByTime(5000);
+    expect(onTick).toHaveBeenCalledTimes(1);
+    ctrl.stop();
+  });
+});
+
 describe('menuCarousel: nombre real del pool (bug 10 dic 2026)', () => {
   // Fila REAL de base (Campomar Punto Sur, Guadalajara): en la captura
   // de Jonathan el slide mostraba foto, «Guadalajara · Mariscos»,
   // «desde $40» y el botón, pero NO el nombre. El dato sí llegaba
   // (verificado en base y en el DOM en vivo: el texto estaba ahí con
   // scrollHeight 19 y altura 0,4 px): era el layout, no el dato.
-  const campomar = { id: '02cba743-a1c6-49ea-a32b-8136e3c892b9', name: 'Campomar Punto Sur', slug: 'guadalajara-campomar-punto-sur', city_slug: 'guadalajara', status: 'approved', category: 'restaurantes', subcategory: 'Mariscos', photos: [{ url: 'https://x/campomar.webp' }], rating: 5.0, review_count: 1 };
+  const campomar = { id: '02cba743-a1c6-49ea-a32b-8136e3c892b9', name: 'Campomar Punto Sur', slug: 'guadalajara-campomar-punto-sur', city_slug: 'guadalajara', status: 'approved', plan: 'fideliza', category: 'restaurantes', subcategory: 'Mariscos', photos: [{ url: 'https://x/campomar.webp' }], rating: 5.0, review_count: 1 };
 
   it('el nombre del pool llega al item del carrusel', () => {
     const items = menuBusinessesForCity([campomar], new Map([[campomar.id, 40]]), 'guadalajara');
@@ -163,13 +279,19 @@ describe('MenuCarousel: contrato del componente', () => {
   const src = read('../components/home/MenuCarousel.jsx');
   const lib = read('../lib/menuCarousel.js');
 
-  it('rota solo cada 5 s y se pausa al interactuar', () => {
+  it('rota solo cada 5 s, se pausa al interactuar y se REANUDA tras 8 s sin tocarlo', () => {
     expect(lib).toContain('MENU_CAROUSEL_AUTOPLAY_MS = 5000');
-    expect(src).toContain('MENU_CAROUSEL_AUTOPLAY_MS');
-    expect(src).toContain('setInterval');
-    // La pausa vive en el efecto y se activa al deslizar y al tocar un punto.
-    expect(src).toContain('if (count <= 1 || paused) return;');
-    expect(src).toContain('setPaused(true)');
+    expect(lib).toContain('MENU_CAROUSEL_RESUME_MS = 8000');
+    expect(lib).toContain('createMenuCarouselAutoplay');
+    expect(src).toContain('createMenuCarouselAutoplay');
+    expect(src).toContain('pauseAutoplay');
+    // 10 dic 2026: la pausa era para siempre en esa visita
+    // («al interactuar se pausa y ya no gira solo»): el latch viejo
+    // no debe existir.
+    expect(src).not.toContain('setPaused(true)');
+    expect(src).not.toContain('ya no gira solo');
+    expect(src).toContain('autoplayRef');
+    expect(src).toContain('.reset()');
   });
 
   it('se desliza con el dedo y tiene puntos', () => {
@@ -205,10 +327,26 @@ describe('MenuCarousel: contrato del componente', () => {
     expect(src).not.toContain('loadData()');
   });
 
-  it('precarga la foto del primer slide', () => {
+  it('precarga las fotos del slide actual Y del siguiente, en los dos anchos del srcset', () => {
+    // 10 dic 2026: antes solo se precargaba la primera en 400w, pero
+    // con el srcset el navegador pide el candidato de 800w en teléfonos
+    // 3x y esa transformación en frío tarda ~1,4 s (medido).
     expect(src).toContain('new Image()');
-    expect(src).toContain('items[0]');
-    expect(src).toContain('getThumbUrl(first.photo, 400)');
+    expect(src).toContain('items[safeIdx]');
+    expect(src).toContain('(safeIdx + 1) % count');
+    expect(src).toContain('for (const w of SRCSET_CARD)');
+    expect(src).toContain('getThumbUrl(it.photo, w)');
+    expect(src).not.toContain('items[0]');
+  });
+
+  it('detrás de la foto hay un placeholder gris/oscuro, nunca el blanco de la tarjeta', () => {
+    // 10 dic 2026, Jonathan: en Humo Parrilla el área de la foto se
+    // veía en blanco mientras cargaba (el <img> es transparente hasta
+    // que llega y detrás solo estaba la tarjeta). El contenedor de la
+    // foto lleva fondo propio en ambos modos.
+    expect(src).toContain('background: dark ? "#232326" : "#d9dee6"');
+    // La foto llena el contenedor; sin foto se usa el mismo fondo.
+    expect(src).toContain('width: "100%", height: "100%", objectFit: "cover"');
   });
 
   it('el diseño A2: foto a la izquierda (~58%), texto a la derecha, «desde» y botón', () => {

@@ -6,9 +6,18 @@
 // esto. El «desde $X» sale de UNA sola consulta ligera (~40 KB: una fila
 // por categoría con su producto más barato), cacheada por sesión en el
 // módulo y pedida al montar el componente, así no compite con la oleada
-// del inicio. La detección de «negocio con menú» es tener filas en
-// store_categories (no el plan: el plan dice que PUEDE tener menú, la
-// tabla dice que lo TIENE, como en la Actividad de la #654).
+// del inicio. La detección de «negocio con menú» es plan de pago +
+// filas en store_categories: el plan SOLO no basta (hay que tener el
+// menú cargado) y las filas SOLAS tampoco (10 dic 2026, Jonathan:
+// El Rincón del aguachile tenía 6 categorías cargadas pero plan `free`
+// y abría «Menú no disponible»). El portón del plan es el COMPARTIDO
+// `bizCanHaveMenu` de antojos.js — el mismo que DetailView usa para
+// mostrar el botón del menú y que MenuView usa en su `isElite` (su
+// lista en línea añade además la clave vieja 'destacado', que ya no
+// tiene filas en base desde la migración del 15 nov 2026, así que en
+// datos reales ambas condiciones coinciden; no se toca MenuView).
+// Si un negocio cambia de plan, el carrusel lo refleja sin tocar
+// código: el filtro lee `b.plan` del pool en cada render.
 //
 // «Desde $X» SIN bebidas (10 dic 2026, Jonathan): el mínimo se calcula
 // solo sobre comida. Las categorías de bebidas se excluyen por NOMBRE
@@ -17,9 +26,74 @@
 // bebidas con precio, no entra al carrusel.
 import { sb } from './supabase.js';
 import { cleanCityPrefix } from './utils.js';
+import { bizCanHaveMenu } from './antojos.js';
 
 export const MENU_CAROUSEL_AUTOPLAY_MS = 5000;
 export const MENU_CAROUSEL_SWIPE_MIN_PX = 50;
+// Tras interactuar (deslizar o tocar un punto) el autoplay se pausa y
+// se REANUDA solo tras este rato sin tocarlo (10 dic 2026, Jonathan:
+// antes se pausaba para siempre en esa visita y el carrusel «no tenía
+// movimiento automático»).
+export const MENU_CAROUSEL_RESUME_MS = 8000;
+
+// Controlador del autoplay, sin React: la lógica de pausa/reanudación
+// vive aquí para probarla con temporizadores falsos sin montar el
+// componente (el repo no tiene jsdom/Testing Library). `onTick` avanza
+// un slide. `start`/`stop` montan y desmontan; `pause` detiene el
+// avance y programa la reanudación tras `resumeMs` sin tocarlo (si se
+// vuelve a interactuar antes, el temporizador se reinicia);
+// `reset` es para el cambio de ciudad: vuelve al primer slide con el
+// autoplay corriendo, aunque estuviera pausado.
+export function createMenuCarouselAutoplay({
+  intervalMs = MENU_CAROUSEL_AUTOPLAY_MS,
+  resumeMs = MENU_CAROUSEL_RESUME_MS,
+  onTick,
+} = {}) {
+  let intervalId = null;
+  let resumeId = null;
+  let paused = false;
+  let started = false;
+
+  const stopInterval = () => {
+    if (intervalId !== null) { clearInterval(intervalId); intervalId = null; }
+  };
+  const startInterval = () => {
+    stopInterval();
+    intervalId = setInterval(() => { onTick?.(); }, intervalMs);
+  };
+  const clearResume = () => {
+    if (resumeId !== null) { clearTimeout(resumeId); resumeId = null; }
+  };
+
+  return {
+    start() {
+      if (started) return;
+      started = true;
+      if (!paused) startInterval();
+    },
+    stop() {
+      started = false;
+      stopInterval();
+      clearResume();
+    },
+    pause() {
+      paused = true;
+      stopInterval();
+      clearResume();
+      resumeId = setTimeout(() => {
+        resumeId = null;
+        paused = false;
+        if (started) startInterval();
+      }, resumeMs);
+    },
+    reset() {
+      clearResume();
+      paused = false;
+      if (started) startInterval();
+    },
+    isPaused() { return paused; },
+  };
+}
 
 // Una fila por categoría con su producto más barato (precio asc, nulos al
 // final, 1 por categoría) y el NOMBRE de la categoría (para excluir
@@ -97,14 +171,18 @@ export function loadMenuMinPrices() {
 
 // pool: negocios de la ciudad (cityPins/timeBasedBiz del store, con id,
 // name, slug, city_slug, photos, logo_url, category, subcategory,
-// rating, review_count, status). Solo aprobados de la ciudad activa CON
-// precio mínimo: sin precio no hay «desde $X» que mostrar. Orden: mejor
-// calificados primero, luego por nombre.
+// rating, review_count, status, plan). Solo aprobados de la ciudad
+// activa CON plan que da acceso al menú (bizCanHaveMenu, el mismo
+// portón que MenuView/DetailView: un `free` con categorías cargadas
+// abre «Menú no disponible» y no debe salir en el carrusel) Y con
+// precio mínimo de comida: sin precio no hay «desde $X» que mostrar.
+// Orden: mejor calificados primero, luego por nombre.
 export function menuBusinessesForCity(pool, minPrices, activeCity) {
   const items = [];
   for (const b of pool || []) {
     if (!b || b.status !== 'approved') continue;
     if ((b.city_slug || '') !== activeCity) continue;
+    if (!bizCanHaveMenu(b)) continue;
     const minPrice = minPrices?.get?.(b.id);
     if (minPrice === undefined) continue;
     items.push({
