@@ -35,7 +35,8 @@ describe('menú ligero: ProductModal y CartDrawer con lazy()', () => {
     expect(src).toMatch(/const \[cartMounted, setCartMounted\] = useState\(false\)/);
     expect(src).toMatch(/useEffect\(\(\) => \{ if \(cartIsOpen\) setCartMounted\(true\); \}, \[cartIsOpen\]\)/);
     expect(src).toMatch(/\{cartMounted && menuIntent !== 'local' && \(\s*<Suspense/);
-    expect(src).toContain('isOpen: cartIsOpen');
+    // Selector fino (tanda 3): isOpen del carrito sin suscribirse a todo.
+    expect(src).toContain('const cartIsOpen = useCart(s => s.isOpen);');
   });
 
   it('CartDrawer sigue devolviendo null cuando está cerrado', () => {

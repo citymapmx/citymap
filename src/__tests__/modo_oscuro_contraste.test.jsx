@@ -16,8 +16,9 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const darkMode = vi.hoisted(() => ({ value: true }));
 
 vi.mock('../hooks/useCart.js', () => ({
-  useCart: () => ({
-    items: [{ id: 'it-1', product: { id: 'p-1', name: 'Tostada de atún', price: 45 }, quantity: 2 }],
+  useCart: (sel) => {
+
+    const s = {    items: [{ id: 'it-1', product: { id: 'p-1', name: 'Tostada de atún', price: 45 }, quantity: 2 }],
     isOpen: true,
     setIsOpen: vi.fn(),
     removeItem: vi.fn(),
@@ -25,7 +26,11 @@ vi.mock('../hooks/useCart.js', () => ({
     updateNotes: vi.fn(),
     getCartTotal: () => 90,
     clearCart: vi.fn(),
-  }),
+  };
+
+    return typeof sel === 'function' ? sel(s) : s;
+
+  },
 }));
 vi.mock('../store/useUIStore.js', () => ({
   useUIStore: (sel) => {

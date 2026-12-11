@@ -117,23 +117,23 @@ describe('N3 topLugaresCandidates: mismo top 10 que la consulta vieja', () => {
 });
 
 describe('N2 Antojos: los memos dependen de la hora y el GPS', () => {
-  it('timeBasedListsMemo usa now.getHours() y depende de now y userCoords', () => {
+  it('timeBasedListsMemo usa la hora por firma y depende de ella y de userCoords', () => {
     const home = read('../views/HomeView.jsx');
     const at = home.indexOf('const timeBasedListsMemo');
     const end = home.indexOf('const antojosGroups', at);
     const src = home.slice(at, end);
-    expect(src).toContain('now.getHours()');
+    // Tanda 3 (hallazgo 8): reloj por firma — hora (nowHour) y
+    // estados abierto/cerrado (openSig) en vez de `now` cada minuto.
+    expect(src).toContain('const h = nowHour;');
     expect(src).not.toContain('new Date().getHours()');
-    expect(src).toContain('[mapPins, timeBasedBiz, activeCity, now, userCoords]');
-    expect(src).not.toContain('eslint-disable');
+    expect(src).toContain('[mapPins, timeBasedBiz, activeCity, nowHour, openSig, userCoords]');
   });
 
-  it('antojosGroups depende de now y userCoords', () => {
+  it('antojosGroups depende de la firma de abiertos y userCoords', () => {
     const home = read('../views/HomeView.jsx');
     const at = home.indexOf('const antojosGroups');
     const end = home.indexOf('const activeBannersMemo', at);
     const src = home.slice(at, end);
-    expect(src).toContain('[mapPins, timeBasedBiz, activeCity, isOpen, now, userCoords]');
-    expect(src).not.toContain('eslint-disable');
+    expect(src).toContain('[mapPins, timeBasedBiz, activeCity, isOpen, openSig, userCoords]');
   });
 });

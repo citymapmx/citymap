@@ -143,9 +143,16 @@ export default function CityGuide() {
   const [showSidebar, setShowSidebar] = useState(false);
 
   useEffect(() => {
+    // Guard (tanda 3, hallazgo 12): el listener corre en cada evento
+    // de scroll, pero solo avisa a React cuando se cruza el umbral;
+    // antes llamaba setScrolled en cada evento.
+    let last = false;
     const handleScroll = () => {
-       
-      setScrolled(window.scrollY > 80);
+      const next = window.scrollY > 80;
+      if (next !== last) {
+        last = next;
+        setScrolled(next);
+      }
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
@@ -262,7 +269,13 @@ export default function CityGuide() {
   const [showMoreTopRated, setShowMoreTopRated] = useState(false);
   const [showMoreTopFavs, setShowMoreTopFavs] = useState(false);
 
-  const [reviewText, setReviewText] = useState("");
+  // Texto de la reseña en ref, no en estado (11 dic 2026, tanda 3,
+  // hallazgo 12): como estado en la raíz, cada tecla repintaba App y
+  // todos los consumidores del contexto. El textarea es no
+  // controlado (defaultValue + escritura al ref): teclear no
+  // repinta nada, el texto sobrevive a cerrar/abrir el formulario
+  // igual que antes y postReview lo lee del ref al publicar.
+  const reviewTextRef = useRef("");
   const [reviewStar, setReviewStar] = useState(5);
   const [showReview, setShowReview] = useState(false);
   const [reviewImgFile, setReviewImgFile] = useState(null);
@@ -1258,7 +1271,7 @@ useEffect(() => {
         user_init: uName.slice(0, 2).toUpperCase(), 
         user_color: cols[Math.floor(Math.random() * cols.length)], 
         stars: reviewStar, 
-        text: reviewText.trim(),
+        text: reviewTextRef.current.trim(),
         img_url
       };
       
@@ -1291,7 +1304,7 @@ useEffect(() => {
       setSelected(prev => prev?.id === bizId ? { ...prev, rating: avg, review_count: count } : prev);
       
       await loadReviews(bizId);
-      setReviewText("");
+      reviewTextRef.current = "";
       setReviewImgFile(null);
       setShowReview(false);
       toast$("Reseña publicada");
@@ -1301,9 +1314,9 @@ useEffect(() => {
       setReviewImgLoading(false);
     }
   // Lee el estado del formulario y del usuario en vivo: si faltara alguno
-  // (reviewStar, reviewText, reviewImgFile, user, profile, mapPins,
+  // (reviewStar, reviewImgFile, user, profile, mapPins,
   // activeCity) el cierre vería valores viejos al publicar.
-  }, [user, profile, reviewStar, reviewImgFile, reviewText, mapPins, activeCity, loadReviews, toast$, setShowAuth, setReviewImgLoading, setMapPins, setMyBizList, setBanners, setSelected, setReviewText, setReviewImgFile, setShowReview]);
+  }, [user, profile, reviewStar, reviewImgFile, mapPins, activeCity, loadReviews, toast$, setShowAuth, setReviewImgLoading, setMapPins, setMyBizList, setBanners, setSelected, setReviewImgFile, setShowReview]);
   const postExperienceReview = useCallback(async expId => {
     if (!user) {
       toast$("Inicia sesión para opinar");
@@ -1327,7 +1340,7 @@ useEffect(() => {
         user_init: uName.slice(0, 2).toUpperCase(), 
         user_color: cols[Math.floor(Math.random() * cols.length)], 
         stars: reviewStar, 
-        text: reviewText.trim(),
+        text: reviewTextRef.current.trim(),
         img_url
       };
       await dbService.createReview(newReview);
@@ -1347,7 +1360,7 @@ useEffect(() => {
       setExperiences(prev => prev.map(e => e.id === expId ? { ...e, rating: avg, review_count: count } : e));
       setSelectedEvent(prev => prev?.id === expId ? { ...prev, rating: avg, review_count: count } : prev);
       await loadExperienceReviews(expId);
-      setReviewText("");
+      reviewTextRef.current = "";
       setReviewImgFile(null);
       setShowReview(false);
       toast$("Reseña publicada");
@@ -1356,7 +1369,7 @@ useEffect(() => {
     } finally {
       setReviewImgLoading(false);
     }
-  }, [user, profile, reviewStar, reviewImgFile, reviewText, loadExperienceReviews, toast$, setShowAuth, setReviewImgLoading, setExperiences, setSelectedEvent, setReviewText, setReviewImgFile, setShowReview]);
+  }, [user, profile, reviewStar, reviewImgFile, loadExperienceReviews, toast$, setShowAuth, setReviewImgLoading, setExperiences, setSelectedEvent, setReviewImgFile, setShowReview]);
 
   const toggleLikeReview = useCallback(async r => {
     if (!user) return setShowAuth(true);
@@ -1777,10 +1790,10 @@ useEffect(() => {
     // From EventsView
     events: filteredEvents, EVENT_CATS, getEventStatus, savedEventIds, toggleSaveEvent, selectedEvent, setSelectedEvent, AutoSliderEv, setShowCreateEvent, createSlug, setSavedEventIds, cleanCityPrefix, savedExpIds, setSavedExpIds,
     // From DetailView
-    selected, setView: noopSetView, setFade, showGallery, setShowGallery, reviews, promos, wallet, setWallet, parseMenuUrls, setShowMenuGallery, goWeb, showReview, setShowReview, reviewStar, setReviewStar, reviewText, setReviewText, reviewImgFile, setReviewImgFile, reviewImgLoading, postReview, postExperienceReview, loadExperienceReviews, sb, setReviews, setBiz: setMapPins, toggleLikeReview, setClaimBiz, callPhone,
+    selected, setView: noopSetView, setFade, showGallery, setShowGallery, reviews, promos, wallet, setWallet, parseMenuUrls, setShowMenuGallery, goWeb, showReview, setShowReview, reviewStar, setReviewStar, reviewTextRef, reviewImgFile, setReviewImgFile, reviewImgLoading, postReview, postExperienceReview, loadExperienceReviews, sb, setReviews, setBiz: setMapPins, toggleLikeReview, setClaimBiz, callPhone,
     // Globals
     LoaderFallback, GMap
-  }), [businessListReady, businessListError, requestWebNotifications, viewStyle, cityImg, locating, detectCity, handleCitySelect, setShowCountryPicker, city, isAdmin, setShowAdmin, search, setSearch, user, setShowAuth, toast$, setShowAddBiz, dbReady, dark, cats, activeCat, setActiveCat, T, mapPins, activeCity, filteredBanners, displayList, businessTotalCount, userCoords, getKm, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, isOpen, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, globalFavCounts, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, coupons, filteredBiz, detectedTown, detectedState, mapPin, setMapPin, requestLocation, allNearby, collections, activeCollection, setActiveCollection, newColModal, setNewColModal, newColForm, setNewColForm, createCollection, updateCollection, deleteCollection, setMovingBiz, movingBiz, setCollections, filteredEvents, savedEventIds, toggleSaveEvent, selectedEvent, setSelectedEvent, setShowCreateEvent, setSavedEventIds, savedExpIds, setSavedExpIds, selected, setFade, showGallery, setShowGallery, reviews, promos, wallet, setWallet, setShowMenuGallery, goWeb, showReview, setShowReview, reviewStar, setReviewStar, reviewText, setReviewText, reviewImgFile, setReviewImgFile, reviewImgLoading, postReview, postExperienceReview, loadExperienceReviews, setReviews, setMapPins, toggleLikeReview, setClaimBiz, callPhone]);
+  }), [businessListReady, businessListError, requestWebNotifications, viewStyle, cityImg, locating, detectCity, handleCitySelect, setShowCountryPicker, city, isAdmin, setShowAdmin, search, setSearch, user, setShowAuth, toast$, setShowAddBiz, dbReady, dark, cats, activeCat, setActiveCat, T, mapPins, activeCity, filteredBanners, displayList, businessTotalCount, userCoords, getKm, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, isOpen, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, globalFavCounts, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, coupons, filteredBiz, detectedTown, detectedState, mapPin, setMapPin, requestLocation, allNearby, collections, activeCollection, setActiveCollection, newColModal, setNewColModal, newColForm, setNewColForm, createCollection, updateCollection, deleteCollection, setMovingBiz, movingBiz, setCollections, filteredEvents, savedEventIds, toggleSaveEvent, selectedEvent, setSelectedEvent, setShowCreateEvent, setSavedEventIds, savedExpIds, setSavedExpIds, selected, setFade, showGallery, setShowGallery, reviews, promos, wallet, setWallet, setShowMenuGallery, goWeb, showReview, setShowReview, reviewStar, setReviewStar, reviewTextRef, reviewImgFile, setReviewImgFile, reviewImgLoading, postReview, postExperienceReview, loadExperienceReviews, setReviews, setMapPins, toggleLikeReview, setClaimBiz, callPhone]);
 
   // H1 (rapidez gama baja, 10 dic 2026): quitar el #boot-splash en cuanto
   // el fast-path haya montado contenido real — misma condición que el

@@ -1,7 +1,7 @@
 import {isCatalogBusiness} from '../../lib/storePresentation.js';
 import StorePromotions from './StorePromotions.jsx';
 import SlidingCategoryTrack from '../ui/SlidingCategoryTrack.jsx';
-import { useState, useEffect, useRef, useCallback, useMemo, useContext, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, useContext, lazy, Suspense, memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { m, AnimatePresence } from 'framer-motion';
 import Icon from '../ui/Icon.jsx';
@@ -22,7 +22,8 @@ import { AppContext } from '../../context/AppContext.jsx';
  
 import { isOpenNow, getSmartScheduleInfo, cleanCityPrefix, cleanShortAddress, haptic, SRCSET_THUMB } from '../../lib/utils.js';
 import { FONT_BIZ, CITY_TZ } from '../../lib/constants.js';
-import { getProductDisplayPrice, getProductPriceLabel } from '../../lib/menuPricing.js';
+import { getProductDisplayPrice } from '../../lib/menuPricing.js';
+import { buildCartByProduct } from '../../lib/menuCartIndex.js';
 import { isCategoryVisibleNow, categoryHasSchedule, categoryScheduleLabel12h, offHoursMessage, menuTimeKey } from '../../lib/menuCategoryHours.js';
 import { resolveMenuTheme, menuHexAlpha, textOnMenuSurface } from '../../lib/menuColorStyles.js';
 import { resolveMenuIntent, readSavedMenuIntent, businessHasWhatsApp } from '../../lib/menuIntent.js';
@@ -30,6 +31,212 @@ import MenuLoadingScreen, { MenuSectionSkeleton } from './MenuLoadingScreen.jsx'
 import { safeAreaTop } from '../../lib/safeArea.js';
 import { useTouchTapList } from '../../lib/touchTap.js';
 import { currencyForCity } from '../../lib/domain.js';
+
+// Fila de producto memoizada (11 dic 2026, auditoría de desperdicio,
+// tanda 3, hallazgo 5): antes cada fila era JSX en línea y cualquier
+// cambio (scroll-spy, agregar al carrito, toast) repintaba TODAS las
+// filas cargadas — 645–893 en los menús grandes. Ahora la fila solo
+// se repinta si cambia lo suyo: producto, cantidad en carrito
+// (primitivos del índice buildCartByProduct), vista, tema o el
+// horario de su sección. Los handlers son estables (useCallback /
+// acciones de zustand) y el toque sigue con tapFor, como antes.
+const ProductRow = memo(function ProductRow({
+  product, cat, isLast, viewMode, dark, menuTheme, menuIntent, offHours,
+  businessId, totalInCart, firstCartId, firstCartQty, lastCartId, lastCartQty,
+  tapFor, onAddRow, onSelectProduct, showOffHoursNotice, removeItem, updateQuantity,
+}) {
+  const hasOptions = product.store_product_options && product.store_product_options.length > 0;
+  const productWithCategory = { ...product, cat_name: cat.name };
+
+  const priceInfo = getProductDisplayPrice(product);
+
+  // En modo "local" no hay botón "+", pero si el producto tiene tamaños/extras
+  // se puede abrir el detalle (solo lectura) para consultarlos.
+  const canOpenModal = menuIntent !== 'local' || hasOptions;
+
+  // El mismo handler abre el modal desde el toque (`touchend`)
+  // y desde el clic de ratón/teclado; el clic sintético que
+  // sigue al toque se suprime en `touchTapProps`.
+  const openProduct = () => {
+    // Fuera de horario el toque no abre el detalle: avisa.
+    if (offHours) { showOffHoursNotice(cat); return; }
+    if (canOpenModal) onSelectProduct(productWithCategory);
+  };
+
+  return (
+  <div 
+    {...tapFor(`${cat.id}:${product.id}`, openProduct, { ignoreNestedControls: true })}
+    style={{ 
+      display: 'flex', 
+      cursor: (offHours || canOpenModal) ? 'pointer' : 'default',
+      flexDirection: viewMode === 'grid' ? 'column' : 'row',
+      alignItems: 'stretch',
+      position: 'relative',
+      background: viewMode === 'grid' ? (menuTheme ? 'transparent' : (dark ? '#232326' : '#FFFFFF')) : 'transparent',
+      borderRadius: viewMode === 'grid' ? 16 : 0,
+      overflow: viewMode === 'grid' ? 'hidden' : 'visible',
+      border: viewMode === 'grid' ? (menuTheme ? `1px solid ${menuHexAlpha(menuTheme.text, '33')}` : `1px solid ${dark ? '#3F3F46' : '#F3F4F6'}`) : 'none',
+      borderBottom: (viewMode === 'list' && !isLast) ? `1px solid ${menuTheme ? menuHexAlpha(menuTheme.text, '26') : (dark ? '#3F3F46' : '#E5E7EB')}` : (viewMode === 'grid' ? `1px solid ${menuTheme ? menuHexAlpha(menuTheme.text, '33') : (dark ? '#3F3F46' : '#F3F4F6')}` : 'none'),
+      boxShadow: viewMode === 'grid' ? (dark ? '0 2px 10px rgba(0,0,0,0.2)' : '0 2px 12px rgba(0,0,0,0.04)') : 'none',
+    }}
+  >
+    {/* Image: solo si el producto tiene foto. Antes en cuadrícula
+        se pintaba siempre el hueco (fondo gris + icono), y el
+        93% de los productos no tiene foto. */}
+    {product.image_url && (
+      <div style={viewMode === 'list' ? { width: 120, height: 120, margin: 12, flexShrink: 0, position: 'relative' } : { width: '100%', aspectRatio: '1', position: 'relative', flexShrink: 0 }}>
+        <div style={{ width: '100%', height: '100%', borderRadius: viewMode === 'list' ? 16 : 0, overflow: 'hidden', background: dark ? '#3F3F46' : '#FAFAFA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {product.image_url ? (
+            <OptimizedImage src={product.image_url} widthRequest={400} heightRequest={400} srcSetWidths={SRCSET_THUMB} sizes="(max-width: 640px) 50vw, 400px" style={{ width: '100%', height: '100%', objectFit: 'cover' }} alt="" />
+          ) : (
+            <Icon name="image" size={32} color={dark ? '#71717A' : '#D4D4D8'} />
+          )}
+        </div>
+        {/* Promo Badge */}
+        {product.badge === 'PROMO' && (
+          <div style={{ position: 'absolute', top: viewMode === 'grid' ? 8 : 0, left: viewMode === 'grid' ? 8 : 0, background: '#E11D48', color: '#FFF', fontSize: 12, fontWeight: 900, padding: '4px 8px', borderRadius: viewMode === 'grid' ? 8 : '16px 0 16px 0', textTransform: 'uppercase', zIndex: 2 }}>
+            PROMO
+          </div>
+        )}
+      </div>
+    )}
+
+    <div style={
+      viewMode === 'list' 
+        ? { 
+            flex: 1, 
+            display: "flex", 
+            flexDirection: "column", 
+            justifyContent: product.image_url ? "space-between" : "flex-start", 
+            padding: product.image_url ? "14px 16px 14px 4px" : "12px 16px", 
+            position: 'relative', 
+            minHeight: product.image_url ? 120 : 'auto' 
+          } 
+        : { flex: 1, display: "flex", flexDirection: "column", padding: "12px", position: 'relative' }
+    }>
+      <div style={{ display: "flex", flexDirection: "column", textAlign: 'left' }}>
+        <div style={{ fontSize: viewMode === 'grid' ? 16 : 17, fontWeight: 800, color: menuTheme ? menuTheme.text : (dark ? '#FAFAFA' : '#111111'), marginBottom: product.image_url ? 4 : 2, lineHeight: 1.3, wordBreak: 'break-word', textTransform: 'uppercase' }}>
+          {product.name}
+        </div>
+        
+        {product.description && viewMode === 'list' && (
+          <div style={{ fontSize: 15, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#6B7280'), display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', lineHeight: 1.4, marginBottom: product.image_url ? 8 : 4, paddingRight: 8 }}>
+            {product.description}
+          </div>
+        )}
+      </div>
+
+      {(() => {
+        const addToCartControls = menuIntent !== 'local' ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            {totalInCart === 0 ? (
+              <m.button 
+                whileTap={{ scale: 0.75 }}
+                aria-disabled={offHours || undefined}
+                aria-label={offHours ? `Fuera de servicio: ${product.name}` : undefined}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  // Fuera de horario el + no agrega: avisa.
+                  if (offHours) { showOffHoursNotice(cat); return; }
+                  if (hasOptions) {
+                    onSelectProduct(productWithCategory);
+                  } else {
+                    onAddRow(productWithCategory, businessId);
+                  }
+                }}
+                style={{ width: 34, height: 34, borderRadius: '50%', background: offHours ? (dark ? '#52525B' : '#D4D4D8') : (menuTheme ? menuTheme.primary : '#3F3F46'), border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: offHours ? 'not-allowed' : 'pointer', flexShrink: 0, outline: 'none', opacity: offHours ? 0.6 : 1 }}
+              >
+                <Icon name="plus" size={16} color={menuTheme ? menuTheme.onPrimary : '#FFF'} />
+              </m.button>
+            ) : (
+              <div 
+                data-touch-tap-ignore
+                onClick={(e) => { 
+                  if (hasOptions) {
+                     // allow bubble to open modal
+                  } else {
+                     e.stopPropagation(); 
+                  }
+                }} 
+                style={{ display: 'flex', alignItems: 'center', background: dark ? '#232326' : '#FFFFFF', border: `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}`, borderRadius: 24, padding: 2, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}
+              >
+                <m.button 
+                  whileTap={{ scale: 0.8 }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (hasOptions) {
+                       if (lastCartQty === 1) removeItem(lastCartId); else updateQuantity(lastCartId, lastCartQty - 1);
+                    } else {
+                       if (firstCartQty === 1) removeItem(firstCartId); else updateQuantity(firstCartId, firstCartQty - 1);
+                    }
+                  }}
+                  style={{ width: 28, height: 28, borderRadius: '50%', background: dark ? '#3F3F46' : '#F4F4F5', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', outline: 'none' }}
+                ><Icon name="minus" size={16} color={dark ? "#FAFAFA" : "#3F3F46"} /></m.button>
+                
+                <div style={{ fontSize: 16, fontWeight: 800, color: dark ? '#FAFAFA' : '#18181B', minWidth: 24, textAlign: 'center' }}>{totalInCart}</div>
+                
+                <m.button 
+                  whileTap={{ scale: 0.8 }}
+                  aria-disabled={offHours || undefined}
+                  aria-label={offHours ? `Fuera de servicio: ${product.name}` : undefined}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    // Fuera de horario no se puede agregar más: avisa.
+                    if (offHours) { showOffHoursNotice(cat); return; }
+                    if (hasOptions) {
+                       onSelectProduct(productWithCategory);
+                    } else {
+                       onAddRow(productWithCategory, businessId);
+                    }
+                  }}
+                  style={{ width: 28, height: 28, borderRadius: '50%', background: 'transparent', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: offHours ? 'not-allowed' : 'pointer', outline: 'none', opacity: offHours ? 0.5 : 1 }}
+                ><Icon name="plus" size={16} color={dark ? "#FAFAFA" : "#3F3F46"} /></m.button>
+              </div>
+            )}
+          </div>
+        ) : null;
+
+        const priceContent = priceInfo.hasPrice ? (
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
+            {product.old_price && !priceInfo.isFrom && (
+               <span style={{ fontSize: viewMode === 'grid' ? 13 : 15, color: '#9CA3AF', textDecoration: 'line-through', fontWeight: 600 }}>
+                 ${Number(product.old_price).toFixed(0)}
+               </span>
+            )}
+            {priceInfo.isFrom ? (
+              <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 4 }}>
+                <span style={{ fontSize: 14, fontWeight: 600, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#6B7280') }}>Desde</span>
+                <span style={{ fontSize: viewMode === 'grid' ? 15 : 18, fontWeight: 800, color: menuTheme ? menuTheme.primary : (dark ? '#FAFAFA' : '#111827') }}>
+                  ${Number(priceInfo.amount).toFixed(0)}
+                </span>
+              </span>
+            ) : (
+              <span style={{ fontSize: viewMode === 'grid' ? 15 : 18, fontWeight: 800, color: menuTheme ? menuTheme.primary : (dark ? '#FAFAFA' : '#111827') }}>
+                ${Number(priceInfo.amount).toFixed(0)}
+              </span>
+            )}
+          </div>
+        ) : null;
+
+        return (
+          <div style={{ 
+            display: 'flex', 
+            alignItems: 'center', 
+            justifyContent: 'space-between', 
+            marginTop: viewMode === 'list' ? (product.image_url ? 'auto' : 4) : 8, 
+            paddingTop: viewMode === 'list' ? (product.image_url ? 8 : 0) : 2, 
+            gap: 8,
+            width: '100%' 
+          }}>
+            {priceContent || <div />}
+            {addToCartControls}
+          </div>
+        );
+      })()}
+    </div>
+  </div>
+);
+});
 
 export default function BusinessStore({ business, T, isElite, inline = false, onBack, initialIntent = null, initialCategories = null, initialPromotions = null, onCategoryNear = null, onNeedAllProducts = null }) {
   const navigate = useNavigate();
@@ -113,9 +320,10 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
     saved: readSavedMenuIntent(business?.id),
     forceLocal: business?.plan === 'pro' || !hasWhatsApp,
   }));
-  const { dark: appDark } = useUIStore();
-  const { globalFavCounts, cities } = useDataStore();
-  const { user, setShowAuth } = useAuthStore();
+  const appDark = useUIStore(s => s.dark);
+  const cities = useDataStore(s => s.cities);
+  const user = useAuthStore(s => s.user);
+  const setShowAuth = useAuthStore(s => s.setShowAuth);
   const appContext = useContext(AppContext);
   const favIds = appContext?.favIds || [];
   const toggleFav = appContext?.toggleFav;
@@ -166,7 +374,16 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
     }
   };
 
-  const { items, isOpen: cartIsOpen, setIsOpen, addItem, removeItem, updateQuantity, clearCart } = useCart();
+  const items = useCart(s => s.items);
+  const cartIsOpen = useCart(s => s.isOpen);
+  const setIsOpen = useCart(s => s.setIsOpen);
+  const addItem = useCart(s => s.addItem);
+  const removeItem = useCart(s => s.removeItem);
+  const updateQuantity = useCart(s => s.updateQuantity);
+  const clearCart = useCart(s => s.clearCart);
+  // Índice del carrito por producto (hallazgo 5): una vez por cambio
+  // del carrito; cada fila lee su entrada sin filtrar todo el carrito.
+  const cartByProduct = useMemo(() => buildCartByProduct(items), [items]);
   const cartTotal = items.reduce((acc, item) => acc + (item.quantity * item.unitTotal), 0);
   const cartCount = items.reduce((acc, item) => acc + item.quantity, 0);
   // En visor (local: pro o sin WhatsApp) un carrito viejo guardado no
@@ -198,6 +415,10 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
     }
     return success;
   }, [addItem]);
+
+  const onAddRow = useCallback((productWithCategory, bizId) => {
+    handleAddWithToast(productWithCategory, [], "", 1, bizId);
+  }, [handleAddWithToast]);
 
   // S7: este componente ya no pide categorías. MenuView pasa siempre
   // initialCategories (nombres + productos por categoría, cargados por
@@ -286,6 +507,19 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
   // mezclan con las de las categorías ya cargadas (sin duplicar por
   // id). Si la consulta de promos falla, las promos aparecen igual en
   // cuanto su categoría carga.
+  // Productos disponibles por categoría memoizados (hallazgo 5): el
+  // filter corría en cada render por sección; ahora solo cuando
+  // cambian las categorías mostradas. La identidad estable del
+  // arreglo también deja que las filas memoizadas no se repinten.
+  const displayedCategories = searchLower ? filteredCategories : activeCategories;
+  const availableByCatId = useMemo(() => {
+    const map = new Map();
+    for (const cat of displayedCategories) {
+      if (cat.store_products) map.set(cat.id, cat.store_products.filter(p => p.is_available));
+    }
+    return map;
+  }, [displayedCategories]);
+
   const promotionProducts = useMemo(() => {
     const byId = new Map();
     (initialPromotions || []).forEach((product) => { if (product?.id) byId.set(product.id, product); });
@@ -789,7 +1023,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
       )}
 
       <div style={{ paddingTop: 16 }}>
-      {(searchLower ? filteredCategories : activeCategories).map(cat => {
+      {displayedCategories.map(cat => {
         // Sección sin productos todavía (S7): skeleton con el nombre de
         // la categoría y la altura reservada (3 filas de 84 px), con el
         // mismo data-catid y ref que la sección real, para que el
@@ -801,7 +1035,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
             </div>
           );
         }
-        const availableProducts = cat.store_products.filter(p => p.is_available);
+        const availableProducts = availableByCatId.get(cat.id) || [];
         // Sección fuera de horario: se muestra atenuada con su horario y
         // al tocar avisa que está fuera de servicio (opción A, nov 2026).
         const offHours = isCatOffHours(cat);
@@ -842,205 +1076,32 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
               }
             }>
               {availableProducts.map((product, index) => {
-                const hasOptions = product.store_product_options && product.store_product_options.length > 0;
-                const cartItems = items.filter(i => i.product.id === product.id);
-                const totalInCart = cartItems.reduce((acc, i) => acc + i.quantity, 0);
-                const productWithCategory = { ...product, cat_name: cat.name };
-
-                const priceInfo = getProductDisplayPrice(product);
-                const priceLabel = getProductPriceLabel(product);
-
-                // En modo "local" no hay botón "+", pero si el producto tiene tamaños/extras
-                // se puede abrir el detalle (solo lectura) para consultarlos.
-                const canOpenModal = menuIntent !== 'local' || hasOptions;
-
-                // El mismo handler abre el modal desde el toque (`touchend`)
-                // y desde el clic de ratón/teclado; el clic sintético que
-                // sigue al toque se suprime en `touchTapProps`.
-                const openProduct = () => {
-                  // Fuera de horario el toque no abre el detalle: avisa.
-                  if (offHours) { showOffHoursNotice(cat); return; }
-                  if (canOpenModal) setSelectedProduct(productWithCategory);
-                };
-
+                const cartEntry = cartByProduct.get(product.id);
                 return (
-                <div 
-                  key={product.id} 
-                  {...tapFor(`${cat.id}:${product.id}`, openProduct, { ignoreNestedControls: true })}
-                  style={{ 
-                    display: 'flex', 
-                    cursor: (offHours || canOpenModal) ? 'pointer' : 'default',
-                    flexDirection: viewMode === 'grid' ? 'column' : 'row',
-                    alignItems: 'stretch',
-                    position: 'relative',
-                    background: viewMode === 'grid' ? (menuTheme ? 'transparent' : (dark ? '#232326' : '#FFFFFF')) : 'transparent',
-                    borderRadius: viewMode === 'grid' ? 16 : 0,
-                    overflow: viewMode === 'grid' ? 'hidden' : 'visible',
-                    border: viewMode === 'grid' ? (menuTheme ? `1px solid ${menuHexAlpha(menuTheme.text, '33')}` : `1px solid ${dark ? '#3F3F46' : '#F3F4F6'}`) : 'none',
-                    borderBottom: (viewMode === 'list' && index < availableProducts.length - 1) ? `1px solid ${menuTheme ? menuHexAlpha(menuTheme.text, '26') : (dark ? '#3F3F46' : '#E5E7EB')}` : (viewMode === 'grid' ? `1px solid ${menuTheme ? menuHexAlpha(menuTheme.text, '33') : (dark ? '#3F3F46' : '#F3F4F6')}` : 'none'),
-                    boxShadow: viewMode === 'grid' ? (dark ? '0 2px 10px rgba(0,0,0,0.2)' : '0 2px 12px rgba(0,0,0,0.04)') : 'none',
-                  }}
-                >
-                  {/* Image: solo si el producto tiene foto. Antes en cuadrícula
-                      se pintaba siempre el hueco (fondo gris + icono), y el
-                      93% de los productos no tiene foto. */}
-                  {product.image_url && (
-                    <div style={viewMode === 'list' ? { width: 120, height: 120, margin: 12, flexShrink: 0, position: 'relative' } : { width: '100%', aspectRatio: '1', position: 'relative', flexShrink: 0 }}>
-                      <div style={{ width: '100%', height: '100%', borderRadius: viewMode === 'list' ? 16 : 0, overflow: 'hidden', background: dark ? '#3F3F46' : '#FAFAFA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        {product.image_url ? (
-                          <OptimizedImage src={product.image_url} widthRequest={400} heightRequest={400} srcSetWidths={SRCSET_THUMB} sizes="(max-width: 640px) 50vw, 400px" style={{ width: '100%', height: '100%', objectFit: 'cover' }} alt="" />
-                        ) : (
-                          <Icon name="image" size={32} color={dark ? '#71717A' : '#D4D4D8'} />
-                        )}
-                      </div>
-                      {/* Promo Badge */}
-                      {product.badge === 'PROMO' && (
-                        <div style={{ position: 'absolute', top: viewMode === 'grid' ? 8 : 0, left: viewMode === 'grid' ? 8 : 0, background: '#E11D48', color: '#FFF', fontSize: 12, fontWeight: 900, padding: '4px 8px', borderRadius: viewMode === 'grid' ? 8 : '16px 0 16px 0', textTransform: 'uppercase', zIndex: 2 }}>
-                          PROMO
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <div style={
-                    viewMode === 'list' 
-                      ? { 
-                          flex: 1, 
-                          display: "flex", 
-                          flexDirection: "column", 
-                          justifyContent: product.image_url ? "space-between" : "flex-start", 
-                          padding: product.image_url ? "14px 16px 14px 4px" : "12px 16px", 
-                          position: 'relative', 
-                          minHeight: product.image_url ? 120 : 'auto' 
-                        } 
-                      : { flex: 1, display: "flex", flexDirection: "column", padding: "12px", position: 'relative' }
-                  }>
-                    <div style={{ display: "flex", flexDirection: "column", textAlign: 'left' }}>
-                      <div style={{ fontSize: viewMode === 'grid' ? 16 : 17, fontWeight: 800, color: menuTheme ? menuTheme.text : (dark ? '#FAFAFA' : '#111111'), marginBottom: product.image_url ? 4 : 2, lineHeight: 1.3, wordBreak: 'break-word', textTransform: 'uppercase' }}>
-                        {product.name}
-                      </div>
-                      
-                      {product.description && viewMode === 'list' && (
-                        <div style={{ fontSize: 15, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#6B7280'), display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', lineHeight: 1.4, marginBottom: product.image_url ? 8 : 4, paddingRight: 8 }}>
-                          {product.description}
-                        </div>
-                      )}
-                    </div>
-
-                    {(() => {
-                      const addToCartControls = menuIntent !== 'local' ? (
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                          {totalInCart === 0 ? (
-                            <m.button 
-                              whileTap={{ scale: 0.75 }}
-                              aria-disabled={offHours || undefined}
-                              aria-label={offHours ? `Fuera de servicio: ${product.name}` : undefined}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                // Fuera de horario el + no agrega: avisa.
-                                if (offHours) { showOffHoursNotice(cat); return; }
-                                if (hasOptions) {
-                                  setSelectedProduct(productWithCategory);
-                                } else {
-                                  handleAddWithToast(productWithCategory, [], "", 1, business.id);
-                                }
-                              }}
-                              style={{ width: 34, height: 34, borderRadius: '50%', background: offHours ? (dark ? '#52525B' : '#D4D4D8') : (menuTheme ? menuTheme.primary : '#3F3F46'), border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: offHours ? 'not-allowed' : 'pointer', flexShrink: 0, outline: 'none', opacity: offHours ? 0.6 : 1 }}
-                            >
-                              <Icon name="plus" size={16} color={menuTheme ? menuTheme.onPrimary : '#FFF'} />
-                            </m.button>
-                          ) : (
-                            <div 
-                              data-touch-tap-ignore
-                              onClick={(e) => { 
-                                if (hasOptions) {
-                                   // allow bubble to open modal
-                                } else {
-                                   e.stopPropagation(); 
-                                }
-                              }} 
-                              style={{ display: 'flex', alignItems: 'center', background: dark ? '#232326' : '#FFFFFF', border: `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}`, borderRadius: 24, padding: 2, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}
-                            >
-                              <m.button 
-                                whileTap={{ scale: 0.8 }}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (hasOptions) {
-                                     const lastCartItem = cartItems[cartItems.length - 1];
-                                     if (lastCartItem.quantity === 1) removeItem(lastCartItem.id);
-                                     else updateQuantity(lastCartItem.id, lastCartItem.quantity - 1);
-                                  } else {
-                                     const cartItem = cartItems[0];
-                                     if (cartItem.quantity === 1) removeItem(cartItem.id);
-                                     else updateQuantity(cartItem.id, cartItem.quantity - 1);
-                                  }
-                                }}
-                                style={{ width: 28, height: 28, borderRadius: '50%', background: dark ? '#3F3F46' : '#F4F4F5', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', outline: 'none' }}
-                              ><Icon name="minus" size={16} color={dark ? "#FAFAFA" : "#3F3F46"} /></m.button>
-                              
-                              <div style={{ fontSize: 16, fontWeight: 800, color: dark ? '#FAFAFA' : '#18181B', minWidth: 24, textAlign: 'center' }}>{totalInCart}</div>
-                              
-                              <m.button 
-                                whileTap={{ scale: 0.8 }}
-                                aria-disabled={offHours || undefined}
-                                aria-label={offHours ? `Fuera de servicio: ${product.name}` : undefined}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  // Fuera de horario no se puede agregar más: avisa.
-                                  if (offHours) { showOffHoursNotice(cat); return; }
-                                  if (hasOptions) {
-                                     setSelectedProduct(productWithCategory);
-                                  } else {
-                                     handleAddWithToast(productWithCategory, [], "", 1, business.id);
-                                  }
-                                }}
-                                style={{ width: 28, height: 28, borderRadius: '50%', background: 'transparent', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: offHours ? 'not-allowed' : 'pointer', outline: 'none', opacity: offHours ? 0.5 : 1 }}
-                              ><Icon name="plus" size={16} color={dark ? "#FAFAFA" : "#3F3F46"} /></m.button>
-                            </div>
-                          )}
-                        </div>
-                      ) : null;
-
-                      const priceContent = priceInfo.hasPrice ? (
-                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
-                          {product.old_price && !priceInfo.isFrom && (
-                             <span style={{ fontSize: viewMode === 'grid' ? 13 : 15, color: '#9CA3AF', textDecoration: 'line-through', fontWeight: 600 }}>
-                               ${Number(product.old_price).toFixed(0)}
-                             </span>
-                          )}
-                          {priceInfo.isFrom ? (
-                            <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 4 }}>
-                              <span style={{ fontSize: 14, fontWeight: 600, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#6B7280') }}>Desde</span>
-                              <span style={{ fontSize: viewMode === 'grid' ? 15 : 18, fontWeight: 800, color: menuTheme ? menuTheme.primary : (dark ? '#FAFAFA' : '#111827') }}>
-                                ${Number(priceInfo.amount).toFixed(0)}
-                              </span>
-                            </span>
-                          ) : (
-                            <span style={{ fontSize: viewMode === 'grid' ? 15 : 18, fontWeight: 800, color: menuTheme ? menuTheme.primary : (dark ? '#FAFAFA' : '#111827') }}>
-                              ${Number(priceInfo.amount).toFixed(0)}
-                            </span>
-                          )}
-                        </div>
-                      ) : null;
-
-                      return (
-                        <div style={{ 
-                          display: 'flex', 
-                          alignItems: 'center', 
-                          justifyContent: 'space-between', 
-                          marginTop: viewMode === 'list' ? (product.image_url ? 'auto' : 4) : 8, 
-                          paddingTop: viewMode === 'list' ? (product.image_url ? 8 : 0) : 2, 
-                          gap: 8,
-                          width: '100%' 
-                        }}>
-                          {priceContent || <div />}
-                          {addToCartControls}
-                        </div>
-                      );
-                    })()}
-                  </div>
-                </div>
-              );
+                  <ProductRow
+                    key={product.id}
+                    product={product}
+                    cat={cat}
+                    isLast={index === availableProducts.length - 1}
+                    viewMode={viewMode}
+                    dark={dark}
+                    menuTheme={menuTheme}
+                    menuIntent={menuIntent}
+                    offHours={offHours}
+                    businessId={business.id}
+                    totalInCart={cartEntry?.total || 0}
+                    firstCartId={cartEntry?.firstId}
+                    firstCartQty={cartEntry?.firstQty || 0}
+                    lastCartId={cartEntry?.lastId}
+                    lastCartQty={cartEntry?.lastQty || 0}
+                    tapFor={tapFor}
+                    onAddRow={onAddRow}
+                    onSelectProduct={setSelectedProduct}
+                    showOffHoursNotice={showOffHoursNotice}
+                    removeItem={removeItem}
+                    updateQuantity={updateQuantity}
+                  />
+                );
               })}
             </div>
             

@@ -12,6 +12,7 @@ import MiniRouletteWheel from './MiniRouletteWheel.jsx';
 import { getHeroGreeting, getHeroSubtitle } from '../../lib/heroSubtitle.js';
 import { hasSolidHomeTopBar, HOME_TOP_BAR_HEIGHT } from '../../lib/homeTopBar.js';
 import WeatherWidget from './WeatherWidget.jsx';
+import useTimeStore from '../../store/useTimeStore.js';
 
 // Icono de línea de cada categoría del inicio, variante A (4 dic 2026,
 // elección de Jonathan en `propuestas-iconos-categorias-inicio`): icono de
@@ -42,7 +43,7 @@ const categoryIcon = (id) => CATEGORY_ICONS[(id || '').trim().toLowerCase()] || 
 export default memo(function HomeHero({
   dark, T, t, search, setSearch,
   locating, detectCity, userCoords, dbReady, cats, activeCat, setActiveCat,
-  activeCity, city, haptic, detectedTown, cities, onSurprise, navigate, cityImg, now
+  activeCity, city, haptic, detectedTown, cities, onSurprise, navigate, cityImg
 }) {
   const routerNavigate = useNavigate();
   // Hoja «Todas las categorías» del chip «Más» (variante 12, 6 dic
@@ -151,21 +152,24 @@ export default memo(function HomeHero({
     setWeather((prev) => (prev && prev.temp === w.temp && prev.code === w.code ? prev : w));
   }, []);
 
-  const greeting = getHeroGreeting(t, now, { timezone: cityTimezone, utcOffsetSeconds: cityClock.utcOffsetSeconds });
+  // Saludo y subtítulo por firma (11 dic 2026, tanda 3, hallazgo 8):
+  // el hero ya no recibe `now` (cambiaba cada minuto y lo repintaba
+  // entero); se suscribe al texto resultante y solo se repinta si
+  // el saludo o la frase cambian de verdad.
+  const heroText = useTimeStore(s => {
+    const opts = { timezone: cityTimezone, utcOffsetSeconds: cityClock.utcOffsetSeconds };
+    return getHeroGreeting(t, s.now, opts) + '\n' + getHeroSubtitle(t, s.now, { ...opts, weather });
+  });
+  const [greeting, contextMessage] = heroText.split('\n');
 
   // Subtítulo por franja horaria (src/lib/heroSubtitle.js): de noche
   // (22:00–05:59) nunca habla de desayuno/brunch; la frase rota por día,
-  // estable dentro del día, sin aleatorio en cada render. Se calcula EN
-  // CADA render, como el saludo, y a propósito SIN useMemo: el diccionario
-  // en inglés llega en diferido (useTranslation) y `t` NO cambia de
-  // identidad cuando llega, así que un useMemo(..., [t]) congelaba el
-  // respaldo en español del primer render — en Vancouver el saludo ya
-  // salía en inglés («Have a lovely evening!») y el subtítulo seguía en
-  // español (8 dic 2026, reporte de Jonathan). getHeroSubtitle es barato
-  // y determinista por día, no necesita memo. Con clima notable (lluvia,
-  // frío <10°, calor ≥30°) la frase es una recomendación acorde al clima;
-  // sin clima cargado, la normal de la franja.
-  const contextMessage = getHeroSubtitle(t, now, { timezone: cityTimezone, utcOffsetSeconds: cityClock.utcOffsetSeconds, weather });
+  // estable dentro del día, sin aleatorio en cada render. Con clima
+  // notable (lluvia, frío <10°, calor ≥30°) la frase es una
+  // recomendación acorde al clima; sin clima cargado, la normal de la
+  // franja. La firma de arriba recalcula el texto en cada tick y en
+  // cada render (el selector captura t, clima y zona vigentes), así
+  // que el diccionario en inglés diferido entra en cuanto llega.
 
 
 

@@ -45,7 +45,6 @@ export default function EventsView() {
   const { dark, activeCity } = useUIStore(useShallow(s => ({ dark: s.dark, activeCity: s.activeCity })));
   const { user } = useAuthStore(useShallow(s => ({ user: s.user })));
   const { cities, dbReady } = useDataStore(useShallow(s => ({ cities: s.cities, dbReady: s.dbReady })));
-  const now = useTimeStore(s => s.now);
 
   const {
     viewStyle, T, handleEventTap, setShowCreateEvent,
@@ -112,7 +111,11 @@ export default function EventsView() {
   // Time formatting helper
 
   const cityTimeZone = (cities.find(c => c.slug === activeCity)?.timezone || CITY_TZ[activeCity] || 'America/Mexico_City').split(';')[0];
-  const todayLocal = useMemo(() => eventCalendarDay(now, cityTimeZone), [now, cityTimeZone]);
+  // Reloj por firma (tanda 3, hallazgo 8): Eventos solo depende del
+  // día local de la ciudad; suscribirse a `now` repintaba la vista
+  // cada minuto. La firma es la cadena del día: solo repinta al
+  // cambiar de día en la zona de la ciudad.
+  const todayLocal = useTimeStore(s => eventCalendarDay(s.now, cityTimeZone));
   const tomorrowLocal = useMemo(() => {
     const [year, month, day] = todayLocal.split('-').map(Number);
     const next = new Date(Date.UTC(year, month - 1, day + 1));
