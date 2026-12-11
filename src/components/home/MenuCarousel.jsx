@@ -14,6 +14,8 @@ import {
   menuBusinessesForCity,
   shuffleMenuItems,
   reorderMenuItemsByIds,
+  menuCardColorForId,
+  menuCardColors,
   formatMenuPrice,
 } from "../../lib/menuCarousel.js";
 
@@ -201,6 +203,19 @@ export default function MenuCarousel({ T }) {
 
   const item = displayItems[safeIdx];
 
+  // Color del negocio (10 dic 2026, Jonathan, opción C «Color del
+  // negocio»): el panel de texto toma el color propio del negocio
+  // (paleta determinista por id, ver lib/menuCarousel.js), con texto y
+  // botón por luminancia. Es síncrono: el primer pintado ya sale con
+  // color, sin parpadeo. Sin color (sin id) la tarjeta queda como hoy:
+  // fondo del tema y botón ámbar.
+  const cardColors = menuCardColors(menuCardColorForId(item.id));
+  const panelBg = cardColors ? cardColors.background : undefined;
+  const panelText = cardColors ? cardColors.text : T.text;
+  const panelSub = cardColors ? cardColors.sub : T.sub;
+  const panelBtnBg = cardColors ? cardColors.buttonBg : "#f59e0b";
+  const panelBtnText = cardColors ? cardColors.buttonText : "#111";
+
   const openMenu = () => {
     // No abrir el menú si el toque fue un deslizamiento.
     if (suppressClickRef.current) return;
@@ -284,14 +299,14 @@ export default function MenuCarousel({ T }) {
             ) : (
               <div aria-hidden="true" style={{ width: "58%", height: "100%", background: dark ? "#232326" : "#d9dee6", flexShrink: 0 }} />
             )}
-            <div style={{ flex: 1, minWidth: 0, padding: "12px", display: "flex", flexDirection: "column", justifyContent: "center", gap: 2, textAlign: "left" }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: T.text, lineHeight: 1.25, flexShrink: 0, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{item.name}</div>
+            <div style={{ flex: 1, minWidth: 0, padding: "12px", display: "flex", flexDirection: "column", justifyContent: "center", gap: 2, textAlign: "left", background: panelBg }}>
+              <div style={{ fontSize: 15, fontWeight: 800, color: panelText, lineHeight: 1.25, flexShrink: 0, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{item.name}</div>
               {item.cuisine ? (
-                <div style={{ fontSize: 11, lineHeight: 1.3, color: T.sub }}>{item.cuisine}</div>
+                <div style={{ fontSize: 11, lineHeight: 1.3, color: panelSub }}>{item.cuisine}</div>
               ) : null}
-              <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.3, color: T.text, marginTop: 4 }}>{t("menu_carousel_desde", "desde")} {formatMenuPrice(item.minPrice)}</div>
+              <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.3, color: panelText, marginTop: 4 }}>{t("menu_carousel_desde", "desde")} {formatMenuPrice(item.minPrice)}</div>
               <div style={{ marginTop: 8 }}>
-                <span style={{ display: "inline-block", background: "#f59e0b", color: "#111", fontWeight: 700, fontSize: 12, lineHeight: 1.3, borderRadius: 999, padding: "7px 14px" }}>{t("detalle_ver_menu_min", "Ver menú")} →</span>
+                <span style={{ display: "inline-block", background: panelBtnBg, color: panelBtnText, fontWeight: 700, fontSize: 12, lineHeight: 1.3, borderRadius: 999, padding: "7px 14px" }}>{t("detalle_ver_menu_min", "Ver menú")} →</span>
               </div>
             </div>
           </m.div>
