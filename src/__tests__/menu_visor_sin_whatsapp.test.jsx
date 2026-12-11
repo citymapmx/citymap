@@ -237,10 +237,12 @@ describe('Menú visor sin WhatsApp', () => {
     // La tarjeta conserva la ciudad del negocio para decidir la moneda.
     const items = menuBusinessesForCity([
       { id: 'boucherie', name: 'Boucherie West Village', slug: 'new-york-boucherie-west-village', city_slug: 'new-york', status: 'approved', plan: 'fideliza', subcategory: 'Francesa', photos: [], rating: 4.7, review_count: 10 },
-    ], new Map([['boucherie', 3]]), 'new-york');
+    ], new Map([['boucherie', { min: 3, max: 42 }]]), 'new-york');
     expect(items[0].citySlug).toBe('new-york');
+    expect(items[0].minPrice).toBe(3);
+    expect(items[0].maxPrice).toBe(42);
     const carousel = read('../components/home/MenuCarousel.jsx');
-    expect(carousel).toContain('formatMenuPriceWithCurrency(item.minPrice, item.citySlug || activeCity, cities || [])');
+    expect(carousel).toContain('formatMenuPriceRangeWithCurrency(item.minPrice, item.maxPrice, item.citySlug || activeCity, cities || [])');
     expect(carousel).toContain('const cities = useDataStore(s => s.cities)');
   });
 

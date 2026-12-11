@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  minPriceByBusiness,
+  priceRangeByBusiness,
   menuBusinessesForCity,
   menuUrlForBusiness,
   formatMenuPrice,
@@ -25,37 +25,37 @@ const pool = [
   { id: 'd', name: 'Borrador', slug: 'guadalajara-borrador', city_slug: 'guadalajara', status: 'draft', plan: 'fideliza', category: 'restaurantes', photos: [], rating: 5, review_count: 99 },
 ];
 
-describe('menuCarousel: mínimo por negocio', () => {
-  it('toma el mínimo entre las categorías del negocio', () => {
-    const map = minPriceByBusiness([
-      { business_id: 'a', store_products: [{ price: 166 }] },
-      { business_id: 'a', store_products: [{ price: 255 }] },
-      { business_id: 'a', store_products: [{ price: 205 }] },
+describe('menuCarousel: rango de precios por negocio', () => {
+  it('toma el mínimo y el máximo entre las categorías del negocio', () => {
+    const map = priceRangeByBusiness([
+      { business_id: 'a', cheapest: [{ price: 166 }], priciest: [{ price: 166 }] },
+      { business_id: 'a', cheapest: [{ price: 255 }], priciest: [{ price: 255 }] },
+      { business_id: 'a', cheapest: [{ price: 205 }], priciest: [{ price: 205 }] },
     ]);
-    expect(map.get('a')).toBe(166);
+    expect(map.get('a')).toEqual({ min: 166, max: 255 });
   });
 
   it('ignora precios 0, nulos y categorías sin productos', () => {
-    const map = minPriceByBusiness([
-      { business_id: 'a', store_products: [{ price: 0 }] },
-      { business_id: 'a', store_products: [{ price: null }] },
-      { business_id: 'a', store_products: [] },
-      { business_id: 'b', store_products: [{ price: 119 }] },
+    const map = priceRangeByBusiness([
+      { business_id: 'a', cheapest: [{ price: 0 }], priciest: [{ price: 0 }] },
+      { business_id: 'a', cheapest: [{ price: null }], priciest: [{ price: null }] },
+      { business_id: 'a', cheapest: [], priciest: [] },
+      { business_id: 'b', cheapest: [{ price: 119 }], priciest: [{ price: 119 }] },
     ]);
     expect(map.has('a')).toBe(false);
-    expect(map.get('b')).toBe(119);
+    expect(map.get('b')).toEqual({ min: 119, max: 119 });
   });
 
   it('sin filas devuelve un Map vacío', () => {
-    expect(minPriceByBusiness([]).size).toBe(0);
-    expect(minPriceByBusiness(null).size).toBe(0);
+    expect(priceRangeByBusiness([]).size).toBe(0);
+    expect(priceRangeByBusiness(null).size).toBe(0);
   });
 });
 
 describe('menuCarousel: solo menús de la ciudad activa', () => {
-  const prices = new Map([['a', 166], ['b', 119], ['c', 50], ['d', 10]]);
+  const prices = new Map([['a', { min: 166, max: 255 }], ['b', { min: 119, max: 178 }], ['c', { min: 50, max: 90 }], ['d', { min: 10, max: 20 }]]);
 
-  it('solo aprobados de la ciudad activa y con precio mínimo', () => {
+  it('solo aprobados de la ciudad activa y con rango de precios', () => {
     const items = menuBusinessesForCity(pool, prices, 'guadalajara');
     // 'a' y 'c' son de Guadalajara y aprobados; 'b' es de otra ciudad y
     // 'd' es borrador: quedan fuera.
@@ -64,8 +64,8 @@ describe('menuCarousel: solo menús de la ciudad activa', () => {
     expect(items.map((i) => i.id)).not.toContain('d');
   });
 
-  it('sin precio mínimo el negocio no entra (no hay «desde $X»)', () => {
-    const items = menuBusinessesForCity(pool, new Map([['a', 166]]), 'guadalajara');
+  it('sin rango de precios el negocio no entra (no hay precios que mostrar)', () => {
+    const items = menuBusinessesForCity(pool, new Map([['a', { min: 166, max: 255 }]]), 'guadalajara');
     expect(items.map((i) => i.id)).toEqual(['a']);
   });
 
@@ -81,6 +81,7 @@ describe('menuCarousel: solo menús de la ciudad activa', () => {
     expect(items[0].photo).toBe('https://x/tia.jpg');
     expect(items[0].cuisine).toBe('restaurantes');
     expect(items[0].minPrice).toBe(119);
+    expect(items[0].maxPrice).toBe(178);
   });
 });
 
@@ -94,15 +95,15 @@ describe('menuCarousel: solo planes con menú activo (10 dic 2026)', () => {
   const humo = { id: '2be62012-466e-40b8-96fb-b7bdb267f5f8', name: 'Humo Parrilla', slug: 'tepic-humo-parrilla', city_slug: 'tepic', status: 'approved', plan: 'free', category: 'restaurantes', subcategory: 'Carnes y Parrilla', photos: [{ url: 'https://x/humo.webp' }], rating: 5.0, review_count: 1 };
   const akami = { id: 'akami', name: 'Akami Sushi', slug: 'tepic-akami-sushi', city_slug: 'tepic', status: 'approved', plan: 'fideliza', category: 'restaurantes', subcategory: 'Sushi', photos: [{ url: 'https://x/akami.webp' }], rating: 5.0, review_count: 10 };
 
-  it('un `free` con categorías cargadas NO entra, aunque tenga precio mínimo', () => {
-    const prices = new Map([[rincon.id, 30], [humo.id, 45], [akami.id, 50]]);
+  it('un `free` con categorías cargadas NO entra, aunque tenga rango de precios', () => {
+    const prices = new Map([[rincon.id, { min: 30, max: 120 }], [humo.id, { min: 45, max: 200 }], [akami.id, { min: 50, max: 180 }]]);
     const items = menuBusinessesForCity([rincon, humo, akami], prices, 'tepic');
     expect(items.map((i) => i.id)).toEqual(['akami']);
   });
 
   it('el plan `menu` (Solo Menú QR privado) tampoco entra: MenuView no lo sirve en la ruta pública', () => {
     const soloQr = { ...akami, id: 'qr', plan: 'menu' };
-    const items = menuBusinessesForCity([soloQr], new Map([['qr', 50]]), 'tepic');
+    const items = menuBusinessesForCity([soloQr], new Map([['qr', { min: 50, max: 90 }]]), 'tepic');
     expect(items).toHaveLength(0);
   });
 
@@ -110,14 +111,14 @@ describe('menuCarousel: solo planes con menú activo (10 dic 2026)', () => {
     const legacy = { ...akami, id: 'legacy', plan: 'premium' };
     const pro = { ...akami, id: 'pro', plan: 'pro' };
     const elite = { ...akami, id: 'elite', plan: 'elite' };
-    const items = menuBusinessesForCity([legacy, pro, elite], new Map([['legacy', 50], ['pro', 50], ['elite', 50]]), 'tepic');
+    const items = menuBusinessesForCity([legacy, pro, elite], new Map([['legacy', { min: 50, max: 90 }], ['pro', { min: 50, max: 90 }], ['elite', { min: 50, max: 90 }]]), 'tepic');
     expect(items.map((i) => i.id).sort()).toEqual(['elite', 'legacy', 'pro']);
   });
 
   it('sin plan (fila vieja del pool) no entra: no se puede saber si el menú está activo', () => {
     const sinPlan = { ...akami, id: 'sin-plan' };
     delete sinPlan.plan;
-    const items = menuBusinessesForCity([sinPlan], new Map([['sin-plan', 50]]), 'tepic');
+    const items = menuBusinessesForCity([sinPlan], new Map([['sin-plan', { min: 50, max: 90 }]]), 'tepic');
     expect(items).toHaveLength(0);
   });
 });
@@ -206,48 +207,49 @@ describe('menuCarousel: nombre real del pool (bug 10 dic 2026)', () => {
   const campomar = { id: '02cba743-a1c6-49ea-a32b-8136e3c892b9', name: 'Campomar Punto Sur', slug: 'guadalajara-campomar-punto-sur', city_slug: 'guadalajara', status: 'approved', plan: 'fideliza', category: 'restaurantes', subcategory: 'Mariscos', photos: [{ url: 'https://x/campomar.webp' }], rating: 5.0, review_count: 1 };
 
   it('el nombre del pool llega al item del carrusel', () => {
-    const items = menuBusinessesForCity([campomar], new Map([[campomar.id, 40]]), 'guadalajara');
+    const items = menuBusinessesForCity([campomar], new Map([[campomar.id, { min: 40, max: 335 }]]), 'guadalajara');
     expect(items).toHaveLength(1);
     expect(items[0].name).toBe('Campomar Punto Sur');
     expect(items[0].cuisine).toBe('Mariscos');
     expect(items[0].minPrice).toBe(40);
+    expect(items[0].maxPrice).toBe(335);
   });
 });
 
-describe('menuCarousel: «desde $X» sin bebidas (10 dic 2026)', () => {
+describe('menuCarousel: rango sin bebidas (10 dic 2026)', () => {
   it('una bebida barata no fija el mínimo: manda la comida', () => {
-    const map = minPriceByBusiness([
-      { business_id: 'a', name: 'BEBIDAS', store_products: [{ price: 30 }] },
-      { business_id: 'a', name: 'TACOS', store_products: [{ price: 55 }] },
-      { business_id: 'a', name: 'REFRESCOS', store_products: [{ price: 25 }] },
+    const map = priceRangeByBusiness([
+      { business_id: 'a', name: 'BEBIDAS', cheapest: [{ price: 30 }], priciest: [{ price: 30 }] },
+      { business_id: 'a', name: 'TACOS', cheapest: [{ price: 55 }], priciest: [{ price: 55 }] },
+      { business_id: 'a', name: 'REFRESCOS', cheapest: [{ price: 25 }], priciest: [{ price: 25 }] },
     ]);
-    expect(map.get('a')).toBe(55);
+    expect(map.get('a')).toEqual({ min: 55, max: 55 });
   });
 
   it('Campomar real: el $40 era comida (OTROS: aguacate / sopa de arroz), no bebida', () => {
-    const map = minPriceByBusiness([
-      { business_id: 'campomar', name: 'CAFÉ', store_products: [{ price: 44 }] },
-      { business_id: 'campomar', name: 'OTROS', store_products: [{ price: 40 }] },
-      { business_id: 'campomar', name: 'TACOS', store_products: [{ price: 55 }] },
+    const map = priceRangeByBusiness([
+      { business_id: 'campomar', name: 'CAFÉ', cheapest: [{ price: 44 }], priciest: [{ price: 44 }] },
+      { business_id: 'campomar', name: 'OTROS', cheapest: [{ price: 40 }], priciest: [{ price: 40 }] },
+      { business_id: 'campomar', name: 'TACOS', cheapest: [{ price: 55 }], priciest: [{ price: 55 }] },
     ]);
-    expect(map.get('campomar')).toBe(40);
+    expect(map.get('campomar')).toEqual({ min: 40, max: 55 });
   });
 
   it('solo bebidas con precio: el negocio no entra al carrusel', () => {
-    const map = minPriceByBusiness([
-      { business_id: 'solo-bebidas', name: 'CERVEZA', store_products: [{ price: 25 }] },
-      { business_id: 'solo-bebidas', name: 'VINOS', store_products: [{ price: 90 }] },
+    const map = priceRangeByBusiness([
+      { business_id: 'solo-bebidas', name: 'CERVEZA', cheapest: [{ price: 25 }], priciest: [{ price: 25 }] },
+      { business_id: 'solo-bebidas', name: 'VINOS', cheapest: [{ price: 90 }], priciest: [{ price: 90 }] },
     ]);
     expect(map.has('solo-bebidas')).toBe(false);
   });
 
   it('las mezcladas se excluyen enteras («Postres & Bebidas», «SOPAS Y COCTELES»)', () => {
-    const map = minPriceByBusiness([
-      { business_id: 'a', name: 'Postres & Bebidas', store_products: [{ price: 20 }] },
-      { business_id: 'a', name: 'SOPAS Y COCTELES', store_products: [{ price: 35 }] },
-      { business_id: 'a', name: 'ENTRADAS', store_products: [{ price: 80 }] },
+    const map = priceRangeByBusiness([
+      { business_id: 'a', name: 'Postres & Bebidas', cheapest: [{ price: 20 }], priciest: [{ price: 20 }] },
+      { business_id: 'a', name: 'SOPAS Y COCTELES', cheapest: [{ price: 35 }], priciest: [{ price: 35 }] },
+      { business_id: 'a', name: 'ENTRADAS', cheapest: [{ price: 80 }], priciest: [{ price: 80 }] },
     ]);
-    expect(map.get('a')).toBe(80);
+    expect(map.get('a')).toEqual({ min: 80, max: 80 });
   });
 
   it('isDrinkCategoryName: por palabra, no por subcadena', () => {
@@ -373,19 +375,20 @@ describe('MenuCarousel: contrato del componente', () => {
   });
 
   it('mientras carga reserva el hueco para que nada salte', () => {
-    expect(src).toContain('minPrices === null');
+    expect(src).toContain('priceRanges === null');
     expect(src).toContain('<Sk w="100%" h={156}');
   });
 
   it('la consulta es ligera, paginada y se pide al montar (sin espera a ocioso)', () => {
-    expect(lib).toContain('store_products.limit=1');
-    expect(lib).toContain('minPricesPromise');
+    expect(lib).toContain('cheapest.limit=1');
+    expect(lib).toContain('priciest.limit=1');
+    expect(lib).toContain('priceRangesPromise');
     // 11 dic 2026: store_categories pasó de 1.000 filas (tope de
     // PostgREST) y los negocios cargados después quedaban fuera del
     // carrusel; la consulta pagina con limit/offset (ver
     // carrusel_menus_paginacion.test.jsx).
-    expect(lib).toContain('fetchAllMenuMinPriceRows');
-    expect(src).toContain('loadMenuMinPrices()');
+    expect(lib).toContain('fetchAllMenuPriceRows');
+    expect(src).toContain('loadMenuPriceRanges()');
     // 10 dic 2026: requestIdleCallback (hasta 3 s) dejaba el esqueleto
     // gris segundos; ahora se pide al montar.
     expect(src).not.toContain('requestIdleCallback');
@@ -414,10 +417,10 @@ describe('MenuCarousel: contrato del componente', () => {
     expect(src).toContain('width: "100%", height: "100%", objectFit: "cover"');
   });
 
-  it('el diseño A2: foto a la izquierda (~58%), texto a la derecha, «desde» y botón', () => {
+  it('el diseño A2: foto a la izquierda (~58%), texto a la derecha, rango y botón', () => {
     expect(src).toContain('width: "58%"');
     expect(src).toContain('height: 156');
-    expect(src).toContain('menu_carousel_desde');
+    expect(src).toContain('formatMenuPriceRangeWithCurrency(item.minPrice, item.maxPrice');
     expect(src).toContain('detalle_ver_menu_min');
     expect(src).toContain('#f59e0b');
   });
@@ -493,11 +496,11 @@ describe('HomeView: carrusel de menús debajo del buscador', () => {
 });
 
 describe('i18n: claves del carrusel de menús', () => {
-  it('«desde» y el título existen en español e inglés', () => {
+  it('el título existe en español e inglés y la clave «desde» ya no se usa', () => {
     const es = read('../lib/i18n.js');
     const en = read('../lib/i18n-en.js');
-    expect(es).toContain('"menu_carousel_desde": "desde"');
-    expect(en).toContain('"menu_carousel_desde": "from"');
+    expect(es).not.toContain('menu_carousel_desde');
+    expect(en).not.toContain('menu_carousel_desde');
     expect(es).toContain('"menu_carousel_titulo": "Menús para pedir"');
     expect(en).toContain('"menu_carousel_titulo": "Menus to order"');
   });
