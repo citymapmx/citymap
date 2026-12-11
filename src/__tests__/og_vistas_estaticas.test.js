@@ -130,6 +130,14 @@ describe('og ficha de negocio: la descripción compartida muestra la calificaci�
     return m ? m[1] : '';
   };
 
+  const getBizSchema = async () => {
+    const html = await (await og(request('/api/og?b=puerta-negra-cantina&city=tepic&_bot=1'))).text();
+    const scripts = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+      .map((m) => JSON.parse(m[1]));
+    const nodes = scripts.flatMap((s) => (Array.isArray(s) ? s : [s]));
+    return nodes.find((n) => n['@type'] === 'LocalBusiness');
+  };
+
   it('con caché vigente de Google muestra 4.8 · 6 reseñas en Google, no el 5 · 1 interno', async () => {
     vi.stubGlobal('fetch', stubFetch(bizRow(), cacheRow));
     const desc = await getOgDescription();
@@ -157,5 +165,32 @@ describe('og ficha de negocio: la descripción compartida muestra la calificaci�
     await getOgDescription();
     const cacheCall = f.mock.calls.map((c) => String(c[0])).find((u) => u.includes('google_ratings_cache'));
     expect(cacheCall).toContain('expires_at=gt.');
+  });
+
+  // JSON-LD (11 dic 2026): aggregateRating declara la calificación real
+  // de Google; sin caché vigente o en plan gratuito se omite, nunca el
+  // 5.0 · 1 interno.
+  it('JSON-LD con caché vigente y plan de pago declara 4.8 · 6 de Google', async () => {
+    vi.stubGlobal('fetch', stubFetch(bizRow(), cacheRow));
+    const schema = await getBizSchema();
+    expect(schema.aggregateRating).toEqual({
+      '@type': 'AggregateRating',
+      ratingValue: 4.8,
+      reviewCount: 6,
+      bestRating: 5,
+      worstRating: 1,
+    });
+  });
+
+  it('JSON-LD sin caché vigente omite aggregateRating (no declara el 5.0 interno)', async () => {
+    vi.stubGlobal('fetch', stubFetch(bizRow(), null));
+    const schema = await getBizSchema();
+    expect(schema.aggregateRating).toBeUndefined();
+  });
+
+  it('JSON-LD en plan gratuito omite aggregateRating aunque haya caché vigente', async () => {
+    vi.stubGlobal('fetch', stubFetch(bizRow({ plan: 'free' }), cacheRow));
+    const schema = await getBizSchema();
+    expect(schema.aggregateRating).toBeUndefined();
   });
 });

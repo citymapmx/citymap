@@ -192,3 +192,16 @@ describe('reseñas en el JSON-LD del negocio: columna stars, no rating', () => {
     expect(src).not.toContain('r.comment');
   });
 });
+
+describe('JSON-LD del cliente: aggregateRating solo con la calificación real de Google', () => {
+  it('useAppSEO usa googleAggregateRating con el caché del store y reacciona a su carga', () => {
+    const src = readFileSync(new URL('../hooks/useAppSEO.js', import.meta.url), 'utf8');
+    expect(src).toContain("import { googleAggregateRating } from '../lib/googleRatings.js';");
+    expect(src).toContain('const googleRatings = useDataStore(s => s.googleRatings);');
+    expect(src).toContain('googleAggregateRating(selected, googleRatings?.[selected.id])');
+    expect(src).toContain('cities, googleRatings]');
+    // Nunca el dato interno en el aggregateRating del cliente.
+    expect(src).not.toContain('Number(selected.rating)');
+    expect(src).not.toContain('selected.review_count || selected.reviews_count');
+  });
+});
