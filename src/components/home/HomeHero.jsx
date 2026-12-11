@@ -102,6 +102,7 @@ export default memo(function HomeHero({
     if (!heroEl || !imgEl) return;
     let raf = 0;
     let ticking = false;
+    let heroVisible = true;
     const update = () => {
       ticking = false;
       const h = heroEl.offsetHeight || 1;
@@ -113,13 +114,22 @@ export default memo(function HomeHero({
       }
     };
     const onScroll = () => {
-      if (ticking) return;
+      if (!heroVisible || ticking) return;
       ticking = true;
       raf = requestAnimationFrame(update);
     };
     update();
     window.addEventListener('scroll', onScroll, { passive: true });
+    let observer = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver((entries) => {
+        heroVisible = entries[0].isIntersecting;
+        if (heroVisible) update();
+      });
+      observer.observe(heroEl);
+    }
     return () => {
+      observer?.disconnect();
       window.removeEventListener('scroll', onScroll);
       cancelAnimationFrame(raf);
       imgEl.style.transform = '';

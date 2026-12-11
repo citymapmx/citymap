@@ -72,7 +72,8 @@ export default function CityArrivalSplash({
       }
     };
     inspect();
-    const interval = setInterval(inspect, 150);
+    if (error) return () => clearTimeout(exitTimer);
+    const interval = setInterval(inspect, 300);
     return () => {
       clearInterval(interval);
       clearTimeout(exitTimer);

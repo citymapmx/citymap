@@ -3,6 +3,7 @@
 // girando despacio junto al buscador. Solo cambia el botón; el modal y su
 // ruleta interior no se tocan.
 import { ROULETTE_COLORS } from '../../lib/rouletteWheel.js';
+import { useInViewport } from '../../hooks/useInViewport.js';
 
 // Geometría de la maqueta (viewBox 0 0 100 100): 8 segmentos de 45°,
 // radio 47, borde blanco de 2 px; centro blanco r=14.5 con punto azul #1D7FE3 r=4.6.
@@ -23,12 +24,16 @@ const wedge = (i) => {
 };
 
 export default function MiniRouletteWheel() {
+  const [viewportRef, inView] = useInViewport();
   return (
     <>
       <style>{`
         .mini-roulette-wheel svg {
           animation: wheelspin 16s linear infinite;
           transform-origin: 50% 50%;
+        }
+        .mini-roulette-wheel-paused svg {
+          animation-play-state: paused;
         }
         @keyframes wheelspin {
           to { transform: rotate(360deg); }
@@ -37,7 +42,7 @@ export default function MiniRouletteWheel() {
           .mini-roulette-wheel svg { animation: none; }
         }
       `}</style>
-      <span className="mini-roulette-wheel" aria-hidden="true" style={{ display: 'flex', filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.35))' }}>
+      <span ref={viewportRef} className={inView ? 'mini-roulette-wheel' : 'mini-roulette-wheel mini-roulette-wheel-paused'} aria-hidden="true" style={{ display: 'flex', filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.35))' }}>
         <svg width={34} height={34} viewBox="0 0 100 100">
           {ROULETTE_COLORS.map((color, i) => (
             <path key={color} d={wedge(i)} fill={color} stroke="#fff" strokeWidth={2} />

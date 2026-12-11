@@ -59,54 +59,64 @@ export function useGeolocation({ toast$, cities, mapPins, setActiveCity, activeC
   // watchPosition with high accuracy fires every few seconds on Mac/Android
   // causing cascading re-renders of all userCoords-dependent useMemos.
   useEffect(() => {
-    if (!navigator.geolocation) return;
+    if (!navigator.geolocation) return undefined;
 
     let watchId = null;
-
+    let permission = null;
+    let lastCoords = null;
+    const MIN_DISTANCE_M = 50;
+    const haversineM = (a, b) => {
+      const R = 6371000;
+      const dLat = (b.lat - a.lat) * Math.PI / 180;
+      const dLng = (b.lng - a.lng) * Math.PI / 180;
+      const s = Math.sin(dLat / 2) ** 2 +
+        Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) *
+        Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
+    };
+    const onSuccess = (pos) => {
+      const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      if (lastCoords && haversineM(lastCoords, next) < MIN_DISTANCE_M) return;
+      lastCoords = next;
+      setUserCoords(next);
+      try { localStorage.setItem("cg_coords", serializeCachedCoords(next)); } catch { /* Storage es opcional. */ }
+    };
+    const stopWatching = () => {
+      if (watchId === null) return;
+      navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+    };
+    // GPS solo en primer plano: en segundo plano se apaga el watch
+    // (batería y repintados de la raíz) y al volver se reanuda si el
+    // permiso sigue concedido. `lastCoords` sobrevive a la pausa, así
+    // reanudar en el mismo sitio no dispara un repintado de más.
     const startWatching = () => {
-      if (watchId) return;
-      const MIN_DISTANCE_M = 50;
-      const haversineM = (a, b) => {
-        const R = 6371000;
-        const dLat = (b.lat - a.lat) * Math.PI / 180;
-        const dLng = (b.lng - a.lng) * Math.PI / 180;
-        const s = Math.sin(dLat / 2) ** 2 +
-          Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) *
-          Math.sin(dLng / 2) ** 2;
-        return R * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1 - s));
-      };
-
-      let lastCoords = null;
-
-      const onSuccess = (pos) => {
-        const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        if (lastCoords && haversineM(lastCoords, next) < MIN_DISTANCE_M) return;
-        lastCoords = next;
-        setUserCoords(next);
-        localStorage.setItem("cg_coords", serializeCachedCoords(next));
-      };
-
+      if (watchId !== null || document.hidden) return;
       watchId = navigator.geolocation.watchPosition(
         onSuccess,
         (err) => { console.warn("watchPosition error:", err); },
         { enableHighAccuracy: false, maximumAge: 300000, timeout: 15000 }
       );
     };
+    const syncWatching = () => {
+      if (document.hidden || permission?.state !== 'granted') stopWatching();
+      else startWatching();
+    };
+    document.addEventListener('visibilitychange', syncWatching);
 
     if (navigator.permissions) {
       navigator.permissions.query({ name: 'geolocation' }).then(result => {
-        if (result.state === 'granted') {
-          startWatching();
-        }
-        result.onchange = () => {
-          if (result.state === 'granted') {
-            startWatching();
-          }
-        };
+        permission = result;
+        result.onchange = syncWatching;
+        syncWatching();
       }).catch(() => {});
     }
 
-    return () => { if (watchId) navigator.geolocation.clearWatch(watchId); };
+    return () => {
+      document.removeEventListener('visibilitychange', syncWatching);
+      if (permission) permission.onchange = null;
+      stopWatching();
+    };
   }, []);
 
 const getKm = useCallback((lat1, lng1, lat2, lng2) => { 

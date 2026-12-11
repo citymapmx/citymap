@@ -140,7 +140,7 @@ export default function ReservationsAgenda({ ownerView, ownerRes, setOwnerRes })
     const waLinkCancel = getWhatsAppLink(r, "cancel");
     const [expanded, setExpanded] = useState(false);
     return (
-      <div style={{ background: dark ? "rgba(255,255,255,0.06)" : "rgba(255, 255, 255, 0.8)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", border: dark ? "1px solid rgba(16, 185, 129, 0.4)" : "1px solid rgba(16, 185, 129, 0.3)", borderRadius: 18, marginBottom: 12, overflow: "hidden", boxShadow: "0 6px 16px rgba(16, 185, 129, 0.05), 0 1px 2px rgba(0,0,0,0.02)", transition: "all 0.3s ease" }}>
+      <div style={{ background: dark ? "rgba(255,255,255,0.06)" : "rgba(255, 255, 255, 0.8)", border: dark ? "1px solid rgba(16, 185, 129, 0.4)" : "1px solid rgba(16, 185, 129, 0.3)", borderRadius: 18, marginBottom: 12, overflow: "hidden", boxShadow: "0 6px 16px rgba(16, 185, 129, 0.05), 0 1px 2px rgba(0,0,0,0.02)", transition: "all 0.3s ease" }}>
         <div onClick={() => setExpanded(!expanded)} style={{ display: "flex", alignItems: "center", gap: 12, padding: "16px", cursor: "pointer" }}>
           <div style={{ width: 10, height: 10, borderRadius: "50%", background: "#10B981", flexShrink: 0, boxShadow: "0 0 10px rgba(16,185,129,0.6)" }} />
           <div style={{ minWidth: 70, flexShrink: 0, letterSpacing: "-0.5px" }}>

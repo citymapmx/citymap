@@ -1,0 +1,138 @@
+import React from 'react';
+import { describe, expect, it } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { readFileSync } from 'node:fs';
+import MiniRouletteWheel from '../components/home/MiniRouletteWheel.jsx';
+import TwinklingStars from '../components/ui/TwinklingStars.jsx';
+import { Sk, CardSk } from '../components/ui/Skeleton.jsx';
+import MenuLoadingScreen, { MenuSectionSkeleton } from '../components/store/MenuLoadingScreen.jsx';
+import StorePromotions from '../components/store/StorePromotions.jsx';
+
+const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+
+// Detalles chicos de la auditoría de desperdicio (11 dic 2026,
+// Jonathan eligió «C · Detalles chicos»): arreglos sin cambio visual
+// perceptible. Cristal de barras fuera (decisión con captura) y
+// aurora ya pausada tapada en la PR anterior.
+describe('detalles chicos: efectos visuales', () => {
+  it('el pin de fiesta anima solo transform, sin filter en el keyframe', () => {
+    const css = read('../index.css');
+    const keyframe = css.match(/@keyframes party-blink \{[^}]+\}[^}]+\}[^}]+\}/)?.[0] || '';
+    expect(keyframe).toContain('transform: scale(1.15)');
+    expect(keyframe).not.toContain('filter');
+    expect(css).toContain('.party-pin { animation: party-blink 1s infinite ease-in-out; }');
+  });
+
+  it('los destellos siguen siendo 42 y titilando, sin box-shadow por estrella', () => {
+    const html = renderToStaticMarkup(<TwinklingStars />);
+    expect(html.split('class="twinkle-star"').length - 1).toBe(42);
+    expect(html).toContain('@keyframes twinkleStar');
+    expect(read('../components/ui/TwinklingStars.jsx')).not.toContain('box-shadow');
+  });
+
+  it('la mini-ruleta pausa fuera de vista y gira igual en pantalla', () => {
+    const src = read('../components/home/MiniRouletteWheel.jsx');
+    expect(src).toContain('useInViewport()');
+    expect(src).toContain('mini-roulette-wheel-paused');
+    expect(src).toContain('animation-play-state: paused');
+    expect(src).toContain('animation: wheelspin 16s linear infinite');
+    const html = renderToStaticMarkup(<MiniRouletteWheel />);
+    expect(html).toContain('mini-roulette-wheel');
+    expect((html.match(/<path /g) || []).length).toBe(8);
+  });
+
+  it('StoryStrip del muro global ya pausa fuera de pantalla (tanda 1)', () => {
+    const story = read('../components/home/StoryStrip.jsx');
+    expect(story).toContain('dragX === null && inView');
+    expect(story).toContain("animationPlayState: inView ? 'running' : 'paused'");
+    const global = read('../views/GlobalHomeView.jsx');
+    expect(global.split('<StoryStrip').length - 1).toBe(2);
+  });
+
+  it('blur imperceptible fuera: agenda y logo premium; el badge sobre foto se queda', () => {
+    expect(read('../components/ReservationsAgenda.jsx')).not.toContain('backdropFilter');
+    const card = read('../components/cards/BusinessCard.jsx');
+    // Logo premium: la imagen cubre el círculo, el blur no se percibía.
+    expect(card).not.toContain('backdropFilter: "blur(8px)"');
+    // Badge de ranking sobre la foto: ese blur sí se percibe, se queda.
+    expect(card).toContain('backdropFilter: "blur(10px)"');
+    // Cristal de la barra inferior intacto (decisión de Jonathan).
+    expect(read('../components/BottomNav.jsx')).toContain('backdropFilter');
+  });
+});
+
+describe('detalles chicos: esqueletos con una sola animación', () => {
+  it('Skeleton se queda con la banda de luz y pierde el pulso de fondo', () => {
+    const src = read('../components/ui/Skeleton.jsx');
+    expect(src).not.toContain('skelPulse');
+    const html = renderToStaticMarkup(<><Sk w={100} h={20} dark={false} /><CardSk dark /></>);
+    expect(html).toContain('skel-shimmer');
+    expect(html).not.toContain('skelPulse');
+  });
+
+  it('el menú en carga pulsa por grupo, no barra por barra', () => {
+    const src = read('../components/store/MenuLoadingScreen.jsx');
+    // Logo, nombre, grupo de categorías y grupo de sección: 4 pulsos
+    // (+ las 2 definiciones del keyframe), no uno por barra.
+    expect(src.split("animation: 'menuSkeletonPulse").length - 1).toBe(4);
+    const html = renderToStaticMarkup(<MenuLoadingScreen />);
+    expect(html).toContain('Cargando menú…');
+    const section = renderToStaticMarkup(<MenuSectionSkeleton title="Tacos" />);
+    expect(section).toContain('Tacos');
+  });
+});
+
+describe('detalles chicos: trabajo que ya no corre de más', () => {
+  it('StorePromotions sin promos que puedan activarse no arma el tick', () => {
+    const src = read('../components/store/StorePromotions.jsx');
+    expect(src).toContain('hasScheduledPromotion');
+    expect(src).toContain('if(!hasScheduledPromotion) return undefined;');
+    // Sin promos no se pinta nada, como antes.
+    const html = renderToStaticMarkup(
+      <StorePromotions products={[]} intent="delivery" timeZone="America/Mazatlan" T={{ text: '#111', sub: '#666' }} onSelect={() => {}} />,
+    );
+    expect(html).toBe('');
+  });
+
+  it('el splash sondea cada 300 ms y deja de sondear tras el error', () => {
+    const src = read('../components/CityArrivalSplash.jsx');
+    expect(src).toContain('setInterval(inspect, 300)');
+    expect(src).not.toContain('setInterval(inspect, 150)');
+    expect(src).toContain('if (error) return () => clearTimeout(exitTimer);');
+    // La regla de esperar a que cargue todo no se tocó.
+    expect(src).toContain('shouldExitSplash({ready, error, visual, elapsedMs: elapsed})');
+  });
+
+  it('el parallax del hero se apaga cuando el hero sale de pantalla', () => {
+    const hero = read('../components/home/HomeHero.jsx');
+    expect(hero).toContain('new IntersectionObserver');
+    expect(hero).toContain('if (!heroVisible || ticking) return;');
+    expect(hero).toContain('observer?.disconnect()');
+    // El efecto visible es el mismo: 22 px de retraso y desvanecido.
+    expect(hero).toContain('progress * 22');
+    expect(hero).toContain('1 - progress * 0.3');
+  });
+
+  it('el GPS global pausa en segundo plano y reanuda al volver', () => {
+    const geo = read('../hooks/useGeolocation.js');
+    expect(geo).toContain("document.addEventListener('visibilitychange', syncWatching)");
+    expect(geo).toContain('navigator.geolocation.clearWatch(watchId)');
+    expect(geo).toContain("permission?.state !== 'granted'");
+    expect(geo).toContain('if (watchId !== null || document.hidden) return;');
+    // La puerta de 50 m sigue igual.
+    expect(geo).toContain('const MIN_DISTANCE_M = 50;');
+  });
+
+  it('el arranque logueado carga en paralelo lo que no depende entre sí', () => {
+    const app = read('../App.jsx');
+    expect(app).toContain('const [, , , myBizLoaded, myItin] = await Promise.all([');
+    expect(app).toContain('loadProfileWithFixes()');
+    expect(app).toContain('loadFavs(u.id)');
+    expect(app).toContain('loadSavedEvents(u.id)');
+    expect(app).toContain('loadMyBiz(u.id)');
+    expect(app).toContain('dbService.getUserItineraries(u.id)');
+    expect(app).not.toContain('await loadFavs(u.id);\n        await loadSavedEvents(u.id);');
+    const favs = read('../hooks/useFavorites.js');
+    expect(favs).toContain('const [r, c] = await Promise.all([');
+  });
+});
