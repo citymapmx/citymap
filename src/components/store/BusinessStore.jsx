@@ -25,7 +25,7 @@ import { FONT_BIZ, CITY_TZ } from '../../lib/constants.js';
 import { getProductDisplayPrice, getProductPriceLabel } from '../../lib/menuPricing.js';
 import { isCategoryVisibleNow, categoryHasSchedule, categoryScheduleLabel12h, offHoursMessage, menuTimeKey } from '../../lib/menuCategoryHours.js';
 import { resolveMenuTheme, menuHexAlpha, textOnMenuSurface } from '../../lib/menuColorStyles.js';
-import { resolveMenuIntent, readSavedMenuIntent } from '../../lib/menuIntent.js';
+import { resolveMenuIntent, readSavedMenuIntent, businessHasWhatsApp } from '../../lib/menuIntent.js';
 import MenuLoadingScreen, { MenuSectionSkeleton } from './MenuLoadingScreen.jsx';
 import { safeAreaTop } from '../../lib/safeArea.js';
 import { useTouchTapList } from '../../lib/touchTap.js';
@@ -102,13 +102,16 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
   // local: menú de solo lectura, como «Estoy en el local», sin
   // carrito ni pedido — ni ?intent=delivery ni lo guardado lo cambian,
   // así que entrar directo por la URL del menú de un negocio pro
-  // también abre en local. Botones +, carrito, saludo y promos
-  // reaccionan a menuIntent.
+  // también abre en local. Sin WhatsApp también abre directo como
+  // visor (11 dic 2026, Jonathan): el pedido sale por WhatsApp, así
+  // que sin número no se ofrece hacer pedido. Botones +, carrito,
+  // saludo y promos reaccionan a menuIntent.
+  const hasWhatsApp = businessHasWhatsApp(business);
   const [menuIntent, setMenuIntent] = useState(() => resolveMenuIntent({
     isCatalog,
     initialIntent,
     saved: readSavedMenuIntent(business?.id),
-    forceLocal: business?.plan === 'pro',
+    forceLocal: business?.plan === 'pro' || !hasWhatsApp,
   }));
   const { dark: appDark } = useUIStore();
   const { globalFavCounts, cities } = useDataStore();
@@ -166,6 +169,9 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
   const { items, isOpen: cartIsOpen, setIsOpen, addItem, removeItem, updateQuantity, clearCart } = useCart();
   const cartTotal = items.reduce((acc, item) => acc + (item.quantity * item.unitTotal), 0);
   const cartCount = items.reduce((acc, item) => acc + item.quantity, 0);
+  // En visor (local: pro o sin WhatsApp) un carrito viejo guardado no
+  // debe reaparecer como franja, botón flotante ni espacio reservado.
+  const visibleCartCount = menuIntent === 'local' ? 0 : cartCount;
   // El carrito solo se monta tras abrirlo una vez (hallazgo #6): con el
   // lazy() solo no bastaba, porque CartDrawer se renderizaba siempre
   // (oculto) y su chunk igual se descargaba en el primer pintado. Una
@@ -402,7 +408,9 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
     if (navigator.share) {
       navigator.share({
         title: `${isCatalog?'Catálogo':'Menú'} de ${business.name}`,
-        text: `Consulta el ${storeLabel} digital y realiza tu pedido en ${business.name}`,
+        text: menuIntent === 'local'
+          ? `Consulta el ${storeLabel} digital de ${business.name}`
+          : `Consulta el ${storeLabel} digital y realiza tu pedido en ${business.name}`,
         url: url
       }).catch(err => console.log(err));
     } else {
@@ -421,7 +429,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
   const scheduleInfo = getSmartScheduleInfo(business, business.timezone);
 
   return (
-    <div style={{ marginTop: (!inline && !showMenuModal && cartCount > 0) ? 24 : 0, paddingBottom: (cartCount > 0 && (showMenuModal || inline)) ? 80 : 0 }}>
+    <div style={{ marginTop: (!inline && !showMenuModal && visibleCartCount > 0) ? 24 : 0, paddingBottom: (visibleCartCount > 0 && (showMenuModal || inline)) ? 80 : 0 }}>
       {/* El modal de intención ya no tapa el menú (hallazgo
           #2, nov 2026): el menú se muestra con el modo por defecto y
           se cambia desde la píldora de modo, bajo la información del
@@ -434,7 +442,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
           de espacio muerto entre el botón «VER MENÚ» y la fila de
           redes en la ficha (nov 2026, El Tentempié). */}
       {!showMenuModal && !inline ? (
-        cartCount > 0 && (
+        visibleCartCount > 0 && (
         <div style={{ margin: '0 16px', marginBottom: 24 }}>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: 16, gap: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', maxWidth: 400, marginTop: 4, padding: '0 4px' }}>
@@ -560,7 +568,10 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
                   con la parte superior 68 px por encima del borde
                   inferior de la portada (en la ficha la tarjeta blanca
                   sube 20 px sobre la portada y el logo va 48 px sobre
-                  la tarjeta: 20 + 48 = 68). */}
+                  la tarjeta: 20 + 48 = 68). Sin logotipo NO se pinta el
+                  círculo vacío con icono (11 dic 2026, Jonathan, captura
+                  de Vins des Pyrénées): sin hueco ni placeholder. */}
+              {(business.logo_url || business.logo) && (
               <div style={{ display: 'flex', justifyContent: 'flex-start', padding: '0 16px', marginTop: -68, position: 'relative', zIndex: 3 }}>
                 <div style={{ 
                   width: 96, 
@@ -574,22 +585,19 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
                   alignItems: 'center',
                   justifyContent: 'center'
                 }}>
-                  {(business.logo_url || business.logo) ? (
-                    // Logo con prioridad (hallazgo #7): está arriba del
-                    // todo (96 px) y con lazy + fundido llegaba tarde.
-                    <OptimizedImage
-                      src={business.logo_url || business.logo}
-                      widthRequest={200}
-                      heightRequest={200}
-                      priority
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                      alt="Logo"
-                    />
-                  ) : (
-                    <Icon name="store" size={40} color="#6B7280" />
-                  )}
+                  {/* Logo con prioridad (hallazgo #7): está arriba del
+                      todo (96 px) y con lazy + fundido llegaba tarde. */}
+                  <OptimizedImage
+                    src={business.logo_url || business.logo}
+                    widthRequest={200}
+                    heightRequest={200}
+                    priority
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    alt="Logo"
+                  />
                 </div>
               </div>
+              )}
 
               {/* Business Info under the image */}
               <div style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', marginTop: 10, padding: '0 20px 4px' }}>
@@ -662,7 +670,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
               </div>
             </div>
 
-            <div style={{ paddingBottom: cartCount > 0 ? 120 : 80 }}>
+            <div style={{ paddingBottom: visibleCartCount > 0 ? 120 : 80 }}>
       <StorePromotions products={promotionProducts} intent={menuIntent} timeZone={timeZone} T={menuT} onSelect={handlePromotionSelect} />
       {/* Sticky Header: Search + Tabs. Con estilo, fondo sólido con la
           primera parada del degradado (menuTheme.firstColor): sin blur, el
@@ -1063,7 +1071,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
     )}
 
       {/* Toast Notification */}
-      {showToast && (
+      {showToast && menuIntent !== 'local' && (
         <div style={{
           position: 'fixed',
           top: 40,
@@ -1125,7 +1133,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
       )}
 
       {/* Floating Cart Button */}
-      {cartCount > 0 && menuIntent !== 'local' && (showMenuModal || inline) && (
+      {visibleCartCount > 0 && (showMenuModal || inline) && (
         <div style={{ position: 'fixed', bottom: 20, left: 0, right: 0, zIndex: 90000, display: 'flex', justifyContent: 'center', padding: '0 16px', pointerEvents: 'none' }}>
           <button onClick={() => setIsOpen(true)} style={{ width: '100%', maxWidth: 568, pointerEvents: 'auto', background: '#18181B', color: '#FFFFFF', border: 'none', borderRadius: 16, padding: '14px 20px', fontSize: 18, fontWeight: 800, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 8px 32px rgba(24, 24, 27, 0.4)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -1153,7 +1161,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
         </Suspense>
       )}
 
-      {cartMounted && (
+      {cartMounted && menuIntent !== 'local' && (
         <Suspense fallback={null}>
           <CartDrawer business={business} T={menuT} />
         </Suspense>

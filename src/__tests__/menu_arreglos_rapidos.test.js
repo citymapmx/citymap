@@ -27,7 +27,7 @@ describe('Menú: arreglos rápidos', () => {
     // Medido en vivo (El Pastor del Rica, 26 nov 2026): la barra mide
     // 80 px y el relleno era 100 px (20 px de margen); con letra grande
     // la barra crece, así que el relleno con carrito sube a 120 px.
-    expect(storeSrc).toContain('paddingBottom: cartCount > 0 ? 120 : 80');
+    expect(storeSrc).toContain('paddingBottom: visibleCartCount > 0 ? 120 : 80');
   });
 
   it('al saltar a una categoría el título queda por debajo de la barra fija', () => {

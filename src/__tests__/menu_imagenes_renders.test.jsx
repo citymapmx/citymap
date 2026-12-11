@@ -19,11 +19,14 @@ describe('Hallazgo #7a: logo del menú y del modal con prioridad', () => {
     const src = read('../components/store/BusinessStore.jsx');
     const at = src.indexOf('Profile Logo Circular Superpuesto');
     expect(at).toBeGreaterThan(-1);
-    const block = src.slice(at, at + 1500);
+    const block = src.slice(at, at + 2200);
     expect(block).toContain('src={business.logo_url || business.logo}');
     expect(block).toContain('widthRequest={200}');
     expect(block).toContain('heightRequest={200}');
     expect(block).toContain('priority');
+    // Sin logotipo no se pinta el círculo vacío con icono.
+    expect(block).toContain('{(business.logo_url || business.logo) && (');
+    expect(block).not.toContain('<Icon name="store" size={40}');
     // Sin getThumbUrl precalculado: OptimizedImage lo calcula con el
     // ancho pedido (antes pasaba 200×200 y el wrapper volvía a pedir 400).
     expect(block).not.toContain('getThumbUrl(business.logo_url');

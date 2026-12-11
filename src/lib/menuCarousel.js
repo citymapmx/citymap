@@ -27,6 +27,7 @@
 import { sb } from './supabase.js';
 import { cleanCityPrefix } from './utils.js';
 import { bizCanHaveMenu } from './antojos.js';
+import { currencyForCity } from './domain.js';
 
 export const MENU_CAROUSEL_AUTOPLAY_MS = 5000;
 export const MENU_CAROUSEL_SWIPE_MIN_PX = 50;
@@ -191,6 +192,7 @@ export function menuBusinessesForCity(pool, minPrices, activeCity) {
       url: menuUrlForBusiness(b),
       photo: b.photos?.[0]?.url || b.logo_url || b.banner_url || null,
       cuisine: b.subcategory || b.category || '',
+      citySlug: b.city_slug || '',
       minPrice,
       rating: b.rating ?? null,
       reviewCount: b.review_count ?? 0,
@@ -256,4 +258,14 @@ export function formatMenuPrice(price) {
   if (!Number.isFinite(n)) return '';
   const decimals = Number.isInteger(n) ? 0 : 2;
   return '$' + n.toLocaleString('es-MX', { minimumFractionDigits: decimals, maximumFractionDigits: 2 });
+}
+
+// Precio del carrusel CON código de moneda siempre (11 dic 2026,
+// Jonathan, captura de Nueva York: «desde $3» de Boucherie no decía
+// si eran dólares o pesos). La moneda sale de la ciudad del negocio
+// con currencyForCity, el mismo helper de la leyenda USD del menú:
+// extranjero «$3 USD», mexicano «$14 MXN».
+export function formatMenuPriceWithCurrency(price, citySlug, cities = []) {
+  const formatted = formatMenuPrice(price);
+  return formatted ? `${formatted} ${currencyForCity(citySlug, cities)}` : '';
 }

@@ -34,7 +34,7 @@ vi.mock('../hooks/useCart.js', () => ({
 
 import CartStrip from '../components/store/CartStrip.jsx';
 
-const biz = { id: 'biz-1', name: 'Barbarella', plan: 'premium' };
+const biz = { id: 'biz-1', name: 'Barbarella', plan: 'premium', whatsapp: '3343636252' };
 const T = {
   bg: '#FFFFFF', border: '#E4E4E7', text: '#18181B', sub: '#71717A',
   surface: '#F4F4F5', white: '#FFFFFF', green: '#16A34A', dark: false,

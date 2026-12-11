@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import Icon from '../ui/Icon.jsx';
 import { useCart } from '../../hooks/useCart.js';
+import { businessHasWhatsApp } from '../../lib/menuIntent.js';
 
 // El carrito solo se monta tras abrirlo una vez (hallazgo #6): con el
 // lazy() solo no bastaba, porque CartDrawer se renderizaba siempre
@@ -31,6 +32,9 @@ export default function CartStrip({ business, T }) {
   const [cartMounted, setCartMounted] = useState(false);
   useEffect(() => { if (cartIsOpen) setCartMounted(true); }, [cartIsOpen]);
 
+  // Sin WhatsApp el menú es solo visor: ni un carrito viejo guardado
+  // debe mostrar la franja ni abrir el flujo de pedido en la ficha.
+  if (!businessHasWhatsApp(business)) return null;
   if (cartCount === 0) return null;
 
   return (

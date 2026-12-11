@@ -14,13 +14,13 @@ import {
   menuBusinessesForCity,
   shuffleMenuItems,
   reorderMenuItemsByIds,
-  formatMenuPrice,
+  formatMenuPriceWithCurrency,
 } from "../../lib/menuCarousel.js";
 
 // Carrusel de menús del inicio (10 dic 2026, Jonathan, opción A2
 // «Compacto dividido», preview `preview-carrusel.html`): tarjeta
 // dividida — foto a la izquierda (~58%), texto a la derecha con nombre,
-// cocina, «desde $X» y botón «Ver menú». Toda la tarjeta abre el menú
+// cocina, «desde $X USD/MXN» y botón «Ver menú». Toda la tarjeta abre el menú
 // directo (/:city/:slug/menu) para pedir. La línea de texto es SOLO la
 // cocina (10 dic 2026, Jonathan): la ciudad no se muestra, y si el
 // negocio no tiene cocina la línea no sale.
@@ -71,6 +71,7 @@ export default function MenuCarousel({ T }) {
   const activeCity = useUIStore(s => s.activeCity);
   const timeBasedBiz = useDataStore(s => s.timeBasedBiz);
   const mapPins = useDataStore(s => s.mapPins);
+  const cities = useDataStore(s => s.cities);
   const [idx, setIdx] = React.useState(0);
   const [dir, setDir] = React.useState(1);
   const [minPrices, setMinPrices] = React.useState(null);
@@ -303,7 +304,7 @@ export default function MenuCarousel({ T }) {
               {item.cuisine ? (
                 <div style={{ fontSize: 11, lineHeight: 1.3, color: panelSub }}>{item.cuisine}</div>
               ) : null}
-              <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.3, color: panelText, marginTop: 4 }}>{t("menu_carousel_desde", "desde")} {formatMenuPrice(item.minPrice)}</div>
+              <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.3, color: panelText, marginTop: 4 }}>{t("menu_carousel_desde", "desde")} {formatMenuPriceWithCurrency(item.minPrice, item.citySlug || activeCity, cities || [])}</div>
               <div style={{ marginTop: 8 }}>
                 <span style={{ display: "inline-block", background: panelBtnBg, color: panelBtnText, fontWeight: 700, fontSize: 12, lineHeight: 1.3, borderRadius: 999, padding: "7px 14px" }}>{t("detalle_ver_menu_min", "Ver menú")} →</span>
               </div>
