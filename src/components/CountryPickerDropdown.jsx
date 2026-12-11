@@ -69,8 +69,21 @@ function CityRow({ city, selected, dark, T, onSelect }) {
 // Conteos que ordenan Populares (27 nov 2026, doble toque): con la
 // hoja abierta mandan los congelados al abrir; cerrada o sin congelar,
 // los vivos. Puro, para poder probar el congelamiento sin montar nada.
+// 10 dic 2026 (Populares alfabéticas): un congelado VACÍO ({}, sin
+// claves) es truthy, así que al abrir por primera vez en la sesión —
+// cuando los conteos aún no llegaron — el congelado guardaba `{}` y
+// mandaba siempre, dejando Populares en orden alfabético toda la
+// apertura. Un congelado vacío no cuenta como congelado: caen los
+// vivos hasta que se re-congele con conteos reales (ver abajo).
 export function orderCountsForPicker({ show, frozenCounts, liveCounts }) {
-  return show && frozenCounts ? frozenCounts : liveCounts;
+  const frozenReady = frozenCounts && Object.keys(frozenCounts).length > 0;
+  return show && frozenReady ? frozenCounts : liveCounts;
+}
+
+// ¿El objeto de conteos trae algún conteo? `{}` (aún no llegaron) no
+// es «conteos conocidos»: no se congela ni se considera congelado.
+export function hasAnyCounts(counts) {
+  return !!counts && Object.keys(counts).length > 0;
 }
 
 export default function CountryPickerDropdown({ show, cities, activeCity, onSelectCity, onDetectCity, locating, onClose, dark, isWelcome }) {
@@ -88,13 +101,25 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
   // resuelve la consulta y la lista se reordena bajo el dedo. Se congela
   // el orden al abrir con los conteos ya conocidos; al volver a abrir
   // se actualiza. La consulta de conteos es una sola por sesión.
+  // 10 dic 2026 (Populares alfabéticas): al abrir por primera vez en la
+  // sesión los conteos aún no llegaron y el congelado guardaba `{}`; como
+  // `{}` es truthy, mandaba siempre y Populares quedaba alfabético toda
+  // la apertura. Ahora solo se congela con conteos reales (no vacíos) y,
+  // si se abrió con el congelado vacío, se re-congela cuando llegan; una
+  // vez congelado con datos reales ya no se mueve (protección del 27 nov
+  // intacta) y la consulta sigue siendo una sola por sesión.
   const [frozenCounts, setFrozenCounts] = useState(null);
   const cityCountsRef = useRef(cityCounts);
   useEffect(() => { cityCountsRef.current = cityCounts; });
   useEffect(() => {
-    if (show) setFrozenCounts(cityCountsRef.current);
-    else setFrozenCounts(null);
+    if (!show) { setFrozenCounts(null); return; }
+    if (hasAnyCounts(cityCountsRef.current)) setFrozenCounts(cityCountsRef.current);
   }, [show]);
+  useEffect(() => {
+    if (!show) return;
+    if (hasAnyCounts(frozenCounts)) return;
+    if (hasAnyCounts(cityCounts)) setFrozenCounts(cityCounts);
+  }, [show, cityCounts, frozenCounts]);
   const ref = useRef(null);
 
   // Máquina de escribir (22 nov 2026): el buscador de ciudad escribe los

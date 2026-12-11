@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
-import CountryPickerDropdown, { orderCountsForPicker } from '../components/CountryPickerDropdown.jsx';
+import CountryPickerDropdown, { orderCountsForPicker, hasAnyCounts } from '../components/CountryPickerDropdown.jsx';
 import {
   TOUCH_TAP_MAX_MOVE_PX,
   TOUCH_TAP_CLICK_SUPPRESS_MS,
@@ -161,6 +161,22 @@ describe('orderCountsForPicker: Populares congelado con la hoja abierta', () => 
     expect(orderCountsForPicker({ show: false, frozenCounts: frozen, liveCounts: live })).toBe(live);
   });
 
+  it('con la hoja abierta y el congelado VACÍO ({}), mandan los vivos: el `{}` no congela nada', () => {
+    const live = { guadalajara: 179, tepic: 126, zapopan: 68 };
+    expect(orderCountsForPicker({ show: true, frozenCounts: {}, liveCounts: live })).toBe(live);
+  });
+
+  it('con la hoja abierta, congelado vacío y vivos vacíos, sigue vacío (no hay datos que ordenar)', () => {
+    expect(orderCountsForPicker({ show: true, frozenCounts: {}, liveCounts: {} })).toEqual({});
+  });
+
+  it('hasAnyCounts distingue `{}` (aún no llegaron) de un objeto con claves, aunque sean 0', () => {
+    expect(hasAnyCounts({})).toBe(false);
+    expect(hasAnyCounts(null)).toBe(false);
+    expect(hasAnyCounts({ guadalajara: 0, tepic: 0 })).toBe(true);
+    expect(hasAnyCounts({ guadalajara: 179 })).toBe(true);
+  });
+
   it('el orden de Populares no cambia cuando llegan los conteos con la hoja abierta, y sí al reabrir', () => {
     // Lista en un orden distinto al de los conteos, para que el cambio se note.
     const list = [
@@ -185,11 +201,60 @@ describe('orderCountsForPicker: Populares congelado con la hoja abierta', () => 
   });
 });
 
+describe('Populares con conteos vacíos al abrir (10 dic 2026, Jonathan)', () => {
+  // Conteos reales en base, 10 dic 2026: el top 5 es Guadalajara 179,
+  // Tepic 126, Zapopan 68, Puerto Vallarta 45 y Madrid 33. Las 5 de la
+  // captura (Bahía de Banderas 9, Barcelona 10, Bogotá 10, Buenos
+  // Aires 10, Cancún 10) son las 5 primeras en orden alfabético: eso
+  // sale cuando TODOS los conteos son 0 y el sort estable conserva el
+  // orden de entrada.
+  const realCounts = {
+    guadalajara: 179, tepic: 126, zapopan: 68, 'puerto-vallarta': 45, madrid: 33,
+    'bahia-de-banderas': 9, barcelona: 10, bogota: 10, 'buenos-aires': 10, cancun: 10,
+  };
+  const list = [
+    { slug: 'bahia-de-banderas', name: 'Bahía de Banderas' },
+    { slug: 'barcelona', name: 'Barcelona' },
+    { slug: 'bogota', name: 'Bogotá' },
+    { slug: 'buenos-aires', name: 'Buenos Aires' },
+    { slug: 'cancun', name: 'Cancún' },
+    { slug: 'guadalajara', name: 'Guadalajara' },
+    { slug: 'madrid', name: 'Madrid' },
+    { slug: 'puerto-vallarta', name: 'Puerto Vallarta' },
+    { slug: 'tepic', name: 'Tepic' },
+    { slug: 'zapopan', name: 'Zapopan' },
+  ];
+  const top5 = (counts) => [...list]
+    .map((c) => ({ ...c, count: counts[c.slug] || 0 }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5)
+    .map((c) => c.slug);
+
+  it('abriendo con el congelado vacío, al llegar los conteos el top 5 es el real, no el alfabético', () => {
+    // Al abrir, el congelado es {} (los conteos aún no llegaron).
+    const counts = orderCountsForPicker({ show: true, frozenCounts: {}, liveCounts: realCounts });
+    expect(top5(counts)).toEqual(['guadalajara', 'tepic', 'zapopan', 'puerto-vallarta', 'madrid']);
+  });
+
+  it('sin conteos en absoluto el top 5 sigue siendo el alfabético (no hay datos que ordenar)', () => {
+    const counts = orderCountsForPicker({ show: true, frozenCounts: {}, liveCounts: {} });
+    expect(top5(counts)).toEqual(['bahia-de-banderas', 'barcelona', 'bogota', 'buenos-aires', 'cancun']);
+  });
+
+  it('con el congelado ya con conteos reales, los vivos nuevos no reordenan con la hoja abierta', () => {
+    const frozen = { guadalajara: 179, tepic: 126, zapopan: 68, 'puerto-vallarta': 45, madrid: 33 };
+    const live = { guadalajara: 179, tepic: 200, zapopan: 68, 'puerto-vallarta': 45, madrid: 33 };
+    const counts = orderCountsForPicker({ show: true, frozenCounts: frozen, liveCounts: live });
+    expect(top5(counts)).toEqual(['guadalajara', 'tepic', 'zapopan', 'puerto-vallarta', 'madrid']);
+  });
+});
+
 describe('selector: el congelamiento está cableado en el componente', () => {
-  it('al abrir se congela una foto de los conteos y al cerrar se libera', () => {
+  it('al abrir solo se congela con conteos reales; si se abrió vacío, se re-congela al llegar; al cerrar se libera', () => {
     expect(src).toContain('const [frozenCounts, setFrozenCounts] = useState(null);');
-    expect(src).toContain('if (show) setFrozenCounts(cityCountsRef.current);');
-    expect(src).toContain('else setFrozenCounts(null);');
+    expect(src).toContain('if (!show) { setFrozenCounts(null); return; }');
+    expect(src).toContain('if (hasAnyCounts(cityCountsRef.current)) setFrozenCounts(cityCountsRef.current);');
+    expect(src).toContain('if (hasAnyCounts(cityCounts)) setFrozenCounts(cityCounts);');
   });
 
   it('sortedCities ordena por los conteos congelados (no por los vivos) mientras la hoja está abierta', () => {
