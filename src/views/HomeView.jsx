@@ -566,7 +566,7 @@ export default function HomeView({ isBackground }) {
               solo negocios con menú de la ciudad activa; abre el menú
               directo para pedir. Oculto sin menús. */}
           {!search && activeCat === "explorar" && (
-            <MenuCarousel T={T} cityName={(city || activeCity || "").split(",")[0]} />
+            <MenuCarousel T={T} />
           )}
 
           {/* ── EVENTOS ── */}

@@ -17,16 +17,34 @@ import {
 
 // Carrusel de menús del inicio (10 dic 2026, Jonathan, opción A2
 // «Compacto dividido», preview `preview-carrusel.html`): tarjeta
-// dividida — foto a la izquierda (~42%), texto a la derecha con nombre,
-// ciudad · cocina, «desde $X» y botón «Ver menú». Toda la tarjeta abre
-// el menú directo (/:city/:slug/menu) para pedir.
+// dividida — foto a la izquierda (~58%), texto a la derecha con nombre,
+// cocina, «desde $X» y botón «Ver menú». Toda la tarjeta abre el menú
+// directo (/:city/:slug/menu) para pedir. La línea de texto es SOLO la
+// cocina (10 dic 2026, Jonathan): la ciudad no se muestra, y si el
+// negocio no tiene cocina la línea no sale.
 //
 // Comportamiento: solo negocios CON menú de la ciudad activa (filas en
-// store_categories + precio mínimo, ver lib/menuCarousel.js); rota solo
-// cada 5 s; se desliza con el dedo y con puntos; al interactuar se pausa
-// y ya no gira solo en esta visita. Sin menús en la ciudad no se muestra
-// nada. Mientras la consulta ligera no resuelve, reserva el hueco exacto
-// (128 px) para que lo de abajo no salte al aparecer, como BannerSlider.
+// store_categories + precio mínimo de comida, ver lib/menuCarousel.js);
+// rota solo cada 5 s; se desliza con el dedo y con puntos; al
+// interactuar se pausa y ya no gira solo en esta visita. Sin menús en la
+// ciudad no se muestra nada. Mientras la consulta ligera no resuelve,
+// reserva el hueco exacto (156 px) para que lo de abajo no salte al
+// aparecer, como BannerSlider.
+//
+// BUG nombre invisible (10 dic 2026, captura de Jonathan: se veía
+// «Guadalajara · Mariscos», «desde $40» y el botón, pero NO el nombre):
+// la causa NO era el dato (el pool trae `name`, verificado en base y en
+// el DOM: el texto estaba ahí con scrollHeight 19 y altura 0,4 px). La
+// causa era el layout: `:root` fija `font: 16px/145%` en móvil, así que
+// el interlineado heredado es 23,2 px fijos y las filas (ciudad, precio,
+// botón) medían más de lo previsto; el contenido sumaba ~120 px en un
+// hueco de 102 px y la columna flex tenía que encoger 18 px. El nombre
+// era el ÚNICO hijo que podía encoger (`overflow: hidden` ⇒
+// min-height auto = 0) y se tragó todo el encogimiento: 18,75 → 0,4 px.
+// El arreglo: interlineado explícito en cada fila (1,25 / 1,3) para que
+// el 145% no las infle, `flexShrink: 0` en el nombre para que nunca
+// vuelva a colapsar, y `textAlign: left` en la columna (el `#root` lo
+// centra todo por herencia; el diseño A2 es a la izquierda).
 //
 // La transición es la misma de BannerSlider (tween 0.7 s, ease-out) y el
 // deslizamiento el mismo patrón (umbral 50 px, clic suprimido 350 ms
@@ -39,7 +57,7 @@ const slideVariants = {
   exit: (dir) => ({ x: dir >= 0 ? "-100%" : "100%", opacity: 0 }),
 };
 
-export default function MenuCarousel({ T, cityName }) {
+export default function MenuCarousel({ T }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const dark = useUIStore(s => s.dark);
@@ -53,20 +71,16 @@ export default function MenuCarousel({ T, cityName }) {
   const touchRef = React.useRef({ x: 0, y: 0, moved: false });
   const suppressClickRef = React.useRef(false);
 
-  // Una sola consulta ligera, diferida a ocioso: no compite con la
-  // oleada del inicio ni con el splash (PRs #656/#658). Cacheada por
-  // sesión en el lib, así que cambiar de ciudad no la repite.
+  // Una sola consulta ligera, AL MONTAR (10 dic 2026: antes se pedía
+  // en ocioso con hasta 3 s de espera y el carrusel tardaba segundos en
+  // aparecer tras un esqueleto gris). Son ~40 KB y no bloquean el splash:
+  // el componente monta tras el fast-path y la consulta corre en
+  // paralelo. Cacheada por sesión en el lib, así que cambiar de ciudad
+  // no la repite.
   React.useEffect(() => {
     let cancelled = false;
-    const load = () => {
-      loadMenuMinPrices().then((map) => { if (!cancelled) setMinPrices(map); });
-    };
-    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
-      const id = window.requestIdleCallback(load, { timeout: 3000 });
-      return () => { cancelled = true; window.cancelIdleCallback(id); };
-    }
-    const id = setTimeout(load, 1500);
-    return () => { cancelled = true; clearTimeout(id); };
+    loadMenuMinPrices().then((map) => { if (!cancelled) setMinPrices(map); });
+    return () => { cancelled = true; };
   }, []);
 
   // Misma piscina que las listas por horario: cityPins cuando está, si
@@ -78,6 +92,18 @@ export default function MenuCarousel({ T, cityName }) {
     [pool, minPrices, activeCity]
   );
   const count = items.length;
+
+  // Precarga de la foto del primer slide (10 dic 2026: la foto tardaba
+  // en aparecer porque solo se pedía al montar el slide). Un thumb de
+  // 400 px calienta la caché del navegador y del service worker antes de
+  // que el usuario vea la tarjeta.
+  React.useEffect(() => {
+    if (count === 0) return;
+    const first = items[0];
+    if (!first?.photo) return;
+    const img = new Image();
+    img.src = getThumbUrl(first.photo, 400);
+  }, [items, count]);
 
   // Al cambiar de ciudad el carrusel vuelve al primero y reanuda.
   React.useEffect(() => { setIdx(0); setDir(1); setPaused(false); }, [activeCity]);
@@ -110,7 +136,7 @@ export default function MenuCarousel({ T, cityName }) {
   if (minPrices === null) {
     return (
       <div style={{ margin: "6px 20px 8px" }} aria-hidden="true">
-        <Sk w="100%" h={128} r={14} dark={dark} />
+        <Sk w="100%" h={156} r={14} dark={dark} />
       </div>
     );
   }
@@ -157,7 +183,7 @@ export default function MenuCarousel({ T, cityName }) {
 
   return (
     <section aria-label={t("menu_carousel_titulo", "Menús para pedir")} style={{ margin: "6px 20px 8px" }}>
-      <div style={{ borderRadius: 14, overflow: "hidden", position: "relative", height: 128, background: T.card, border: `1px solid ${T.border}` }}>
+      <div style={{ borderRadius: 14, overflow: "hidden", position: "relative", height: 156, background: T.card, border: `1px solid ${T.border}` }}>
         <AnimatePresence initial={false} custom={dir}>
           <m.div
             key={item.id}
@@ -186,19 +212,21 @@ export default function MenuCarousel({ T, cityName }) {
                 widthRequest={400}
                 priority
                 srcSetWidths={SRCSET_CARD}
-                sizes="(max-width: 640px) 42vw, 400px"
+                sizes="(max-width: 640px) 58vw, 400px"
                 alt=""
-                style={{ width: "42%", height: "100%", objectFit: "cover", flexShrink: 0 }}
+                style={{ width: "58%", height: "100%", objectFit: "cover", flexShrink: 0 }}
               />
             ) : (
-              <div aria-hidden="true" style={{ width: "42%", height: "100%", background: dark ? "#232326" : "#e8ecf0", flexShrink: 0 }} />
+              <div aria-hidden="true" style={{ width: "58%", height: "100%", background: dark ? "#232326" : "#e8ecf0", flexShrink: 0 }} />
             )}
-            <div style={{ flex: 1, minWidth: 0, padding: "12px", display: "flex", flexDirection: "column", justifyContent: "center", gap: 2 }}>
-              <div style={{ fontSize: 15, fontWeight: 800, color: T.text, lineHeight: 1.25, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{item.name}</div>
-              <div style={{ fontSize: 11, color: T.sub }}>{cityName}{item.cuisine ? ` · ${item.cuisine}` : ""}</div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: T.text, marginTop: 4 }}>{t("menu_carousel_desde", "desde")} {formatMenuPrice(item.minPrice)}</div>
+            <div style={{ flex: 1, minWidth: 0, padding: "12px", display: "flex", flexDirection: "column", justifyContent: "center", gap: 2, textAlign: "left" }}>
+              <div style={{ fontSize: 15, fontWeight: 800, color: T.text, lineHeight: 1.25, flexShrink: 0, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{item.name}</div>
+              {item.cuisine ? (
+                <div style={{ fontSize: 11, lineHeight: 1.3, color: T.sub }}>{item.cuisine}</div>
+              ) : null}
+              <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.3, color: T.text, marginTop: 4 }}>{t("menu_carousel_desde", "desde")} {formatMenuPrice(item.minPrice)}</div>
               <div style={{ marginTop: 8 }}>
-                <span style={{ display: "inline-block", background: "#f59e0b", color: "#111", fontWeight: 700, fontSize: 12, borderRadius: 999, padding: "7px 14px" }}>{t("detalle_ver_menu_min", "Ver menú")} →</span>
+                <span style={{ display: "inline-block", background: "#f59e0b", color: "#111", fontWeight: 700, fontSize: 12, lineHeight: 1.3, borderRadius: 999, padding: "7px 14px" }}>{t("detalle_ver_menu_min", "Ver menú")} →</span>
               </div>
             </div>
           </m.div>

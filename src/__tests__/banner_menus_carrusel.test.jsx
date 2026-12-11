@@ -5,6 +5,7 @@ import {
   menuBusinessesForCity,
   menuUrlForBusiness,
   formatMenuPrice,
+  isDrinkCategoryName,
 } from '../lib/menuCarousel.js';
 
 // Carrusel de menús del inicio (10 dic 2026, Jonathan, opción A2
@@ -78,6 +79,71 @@ describe('menuCarousel: solo menús de la ciudad activa', () => {
   });
 });
 
+describe('menuCarousel: nombre real del pool (bug 10 dic 2026)', () => {
+  // Fila REAL de base (Campomar Punto Sur, Guadalajara): en la captura
+  // de Jonathan el slide mostraba foto, «Guadalajara · Mariscos»,
+  // «desde $40» y el botón, pero NO el nombre. El dato sí llegaba
+  // (verificado en base y en el DOM en vivo: el texto estaba ahí con
+  // scrollHeight 19 y altura 0,4 px): era el layout, no el dato.
+  const campomar = { id: '02cba743-a1c6-49ea-a32b-8136e3c892b9', name: 'Campomar Punto Sur', slug: 'guadalajara-campomar-punto-sur', city_slug: 'guadalajara', status: 'approved', category: 'restaurantes', subcategory: 'Mariscos', photos: [{ url: 'https://x/campomar.webp' }], rating: 5.0, review_count: 1 };
+
+  it('el nombre del pool llega al item del carrusel', () => {
+    const items = menuBusinessesForCity([campomar], new Map([[campomar.id, 40]]), 'guadalajara');
+    expect(items).toHaveLength(1);
+    expect(items[0].name).toBe('Campomar Punto Sur');
+    expect(items[0].cuisine).toBe('Mariscos');
+    expect(items[0].minPrice).toBe(40);
+  });
+});
+
+describe('menuCarousel: «desde $X» sin bebidas (10 dic 2026)', () => {
+  it('una bebida barata no fija el mínimo: manda la comida', () => {
+    const map = minPriceByBusiness([
+      { business_id: 'a', name: 'BEBIDAS', store_products: [{ price: 30 }] },
+      { business_id: 'a', name: 'TACOS', store_products: [{ price: 55 }] },
+      { business_id: 'a', name: 'REFRESCOS', store_products: [{ price: 25 }] },
+    ]);
+    expect(map.get('a')).toBe(55);
+  });
+
+  it('Campomar real: el $40 era comida (OTROS: aguacate / sopa de arroz), no bebida', () => {
+    const map = minPriceByBusiness([
+      { business_id: 'campomar', name: 'CAFÉ', store_products: [{ price: 44 }] },
+      { business_id: 'campomar', name: 'OTROS', store_products: [{ price: 40 }] },
+      { business_id: 'campomar', name: 'TACOS', store_products: [{ price: 55 }] },
+    ]);
+    expect(map.get('campomar')).toBe(40);
+  });
+
+  it('solo bebidas con precio: el negocio no entra al carrusel', () => {
+    const map = minPriceByBusiness([
+      { business_id: 'solo-bebidas', name: 'CERVEZA', store_products: [{ price: 25 }] },
+      { business_id: 'solo-bebidas', name: 'VINOS', store_products: [{ price: 90 }] },
+    ]);
+    expect(map.has('solo-bebidas')).toBe(false);
+  });
+
+  it('las mezcladas se excluyen enteras («Postres & Bebidas», «SOPAS Y COCTELES»)', () => {
+    const map = minPriceByBusiness([
+      { business_id: 'a', name: 'Postres & Bebidas', store_products: [{ price: 20 }] },
+      { business_id: 'a', name: 'SOPAS Y COCTELES', store_products: [{ price: 35 }] },
+      { business_id: 'a', name: 'ENTRADAS', store_products: [{ price: 80 }] },
+    ]);
+    expect(map.get('a')).toBe(80);
+  });
+
+  it('isDrinkCategoryName: por palabra, no por subcadena', () => {
+    // Bebidas (nombres reales de store_categories).
+    for (const n of ['BEBIDAS', 'Bebidas sin alcohol', 'CERVEZA', 'CERVEZA - MIXOLOGÍA', 'TÉ', 'TÉ DE SELECCIÓN GOURMET', 'MÉTODOS', 'CHOCOLATES', 'PARA REFRESCARTE', 'VINO TINTO', 'VINOS DE POSTRE', 'CAFÉ', 'JUGOS SALUDABLES', 'CUBETAS', 'VAMPIROS', 'MEDIAS BOTELLAS', 'LATTES DE SABOR']) {
+      expect(isDrinkCategoryName(n)).toBe(true);
+    }
+    // Comida: «AGUACHILE» no cae por «aguas»; «TACOS» no cae por «té».
+    for (const n of ['TACOS', 'AGUACHILE', 'AGUACHILES (300 g)', 'LITROS', 'FRESH & LIGHT', 'LO FRESCO', 'ENTRADAS', 'OTROS', 'PASTAS', 'POSTRES']) {
+      expect(isDrinkCategoryName(n)).toBe(false);
+    }
+  });
+});
+
 describe('menuCarousel: URL y precio', () => {
   it('la URL quita el prefijo de ciudad del slug', () => {
     expect(menuUrlForBusiness({ slug: 'guadalajara-qin-punto-sur', city_slug: 'guadalajara' }))
@@ -126,21 +192,51 @@ describe('MenuCarousel: contrato del componente', () => {
 
   it('mientras carga reserva el hueco para que nada salte', () => {
     expect(src).toContain('minPrices === null');
-    expect(src).toContain('<Sk w="100%" h={128}');
+    expect(src).toContain('<Sk w="100%" h={156}');
   });
 
-  it('la consulta es UNA sola, ligera y en ocioso (no oleada nueva)', () => {
+  it('la consulta es UNA sola, ligera y se pide al montar (sin espera a ocioso)', () => {
     expect(lib).toContain('store_products.limit=1');
     expect(lib).toContain('minPricesPromise');
-    expect(src).toContain('requestIdleCallback');
+    expect(src).toContain('loadMenuMinPrices()');
+    // 10 dic 2026: requestIdleCallback (hasta 3 s) dejaba el esqueleto
+    // gris segundos; ahora se pide al montar.
+    expect(src).not.toContain('requestIdleCallback');
     expect(src).not.toContain('loadData()');
   });
 
-  it('el diseño A2: foto a la izquierda, texto a la derecha, «desde» y botón', () => {
-    expect(src).toContain('width: "42%"');
+  it('precarga la foto del primer slide', () => {
+    expect(src).toContain('new Image()');
+    expect(src).toContain('items[0]');
+    expect(src).toContain('getThumbUrl(first.photo, 400)');
+  });
+
+  it('el diseño A2: foto a la izquierda (~58%), texto a la derecha, «desde» y botón', () => {
+    expect(src).toContain('width: "58%"');
+    expect(src).toContain('height: 156');
     expect(src).toContain('menu_carousel_desde');
     expect(src).toContain('detalle_ver_menu_min');
     expect(src).toContain('#f59e0b');
+  });
+
+  it('el nombre no vuelve a colapsar (bug 10 dic 2026: altura 0,4 px en vivo)', () => {
+    // Causa: `:root` fija `font: 16px/145%` en móvil (23,2 px heredados)
+    // y la columna flex encogió 18 px; el nombre era el único hijo que
+    // podía encoger (overflow hidden ⇒ min-height auto = 0).
+    // Arreglo: interlineado explícito en cada fila + flexShrink 0 en el
+    // nombre, y texto a la izquierda (el #root lo centra todo).
+    expect(src).toContain('flexShrink: 0');
+    expect(src).toContain('lineHeight: 1.3');
+    expect(src).toContain('textAlign: "left"');
+    expect(src).toContain('{item.name}');
+  });
+
+  it('la tarjeta NO muestra el nombre de la ciudad, solo la cocina', () => {
+    // 10 dic 2026, Jonathan: la línea era «Guadalajara · Mariscos»;
+    // ahora es solo «Mariscos» y si no hay cocina la línea no sale.
+    expect(src).not.toContain('cityName');
+    expect(src).toContain('{item.cuisine}');
+    expect(src).toContain('item.cuisine ? (');
   });
 });
 
@@ -150,6 +246,8 @@ describe('HomeView: carrusel de menús debajo del buscador', () => {
   it('monta el carrusel tras el BannerSlider y antes de Próximos eventos', () => {
     expect(src).toContain('import MenuCarousel from "../components/home/MenuCarousel.jsx";');
     expect(src).toContain('<MenuCarousel T={T}');
+    // 10 dic 2026: la ciudad ya no se muestra en la tarjeta.
+    expect(src).not.toContain('<MenuCarousel T={T} cityName');
     const bannerAt = src.indexOf('<BannerSlider');
     const menuAt = src.indexOf('<MenuCarousel');
     const eventsAt = src.indexOf('<HomeEvents');
