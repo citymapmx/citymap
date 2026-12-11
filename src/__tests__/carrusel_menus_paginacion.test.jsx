@@ -43,7 +43,10 @@ describe('carrusel de menús: paginación de precios mínimos', () => {
       calls.push([offset, limit]);
       return pages[offset / limit] || [];
     }, 2);
-    expect(calls).toEqual([[0, 2], [2, 2], [4, 2]]);
+    // Tandas en paralelo (11 dic 2026): la primera ronda pide los
+    // offsets 0 y 2 a la vez; como ambas vienen llenas, la segunda
+    // ronda pide 4 y 6 (la 6 es especulativa y regresa vacía).
+    expect(calls).toEqual([[0, 2], [2, 2], [4, 2], [6, 2]]);
     expect(rows).toHaveLength(5);
 
     const priceRanges = priceRangeByBusiness(rows);
@@ -61,13 +64,15 @@ describe('carrusel de menús: paginación de precios mínimos', () => {
     expect(items.find((i) => i.id === 'la-leche').maxPrice).toBe(320);
   });
 
-  it('una sola página (menos filas que el tamaño) hace una sola petición', async () => {
-    let calls = 0;
-    const rows = await fetchAllMenuPriceRows(async () => {
-      calls += 1;
-      return [row('a', 'TACOS', 50)];
+  it('una sola página (menos filas que el tamaño): la tanda especulativa regresa vacía y se descarta', async () => {
+    const calls = [];
+    const rows = await fetchAllMenuPriceRows(async (offset, limit) => {
+      calls.push([offset, limit]);
+      return offset === 0 ? [row('a', 'TACOS', 50)] : [];
     }, 1000);
-    expect(calls).toBe(1);
+    // En paralelo se piden los offsets 0 y 1.000 a la vez; la primera
+    // tanda corta marca el final y la especulativa no aporta filas.
+    expect(calls).toEqual([[0, 1000], [1000, 1000]]);
     expect(rows).toHaveLength(1);
     expect(priceRangeByBusiness(rows).get('a')).toEqual({ min: 50, max: 50 });
   });

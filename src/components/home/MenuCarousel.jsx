@@ -10,6 +10,7 @@ import { useTranslation } from "../../hooks/useTranslation.js";
 import {
   MENU_CAROUSEL_SWIPE_MIN_PX,
   createMenuCarouselAutoplay,
+  getCachedMenuPriceRanges,
   loadMenuPriceRanges,
   menuBusinessesForCity,
   shuffleMenuItems,
@@ -75,20 +76,32 @@ export default function MenuCarousel({ T }) {
   const cities = useDataStore(s => s.cities);
   const [idx, setIdx] = React.useState(0);
   const [dir, setDir] = React.useState(1);
-  const [priceRanges, setPriceRanges] = React.useState(null);
+  // Caché del día (11 dic 2026, Jonathan: el carrusel es lo que más
+  // tarda): si hoy ya se cargaron los rangos, el estado arranca con
+  // lo guardado en el teléfono y el carrusel sale al instante, sin
+  // esqueleto; la consulta de abajo refresca en segundo plano. Sin
+  // caché de hoy arranca en null y se ve el esqueleto de siempre.
+  const [priceRanges, setPriceRanges] = React.useState(() => getCachedMenuPriceRanges());
   const touchRef = React.useRef({ x: 0, y: 0, moved: false });
   const suppressClickRef = React.useRef(false);
   const autoplayRef = React.useRef(null);
 
   // Una sola consulta ligera, AL MONTAR (10 dic 2026: antes se pedía
   // en ocioso con hasta 3 s de espera y el carrusel tardaba segundos en
-  // aparecer tras un esqueleto gris). Son ~40 KB y no bloquean el splash:
-  // el componente monta tras el fast-path y la consulta corre en
-  // paralelo. Cacheada por sesión en el lib, así que cambiar de ciudad
-  // no la repite.
+  // aparecer tras un esqueleto gris). No bloquea el splash: el
+  // componente monta tras el fast-path y la consulta corre en
+  // paralelo, con las tandas en paralelo (11 dic 2026). Cacheada por
+  // sesión en el lib, así que cambiar de ciudad no la repite; y con
+  // caché del día en el teléfono, esta carga es solo el refresco en
+  // segundo plano: si trae cambios, los precios se actualizan sin
+  // reordenar las tarjetas (el orden barajado se conserva); si falla
+  // y ya se veía el caché, el carrusel NO desaparece.
   React.useEffect(() => {
     let cancelled = false;
-    loadMenuPriceRanges().then((map) => { if (!cancelled) setPriceRanges(map); });
+    loadMenuPriceRanges().then((map) => {
+      if (cancelled) return;
+      setPriceRanges((prev) => (map && map.size > 0 ? map : (prev ?? map)));
+    });
     return () => { cancelled = true; };
   }, []);
 
