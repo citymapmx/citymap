@@ -34,6 +34,21 @@ export function displayRating(biz, googleMap) {
   };
 }
 
+// Calificación que sí se puede declarar en el JSON-LD de un negocio:
+// únicamente la real de Google, con plan de pago y una fila vigente en
+// caché (la vigencia la filtra quien lee el caché). Si no hay ese dato,
+// se devuelve null y el aggregateRating se omite; nunca se sustituye
+// por el rating/review_count interno de CityMap.
+export function googleAggregateRating(biz, google) {
+  if (!businessShowsGoogleRating(biz)) return null;
+  const rating = google?.rating == null || google.rating === '' ? NaN : Number(google.rating);
+  const rawCount = google?.count ?? google?.review_count;
+  const count = rawCount == null || rawCount === '' ? NaN : Number(rawCount);
+  if (!Number.isFinite(rating) || rating <= 0 || rating > 5) return null;
+  if (!Number.isFinite(count) || count <= 0) return null;
+  return { rating, count };
+}
+
 // Conteo con separador de miles (8,824 en lugar de 8824).
 export const formatReviewCount = (n) =>
   new Intl.NumberFormat("es-MX").format(Number(n) || 0);

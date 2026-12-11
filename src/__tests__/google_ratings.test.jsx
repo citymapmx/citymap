@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { displayRating, formatReviewCount, rankTopRated } from '../lib/googleRatings.js';
+import { displayRating, formatReviewCount, googleAggregateRating, rankTopRated } from '../lib/googleRatings.js';
 
 describe('displayRating: conteo de Google en tarjetas y ficha', () => {
   it('usa el dato de Google cuando hay caché vigente para el negocio de pago', () => {
@@ -52,6 +52,35 @@ describe('displayRating: solo Destacado y Premium muestran Google (regla 12 nov 
     const disp = displayRating({ id: DALILA_ID, plan: 'free' }, { [DALILA_ID]: { rating: 4.9, count: 762 } });
     expect(disp.source).toBe('citymap');
     expect(disp.rating).toBeNull();
+  });
+});
+
+describe('googleAggregateRating: JSON-LD solo con la calificación real de Google', () => {
+  it('plan de pago con caché vigente declara rating y conteo reales', () => {
+    const biz = { id: 'biz-1', plan: 'fideliza', rating: 5.0, review_count: 1 };
+    expect(googleAggregateRating(biz, { rating: 4.8, count: 6 })).toEqual({ rating: 4.8, count: 6 });
+    expect(googleAggregateRating(biz, { rating: 4.8, review_count: 6 })).toEqual({ rating: 4.8, count: 6 });
+  });
+
+  it('sin caché vigente se omite: nunca cae al 5.0 interno', () => {
+    const biz = { id: 'biz-1', plan: 'fideliza', rating: 5.0, review_count: 1 };
+    expect(googleAggregateRating(biz, null)).toBeNull();
+    expect(googleAggregateRating(biz, undefined)).toBeNull();
+    expect(googleAggregateRating(biz, {})).toBeNull();
+  });
+
+  it('plan gratuito se omite aunque haya caché vigente', () => {
+    const biz = { id: 'biz-free', plan: 'free', rating: 5.0, review_count: 1 };
+    expect(googleAggregateRating(biz, { rating: 4.8, count: 6 })).toBeNull();
+    expect(googleAggregateRating({ ...biz, plan: null }, { rating: 4.8, count: 6 })).toBeNull();
+  });
+
+  it('dato incompleto o imposible se omite', () => {
+    const biz = { id: 'biz-1', plan: 'elite', rating: 5.0, review_count: 1 };
+    expect(googleAggregateRating(biz, { rating: 4.8, count: 0 })).toBeNull();
+    expect(googleAggregateRating(biz, { rating: 0, count: 6 })).toBeNull();
+    expect(googleAggregateRating(biz, { rating: 5.5, count: 6 })).toBeNull();
+    expect(googleAggregateRating(biz, { rating: 'no-numerico', count: 6 })).toBeNull();
   });
 });
 

@@ -7,6 +7,7 @@ import { IS_WORLD, buildCityPath, getCountryCode } from '../lib/domain.js';
 import { eventUrl } from '../lib/eventUrls.js';
 import { CITY_TZ } from '../lib/constants.js';
 import { scheduleToOpeningHours, eventStartDate, eventEndDate, eventOffer, softwareApplicationSchema } from '../lib/structuredData.js';
+import { googleAggregateRating } from '../lib/googleRatings.js';
 
 export function useAppSEO({ city }) {
   const location = useLocation();
@@ -16,6 +17,7 @@ export function useAppSEO({ city }) {
   const activeCity = useUIStore(s => s.activeCity);
   const mapPins = useDataStore(s => s.mapPins);
   const reviews = useDataStore(s => s.reviews);
+  const googleRatings = useDataStore(s => s.googleRatings);
   const setReviews = useDataStore(s => s.setReviews);
   const cities = useDataStore(s => s.cities);
   // Negocio cuya ficha está abierta: solo para limpiar las reseñas al
@@ -148,12 +150,15 @@ export function useAppSEO({ city }) {
         "geo": selected.lat ? { "@type": "GeoCoordinates", "latitude": parseFloat(selected.lat), "longitude": parseFloat(selected.lng) } : undefined,
         "priceRange": "$$"
       };
-      const count = selected.review_count || selected.reviews_count || (reviews?.length && reviews[0]?.biz_id === selected.id ? reviews.length : 0);
-      if (selected.rating) {
+      // JSON-LD: solo la calificación real de Google vigente y en plan
+      // de pago. Sin ese dato se omite aggregateRating; nunca se declara
+      // el rating/review_count interno de CityMap.
+      const googleRating = googleAggregateRating(selected, googleRatings?.[selected.id]);
+      if (googleRating) {
         businessSchema.aggregateRating = {
           "@type": "AggregateRating",
-          "ratingValue": String(Number(selected.rating).toFixed(1)),
-          "reviewCount": String(count > 0 ? count : 1),
+          "ratingValue": String(googleRating.rating.toFixed(1)),
+          "reviewCount": String(googleRating.count),
           "bestRating": "5",
           "worstRating": "1"
         };
@@ -461,5 +466,5 @@ export function useAppSEO({ city }) {
       }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, selectedEvent, city, location.pathname, activeCat, activeCity, mapPins, cities]);
+  }, [selected, selectedEvent, city, location.pathname, activeCat, activeCity, mapPins, cities, googleRatings]);
 }

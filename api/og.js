@@ -8,6 +8,7 @@ import {
   eventOffer, breadcrumbList, faqPage, businessDescriptionFallback,
   softwareApplicationSchema,
 } from '../src/lib/structuredData.js';
+import { businessShowsGoogleRating, googleAggregateRating } from '../src/lib/googleRatings.js';
 const SUPABASE_URL  = "https://dpkjxhjkzdlkvyotoeai.supabase.co";
 const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRwa2p4aGpremRsa3Z5b3RvZWFpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA0MzYzNTAsImV4cCI6MjA5NjAxMjM1MH0.R6ZoNQHKP-DDA4F8phgolf82AEOTII-mLUlWc3DWHyE";
 
@@ -137,10 +138,9 @@ async function getGoogleRating(bizId) {
   }
 }
 
-// Google solo en planes de pago (decisión 12 nov 2026; misma lista que
-// src/lib/googleRatings.js GOOGLE_REVIEWS_PLANS y
+// Google solo en planes de pago (decisión 12 nov 2026; la lista vive en
+// src/lib/googleRatings.js y también la usa
 // api/actualizar-calificaciones-google.js isPaidPlan).
-const GOOGLE_RATING_PLANS = ['destacado', 'premium', 'pro', 'elite', 'fideliza'];
 
 async function getCityData(citySlug) {
   if (!citySlug) return { country_code: "mx", bg_image: null };
@@ -955,6 +955,7 @@ ${bodyExtra}
 
   let name = "", desc, img = "", url = "", category = "", fullDesc = "", linkHref = "", canonicalUrl = "", cityNameFormat = "", bizCityPath = "";
   let bizData = null, evData = null, expData = null;
+  let bizGoogleRating = null;
 
   if (id) {
     if (CAT_SEO[id]) {
@@ -1052,8 +1053,11 @@ ${bodyExtra}
     let ratingValue = biz.rating;
     let reviewCountValue = biz.review_count;
     let ratingSourceGoogle = false;
-    if (GOOGLE_RATING_PLANS.includes(biz.plan)) {
+    if (businessShowsGoogleRating(biz)) {
       const g = await getGoogleRating(biz.id);
+      // Para el JSON-LD solo vale esta calificación real vigente; sin
+      // ella, aggregateRating se omite más abajo (nunca el dato interno).
+      bizGoogleRating = googleAggregateRating(biz, g);
       if (g && typeof g.rating === "number" && typeof g.review_count === "number") {
         ratingValue = g.rating;
         reviewCountValue = g.review_count;
@@ -1132,12 +1136,13 @@ ${bodyExtra}
     };
     if (bizData.photos?.[0]?.url) schema.image = bizData.photos[0].url;
     if (bizData.address) schema.address = { "@type": "PostalAddress", "streetAddress": bizData.address };
-    if (bizData.rating) {
+    if (bizGoogleRating) {
       schema.aggregateRating = {
         "@type": "AggregateRating",
-        "ratingValue": bizData.rating,
-        "reviewCount": bizData.review_count || 1,
-        "bestRating": 5
+        "ratingValue": bizGoogleRating.rating,
+        "reviewCount": bizGoogleRating.count,
+        "bestRating": 5,
+        "worstRating": 1
       };
     }
     if (bizData.category) schema.additionalType = bizData.category;
