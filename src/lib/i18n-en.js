@@ -865,6 +865,8 @@ export const EN_TRANSLATIONS = {
     "menu_acceso_duenos": "Owner access",
     "menu_agrega_tu_negocio": "Add your business",
     "menu_aviso_privacidad": "Privacy notice",
+    "menu_carousel_desde": "from",
+    "menu_carousel_titulo": "Menus to order",
     "menu_cerrar_menu": "Close menu",
     "menu_contactanos": "Contact us",
     "menu_descarga_app": "Download the app",
