@@ -387,7 +387,7 @@ export default function SurpriseModal({ open, onClose, mapPins, events = [], exp
   return ReactDOM.createPortal(
     <div style={{ position: 'fixed', inset: 0, zIndex: 999999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
       {/* Backdrop */}
-      <div onClick={handleClose} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)' }} />
+      <div onClick={handleClose} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.55)' }} />
 
       {/* Modal */}
       <div style={{

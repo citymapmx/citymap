@@ -37,7 +37,7 @@ export default function FavoriteCollectionModal({ business, collections = [], T,
   if (!business || typeof document === 'undefined') return null;
   const image = business.photos?.[0]?.url || business.logo_url;
   return createPortal(<div style={{ position: 'fixed', inset: 0, zIndex: 99999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, boxSizing: 'border-box' }}>
-    <div aria-hidden="true" onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(6px)' }} />
+    <div aria-hidden="true" onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.5)' }} />
     <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descriptionId} tabIndex={-1}
       style={{ position: 'relative', width: '100%', maxWidth: 400, maxHeight: 'calc(100dvh - 40px)', overflowY: 'auto', overscrollBehavior: 'contain', boxSizing: 'border-box', borderRadius: 24, padding: '28px 20px 20px', background: T.white, color: T.text, boxShadow: '0 20px 70px rgba(0,0,0,.25)', outline: 'none', fontFamily: 'inherit' }}>
       <button type="button" aria-label={t('cerrar', 'Cerrar')} onClick={onClose} style={{ position: 'absolute', top: 10, right: 10, width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, border: 0, borderRadius: '50%', background: 'transparent', color: T.sub, cursor: 'pointer' }}><Icon name="x" size={20} color={T.sub} /></button>

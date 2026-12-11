@@ -135,7 +135,10 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
     const phrases = shuffled.map(c => `Buscar ${c.name}...`);
     return phrases.length ? phrases : ['Buscar ciudad...'];
   }, [cities]);
-  const animatedHint = useTypewriter(cityPhrases, { typeMs: 40, pauseMs: 1800, deleteMs: 15, gapMs: 250, startMs: 300 });
+  // La máquina de escribir solo corre con el panel abierto (11 dic
+  // 2026): el componente vive montado en App y, sin esto, re-renderizaba
+  // cada 15–40 ms para siempre, compitiendo con las animaciones.
+  const animatedHint = useTypewriter(cityPhrases, { typeMs: 40, pauseMs: 1800, deleteMs: 15, gapMs: 250, startMs: 300, enabled: show });
 
   useEffect(()=>{
     if(show) void useDataStore.getState().refreshCities();
@@ -289,9 +292,10 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
             style={{
               position: "absolute",
               inset: 0,
+              // Sin backdrop-filter (11 dic 2026, panel lento en gama
+              // baja): el blur de pantalla completa se re-difumina en
+              // cada frame del deslizamiento; el oscurecido no cuesta.
               background: isWelcome ? (dark ? T.bg : "#f8fafc") : "rgba(0,0,0,0.6)",
-              backdropFilter: isWelcome ? "none" : "blur(4px)",
-              WebkitBackdropFilter: isWelcome ? "none" : "blur(4px)",
             }}
           />
 
@@ -320,6 +324,7 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
               flexDirection: "column",
               justifyContent: "flex-start",
               padding: isWelcome ? "calc(env(safe-area-inset-top, 0px) + clamp(32px, 6dvh, 56px)) 20px calc(env(safe-area-inset-bottom, 0px) + 24px)" : 0,
+              willChange: 'transform',
             }}
           >
 

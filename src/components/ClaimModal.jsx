@@ -6,7 +6,7 @@ export default function ClaimModal({ biz, user, onClaim, onClose }) {
   const [form, setForm] = useState({ role: "Propietario", phone: "", email: user?.email || "" });
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", backdropFilter: "blur(8px)", zIndex: 99999, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+    <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.45)", zIndex: 99999, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
       <div style={{ background: "#fff", borderRadius: "20px 20px 0 0", padding: "28px 24px 44px", width: "100%", maxWidth: 430, animation: "slideUp .35s cubic-bezier(.34,1.1,.64,1) both" }}>
         <div style={{ width: 36, height: 4, borderRadius: 2, background: "#E4E8E4", margin: "0 auto 28px" }} />
         {step === 1 ? (

@@ -9,7 +9,7 @@ export default function ScheduleModal({ selected, showSchedule, setShowSchedule 
   if (!showSchedule || !selected) return null;
 
   return (
-    <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 999999, background: T.overlay, backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+    <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 999999, background: T.overlay, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
       <div style={{ background: T.white, width: "100%", maxWidth: 360, borderRadius: 24, padding: "24px 20px", boxShadow: "0 20px 40px rgba(0,0,0,0.2)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
           <h2 className="text-xl" style={{ fontWeight: 800, color: T.text, margin: 0, fontFamily: FONT_BIZ }}>Horarios</h2>

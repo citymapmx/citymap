@@ -55,8 +55,10 @@ describe('buscador de ciudad con máquina de escribir', () => {
     expect(pickerSrc).toContain("['Buscar ciudad...']");
     // Baraja (Fisher-Yates) en vez del orden fijo por negocios.
     expect(pickerSrc).toContain('Math.floor(Math.random() * (i + 1))');
-    // Más rápido que el inicio (75/3500/30/400/600 por defecto).
-    expect(pickerSrc).toContain('useTypewriter(cityPhrases, { typeMs: 40, pauseMs: 1800, deleteMs: 15, gapMs: 250, startMs: 300 })');
+    // Más rápido que el inicio (75/3500/30/400/600 por defecto) y solo
+    // corre con el panel abierto (11 dic 2026, panel lento en gama baja:
+    // cerrado re-renderizaba cada 15–40 ms para siempre).
+    expect(pickerSrc).toContain('useTypewriter(cityPhrases, { typeMs: 40, pauseMs: 1800, deleteMs: 15, gapMs: 250, startMs: 300, enabled: show })');
   });
 
   it('el placeholder nativo queda vacío y la frase animada va encima del input', () => {

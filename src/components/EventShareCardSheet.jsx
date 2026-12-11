@@ -244,7 +244,6 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
         inset: 0,
         zIndex: 100000,
         background: 'rgba(0,0,0,0.6)',
-        backdropFilter: 'blur(8px)',
         WebkitBackdropFilter: 'blur(8px)',
         display: 'flex',
         alignItems: 'center',
