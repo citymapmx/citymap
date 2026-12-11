@@ -282,7 +282,16 @@ const sb = {
             return;
           }
 
+          // Tope (tanda 2 de la auditoría de desperdicio): si el popup
+          // queda abierto sin completar el login, el sondeo de 1 s no
+          // corre para siempre (10 min es de sobra para iniciar sesión).
+          let checks = 0;
           const checkInterval = setInterval(() => {
+            checks += 1;
+            if (checks > 600) {
+              clearInterval(checkInterval);
+              return;
+            }
             if (localStorage.getItem("cg_t")) {
               clearInterval(checkInterval);
               if (!popup.closed) popup.close();

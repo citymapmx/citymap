@@ -104,7 +104,10 @@ describe('chat de eventos: rediseño estilo WhatsApp', () => {
     expect(src).toContain('const togglePin = async');
     expect(src).toContain('const removeMessage = async');
     expect(src).toContain('notifyChatMessage');
-    expect(src).toContain('setInterval(load, POLL_MS)');
+    // Sondeo cada POLL_MS, pausado en segundo plano (tanda 2 de la
+    // auditoría de desperdicio).
+    expect(src).toContain('}, POLL_MS);');
+    expect(src).toContain('if (document.hidden) return;');
     expect(src).toContain('formatMessageTime(m.created_at)');
     expect(src).toContain('onCountChange?.(messages.length)');
     expect(src).toContain('scrollToBottom');

@@ -91,11 +91,13 @@ describe('punto rojo de Notificaciones de Admin sin ver', () => {
   it('el chequeo corre solo para el admin y re-lee la marca tras consultar', () => {
     const hook = read('../hooks/useAdminNotifUnread.js');
     expect(hook).toContain('isAdminUser(user, profile)');
-    expect(hook).toContain('loadAdminNotifItems(sb)');
+    // Tanda 2 de la auditoría de desperdicio: el chequeo pide solo lo
+    // posterior a la marca, filtrado en servidor.
+    expect(hook).toContain('loadAdminNotifItems(sb, { sinceIso: mark.toISOString() })');
     expect(hook).toContain('countUnreadAdminNotifs(items, lastSeen, dismissed)');
     // La marca se re-lee después de la consulta para que abrir la
     // lista durante el chequeo no reviva el punto.
-    expect(hook.indexOf('loadAdminNotifItems(sb)')).toBeLessThan(hook.indexOf('getAdminNotifsLastSeen()'));
+    expect(hook.indexOf('loadAdminNotifItems(sb,')).toBeLessThan(hook.indexOf('getAdminNotifsLastSeen()'));
     const app = read('../App.jsx');
     expect(app).toContain('useAdminNotifUnread()');
   });

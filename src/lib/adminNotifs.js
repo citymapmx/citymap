@@ -86,13 +86,20 @@ export function countUnreadAdminNotifs(items = [], lastSeenAt = null, dismissedI
 // Lectura compartida de las tres fuentes (la lista y el chequeo del
 // punto rojo leen lo mismo, sin duplicar consultas). Si una fuente
 // falla, las demás siguen.
-export async function loadAdminNotifItems(sb) {
+//
+// Con `sinceIso` (chequeo del punto rojo, tanda 2 de la auditoría de
+// desperdicio 11 dic 2026) cada fuente filtra en servidor por
+// created_at posterior a la marca de última apertura: el ciclo normal
+// ya no descarga 30+30+30 filas cada 30 s, solo lo nuevo (casi
+// siempre nada, y sin pedidos nuevos tampoco va la 4ª consulta).
+export async function loadAdminNotifItems(sb, { sinceIso = null } = {}) {
+  const since = sinceIso ? `&created_at=gt.${encodeURIComponent(sinceIso)}` : '';
   const [profiles, businesses, orders] = await Promise.all([
-    sb.get("profiles", "?select=id,name,city,avatar_url,created_at&order=created_at.desc&limit=30").catch(() => []),
-    sb.get("businesses", "?select=id,name,category,status,city_slug,created_at&order=created_at.desc&limit=30").catch(() => []),
+    sb.get("profiles", `?select=id,name,city,avatar_url,created_at&order=created_at.desc&limit=30${since}`).catch(() => []),
+    sb.get("businesses", `?select=id,name,category,status,city_slug,created_at&order=created_at.desc&limit=30${since}`).catch(() => []),
     // Pedidos por WhatsApp: el checkout ya los registra en
     // analytics como menu_order; aquí solo se leen (11 dic 2026).
-    sb.get("analytics", "?select=id,biz_id,city_slug,created_at&event_type=eq.menu_order&order=created_at.desc&limit=30").catch(() => [])
+    sb.get("analytics", `?select=id,biz_id,city_slug,created_at&event_type=eq.menu_order&order=created_at.desc&limit=30${since}`).catch(() => [])
   ]);
 
   // Nombre y ciudad del negocio de cada pedido (la lista de
