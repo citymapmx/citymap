@@ -37,23 +37,37 @@ describe('espacio buscador → categorías del inicio', () => {
   const hero = read('../components/home/HomeHero.jsx');
 
   it('el buscador baja en modo no-búsqueda (marginTop 10 → 38 el 5 dic; 16 el 8 dic, ver abajo)', () => {
-    expect(hero).toContain('marginTop: search ? 76 : 16');
+    // 11 dic 2026, barra superior sólida: con barra el margen en
+    // búsqueda es 26 (el padding del hero ya creció el alto de la
+    // barra, 50 px) y el buscador queda en la misma posición absoluta;
+    // sin barra sigue 76. En no-búsqueda sigue 16.
+    expect(hero).toContain('marginTop: search ? (solidTopBar ? 26 : 76) : 16');
   });
 
   it('en modo búsqueda el buscador no cambia (sigue 76)', () => {
-    expect(hero).toContain('marginTop: search ? 76 : 16');
+    // 11 dic 2026, barra superior sólida: con barra el margen en
+    // búsqueda es 26 (el padding del hero ya creció el alto de la
+    // barra, 50 px) y el buscador queda en la misma posición absoluta;
+    // sin barra sigue 76. En no-búsqueda sigue 16.
+    expect(hero).toContain('marginTop: search ? (solidTopBar ? 26 : 76) : 16');
   });
 
   it('hueco clima→buscador (8 dic 2026, reporte de Jonathan, captura de Vancouver): 38 px era demasiado aire entre la línea «☀️ N°» y la píldora; con marginTop 16 queda en 16 px medidos a 390 px, y el hueco buscador→categorías queda en 39 px (el contenido ya supera el minHeight 228, que no se toca)', () => {
-    expect(hero).toContain('marginTop: search ? 76 : 16');
+    // 11 dic 2026, barra superior sólida: con barra el margen en
+    // búsqueda es 26 (el padding del hero ya creció el alto de la
+    // barra, 50 px) y el buscador queda en la misma posición absoluta;
+    // sin barra sigue 76. En no-búsqueda sigue 16.
+    expect(hero).toContain('marginTop: search ? (solidTopBar ? 26 : 76) : 16');
     expect(hero).toContain('minHeight: 228');
   });
 
   it('el alto del hero no se recorta: minHeight sigue en 228', () => {
-    const m = hero.match(/ref=\{heroRef\} style=\{\{([^}]+)\}\}/);
+    const m = hero.match(/ref=\{heroRef\} style=\{\{([\s\S]*?)\}\}>/);
     expect(m, 'el div del hero (ref={heroRef}) debe existir').toBeTruthy();
     expect(m[1]).toContain('minHeight: 228');
-    expect(m[1]).toContain('padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px"');
+    // 11 dic 2026, barra superior sólida: con barra el padding superior
+    // crece el alto de la barra; sin barra es el de siempre.
+    expect(hero).toContain('padding: solidTopBar ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + 10}px) 20px 20px` : "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px"');
   });
 
   it('el desvanecido largo de la foto no se toca (máscara 50%→100%)', () => {

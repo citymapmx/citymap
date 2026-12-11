@@ -15,15 +15,17 @@ describe('foto del hero más alta (desvanecido termina más abajo)', () => {
   const hero = read('../components/home/HomeHero.jsx');
 
   it('el contenedor del hero tiene minHeight 228 (175 px de contenido + 30%)', () => {
-    const m = hero.match(/ref=\{heroRef\} style=\{\{([^}]+)\}\}/);
+    const m = hero.match(/ref=\{heroRef\} style=\{\{([\s\S]*?)\}\}>/);
     expect(m, 'el div del hero (ref={heroRef}) debe existir').toBeTruthy();
     expect(m[1]).toContain('minHeight: 228');
   });
 
   it('es un mínimo, no una altura fija: el contenido puede crecer y el safe-area grande ya lo alarga', () => {
-    const m = hero.match(/ref=\{heroRef\} style=\{\{([^}]+)\}\}/);
+    const m = hero.match(/ref=\{heroRef\} style=\{\{([\s\S]*?)\}\}>/);
     expect(m[1]).not.toMatch(/(^|,\s*)height: 228/);
-    expect(m[1]).toContain('padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px"');
+    // 11 dic 2026, barra superior sólida: con barra el padding superior
+    // crece el alto de la barra; sin barra es el de siempre.
+    expect(hero).toContain('padding: solidTopBar ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + 10}px) 20px 20px` : "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px"');
   });
 
   it('la máscara del desvanecido largo sigue intacta (opaca hasta el 50%, transparente al 100%)', () => {
@@ -37,6 +39,10 @@ describe('foto del hero más alta (desvanecido termina más abajo)', () => {
   });
 
   it('el buscador bajó 28 px dentro del hero (5 dic 2026: hueco buscador→categorías de 72,6 a 44,6 px); el alto y el desvanecido no se tocan. El 8 dic 2026 el marginTop pasó de 38 a 16 por el hueco clima→buscador (38 px de aire entre «☀️ N°» y la píldora)', () => {
-    expect(hero).toContain('marginTop: search ? 76 : 16');
+    // 11 dic 2026, barra superior sólida: con barra el margen en
+    // búsqueda es 26 (el padding del hero ya creció el alto de la
+    // barra, 50 px) y el buscador queda en la misma posición absoluta;
+    // sin barra sigue 76. En no-búsqueda sigue 16.
+    expect(hero).toContain('marginTop: search ? (solidTopBar ? 26 : 76) : 16');
   });
 });
