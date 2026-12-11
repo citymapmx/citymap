@@ -36,7 +36,8 @@ describe('Menú: leyenda USD al pie', () => {
   it('la moneda sale de la ciudad del negocio con currencyForCity', () => {
     expect(storeSrc).toContain("import { currencyForCity } from '../../lib/domain.js'");
     expect(storeSrc).toContain('currencyForCity(business?.city_slug, cities || [])');
-    expect(storeSrc).toContain('const { globalFavCounts, cities } = useDataStore()');
+    // Selector fino (tanda 3): cities sin suscribirse a todo el store.
+    expect(storeSrc).toContain('const cities = useDataStore(s => s.cities);');
   });
 
   it('la leyenda va al pie, después del aviso legal y antes del logo', () => {

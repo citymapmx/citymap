@@ -186,7 +186,7 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
     return () => { hiRes.onload = null; };
   }, [coverUrl]);
   
-  const { handleCardTap, reviews, loadExperienceReviews, postExperienceReview, showReview, setShowReview, reviewStar, setReviewStar, reviewText, setReviewText, reviewImgFile, setReviewImgFile, reviewImgLoading, toggleLikeReview, sb, isAdmin, toast$ } = useAppContext();
+  const { handleCardTap, reviews, loadExperienceReviews, postExperienceReview, showReview, setShowReview, reviewStar, setReviewStar, reviewTextRef, reviewImgFile, setReviewImgFile, reviewImgLoading, toggleLikeReview, sb, isAdmin, toast$ } = useAppContext();
   // Valoración real de las reseñas internas: promedio de estrellas de
   // quienes ya dejaron reseña. Si no hay reseñas, no se pinta ninguna
   // estrella (nunca «0 de 5 estrellas»).
@@ -798,7 +798,7 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
 
           {showReview && <div style={{ background: dark ? "rgba(255,255,255,0.03)" : "#f9fafb", borderRadius: 12, padding: 14, marginBottom: 16, border: `1px solid ${T.border}` }}>
             <div style={{ display: "flex", gap: 4, marginBottom: 10 }}>{[1, 2, 3, 4, 5].map(s => <button key={s} onClick={() => setReviewStar(s)} style={{ background: "none", border: "none", cursor: "pointer", padding: 2 }}><Icon name={s <= reviewStar ? "star_f" : "star"} size={24} color={s <= reviewStar ? T.text : T.sub} style={{ marginTop: -2 }} /></button>)}</div>
-            <textarea className="inp" rows={3} style={{ resize: "none", marginBottom: 10, background: dark ? "rgba(255,255,255,0.05)" : "#fff", color: T.text, border: `1px solid ${T.border}` }} placeholder={t("revista_comparte_experiencia_placeholder", "Comparte tu experiencia…")} value={reviewText} onChange={e => setReviewText(e.target.value)} />
+            <textarea className="inp" rows={3} style={{ resize: "none", marginBottom: 10, background: dark ? "rgba(255,255,255,0.05)" : "#fff", color: T.text, border: `1px solid ${T.border}` }} placeholder={t("revista_comparte_experiencia_placeholder", "Comparte tu experiencia…")} defaultValue={reviewTextRef.current} onChange={e => { reviewTextRef.current = e.target.value; }} />
             
             {reviewImgFile && (
               <div style={{ position: "relative", width: 80, height: 80, marginBottom: 10, borderRadius: 8, overflow: "hidden", border: `1px solid ${T.border}` }}>

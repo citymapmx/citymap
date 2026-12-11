@@ -8,8 +8,9 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const storeSrc = read('../components/store/BusinessStore.jsx');
 
 vi.mock('../hooks/useCart.js', () => ({
-  useCart: () => ({
-    items: [],
+  useCart: (sel) => {
+
+    const s = {    items: [],
     isOpen: false,
     setIsOpen: vi.fn(),
     addItem: vi.fn(),
@@ -17,7 +18,11 @@ vi.mock('../hooks/useCart.js', () => ({
     updateQuantity: vi.fn(),
     clearCart: vi.fn(),
     getCartTotal: () => 0,
-  }),
+  };
+
+    return typeof sel === 'function' ? sel(s) : s;
+
+  },
   calculateItemTotal: () => 0,
 }));
 vi.mock('../store/useUIStore.js', () => ({
@@ -41,7 +46,7 @@ vi.mock('../store/useDataStore.js', () => ({
   },
 }));
 vi.mock('../store/useAuthStore.js', () => ({
-  useAuthStore: () => ({ user: null, setShowAuth: vi.fn() }),
+  useAuthStore: (sel) => { const s = { user: null, setShowAuth: vi.fn() }; return typeof sel === 'function' ? sel(s) : s; },
 }));
 vi.mock('../lib/supabase.js', () => ({ sb: { get: vi.fn() } }));
 

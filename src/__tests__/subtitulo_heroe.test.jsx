@@ -238,9 +238,12 @@ describe('subtítulo en inglés cuando el idioma activo es inglés', () => {
     }
   });
 
-  it('HomeHero calcula el subtítulo en cada render, sin useMemo sobre [t]', () => {
+  it('HomeHero calcula el subtítulo por firma del reloj, sin useMemo sobre [t]', () => {
     const src = read('../components/home/HomeHero.jsx');
-    expect(src).toContain('const contextMessage = getHeroSubtitle(t, now, { timezone: cityTimezone, utcOffsetSeconds: cityClock.utcOffsetSeconds, weather });');
+    // Tanda 3 (hallazgo 8): el hero se suscribe al texto resultante;
+    // el selector captura t/clima/zona vigentes, así el diccionario
+    // diferido entra en cuanto llega, sin repintar cada minuto.
+    expect(src).toContain('getHeroSubtitle(t, s.now, { ...opts, weather })');
     expect(src).not.toContain('useMemo(() => getHeroSubtitle(t)');
   });
 

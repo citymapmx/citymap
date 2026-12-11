@@ -227,6 +227,18 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // Rumbo aplicado al mapa (para la aguja de la brújula: el norte en
   // pantalla queda a -rumbo).
   const [appliedMapHeading, setAppliedMapHeading] = useState(0);
+  // Espejo en ref (tanda 3, hallazgo 14): el intervalo de giro
+  // llamaba setAppliedMapHeading cada 60 ms aunque el rumbo no
+  // hubiera cambiado, repintando GMap ~16 veces por segundo. Solo
+  // se avisa a React cuando el rumbo aplicado cambia de verdad; la
+  // aguja de la brújula se mueve igual.
+  const appliedMapHeadingRef = useRef(0);
+  const applyMapHeading = (value) => {
+    if (appliedMapHeadingRef.current !== value) {
+      appliedMapHeadingRef.current = value;
+      setAppliedMapHeading(value);
+    }
+  };
   // Modo «explorar» en navegación (30 nov 2026, análisis de la
   // sección): si el usuario arrastra el mapa, el seguimiento se pausa
   // para que pueda mirar la ruta que viene; la flecha sigue
@@ -235,6 +247,12 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // zoom libre en navegación). La brújula (recenterOnUser) lo
   // reanuda, y también se reanuda solo tras 15 s sin tocar el mapa.
   const navFollowRef = useRef(true);
+  // Despertar del loop rAF (tanda 3, hallazgo 14): el loop duerme
+  // cuando la flecha y la cámara ya llegaron a su objetivo y
+  // despierta con cada fix nuevo o al reanudar el seguimiento. El
+  // deslizamiento (tau 350 ms) no cambia: solo deja de gastar
+  // frames quieto.
+  const navLoopWakeRef = useRef(null);
   const navActiveRef = useRef(navActive);
   navActiveRef.current = navActive;
   const navResumeTimerRef = useRef(null);
@@ -242,7 +260,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     navFollowRef.current = false;
     if (navResumeTimerRef.current) clearTimeout(navResumeTimerRef.current);
     navResumeTimerRef.current = setTimeout(() => {
-      if (navActiveRef.current) navFollowRef.current = true;
+      if (navActiveRef.current) { navFollowRef.current = true; navLoopWakeRef.current?.(); }
     }, 15000);
   };
   const radiusCircle = useRef(null);
@@ -739,6 +757,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       // no salta. El marcador lo mueve el loop, no este efecto.
       navTargetRef.current = { lat: navPosition.lat, lng: navPosition.lng };
     }
+    navLoopWakeRef.current?.();
     const heading = Number.isFinite(navHeading) ? navHeading : lastNavHeading.current;
     lastNavHeading.current = heading;
     // Mapa girado al rumbo: la flecha apunta arriba (0°); si no hay
@@ -769,6 +788,14 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     if (!ok || !map.current || !navActive) return;
     let rafId = 0;
     let lastMs = 0;
+    let running = false;
+    const schedule = () => {
+      if (running) return;
+      running = true;
+      lastMs = 0;
+      rafId = requestAnimationFrame(tick);
+    };
+    navLoopWakeRef.current = schedule;
     const tick = (nowMs) => {
       const dt = lastMs ? Math.max(0, nowMs - lastMs) : 0;
       lastMs = nowMs;
@@ -806,10 +833,28 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           if (center) navCameraRef.current = { lat: center.lat(), lng: center.lng() };
         }
       }
+      // Dormir si ya se llegó (tanda 3, hallazgo 14): flecha en el
+      // objetivo y cámara quieta (o sin seguimiento) = no gastar
+      // más frames hasta el siguiente fix, que despierta el loop.
+      const settled = !target || !marker || (
+        navDisplayRef.current &&
+        navDisplayRef.current.lat === target.lat &&
+        navDisplayRef.current.lng === target.lng &&
+        (!navFollowRef.current || !navCameraRef.current || !map.current ||
+          !camMoved({ lat: map.current.getCenter()?.lat(), lng: map.current.getCenter()?.lng() }, navCameraRef.current))
+      );
+      if (settled) {
+        running = false;
+        return;
+      }
       rafId = requestAnimationFrame(tick);
     };
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    schedule();
+    return () => {
+      cancelAnimationFrame(rafId);
+      running = false;
+      if (navLoopWakeRef.current === schedule) navLoopWakeRef.current = null;
+    };
   }, [ok, mapReady, navActive]);
 
   // Giro del mapa con el rumbo en navegación (30 nov 2026, Jonathan:
@@ -836,11 +881,11 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       const cur = Number.isFinite(m.getHeading?.()) ? m.getHeading() : 0;
       const next = smoothMapHeading(cur, target);
       if (next !== cur) m.setHeading(next);
-      setAppliedMapHeading(next);
+      applyMapHeading(next);
       if (Math.abs(headingDelta(next, target)) <= NAV_MAP_HEADING_DEAD_ZONE_DEG) {
         if (next !== target) {
           m.setHeading(target);
-          setAppliedMapHeading(target);
+          applyMapHeading(target);
         }
         clearInterval(id);
       }
@@ -865,7 +910,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // ponía cada fix de GPS y el pellizco para alejar se revertía solo.
   useEffect(() => {
     if (navActive) {
-      navFollowRef.current = true;
+      navFollowRef.current = true; navLoopWakeRef.current?.();
       if (navResumeTimerRef.current) clearTimeout(navResumeTimerRef.current);
       setNavNorthUp(false);
       if (map.current && map.current.getZoom() < 18) {
@@ -1789,7 +1834,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   const recenterOnUser = (opts) => {
     const pos = navPosition || userLocation;
     if (!map.current || !pos?.lat || !pos?.lng) return;
-    navFollowRef.current = true;
+    navFollowRef.current = true; navLoopWakeRef.current?.();
     if (navResumeTimerRef.current) clearTimeout(navResumeTimerRef.current);
     if (navActiveRef.current) {
       // Volver al giro con el rumbo (norte arriba = false): el tap

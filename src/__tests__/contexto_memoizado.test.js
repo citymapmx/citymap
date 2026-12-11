@@ -93,8 +93,10 @@ describe('punto 5: appContextValue memoizado', () => {
     // …y sus dependencias incluyen el estado que leen en vivo, para que
     // el cierre no publique ni guarde con valores viejos.
     expect(appJs).toMatch(/const toggleSaveEvent = useCallback\([\s\S]*?\}, \[user, savedEventIds, toast\$, setShowAuth, setSavedEventIds\]\)/);
-    expect(appJs).toMatch(/const postReview = useCallback\([\s\S]*?\}, \[user, profile, reviewStar, reviewImgFile, reviewText, mapPins, activeCity, loadReviews, toast\$/);
-    expect(appJs).toMatch(/const postExperienceReview = useCallback\([\s\S]*?\}, \[user, profile, reviewStar, reviewImgFile, reviewText, loadExperienceReviews, toast\$/);
+    // El texto de la reseña vive en un ref (tanda 3, hallazgo 12):
+    // ya no es dependencia porque se lee en vivo del ref al publicar.
+    expect(appJs).toMatch(/const postReview = useCallback\([\s\S]*?\}, \[user, profile, reviewStar, reviewImgFile, mapPins, activeCity, loadReviews, toast\$/);
+    expect(appJs).toMatch(/const postExperienceReview = useCallback\([\s\S]*?\}, \[user, profile, reviewStar, reviewImgFile, loadExperienceReviews, toast\$/);
     expect(appJs).toMatch(/const toggleLikeReview = useCallback\([\s\S]*?\}, \[user, setReviews, setShowAuth\]\)/);
     expect(appJs).toMatch(/const requestLocation = useCallback\([\s\S]*?\}, \[toast\$, t, setUserCoords\]\)/);
     expect(appJs).toMatch(/const navigate = useCallback\([\s\S]*?\}, \[location, activeCity, cities, setShowCountryPicker/);

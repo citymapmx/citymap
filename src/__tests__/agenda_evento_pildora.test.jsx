@@ -28,7 +28,7 @@ describe('Agenda de la ficha: evento más grande, centrado y con píldora (10 di
   });
 
   it('la píldora usa el mismo texto que el inicio: formatWheelDayPill', () => {
-    expect(detail).toContain("import { formatWheelDayPill } from \"../lib/eventListing.js\"");
+    expect(detail).toContain("import { formatWheelDayPill, eventCalendarDay } from \"../lib/eventListing.js\"");
     expect(agenda).toContain('formatWheelDayPill(ev, { today: eventDayKey(new Date(), window.CITY_TZ), lang })');
     expect(detail).toContain("import { eventDayKey } from \"../lib/homeEventSelection.js\"");
   });

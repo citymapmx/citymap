@@ -4,7 +4,7 @@ import {isCatalogBusiness} from '../lib/storePresentation.js';
 import BusinessHours from '../components/detail/BusinessHours.jsx';
 import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { bookingButtonState } from "../lib/bookingButtonState.js";
-import { formatWheelDayPill } from "../lib/eventListing.js";
+import { formatWheelDayPill, eventCalendarDay } from "../lib/eventListing.js";
 import { eventDayKey } from "../lib/homeEventSelection.js";
 import { useQuery } from "@tanstack/react-query";
 import { useGMapsStatus } from "../components/map/useGMaps.js";
@@ -106,7 +106,7 @@ export default function DetailView() {
 
   
   
-  const { viewStyle, selected, setView, setFade, navigate, T, favIds, toggleFav, goWhatsApp, goDir, doShare, setReviewStar, setReviewText, setShowReview, biz, showGallery, setShowGallery, callPhone, setMapPin, setShowMenuGallery, goWeb, trackEvent, setSelectedEvent, handleEventTap, showReview, reviewStar, reviewText, postReview, isAdmin, setBiz, setSelected, toggleLikeReview, setClaimBiz, reviewImgFile, setReviewImgFile, reviewImgLoading, city, cats } = ctx;
+  const { viewStyle, selected, setView, setFade, navigate, T, favIds, toggleFav, goWhatsApp, goDir, doShare, setReviewStar, setShowReview, biz, showGallery, setShowGallery, callPhone, setMapPin, setShowMenuGallery, goWeb, trackEvent, setSelectedEvent, handleEventTap, showReview, reviewStar, reviewTextRef, postReview, isAdmin, setBiz, setSelected, toggleLikeReview, setClaimBiz, reviewImgFile, setReviewImgFile, reviewImgLoading, city, cats } = ctx;
   const isOpen = (b) => isOpenNow(b, city?.timezone || "America/Mexico_City");
 
   // F2-P1 (4 dic 2026): la consulta completa del negocio se define
@@ -203,7 +203,17 @@ export default function DetailView() {
     enabled: !!selected?.id && ["pro", "premium", "elite", "fideliza"].includes(selected?.plan),
     staleTime: HAS_MENU_STALE_TIME
   });
-  const now = useTimeStore(s => s.now);
+  // Reloj por firma (tanda 3, hallazgo 8): la ficha solo depende de
+  // la hora para el estado de horario (abierto/cerrado y su texto) y
+  // para el «Hoy» del horario semanal. Suscribirse a `now` repintaba
+  // la ficha entera cada minuto; ahora solo repinta si cambia el
+  // estado o el día en la zona de la ciudad.
+  const scheduleSig = useTimeStore(s => {
+    const info = getSmartScheduleInfo(business, window.CITY_TZ, s.now);
+    return JSON.stringify([info.text, info.color, !!info.hidden]);
+  });
+  const todayKey = useTimeStore(s => eventCalendarDay(s.now, window.CITY_TZ));
+  void scheduleSig; void todayKey;
 
   const [googleData, setGoogleData] = useState(null);
   const [googleReviewsLoading, setGoogleReviewsLoading] = useState(false);
@@ -580,7 +590,7 @@ export default function DetailView() {
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px 16px", marginTop: 8 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                       {!business.is_place && (() => {
-                        const smartSt = getSmartScheduleInfo(business, window.CITY_TZ, now);
+                        const smartSt = getSmartScheduleInfo(business, window.CITY_TZ, new Date()); // scheduleSig/todayKey fuerzan el repintado al cambiar
                         if (smartSt.hidden) return null;
                         return (
                           <>
@@ -1112,7 +1122,7 @@ export default function DetailView() {
           {/* Location & Schedule Native Style */}
           <div style={{ display: "flex", flexDirection: "column", padding: "0 20px" }}>
             
-            <BusinessHours business={business} T={T} text={dText} sub={dSub} border={isElite ? "rgba(255,255,255,0.1)" : T.border} timeZone={window.CITY_TZ} now={now} />
+            <BusinessHours business={business} T={T} text={dText} sub={dSub} border={isElite ? "rgba(255,255,255,0.1)" : T.border} timeZone={window.CITY_TZ} />
 
             {/* Ubicación Row */}
             {(!business.hide_location && business.address && business.address.trim() !== '') && <div style={{ padding: "20px 0", borderBottom: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : T.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
@@ -1255,7 +1265,7 @@ export default function DetailView() {
 
             {showReview && <div style={{ background: dBg, borderRadius: 12, padding: 14, marginBottom: 16, border: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : T.border}` }}>
               <div style={{ display: "flex", gap: 4, marginBottom: 10 }}>{[1, 2, 3, 4, 5].map(s => <button key={s} onClick={() => setReviewStar(s)} style={{ background: "none", border: "none", cursor: "pointer", padding: 2 }}><Icon name={s <= reviewStar ? "star_f" : "star"} size={24} color={s <= reviewStar ? T.text : T.sub} style={{ marginTop: -2 }} /></button>)}</div>
-              <textarea className="inp" rows={3} style={{ resize: "none", marginBottom: 10 }} placeholder={t('detalle_placeholder_experiencia', 'Comparte tu experiencia…')} value={reviewText} onChange={e => setReviewText(e.target.value)} />
+              <textarea className="inp" rows={3} style={{ resize: "none", marginBottom: 10 }} placeholder={t('detalle_placeholder_experiencia', 'Comparte tu experiencia…')} defaultValue={reviewTextRef.current} onChange={e => { reviewTextRef.current = e.target.value; }} />
               
               {reviewImgFile && (
                 <div style={{ position: "relative", width: 80, height: 80, marginBottom: 10, borderRadius: 8, overflow: "hidden", border: `1px solid ${T.border}` }}>

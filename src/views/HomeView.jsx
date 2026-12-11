@@ -56,6 +56,7 @@ import MenuCarousel from "../components/home/MenuCarousel.jsx";
 import { getDailyScore, getKm, createSlug, cleanCityPrefix, CAT_EMOJI } from '../lib/utils.js';
 import { FONT_BIZ } from '../lib/constants.js';
 import useTimeStore from '../store/useTimeStore.js';
+import { localHourKey, utcDayKey, openStatesSignature } from '../lib/timeSignature.js';
 import CityEmptyState from '../components/CityEmptyState.jsx';
 
 // Removed FloatingParticles
@@ -109,8 +110,6 @@ export default function HomeView({ isBackground }) {
   const user = useAuthStore(s => s.user);
   const setShowAuth = useAuthStore(s => s.setShowAuth);
 
-  const now = useTimeStore(s => s.now);
-  
   const { t, lang } = useTranslation();
 
   const getCategoryDesc = React.useCallback((catId, catLabel, cityLabel) => {
@@ -141,6 +140,22 @@ export default function HomeView({ isBackground }) {
 
   
   const { businessListReady = true, businessListError = false, viewStyle, cityImg, locating, detectCity, city, isAdmin, setShowAdmin, search, setSearch, setShowAddBiz, activeCat, setActiveCat, T, displayList, businessTotalCount, userCoords, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, requestLocation, allNearby, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, biz, AutoSlider, detectedTown, detectedState, setSelectedEvent } = ctx;
+
+  // Reloj por firma (11 dic 2026, auditoría de desperdicio, tanda 3,
+  // hallazgo 8): antes `now` cambiaba cada minuto y repintaba todo
+  // el inicio e invalidaba los memos que filtran la ciudad por
+  // horario. Ahora solo se repinta si cambia la hora (franja), el
+  // día (banners) o el estado abierto/cerrado de algún negocio del
+  // pool (listas por horario y antojos) — ninguna transición se
+  // pierde, porque la firma se recalcula en cada tick.
+  const timePool = timeBasedBiz.length > 0 ? timeBasedBiz : mapPins;
+  const nowHour = useTimeStore(s => localHourKey(s.now));
+  const todayUtc = useTimeStore(s => utcDayKey(s.now));
+  const openSigSelector = React.useCallback(
+    s => openStatesSignature(timePool, city?.timezone || "America/Mexico_City", s.now),
+    [timePool, city?.timezone]
+  );
+  const openSig = useTimeStore(openSigSelector);
 
   const recoveryLocation = useLocation();
   const [ratedRecoveryStatus, setRatedRecoveryStatus] = React.useState(null);
@@ -300,11 +315,10 @@ export default function HomeView({ isBackground }) {
   }, [allNearby, nearbyRadius, nearbyFilter, activeCat, isOpen]);
 
   const timeBasedListsMemo = React.useMemo(() => {
-    // `now` es el reloj global (cambia cada minuto): la franja y el
-    // «abierto ahora» se re-evalúan con la hora actual en vez de quedar
-    // congelados hasta que algo recargue los pines (3ª pasada de
-    // fluidez, 28 nov 2026).
-    const h = now.getHours();
+    // La franja sale de la hora (nowHour) y el «abierto ahora» de la
+    // firma de estados (openSig): se re-evalúan al cambiar la hora o
+    // al abrir/cerrar un negocio, sin repintar cada minuto (tanda 3).
+    const h = nowHour;
     const { key: slotKey, title: listTitle } = getTimeSlot(h);
 
     // El pool es la lista por horario (todos los negocios de la ciudad, sin
@@ -335,7 +349,8 @@ export default function HomeView({ isBackground }) {
     const showActiva = h >= 6 && h < 18;
 
     return { listTitle, slotKey, timeList, sportsList, showActiva };
-  }, [mapPins, timeBasedBiz, activeCity, now, userCoords]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- openSig es el disparador: al abrir/cerrar un negocio se re-evalúa el «abierto ahora»
+  }, [mapPins, timeBasedBiz, activeCity, nowHour, openSig, userCoords]);
 
   // «¿Qué se te antoja?» — mismo pool que las listas por horario
   // (toda la ciudad, respaldo mapPins) y mismo «abierto ahora» de la
@@ -344,10 +359,11 @@ export default function HomeView({ isBackground }) {
   const antojosGroups = React.useMemo(() => {
     const pool = timeBasedBiz.length > 0 ? timeBasedBiz : mapPins;
     return deriveAntojos(pool.filter(b => isNear(b, userCoords, activeCity)), isOpen);
-  }, [mapPins, timeBasedBiz, activeCity, isOpen, now, userCoords]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- openSig es el disparador, igual que en las listas por horario
+  }, [mapPins, timeBasedBiz, activeCity, isOpen, openSig, userCoords]);
 
   const activeBannersMemo = React.useMemo(() => {
-    const today = now.toISOString().split("T")[0];
+    const today = todayUtc;
     const todayMD = today.slice(5);
     return banners.filter(bn => {
       if (!bn) return false;
@@ -363,7 +379,7 @@ export default function HomeView({ isBackground }) {
       if (!bn.img_url) return false;
       return true;
     });
-  }, [banners, activeCity, now, userCoords]);
+  }, [banners, activeCity, todayUtc, userCoords]);
 
   // El SEO de la página (título, descripción, canónica) lo pone
   // useAppSEO en App.jsx — aquí NO se calcula: las variables
@@ -398,7 +414,7 @@ export default function HomeView({ isBackground }) {
   return (
     <div data-city-home={activeCity} style={{ paddingBottom: 84, position: "relative", ...viewStyle }}>
           {/* ── HERO HEADER ── */}
-          <HomeHero dark={dark} T={T} t={t} search={search} setSearch={setSearch} locating={locating} detectCity={detectCity} userCoords={userCoords} dbReady={dbReady} cats={cats} activeCat={activeCat} setActiveCat={setActiveCat} activeCity={activeCity} city={city} cities={cities} haptic={haptic} detectedTown={detectedTown} onSurprise={() => { haptic("light"); setShowSurprise(true); }} navigate={navigate} cityImg={cityImg} now={now} />
+          <HomeHero dark={dark} T={T} t={t} search={search} setSearch={setSearch} locating={locating} detectCity={detectCity} userCoords={userCoords} dbReady={dbReady} cats={cats} activeCat={activeCat} setActiveCat={setActiveCat} activeCity={activeCity} city={city} cities={cities} haptic={haptic} detectedTown={detectedTown} onSurprise={() => { haptic("light"); setShowSurprise(true); }} navigate={navigate} cityImg={cityImg} />
 
           {/* ── DEL DÍA (8 dic 2026) ── solo el menú del día. «Lo más
               buscado hoy» se quitó el 9 dic 2026 (se veía mal: solo las

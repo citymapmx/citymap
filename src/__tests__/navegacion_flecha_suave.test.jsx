@@ -183,7 +183,9 @@ describe('cableado: snap en MapView, loop en GMap, cruda para la lógica', () =>
 
   it('GMap anima la flecha con requestAnimationFrame y limpia el loop', () => {
     expect(gmapSrc).toContain('requestAnimationFrame(tick)');
-    expect(gmapSrc).toContain('return () => cancelAnimationFrame(rafId)');
+    // Limpieza del loop (tanda 3: el loop además duerme al llegar y
+    // despierta con cada fix; la limpieza sigue cancelando el frame).
+    expect(gmapSrc).toContain('cancelAnimationFrame(rafId);');
     // La posición animada vive en refs, no en estado (sin
     // re-renders por frame).
     expect(gmapSrc).toContain('navDisplayRef');

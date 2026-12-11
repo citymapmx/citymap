@@ -312,7 +312,8 @@ function contrastRatio(a, b) {
 describe('Menú público: el tema se adapta a todo (encabezado, píldoras, textos)', () => {
   it('sin estilo el menú nunca va en modo oscuro: fuerza la paleta clara', () => {
     const src = read('../components/store/BusinessStore.jsx');
-    expect(src).toContain('const { dark: appDark } = useUIStore();');
+    // Selector fino (tanda 3): dark sin suscribirse a todo el store.
+    expect(src).toContain('const appDark = useUIStore(s => s.dark);');
     expect(src).toContain('const dark = menuTheme ? appDark : false;');
     // Paleta clara (ignora el T oscuro que llegue) para el menú, la promo,
     // el modal de producto y el carrito.
