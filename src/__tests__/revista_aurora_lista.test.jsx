@@ -40,7 +40,7 @@ describe('aurora en la lista de Revista', () => {
   });
 
   it('las bandas del encabezado usan el cristal translúcido de la barra global en oscuro', () => {
-    expect(trips).toContain('background: dark ? "rgba(6,11,20,0.45)" : T.glassBg');
+    expect(trips).toContain('background: dark ? "rgba(6,11,20,0.82)" : T.glassBg');
     expect(trips).not.toContain('background: T.glassBg, backdropFilter: "blur(24px) saturate(180%)"');
   });
 

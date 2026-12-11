@@ -10,11 +10,12 @@ export default function BottomNav({ dark, navigate }) {
   const location = useLocation();
   // Propuesta A elegida por Jonathan (3 dic 2026): cristal oscuro en
   // modo oscuro, con los mismos valores del buscador del hero (PR #559):
-  // fondo rgba(45,45,49,0.55) + blur(24px), borde rgba(255,255,255,0.14),
+  // fondo rgba(45,45,49,0.82) + blur(8px) (cristal leve, 11 dic 2026),
+  // borde rgba(255,255,255,0.14),
   // texto #F4F4F5 e inactivo #A1A1AA (PR #577). Corrección de Jonathan
   // 3 dic 22:08: en modo CLARO la barra era oscura; ahí lleva el
-  // cristal claro de la propuesta B (fondo rgba(255,255,255,0.65) +
-  // blur 24 px, borde rgba(0,0,0,0.08)) con los iconos UN POCO MÁS
+  // cristal claro de la propuesta B (fondo rgba(255,255,255,0.82) +
+  // blur 8 px, borde rgba(0,0,0,0.08)) con los iconos UN POCO MÁS
   // OSCUROS que la B para que resalten (activa #18181B, inactiva
   // #52525B) y la pastilla gris suave rgba(0,0,0,0.08). La prop `dark`
   // vuelve a decidir los colores de la barra.
@@ -28,7 +29,7 @@ export default function BottomNav({ dark, navigate }) {
   const p = location.pathname;
 
   return (
-    <nav style={{ position: "fixed", bottom: 0, left: 0, right: 0, width: "100%", height: "calc(57px + env(safe-area-inset-bottom, 8px))", boxSizing: "border-box", background: dark ? "rgba(45,45,49,0.55)" : "rgba(255,255,255,0.65)", backdropFilter: "blur(24px)", WebkitBackdropFilter: "blur(24px)", borderTop: dark ? "1px solid rgba(255,255,255,0.14)" : "1px solid rgba(0,0,0,0.08)", display: "flex", alignItems: "center", justifyContent: "space-around", padding: "4px 12px", paddingBottom: "calc(4px + env(safe-area-inset-bottom, 8px))", zIndex: 50, boxShadow: "0 -4px 20px rgba(0,0,0,0.15)" }}>
+    <nav style={{ position: "fixed", bottom: 0, left: 0, right: 0, width: "100%", height: "calc(57px + env(safe-area-inset-bottom, 8px))", boxSizing: "border-box", background: dark ? "rgba(45,45,49,0.82)" : "rgba(255,255,255,0.82)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", borderTop: dark ? "1px solid rgba(255,255,255,0.14)" : "1px solid rgba(0,0,0,0.08)", display: "flex", alignItems: "center", justifyContent: "space-around", padding: "4px 12px", paddingBottom: "calc(4px + env(safe-area-inset-bottom, 8px))", zIndex: 50, boxShadow: "0 -4px 20px rgba(0,0,0,0.15)" }}>
       {[{ id: "home", icon: "home", label: t("inicio", "Inicio") }, { id: "mis-planes", icon: "newspaper", label: t("menu_revista", "Revista") }, { id: "map", icon: "map_svg", label: t("mapa", "Mapa") }, { id: "eventos", icon: "ticket", label: t("eventos", "Eventos") }, { id: "account", icon: "user", label: t("mi_perfil", "Mi Perfil") }].map(n => {
         let isActive = false;
         // INICIO-R11 (4 dic 2026): «Inicio» quedaba activo en /negocios,

@@ -39,8 +39,8 @@ describe('barra superior sólida en el inicio', () => {
 
   it('la barra global es sólida en el inicio desde arriba, igual al bajar y sin blur', () => {
     const app = read('../App.jsx');
-    expect(app).toContain('background: onCityHero ? solidHomeTopBarBackground(dark, T.bg) : scrolled ? (dark ? "rgba(6,11,20,0.45)" : T.bg) : "transparent"');
-    expect(app).toContain('backdropFilter: (!onCityHero && dark && scrolled) ? "blur(16px) saturate(1.3)" : "none"');
+    expect(app).toContain('background: onCityHero ? solidHomeTopBarBackground(dark, T.bg) : scrolled ? (dark ? "rgba(6,11,20,0.82)" : T.bg) : "transparent"');
+    expect(app).toContain('backdropFilter: (!onCityHero && dark && scrolled) ? "blur(8px) saturate(1.2)" : "none"');
     expect(app).toContain('borderBottom: (scrolled || onCityHero) ? (dark ? "1px solid rgba(255,255,255,0.10)" : "1px solid rgba(0,0,0,0.05)") : "1px solid transparent"');
     // Misma altura de siempre: no hay salto al bajar.
     expect(app).toContain('height: "calc(50px + env(safe-area-inset-top, 0px))"');

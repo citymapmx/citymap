@@ -101,7 +101,7 @@ export default function ToursView({ T, dark, cities, initialTours }) {
         <link rel="canonical" href="https://citymap.mx/tours" />
       </Helmet>
       {/* Cabecera como la de Revista: logotipo + etiqueta al lado */}
-      <div style={{ position: 'sticky', top: 0, zIndex: 40, background: dark ? "rgba(6,11,20,0.45)" : T.glassBg, backdropFilter: 'blur(24px) saturate(180%)', WebkitBackdropFilter: 'blur(24px) saturate(180%)', borderBottom: `1px solid ${T.glassBorder}` }}>
+      <div style={{ position: 'sticky', top: 0, zIndex: 40, background: dark ? "rgba(6,11,20,0.82)" : T.glassBg, backdropFilter: 'blur(8px) saturate(140%)', WebkitBackdropFilter: 'blur(8px) saturate(140%)', borderBottom: `1px solid ${T.glassBorder}` }}>
         <div style={{ padding: 'calc(env(safe-area-inset-top, 0px) + 10px) 20px 10px', textAlign: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
             <img

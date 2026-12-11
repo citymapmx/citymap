@@ -26,9 +26,9 @@ describe('buscador del hero con cristal tintado (D en oscuro, C+A en claro)', ()
     // Oscuro: celeste → gris oscuro → violeta. Claro: blanco sólido
     // #FFFFFF (la D en claro quedó reemplazada por la C).
     // Blur 24px + saturate(160%) solo en oscuro.
-    expect(heroSrc).toContain('linear-gradient(115deg, rgba(56,150,255,0.30), rgba(45,45,49,0.42) 55%, rgba(150,90,255,0.22))');
+    expect(heroSrc).toContain('linear-gradient(115deg, rgba(56,150,255,0.45), rgba(45,45,49,0.72) 55%, rgba(150,90,255,0.40))');
     expect(heroSrc).toContain("' : '#FFFFFF'");
-    expect(heroSrc).toContain("backdrop-filter: ${dark ? 'blur(24px) saturate(160%)' : 'none'};");
+    expect(heroSrc).toContain("backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'};");
     // Bordes: D en oscuro, C en claro; el borde viejo del cristal
     // negro ya no está.
     expect(heroSrc).toContain("1px solid rgba(147,197,253,0.38)");
@@ -76,7 +76,7 @@ describe('buscador del hero con cristal tintado (D en oscuro, C+A en claro)', ()
 
   it('el buscador del muro no cambió su píldora (solo lo alcanza el componente compartido)', () => {
     const wallSrc = read('../views/GlobalHomeView.jsx');
-    expect(wallSrc).toContain("rgba(255,255,255,0.55)");
+    expect(wallSrc).toContain("rgba(255,255,255,0.82)");
   });
 
   it('en el render la pista lleva el azul y la lupa va en el color de cada modo', () => {
