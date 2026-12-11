@@ -327,7 +327,7 @@ export default function BusinessLanding({ T, dark, navigate, user, myBizList, on
         @media(min-width:900px){.business-landing .plans-card[data-plan="free"]{order:0}.business-landing .plans-card[data-plan="pro"]{order:1}.business-landing .plans-card[data-plan="elite"]{order:2}.business-landing .plans-card[data-plan="fideliza"]{order:3}.business-landing .ya-estan-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}}
         @media(prefers-reduced-motion:reduce){.business-landing *{scroll-behavior:auto!important;transition:none!important}}
       `}</style>
-      <header style={{ position: 'sticky', top: 0, zIndex: 10, background: dark ? 'rgba(22,22,23,.92)' : 'rgba(245,245,247,.92)', backdropFilter: 'blur(20px)', borderBottom: `1px solid ${line}` }}>
+      <header style={{ position: 'sticky', top: 0, zIndex: 10, background: dark ? 'rgba(22,22,23,.92)' : 'rgba(245,245,247,.92)', /* sin backdropFilter: con alfa 0.92 el blur ni se percibe y re-desenfocaba al hacer scroll (auditoría de desperdicio, 11 dic 2026) */ borderBottom: `1px solid ${line}` }}>
         <div style={{ maxWidth: 1140, margin: 'auto', padding: `${safeAreaTop(12)} 20px 12px`, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 62 }}>
           <img src="/logo-brand.png" alt="CityMap" width={87} height={26} style={{ height: 26, width: 'auto', objectFit: 'contain', filter: dark ? undefined : 'brightness(0)' }} />
         </div>

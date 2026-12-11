@@ -1340,7 +1340,15 @@ export default function MapView() {
   // esto solo saca lo que se coló por datos viejos (por `city_slug`,
   // sin rama de distancia: el caso #490 sigue pasando porque sus
   // negocios están registrados como Guadalajara).
-  const pinPool = (cityPinsFull.length ? cityPinsFull : mapPins).filter(b => belongsToActiveCity(b, activeCity));
+  // Memoizado de verdad (11 dic 2026, auditoría de desperdicio):
+  // sin useMemo este array nacía nuevo en cada render y derrotaba
+  // los memos de abajo (cityPins/displayedPins nunca acertaban), así
+  // que GMap re-corría el diff de marcadores de toda la ciudad en
+  // cada render — en navegación, con cada fix GPS.
+  const pinPool = useMemo(
+    () => (cityPinsFull.length ? cityPinsFull : mapPins).filter(b => belongsToActiveCity(b, activeCity)),
+    [cityPinsFull, mapPins, activeCity]
+  );
   // Memoizados: antes cada render de MapView (y de App) armaba arrays
   // nuevos y el memo de GMap (que exige businesses por identidad)
   // siempre fallaba, así que el mapa se re-corría entero por gusto.
@@ -1430,7 +1438,7 @@ export default function MapView() {
                 -webkit-background-clip: text;
                 -webkit-text-fill-color: transparent;
                 background-clip: text;
-                animation: expGradientFlow 4s linear infinite;
+                animation: expGradientFlow 4s linear 2;
                 font-weight: 900;
               }
               .exp-subtitle-anim {

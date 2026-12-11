@@ -6,6 +6,7 @@ import { SRCSET_CARD, getThumbUrl } from "../../lib/utils.js";
 import { useUIStore } from "../../store/useUIStore.js";
 import { useDataStore } from "../../store/useDataStore.js";
 import { useTranslation } from "../../hooks/useTranslation.js";
+import { useInViewport } from "../../hooks/useInViewport.js";
 import {
   MENU_CAROUSEL_BLOCK_HEIGHT,
   MENU_CAROUSEL_CARD_HEIGHT,
@@ -86,10 +87,11 @@ const slideVariants = {
 // forma de la tarjeta (foto a la izquierda, panel oscuro a la
 // derecha, sin animación); con caché solo se reserva el espacio en
 // blanco, sin esqueleto, hasta que llega el pool de negocios.
-function MenuCarouselPlaceholder({ height, skeleton, dark, T }) {
+function MenuCarouselPlaceholder({ height, skeleton, dark, T, viewportRef }) {
   const withDots = height === MENU_CAROUSEL_BLOCK_HEIGHT;
   return (
     <div
+      ref={viewportRef}
       data-menu-carousel-placeholder={skeleton ? "skeleton" : "reserved"}
       aria-hidden="true"
       style={{ margin: "6px 20px 8px", height, boxSizing: "border-box" }}
@@ -147,6 +149,11 @@ export default function MenuCarousel({ T }) {
   // primer pintado: decide si reservar el hueco y de qué altura.
   const [cityMemory, setCityMemory] = React.useState(() => readMenuCarouselCityMemory());
   const rememberedCity = cityMemory[activeCity] || null;
+  // Pausa fuera de pantalla (11 dic 2026, auditoría de desperdicio):
+  // sin autoplay ni precarga de fotos mientras el carrusel no se ve.
+  const [viewportRef, inView] = useInViewport();
+  const inViewRef = React.useRef(inView);
+  inViewRef.current = inView;
   const touchRef = React.useRef({ x: 0, y: 0, moved: false });
   const suppressClickRef = React.useRef(false);
   const autoplayRef = React.useRef(null);
@@ -262,6 +269,7 @@ export default function MenuCarousel({ T }) {
       onTick: () => { setDir(1); setIdx((prev) => (prev + 1) % count); },
     });
     autoplayRef.current = ctrl;
+    ctrl.setVisible(inViewRef.current);
     ctrl.start();
     return () => {
       ctrl.stop();
@@ -273,6 +281,10 @@ export default function MenuCarousel({ T }) {
   // MENU_CAROUSEL_RESUME_MS sin tocarlo (el controlador programa la
   // reanudación; si se vuelve a tocar antes, el temporizador reinicia).
   const pauseAutoplay = React.useCallback(() => { autoplayRef.current?.pause(); }, []);
+
+  // Al salir de pantalla el controlador se duerme (sin intervalo);
+  // al volver retoma, conservando la pausa por toque si la había.
+  React.useEffect(() => { autoplayRef.current?.setVisible(inView); }, [inView]);
 
   // Precarga de las fotos del slide actual Y del siguiente (10 dic
   // 2026, Jonathan: en Humo Parrilla el área de la foto se veía en
@@ -286,14 +298,14 @@ export default function MenuCarousel({ T }) {
   // 10 dic 2026: original 21 KB en 3,0 s; thumb 400w 7,5 KB en 1,1 s),
   // así que no se cambia a la directa.
   React.useEffect(() => {
-    if (count === 0) return;
+    if (count === 0 || !inView) return;
     const urls = new Set();
     for (const it of [displayItems[safeIdx], displayItems[(safeIdx + 1) % count]]) {
       if (!it?.photo) continue;
       for (const w of SRCSET_CARD) urls.add(getThumbUrl(it.photo, w));
     }
     urls.forEach((u) => { const img = new Image(); img.src = u; });
-  }, [displayItems, count, safeIdx]);
+  }, [displayItems, count, safeIdx, inView]);
 
   // Al cambiar de ciudad el carrusel vuelve al primero y reanuda.
   React.useEffect(() => { setIdx(0); setDir(1); autoplayRef.current?.reset(); }, [activeCity]);
@@ -327,6 +339,7 @@ export default function MenuCarousel({ T }) {
   if (placeholder) {
     return (
       <MenuCarouselPlaceholder
+        viewportRef={viewportRef}
         height={placeholder.height}
         skeleton={placeholder.skeleton}
         dark={dark}
@@ -390,7 +403,7 @@ export default function MenuCarousel({ T }) {
   const onDot = (i) => { pauseAutoplay(); goTo(i); };
 
   return (
-    <section aria-label={t("menu_carousel_titulo", "Menús para pedir")} style={{ margin: "6px 20px 8px" }}>
+    <section ref={viewportRef} aria-label={t("menu_carousel_titulo", "Menús para pedir")} style={{ margin: "6px 20px 8px" }}>
       <div style={{ borderRadius: 14, overflow: "hidden", position: "relative", height: MENU_CAROUSEL_CARD_HEIGHT, background: T.card, border: `1px solid ${T.border}` }}>
         <AnimatePresence initial={false} custom={dir}>
           <m.div

@@ -77,6 +77,11 @@ export function createMenuCarouselAutoplay({
   let resumeId = null;
   let paused = false;
   let started = false;
+  // Fuera de pantalla el autoplay se duerme (11 dic 2026, auditoría
+  // de desperdicio): sin intervalo ni reanudación corriendo mientras
+  // nadie lo ve. La pausa por toque se conserva: al volver a verse
+  // se reprograma su reanudación, no se pierde ni se adelanta.
+  let visible = true;
 
   const stopInterval = () => {
     if (intervalId !== null) { clearInterval(intervalId); intervalId = null; }
@@ -88,12 +93,24 @@ export function createMenuCarouselAutoplay({
   const clearResume = () => {
     if (resumeId !== null) { clearTimeout(resumeId); resumeId = null; }
   };
+  const maybeStart = () => {
+    if (started && !paused && visible) startInterval();
+    else stopInterval();
+  };
+  const scheduleResume = () => {
+    clearResume();
+    resumeId = setTimeout(() => {
+      resumeId = null;
+      paused = false;
+      maybeStart();
+    }, resumeMs);
+  };
 
   return {
     start() {
       if (started) return;
       started = true;
-      if (!paused) startInterval();
+      maybeStart();
     },
     stop() {
       started = false;
@@ -103,17 +120,24 @@ export function createMenuCarouselAutoplay({
     pause() {
       paused = true;
       stopInterval();
-      clearResume();
-      resumeId = setTimeout(() => {
-        resumeId = null;
-        paused = false;
-        if (started) startInterval();
-      }, resumeMs);
+      if (visible) scheduleResume();
+      else clearResume();
+    },
+    setVisible(next) {
+      visible = Boolean(next);
+      if (!visible) {
+        stopInterval();
+        clearResume();
+      } else if (paused) {
+        scheduleResume();
+      } else {
+        maybeStart();
+      }
     },
     reset() {
       clearResume();
       paused = false;
-      if (started) startInterval();
+      maybeStart();
     },
     isPaused() { return paused; },
   };

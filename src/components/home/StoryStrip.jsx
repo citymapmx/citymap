@@ -4,6 +4,7 @@ import SaveHeartButton from '../ui/SaveHeartButton.jsx';
 import { SRCSET_CARD } from '../../lib/utils.js';
 import { formatReviewCount } from '../../lib/googleRatings.js';
 import { prefersReducedMotion } from '../../lib/smoothScroll.js';
+import { useInViewport } from '../../hooks/useInViewport.js';
 
 // Tira tipo historias (PR #148; ajustes PR #149): las secciones
 // «Lugares increíbles» y «Restaurantes que debes conocer» del inicio
@@ -47,6 +48,9 @@ export default function StoryStrip({ items = [], T, t, onSelect, isSaved, onTogg
   // también vale).
   const [i, setI] = useState(() => Math.floor(Math.random() * STORY_MAX_ITEMS));
   const [paused, setPaused] = useState(false);
+  // Pausa fuera de pantalla (11 dic 2026, auditoría de desperdicio):
+  // la tira no avanza ni anima el zoom mientras no se ve.
+  const [viewportRef, inView] = useInViewport();
   // Sin transición durante el salto de la vuelta (del último al primero):
   // la pista no barre las 12 tarjetas de regreso.
   const [noAnim, setNoAnim] = useState(false);
@@ -92,7 +96,7 @@ export default function StoryStrip({ items = [], T, t, onSelect, isSaved, onTogg
   // reinicia el conteo, así nunca interrumpe al usuario a mitad de
   // mirar un lugar. Sin avance con prefers-reduced-motion, con la
   // pestaña oculta ni mientras se arrastra con el dedo.
-  const canAutoplay = total > 1 && !reduceMotion && !paused && dragX === null;
+  const canAutoplay = total > 1 && !reduceMotion && !paused && dragX === null && inView;
   useEffect(() => {
     if (!canAutoplay) return;
     const timer = window.setTimeout(() => advance(direction === 'prev' ? -1 : 1), intervalMs);
@@ -136,7 +140,7 @@ export default function StoryStrip({ items = [], T, t, onSelect, isSaved, onTogg
     : `transform ${SLIDE_MS}ms cubic-bezier(0.32, 0.72, 0, 1)`;
 
   return (
-    <div style={{ width: '100%' }}>
+    <div ref={viewportRef} style={{ width: '100%' }}>
       <article
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
@@ -184,7 +188,7 @@ export default function StoryStrip({ items = [], T, t, onSelect, isSaved, onTogg
                     intervalo de la tira, para que complete al cambiar. */}
                 <div
                   className={n === idx ? 'story-kenburns' : undefined}
-                  style={{ position: 'absolute', inset: 0, animationDuration: `${intervalMs}ms`, WebkitAnimationDuration: `${intervalMs}ms` }}
+                  style={{ position: 'absolute', inset: 0, animationDuration: `${intervalMs}ms`, WebkitAnimationDuration: `${intervalMs}ms`, animationPlayState: inView ? 'running' : 'paused' }}
                 >
                   {it.img ? (
                     <OptimizedImage

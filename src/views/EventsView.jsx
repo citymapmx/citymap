@@ -258,6 +258,24 @@ export default function EventsView() {
     return new Map(renderedEvents.slice(0, PAGE_SIZE).map((ev, i) => [ev.id, cascadeDelayS(i)]));
   }, [cascadeActive, renderedEvents]);
 
+  // Brillo de tarjetas pausado fuera de pantalla (11 dic 2026,
+  // auditoría de desperdicio): .card-shine barría cada 7,5 s en las
+  // 40–60 tarjetas cargadas, la mayoría fuera de vista. Mismo patrón
+  // que EventPeekCarousel en el inicio: IntersectionObserver por
+  // grupo de mes pone .card-shine-paused (App.jsx) mientras el grupo
+  // no se ve; al volver, el barrido es el mismo de siempre.
+  useEffect(() => {
+    const root = eventListRef.current;
+    if (!root || typeof IntersectionObserver === "undefined") return undefined;
+    const io = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        entry.target.classList.toggle('card-shine-paused', !entry.isIntersecting);
+      }
+    }, { threshold: 0 });
+    root.querySelectorAll('[data-shine-group]').forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [monthGroups, dark]);
+
   const hasActiveFilters = searchQuery.trim() !== "" || dateFilter !== "todos" || eventCategoryFilter !== "Todos" || priceFilter !== "todos" || sortBy !== "fecha";
   const activeFilterCount = (dateFilter !== "todos" ? 1 : 0) + (eventCategoryFilter !== "Todos" ? 1 : 0) + (priceFilter !== "todos" ? 1 : 0) + (sortBy !== "fecha" ? 1 : 0);
   const clearFilters = () => { setSearchQuery(""); setDateFilter("todos"); setCustomDate(""); setEventCategoryFilter("Todos"); setPriceFilter("todos"); setSortBy("fecha"); };
@@ -475,7 +493,7 @@ export default function EventsView() {
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
           background-clip: text;
-          animation: expGradientFlow 4s linear infinite;
+          animation: expGradientFlow 4s linear 2;
           font-weight: 900;
         }
         .exp-subtitle-anim {
@@ -647,7 +665,7 @@ export default function EventsView() {
             ) : (
               <div ref={eventListRef} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
                 {monthGroups.map((group, monthIndex) => (
-                  <div key={group.key} id={`mes-${group.key}`} style={{ scrollMarginTop: "calc(50px + env(safe-area-inset-top, 0px) + 12px)" }}>
+                  <div key={group.key} id={`mes-${group.key}`} data-shine-group="" style={{ scrollMarginTop: "calc(50px + env(safe-area-inset-top, 0px) + 12px)" }}>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10 }}>
                       <div style={{ display: "flex", alignItems: "baseline", gap: 8, minWidth: 0 }}>
                         <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: T.text, fontFamily: "var(--heading)", letterSpacing: "-0.3px" }}>{group.label}</h3>

@@ -274,7 +274,7 @@ export default memo(function HomeHero({
                   background-size: 200% auto;
                   -webkit-background-clip: text;
                   -webkit-text-fill-color: transparent;
-                  animation: heroGradientFlow 8s ease-in-out infinite;
+                  animation: heroGradientFlow 8s ease-in-out 2;
                 }
                 
               `}</style>
