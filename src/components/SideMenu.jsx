@@ -25,12 +25,16 @@ export default function SideMenu({ isOpen, onClose, T, dark, navigate, routerNav
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
             onClick={onClose}
             style={{
               position: 'fixed',
               inset: 0,
+              // Sin backdrop-filter (11 dic 2026, panel lento en gama
+              // baja): animar la opacidad de un fondo con blur obliga a
+              // re-difuminar toda la pantalla en cada frame mientras el
+              // panel se desliza. El oscurecido solo se compone en GPU.
               background: 'rgba(0,0,0,0.6)',
-              backdropFilter: 'blur(4px)',
               zIndex: 9999
             }}
           />
@@ -52,7 +56,8 @@ export default function SideMenu({ isOpen, onClose, T, dark, navigate, routerNav
               zIndex: 10000,
               display: 'flex',
               flexDirection: 'column',
-              boxShadow: '4px 0 24px rgba(0,0,0,0.1)'
+              boxShadow: '4px 0 24px rgba(0,0,0,0.1)',
+              willChange: 'transform'
             }}
           >
             <div style={{ padding: `${safeAreaTop(24)} 20px 24px`, borderBottom: `1px solid ${dark ? T.border : '#F1F5F9'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>

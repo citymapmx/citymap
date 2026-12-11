@@ -167,7 +167,7 @@ export default function CreateEventModal({ showCreateEvent, setShowCreateEvent }
     <div
       onClick={close}
       style={{
-        position: "fixed", inset: 0, background: "rgba(0,0,0,.55)", backdropFilter: "blur(8px)",
+        position: "fixed", inset: 0, background: "rgba(0,0,0,.55)",
         zIndex: 999999, display: "flex", alignItems: "center", justifyContent: "center", padding: 24,
       }}
     >

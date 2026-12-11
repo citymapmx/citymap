@@ -377,7 +377,7 @@ export default function EventsView() {
   const filterOverlay = (
     <div
       onClick={() => setSheetOpen(false)}
-      style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,0.6)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 16px", boxSizing: "border-box" }}
+      style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: "0 16px", boxSizing: "border-box" }}
     >
       <div role="dialog" aria-modal="true" aria-label={t("eventos_filtros", "Filtros de eventos")} className="scale-in-center" onClick={(e) => e.stopPropagation()} style={{ background: T.bg, width: "calc(100vw - 32px)", maxWidth: 460, borderRadius: 24, padding: "20px 20px calc(16px + env(safe-area-inset-bottom, 0px))", boxShadow: "0 24px 48px rgba(0,0,0,0.2)", maxHeight: "92dvh", overflowY: "auto", boxSizing: "border-box" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>

@@ -55,7 +55,7 @@ export default function EventReminderPrompt() {
   const eventLine = [event.title, whenLabel].filter(Boolean).join(' · ');
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 100010, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 22, boxSizing: 'border-box' }}>
-      <div aria-hidden="true" onClick={() => dismiss(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.55)', backdropFilter: 'blur(3px)', WebkitBackdropFilter: 'blur(3px)' }} />
+      <div aria-hidden="true" onClick={() => dismiss(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.55)' }} />
       <aside role="dialog" aria-modal="true" aria-label={t("eventos_recordar_aria", "Recordar evento guardado")} style={{ position: 'relative', width: '100%', maxWidth: 400, maxHeight: 'calc(100dvh - 44px)', overflowY: 'auto', boxSizing: 'border-box', background: T.white, color: T.text, borderRadius: 24, padding: '26px 22px 18px', boxShadow: '0 24px 60px rgba(0,0,0,.45)', textAlign: 'center' }}>
         <button type="button" aria-label={t("eventos_cerrar_recordatorio", "Cerrar opciones del evento guardado")} onClick={() => dismiss(null)} style={{ position: 'absolute', top: 10, right: 10, width: 40, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', border: 0, borderRadius: '50%', background: 'transparent', color: T.sub, padding: 0, cursor: 'pointer', fontSize: 20, lineHeight: 1 }}>×</button>
         <div aria-hidden="true" style={{ width: 54, height: 54, borderRadius: '50%', background: T.dark ? 'rgba(255,45,85,.16)' : 'rgb(254,226,226)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' }}>

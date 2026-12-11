@@ -14,9 +14,13 @@ export function useTypewriter(phrases, options = {}) {
     deleteMs = 30,
     gapMs = 400,
     startMs = 600,
+    // enabled=false: sin temporizadores ni re-renders (selector de
+    // ciudad cerrado, 11 dic 2026). El inicio no lo pasa: corre igual.
+    enabled = true,
   } = options;
   const [text, setText] = React.useState('');
   React.useEffect(() => {
+    if (!enabled) { setText(''); return; }
     let phraseIdx = 0;
     let charIdx = 0;
     let deleting = false;
@@ -39,7 +43,7 @@ export function useTypewriter(phrases, options = {}) {
     };
     timer = setTimeout(step, startMs);
     return () => { alive = false; clearTimeout(timer); };
-  }, [phrases, typeMs, pauseMs, deleteMs, gapMs, startMs]);
+  }, [phrases, typeMs, pauseMs, deleteMs, gapMs, startMs, enabled]);
   return text;
 }
 
