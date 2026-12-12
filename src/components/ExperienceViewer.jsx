@@ -1,7 +1,7 @@
 import { CIVITATIS_PLATFORM } from '../lib/reservationPlatforms.js';
 import { useState, Suspense, lazy, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { m, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence, useIsPresent } from "framer-motion";
 import { Helmet } from 'react-helmet-async';
 import Icon from './ui/Icon';
 import AppDownloadBadges from './AppDownloadBadges.jsx';
@@ -166,6 +166,11 @@ const FormattedText = ({ text, T }) => {
 
 export default function ExperienceViewer({ exp, T, dark, onClose }) {
   const { t, lang } = useTranslation();
+  // Al salir (AnimatePresence), el portal fijo deja de capturar toques
+  // de inmediato: si la animación de salida se atora, la vista de atrás
+  // sigue respondiendo en vez de quedar trabada bajo un overlay
+  // invisible (11 dic 2026, tour del Prado).
+  const isPresent = useIsPresent();
   const [activeFaq, setActiveFaq] = useState(null);
   const [fullGalleryIdx, setFullGalleryIdx] = useState(null);
   const [showAllReviews, setShowAllReviews] = useState(false);
@@ -333,7 +338,7 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
       animate={{ y: 0 }}
       exit={{ opacity: 0, y: 50 }}
       transition={{ type: "spring", damping: 25, stiffness: 200 }}
-      style={{ position: 'fixed', inset: 0, bottom: 'calc(57px + env(safe-area-inset-bottom, 8px))', zIndex: 40, background: dark ? "rgba(24,24,27,0.92)" : T.bg, backdropFilter: dark ? "blur(20px) saturate(1.2)" : undefined, WebkitBackdropFilter: dark ? "blur(20px) saturate(1.2)" : undefined, overflowY: "auto", fontFamily: "inherit" }}
+      style={{ position: 'fixed', inset: 0, bottom: 'calc(57px + env(safe-area-inset-bottom, 8px))', zIndex: 40, pointerEvents: isPresent ? undefined : 'none', background: dark ? "rgba(24,24,27,0.92)" : T.bg, backdropFilter: dark ? "blur(20px) saturate(1.2)" : undefined, WebkitBackdropFilter: dark ? "blur(20px) saturate(1.2)" : undefined, overflowY: "auto", fontFamily: "inherit" }}
     >
       <Helmet>
         <title>{metaTitle}</title>
