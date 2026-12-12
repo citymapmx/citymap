@@ -58,8 +58,8 @@ describe('hero con foto que se disuelve abajo', () => {
     expect(html).toContain('text-align:center');
     expect(html).not.toMatch(/padding-right:(20|10)px;text-align:left/);
     expect(html).toContain('text-shadow:0 2px 14px rgba(0,0,0,0.75), 0 1px 3px rgba(0,0,0,0.8)');
-    expect(html).toMatch(/font-weight:600;color:#fff/);
-    expect(html).toContain('text-shadow:0 1px 10px rgba(0,0,0,0.8)');
+    expect(html).toMatch(/background:rgba\(0,0,0,0\.55\).*color:#fff/);
+    expect(html).toContain('backdrop-filter:blur(6px)');
     expect(html).toContain('margin:10px 20px 8px');
   });
 
@@ -67,8 +67,8 @@ describe('hero con foto que se disuelve abajo', () => {
     const html = render({ dark: true, T: getT(true) });
     expect(html).toContain('mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 110px), transparent 100%)');
     expect(html).not.toContain('rgba(0,0,0,0.40) 0%');
-    expect(html).toMatch(/font-weight:600;color:#fff/);
-    expect(html).toContain('text-shadow:0 1px 10px rgba(0,0,0,0.8)');
+    expect(html).toMatch(/background:rgba\(0,0,0,0\.55\).*color:#fff/);
+    expect(html).toContain('backdrop-filter:blur(6px)');
   });
 
   it('el clima queda centrado sobre el fondo disuelto, con su espacio reservado', () => {

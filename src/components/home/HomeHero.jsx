@@ -284,7 +284,15 @@ export default memo(function HomeHero({
                 {greeting} <span className={hasBg ? undefined : "animated-city"}>{cityName}</span>
 
               </h1>
-              <p style={{ margin: "6px 0 0 0", fontSize: dissolvingPhoto ? 15 : 14, fontWeight: 600, color: dissolvingPhoto ? "#fff" : hasBg ? "rgba(255,255,255,0.85)" : (dark ? "rgba(255,255,255,0.7)" : "#6B7280"), textShadow: dissolvingPhoto ? "0 1px 10px rgba(0,0,0,0.8)" : undefined }}>
+              {/* Píldora negra translúcida (12 dic 2026, Jonathan con
+                  captura de Tepic: «El subtítulo enciérralo en una
+                  píldora negra para que resalte»; aceptó la variante
+                  translúcida): fondo negro al 55% con ligero
+                  desenfoque, texto blanco, centrada, en claro y
+                  oscuro. maxWidth 100% + boxSizing para que un
+                  subtítulo largo se parta dentro de la píldora y nunca
+                  se salga de pantalla. Título y clima intactos. */}
+              <p style={{ margin: "8px auto 0 auto", alignSelf: "center", maxWidth: "100%", boxSizing: "border-box", padding: "6px 16px", borderRadius: 999, background: "rgba(0,0,0,0.55)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", boxShadow: "0 2px 10px rgba(0,0,0,0.25)", fontSize: dissolvingPhoto ? 15 : 14, fontWeight: 600, lineHeight: 1.3, color: "#fff", textAlign: "center" }}>
                 {contextMessage}
               </p>
               {/* Clima, opción A (8 dic 2026, elección de Jonathan): solo
