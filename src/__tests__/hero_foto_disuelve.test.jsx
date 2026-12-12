@@ -53,12 +53,13 @@ describe('hero con foto que se disuelve abajo', () => {
     expect(html).toContain('-webkit-mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 110px), transparent 100%)');
     // El velo parejo anterior ya no lava la foto en este diseño.
     expect(html).not.toContain('rgba(0,0,0,0.48) 0%');
-    // Saludo centrado (11 dic 2026, Jonathan) con sombra y subtítulo
-    // oscuro sobre la zona disuelta; buscador debajo de la foto.
+    // Saludo centrado (11 dic 2026, Jonathan) con sombra fuerte y
+    // subtítulo blanco con sombra (opción A); buscador debajo.
     expect(html).toContain('text-align:center');
     expect(html).not.toMatch(/padding-right:(20|10)px;text-align:left/);
-    expect(html).toContain('text-shadow:0 1px 10px rgba(0,0,0,0.55)');
-    expect(html).toContain('color:#333333');
+    expect(html).toContain('text-shadow:0 2px 14px rgba(0,0,0,0.75), 0 1px 3px rgba(0,0,0,0.8)');
+    expect(html).toMatch(/font-weight:600;color:#fff/);
+    expect(html).toContain('text-shadow:0 1px 10px rgba(0,0,0,0.8)');
     expect(html).toContain('margin:10px 20px 8px');
   });
 
@@ -66,8 +67,8 @@ describe('hero con foto que se disuelve abajo', () => {
     const html = render({ dark: true, T: getT(true) });
     expect(html).toContain('mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 110px), transparent 100%)');
     expect(html).not.toContain('rgba(0,0,0,0.40) 0%');
-    expect(html).toContain('color:rgba(255,255,255,0.9)');
-    expect(html).toContain('text-shadow:0 1px 8px rgba(0,0,0,0.45)');
+    expect(html).toMatch(/font-weight:600;color:#fff/);
+    expect(html).toContain('text-shadow:0 1px 10px rgba(0,0,0,0.8)');
   });
 
   it('el clima queda centrado sobre el fondo disuelto, con su espacio reservado', () => {
