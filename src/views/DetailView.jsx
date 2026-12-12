@@ -27,7 +27,7 @@ import { useNavigate, useNavigationType, useLocation } from "react-router-dom";
 
 import { m, AnimatePresence } from "framer-motion";
 import { getBizTier } from '../lib/gamification';
-import { displayRating, businessShowsGoogleRating, formatReviewCount } from '../lib/googleRatings.js';
+import { displayRating, businessShowsGoogleRating, formatReviewCount, shouldShowRating } from '../lib/googleRatings.js';
 import { useAppContext } from "../context/AppContext";
 import { useUIStore } from "../store/useUIStore.js";
 import { useDataStore } from "../store/useDataStore.js";
@@ -570,7 +570,7 @@ export default function DetailView() {
                   <h1 className="text-2xl" style={{ fontFamily: FONT_BIZ, color: dText, lineHeight: 1.15, fontWeight: 800, margin: "0", display: "flex", alignItems: "center" }}>
                     {business.name}
                     {(() => {
-                      const tier = getBizTier(business.reviews_count || reviews?.length || 0, business.rating || 5);
+                      const tier = getBizTier(business.review_count || reviews?.length || 0, Number(business.rating) || 0);
                       if (tier) {
                         return <span title={`Nivel ${tier.name}`} style={{ marginLeft: 6, fontSize: 18, filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))' }}>{tier.icon}</span>;
                       }
@@ -608,10 +608,10 @@ export default function DetailView() {
                         // Google; si no, el conteo propio de CityMap (o el
                         // promedio de las reseñas locales si aún no hay).
                         const disp = displayRating(business, googleRatings);
-                        const rCount = disp.count > 0 ? disp.count : reviews.length;
-                        const rRating = disp.rating != null && disp.rating > 0
+                        const rCount = shouldShowRating(disp) ? disp.count : (disp.source === "google" ? 0 : (reviews.length >= 2 ? reviews.length : 0));
+                        const rRating = shouldShowRating(disp)
                             ? disp.rating.toFixed(1)
-                            : (reviews.length > 0 ? (reviews.reduce((acc, r) => acc + (r.stars || 0), 0) / reviews.length).toFixed(1) : 0);
+                            : (reviews.length >= 2 ? (reviews.reduce((acc, r) => acc + (r.stars || 0), 0) / reviews.length).toFixed(1) : 0);
 
                         if (rCount > 0) {
                           // Rango de precios (28 nov 2026): «★ 4.7 (1,234) · $$».

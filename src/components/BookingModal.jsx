@@ -12,7 +12,8 @@ const toLocalYYYYMMDD = (d) => {
 
 import { useUIStore } from "../store/useUIStore.js";
 import { useAuthStore } from "../store/useAuthStore.js";
-import { getT } from "../lib/constants.js";
+import { getT, CITY_TZ } from "../lib/constants.js";
+import { cityDateParts, wrapSlotTime, formatClock12 } from "../lib/bookingTime.js";
 import { sb } from "../lib/supabase.js";
 import { isValidWhatsapp } from "../lib/utils.js";
 import { notifyBooking } from "../lib/bookingNotifications.js";
@@ -41,33 +42,25 @@ export default function BookingModal({ biz, onClose }) {
   const [fetchingSlots, setFetchingSlots] = useState(false);
   const [daysStrip, setDaysStrip] = useState([]);
 
+  // «Hoy» es el de la ciudad del negocio, no el del dispositivo.
+  const cityNow = cityDateParts(CITY_TZ[biz.city_slug] || "America/Mexico_City");
   useEffect(() => {
     const arr = [];
-    const today = new Date();
-    for(let i = 0; i < 21; i++) { // 3 weeks
-      const d = new Date();
-       
-      d.setDate(today.getDate() + i);
+    const base = cityNow?.date ? new Date(cityNow.date + "T12:00:00") : new Date();
+    for(let i = 0; i < 21; i++) {
+      const d = new Date(base);
+      d.setDate(base.getDate() + i);
       arr.push(d);
     }
-     
     setDaysStrip(arr);
-     
-    if (!date) setDate(toLocalYYYYMMDD(today));
+    if (!date) setDate(cityNow?.date || toLocalYYYYMMDD(new Date()));
   }, []); // eslint-disable-line
 
   const formatDayName = (d) => (lang === "en" ? ["Su","Mo","Tu","We","Th","Fr","Sa"] : ["Do","Lu","Ma","Mi","Ju","Vi","Sá"])[d.getDay()];
   const formatMonthName = (d) => (lang === "en" ? ["Jan.","Feb.","Mar.","Apr.","May","Jun.","Jul.","Aug.","Sep.","Oct.","Nov.","Dec."] : ["Enero","Feb.","Marzo","Abril","Mayo","Jun.","Julio","Agosto","Sept.","Oct.","Nov.","Dic."])[d.getMonth()];
   const selectedDateObj = date ? new Date(date + "T12:00:00") : new Date();
 
-  const formatTimeAMPM = (timeStr) => {
-    const [h, m] = timeStr.split(":");
-    let hh = parseInt(h);
-    const ampm = hh >= 12 ? (lang === "en" ? "PM" : "p.m.") : (lang === "en" ? "AM" : "a.m.");
-    if(hh === 0) hh = 12;
-    if(hh > 12) hh -= 12;
-    return `${hh}:${m} ${ampm}`;
-  };
+  const formatTimeAMPM = (timeStr) => formatClock12(timeStr, lang);
 
   const config = biz.booking_config || { enabled: false, services: [], maxPerSlot: 1, autoApprove: false };
 
@@ -82,14 +75,7 @@ export default function BookingModal({ biz, onClose }) {
     const [h, m] = timeStr.split(":");
     let min = parseInt(h) * 60 + parseInt(m);
     
-    const format = (mins) => {
-      let hh = Math.floor(mins / 60);
-      let mm = mins % 60;
-      const ampm = hh >= 12 && hh < 24 ? "PM" : "AM";
-      if (hh === 0) hh = 12;
-      if (hh > 12) hh -= 12;
-      return `${hh}:${String(mm).padStart(2, "0")} ${ampm}`;
-    };
+    const format = (mins) => formatClock12(wrapSlotTime(mins), lang);
     
     return `${format(min)} - ${format(min + dur)}`;
   };
@@ -101,7 +87,7 @@ export default function BookingModal({ biz, onClose }) {
       setFetchingSlots(true);
        
       setTime(""); // reset time when date changes
-      sb.get("reservations", `?biz_id=eq.${biz.id}&date=eq.${date}`)
+      sb.get("reservations", `?select=time,status,service&biz_id=eq.${biz.id}&date=eq.${date}`)
          
         .then(res => setExistingRes(res || []))
          
@@ -185,8 +171,9 @@ export default function BookingModal({ biz, onClose }) {
       if (Array.isArray(existingRes)) {
         existingRes.forEach(r => {
           if (r && r.status !== "cancelled" && r.status !== "deleted") {
-            const resMin = toMinutes(r.time);
+            let resMin = toMinutes(r.time);
             if (resMin !== null) {
+              if (closeMin > 1440 && resMin < openMin) resMin += 1440;
               const rSvc = (Array.isArray(config.services) ? config.services : []).find(s => s?.name === r.service || s?.id === r.service);
               const rDur = rSvc ? parseInt(rSvc.durationMin || 60, 10) : 60;
               existingRanges.push({ start: resMin, end: resMin + rDur + bufferMin });
@@ -211,9 +198,7 @@ export default function BookingModal({ biz, onClose }) {
       const blockedSlots = Array.isArray(biz.booking_config?.blocked_slots) ? biz.booking_config.blocked_slots : [];
 
       slotMinutes.forEach(m => {
-        const hh = String(Math.floor(m / 60)).padStart(2, "0");
-        const mm = String(m % 60).padStart(2, "0");
-        const slotTime = `${hh}:${mm}`;
+        const slotTime = wrapSlotTime(m);
         
         let overlapCount = 0;
         for (const rng of existingRanges) {
@@ -221,9 +206,9 @@ export default function BookingModal({ biz, onClose }) {
         }
         const isFull = overlapCount >= maxPerSlot;
         
-        const today = new Date();
-        const isToday = date === toLocalYYYYMMDD(today);
-        const isPast = isToday && (m < (today.getHours() * 60 + today.getMinutes() + 30)); // Give a 30m buffer
+        const isToday = cityNow?.date ? date === cityNow.date : date === toLocalYYYYMMDD(new Date());
+        const nowMin = cityNow?.minutes ?? (new Date().getHours() * 60 + new Date().getMinutes());
+        const isPast = isToday && m < 1440 && (m < (nowMin + 30)); // Give a 30m buffer
         
         const isOwnerBlocked = blockedSlots.some(b => b.date === date && b.time === slotTime);
 

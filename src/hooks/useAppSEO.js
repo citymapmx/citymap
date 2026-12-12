@@ -171,12 +171,17 @@ export function useAppSEO({ city }) {
         if (hours.length > 0) businessSchema.openingHours = hours;
       }
       try {
-        if (reviews && reviews.length > 0 && reviews[0]?.biz_id === selected.id) {
-          businessSchema.review = reviews.slice(0, 3).map(r => ({
+        // Solo reseñas reales con texto y estrellas: una Review vacía
+        // o con 5 inventado es dato falso para Google.
+        const realReviews = (reviews || []).filter(r => r?.biz_id === selected.id
+          && String(r.text || r.comment || "").trim()
+          && Number(r.stars ?? r.rating) > 0);
+        if (realReviews.length > 0) {
+          businessSchema.review = realReviews.slice(0, 3).map(r => ({
             "@type": "Review",
             "reviewRating": {
               "@type": "Rating",
-              "ratingValue": String(r.rating || 5),
+              "ratingValue": String(r.stars ?? r.rating),
               "bestRating": "5"
             },
             "author": { "@type": "Person", "name": r.user_name || "Usuario CityMap" },

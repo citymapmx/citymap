@@ -46,7 +46,7 @@ describe('CartDrawer: forma de pago, comer en el lugar y confirmación', () => {
   it('tiene forma de pago con efectivo preseleccionado', () => {
     expect(drawerSrc).toContain("useState('efectivo')");
     expect(drawerSrc).toContain('paymentOptionsForOrderType(orderType)');
-    expect(drawerSrc).toContain('Forma de pago *');
+    expect(drawerSrc).toContain("t('pedido_pago', 'Forma de pago')");
   });
 
   it('al abrir WhatsApp no vacía el carrito: pregunta primero', () => {

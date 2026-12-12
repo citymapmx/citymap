@@ -127,7 +127,11 @@ export default async function handler(req) {
     for (const city of cities.filter(city => allowedCity(city.slug))) {
       const norm = normalizeCitySlug(city.slug);
       add(cityPath(city.slug), city.bg_image ? [city.bg_image] : [], cityMod.get(norm) || city.created_at, city.name);
-      categories.forEach(category => add(`${cityPath(city.slug)}/${category}`, [], catMod.get(`${norm}|${category}`)));
+      // Solo categorías con negocios en esa ciudad: las vacías eran
+      // URLs muertas en el sitemap (24 en ciudades chicas).
+      categories.forEach(category => {
+        if (catMod.has(`${norm}|${category}`)) add(`${cityPath(city.slug)}/${category}`, [], catMod.get(`${norm}|${category}`));
+      });
       add(`/eventos/${norm}`, [], eventMod.get(norm));
       add(`/revista/${norm}`);
     }

@@ -1158,13 +1158,14 @@ ${bodyExtra}
       const hours = scheduleToOpeningHours(bizData.schedule);
       if (hours.length > 0) schema.openingHours = hours;
     }
-    const bizReviews = await getReviews(bizData.id);
+    const bizReviews = (await getReviews(bizData.id))
+      .filter(r => String(r.text || "").trim() && Number(r.stars) > 0);
     if (bizReviews.length > 0) {
       schema.review = bizReviews.map(r => ({
         "@type": "Review",
         "reviewRating": {
           "@type": "Rating",
-          "ratingValue": String(r.stars || 5),
+          "ratingValue": String(r.stars),
           "bestRating": "5"
         },
         "author": { "@type": "Person", "name": esc(r.user_name || `Usuario ${SITE_NAME}`) },

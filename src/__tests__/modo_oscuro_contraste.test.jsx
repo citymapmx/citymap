@@ -116,7 +116,7 @@ describe('modo oscuro: contraste en todo el sitio', () => {
     expect(src).toContain("filter: orderType === 'delivery' ? 'none' : 'grayscale(100%)'");
     // Los 3 botones del método (Recoger, Domicilio, Comer en el lugar)
     // usan el gris claro fijo: «Tu pedido» no sigue el tema oscuro.
-    const block = src.slice(src.indexOf('Método de entrega *'), src.indexOf('Forma de pago *'));
+    const block = src.slice(src.indexOf('pedido_metodo'), src.indexOf('pedido_pago'));
     const count = block.split("color: orderType ===").length - 1;
     expect(count).toBe(3);
     expect(block).not.toContain('dark ?');

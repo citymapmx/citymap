@@ -33,9 +33,11 @@ const ALLOWED_ATTRS = {
  */
 export function isSafeUrl(url) {
   if (!url || typeof url !== 'string') return false;
+  // Sin espacios ni controles dentro: «java\tscript:» y «//dominio»
+  // (protocolo relativo a otro sitio) quedan fuera.
   const trimmed = url.trim().toLowerCase();
-  if (trimmed.startsWith('javascript:') || trimmed.startsWith('vbscript:')) return false;
-  if (trimmed.startsWith('data:text/html') || trimmed.startsWith('data:application/')) return false;
+  if (/\s/.test(trimmed) || [...trimmed].some((c) => c.charCodeAt(0) < 32)) return false;
+  if (trimmed.startsWith('//')) return false;
   return (
     trimmed.startsWith('https://') ||
     trimmed.startsWith('http://') ||
@@ -44,6 +46,25 @@ export function isSafeUrl(url) {
     trimmed.startsWith('/') ||
     trimmed.startsWith('#')
   );
+}
+
+// Estilos en línea: solo propiedades de presentación seguras. Fuera
+// url(), position/fixed (tapar la pantalla), z-index e !important.
+const SAFE_STYLE_PROPS = new Set([
+  'text-align', 'margin', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right',
+  'padding', 'padding-top', 'padding-bottom', 'padding-left', 'padding-right',
+  'width', 'max-width', 'height', 'border-radius', 'color', 'background-color',
+  'font-weight', 'font-style', 'text-decoration', 'display',
+]);
+export function sanitizeStyle(style) {
+  return String(style || '').split(';').map((rule) => rule.trim()).filter(Boolean)
+    .filter((rule) => {
+      const [prop, ...rest] = rule.split(':');
+      const value = rest.join(':').trim().toLowerCase();
+      return SAFE_STYLE_PROPS.has(prop.trim().toLowerCase())
+        && !value.includes('url(') && !value.includes('expression(')
+        && !value.includes('javascript:') && !value.includes('!important');
+    }).join(';');
 }
 
 const REMOVE_COMPLETELY_TAGS = new Set([
@@ -150,22 +171,10 @@ export function sanitizeHtml(rawHtml) {
         }
       }
 
-      // Validar estilos en línea (remover javascript: en url())
       if (attrName === 'style') {
-        const styleVal = attr.value.toLowerCase();
-        if (styleVal.includes('javascript:') || styleVal.includes('expression(') || styleVal.includes('behavior:')) {
-          node.removeAttribute(attr.name);
-        } else {
-          // Typography belongs to CityMap, never to the clipboard source.
-          const styles = attr.value.split(';').filter(rule => {
-            const property = rule.split(':')[0].trim().toLowerCase();
-            return !['font', 'font-family', 'font-size', 'font-stretch', 'font-size-adjust',
-              'font-variant', 'line-height', 'letter-spacing', 'word-spacing',
-              '-webkit-text-size-adjust', 'text-size-adjust'].includes(property);
-          }).join(';').trim();
-          if (styles) node.setAttribute('style', styles);
-          else node.removeAttribute('style');
-        }
+        const styles = sanitizeStyle(attr.value);
+        if (styles) node.setAttribute('style', styles);
+        else node.removeAttribute('style');
       }
     }
 

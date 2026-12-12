@@ -146,8 +146,8 @@ describe('sitemap con slugs normalizados y lastmod', () => {
     expect(entry(xml, 'https://citymap.mx/eventos/tepic')).toContain('<lastmod>2026-11-01T08:00:00.000Z</lastmod>');
     // San Pedro Garza García no tiene contenido: respaldo created_at.
     expect(entry(xml, 'https://citymap.mx/san-pedro-garza-garcia')).toContain('<lastmod>2026-06-03T05:13:19.000Z</lastmod>');
-    // Categoría sin negocios en esa ciudad: sin lastmod.
-    expect(entry(xml, 'https://citymap.mx/san-pedro-garza-garcia/restaurantes')).not.toContain('<lastmod>');
+    // Categoría sin negocios en esa ciudad: fuera del sitemap.
+    expect(entry(xml, 'https://citymap.mx/san-pedro-garza-garcia/restaurantes')).toBeNull();
   });
   it('en citymap.world incluye solo las ciudades internacionales (París y Barcelona normalizadas)', async () => {
     const xml = await (await sitemap(request('/sitemap.xml?page=1', 'www.citymap.world', 'Googlebot'))).text();

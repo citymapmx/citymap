@@ -90,13 +90,14 @@ describe('notificación «Pedido por WhatsApp» en Notificaciones de Admin', () 
     expect(src).toContain('loadAdminNotifItems(sb)');
   });
 
-  it('el pedido por WhatsApp sale igual aunque falle el registro: WhatsApp se abre antes y el registro va en try/catch', () => {
+  it('menu_order se cuenta al confirmar el envío, una sola vez, y su fallo no bloquea', () => {
     const src = read('../components/store/CartDrawer.jsx');
     const openIdx = src.indexOf("window.open(url, '_blank')");
     const trackIdx = src.indexOf('event_type: "menu_order"');
     expect(openIdx).toBeGreaterThan(-1);
-    expect(trackIdx).toBeGreaterThan(openIdx);
-    expect(src.slice(openIdx, trackIdx)).toContain('try {');
-    expect(src.slice(trackIdx)).toContain('} catch (e) {');
+    // El registro vive en la confirmación «Sí, ya lo envié», no al abrir.
+    expect(trackIdx).toBeGreaterThan(src.indexOf('showSentConfirm &&'));
+    expect(src).toContain('orderCountedRef');
+    expect(src.slice(trackIdx)).toContain('.catch(() => {})');
   });
 });

@@ -52,6 +52,23 @@ const sb = {
     if (!r.ok) throw new Error(d?.message || d?.hint || d?.error || `HTTP ${r.status}`);
     return d ?? [];
   },
+  // Lectura completa paginando de 1.000 en 1.000 (tope de PostgREST):
+  // sin esto, al pasar de 1.000 filas la respuesta se recorta en
+  // silencio y faltan negocios/ciudades sin ningún error. Quien llama
+  // debe traer un `order` estable en params (idealmente con id como
+  // desempate) para que las páginas no se solapen ni salten filas.
+  async getAll(table, params = "") {
+    const sep = params.includes("?") ? "&" : "?";
+    const all = [];
+    let offset = 0;
+    while (true) {
+      const chunk = await sb.get(table, `${params}${sep}limit=1000&offset=${offset}`);
+      if (!Array.isArray(chunk)) return all;
+      all.push(...chunk);
+      if (chunk.length < 1000) return all;
+      offset += 1000;
+    }
+  },
   // Public get — sends only apikey without user JWT (for reading shared/private plans via link)
   async getPublic(table, params = "") {
     const headers = {

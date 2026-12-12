@@ -44,7 +44,7 @@ export default function AdminCitiesTab({
             <Uploader label="Subir imagen de fondo" onDone={async url => { await sb.patch("cities", c.id, { bg_image: url }); onToast("Imagen guardada"); await load("cities"); setCityEditId(null); }} />
             {c.bg_image && <div style={{ marginTop: 8, borderRadius: 8, overflow: "hidden", height: 64, position: "relative" }}>
               <OptimizedImage src={c.bg_image} widthRequest={800} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-              <button onClick={async () => { if (c.bg_image) await cloudDelete(c.bg_image); await sb.patch("cities", c.id, { bg_image: null }); onToast("Imagen eliminada"); await load("cities"); setCityEditId(null); }} style={{ position: "absolute", top: 6, right: 6, background: "#D94F3D", border: "none", borderRadius: 6, padding: "4px 8px", fontSize: 11, fontWeight: 700, color: "#fff", cursor: "pointer", fontFamily: "inherit" }}>Quitar</button>
+              <button onClick={async () => { if (!window.confirm("¿Quitar la foto de esta ciudad?")) return; if (c.bg_image) await cloudDelete(c.bg_image); await sb.patch("cities", c.id, { bg_image: null }); onToast("Imagen eliminada"); await load("cities"); setCityEditId(null); }} style={{ position: "absolute", top: 6, right: 6, background: "#D94F3D", border: "none", borderRadius: 6, padding: "4px 8px", fontSize: 11, fontWeight: 700, color: "#fff", cursor: "pointer", fontFamily: "inherit" }}>Quitar</button>
             </div>}
           </div>}
         </div>)}
