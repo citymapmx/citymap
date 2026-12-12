@@ -65,7 +65,11 @@ if (isAdminRoute) {
       // anotan en consola y el SW nuevo toma el control en segundo
       // plano (skipWaiting + clientsClaim), así la versión nueva llega
       // sola al refrescar o reabrir, sin aviso y sin recargar mientras
-      // se usa. OJO: los callbacks deben existir aunque no hagan nada
+      // se usa. En citymap.world sí hay una recarga segura tras la
+      // activación (la app nunca arranca en ese origen y se quedaba
+      // con el diseño viejo): la decide swUpdate.js con guardias, y
+      // aquí solo se le dice si hay una navegación en curso para no
+      // matarla nunca (lección #617/#622). OJO: los callbacks deben existir aunque no hagan nada
       // visible — sin onNeedReload, el cliente recargaría la página
       // solo en cada despliegue (y una recarga a mitad de uso puede
       // matar una navegación, lección #617/#622). El bucle de la #229
@@ -74,7 +78,9 @@ if (isAdminRoute) {
       // (El SW de push, /firebase-messaging-sw.js, es otro registro aparte
       // y sigue intacto en useWebPush.js.)
       import('virtual:pwa-register').then(({ registerSW }) => {
-        registerSW(createSwUpdateHandlers());
+        registerSW(createSwUpdateHandlers({
+          isNavigationActive: () => useUIStore.getState().navActive,
+        }));
       }).catch(() => {});
 
       // chunk_reload_guard now uses timestamps

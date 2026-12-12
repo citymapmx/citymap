@@ -93,7 +93,7 @@ describe('main.jsx: el cliente vuelve a registrar /sw.js', () => {
   it('importa virtual:pwa-register y llama a registerSW con los handlers', () => {
     const src = readSource('../../src/main.jsx');
     expect(src).toContain('virtual:pwa-register');
-    expect(src).toContain('registerSW(createSwUpdateHandlers())');
+    expect(src).toContain('registerSW(createSwUpdateHandlers({');
     // La decisión queda documentada en el propio archivo (por qué el
     // bucle de la #229 no puede volver: sin selfDestroying).
     expect(src).toContain('Service Worker REVIVIDO');
