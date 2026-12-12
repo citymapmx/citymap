@@ -22,6 +22,13 @@ describe('barra superior sólida en el inicio', () => {
     const base = { activeCity: 'madrid', hasCityPhoto: true };
     expect(hasSolidHomeTopBar({ ...base, pathname: '/madrid' })).toBe(true);
     expect(hasSolidHomeTopBar({ ...base, pathname: '/madrid/c/restaurantes' })).toBe(true);
+    // Ruta canónica de citymap.world: el prefijo de país no debe
+    // dejar el inicio extranjero sin barra sólida.
+    expect(hasSolidHomeTopBar({ ...base, pathname: '/es/madrid' })).toBe(true);
+    expect(hasSolidHomeTopBar({ ...base, pathname: '/es/madrid/c/restaurantes' })).toBe(true);
+    expect(hasSolidHomeTopBar({ pathname: '/mx/guadalajara', activeCity: 'guadalajara', hasCityPhoto: true })).toBe(true);
+    expect(hasSolidHomeTopBar({ ...base, pathname: '/es/madrid/mapa' })).toBe(false);
+    expect(hasSolidHomeTopBar({ ...base, pathname: '/es/barcelona' })).toBe(false);
     // Sin foto no hay botones flotando sobre foto: como hoy.
     expect(hasSolidHomeTopBar({ pathname: '/madrid', activeCity: 'madrid', hasCityPhoto: false })).toBe(false);
     // Otras vistas con su propio encabezado no se tocan.
