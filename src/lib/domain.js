@@ -69,15 +69,34 @@ export function buildCityUrl(citySlug, cities = []) {
   return `https://www.citymap.world/${getCountryCode(slug, cities)}/${slug}`;
 }
 
+// Parámetro de versión del salto entre dominios (11 dic 2026): la
+// copia guardada del otro origen (caché HTTP de la WebView / precaché
+// del SW) puede servir el HTML viejo tras un despliegue. El salto
+// lleva ?cg_v=<id del despliegue>: con despliegue nuevo la URL cambia
+// y la navegación pide el HTML fresco; App.jsx quita el parámetro al
+// aterrizar. Vive aquí (no en seoRoutes) porque el selector de
+// ciudades salta por citySelectionTarget, que está en este módulo:
+// la #697 solo cubrió el salto por ruta (crossDomainCityUrl) y Madrid
+// siguió viejo porque Jonathan entra por el selector (globo →
+// CountryPickerDropdown), cuyo salto no llevaba cg_v.
+export const CROSS_DOMAIN_VERSION_PARAM = 'cg_v';
+
+export function withCrossDomainVersion(url, buildId) {
+  if (!buildId) return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}${CROSS_DOMAIN_VERSION_PARAM}=${encodeURIComponent(buildId)}`;
+}
+
 // Adónde lleva elegir una ciudad en el selector: si es del dominio
 // actual, navegación interna (la app ya la hace con handleCitySelect);
 // si es del otro dominio, salto completo a su URL canónica en ese
-// dominio. La sesión se pierde al cambiar de dominio (igual que con
-// los 308 del middleware); no se intenta sincronizar aquí.
-export function citySelectionTarget(citySlug, cities = []) {
+// dominio, con la versión del despliegue (ver arriba). La sesión se
+// pierde al cambiar de dominio (igual que con los 308 del
+// middleware); no se intenta sincronizar aquí.
+export function citySelectionTarget(citySlug, cities = [], buildId = import.meta.env?.VITE_BUILD_ID) {
   if (!citySlug) return { crossDomain: false, url: null };
   if (hostIncludesCity(citySlug, cities)) return { crossDomain: false, url: null };
-  return { crossDomain: true, url: buildCityUrl(citySlug, cities) };
+  return { crossDomain: true, url: withCrossDomainVersion(buildCityUrl(citySlug, cities), buildId) };
 }
 
 export function buildBizUrl(citySlug, bizSlug, cities = []) {

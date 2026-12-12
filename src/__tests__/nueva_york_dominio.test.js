@@ -86,10 +86,10 @@ describe('Nueva York es ciudad world (C2)', () => {
     expect(isWorldCity('new-york', CITIES)).toBe(true);
     expect(hostIncludesCity('new-york', CITIES)).toBe(false);
     expect(buildCityUrl('new-york', CITIES)).toBe('https://www.citymap.world/us/new-york');
-    expect(citySelectionTarget('new-york', CITIES)).toEqual({
-      crossDomain: true,
-      url: 'https://www.citymap.world/us/new-york',
-    });
+    // El salto del selector lleva ?cg_v=<despliegue> (11 dic 2026).
+    expect(citySelectionTarget('new-york', CITIES).crossDomain).toBe(true);
+    expect(citySelectionTarget('new-york', CITIES).url)
+      .toMatch(/^https:\/\/www\.citymap\.world\/us\/new-york([?]cg_v=.+)?$/);
     // Y una mexicana sigue sin saltar.
     expect(hostIncludesCity('guadalajara', CITIES)).toBe(true);
     expect(citySelectionTarget('guadalajara', CITIES)).toEqual({ crossDomain: false, url: null });
