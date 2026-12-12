@@ -1,4 +1,4 @@
-import { lazy } from 'react';
+import { createElement } from 'react';
 
 // Un import() perezoso sin timeout puede quedarse colgado para siempre
 // cuando iOS reanuda la app tras horas en segundo plano: la pila de red
@@ -62,6 +62,36 @@ export async function loadLazyModule(importFn, {
   }
 }
 
+// Componente perezoso REINTENTABLE (12 dic 2026, Jonathan: la tarjeta
+// «Algo salió mal» aparecía en cualquier sección y refrescaba la
+// página). React.lazy guarda para siempre la promesa rechazada: una
+// vez que un chunk fallaba, remontar la vista volvía a tirar el mismo
+// error al instante y la única salida era recargar la página entera
+// (el «refresca la página» que reportó). Aquí el fallo limpia el
+// estado: cuando el ErrorBoundary reintenta en el lugar, el import()
+// corre de nuevo sin recargar. Mientras carga suspende igual que
+// React.lazy (misma promesa en cada render), y `preload()` permite
+// calentar el chunk al tocar la pestaña, antes del click.
 export function lazyWithTimeout(importFn, options) {
-  return lazy(() => loadLazyModule(importFn, options));
+  let status = 'idle'; // idle | pending | resolved
+  let promise = null;
+  let loadedModule = null;
+
+  const load = () => {
+    if (status === 'resolved') return Promise.resolve(loadedModule);
+    if (status === 'pending') return promise;
+    status = 'pending';
+    promise = loadLazyModule(importFn, options).then(
+      mod => { status = 'resolved'; loadedModule = mod; return mod; },
+      error => { status = 'idle'; promise = null; throw error; },
+    );
+    return promise;
+  };
+
+  function LazyWithTimeout(props) {
+    if (status === 'resolved') return createElement(loadedModule.default, props);
+    throw load();
+  }
+  LazyWithTimeout.preload = () => { load().catch(() => {}); };
+  return LazyWithTimeout;
 }

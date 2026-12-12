@@ -57,21 +57,22 @@ export function claimAutoRecovery(error) {
   try { sessionStorage.setItem('chunk_reload_guard', String(Date.now())); return true; } catch { return false; }
 }
 
-// ── Reintento automático antes de rendirse (11 dic 2026) ────────────
-// La pantalla «Algo salió mal» del inicio no la dispara la carga de
-// datos (con caché del día la home pinta con lo guardado y el splash
-// suprime su error): la dispara el ErrorBoundary cuando el chunk de
-// la vista tarda demasiado (lazyWithTimeout: 8 s + 1 reintento
-// inmediato), llega mezclado tras un despliegue o la vista truena al
-// pintar. Antes, salvo chunk obsoleto evidente, ahí se quedaba hasta
-// que Jonathan tocaba «Reintentar» — y ni cambiar de sección la
-// quitaba, porque el boundary no se reiniciaba con la ruta.
-// Ahora hay hasta 2 reintentos automáticos con espera por ventana de
-// 5 min. El tope es lo que evita el bucle si el fallo es permanente:
-// agotados, la pantalla final sí se muestra. La caché de datos vive
-// en localStorage y no se toca; al recargar, la home vuelve a pintar
-// con ella mientras la red revalida.
-export const LOAD_FAILURE_AUTO_RETRY_DELAYS_MS = [1800, 4200];
+// ── Reintento automático antes de rendirse (11-12 dic 2026) ─────────
+// La pantalla «Algo salió mal» la dispara el ErrorBoundary cuando el
+// chunk de la vista tarda demasiado, llega mezclado tras un despliegue
+// o la vista truena al pintar. La primera versión (11 dic) reintentaba
+// RECARGANDO la página, con tope global de 2 por 5 min: con despliegues
+// frecuentes, Jonathan agotaba el tope entrando a dos secciones y la
+// tarjeta aparecía ya en todo, además de sentirse como «refresca la
+// página» (reporte 12 dic). Ahora el boundary reintenta EN EL LUGAR
+// (remonta la sección; lazyWithTimeout ya no guarda la promesa
+// rechazada) con esta espera creciente y tope por episodio, mostrando
+// solo los tres puntos de carga. Esta política de recarga con tope por
+// ventana queda solo para el fallo de arranque (main.jsx), donde no
+// hay nada montado que remontar. La caché de datos vive en
+// localStorage y no se toca.
+export const LOAD_FAILURE_AUTO_RETRY_DELAYS_MS = [600, 1500, 3500, 7000];
+export const LOAD_FAILURE_IN_PLACE_RETRY_DELAYS_MS = LOAD_FAILURE_AUTO_RETRY_DELAYS_MS;
 export const LOAD_FAILURE_AUTO_RETRY_WINDOW_MS = 5 * 60 * 1000;
 const LOAD_FAILURE_AUTO_RETRY_KEY = 'load_failure_auto_retry_attempts';
 
