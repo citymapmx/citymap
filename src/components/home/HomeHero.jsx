@@ -271,11 +271,20 @@ export default memo(function HomeHero({
                 }
                 
               `}</style>
-              <h1 className="text-focus-in" style={{ fontFamily: "'Montserrat', sans-serif", fontSize: dissolvingPhoto ? "clamp(26px, 7vw, 30px)" : "clamp(22px, 5.5vw, 28px)", fontWeight: 800, lineHeight: dissolvingPhoto ? 1.08 : 1.1, margin: 0, letterSpacing: "-0.5px", color: (dark || hasBg) ? "#fff" : T.text, textShadow: dissolvingPhoto ? "0 1px 10px rgba(0,0,0,0.55)" : undefined }}>
+              {/* Letras con sombra fuerte (11 dic 2026, Jonathan con
+                  captura de Tepic en claro: las letras no se notaban
+                  sobre la foto; eligió la opción A «Sombra fuerte» del
+                  panel): saludo blanco con sombra oscura fuerte y
+                  subtítulo blanco seminegrita con sombra, en claro y
+                  oscuro. Antes el subtítulo iba oscuro en claro y se
+                  perdía sobre la foto. El clima queda con el color del
+                  tema sobre la zona ya disuelta. Foto, disolución,
+                  buscador y categorías intactos; sin foto no aplica. */}
+              <h1 className="text-focus-in" style={{ fontFamily: "'Montserrat', sans-serif", fontSize: dissolvingPhoto ? "clamp(26px, 7vw, 30px)" : "clamp(22px, 5.5vw, 28px)", fontWeight: 800, lineHeight: dissolvingPhoto ? 1.08 : 1.1, margin: 0, letterSpacing: "-0.5px", color: (dark || hasBg) ? "#fff" : T.text, textShadow: dissolvingPhoto ? "0 2px 14px rgba(0,0,0,0.75), 0 1px 3px rgba(0,0,0,0.8)" : undefined }}>
                 {greeting} <span className={hasBg ? undefined : "animated-city"}>{cityName}</span>
 
               </h1>
-              <p style={{ margin: "6px 0 0 0", fontSize: dissolvingPhoto ? 15 : 14, fontWeight: 600, color: dissolvingPhoto ? (dark ? "rgba(255,255,255,0.9)" : "#333333") : hasBg ? "rgba(255,255,255,0.85)" : (dark ? "rgba(255,255,255,0.7)" : "#6B7280"), textShadow: dissolvingPhoto ? (dark ? "0 1px 8px rgba(0,0,0,0.45)" : "0 1px 8px rgba(255,255,255,0.65)") : undefined }}>
+              <p style={{ margin: "6px 0 0 0", fontSize: dissolvingPhoto ? 15 : 14, fontWeight: 600, color: dissolvingPhoto ? "#fff" : hasBg ? "rgba(255,255,255,0.85)" : (dark ? "rgba(255,255,255,0.7)" : "#6B7280"), textShadow: dissolvingPhoto ? "0 1px 10px rgba(0,0,0,0.8)" : undefined }}>
                 {contextMessage}
               </p>
               {/* Clima, opción A (8 dic 2026, elección de Jonathan): solo

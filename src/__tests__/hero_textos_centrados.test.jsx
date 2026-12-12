@@ -50,7 +50,7 @@ describe('hero: saludo, subtítulo y clima centrados', () => {
     const html = render({ dark: true, T: getT(true) });
     expect(html).toContain('text-align:center');
     expect(html).not.toMatch(/padding-right:(20|10)px;text-align:left/);
-    expect(html).toContain('color:rgba(255,255,255,0.9)');
+    expect(html).toMatch(/font-weight:600;color:#fff/);
   });
 
   it('el clima se centra con align="center" y conserva su espacio reservado', () => {
