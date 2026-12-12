@@ -357,7 +357,7 @@ describe('cableado «del día» en el inicio y el admin', () => {
     const view = read('../views/HomeView.jsx');
     expect(view).not.toContain('WeatherWidget');
     const hero = read('../components/home/HomeHero.jsx');
-    expect(hero).toContain('<WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} />');
+    expect(hero).toContain('<WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} align={dissolvingPhoto ? "left" : "center"} overPhoto={dissolvingPhoto ? false : undefined} />');
     // Entre el subtítulo y el buscador: después del mensaje de contexto y
     // antes de la fila del buscador.
     expect(hero.indexOf('contextMessage')).toBeLessThan(hero.indexOf('<WeatherWidget'));
@@ -367,7 +367,8 @@ describe('cableado «del día» en el inicio y el admin', () => {
   it('el widget mínimo solo pinta emoji + grados, centrado, sin tarjeta ni línea de plan', () => {
     const widget = read('../components/home/WeatherWidget.jsx');
     expect(widget).toContain('data-testid="weather-widget"');
-    expect(widget).toContain("textAlign: 'center'");
+    expect(widget).toContain('align = "center"');
+    expect(widget).toContain("textAlign: align");
     expect(widget).toContain('{condition.icon}');
     expect(widget).toContain('{temp}');
     // La condición solo vive en el aria-label (lector de pantalla).

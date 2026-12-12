@@ -227,6 +227,9 @@ describe('fondo con aurora en todo el fondo', () => {
     // En modo claro el degradado es negro ligero (legibilidad sobre fotos).
     expect(hero).toContain('rgba(0,0,0,0.48)');
     expect(hero).toContain('rgba(0,0,0,0.40)');
+    // 11 dic 2026: ese velo ya no lava la foto del inicio; solo queda
+    // en búsqueda o fuera de la condición de barra sólida.
+    expect(hero).toContain('{!dissolvingPhoto && (');
   });
 
   it('respeta prefers-reduced-motion y no tapa el contenido', () => {

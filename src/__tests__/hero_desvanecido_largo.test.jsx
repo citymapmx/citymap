@@ -17,8 +17,9 @@ import { readFileSync } from 'node:fs';
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 function maskStops(src, prop) {
-  // `maskImage: "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)"`
-  const re = new RegExp(`${prop}:\\s*"linear-gradient\\(180deg,([^"]+)\\)"`);
+  // 11 dic 2026: la máscara larga es el fallback de búsqueda; la nueva
+  // disolución de 110 px va primero en el ternario.
+  const re = new RegExp(`${prop}: dissolvingPhoto \\? [^:]+ : "linear-gradient\\(180deg,([^"]+)\\)"`);
   const m = src.match(re);
   expect(m, `HomeHero debe tener ${prop} con el desvanecido largo`).toBeTruthy();
   return [...m[1].matchAll(/(#000|transparent|rgba\([^)]+\))\s+(\d+)%/g)].map(([, color, pos]) => ({
@@ -27,7 +28,7 @@ function maskStops(src, prop) {
   }));
 }
 
-describe('desvanecido largo de la foto del hero (variante C)', () => {
+describe('desvanecido de la foto del hero (110 px; largo solo en búsqueda)', () => {
   const hero = read('../components/home/HomeHero.jsx');
 
   it('la capa de la foto lleva mask-image con el fundido largo (opaca hasta el 50%, transparente al 100%)', () => {
@@ -67,7 +68,8 @@ describe('desvanecido largo de la foto del hero (variante C)', () => {
     expect(code.toLowerCase()).not.toContain('#0a111e');
   });
 
-  it('el velo oscuro superior sigue intacto (saludo y buscador legibles)', () => {
+  it('el velo anterior solo queda fuera del diseño nuevo (búsqueda o sin barra sólida)', () => {
+    expect(hero).toContain('{!dissolvingPhoto && (');
     expect(hero).toContain('rgba(0,0,0,0.48) 0%, rgba(0,0,0,0.40) 45%, rgba(0,0,0,0.48) 100%');
     expect(hero).toContain('rgba(0,0,0,0.40) 0%, rgba(0,0,0,0.32) 45%, rgba(0,0,0,0.42) 100%');
   });

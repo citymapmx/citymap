@@ -70,9 +70,9 @@ describe('barra superior sólida en el inicio', () => {
     const hero = read('../components/home/HomeHero.jsx');
     expect(hero).toContain('const solidTopBar = hasSolidHomeTopBar({ pathname: location.pathname, activeCity, hasCityPhoto: hasBg });');
     expect(hero).toContain('{!solidTopBar && (');
-    expect(hero).toContain('padding: solidTopBar ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + 10}px) 20px 20px`');
+    expect(hero).toContain('padding: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT}px) 0 0` : solidTopBar ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + 10}px) 20px 20px`');
     // En búsqueda el margen compensa el alto de la barra: el buscador
     // queda en la misma posición absoluta que antes.
-    expect(hero).toContain('marginTop: search ? (solidTopBar ? 26 : 76) : 16');
+    expect(hero).toContain('marginTop: dissolvingPhoto ? 10 : search ? (solidTopBar ? 26 : 76) : 16');
   });
 });

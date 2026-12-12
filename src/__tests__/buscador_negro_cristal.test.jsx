@@ -63,7 +63,8 @@ describe('buscador del hero con cristal tintado (D en oscuro, C+A en claro)', ()
     expect(pickerSrc).toContain('color={dark ? "#A1A1AA" : "#64748b"}');
   });
 
-  it('el degradado sobre la foto es negro ligero y parejo, no gris', () => {
+  it('el degradado anterior solo queda fuera de la foto que se disuelve', () => {
+    expect(heroSrc).toContain('{!dissolvingPhoto && (');
     // Claro: negro puro 0.48/0.40/0.48 (antes 0.60/0.55/0.65, que sobre
     // foto clara se veía gris). Oscuro: negro puro 0.40/0.32/0.42 en
     // lugar del azul marino (6,11,20), que daba el tinte gris-azulado.

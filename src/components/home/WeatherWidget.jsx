@@ -36,7 +36,7 @@ import {
   WEATHER_CACHE_TTL_MS,
 } from '../../lib/delDia.js';
 
-export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWeather, onCityClock }) {
+export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWeather, onCityClock, align = "center", overPhoto: overPhotoProp }) {
   const city = React.useMemo(
     () => (Array.isArray(cities) ? cities.find((c) => c.slug === activeCity) : undefined),
     [cities, activeCity],
@@ -178,9 +178,10 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWe
   if (temp === null) return null;
 
   // Sobre la foto del hero: blanco con sombra para que se lea en claro y
-  // oscuro (mismo tratamiento que el saludo). Sin foto y en claro, texto
-  // oscuro del tema.
-  const overPhoto = Boolean(hasBg) || Boolean(dark);
+  // oscuro. En la foto que se disuelve el clima queda sobre el fondo ya
+  // fundido: HomeHero pasa overPhoto=false y manda el color del tema
+  // (oscuro en claro, blanco en oscuro).
+  const overPhoto = overPhotoProp ?? (Boolean(hasBg) || Boolean(dark));
   return (
     <div
       data-testid="weather-widget"
@@ -188,7 +189,7 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWe
       aria-label={`${temp}, ${condition.label}`}
       style={{
         marginTop: 10,
-        textAlign: 'center',
+        textAlign: align,
         fontSize: 20,
         fontWeight: 800,
         lineHeight: 1.2,
