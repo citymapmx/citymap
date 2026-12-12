@@ -357,7 +357,7 @@ describe('cableado «del día» en el inicio y el admin', () => {
     const view = read('../views/HomeView.jsx');
     expect(view).not.toContain('WeatherWidget');
     const hero = read('../components/home/HomeHero.jsx');
-    expect(hero).toContain('<WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} align={dissolvingPhoto ? "left" : "center"} overPhoto={dissolvingPhoto ? false : undefined} />');
+    expect(hero).toContain('<WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} align="center" overPhoto={dissolvingPhoto ? false : undefined} />');
     // Entre el subtítulo y el buscador: después del mensaje de contexto y
     // antes de la fila del buscador.
     expect(hero.indexOf('contextMessage')).toBeLessThan(hero.indexOf('<WeatherWidget'));

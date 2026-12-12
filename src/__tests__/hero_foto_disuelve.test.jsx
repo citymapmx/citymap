@@ -53,9 +53,10 @@ describe('hero con foto que se disuelve abajo', () => {
     expect(html).toContain('-webkit-mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 110px), transparent 100%)');
     // El velo parejo anterior ya no lava la foto en este diseño.
     expect(html).not.toContain('rgba(0,0,0,0.48) 0%');
-    // Saludo a la izquierda con sombra y subtítulo oscuro sobre la
-    // zona disuelta; buscador debajo de la foto, como la preview.
-    expect(html).toContain('text-align:left');
+    // Saludo centrado (11 dic 2026, Jonathan) con sombra y subtítulo
+    // oscuro sobre la zona disuelta; buscador debajo de la foto.
+    expect(html).toContain('text-align:center');
+    expect(html).not.toMatch(/padding-right:(20|10)px;text-align:left/);
     expect(html).toContain('text-shadow:0 1px 10px rgba(0,0,0,0.55)');
     expect(html).toContain('color:#333333');
     expect(html).toContain('margin:10px 20px 8px');
@@ -69,11 +70,11 @@ describe('hero con foto que se disuelve abajo', () => {
     expect(html).toContain('text-shadow:0 1px 8px rgba(0,0,0,0.45)');
   });
 
-  it('el clima queda a la izquierda sobre el fondo disuelto, con su espacio reservado', () => {
+  it('el clima queda centrado sobre el fondo disuelto, con su espacio reservado', () => {
     const hero = read('../components/home/HomeHero.jsx');
     const widget = read('../components/home/WeatherWidget.jsx');
     expect(hero).toContain('minHeight: dissolvingPhoto ? 34 : undefined');
-    expect(hero).toContain('align={dissolvingPhoto ? "left" : "center"}');
+    expect(hero).toContain('align="center"');
     expect(hero).toContain('overPhoto={dissolvingPhoto ? false : undefined}');
     expect(widget).toContain('const overPhoto = overPhotoProp ?? (Boolean(hasBg) || Boolean(dark));');
     expect(widget).toContain('textAlign: align');
