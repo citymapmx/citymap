@@ -20,6 +20,7 @@ import { seoSite } from '../lib/seoRoutes.js';
 import { formatPriceAmount } from '../lib/tours.js';
 import { galleryWithoutCover } from '../lib/experienceGallery.js';
 import { sanitizeHtml, isHtmlContent } from './admin/blogSanitizer';
+import { BLOG_CONTENT_LAYOUT_CSS } from '../lib/blogContentCss.js';
 import { useTranslation } from "../hooks/useTranslation.js";
 import { localizedTitle, localizedDescription } from "../lib/i18nContent.js";
 import LottieAnim from './LottieAnim.jsx';
@@ -69,6 +70,7 @@ const FormattedText = ({ text, T }) => {
     return (
       <>
         <style>{`
+          ${BLOG_CONTENT_LAYOUT_CSS}
           .blog-public-content, .blog-public-content * { font-family: var(--sans, system-ui, sans-serif) !important; }
           .blog-public-content h2 { font-size: 22px; font-weight: 800; margin: 28px 0 12px 0; color: ${T.text}; line-height: 1.3; }
           .blog-public-content h3 { font-size: 18px; font-weight: 700; margin: 22px 0 10px 0; color: ${T.text}; line-height: 1.4; }
@@ -87,7 +89,7 @@ const FormattedText = ({ text, T }) => {
         `}</style>
         <div
           className="blog-public-content"
-          style={{ fontSize: 16, color: T.text, lineHeight: 1.8, wordBreak: "break-word" }}
+          style={{ fontSize: 16, color: T.text, lineHeight: 1.8, wordBreak: "break-word", maxWidth: "100%", minWidth: 0, overflowX: "hidden", overflowWrap: "break-word", boxSizing: "border-box" }}
           dangerouslySetInnerHTML={{ __html: cleanHtml }}
         />
       </>
@@ -158,7 +160,7 @@ const FormattedText = ({ text, T }) => {
   flushList('end');
 
   return (
-    <div style={{ fontSize: 16, color: T.text, lineHeight: 1.7 }}>
+    <div style={{ fontSize: 16, color: T.text, lineHeight: 1.7, maxWidth: "100%", minWidth: 0, overflowX: "hidden", overflowWrap: "break-word" }}>
       {elements}
     </div>
   );
@@ -338,7 +340,7 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
       animate={{ y: 0 }}
       exit={{ opacity: 0, y: 50 }}
       transition={{ type: "spring", damping: 25, stiffness: 200 }}
-      style={{ position: 'fixed', inset: 0, bottom: 'calc(57px + env(safe-area-inset-bottom, 8px))', zIndex: 40, pointerEvents: isPresent ? undefined : 'none', background: dark ? "rgba(24,24,27,0.92)" : T.bg, backdropFilter: dark ? "blur(20px) saturate(1.2)" : undefined, WebkitBackdropFilter: dark ? "blur(20px) saturate(1.2)" : undefined, overflowY: "auto", fontFamily: "inherit" }}
+      style={{ position: 'fixed', inset: 0, bottom: 'calc(57px + env(safe-area-inset-bottom, 8px))', zIndex: 40, pointerEvents: isPresent ? undefined : 'none', background: dark ? "rgba(24,24,27,0.92)" : T.bg, backdropFilter: dark ? "blur(20px) saturate(1.2)" : undefined, WebkitBackdropFilter: dark ? "blur(20px) saturate(1.2)" : undefined, overflowY: "auto", overflowX: "hidden", fontFamily: "inherit" }}
     >
       <Helmet>
         <title>{metaTitle}</title>
@@ -411,7 +413,7 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
         </div>
       </div>
 
-      <div style={{ padding: "24px 20px 100px", maxWidth: 600, margin: "0 auto", textAlign: "left" }}>
+      <div style={{ padding: "24px 20px 100px", maxWidth: 600, margin: "0 auto", textAlign: "left", boxSizing: "border-box", minWidth: 0, overflowX: "hidden", overflowWrap: "break-word" }}>
         
         {/* Title Area */}
         <div style={{ marginBottom: 20 }}>

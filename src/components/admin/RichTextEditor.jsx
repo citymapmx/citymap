@@ -3,6 +3,7 @@ import Icon from '../ui/Icon.jsx';
 import { cloudUpload } from '../../lib/supabase.js';
 import { sanitizeHtml, parsePastedContent, isHtmlContent, markdownToHtml, looksLikeMarkdown } from './blogSanitizer.js';
 import { clearLegacyDrafts } from './legacyDrafts.js';
+import { BLOG_CONTENT_LAYOUT_CSS } from '../../lib/blogContentCss.js';
 
 // Editor enriquecido único de CityMap: lo usan todas las categorías de
 // publicaciones (Blog, Guía, Tours, Experiencias, Naturaleza, Cultura,
@@ -811,6 +812,7 @@ export default function RichTextEditor({
 
       {/* Editor Scoped CSS for elements */}
       <style>{`
+        ${BLOG_CONTENT_LAYOUT_CSS}
         .blog-public-content, .blog-public-content * {
           font-family: var(--sans, system-ui, sans-serif) !important;
         }
