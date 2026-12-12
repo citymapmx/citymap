@@ -173,7 +173,30 @@ export function homePageDescription(isWorld = false) {
 // para quien ya tiene la app instalada. La app misma debe saltar.
 // Solo rutas de ciudad (/:ciudad[/...]); los enlaces profundos (evento,
 // revista, mapa…) los resuelve la SPA y no se tocan.
-export function crossDomainCityUrl(pathname, isWorld, search = '') {
+// Parámetro de versión del salto entre dominios (11 dic 2026, Madrid
+// seguía con el diseño viejo en la app pese a la #694): la recarga de
+// la #694 vive en el JS nuevo, y si la copia guardada de citymap.world
+// nunca carga ese JS, nunca corre. La evidencia (precaché sano, chequeo
+// de actualización en cada entrada y aun así diseño viejo horas
+// después) apunta a la caché HTTP de la WebView sirviendo el
+// index.html viejo de ese origen: la app arranca en .mx (ahí sí llega
+// lo nuevo) y a .world se llega por salto, con la misma URL de siempre,
+// así que la WebView reusa su copia. El salto lleva ?cg_v=<id del
+// despliegue>: con despliegue nuevo la URL cambia y la navegación pide
+// el HTML fresco al servidor; sin despliegue nuevo, la URL es la misma
+// y no se fuerza nada. App.jsx quita el parámetro al aterrizar para que
+// la URL visible quede limpia. El SW nuevo además excluye cg_v del
+// navigateFallback (vite.config.js) para no servir el precaché en ese
+// salto donde el SW sí controla.
+export const CROSS_DOMAIN_VERSION_PARAM = 'cg_v';
+
+export function withCrossDomainVersion(url, buildId) {
+  if (!buildId) return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}${CROSS_DOMAIN_VERSION_PARAM}=${encodeURIComponent(buildId)}`;
+}
+
+export function crossDomainCityUrl(pathname, isWorld, search = '', buildId = import.meta.env?.VITE_BUILD_ID) {
   const parts = seoSegments(pathname || '', isWorld);
   if (parts.length === 0) return null;
   const city = normalizeCitySlug(parts[0]);
@@ -181,8 +204,8 @@ export function crossDomainCityUrl(pathname, isWorld, search = '') {
   const rest = [city, ...parts.slice(1)].join('/');
   if (isWorldCitySlug(city)) {
     if (isWorld) return null;
-    return `https://www.citymap.world/${worldCityCountry(city)}/${rest}${search || ''}`;
+    return withCrossDomainVersion(`https://www.citymap.world/${worldCityCountry(city)}/${rest}${search || ''}`, buildId);
   }
-  if (isWorld) return `https://citymap.mx/${rest}${search || ''}`;
+  if (isWorld) return withCrossDomainVersion(`https://citymap.mx/${rest}${search || ''}`, buildId);
   return null;
 }

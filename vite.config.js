@@ -4,6 +4,12 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Id único por despliegue: viaja como ?cg_v= en el salto entre
+  // dominios (seoRoutes.crossDomainCityUrl) para que la copia guardada
+  // del otro origen no sirva el HTML viejo tras un despliegue.
+  define: {
+    'import.meta.env.VITE_BUILD_ID': JSON.stringify(String(Date.now())),
+  },
   plugins: [
     {
       // 2 dic 2026 (rendimiento gama baja): el index no precarga App y
@@ -69,7 +75,7 @@ export default defineConfig({
         // sirven el index.html precacheado cuando no hay red — es lo
         // que hace posible el arranque en frío sin internet.
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/native-auth\.html/],
+        navigateFallbackDenylist: [/^\/native-auth\.html/, /[?&]cg_v=/],
         // Only precache static assets, NOT JS chunks (they change every deploy)
         globPatterns: ['**/*.{css,html,ico,png,svg,webp,jpg,jpeg,otf}'],
         // Precaché solo primera pantalla (nov 2026, optimización 2):
