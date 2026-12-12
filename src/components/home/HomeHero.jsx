@@ -225,8 +225,14 @@ export default memo(function HomeHero({
 
         {/* ── Fila 2: Título Hero ── */}
         {!search && (() => {
+          // Textos centrados (11 dic 2026, Jonathan con captura de
+          // Guadalajara de noche: «Quiero que esos textos estén
+          // centrados»): saludo y subtítulo heredan este textAlign;
+          // el clima se centra con align="center". Aplica igual con
+          // foto que se disuelve, sin foto y en claro/oscuro; foto,
+          // disolución y buscador intactos.
           return (
-            <div style={{ display: "flex", flexDirection: "column", justifyContent: dissolvingPhoto ? "flex-end" : "center", minHeight: dissolvingPhoto ? HERO_PHOTO_HEIGHT : undefined, boxSizing: "border-box", marginBottom: 0, paddingTop: 0, paddingBottom: dissolvingPhoto ? 16 : 0, paddingLeft: dissolvingPhoto ? 20 : 10, paddingRight: dissolvingPhoto ? 20 : 10, textAlign: dissolvingPhoto ? "left" : "center", position: "relative", zIndex: 10 }}>
+            <div style={{ display: "flex", flexDirection: "column", justifyContent: dissolvingPhoto ? "flex-end" : "center", minHeight: dissolvingPhoto ? HERO_PHOTO_HEIGHT : undefined, boxSizing: "border-box", marginBottom: 0, paddingTop: 0, paddingBottom: dissolvingPhoto ? 16 : 0, paddingLeft: dissolvingPhoto ? 20 : 10, paddingRight: dissolvingPhoto ? 20 : 10, textAlign: "center", position: "relative", zIndex: 10 }}>
               {/* Con barra sólida el logo vive en la barra (11 dic 2026);
                   el del hero solo sale cuando no hay barra sólida, para
                   no duplicarlo. */}
@@ -278,7 +284,7 @@ export default memo(function HomeHero({
                   bloque del título, así que se oculta al buscar, como el
                   saludo. Si no hay coords o no hay internet, no se
                   pinta nada. */}
-              <div style={{ minHeight: dissolvingPhoto ? 34 : undefined }}><WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} align={dissolvingPhoto ? "left" : "center"} overPhoto={dissolvingPhoto ? false : undefined} /></div>
+              <div style={{ minHeight: dissolvingPhoto ? 34 : undefined }}><WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} align="center" overPhoto={dissolvingPhoto ? false : undefined} /></div>
             </div>
           );
         })()}
