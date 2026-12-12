@@ -14,13 +14,21 @@
 // bajar. App.jsx (la barra) y HomeHero.jsx (quitar su logo duplicado y
 // bajar el contenido para que la barra no lo tape) comparten este
 // helper para no divergir.
+//
+// En citymap.world la ruta canónica lleva prefijo de país
+// (/es/madrid, /es/madrid/c/restaurantes). Hay que quitarlo antes de
+// comparar: comparar contra /madrid dejaba Madrid sin barra sólida
+// aunque el JS nuevo sí hubiera cargado (11 dic 2026).
+
+import { parseSegments } from './domain.js';
 
 export const HOME_TOP_BAR_HEIGHT = 50; // px, más el safe-area superior
 
 export function hasSolidHomeTopBar({ pathname, activeCity, hasCityPhoto }) {
-  return Boolean(hasCityPhoto)
-    && Boolean(activeCity)
-    && (pathname === `/${activeCity}` || pathname.startsWith(`/${activeCity}/c/`));
+  if (!hasCityPhoto || !activeCity) return false;
+  const { segments } = parseSegments(String(pathname || '').split('/').filter(Boolean));
+  return segments[0] === activeCity
+    && (segments.length === 1 || (segments.length > 2 && segments[1] === 'c'));
 }
 
 // Fondo sólido de la barra en el inicio por modo. En claro es el blanco
