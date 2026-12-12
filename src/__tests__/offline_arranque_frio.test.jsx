@@ -32,7 +32,7 @@ describe('arranque en frío sin internet: el SW sirve el shell', () => {
   it('main.jsx registra el SW (sin el bucle de la #229)', () => {
     const src = read('../../src/main.jsx');
     expect(src).toContain('virtual:pwa-register');
-    expect(src).toContain('registerSW(createSwUpdateHandlers())');
+    expect(src).toContain('registerSW(createSwUpdateHandlers({');
     expect(src).not.toContain('Sin registro del Service Worker, a conciencia');
   });
 });

@@ -29,19 +29,25 @@ describe('actualización sin aviso (10 dic 2026)', () => {
     expect(exists('../components/SwUpdateBanner.jsx')).toBe(false);
   });
 
-  it('swUpdate.js: onNeedReload y onNeedRefresh solo anotan, nunca recargan ni avisan', async () => {
+  it('swUpdate.js: en .mx onNeedReload y onNeedRefresh solo anotan, nunca recargan ni avisan', async () => {
     const src = read('../lib/swUpdate.js');
     expect(src).toContain('onNeedReload()');
     expect(src).toContain('onNeedRefresh()');
     expect(src).not.toContain('setSwUpdateAvailable');
-    expect(src).not.toContain('location.reload(');
+    // La recarga segura existe pero solo para citymap.world (la app
+    // nunca arranca en ese origen y se quedaba con el diseño viejo,
+    // 11 dic 2026); en .mx sigue aplicando al refrescar o reabrir.
+    expect(src).toContain("endsWith('citymap.world')");
     expect(src).not.toContain('updateSW');
-    // La comprobación periódica sigue intacta: al arrancar y cada 60 min.
-    expect(src).toContain('r.update()');
+    // La comprobación sigue intacta: al arrancar y cada 60 min, y
+    // además al volver a primer plano.
+    expect(src).toContain('registration.update()');
     expect(src).toContain('60 * 60 * 1000');
+    expect(src).toContain('visibilitychange');
 
     const { createSwUpdateHandlers } = await import('../lib/swUpdate.js');
-    const h = createSwUpdateHandlers();
+    let reloads = 0;
+    const h = createSwUpdateHandlers({ hostname: 'citymap.mx', reload: () => { reloads += 1; } });
     // Captura directa (sin vi.spyOn: el runner intercepta console.log).
     const calls = [];
     const origLog = console.log;
@@ -53,6 +59,8 @@ describe('actualización sin aviso (10 dic 2026)', () => {
       console.log = origLog;
     }
     expect(calls.length).toBe(2);
+    // En .mx no hubo recarga: aplica al refrescar o reabrir.
+    expect(reloads).toBe(0);
     // Y no tocaron el store: no existe ningún flag de aviso.
     expect(useUIStore.getState().swUpdateAvailable).toBeUndefined();
   });
@@ -87,7 +95,7 @@ describe('actualización sin aviso (10 dic 2026)', () => {
     const src = read('../main.jsx');
     expect(src).toContain('virtual:pwa-register');
     expect(src).toContain("import { createSwUpdateHandlers } from './lib/swUpdate.js'");
-    expect(src).toContain('registerSW(createSwUpdateHandlers())');
+    expect(src).toContain('registerSW(createSwUpdateHandlers({');
     expect(src).not.toContain('location.reload()');
   });
 
