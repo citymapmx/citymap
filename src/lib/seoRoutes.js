@@ -188,13 +188,12 @@ export function homePageDescription(isWorld = false) {
 // la URL visible quede limpia. El SW nuevo además excluye cg_v del
 // navigateFallback (vite.config.js) para no servir el precaché en ese
 // salto donde el SW sí controla.
-export const CROSS_DOMAIN_VERSION_PARAM = 'cg_v';
-
-export function withCrossDomainVersion(url, buildId) {
-  if (!buildId) return url;
-  const sep = url.includes('?') ? '&' : '?';
-  return `${url}${sep}${CROSS_DOMAIN_VERSION_PARAM}=${encodeURIComponent(buildId)}`;
-}
+// La #697 cubrió este salto por ruta, pero el camino real de
+// Jonathan es el selector de ciudades (citySelectionTarget en
+// domain.js), que no llevaba cg_v: por eso Madrid siguió viejo.
+// withCrossDomainVersion vive en domain.js y se re-exporta aquí.
+import { withCrossDomainVersion } from './domain.js';
+export { CROSS_DOMAIN_VERSION_PARAM, withCrossDomainVersion } from './domain.js';
 
 export function crossDomainCityUrl(pathname, isWorld, search = '', buildId = import.meta.env?.VITE_BUILD_ID) {
   const parts = seoSegments(pathname || '', isWorld);

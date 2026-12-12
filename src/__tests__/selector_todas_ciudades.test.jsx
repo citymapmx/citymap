@@ -66,8 +66,11 @@ describe('citySelectionTarget: interna o salto de dominio', () => {
   it('en .mx, Tepic es interna y París/Madrid saltan a .world', () => {
     expect(citySelectionTarget('tepic', cities)).toEqual({ crossDomain: false, url: null });
     expect(citySelectionTarget('guadalajara', cities)).toEqual({ crossDomain: false, url: null });
-    expect(citySelectionTarget('paris', cities)).toEqual({ crossDomain: true, url: 'https://www.citymap.world/fr/paris' });
-    expect(citySelectionTarget('madrid', cities)).toEqual({ crossDomain: true, url: 'https://www.citymap.world/es/madrid' });
+    // El salto lleva ?cg_v=<despliegue> (11 dic 2026, Madrid viejo en
+    // la app: el selector no lo llevaba y la WebView reusaba su copia).
+    expect(citySelectionTarget('paris', cities).crossDomain).toBe(true);
+    expect(citySelectionTarget('paris', cities).url).toMatch(/^https:\/\/www\.citymap\.world\/fr\/paris([?]cg_v=.+)?$/);
+    expect(citySelectionTarget('madrid', cities).url).toMatch(/^https:\/\/www\.citymap\.world\/es\/madrid([?]cg_v=.+)?$/);
   });
   it('en .world, París es interna y Tepic salta a .mx', async () => {
     vi.stubGlobal('window', { location: { hostname: 'www.citymap.world' } });
@@ -75,8 +78,8 @@ describe('citySelectionTarget: interna o salto de dominio', () => {
     const worldDomain = await import('../lib/domain.js');
     expect(worldDomain.citySelectionTarget('paris', cities)).toEqual({ crossDomain: false, url: null });
     expect(worldDomain.citySelectionTarget('madrid', cities)).toEqual({ crossDomain: false, url: null });
-    expect(worldDomain.citySelectionTarget('tepic', cities)).toEqual({ crossDomain: true, url: 'https://citymap.mx/tepic' });
-    expect(worldDomain.citySelectionTarget('guadalajara', cities)).toEqual({ crossDomain: true, url: 'https://citymap.mx/guadalajara' });
+    expect(worldDomain.citySelectionTarget('tepic', cities).url).toMatch(/^https:\/\/citymap\.mx\/tepic([?]cg_v=.+)?$/);
+    expect(worldDomain.citySelectionTarget('guadalajara', cities).url).toMatch(/^https:\/\/citymap\.mx\/guadalajara([?]cg_v=.+)?$/);
   });
   it('sin ciudad no hay salto', () => {
     expect(citySelectionTarget(undefined, cities)).toEqual({ crossDomain: false, url: null });
