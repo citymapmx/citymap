@@ -223,6 +223,15 @@ export default function CityGuide() {
 
 
   useEffect(() => {
+    // Aterrizaje del salto entre dominios con ?cg_v=<despliegue>
+    // (seoRoutes): el parámetro ya cumplió (forzar HTML fresco) y se
+    // quita de la URL visible sin recargar.
+    if (window.location.search.includes('cg_v=')) {
+      const params = new URLSearchParams(window.location.search);
+      params.delete('cg_v');
+      const clean = params.toString();
+      window.history.replaceState(null, '', `${window.location.pathname}${clean ? `?${clean}` : ''}${window.location.hash}`);
+    }
     // La ciudad de la URL vive en el otro dominio: saltar a su canónica.
     // El middleware ya redirige, pero el Service Worker sirve la
     // navegación desde caché y el 308 no llega a dispararse (21 nov 2026:

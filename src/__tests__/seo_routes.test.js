@@ -212,15 +212,15 @@ describe('crossDomainCityUrl', () => {
   // caché y el 308 del middleware no dispara; la app misma debe saltar a la
   // canónica. Espejo en el cliente de la redirección del middleware.
   it('en .mx salta a .world con la ciudad internacional', () => {
-    expect(crossDomainCityUrl('/us/los-angeles', false)).toBe('https://www.citymap.world/us/los-angeles');
-    expect(crossDomainCityUrl('/es/barcelona', false)).toBe('https://www.citymap.world/es/barcelona');
-    expect(crossDomainCityUrl('/los-angeles', false)).toBe('https://www.citymap.world/us/los-angeles');
-    expect(crossDomainCityUrl('/fr/paris/restaurantes', false)).toBe('https://www.citymap.world/fr/paris/restaurantes');
+    expect(crossDomainCityUrl('/us/los-angeles', false)).toMatch(new RegExp('^https://www\.citymap\.world/us/los\-angeles([?&]cg_v=.+)?$'));
+    expect(crossDomainCityUrl('/es/barcelona', false)).toMatch(new RegExp('^https://www\.citymap\.world/es/barcelona([?&]cg_v=.+)?$'));
+    expect(crossDomainCityUrl('/los-angeles', false)).toMatch(new RegExp('^https://www\.citymap\.world/us/los\-angeles([?&]cg_v=.+)?$'));
+    expect(crossDomainCityUrl('/fr/paris/restaurantes', false)).toMatch(new RegExp('^https://www\.citymap\.world/fr/paris/restaurantes([?&]cg_v=.+)?$'));
   });
 
   it('en .world salta a .mx con la ciudad mexicana', () => {
-    expect(crossDomainCityUrl('/guadalajara', true)).toBe('https://citymap.mx/guadalajara');
-    expect(crossDomainCityUrl('/mx/guadalajara', true)).toBe('https://citymap.mx/guadalajara');
+    expect(crossDomainCityUrl('/guadalajara', true)).toMatch(new RegExp('^https://citymap\.mx/guadalajara([?&]cg_v=.+)?$'));
+    expect(crossDomainCityUrl('/mx/guadalajara', true)).toMatch(new RegExp('^https://citymap\.mx/guadalajara([?&]cg_v=.+)?$'));
   });
 
   it('no salta cuando la ciudad ya está en su dominio ni en rutas del sistema', () => {
@@ -236,6 +236,6 @@ describe('crossDomainCityUrl', () => {
   });
 
   it('conserva el query string', () => {
-    expect(crossDomainCityUrl('/us/los-angeles', false, '?categoria=restaurantes')).toBe('https://www.citymap.world/us/los-angeles?categoria=restaurantes');
+    expect(crossDomainCityUrl('/us/los-angeles', false, '?categoria=restaurantes')).toMatch(new RegExp('^https://www\.citymap\.world/us/los\-angeles[?]categoria=restaurantes([?&]cg_v=.+)?$'));
   });
 });

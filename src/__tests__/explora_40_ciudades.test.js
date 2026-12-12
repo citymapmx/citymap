@@ -60,14 +60,14 @@ describe('Explora por ciudad: las 40 ciudades en los dos dominios', () => {
 
 describe('toque en la tarjeta: salto de dominio (PR #423)', () => {
   it('una mexicana tocada en .world salta a citymap.mx', () => {
-    expect(crossDomainCityUrl('/guadalajara', true)).toBe('https://citymap.mx/guadalajara');
-    expect(crossDomainCityUrl('/tepic', true)).toBe('https://citymap.mx/tepic');
+    expect(crossDomainCityUrl('/guadalajara', true)).toMatch(new RegExp('^https://citymap.mx/guadalajara([?]cg_v=.+)?$'));
+    expect(crossDomainCityUrl('/tepic', true)).toMatch(new RegExp('^https://citymap.mx/tepic([?]cg_v=.+)?$'));
   });
 
   it('una internacional tocada en .mx salta a .world con su prefijo de país', () => {
-    expect(crossDomainCityUrl('/madrid', false)).toBe('https://www.citymap.world/es/madrid');
-    expect(crossDomainCityUrl('/tokio', false)).toBe('https://www.citymap.world/jp/tokio');
-    expect(crossDomainCityUrl('/paris', false)).toBe('https://www.citymap.world/fr/paris');
+    expect(crossDomainCityUrl('/madrid', false)).toMatch(new RegExp('^https://www.citymap.world/es/madrid([?]cg_v=.+)?$'));
+    expect(crossDomainCityUrl('/tokio', false)).toMatch(new RegExp('^https://www.citymap.world/jp/tokio([?]cg_v=.+)?$'));
+    expect(crossDomainCityUrl('/paris', false)).toMatch(new RegExp('^https://www.citymap.world/fr/paris([?]cg_v=.+)?$'));
   });
 
   it('en su propio dominio no hay salto', () => {
@@ -77,7 +77,7 @@ describe('toque en la tarjeta: salto de dominio (PR #423)', () => {
   });
 
   it('Nueva York es ciudad world: en .mx salta a .world y en .world se queda', () => {
-    expect(crossDomainCityUrl('/new-york', false)).toBe('https://www.citymap.world/us/new-york');
+    expect(crossDomainCityUrl('/new-york', false)).toMatch(new RegExp('^https://www.citymap.world/us/new-york([?]cg_v=.+)?$'));
     expect(crossDomainCityUrl('/new-york', true)).toBeNull();
   });
 });

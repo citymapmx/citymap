@@ -59,7 +59,7 @@ describe('parseSegments con Japón', () => {
 
 describe('crossDomainCityUrl con Japón', () => {
   it('/tokio en .mx → https://www.citymap.world/jp/tokio', () => {
-    expect(crossDomainCityUrl('/tokio', false)).toBe('https://www.citymap.world/jp/tokio');
+    expect(crossDomainCityUrl('/tokio', false)).toMatch(new RegExp('^https://www.citymap.world/jp/tokio([?]cg_v=.+)?$'));
   });
   it('/jp/tokio en .world ya es canónica → null', () => {
     expect(crossDomainCityUrl('/jp/tokio', true)).toBeNull();
@@ -68,6 +68,6 @@ describe('crossDomainCityUrl con Japón', () => {
     expect(crossDomainCityUrl('/madrid', true)).toBeNull();
   });
   it('/es/madrid en .mx → https://www.citymap.world/es/madrid', () => {
-    expect(crossDomainCityUrl('/es/madrid', false)).toBe('https://www.citymap.world/es/madrid');
+    expect(crossDomainCityUrl('/es/madrid', false)).toMatch(new RegExp('^https://www.citymap.world/es/madrid([?]cg_v=.+)?$'));
   });
 });

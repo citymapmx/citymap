@@ -66,10 +66,10 @@ describe('Nueva York es ciudad world (C2)', () => {
 
   it('Nueva York: un solo salto a .world, sin rebote de vuelta', () => {
     // En .mx salta a su canónica en .world, con o sin prefijo de país.
-    expect(crossDomainCityUrl('/new-york', false)).toBe('https://www.citymap.world/us/new-york');
-    expect(crossDomainCityUrl('/us/new-york', false)).toBe('https://www.citymap.world/us/new-york');
-    expect(crossDomainCityUrl('/new-york/restaurantes', false)).toBe(
-      'https://www.citymap.world/us/new-york/restaurantes',
+    expect(crossDomainCityUrl('/new-york', false)).toMatch(new RegExp('^https://www\.citymap\.world/us/new\-york([?&]cg_v=.+)?$'));
+    expect(crossDomainCityUrl('/us/new-york', false)).toMatch(new RegExp('^https://www\.citymap\.world/us/new\-york([?&]cg_v=.+)?$'));
+    expect(crossDomainCityUrl('/new-york/restaurantes', false)).toMatch(
+      new RegExp('^https://www\\.citymap\\.world/us/new\\-york/restaurantes([?&]cg_v=.+)?$'),
     );
     // En .world ya está en su dominio: no hay salto, en ninguna forma.
     expect(crossDomainCityUrl('/new-york', true)).toBeNull();
