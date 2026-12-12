@@ -17,6 +17,8 @@ import Footer from './Footer.jsx';
 import LoyaltyDesigner from './loyalty/LoyaltyDesigner.jsx';
 import MenuStyleDesigner from './store/MenuStyleDesigner.jsx';
 import BizShareHub from './BizShareHub.jsx';
+import MenuShareKitSheet from './MenuShareKitSheet.jsx';
+import { canShareMenuKit } from '../lib/menuShareKit.js';
 import ProfileLoyaltyCarousel from './loyalty/ProfileLoyaltyCarousel.jsx';
 import { useTranslation } from '../hooks/useTranslation.js';
 import { privateEventUrl, isPrivateEventHost, deletePrivateEvent, PRIVATE_EVENT_DELETED_EVENT } from '../lib/privateEvents.js';
@@ -86,6 +88,7 @@ export default function AccountView({
   // vez en el modal y luego se cierra.
   const [showCheck, setShowCheck] = useState(false);
   const [shareHubBiz, setShareHubBiz] = useState(null);
+  const [menuKitBiz, setMenuKitBiz] = useState(null);
   const [loyaltyDesignerBiz, setLoyaltyDesignerBiz] = useState(null);
   const [menuDesignerBiz, setMenuDesignerBiz] = useState(null);
 
@@ -241,6 +244,12 @@ export default function AccountView({
               { label: t("cuenta_estadisticas", "Estadísticas"), icon: "trending", act: `owner_stats_${b.id}` },
               { label: t("compartir_mi_negocio", "Compartir mi negocio"), icon: "share", act: `owner_share_${b.id}` }
             );
+            // Kit «Compartir mi menú» (opción A, 11 dic 2026): solo
+            // con plan de menú y WhatsApp; sin WhatsApp el menú es
+            // visor y no se promete pedido.
+            if (canShareMenuKit(b, { isOwner: true, isAdmin })) {
+              items.push({ label: t("kit_menu_titulo", "Compartir mi menú"), icon: "list", act: `owner_menu_kit_${b.id}` });
+            }
           }
           // Reservaciones y tarjetas de lealtad son de Fideliza (15 nov
           // 2026): los valores viejos ('premium') y el del webhook
@@ -291,6 +300,10 @@ export default function AccountView({
     else if (act.startsWith("owner_menu_style_")) {
       const b = myBizList.find(x => x.id === act.replace("owner_menu_style_", ""));
       if (b) { setMenuDesignerBiz(b); }
+    }
+    else if (act.startsWith("owner_menu_kit_")) {
+      const b = myBizList.find(x => x.id === act.replace("owner_menu_kit_", ""));
+      if (b) setMenuKitBiz(b);
     }
     else if (act.startsWith("owner_menu_")) {
       const b = myBizList.find(x => x.id === act.replace("owner_menu_", ""));
@@ -396,6 +409,15 @@ export default function AccountView({
           <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 9000, display: "flex", alignItems: "center", justifyContent: "center", padding: "20px" }} onClick={() => setShareHubBiz(null)}>
             <div style={{ width: "100%", maxWidth: 420, maxHeight: "92dvh", overflowY: "auto", background: T.white, borderRadius: 24, padding: "32px 24px", animation: "scaleFadeIn .25s cubic-bezier(.34,1.1,.64,1) both", boxShadow: "0 20px 40px rgba(0,0,0,0.2)" }} onClick={e => e.stopPropagation()}>
               <BizShareHub biz={shareHubBiz} T={T} toast$={toast$} onClose={() => setShareHubBiz(null)} />
+            </div>
+          </div>
+        , document.body)}
+
+        {/* ── KIT COMPARTIR MI MENÚ ── */}
+        {menuKitBiz && createPortal(
+          <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 9000, display: "flex", alignItems: "center", justifyContent: "center", padding: "20px" }} onClick={() => setMenuKitBiz(null)}>
+            <div style={{ width: "100%", maxWidth: 420, maxHeight: "92dvh", overflowY: "auto", background: T.white, borderRadius: 24, padding: "32px 24px", animation: "scaleFadeIn .25s cubic-bezier(.34,1.1,.64,1) both", boxShadow: "0 20px 40px rgba(0,0,0,0.2)" }} onClick={e => e.stopPropagation()}>
+              <MenuShareKitSheet biz={menuKitBiz} T={T} toast$={toast$} isAdmin={isAdmin} onClose={() => setMenuKitBiz(null)} />
             </div>
           </div>
         , document.body)}
