@@ -17,6 +17,7 @@ import { cityDateParts, wrapSlotTime, formatClock12 } from "../lib/bookingTime.j
 import { sb } from "../lib/supabase.js";
 import { isValidWhatsapp } from "../lib/utils.js";
 import { notifyBooking } from "../lib/bookingNotifications.js";
+import { fetchReservationSlots } from "../lib/reservationSlots.js";
 import { useTranslation } from "../hooks/useTranslation.js";
 
 export default function BookingModal({ biz, onClose }) {
@@ -87,7 +88,7 @@ export default function BookingModal({ biz, onClose }) {
       setFetchingSlots(true);
        
       setTime(""); // reset time when date changes
-      sb.get("reservations", `?select=time,status,service&biz_id=eq.${biz.id}&date=eq.${date}`)
+      fetchReservationSlots(sb, biz.id, date)
          
         .then(res => setExistingRes(res || []))
          

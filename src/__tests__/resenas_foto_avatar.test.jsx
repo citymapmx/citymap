@@ -103,12 +103,12 @@ describe('getThumbUrl: no rompe avatares externos', () => {
   });
 });
 
-describe('enrichReviewsWithAvatars: un solo fetch batch a profiles', () => {
+describe('enrichReviewsWithAvatars: un solo fetch batch a public_profiles', () => {
   beforeEach(() => { sbGet.mockReset(); });
 
   it('mapea avatar_url por user_id y deja sin foto al que no tiene', async () => {
     sbGet.mockImplementation(async (table) => {
-      if (table === 'profiles') {
+      if (table === 'public_profiles') {
         return [
           { id: 'u1', avatar_url: GOOGLE_AVATAR },
           { id: 'u2', avatar_url: null },
@@ -127,20 +127,20 @@ describe('enrichReviewsWithAvatars: un solo fetch batch a profiles', () => {
     expect(out[1].avatar_url).toBeUndefined();
     expect(out[2].avatar_url).toBeUndefined();
     expect(out[3].avatar_url).toBeUndefined();
-    // Un solo fetch a profiles con los 3 user_ids distintos, sin duplicados.
-    const profileCalls = sbGet.mock.calls.filter(c => c[0] === 'profiles');
+    // Un solo fetch a public_profiles con los 3 user_ids distintos, sin duplicados.
+    const profileCalls = sbGet.mock.calls.filter(c => c[0] === 'public_profiles');
     expect(profileCalls).toHaveLength(1);
     expect(profileCalls[0][1]).toContain('id=in.(u1,u2,u3)');
     expect(profileCalls[0][1]).toContain('select=id,avatar_url');
   });
 
-  it('sin reseñas o sin user_ids no consulta profiles', async () => {
+  it('sin reseñas o sin user_ids no consulta public_profiles', async () => {
     await enrichReviewsWithAvatars([]);
     await enrichReviewsWithAvatars([review({ user_id: null })]);
     expect(sbGet).not.toHaveBeenCalled();
   });
 
-  it('si profiles falla, devuelve las reseñas tal cual (iniciales)', async () => {
+  it('si public_profiles y el fallback a profiles fallan, devuelve las reseñas tal cual (iniciales)', async () => {
     sbGet.mockRejectedValue(new Error('RLS'));
     const rows = [review({})];
     const out = await enrichReviewsWithAvatars(rows);
@@ -155,19 +155,19 @@ describe('getBusinessReviews / getExperienceReviews: traen el avatar', () => {
   it('la reseña de negocio llega con avatar_url del perfil', async () => {
     sbGet.mockImplementation(async (table) => {
       if (table === 'reviews') return [review({})];
-      if (table === 'profiles') return [{ id: 'u1', avatar_url: SUPABASE_AVATAR }];
+      if (table === 'public_profiles') return [{ id: 'u1', avatar_url: SUPABASE_AVATAR }];
       return [];
     });
     const out = await getBusinessReviews('biz-1');
     expect(out).toHaveLength(1);
     expect(out[0].avatar_url).toBe(SUPABASE_AVATAR);
-    expect(sbGet.mock.calls.filter(c => c[0] === 'profiles')).toHaveLength(1);
+    expect(sbGet.mock.calls.filter(c => c[0] === 'public_profiles')).toHaveLength(1);
   });
 
   it('la reseña de experiencia llega con avatar_url del perfil', async () => {
     sbGet.mockImplementation(async (table) => {
       if (table === 'reviews') return [review({})];
-      if (table === 'profiles') return [{ id: 'u1', avatar_url: GOOGLE_AVATAR }];
+      if (table === 'public_profiles') return [{ id: 'u1', avatar_url: GOOGLE_AVATAR }];
       return [];
     });
     const out = await getExperienceReviews('exp-1');
@@ -201,7 +201,7 @@ describe('DetailView: la ficha carga reseñas por vía directa (bypass 17 Nov 20
         review({ id: 'r-nueva', user_id: 'u2', created_at: '2026-11-16T10:00:00Z' }),
         review({ id: 'r-vieja', user_id: 'u1', created_at: '2026-11-14T10:00:00Z' }),
       ];
-      if (table === 'profiles') return [
+      if (table === 'public_profiles') return [
         { id: 'u1', avatar_url: GOOGLE_AVATAR },
         { id: 'u2', avatar_url: SUPABASE_AVATAR },
       ];

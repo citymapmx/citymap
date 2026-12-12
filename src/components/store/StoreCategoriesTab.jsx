@@ -173,10 +173,9 @@ export default function StoreCategoriesTab({
         
         {isAdmin && (
           <div style={{ marginBottom: 24 }}>
-            <AiMenuImporter 
-              onImport={handleAiImport} 
-              bizType={isCatalog ? "catálogo" : "menú"} 
-              adminSecret={import.meta.env.VITE_ADMIN_SECRET} 
+            <AiMenuImporter
+              onImport={handleAiImport}
+              bizType={isCatalog ? "catálogo" : "menú"}
             />
           </div>
         )}

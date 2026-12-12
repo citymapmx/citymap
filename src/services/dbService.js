@@ -45,17 +45,29 @@ export const getUnreadNotificationsSnapshot = async (userId) => {
 };
 
 // ── Reviews ───────────────────────────────────────────────────────────────
-// La foto del autor vive en profiles.avatar_url; la reseña solo guarda
-// user_name/user_init/user_color. Un solo fetch batch por los user_ids
-// distintos (no una query por reseña); si un perfil no tiene foto o la
-// consulta falla, la reseña queda sin avatar_url y el render usa el
-// círculo de iniciales como hoy.
+// Perfiles públicos (id,name,avatar_url) por la vista public_profiles:
+// profiles se cierra a anon en base. Fallback a profiles mientras la
+// vista aún no exista (el código se despliega antes que el SQL).
+const getPublicProfiles = async (userIds, select) => {
+  const query = `?id=in.(${userIds.join(",")})&select=${select}`;
+  try {
+    return await sb.get("public_profiles", query);
+  } catch {
+    return await sb.get("profiles", query);
+  }
+};
+
+// La foto del autor vive en el perfil (avatar_url); la reseña solo
+// guarda user_name/user_init/user_color. Un solo fetch batch por los
+// user_ids distintos (no una query por reseña); si un perfil no tiene
+// foto o la consulta falla, la reseña queda sin avatar_url y el render
+// usa el círculo de iniciales como hoy.
 export const enrichReviewsWithAvatars = async (reviews) => {
   if (!Array.isArray(reviews) || reviews.length === 0) return reviews;
   const userIds = [...new Set(reviews.map(r => r.user_id).filter(Boolean))];
   if (userIds.length === 0) return reviews;
   try {
-    const profs = await sb.get("profiles", `?id=in.(${userIds.join(",")})&select=id,avatar_url`);
+    const profs = await getPublicProfiles(userIds, "id,avatar_url");
     if (!Array.isArray(profs) || profs.length === 0) return reviews;
     const byId = new Map(profs.map(p => [p.id, p.avatar_url || null]));
     return reviews.map(r => {
@@ -130,9 +142,9 @@ export const getBusinesses = async (query) => {
 };
 
 // ── Experiences ───────────────────────────────────────────────────────────
-export const updateExperienceStats = async (expId, updates) => {
-  return await sb.patch("experiences", expId, updates).catch(() => {});
-};
+// El rating/review_count de experiences lo recalcula un
+// trigger en base al insertar la reseña; el cliente ya no hace UPDATE
+// anon sobre experiences (se cierra en base).
 
 // ── Events ────────────────────────────────────────────────────────────────
 export const getEventBySlugOrId = async (queryParam, isUUID = false) => {
@@ -187,7 +199,7 @@ export const getPublicItineraries = async () => {
   
   const userIds = [...new Set(plans.map(p => p.user_id).filter(Boolean))];
   if (userIds.length > 0) {
-    const profs = await sb.get("profiles", `?id=in.(${userIds.join(",")})`).catch(() => []);
+    const profs = await getPublicProfiles(userIds, "id,name").catch(() => []);
     if (profs && profs.length > 0) {
       return plans.map(p => {
         const prof = profs.find(pr => pr.id === p.user_id);

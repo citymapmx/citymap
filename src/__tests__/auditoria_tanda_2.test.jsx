@@ -24,7 +24,10 @@ describe('auditoría 12 dic · tanda 2', () => {
 
   it('reservas: select mínimo, sin 25:00 y hoy en hora de la ciudad', () => {
     const src = read('../components/BookingModal.jsx');
-    expect(src).toContain('?select=time,status,service&biz_id=');
+    // Seguridad en base: la capacidad va por RPC reservation_slots;
+    // el select mínimo queda solo como fallback en el helper.
+    expect(src).toContain('fetchReservationSlots(sb, biz.id, date)');
+    expect(read('../lib/reservationSlots.js')).toContain('?select=time,status,service&biz_id=');
     expect(src).toContain('wrapSlotTime(m)');
     expect(src).toContain('cityDateParts(CITY_TZ[biz.city_slug]');
     expect(wrapSlotTime(25 * 60)).toBe('01:00');

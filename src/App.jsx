@@ -1376,7 +1376,9 @@ useEffect(() => {
       const stats = computeReviewStats(all, newReview);
       const avg = stats?.avg;
       const count = stats?.count;
-      if (stats) await dbService.updateExperienceStats(expId, { rating: avg, review_count: count });
+      // Sin UPDATE a experiences: un trigger en base recalcula
+      // rating/review_count al insertar la reseña. Aquí solo queda la
+      // actualización local optimista de abajo.
       
       // Sin escritura a localStorage aquí: la caché cg_experiences_* no
       // la lee nadie y su escritura sin proteger dentro del updater

@@ -66,6 +66,9 @@ describe('auditoría 12 dic · tanda 1', () => {
     expect(app).toContain('getBusinessReviews(bizId).catch(() => null)');
     expect(app).toContain('getExperienceReviews(expId).catch(() => null)');
     expect(app).toContain('if (stats) await dbService.updateBusinessStats');
-    expect(app).toContain('if (stats) await dbService.updateExperienceStats');
+    // Seguridad en base: experiences ya no se actualiza desde el
+    // cliente (trigger en base); queda la actualización local.
+    expect(app).not.toContain('dbService.updateExperienceStats');
+    expect(app).toContain('setExperiences(prev => prev.map(e => e.id === expId ? { ...e, rating: avg, review_count: count } : e))');
   });
 });
