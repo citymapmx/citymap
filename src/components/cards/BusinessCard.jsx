@@ -10,7 +10,7 @@ import ProgressiveImage from "../ProgressiveImage.jsx";
 import { useTranslation } from "../../hooks/useTranslation.js";
 import { useDataStore } from "../../store/useDataStore.js";
 import { Reveal } from "../ui/Reveal.jsx";
-import { displayRating, formatReviewCount } from "../../lib/googleRatings.js";
+import { displayRating, formatReviewCount, shouldShowRating } from "../../lib/googleRatings.js";
 
 // Aurora en las tarjetas de negocios, variante B (4 dic 2026, elección de
 // Jonathan en la página de propuestas `propuestas-aurora-tarjetas-negocios`):
@@ -88,7 +88,7 @@ const renderRatingRow = (b, realFavs, hideReviews, hideFavs, T, starStyle = {}, 
 
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
-      {disp.count > 0 ? (
+      {shouldShowRating(disp) ? (
         <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
           <Icon name="star_f" size={14} color={textStyle.color || T.text} style={{ marginTop: -2, ...starStyle }} />
           <span style={{ fontSize: 12, fontWeight: 700, color: T.text, ...textStyle }}>

@@ -74,3 +74,12 @@ export function rankTopRated(businesses, googleMap, minReviews = TOP_RATED_MIN_R
       : [...qualified, ...scored.filter((s) => (s.d.count ?? 0) < minReviews)];
   return picked.slice(0, 10).map(({ biz }) => biz);
 }
+
+// ¿Se muestran estrellas? Con 0–1 reseñas propias el «5.0 (1)» se lee
+// como calificación consolidada y engaña (321 negocios así en la
+// auditoría del 12 dic). El dato de Google sí se muestra tal cual.
+export function shouldShowRating(disp) {
+  if (!disp || disp.rating == null || !(disp.count > 0)) return false;
+  if (disp.source === "google") return true;
+  return disp.count >= 2;
+}

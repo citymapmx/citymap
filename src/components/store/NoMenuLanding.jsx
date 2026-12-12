@@ -48,15 +48,17 @@ export default function NoMenuLanding({ business, T, dark, onBack }) {
         if (!cancelled) { setTodayEvents([]); setUpcomingEvents([]); }
       }
       try {
-        const categories = await sb.get('store_categories', '?select=business_id,store_products(id)');
+        // Antes se descargaban TODAS las categorías del sitio (~1.451,
+        // ya sobre el tope de 1.000 de PostgREST: los menús cercanos
+        // salían incompletos). Ahora: negocios de pago de la ciudad y
+        // categorías solo de esos, con productos (inner join).
+        const bizs = await sb.getAll('businesses', `?select=id,name,slug,city_slug,logo_url,plan&city_slug=eq.${city}&plan=in.(pro,elite,fideliza,destacado,premium)&order=id.asc`);
+        if (cancelled || !Array.isArray(bizs) || bizs.length === 0) { if (!cancelled) setNearbyMenus([]); return; }
+        const bizIds = bizs.map(b => b.id);
+        const categories = await sb.getAll('store_categories', `?select=business_id,store_products!inner(id)&business_id=in.(${bizIds.join(',')})&order=id.asc`);
         if (cancelled || !Array.isArray(categories)) return;
-        const ids = [...new Set(categories
-          .filter(c => (c.store_products || []).length > 0)
-          .map(c => c.business_id))];
-        if (ids.length === 0) { setNearbyMenus([]); return; }
-        const bizs = await sb.get('businesses', `?select=id,name,slug,city_slug,logo_url,plan&city_slug=eq.${city}&plan=in.(pro,elite,fideliza,destacado,premium)&id=in.(${ids.join(',')})&limit=8`);
-        if (cancelled) return;
-        setNearbyMenus((Array.isArray(bizs) ? bizs : []).filter(b => b.id !== business.id).slice(0, 6));
+        const withMenu = new Set(categories.map(c => c.business_id));
+        setNearbyMenus(bizs.filter(b => b.id !== business.id && withMenu.has(b.id)).slice(0, 6));
       } catch {
         if (!cancelled) setNearbyMenus([]);
       }

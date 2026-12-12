@@ -164,11 +164,11 @@ export const submitBusinessClaim = async (claimData) => {
 
 // ── Owner Dashboard ───────────────────────────────────────────────────────
 export const getOwnerReservations = async (bizId) => {
-  return await sb.get("reservations", `?biz_id=eq.${bizId}&status=neq.deleted&order=date.asc`).catch(() => []);
+  return await sb.getAll("reservations", `?biz_id=eq.${bizId}&status=neq.deleted&order=date.asc,id.asc`).catch(() => []);
 };
 
 export const getOwnerAnalytics = async (bizId) => {
-  return await sb.get("analytics", `?biz_id=eq.${bizId}`).catch(() => []);
+  return await sb.getAll("analytics", `?biz_id=eq.${bizId}&select=event_type,city_slug,biz_id,created_at,id&order=created_at.asc,id.asc`).catch(() => []);
 };
 
 // ── Raffles ───────────────────────────────────────────────────────────────

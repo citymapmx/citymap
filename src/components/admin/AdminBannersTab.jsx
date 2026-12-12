@@ -23,7 +23,7 @@ export default function AdminBannersTab({
         </div>
         {data.banners.length === 0 && <div style={{ textAlign: "center", padding: "40px 0", color: "#9CA3AF" }}><div className="text-3xl" style={{ marginBottom: 8 }}>🖼️</div><div style={{ fontWeight: 600 }}>Sin banners aún</div></div>}
         {data.banners.map(bn => {
-          const today = new Date().toISOString().split("T")[0];
+          const today = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
           const expired = bn.end_date && today > bn.end_date;
           const scheduled = bn.start_date && today < bn.start_date;
           const statusLbl = !bn.active ? "Inactivo" : expired ? "Expirado" : scheduled ? "Programado" : "Activo";

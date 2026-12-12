@@ -13,7 +13,7 @@ import { useAppContext } from "../context/AppContext";
 import { Helmet } from "react-helmet-async";
 import { useTranslation } from "../hooks/useTranslation.js";
 import { localizedTitle } from "../lib/i18nContent.js";
-import { createSlug } from "../lib/utils.js";
+import { createSlug, searchMatches } from "../lib/utils.js";
 import { buildExperienceLookupQuery, buildExperienceFallbackQuery } from "../lib/experienceLookup.js";
 import { POST_TYPES, POST_THEMES, filterPostsByTypeAndTheme, themeBySlug, themeLabel } from "../lib/postTaxonomy.js";
 import { tourDurationLabel, tourPriceLabel, hasTourBooking } from "../lib/tours.js";
@@ -481,14 +481,11 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
     filtered = filterPostsByTypeAndTheme(filtered, typeFilter, themeFilter);
     
     if (searchQ) {
-      const q = searchQ.toLowerCase();
+      // Sin acentos y con descripción: «guia» encuentra «Guía» y el
+      // texto del artículo también cuenta (searchMatches).
       filtered = filtered.filter(p =>
-        (p.title && p.title.toLowerCase().includes(q)) ||
-        (p.title_en && p.title_en.toLowerCase().includes(q)) ||
-        (p.description && p.description.toLowerCase().includes(q)) ||
-        (p.description_en && p.description_en.toLowerCase().includes(q)) ||
-        (p.activity_type && p.activity_type.toLowerCase().includes(q)) ||
-        (p.theme && ((themeLabel(p.theme) || "").toLowerCase().includes(q) || p.theme.toLowerCase().includes(q)))
+        searchMatches(searchQ, [p.title, p.title_en, p.activity_type, themeLabel(p.theme), p.theme].filter(Boolean).join(" "),
+          [p.description, p.description_en].filter(Boolean).join(" "))
       );
     }
     

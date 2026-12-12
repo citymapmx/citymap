@@ -40,7 +40,7 @@ const formatDayShort = (dateStr) => {
 
 export default function EventMonthCalendar({ events, selectedDate, onSelectDay, today, T, dark, t }) {
   const translate = (key, fallback) => (typeof t === "function" ? t(key, fallback) : fallback);
-  const todayMonth = monthOf(today) || monthOf(new Date().toISOString().slice(0, 10));
+  const todayMonth = monthOf(today) || (() => { const d = new Date(); return { year: d.getFullYear(), month: d.getMonth() + 1 }; })();
   const [view, setView] = useState(() => monthOf(selectedDate) || todayMonth);
 
   // Si el día seleccionado cambia desde fuera (p. ej. la fecha

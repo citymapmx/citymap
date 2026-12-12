@@ -262,7 +262,7 @@ export default function StoryStrip({ items = [], T, t, onSelect, isSaved, onTogg
           {pool.map((it, n) => (
             <button
               key={it.key}
-              aria-label={t ? t('story_ir_a', `Ir al lugar ${n + 1} de ${total}`) : `Ir al lugar ${n + 1} de ${total}`}
+              aria-label={t ? t('story_ir_a', `Ir al lugar ${n + 1} de ${total}`, { n: n + 1, total }) : `Ir al lugar ${n + 1} de ${total}`}
               onClick={(e) => { e.stopPropagation(); goTo(n); }}
               style={{
                 // Área táctil de 24×24 (WCAG 2.2): el punto visual sigue

@@ -176,7 +176,7 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
     if (!show || cityCountsLoadedRef.current) return;
     cityCountsLoadedRef.current = true;
     import('../lib/supabase.js').then(({ sb }) => {
-      sb.get("businesses", "?select=city_slug&status=eq.approved").then(res => {
+      sb.getAll("businesses", "?select=city_slug,id&status=eq.approved&order=id.asc").then(res => {
         if (Array.isArray(res)) {
           const counts = {};
           res.forEach(r => {

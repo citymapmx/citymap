@@ -94,7 +94,7 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
     let all = [];
     let offset = 0;
     while (true) {
-      const chunk = await sb.get("analytics", `?select=event_type,city_slug,biz_id,created_at${since ? `&created_at=gte.${since}` : ""}&limit=1000&offset=${offset}`);
+      const chunk = await sb.get("analytics", `?select=event_type,city_slug,biz_id,created_at,id${since ? `&created_at=gte.${since}` : ""}&order=created_at.asc,id.asc&limit=1000&offset=${offset}`);
       all = all.concat(chunk);
       if (chunk.length < 1000) break;
       offset += 1000;
@@ -108,8 +108,8 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
     switch (table) {
       case "businesses": {
         const [allLite, pendingFull] = await Promise.all([
-          sb.get("businesses", "?select=id,name,status,city_slug,plan,photos,menu_pdf_url,logo_url,banner_url,owner_id,slug,booking_config,social_links,schedule,blocked_slots"),
-          sb.get("businesses", "?status=in.(pending,needs_changes)")
+          sb.getAll("businesses", "?select=id,name,status,city_slug,plan,photos,menu_pdf_url,logo_url,banner_url,owner_id,slug,booking_config,social_links,schedule,blocked_slots&order=id.asc"),
+          sb.getAll("businesses", "?status=in.(pending,needs_changes)&order=id.asc")
         ]);
         const pendingMap = {};
         pendingFull.forEach(b => pendingMap[b.id] = b);
@@ -124,21 +124,21 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
         return { biz: parsedBiz };
       }
       case "events":
-        return { events: await sb.get("events", "?order=created_at.desc") };
+        return { events: await sb.getAll("events", "?order=created_at.desc,id.asc") };
       case "experiences":
-        return { experiences: await sb.get("experiences", `?select=${ADMIN_EXPERIENCES_LIST_SELECT}&order=created_at.desc`).catch(() => []) };
+        return { experiences: await sb.getAll("experiences", `?select=${ADMIN_EXPERIENCES_LIST_SELECT}&order=created_at.desc,id.asc`).catch(() => []) };
       case "promos":
-        return { promos: await sb.get("promos", "?order=created_at.desc") };
+        return { promos: await sb.getAll("promos", "?order=created_at.desc,id.asc") };
       case "coupons":
-        return { coupons: await sb.get("coupons", "?order=created_at.desc") };
+        return { coupons: await sb.getAll("coupons", "?order=created_at.desc,id.asc") };
       case "banners":
-        return { banners: await sb.get("banners", "?order=sort_order.asc") };
+        return { banners: await sb.getAll("banners", "?order=sort_order.asc,id.asc") };
       case "cities":
-        return { cities: await sb.get("cities", "?order=name.asc") };
+        return { cities: await sb.getAll("cities", "?order=name.asc,id.asc") };
       case "categories":
-        return { categories: await sb.get("categories", "?order=sort_order.asc") };
+        return { categories: await sb.getAll("categories", "?order=sort_order.asc,slug.asc") };
       case "city_categories":
-        return { city_categories: await sb.get("city_categories").catch(() => []) };
+        return { city_categories: await sb.getAll("city_categories", "?order=city_slug.asc,category_slug.asc").catch(() => []) };
       case "analytics":
         return { analytics: await loadAnalyticsPage(adminAnalyticsSince()) };
       case "analytics-all": {
@@ -150,9 +150,9 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
       case "reservations":
         return { reservations: await sb.get("reservations", "?order=created_at.desc&limit=200") };
       case "business_claims":
-        return { claims: await sb.get("business_claims", "?status=eq.pending") };
+        return { claims: await sb.getAll("business_claims", "?status=eq.pending&order=id.asc") };
       case "raffles":
-        return { raffles: await sb.get("raffles", "?order=created_at.desc").catch(() => []) };
+        return { raffles: await sb.getAll("raffles", "?order=created_at.desc,id.asc").catch(() => []) };
       default:
         return {};
     }

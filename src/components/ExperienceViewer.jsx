@@ -19,7 +19,7 @@ import { currencyForCity } from '../lib/domain.js';
 import { seoSite } from '../lib/seoRoutes.js';
 import { formatPriceAmount } from '../lib/tours.js';
 import { galleryWithoutCover } from '../lib/experienceGallery.js';
-import { sanitizeHtml, isHtmlContent } from './admin/blogSanitizer';
+import { sanitizeHtml, isHtmlContent, isSafeUrl } from './admin/blogSanitizer';
 import { BLOG_CONTENT_LAYOUT_CSS } from '../lib/blogContentCss.js';
 import { useTranslation } from "../hooks/useTranslation.js";
 import { localizedTitle, localizedDescription } from "../lib/i18nContent.js";
@@ -44,6 +44,7 @@ const renderInline = (lineContent, T) => {
     }
     if (part.startsWith('[') && part.includes('](') && part.endsWith(')')) {
       const linkMatch = part.match(/\[(.*?)\]\((.*?)\)/);
+      if (linkMatch && !isSafeUrl(linkMatch[2])) return linkMatch[1];
       if (linkMatch) {
         return (
           <a

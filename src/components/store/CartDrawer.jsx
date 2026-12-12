@@ -1,5 +1,5 @@
 import {isCartPromotionValid} from '../../lib/menuPromotions.js';
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import Icon from '../ui/Icon.jsx';
 import OptimizedImage from '../ui/OptimizedImage.jsx';
 import { useCart } from '../../hooks/useCart.js';
@@ -8,21 +8,30 @@ import { currencyForCity, getCountryCode } from '../../lib/domain.js';
 import { useDataStore } from '../../store/useDataStore.js';
 import { safeAreaTop } from '../../lib/safeArea.js';
 import { sb } from '../../lib/supabase.js';
+import { useTranslation } from '../../hooks/useTranslation.js';
 
 export default function CartDrawer({ business }) {
+  const { t } = useTranslation();
   const cities = useDataStore((s) => s.cities);
   const { items, isOpen, setIsOpen, removeItem, updateQuantity, updateNotes, getCartTotal, clearCart } = useCart();
   // «Tu pedido» siempre va en claro, aunque la app esté en oscuro
   // (decisión de Jonathan, 12 dic 2026). No leer el tema global aquí.
-  const [customerName, setCustomerName] = useState('');
+  // Nombre/dirección recordados en el dispositivo para no reescribirlos
+  // en cada pedido.
+  const savedCheckout = (() => { try { return JSON.parse(localStorage.getItem('cg_checkout_datos') || '{}'); } catch { return {}; } })();
+  const [customerName, setCustomerName] = useState(savedCheckout.name || '');
   const [orderType, setOrderType] = useState('pickup'); // 'pickup' | 'delivery' | 'dinein'
   const [paymentMethod, setPaymentMethod] = useState('efectivo'); // 'efectivo' | 'transferencia' | 'tarjeta'
   const [showSentConfirm, setShowSentConfirm] = useState(false); // ¿Ya se envió por WhatsApp?
-  const [address, setAddress] = useState('');
-  const [references, setReferences] = useState('');
+  const [address, setAddress] = useState(savedCheckout.address || '');
+  const [references, setReferences] = useState(savedCheckout.references || '');
   const [generalNotes, setGeneralNotes] = useState('');
   const [errors, setErrors] = useState({});
   const nameRef = useRef(null);
+  const orderCountedRef = useRef(false);
+  useEffect(() => {
+    try { localStorage.setItem('cg_checkout_datos', JSON.stringify({ name: customerName, address, references })); } catch { /* sin almacenamiento */ }
+  }, [customerName, address, references]);
 
   const handleOrderTypeChange = (nextOrderType) => {
     setOrderType(nextOrderType);
@@ -43,10 +52,10 @@ export default function CartDrawer({ business }) {
       return;
     }
     if (!customerName.trim()) {
-      newErrors.name = "Por favor ingresa tu nombre para continuar";
+      newErrors.name = t('pedido_nombre_error', 'Por favor ingresa tu nombre para continuar');
     }
     if (orderType === 'delivery' && !address.trim()) {
-      newErrors.address = "Por favor ingresa la dirección de envío";
+      newErrors.address = t('pedido_direccion_error', 'Por favor ingresa la dirección de envío');
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -72,18 +81,9 @@ export default function CartDrawer({ business }) {
 
     const url = `https://wa.me/${waNumber}?text=${encoded}`;
     window.open(url, '_blank');
-    
-    // Track analytics event
-    try {
-      sb.post("analytics", { 
-        biz_id: business.id, 
-        event_type: "menu_order", 
-        city_slug: business.city_slug || 'all' 
-      });
-    } catch (e) {
-      console.error(e);
-    }
-    
+    // menu_order se cuenta cuando el cliente confirma que envió, no al
+    // abrir WhatsApp (doble toque / no enviar inflaba la cifra).
+
     // No se vacía el carrito todavía: al volver de WhatsApp se pregunta
     // si ya se envió el pedido; solo entonces se vacía (antes se vaciaba
     // al abrir WhatsApp, aunque no se hubiera enviado nada).
@@ -105,7 +105,7 @@ export default function CartDrawer({ business }) {
         {/* Header: con safe-area arriba, igual que el detalle de producto (en la app el título chocaba con la hora y la barra de estado del iPhone); en web env(...) = 0 y queda igual que antes. */}
         <div style={{ height: safeAreaTop(72), display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 'env(safe-area-inset-top, 0px) 20px 0', background: '#FFFFFF', flexShrink: 0 }}>
           <div style={{ textAlign: 'left' }}>
-            <div style={{ fontSize: 24, fontWeight: 900, color: '#18181B', letterSpacing: '-0.5px' }}>Tu pedido</div>
+            <div style={{ fontSize: 24, fontWeight: 900, color: '#18181B', letterSpacing: '-0.5px' }}>{t('pedido_titulo', 'Tu pedido')}</div>
             {business?.name && <div style={{ fontSize: 15, color: '#71717A', fontWeight: 500 }}>{business.name}</div>}
           </div>
           <button onClick={() => setIsOpen(false)} style={{ width: 36, height: 36, borderRadius: '50%', background: '#F4F4F5', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name="x" size={18} color="#3F3F46" /></button>
@@ -114,7 +114,7 @@ export default function CartDrawer({ business }) {
         {items.length === 0 ? (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 32 }}>
             <Icon name="shopping-bag" size={48} color="#E4E4E7" />
-            <p style={{ marginTop: 16, fontSize: 16, color: '#71717A', textAlign: 'center', fontWeight: 600 }}>Tu carrito está vacío</p>
+            <p style={{ marginTop: 16, fontSize: 16, color: '#71717A', textAlign: 'center', fontWeight: 600 }}>{t('pedido_vacio', 'Tu carrito está vacío')}</p>
           </div>
         ) : (
           <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 20 }}>
@@ -189,7 +189,7 @@ export default function CartDrawer({ business }) {
                     value={item.specialInstructions || ''}
                     onChange={e => updateNotes(item.id, e.target.value)}
                     placeholder="Agregar indicaciones..."
-                    style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: `1px solid #E4E4E7`, background: '#FAFAFA', color: '#3F3F46', fontSize: 13, fontFamily: 'inherit', boxSizing: 'border-box', outline: 'none', marginTop: 4 }}
+                    style={{ width: '100%', padding: '10px 14px', borderRadius: 10, border: `1px solid #E4E4E7`, background: '#FAFAFA', color: '#3F3F46', fontSize: 16, fontFamily: 'inherit', boxSizing: 'border-box', outline: 'none', marginTop: 4 }}
                   />
                   
                   <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginTop: 12 }}>
@@ -198,7 +198,7 @@ export default function CartDrawer({ business }) {
                     </button>
                     {/* Inline Quantity Controls */}
                     <div style={{ display: 'flex', alignItems: 'center', background: 'transparent', border: `1px solid #E4E4E7`, borderRadius: 24, padding: 2 }}>
-                      <button onClick={() => { if (item.quantity > 1) updateQuantity(item.id, item.quantity - 1); }} style={{ width: 28, height: 28, borderRadius: '50%', background: 'transparent', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name="minus" size={16} color="#18181B" /></button>
+                      <button aria-label={item.quantity > 1 ? 'Quitar uno' : 'Quitar artículo'} onClick={() => { if (item.quantity > 1) updateQuantity(item.id, item.quantity - 1); else removeItem(item.id); }} style={{ width: 28, height: 28, borderRadius: '50%', background: 'transparent', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name="minus" size={16} color="#18181B" /></button>
                       <div style={{ fontSize: 14, fontWeight: 800, color: '#18181B', minWidth: 28, textAlign: 'center' }}>{item.quantity}</div>
                       <button onClick={() => updateQuantity(item.id, item.quantity + 1)} style={{ width: 28, height: 28, borderRadius: '50%', background: 'transparent', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name="plus" size={16} color="#18181B" /></button>
                     </div>
@@ -221,10 +221,10 @@ export default function CartDrawer({ business }) {
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16, alignItems: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Icon name="truck" size={16} color="#71717A" />
-                  <span style={{ fontSize: 14, color: '#3F3F46', fontWeight: 500 }}>Envío</span>
+                  <span style={{ fontSize: 14, color: '#3F3F46', fontWeight: 500 }}>{t('pedido_envio', 'Envío')}</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center' }}>
-                  <span style={{ fontSize: 13, color: '#71717A', fontWeight: 500 }}>Consultar con el negocio</span>
+                  <span style={{ fontSize: 13, color: '#71717A', fontWeight: 500 }}>{t('pedido_consultar', 'Consultar con el negocio')}</span>
                 </div>
               </div>
             )}
@@ -239,45 +239,45 @@ export default function CartDrawer({ business }) {
 
           {/* Order Details */}
           <div style={{ padding: '24px 20px', background: '#FFFFFF' }}>
-            <div style={{ fontSize: 18, fontWeight: 800, color: '#18181B', marginBottom: 24, letterSpacing: '-0.3px' }}>Datos del pedido</div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: '#18181B', marginBottom: 24, letterSpacing: '-0.3px' }}>{t('pedido_datos', 'Datos del pedido')}</div>
             
             <div style={{ marginBottom: 24 }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: '#232326', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.5 }}>Método de entrega *</div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: '#232326', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.5 }}>{t('pedido_metodo', 'Método de entrega')} *</div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
                 <button onClick={() => handleOrderTypeChange('pickup')} style={{ background: orderType === 'pickup' ? '#FFFFFF' : 'transparent', border: `2px solid ${orderType === 'pickup' ? '#18181B' : '#E4E4E7'}`, padding: '16px 8px', borderRadius: 16, color: orderType === 'pickup' ? '#18181B' : '#71717A', fontWeight: 800, cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 6, transition: 'all 0.2s', fontSize: 15, boxShadow: orderType === 'pickup' ? '0 4px 12px rgba(0, 0, 0, 0.05)' : 'none' }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#FFFFFF', borderRadius: 12, padding: 4 }}><img src="/pedido.png" alt="Recoger" style={{ width: 44, height: 44, objectFit: 'contain', filter: orderType === 'pickup' ? 'none' : 'grayscale(100%)', transition: 'all 0.2s' }} /></span>
-                  Recoger
+                  {t('pedido_recoger', 'Recoger')}
                 </button>
                 <button onClick={() => handleOrderTypeChange('delivery')} style={{ background: orderType === 'delivery' ? '#FFFFFF' : 'transparent', border: `2px solid ${orderType === 'delivery' ? '#18181B' : '#E4E4E7'}`, padding: '16px 8px', borderRadius: 16, color: orderType === 'delivery' ? '#18181B' : '#71717A', fontWeight: 800, cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 6, transition: 'all 0.2s', fontSize: 15, boxShadow: orderType === 'delivery' ? '0 4px 12px rgba(0, 0, 0, 0.05)' : 'none' }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#FFFFFF', borderRadius: 12, padding: 4 }}><img src="/scooter-reparto.png" alt="Domicilio" style={{ width: 44, height: 44, objectFit: 'contain', filter: orderType === 'delivery' ? 'none' : 'grayscale(100%)', transition: 'all 0.2s' }} /></span>
-                  Domicilio
+                  {t('pedido_domicilio', 'Domicilio')}
                 </button>
                 <button onClick={() => handleOrderTypeChange('dinein')} style={{ background: orderType === 'dinein' ? '#FFFFFF' : 'transparent', border: `2px solid ${orderType === 'dinein' ? '#18181B' : '#E4E4E7'}`, padding: '16px 8px', borderRadius: 16, color: orderType === 'dinein' ? '#18181B' : '#71717A', fontWeight: 800, cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 6, transition: 'all 0.2s', fontSize: 15, boxShadow: orderType === 'dinein' ? '0 4px 12px rgba(0, 0, 0, 0.05)' : 'none' }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#FFFFFF', borderRadius: 12, padding: 4, width: 52, height: 52 }}><Icon name="utensils" size={30} color={orderType === 'dinein' ? '#18181B' : '#71717A'} /></span>
-                  Comer en el lugar
+                  {t('pedido_comer_lugar', 'Comer en el lugar')}
                 </button>
               </div>
             </div>
 
             <div style={{ marginBottom: 24 }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: '#232326', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.5 }}>Forma de pago *</div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: '#232326', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.5 }}>{t('pedido_pago', 'Forma de pago')} *</div>
               <div style={{ display: 'grid', gridTemplateColumns: orderType === 'delivery' ? '1fr 1fr' : '1fr 1fr 1fr', gap: 12 }}>
                 {paymentOptionsForOrderType(orderType).map(opt => (
                   <button key={opt.id} onClick={() => setPaymentMethod(opt.id)} style={{ background: paymentMethod === opt.id ? '#FFFFFF' : 'transparent', border: `2px solid ${paymentMethod === opt.id ? '#18181B' : '#E4E4E7'}`, padding: '14px 8px', borderRadius: 16, color: paymentMethod === opt.id ? '#18181B' : '#71717A', fontWeight: 800, cursor: 'pointer', fontSize: 14, boxShadow: paymentMethod === opt.id ? '0 4px 12px rgba(0, 0, 0, 0.05)' : 'none' }}>
-                    {opt.label}
+                    {t(`pedido_pago_${opt.id}`, opt.label)}
                   </button>
                 ))}
               </div>
             </div>
 
             <div style={{ marginBottom: 24 }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: '#232326', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.5 }}>Tu nombre *</div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: '#232326', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.5 }}>{t('pedido_nombre', 'Tu nombre')} *</div>
               <input 
                 ref={nameRef}
                 type="text"
                 value={customerName}
                 onChange={e => { setCustomerName(e.target.value); if (errors.name) setErrors({...errors, name: null}); }}
-                placeholder="Ej. Daniel García"
+                placeholder={t('pedido_nombre_ej', 'Ej. Daniel García')}
                 style={{ ...inputStyle, border: errors.name ? '1.5px solid #EF4444' : inputStyle.border }}
               />
               {errors.name && <div style={{ color: '#EF4444', fontSize: 12, marginTop: 6, fontWeight: 700 }}>{errors.name}</div>}
@@ -286,28 +286,28 @@ export default function CartDrawer({ business }) {
             {orderType === 'delivery' && (
               <div style={{ marginBottom: 24, animation: 'slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1)' }}>
                 <div style={{ padding: 16, background: '#FFFFFF', borderRadius: 16, border: `1px solid #E4E4E7`, boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: '#232326', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.5 }}>Dirección de envío *</div>
+                  <div style={{ fontSize: 13, fontWeight: 800, color: '#232326', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.5 }}>{t('pedido_direccion', 'Dirección de envío')} *</div>
                   <textarea 
                     value={address}
                     onChange={e => { setAddress(e.target.value); if (errors.address) setErrors({...errors, address: null}); }}
-                    placeholder="Calle, número exterior/interior, colonia..."
+                    placeholder={t('pedido_direccion_ej', 'Calle, número exterior/interior, colonia...')}
                     style={{ ...inputStyle, resize: 'vertical', minHeight: 60, border: errors.address ? '1.5px solid #EF4444' : inputStyle.border }}
                   />
                   {errors.address && <div style={{ color: '#EF4444', fontSize: 12, marginTop: 6, fontWeight: 700 }}>{errors.address}</div>}
                   
-                  <div style={{ fontSize: 13, fontWeight: 800, color: '#232326', marginTop: 16, marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.5 }}>Referencias de tu dirección (Opcional)</div>
+                  <div style={{ fontSize: 13, fontWeight: 800, color: '#232326', marginTop: 16, marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.5 }}>{t('pedido_referencias', 'Referencias de tu dirección (Opcional)')}</div>
                   <textarea 
                     value={references}
                     onChange={e => setReferences(e.target.value)}
-                    placeholder="Ej. Casa blanca con portón negro, frente al parque..."
+                    placeholder={t('pedido_referencias_ej', 'Ej. Casa blanca con portón negro, frente al parque...')}
                     style={{ ...inputStyle, resize: 'vertical', minHeight: 50 }}
                   />
 
                   <div style={{ marginTop: 16, padding: '10px 12px', background: '#FEF2F2', borderRadius: 8, border: `1px solid #FECACA`, display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 12, fontWeight: 800, color: '#DC2626', marginBottom: 2, letterSpacing: 0.5, textTransform: 'uppercase' }}>Importante</div>
+                      <div style={{ fontSize: 12, fontWeight: 800, color: '#DC2626', marginBottom: 2, letterSpacing: 0.5, textTransform: 'uppercase' }}>{t('pedido_importante', 'Importante')}</div>
                       <div style={{ fontSize: 12, color: '#B91C1C', lineHeight: 1.4, fontWeight: 500 }}>
-                        El costo de envío puede variar según el negocio y la distancia. Consulta directamente al hacer tu pedido.
+                        {t('pedido_envio_nota', 'El costo de envío puede variar según el negocio y la distancia. Consulta directamente al hacer tu pedido.')}
                       </div>
                     </div>
                   </div>
@@ -317,19 +317,19 @@ export default function CartDrawer({ business }) {
 
             {/* General Notes */}
             <div style={{ marginBottom: 8 }}>
-              <div style={{ fontSize: 13, fontWeight: 800, color: '#232326', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.5 }}>Notas para el negocio</div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: '#232326', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.5 }}>{t('pedido_notas', 'Notas para el negocio')}</div>
               <textarea 
                 value={generalNotes}
                 onChange={e => setGeneralNotes(e.target.value)}
                 placeholder={orderType === 'delivery' ? "Ej. Tocar el timbre, llegar por la puerta trasera..." : orderType === 'dinein' ? "Ej. Mesa para 4, llego en 20 minutos..." : "Ej. Paso a nombre de Juan, en 20 minutos, auto rojo..."}
-                style={{ ...inputStyle, resize: 'vertical', minHeight: 60, fontSize: 14 }}
+                style={{ ...inputStyle, resize: 'vertical', minHeight: 60 }}
               />
             </div>
 
           </div>
 
           <div style={{ padding: '16px 16px' }}>
-            <button onClick={clearCart} style={{ margin: '0 auto', display: 'block', background: 'none', border: 'none', color: '#D4D4D8', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Vaciar carrito</button>
+            <button onClick={() => { if (window.confirm(t('pedido_vaciar_confirmar', '¿Vaciar el carrito? Se quitarán todos los artículos.'))) clearCart(); }} style={{ margin: '0 auto', display: 'block', background: 'none', border: 'none', color: '#B91C1C', fontSize: 14, fontWeight: 700, cursor: 'pointer', padding: '8px 16px' }}>{t('pedido_vaciar', 'Vaciar carrito')}</button>
           </div>
         </div>
       )}
@@ -344,8 +344,8 @@ export default function CartDrawer({ business }) {
                 <Icon name="whatsapp" size={24} color="#FFFFFF" />
               </div>
               <div style={{ textAlign: 'left' }}>
-                <div style={{ fontSize: 18, fontWeight: 800, color: '#fff', marginBottom: 2 }}>Hacer pedido</div>
-                <div style={{ fontSize: 12, color: '#A1A1AA', fontWeight: 500 }}>Enviar por WhatsApp</div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: '#fff', marginBottom: 2 }}>{t('pedido_hacer', 'Hacer pedido')}</div>
+                <div style={{ fontSize: 12, color: '#A1A1AA', fontWeight: 500 }}>{t('pedido_enviar_whatsapp', 'Enviar por WhatsApp')}</div>
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -363,10 +363,10 @@ export default function CartDrawer({ business }) {
       {showSentConfirm && (
         <div style={{ position: 'absolute', inset: 0, zIndex: 20, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
           <div style={{ width: '100%', maxWidth: 380, background: '#FFFFFF', borderRadius: 20, padding: 24, textAlign: 'center', boxShadow: '0 16px 48px rgba(0,0,0,0.3)' }}>
-            <div style={{ fontSize: 18, fontWeight: 800, color: '#18181B', marginBottom: 8 }}>¿Ya enviaste tu pedido?</div>
-            <div style={{ fontSize: 14, color: '#71717A', lineHeight: 1.5, marginBottom: 20 }}>Se abrió WhatsApp con tu pedido. Si ya lo enviaste, puedes vaciar el carrito.</div>
-            <button onClick={() => { clearCart(); setShowSentConfirm(false); setIsOpen(false); }} style={{ width: '100%', background: '#18181B', color: '#FFFFFF', border: 'none', borderRadius: 14, padding: '14px 20px', fontSize: 16, fontWeight: 800, cursor: 'pointer', marginBottom: 10 }}>Sí, ya lo envié</button>
-            <button onClick={() => setShowSentConfirm(false)} style={{ width: '100%', background: 'transparent', border: `1px solid #E4E4E7`, color: '#18181B', borderRadius: 14, padding: '14px 20px', fontSize: 16, fontWeight: 800, cursor: 'pointer' }}>No, volver al carrito</button>
+            <div style={{ fontSize: 18, fontWeight: 800, color: '#18181B', marginBottom: 8 }}>{t('pedido_ya_enviaste', '¿Ya enviaste tu pedido?')}</div>
+            <div style={{ fontSize: 14, color: '#71717A', lineHeight: 1.5, marginBottom: 20 }}>{t('pedido_ya_enviaste_desc', 'Se abrió WhatsApp con tu pedido. Si ya lo enviaste, puedes vaciar el carrito.')}</div>
+            <button onClick={() => { if (!orderCountedRef.current) { orderCountedRef.current = true; sb.post("analytics", { biz_id: business.id, event_type: "menu_order", city_slug: business.city_slug || 'all' }).catch(() => {}); } clearCart(); setShowSentConfirm(false); setIsOpen(false); }} style={{ width: '100%', background: '#18181B', color: '#FFFFFF', border: 'none', borderRadius: 14, padding: '14px 20px', fontSize: 16, fontWeight: 800, cursor: 'pointer', marginBottom: 10 }}>{t('pedido_si_enviado', 'Sí, ya lo envié')}</button>
+            <button onClick={() => setShowSentConfirm(false)} style={{ width: '100%', background: 'transparent', border: `1px solid #E4E4E7`, color: '#18181B', borderRadius: 14, padding: '14px 20px', fontSize: 16, fontWeight: 800, cursor: 'pointer' }}>{t('pedido_no_volver', 'No, volver al carrito')}</button>
           </div>
         </div>
       )}

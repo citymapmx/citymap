@@ -20,7 +20,7 @@ import { useDataStore } from '../../store/useDataStore.js';
 import { useAuthStore } from '../../store/useAuthStore.js';
 import { AppContext } from '../../context/AppContext.jsx';
  
-import { isOpenNow, getSmartScheduleInfo, cleanCityPrefix, cleanShortAddress, haptic, SRCSET_THUMB } from '../../lib/utils.js';
+import { isOpenNow, getSmartScheduleInfo, cleanCityPrefix, cleanShortAddress, haptic, SRCSET_THUMB, searchMatches } from '../../lib/utils.js';
 import { FONT_BIZ, CITY_TZ } from '../../lib/constants.js';
 import { getProductDisplayPrice, formatMenuAmount } from '../../lib/menuPricing.js';
 import { buildCartByProduct } from '../../lib/menuCartIndex.js';
@@ -492,8 +492,8 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
     searchLower
       ? activeCategories.map(cat => ({
           ...cat,
-          store_products: cat.store_products.filter(p =>
-            p.is_available && p.name.toLowerCase().includes(searchLower)
+          store_products: (cat.store_products || []).filter(p =>
+            p.is_available && searchMatches(searchLower, p.name, p.description)
           )
         })).filter(cat => cat.store_products.length > 0)
       : activeCategories
