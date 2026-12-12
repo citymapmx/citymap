@@ -194,6 +194,10 @@ export default defineConfig({
             urlPattern: /\.(?:js|css)$/,
             handler: 'NetworkFirst',
             options: {
+              // Sin tope, una red muerta al reanudar colgaba la petición
+              // para siempre y la vista caía en la tarjeta de error
+              // (12 dic 2026): a los 5 s sirve la copia guardada.
+              networkTimeoutSeconds: 5,
               cacheName: 'assets-cache',
               expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 }
             }
@@ -203,6 +207,9 @@ export default defineConfig({
             urlPattern: /^https:\/\/dpkjxhjkzdlkvyotoeai\.supabase\.co\/rest\/v1\/.*/i,
             handler: 'NetworkFirst',
             options: {
+              // Igual que arriba: datos guardados a los 8 s en vez de
+              // esperar a una red que no responde.
+              networkTimeoutSeconds: 8,
               cacheName: 'supabase-api-cache',
               expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 7 }, // Cache for 7 days
               cacheableResponse: {

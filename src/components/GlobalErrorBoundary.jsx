@@ -1,20 +1,12 @@
-import React from 'react';
 import {ErrorBoundary} from './ErrorBoundary.jsx';
-import LoadFailureView from './LoadFailureView.jsx';
 import {hasCachedHomeContent} from '../lib/loadRecovery.js';
 
+// Boundary global: misma recuperación silenciosa en el lugar que el de
+// sección (ErrorBoundary), solo que el aviso final ocupa la pantalla
+// completa. hasCachedContent se lee al pintar el fallo, no al montar.
 export class GlobalErrorBoundary extends ErrorBoundary {
   render() {
-    return this.state.hasError
-      ? (
-        <LoadFailureView
-          error={this.state.error}
-          recovering={this.state.autoReloading}
-          autoRetry={!this.state.autoReloading}
-          hasCachedContent={hasCachedHomeContent()}
-          fullPage
-        />
-      )
-      : this.props.children;
+    if (!this.state.hasError) return this.props.children;
+    return this.renderFailure(true, hasCachedHomeContent());
   }
 }

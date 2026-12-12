@@ -74,10 +74,12 @@ describe('pantalla de error del inicio (11 dic 2026)', () => {
     const error = new Error('boom');
     const now = Date.now();
     expect(canAutoRetryLoadFailure(error, now)).toBe(true);
-    expect(claimAutoRetryLoadFailure(error, now)).toEqual({ attempt: 1, delayMs: 1800 });
-    expect(claimAutoRetryLoadFailure(error, now + 2000)).toEqual({ attempt: 2, delayMs: 4200 });
-    expect(claimAutoRetryLoadFailure(error, now + 7000)).toBeNull();
-    expect(canAutoRetryLoadFailure(error, now + 7000)).toBe(false);
+    expect(claimAutoRetryLoadFailure(error, now)).toEqual({ attempt: 1, delayMs: 600 });
+    expect(claimAutoRetryLoadFailure(error, now + 1000)).toEqual({ attempt: 2, delayMs: 1500 });
+    expect(claimAutoRetryLoadFailure(error, now + 3000)).toEqual({ attempt: 3, delayMs: 3500 });
+    expect(claimAutoRetryLoadFailure(error, now + 7000)).toEqual({ attempt: 4, delayMs: 7000 });
+    expect(claimAutoRetryLoadFailure(error, now + 15000)).toBeNull();
+    expect(canAutoRetryLoadFailure(error, now + 15000)).toBe(false);
     // Pasada la ventana vuelve a haber reintento: un despliegue nuevo
     // horas después no queda castigado por el fallo de la mañana.
     expect(canAutoRetryLoadFailure(error, now + LOAD_FAILURE_AUTO_RETRY_WINDOW_MS + 1)).toBe(true);
@@ -98,13 +100,13 @@ describe('pantalla de error del inicio (11 dic 2026)', () => {
     expect(hasCachedHomeContent()).toBe(false);
   });
 
-  it('con caché y reintento en curso no se muestra el error, se muestra el reintento', () => {
+  it('con reintento en curso no se muestra error ni tarjeta: solo los tres puntos', () => {
     setup();
     const html = renderToStaticMarkup(
       <LoadFailureView error={new Error('boom')} autoRetry hasCachedContent />,
     );
-    expect(html).toContain('Estamos reintentando');
-    expect(html).toContain('contenido guardado');
+    expect(html).toContain('three-dots-dot');
+    expect(html).not.toContain('Estamos reintentando');
     expect(html).not.toContain('Algo salió mal');
     expect(html).not.toContain('Reintentar</button>');
   });
@@ -112,6 +114,8 @@ describe('pantalla de error del inicio (11 dic 2026)', () => {
   it('agotados los reintentos sí se muestra la pantalla final, sobria y opaca', () => {
     setup();
     const error = new Error('boom');
+    claimAutoRetryLoadFailure(error);
+    claimAutoRetryLoadFailure(error);
     claimAutoRetryLoadFailure(error);
     claimAutoRetryLoadFailure(error);
     const html = renderToStaticMarkup(<LoadFailureView error={error} autoRetry />);

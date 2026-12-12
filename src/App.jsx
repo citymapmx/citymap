@@ -99,6 +99,18 @@ import AutoSlider from './components/ui/sliders/AutoSlider.jsx';
 import AppRouter from './router/AppRouter.jsx';
 const SideMenu = lazyWithTimeout(() => import('./components/SideMenu.jsx'));
 
+// Precarga de pestañas principales al tocar la barra inferior (12 dic
+// 2026, causa raíz de la tarjeta «Algo salió mal»): el chunk de la
+// sección empieza a bajar en el pointerdown, antes del click, y queda
+// en caché de módulo + caché runtime del SW. Entrar a Eventos/Revista/
+// Mapa/Perfil ya no depende de un import() frío que, tras un despliegue
+// o con red lenta, tardaba o llegaba mezclado. No baja nada en ocioso
+// (decisión H8): solo lo que el dedo ya pidió.
+const preloadMainTab = id => {
+  const tabs = { home: HomeView, 'mis-planes': TripsView, map: MapView, eventos: EventsView, account: AccountView };
+  tabs[id]?.preload?.();
+};
+
 
 import { PushNotifications } from '@capacitor/push-notifications';
 import { Capacitor } from '@capacitor/core';
@@ -2238,7 +2250,7 @@ useEffect(() => {
           </button>
         )}
 
-        <BottomNav dark={dark} navigate={navigate} />
+        <BottomNav dark={dark} navigate={navigate} onPreloadTab={preloadMainTab} />
 
 
         

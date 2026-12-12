@@ -61,6 +61,7 @@ export default function LoadFailureView({
   recovering = false,
   autoRetry = false,
   hasCachedContent = false,
+  onRetry = null,
 }) {
   const { t } = useTranslation();
   const T = getT(useUIStore(state => state.dark));
@@ -85,13 +86,16 @@ export default function LoadFailureView({
       }
       if (wasOfflineRef.current && !retriedRef.current) {
         retriedRef.current = true;
-        retryPageLoad(error);
+        // Con boundary, reconectar remonta la sección en el lugar; la
+        // recarga de página queda solo para el fallo de arranque.
+        if (onRetry) onRetry();
+        else retryPageLoad(error);
       }
     };
     window.addEventListener('online', update);
     window.addEventListener('offline', update);
     return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update); };
-  }, [error]);
+  }, [error, onRetry]);
 
   // Reintento automático con espera y tope (loadRecovery.js): si la
   // recarga vuelve a caer, el segundo intento de un fallo de carga
@@ -158,6 +162,25 @@ export default function LoadFailureView({
     message = hasCachedContent
       ? t('comun_tienes_contenido_guardado', 'Tienes contenido guardado en este dispositivo. Reintenta para volver a verlo.')
       : t('comun_problema_al_mostrar', 'Ocurrió un problema al mostrar esta sección. Inténtalo de nuevo.');
+  }
+
+  // Mientras se reintenta en silencio no hay tarjeta ni texto de
+  // error: solo los tres puntos de carga sobre el fondo del tema,
+  // igual que al navegar entre secciones (12 dic 2026, opción A).
+  if (isRecovering) {
+    return (
+      <div style={{
+        minHeight: fullPage ? '100dvh' : 'calc(100dvh - 190px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 20,
+        boxSizing: 'border-box',
+        background: T.bg,
+      }}>
+        <ThreeDots size={8} gap={7} color={T.sub} />
+      </div>
+    );
   }
 
   return (
@@ -229,7 +252,7 @@ export default function LoadFailureView({
         ) : online ? (
           <button
             type="button"
-            onClick={() => retryPageLoad(error)}
+            onClick={() => { if (onRetry) onRetry(); else retryPageLoad(error); }}
             style={{
               marginTop: 20,
               minHeight: 46,

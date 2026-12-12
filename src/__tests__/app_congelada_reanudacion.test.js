@@ -73,10 +73,12 @@ describe('lazyWithTimeout: tope y reintento', () => {
     expect(LAZY_IMPORT_RETRIES).toBe(2);
   });
 
-  it('lazyWithTimeout devuelve un componente perezoso de React', () => {
+  it('lazyWithTimeout devuelve un componente perezoso reintentable con preload', () => {
+    // 12 dic 2026: ya no es React.lazy (guardaba la promesa rechazada
+    // y obligaba a recargar la página); es función con preload().
     const C = lazyWithTimeout(async () => ({ default: () => null }));
-    expect(typeof C).toBe('object');
-    expect(C.$$typeof).toBeDefined();
+    expect(typeof C).toBe('function');
+    expect(typeof C.preload).toBe('function');
   });
 });
 
