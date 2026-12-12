@@ -181,10 +181,21 @@ const getKm = useCallback((lat1, lng1, lat2, lng2) => {
         markGranted();
         setUserCoords(coords);
         localStorage.setItem("cg_coords", serializeCachedCoords(coords));
-        fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&accept-language=es`)
+        const nominatimCtrl = new AbortController();
+        const nominatimTimer = setTimeout(() => nominatimCtrl.abort(), 6000);
+        fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&accept-language=es`, { signal: nominatimCtrl.signal })
           .then(r => r.json())
           .then(d => {
-            let name = d.address?.city || d.address?.town || d.address?.village || d.address?.county || "Tepic";
+            clearTimeout(nominatimTimer);
+            // Sin ciudad en la respuesta no se adivina ninguna: antes
+            // caía a Tepic estuvieras donde estuvieras.
+            let name = d.address?.city || d.address?.town || d.address?.village || d.address?.county || "";
+            if (!name) {
+              if (showToast && toast$) toast$("No se pudo obtener la ciudad");
+              onError?.();
+              setLocating(false);
+              return;
+            }
             let state = d.address?.state || "";
             
             setDetectedTown(name);
@@ -220,7 +231,10 @@ const getKm = useCallback((lat1, lng1, lat2, lng2) => {
                  const cityObj = cities.find(c => c.slug === closestBiz.city_slug);
                  if (cityObj) slug = cityObj.slug;
               }
-              handleCityUpdate(slug);
+              // Solo se cambia a una ciudad soportada; si la detectada
+              // no lo es y no hay una cercana, no se toca la ciudad.
+              if (cities && cities.some(c => c.slug === slug)) handleCityUpdate(slug);
+              else { onError?.(); setLocating(false); }
             } else if (!isSupported) {
               // Si no hay mapPins cargados (porque apenas abrió la app), buscamos el negocio más cercano en BD
               const bounds = { minLat: lat - 0.5, maxLat: lat + 0.5, minLng: lng - 0.5, maxLng: lng + 0.5 };
@@ -234,14 +248,16 @@ const getKm = useCallback((lat1, lng1, lat2, lng2) => {
                       if (dist < minD) { minD = dist; closestSlug = b.city_slug; }
                     }
                   }
-                  handleCityUpdate(closestSlug);
+                  if (cities && cities.some(c => c.slug === closestSlug)) handleCityUpdate(closestSlug);
+                  else { onError?.(); setLocating(false); }
                 })
-                .catch(() => handleCityUpdate(slug));
+                .catch(() => { onError?.(); setLocating(false); });
             } else {
               handleCityUpdate(slug);
             }
           })
-          .catch(() => { 
+          .catch(() => {
+            clearTimeout(nominatimTimer);
             if (showToast && toast$) toast$("No se pudo obtener la ciudad"); 
             onError?.();
             setLocating(false);

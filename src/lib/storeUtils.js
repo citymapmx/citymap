@@ -18,7 +18,21 @@ export function normalizePaymentMethod(orderType, paymentMethod) {
     : "efectivo";
 }
 
-export function buildWhatsAppMessage(cartItems, business, customerName = "", orderType = "pickup", address = "", generalNotes = "", paymentMethod = "efectivo") {
+// Prefijo telefónico por país de la ciudad del negocio. Sin país
+// conocido se asume México, como antes.
+export const WHATSAPP_DIAL_CODES = { mx: "52", us: "1", ca: "1", es: "34", fr: "33", gb: "44", ar: "54", co: "57", jp: "81" };
+
+export function whatsappNumberForCountry(value, countryCode = "mx") {
+  const digits = String(value || "").replace(/\D/g, "");
+  if (!digits) return "";
+  const dial = WHATSAPP_DIAL_CODES[String(countryCode || "mx").toLowerCase()] || "52";
+  // Ya trae el prefijo del país (más largo que el número nacional).
+  if (digits.startsWith(dial) && digits.length > 10) return digits;
+  if (dial === "1" && digits.length === 11 && digits.startsWith("1")) return digits;
+  return dial + digits;
+}
+
+export function buildWhatsAppMessage(cartItems, business, customerName = "", orderType = "pickup", address = "", generalNotes = "", paymentMethod = "efectivo", currency = "MXN") {
   // Forma de pago: efectivo | transferencia | tarjeta (efectivo por defecto).
   const paymentLabels = { efectivo: "Efectivo", transferencia: "Transferencia", tarjeta: "Tarjeta" };
   const paymentLabel = paymentLabels[normalizePaymentMethod(orderType, paymentMethod)];
@@ -119,7 +133,7 @@ export function buildWhatsAppMessage(cartItems, business, customerName = "", ord
   });
 
   msg += `${SEP}`;
-  msg += `*TOTAL A PAGAR: ${f(total)} MXN*\n`;
+  msg += `*TOTAL A PAGAR: ${f(total)} ${currency}*\n`;
   msg += `${SEP}`;
 
   if (generalNotes && generalNotes.trim()) {
