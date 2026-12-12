@@ -117,7 +117,11 @@ describe('detalles chicos: trabajo que ya no corre de más', () => {
     const geo = read('../hooks/useGeolocation.js');
     expect(geo).toContain("document.addEventListener('visibilitychange', syncWatching)");
     expect(geo).toContain('navigator.geolocation.clearWatch(watchId)');
-    expect(geo).toContain("permission?.state !== 'granted'");
+    // Reanuda con permiso concedido o ya concedido antes (en
+    // iOS/WKWebView puede decir «prompt» al volver de segundo plano;
+    // exigir «granted» dejaba el watch muerto y salía la tarjeta de
+    // GPS en cada entrada al mapa, 11 dic 2026).
+    expect(geo).toContain("permission?.state === 'granted' || everGrantedRef.current) startWatching()");
     expect(geo).toContain('if (watchId !== null || document.hidden) return;');
     // La puerta de 50 m sigue igual.
     expect(geo).toContain('const MIN_DISTANCE_M = 50;');

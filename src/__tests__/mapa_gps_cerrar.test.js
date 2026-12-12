@@ -11,8 +11,8 @@ describe('Mapa: la ventana de GPS se puede cerrar', () => {
     expect(mapView).toContain('setGpsDismissed(false)');
   });
 
-  it('el overlay solo se muestra si no hay ubicación Y no se cerró', () => {
-    expect(mapView).toContain('{!userCoords && !gpsDismissed && (');
+  it('el overlay solo se muestra si no hay ubicación ni permiso Y no se cerró', () => {
+    expect(mapView).toContain('{!userCoords && !locationGranted && !gpsDismissed && (');
   });
 
   it('hay un botón de cierre que descarta el overlay', () => {
@@ -27,7 +27,7 @@ describe('Mapa: la ventana de GPS se puede cerrar', () => {
   it('el overlay se desmonta al cerrarse, no se esconde con CSS: los pines quedan tocables', () => {
     // El bloque del overlay vive dentro del condicional: al descartarse no
     // queda ningún elemento en el DOM tapando el centro del mapa.
-    const idx = mapView.indexOf('{!userCoords && !gpsDismissed && (');
+    const idx = mapView.indexOf('{!userCoords && !locationGranted && !gpsDismissed && (');
     expect(idx).toBeGreaterThan(-1);
     expect(mapView.slice(idx, idx + 2000)).toContain('que_hay_cerca');
     expect(mapView).not.toMatch(/gpsDismissed[\s\S]{0,200}display:\s*['"]none['"]/);

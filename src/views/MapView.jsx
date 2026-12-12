@@ -69,7 +69,7 @@ export default function MapView() {
 
   
   
-  const { viewStyle, T, activeCat, setActiveCat, GMap, navigate, userCoords, requestLocation, allNearby, nearbyRadius, setNearbyRadius, setNearbyFilter, nearbyFilter, city, handleCardTap } = ctx;
+  const { viewStyle, T, activeCat, setActiveCat, GMap, navigate, userCoords, locationGranted, requestLocation, allNearby, nearbyRadius, setNearbyRadius, setNearbyFilter, nearbyFilter, city, handleCardTap } = ctx;
   const tz = city?.timezone || "America/Mexico_City";
   const isOpen = (b) => isOpenNow(b, tz);
 
@@ -1474,10 +1474,10 @@ export default function MapView() {
                 opaco en oscuro (#1F1F1F) y tapaban la aurora en toda la
                 zona del logo y las píldoras. Mismo patrón de la #524 y
                 la #547 (Revista, /tours y /eventos): cristal
-                `rgba(6,11,20,0.45)` + blur solo en oscuro; en claro
+                `rgba(6,11,20,0.82)` + blur solo en oscuro; en claro
                 sigue `T.white` como hoy. La raíz de la vista no tiene
                 fondo, así que la aurora ya pasaba por ahí. */}
-            <div style={{ padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 10px", background: dark ? "rgba(6,11,20,0.45)" : T.white, backdropFilter: dark ? "blur(24px) saturate(180%)" : undefined, WebkitBackdropFilter: dark ? "blur(24px) saturate(180%)" : undefined, textAlign: "center" }}>
+            <div style={{ padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 10px", background: dark ? "rgba(6,11,20,0.82)" : T.white, backdropFilter: dark ? "blur(8px) saturate(140%)" : undefined, WebkitBackdropFilter: dark ? "blur(8px) saturate(140%)" : undefined, textAlign: "center" }}>
               <img
                 src="/citymap.mx.png"
                 alt="CityMap"
@@ -1490,7 +1490,7 @@ export default function MapView() {
               </p>
             </div>
             {/* Category Bar (Above Map) */}
-            <div style={{ background: dark ? "rgba(6,11,20,0.45)" : T.white, backdropFilter: dark ? "blur(24px) saturate(180%)" : undefined, WebkitBackdropFilter: dark ? "blur(24px) saturate(180%)" : undefined, borderBottom: `1px solid ${dark ? "rgba(255,255,255,0.07)" : T.border}`, padding: "0 20px 12px" }}>
+            <div style={{ background: dark ? "rgba(6,11,20,0.82)" : T.white, backdropFilter: dark ? "blur(8px) saturate(140%)" : undefined, WebkitBackdropFilter: dark ? "blur(8px) saturate(140%)" : undefined, borderBottom: `1px solid ${dark ? "rgba(255,255,255,0.07)" : T.border}`, padding: "0 20px 12px" }}>
               <SectionCategoryBar dark={dark} selectedKey={activeCat}>
                 {[{id: "todas", label: t("todos_category", "Todos"), icon: "📍"}, ...cats].map(c => {
                    const isSel = activeCat === c.id || (c.id === "todas" && activeCat === "explorar");
@@ -1553,7 +1553,7 @@ export default function MapView() {
                 La animación scale-in-center va en la tarjeta interior: si fuera
                 sobre este envoltorio, el keyframe (solo scale) pisaría el
                 translate(-50%, -50%) que la centra. */}
-            {!userCoords && !gpsDismissed && (
+            {!userCoords && !locationGranted && !gpsDismissed && (
               <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", zIndex: 15 }}>
               <div className="scale-in-center" style={{ background: T.white, padding: "16px 20px", borderRadius: 20, boxShadow: "0 12px 32px rgba(0,0,0,0.2)", display: "flex", flexDirection: "column", alignItems: "center", gap: 10, maxWidth: 260, textAlign: "center", border: `1px solid ${T.border}`, position: "relative" }}>
                 <button type="button" aria-label={t("cerrar", "Cerrar")} onClick={() => setGpsDismissed(true)} className="glass-touch" style={{ position: "absolute", top: 8, right: 8, width: 28, height: 28, borderRadius: "50%", border: 0, background: "transparent", color: T.sub, fontSize: 16, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
