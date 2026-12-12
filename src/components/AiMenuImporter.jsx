@@ -1,11 +1,12 @@
 import { useState, useRef } from 'react';
 import Icon from './ui/Icon.jsx';
+import { sb } from '../lib/supabase.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
 };
 
-export default function AiMenuImporter({ onImport, bizType, adminSecret }) {
+export default function AiMenuImporter({ onImport, bizType }) {
   const [step, setStep] = useState('idle'); // idle | uploading | analyzing | preview | done
   const [preview, setPreview] = useState(null); // { categories: [...] }
   const [error, setError] = useState('');
@@ -55,11 +56,14 @@ export default function AiMenuImporter({ onImport, bizType, adminSecret }) {
         ? 'https://citymap.mx/api/ai-menu'
         : '/api/ai-menu';
 
+      // JWT de sesión del admin: ningún secreto en el bundle. El
+      // servidor verifica el JWT contra Supabase (api/ai-menu.js).
+      if (!sb._token) throw new Error('Inicia sesión como administrador para importar con IA.');
       const response = await fetch(apiUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${adminSecret}`,
+          'Authorization': `Bearer ${sb._token}`,
         },
         body: JSON.stringify({
           imageBase64: base64,
