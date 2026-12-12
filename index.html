@@ -44,6 +44,14 @@
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="author" content="CityMap" />
     <link rel="canonical" href="https://citymap.mx/" />
+    <!-- hreflang de la portada: cluster entre dominios, idéntico en
+         citymap.mx y citymap.world (useAppSEO lo reemplaza por el de
+         cada ruta al cargar React; og.js sirve el mismo a los bots).
+         El script de abajo NO lo reescribe: las dos alternas son
+         correctas en ambos dominios. -->
+    <link rel="alternate" hreflang="es-MX" href="https://citymap.mx/" />
+    <link rel="alternate" hreflang="es" href="https://www.citymap.world/" />
+    <link rel="alternate" hreflang="x-default" href="https://www.citymap.world/" />
     <!-- SEO and Dynamic Meta Handled entirely by React in App.jsx -->
 
     <!-- Open Graph (WhatsApp, Facebook, LinkedIn) -->

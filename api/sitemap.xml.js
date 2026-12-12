@@ -33,12 +33,21 @@ export default async function handler(req) {
         if (batch.length < 1000) return all;
       }
     }
-    const [businesses, events, cities, experiences] = await Promise.all([
-      rows('businesses', 'status=eq.approved&select=slug,id,city_slug,category,updated_at,logo_url,photos,name'),
+    const [businesses, events, cities, experiences, storeCategories] = await Promise.all([
+      rows('businesses', 'status=eq.approved&select=slug,id,city_slug,category,updated_at,logo_url,photos,name,plan'),
       rows('events', 'status=eq.approved&select=slug,id,city_slug,updated_at,img_url,img,title,date,end_date'),
       rows('cities', 'select=id,slug,name,country_code,bg_image,created_at'),
       rows('experiences', 'status=eq.approved&select=slug,id,city_slug,updated_at,gallery,title'),
+      // Solo el business_id: saber qué negocios tienen menú real para
+      // listar su /menu (ver abajo). Paginado por rows() como el resto
+      // (store_categories ya pasó de 1.000 filas).
+      rows('store_categories', 'select=business_id'),
     ]);
+    const bizWithMenuRows = new Set(storeCategories.map(row => row.business_id).filter(Boolean));
+    // Mismo portón que sirve MenuView: plan con acceso al menú. El
+    // plan solo no basta (puede no haber menú cargado) ni las filas
+    // solas (un free con categorías abre «Menú no disponible»).
+    const MENU_PLANS = ['pro', 'elite', 'fideliza', 'destacado', 'premium'];
     // byCity se indexa por el slug normalizado: antes del SQL de la
     // Fase 3 la base aún trae 'San-Pedro-Garza-García' y después
     // 'san-pedro-garza-garcia'. allowedCity y cityPath normalizan el
@@ -143,10 +152,15 @@ export default async function handler(req) {
       const path = `${cityPath(city)}/${slug}`;
       const photos = asArray(business.photos);
       add(path, [business.logo_url, ...photos], business.updated_at, business.name);
-      // Sin /menu: su canónica apunta a la ficha del negocio, así que
-      // listarlo aquí contradice la canónica y llena el informe de
-      // Search Console «Página alternativa con etiqueta canónica
-      // adecuada» con URLs que Google nunca va a indexar.
+      // El /menu con menú real sí se lista: desde el 12 dic 2026 su
+      // canónica es él mismo (og.js y useAppSEO), no la ficha, así
+      // que listarlo ya no contradice la canónica. Solo negocios con
+      // plan de menú Y filas en store_categories: listar el /menu de
+      // un negocio sin menú sería una URL muerta en el sitemap.
+      if (MENU_PLANS.includes(business.plan) && bizWithMenuRows.has(business.id)) {
+        add(`${path}/menu`, [business.logo_url, ...photos], business.updated_at,
+          business.name ? `Menú de ${business.name}` : undefined);
+      }
     }
     for (const event of liveEvents) {
       if (event.slug || event.id) add(eventUrl(event), [event.img_url || event.img], event.updated_at, event.title);

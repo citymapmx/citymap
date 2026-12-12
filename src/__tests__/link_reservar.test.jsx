@@ -189,6 +189,10 @@ describe('SEO: el link de reserva no se indexa como página aparte', () => {
 
   it('el canonical de la ficha es el detalle limpio, sin /reservar', () => {
     const src = read('../hooks/useAppSEO.js');
-    expect(src).toContain('canonical = BASE_URL + buildCityPath(bizCity, cities) + "/" + cleanedSlug;');
+    // La ficha canónica es el detalle limpio; solo /menu (página
+    // propia desde el 12 dic 2026) añade su sufijo. /reservar no es
+    // isMenuPath, así que sigue canonicalizando a la ficha.
+    expect(src).toContain('const bizCanonical = BASE_URL + buildCityPath(bizCity, cities) + "/" + cleanedSlug;');
+    expect(src).toContain('canonical = isMenuPage ? bizCanonical + "/menu" : bizCanonical;');
   });
 });

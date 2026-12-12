@@ -189,10 +189,16 @@ describe('canónica de home por dominio', () => {
     expect(worldHtml).toContain('<link rel="canonical" href="https://www.citymap.world"/>');
     expect(worldHtml).toContain('<meta property="og:url" content="https://www.citymap.world"/>');
     expect(worldHtml).toContain('https://www.citymap.world/citymap.mx.png');
-    expect(worldHtml).not.toContain('https://citymap.mx/');
+    // La única URL de .mx en la home .world es la alterna hreflang
+    // es-MX (12 dic 2026): canónica y og:url siguen siendo .world.
+    expect(worldHtml).toContain('<link rel="alternate" hreflang="es-MX" href="https://citymap.mx/"/>');
+    expect(worldHtml.replace('<link rel="alternate" hreflang="es-MX" href="https://citymap.mx/"/>', ''))
+      .not.toContain('https://citymap.mx/');
     const mxHtml = await (await og(request('/api/og', 'citymap.mx'))).text();
     expect(mxHtml).toContain('<link rel="canonical" href="https://citymap.mx"/>');
-    expect(mxHtml).not.toContain('citymap.world');
+    // Igual al revés: .world solo aparece en las alternas hreflang.
+    expect(mxHtml).toContain('<link rel="alternate" hreflang="es" href="https://www.citymap.world/"/>');
+    expect(mxHtml.replace(/<link rel="alternate"[^>]*>/g, '')).not.toContain('citymap.world');
   });
   it('el middleware lleva / a og.js para los bots', async () => {
     fetch.mockResolvedValue(new Response('<h1>Home</h1>', { status: 200 }));

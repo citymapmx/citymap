@@ -1,4 +1,5 @@
-import { seoSite, citySlugFromPath, cityPageTitle, cityPageDescription, homePageTitle, homePageDescription } from '../lib/seoRoutes.js';
+import { seoSite, citySlugFromPath, cityPageTitle, cityPageDescription, homePageTitle, homePageDescription, hreflangAlternates } from '../lib/seoRoutes.js';
+import { isMenuPath } from '../lib/menuRoute.js';
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useUIStore } from '../store/useUIStore.js';
@@ -98,7 +99,7 @@ export function useAppSEO({ city }) {
       
       const isFood = selected.category === "restaurantes" || selected.category === "cafe";
       
-      const isMenuPage = location.pathname.endsWith('/menu');
+      const isMenuPage = isMenuPath(location.pathname);
       if (isMenuPage) {
         title = `Menú de ${selected.name} en ${bizCityName} | Precios y Pedidos`;
         desc = `Consulta el menú completo de ${selected.name} en ${bizCityName}. Precios actualizados, opciones y pedidos.`;
@@ -115,8 +116,12 @@ export function useAppSEO({ city }) {
       
       const slug = selected.slug || "";
       const cleanedSlug = slug.startsWith(bizCity + "-") ? slug.slice(bizCity.length + 1) : slug;
-       
-      canonical = BASE_URL + buildCityPath(bizCity, cities) + "/" + cleanedSlug;
+
+      // El menú es página propia (precios y pedidos): su canónica es
+      // /menu, no la ficha (12 dic 2026; og.js y el sitemap dicen lo
+      // mismo). /reservar sigue canonicalizando a la ficha limpia.
+      const bizCanonical = BASE_URL + buildCityPath(bizCity, cities) + "/" + cleanedSlug;
+      canonical = isMenuPage ? bizCanonical + "/menu" : bizCanonical;
       
       const countryCode = getCountryCode(bizCity, cities).toUpperCase();
       const regionMap = {
@@ -139,7 +144,8 @@ export function useAppSEO({ city }) {
         "image": schemaImages,
         "description": selected.description || `${selected.name} en ${bizCityName}`,
         "telephone": selected.phone || selected.whatsapp || "",
-        "url": canonical,
+        "url": bizCanonical,
+        ...(isMenuPage ? { "hasMenu": canonical } : {}),
         "address": { 
           "@type": "PostalAddress", 
           "streetAddress": selected.address || "", 
@@ -455,6 +461,20 @@ export function useAppSEO({ city }) {
       document.head.appendChild(canonicalEl);
     }
     canonicalEl.setAttribute("href", canonical);
+
+    // hreflang recíproco con el que sirve og.js a los bots (misma
+    // fuente: hreflangAlternates en seoRoutes.js). Se reemplaza el
+    // conjunto entero en cada ruta para que no queden alternas de la
+    // página anterior (p. ej. el cluster de la portada de index.html
+    // al entrar a una ciudad).
+    document.querySelectorAll('link[rel="alternate"][hreflang]').forEach(el => el.remove());
+    for (const { hreflang, href } of hreflangAlternates(canonical)) {
+      const altEl = document.createElement("link");
+      altEl.setAttribute("rel", "alternate");
+      altEl.setAttribute("hreflang", hreflang);
+      altEl.setAttribute("href", href);
+      document.head.appendChild(altEl);
+    }
 
     let script = document.getElementById("json-ld-schema");
     if (schemaJson) {
