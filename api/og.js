@@ -1,4 +1,4 @@
-import { seoSite, normalizeCitySlug, legacyCitySlug, isWorldCitySlug, cityDisplayName, cityPageTitle, cityPageDescription, homePageTitle, homePageDescription } from '../src/lib/seoRoutes.js';
+import { seoSite, normalizeCitySlug, legacyCitySlug, isWorldCitySlug, cityDisplayName, cityPageTitle, cityPageDescription, homePageTitle, homePageDescription, hreflangLinksHtml } from '../src/lib/seoRoutes.js';
 import { currencyForCountryCode } from '../src/lib/domain.js';
 import { tourSchemaNodes } from '../src/lib/tourSchema.js';
 import { eventUrl, resolveEventSlug } from '../src/lib/eventUrls.js';
@@ -63,6 +63,7 @@ function renderCategoryPage({ title, desc, label, cityName, canonicalUrl, img, l
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}"/>
 <link rel="canonical" href="${canonicalUrl}"/>
+${hreflangLinksHtml(canonicalUrl)}
 
 <!-- Open Graph -->
 <meta property="og:type" content="website"/>
@@ -633,6 +634,7 @@ export default async function handler(req) {
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}"/>
 <link rel="canonical" href="${BASE_URL}"/>
+${hreflangLinksHtml(`${BASE_URL}/`)}
 
 <!-- Open Graph -->
 <meta property="og:type" content="website"/>
@@ -719,6 +721,7 @@ ${homeCityLinks}
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}"/>
 <link rel="canonical" href="${BASE_URL}${cityPath}"/>
+${hreflangLinksHtml(`${BASE_URL}${cityPath}`)}
 
 <!-- Open Graph -->
 <meta property="og:type" content="website"/>
@@ -913,6 +916,7 @@ ${categoryLinks}
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}"/>
 <link rel="canonical" href="${canonicalUrl}"/>
+${hreflangLinksHtml(canonicalUrl)}
 
 <!-- Open Graph -->
 <meta property="og:type" content="website"/>
@@ -955,6 +959,7 @@ ${bodyExtra}
 
   let name = "", desc, img = "", url = "", category = "", fullDesc = "", linkHref = "", canonicalUrl = "", cityNameFormat = "", bizCityPath = "";
   let bizData = null, evData = null, expData = null;
+  let bizCanonicalUrl = "", isMenuPage = false;
   let bizGoogleRating = null;
 
   if (id) {
@@ -1079,7 +1084,14 @@ ${bodyExtra}
     const { country_code: bizCountry } = await getCityData(bizCity);
     const specificCityPath = isWorld ? `/${bizCountry}/${bizCity}` : `/${bizCity}`;
     bizCityPath = specificCityPath;
-    canonicalUrl = bizCity ? `${BASE_URL}${specificCityPath}/${esc(bizSlug)}` : BASE_URL;
+    bizCanonicalUrl = bizCity ? `${BASE_URL}${specificCityPath}/${esc(bizSlug)}` : BASE_URL;
+    // El menú es una página distinta de la ficha (precios y pedidos,
+    // título propio «Menú de …»): su canónica es ella misma, no la
+    // ficha (12 dic 2026). Antes canonicalizaba al negocio y Google
+    // nunca indexaba el menú que Jonathan vende; el sitemap ya lista
+    // los /menu con menú real, en coherencia con esta canónica.
+    isMenuPage = isMenu;
+    canonicalUrl = isMenu && bizCity ? `${bizCanonicalUrl}/menu` : bizCanonicalUrl;
     url = canonicalUrl;
     linkHref = canonicalUrl;
   } else if (evId) {
@@ -1128,12 +1140,13 @@ ${bodyExtra}
       "@context": "https://schema.org",
       "@type": "LocalBusiness",
       "name": bizData.name,
-      "url": canonicalUrl,
+      "url": bizCanonicalUrl || canonicalUrl,
       // Si no hay descripción ni tagline en base, texto real con nombre y
       // ciudad (nunca vacío, nunca inventado).
       "description": bizData.description || bizData.tagline
         || businessDescriptionFallback(bizData.name, cityNameFormat),
     };
+    if (isMenuPage) schema.hasMenu = canonicalUrl;
     if (bizData.photos?.[0]?.url) schema.image = bizData.photos[0].url;
     if (bizData.address) schema.address = { "@type": "PostalAddress", "streetAddress": bizData.address };
     if (bizGoogleRating) {
@@ -1178,7 +1191,7 @@ ${bodyExtra}
       bizNodes.push(breadcrumbList([
         { name: "Inicio", item: BASE_URL },
         { name: cityNameFormat || bizData.city_slug, item: `${BASE_URL}${bizCityPath}` },
-        { name: bizData.name, item: canonicalUrl },
+        { name: bizData.name, item: bizCanonicalUrl || canonicalUrl },
       ]));
     }
     jsonLd = `<script type="application/ld+json">${JSON.stringify(bizNodes.length > 1 ? bizNodes : schema)}</script>`;
@@ -1327,6 +1340,7 @@ ${bodyExtra}
 <title>${name.includes("CityMap") ? name : `${name} — ${SITE_NAME}`}</title>
 <meta name="description" content="${fullDesc}"/>
 <link rel="canonical" href="${canonicalUrl}"/>
+${hreflangLinksHtml(canonicalUrl)}
 
 <!-- Open Graph -->
 <meta property="og:type" content="${evData ? "event" : "website"}"/>

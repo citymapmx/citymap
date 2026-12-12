@@ -135,10 +135,11 @@ describe('sitemap: paginación en bloques de 1000 con índice', () => {
   });
 });
 
-describe('sitemap: las URLs /menu de negocios quedan fuera', () => {
-  // La página /menu tiene como canónica la ficha del negocio; listarla
-  // aquí contradice la canónica y llena el informe de Search Console
-  // «Página alternativa con etiqueta canónica adecuada».
+describe('sitemap: sin menú real, las URLs /menu quedan fuera', () => {
+  // Desde el 12 dic 2026 el /menu con menú real tiene canónica propia
+  // y sí se lista (ver seo_hreflang_canonical_menu.test.js). Estos
+  // negocios no traen plan de menú ni filas en store_categories, así
+  // que su /menu sería una URL muerta y queda fuera.
   const businesses = [
     { id: 'b-rest', slug: 'tepic-pangea', city_slug: 'tepic', category: 'restaurantes', updated_at: '2026-11-01T08:00:00Z', name: 'Pangea', photos: [] },
     { id: 'b-cafe', slug: 'tepic-cafe-belloy', city_slug: 'tepic', category: 'cafe', updated_at: '2026-11-01T08:00:00Z', name: 'Café Belloy', photos: [] },
@@ -156,7 +157,7 @@ describe('sitemap: las URLs /menu de negocios quedan fuera', () => {
     expect(xml).toContain('https://citymap.mx/tepic/pangea');
     expect(xml).toContain('https://citymap.mx/tepic/cafe-belloy');
   });
-  it('ninguna URL /menu aparece en el sitemap', async () => {
+  it('ninguna URL /menu sin menú real aparece en el sitemap', async () => {
     const xml = await page1();
     expect(xml).not.toContain('/menu</loc>');
     expect(xml).not.toContain('https://citymap.mx/tepic/pangea/menu');

@@ -208,3 +208,83 @@ export function crossDomainCityUrl(pathname, isWorld, search = '', buildId = imp
   if (isWorld) return withCrossDomainVersion(`https://citymap.mx/${rest}${search || ''}`, buildId);
   return null;
 }
+
+// ── hreflang entre dominios (12 dic 2026, auditoría SEO) ──
+// citymap.mx y citymap.world NO son espejos: cada ciudad vive en un
+// solo dominio y la URL cruzada redirige 308 a su hogar (middleware).
+// Por eso el hreflang NO inventa una alterna en el otro dominio para
+// páginas de ciudad/negocio/evento/menú: apuntaría a una redirección
+// y Google lo descarta como cluster roto. Esas páginas declaran solo
+// su idioma-región real (es-MX en México; es-ES en /es/madrid, es-US
+// en /us/new-york…) y x-default a sí mismas, que es su único hogar.
+// El cluster entre dominios existe solo en las rutas compartidas que
+// sí existen equivalentes en los dos (portada, mapa, eventos,
+// revista, about/privacy/terms): es-MX → citymap.mx, es (español
+// internacional) → citymap.world y x-default → citymap.world, el
+// mismo conjunto recíproco se sirva desde el dominio que se sirva.
+// Sin hreflang "en": no hay URLs en inglés (el idioma es un toggle
+// en la misma URL), declararlo sería falso. /tours y /negocios son
+// de México (en .world redirigen a .mx): su alterna es solo es-MX en
+// .mx aunque la canónica que llegue traiga el host .world.
+// Páginas privadas o de acceso (cuenta, favoritos, login…): sin
+// hreflang, no son páginas para indexar.
+const HREFLANG_SHARED_PATHS = new Set(['/', '/mapa', '/eventos', '/revista', '/about', '/privacy', '/terms']);
+const HREFLANG_MX_ONLY_PATHS = new Set(['/tours', '/negocios']);
+const HREFLANG_PRIVATE_FIRST = new Set(['cuenta', 'favoritos', 'login', 'admin', 'admin_notifs', 'user_notifs', 'wallet', 'scan', 'manage', 'stats']);
+
+export function hreflangAlternates(canonicalUrl) {
+  let url;
+  try { url = new URL(String(canonicalUrl || '')); } catch { return []; }
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+  const parts = path.split('/').filter(Boolean);
+  if (parts.length && HREFLANG_PRIVATE_FIRST.has(parts[0].toLowerCase())) return [];
+  if (HREFLANG_SHARED_PATHS.has(path)) {
+    const suffix = path === '/' ? '/' : path;
+    return [
+      { hreflang: 'es-MX', href: `https://citymap.mx${suffix}` },
+      { hreflang: 'es', href: `https://www.citymap.world${suffix}` },
+      { hreflang: 'x-default', href: `https://www.citymap.world${suffix}` },
+    ];
+  }
+  if (HREFLANG_MX_ONLY_PATHS.has(path)) {
+    const href = `https://citymap.mx${path}`;
+    return [
+      { hreflang: 'es-MX', href },
+      { hreflang: 'x-default', href },
+    ];
+  }
+  // Página con hogar único: la región sale del prefijo de país
+  // (/es/madrid, /us/new-york/…/menu) o de la ciudad en rutas planas
+  // (/eventos/madrid, /revista/tepic/…, /evento/paris/…); sin ciudad
+  // internacional conocida, México.
+  let country = 'mx';
+  const first = (parts[0] || '').toLowerCase();
+  if (SEO_COUNTRIES.has(first) && parts[1]) {
+    country = first;
+  } else if (['evento', 'revista', 'experiencias', 'eventos', 'mapa', 'explorar'].includes(first) && parts[1]) {
+    country = worldCityCountry(normalizeCitySlug(parts[1])) || 'mx';
+  } else if (first && !SYSTEM_FIRST_SEGMENTS.has(first)) {
+    country = worldCityCountry(normalizeCitySlug(first)) || 'mx';
+  } else if (url.hostname.endsWith('citymap.world')) {
+    // Sección del sistema sin ciudad en .world (p. ej. /precios):
+    // español internacional, sin región inventada.
+    return [
+      { hreflang: 'es', href: url.href },
+      { hreflang: 'x-default', href: url.href },
+    ];
+  }
+  return [
+    { hreflang: `es-${country.toUpperCase()}`, href: url.href },
+    { hreflang: 'x-default', href: url.href },
+  ];
+}
+
+// Las etiquetas <link rel="alternate" hreflang> listas para el <head>
+// que sirve og.js a los bots (la SPA las sincroniza en useAppSEO con
+// hreflangAlternates). Cadena vacía cuando no aplica.
+export function hreflangLinksHtml(canonicalUrl) {
+  const escAttr = value => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return hreflangAlternates(canonicalUrl)
+    .map(({ hreflang, href }) => `<link rel="alternate" hreflang="${escAttr(hreflang)}" href="${escAttr(href)}"/>`)
+    .join('\n');
+}
