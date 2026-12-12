@@ -40,6 +40,12 @@ const CATEGORY_ICONS = {
 };
 const categoryIcon = (id) => CATEGORY_ICONS[(id || '').trim().toLowerCase()] || 'pin';
 
+// Foto de ciudad que se disuelve (11 dic 2026, preview aprobada por
+// Jonathan): empieza completa debajo de la barra sólida, mide 280 px
+// y solo los últimos 110 px se funden con el fondo real de la página.
+export const HERO_PHOTO_HEIGHT = 280;
+export const HERO_PHOTO_DISSOLVE_HEIGHT = 110;
+
 export default memo(function HomeHero({
   dark, T, t, search, setSearch,
   locating, detectCity, userCoords, dbReady, cats, activeCat, setActiveCat,
@@ -84,6 +90,9 @@ export default memo(function HomeHero({
   // condición que en App.jsx, vía el helper compartido.
   const location = useLocation();
   const solidTopBar = hasSolidHomeTopBar({ pathname: location.pathname, activeCity, hasCityPhoto: hasBg });
+  // El diseño nuevo aplica al inicio con foto y sin búsqueda. Sin foto
+  // o buscando, el hero conserva exactamente la geometría anterior.
+  const dissolvingPhoto = hasBg && solidTopBar && !search;
 
   const heroRef = React.useRef(null);
   const bgImgRef = React.useRef(null);
@@ -185,64 +194,28 @@ export default memo(function HomeHero({
 
   return (
     <>
-    {/* FOTO MÁS ALTA (3 dic 2026, Jonathan: «aumenta la altura de la
-        foto para que el desvanecido termine más abajo»): el hero mide
-        ~175 px a 390 px por contenido (medido en la verificación real de
-        la #580); con `minHeight: 228` crece un 30% y el final del
-        fundido baja de y≈175 a y≈228. Es un mínimo, no una altura fija:
-        el contenido puede crecer y en pantallas con safe-area grande el
-        hero ya es más alto de por sí. El contenido (saludo, buscador,
-        dado) sigue arriba en su sitio; el espacio extra queda abajo,
-        donde la foto se desvanece. La máscara (50%→100%) no se toca:
-        al ser relativa al contenedor, la zona de fundido pasa de ~88 px
-        a ~114 px, más gradual. */}
-    <div ref={heroRef} style={{ position: "relative", minHeight: 228, padding: solidTopBar ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + 10}px) 20px 20px` : "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px", display: "flex", flexDirection: "column", background: "transparent" }}>
+    {/* FOTO QUE SE DISUELVE (11 dic 2026, preview aprobada por
+        Jonathan): con foto y sin búsqueda, la imagen empieza completa
+        debajo de la barra sólida (ya no queda tapada por ella), sin el
+        velo oscuro parejo que la lavaba. Mide 280 px y solo los últimos
+        110 px se disuelven hacia el fondo real mediante máscara, así el
+        final coincide en claro (fondo/aurora clara) y oscuro (base y
+        aurora) sin pintar un color fijo. Sin foto o en búsqueda se
+        conserva la geometría anterior, incluido minHeight 228. */}
+    <div ref={heroRef} style={{ position: "relative", minHeight: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + HERO_PHOTO_HEIGHT}px)` : 228, padding: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT}px) 0 0` : solidTopBar ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + 10}px) 20px 20px` : "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px", display: "flex", flexDirection: "column", background: "transparent" }}>
 
-      {/* Foto de la ciudad como fondo, optimizada a este espacio (800 px WebP),
-          con degradado oscuro para que el saludo y el buscador se lean.
-          El degradado es parejo y NO se aclara en la banda del título
-          (29 nov 2026: con 0.20 al 45% el saludo se perdía sobre fotos
-          claras como la de Tlaquepaque). La foto vive en un marco un 18%
-          más alto que el hero para que el parallax no deje huecos en los bordes.
-          DESVANECIDO LARGO (3 dic 2026, variante C elegida por Jonathan:
-          «que la foto se desvanezca y se fusione con el fondo»): la foto
-          se pierde poco a poco desde la mitad del hero hacia abajo, sin
-          borde duro. Se hace con `mask-image` sobre TODA la capa de la
-          foto (imagen + velo), no con un degradado pintado: la máscara
-          lleva la capa a transparente al 100% y lo que se ve abajo es el
-          fondo REAL de cada modo — en claro el blanco del body (`--bg:
-          #fff`, `T.bg #FFFFFF`) y en oscuro la base `#060B14` de
-          `CosmicBackground` con la aurora detrás. Por eso el fundido
-          termina exacto en los dos modos sin hardcodear un color. OJO:
-          los valores de la página de propuestas (`#eef1f5` / `#0a111e`)
-          NO existen en el código; un degradado a esos colores dejaría un
-          salto visible en el borde. El velo superior se conserva para que
-          el saludo y el buscador sigan legibles; el saludo y el buscador
-          viven en la capa de contenido (zIndex 1), fuera de la máscara. */}
       {hasBg && (
-        <div aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "hidden", zIndex: 0, maskImage: "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)", WebkitMaskImage: "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)" }}>
+        <div aria-hidden="true" style={{ position: "absolute", top: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT}px)` : 0, left: 0, right: 0, height: dissolvingPhoto ? HERO_PHOTO_HEIGHT : "100%", overflow: "hidden", zIndex: 0, maskImage: dissolvingPhoto ? `linear-gradient(180deg, #000 0%, #000 calc(100% - ${HERO_PHOTO_DISSOLVE_HEIGHT}px), transparent 100%)` : "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)", WebkitMaskImage: dissolvingPhoto ? `linear-gradient(180deg, #000 0%, #000 calc(100% - ${HERO_PHOTO_DISSOLVE_HEIGHT}px), transparent 100%)` : "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)" }}>
           <div ref={bgImgRef} style={{ position: "absolute", left: 0, right: 0, top: "-9%", height: "118%" }}>
             <OptimizedImage src={cityImg} alt="" widthRequest={800} priority srcSetWidths={SRCSET_CARD} sizes="100vw" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
           </div>
-          {/* Degradado sobre la foto: negro ligero y parejo (2 dic 2026,
-              Jonathan: «el degradado de la imagen de la ciudad debe ser
-              negro ligero, ahorita es gris»): el velo negro 0.55–0.65
-              sobre una foto clara se veía gris; con negro puro ligero
-              (0.40–0.48 en claro) la foto respira y el velo se lee
-              negro, no gris. En oscuro se cambia el azul marino
-              (6,11,20), que daba el tinte gris-azulado, por negro puro
-              ligero (0.32–0.42) para que la aurora se siga viendo
-              detrás. Parejo y SIN aclararse en la banda del título
-              (lección 29 nov: con 0.20 al 45% el saludo se perdía sobre
-              fotos claras como la de Tlaquepaque). */}
-          <div style={{ position: "absolute", inset: 0, background: dark ? "linear-gradient(180deg, rgba(0,0,0,0.40) 0%, rgba(0,0,0,0.32) 45%, rgba(0,0,0,0.42) 100%)" : "linear-gradient(180deg, rgba(0,0,0,0.48) 0%, rgba(0,0,0,0.40) 45%, rgba(0,0,0,0.48) 100%)" }} />
-          {/* El fundido inferior de 80 px solo en oscuro (29 nov 2026,
-              a `#18181B`) SE QUITÓ el 3 dic 2026: lo sustituye la
-              `mask-image` del contenedor, que funde en AMBOS modos. El
-              `#18181B` ya no era el fondo real: desde la #575 los
-              contenedores son transparentes y detrás queda `#060B14` +
-              aurora en oscuro (y `#fff` en claro), así que ese degradado
-              pintado dejaba un salto visible en el borde. */}
+          {/* Sin velo en el diseño nuevo: la foto se ve tal cual y el
+              saludo lleva sombra; subtítulo y clima quedan sobre la
+              zona ya disuelta. El velo anterior solo se conserva en
+              búsqueda o fuera de la condición de barra sólida. */}
+          {!dissolvingPhoto && (
+            <div style={{ position: "absolute", inset: 0, background: dark ? "linear-gradient(180deg, rgba(0,0,0,0.40) 0%, rgba(0,0,0,0.32) 45%, rgba(0,0,0,0.42) 100%)" : "linear-gradient(180deg, rgba(0,0,0,0.48) 0%, rgba(0,0,0,0.40) 45%, rgba(0,0,0,0.48) 100%)" }} />
+          )}
         </div>
       )}
 
@@ -253,7 +226,7 @@ export default memo(function HomeHero({
         {/* ── Fila 2: Título Hero ── */}
         {!search && (() => {
           return (
-            <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", marginBottom: 0, paddingTop: 0, paddingLeft: 10, paddingRight: 10, textAlign: "center", position: "relative", zIndex: 10 }}>
+            <div style={{ display: "flex", flexDirection: "column", justifyContent: dissolvingPhoto ? "flex-end" : "center", minHeight: dissolvingPhoto ? HERO_PHOTO_HEIGHT : undefined, boxSizing: "border-box", marginBottom: 0, paddingTop: 0, paddingBottom: dissolvingPhoto ? 16 : 0, paddingLeft: dissolvingPhoto ? 20 : 10, paddingRight: dissolvingPhoto ? 20 : 10, textAlign: dissolvingPhoto ? "left" : "center", position: "relative", zIndex: 10 }}>
               {/* Con barra sólida el logo vive en la barra (11 dic 2026);
                   el del hero solo sale cuando no hay barra sólida, para
                   no duplicarlo. */}
@@ -292,11 +265,11 @@ export default memo(function HomeHero({
                 }
                 
               `}</style>
-              <h1 className="text-focus-in" style={{ fontFamily: "'Montserrat', sans-serif", fontSize: "clamp(22px, 5.5vw, 28px)", fontWeight: 800, lineHeight: 1.1, margin: 0, letterSpacing: "-0.5px", color: (dark || hasBg) ? "#fff" : T.text }}>
+              <h1 className="text-focus-in" style={{ fontFamily: "'Montserrat', sans-serif", fontSize: dissolvingPhoto ? "clamp(26px, 7vw, 30px)" : "clamp(22px, 5.5vw, 28px)", fontWeight: 800, lineHeight: dissolvingPhoto ? 1.08 : 1.1, margin: 0, letterSpacing: "-0.5px", color: (dark || hasBg) ? "#fff" : T.text, textShadow: dissolvingPhoto ? "0 1px 10px rgba(0,0,0,0.55)" : undefined }}>
                 {greeting} <span className={hasBg ? undefined : "animated-city"}>{cityName}</span>
 
               </h1>
-              <p style={{ margin: "6px 0 0 0", fontSize: 14, fontWeight: 600, color: hasBg ? "rgba(255,255,255,0.85)" : (dark ? "rgba(255,255,255,0.7)" : "#6B7280") }}>
+              <p style={{ margin: "6px 0 0 0", fontSize: dissolvingPhoto ? 15 : 14, fontWeight: 600, color: dissolvingPhoto ? (dark ? "rgba(255,255,255,0.9)" : "#333333") : hasBg ? "rgba(255,255,255,0.85)" : (dark ? "rgba(255,255,255,0.7)" : "#6B7280"), textShadow: dissolvingPhoto ? (dark ? "0 1px 8px rgba(0,0,0,0.45)" : "0 1px 8px rgba(255,255,255,0.65)") : undefined }}>
                 {contextMessage}
               </p>
               {/* Clima, opción A (8 dic 2026, elección de Jonathan): solo
@@ -305,7 +278,7 @@ export default memo(function HomeHero({
                   bloque del título, así que se oculta al buscar, como el
                   saludo. Si no hay coords o no hay internet, no se
                   pinta nada. */}
-              <WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} />
+              <div style={{ minHeight: dissolvingPhoto ? 34 : undefined }}><WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} align={dissolvingPhoto ? "left" : "center"} overPhoto={dissolvingPhoto ? false : undefined} /></div>
             </div>
           );
         })()}
@@ -339,7 +312,7 @@ export default memo(function HomeHero({
             padding superior del hero ya creció el alto de la barra
             (50 px), así el buscador queda en la misma posición absoluta
             que antes de la barra sólida. */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', marginTop: search ? (solidTopBar ? 26 : 76) : 16, zIndex: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: dissolvingPhoto ? 'auto' : '100%', margin: dissolvingPhoto ? '10px 20px 8px' : undefined, marginTop: dissolvingPhoto ? 10 : search ? (solidTopBar ? 26 : 76) : 16, zIndex: 10 }}>
         <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
             <style>{`
               @keyframes magicBorderSpin {

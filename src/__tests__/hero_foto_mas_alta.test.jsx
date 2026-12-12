@@ -14,10 +14,11 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 describe('foto del hero más alta (desvanecido termina más abajo)', () => {
   const hero = read('../components/home/HomeHero.jsx');
 
-  it('el contenedor del hero tiene minHeight 228 (175 px de contenido + 30%)', () => {
+  it('sin el diseño nuevo el contenedor conserva minHeight 228; con foto que se disuelve reserva barra + 280', () => {
     const m = hero.match(/ref=\{heroRef\} style=\{\{([\s\S]*?)\}\}>/);
     expect(m, 'el div del hero (ref={heroRef}) debe existir').toBeTruthy();
-    expect(m[1]).toContain('minHeight: 228');
+    expect(m[1]).toContain('HOME_TOP_BAR_HEIGHT + HERO_PHOTO_HEIGHT');
+    expect(m[1]).toContain(': 228');
   });
 
   it('es un mínimo, no una altura fija: el contenido puede crecer y el safe-area grande ya lo alarga', () => {
@@ -25,12 +26,12 @@ describe('foto del hero más alta (desvanecido termina más abajo)', () => {
     expect(m[1]).not.toMatch(/(^|,\s*)height: 228/);
     // 11 dic 2026, barra superior sólida: con barra el padding superior
     // crece el alto de la barra; sin barra es el de siempre.
-    expect(hero).toContain('padding: solidTopBar ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + 10}px) 20px 20px` : "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px"');
+    expect(hero).toContain('padding: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT}px) 0 0` : solidTopBar ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + 10}px) 20px 20px` : "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px"');
   });
 
-  it('la máscara del desvanecido largo sigue intacta (opaca hasta el 50%, transparente al 100%)', () => {
-    expect(hero).toContain('maskImage: "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)"');
-    expect(hero).toContain('WebkitMaskImage: "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)"');
+  it('la foto nueva solo se disuelve en los últimos 110 px; la máscara larga queda para búsqueda', () => {
+    expect(hero).toContain('maskImage: dissolvingPhoto ? `linear-gradient(180deg, #000 0%, #000 calc(100% - ${HERO_PHOTO_DISSOLVE_HEIGHT}px), transparent 100%)` : "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)"');
+    expect(hero).toContain('WebkitMaskImage: dissolvingPhoto ? `linear-gradient(180deg, #000 0%, #000 calc(100% - ${HERO_PHOTO_DISSOLVE_HEIGHT}px), transparent 100%)` : "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)"');
   });
 
   it('el marco del parallax sigue siendo 18% más alto que el hero', () => {
@@ -43,6 +44,6 @@ describe('foto del hero más alta (desvanecido termina más abajo)', () => {
     // búsqueda es 26 (el padding del hero ya creció el alto de la
     // barra, 50 px) y el buscador queda en la misma posición absoluta;
     // sin barra sigue 76. En no-búsqueda sigue 16.
-    expect(hero).toContain('marginTop: search ? (solidTopBar ? 26 : 76) : 16');
+    expect(hero).toContain('marginTop: dissolvingPhoto ? 10 : search ? (solidTopBar ? 26 : 76) : 16');
   });
 });
