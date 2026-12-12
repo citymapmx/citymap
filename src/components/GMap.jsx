@@ -801,15 +801,25 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       lastMs = nowMs;
       const target = navTargetRef.current;
       const marker = navArrow.current?.marker;
+      let camTarget = null;
       if (target && marker && navDisplayRef.current && map.current) {
         const next = smoothNavStep(navDisplayRef.current, target, dt);
         navDisplayRef.current = next;
         marker.setPosition({ lat: next.lat, lng: next.lng });
         if (navFollowRef.current) {
-          const camTarget = navCameraTarget(map.current, ref.current, next.lat, next.lng);
+          camTarget = navCameraTarget(map.current, ref.current, next.lat, next.lng);
           const center = map.current.getCenter();
-          if (!navCameraRef.current && center) {
-            navCameraRef.current = { lat: center.lat(), lng: center.lng() };
+          if (!navCameraRef.current) {
+            // Primer frame de la navegación: la cámara salta al
+            // usuario (11 dic 2026, Jonathan: se acercaba a un punto
+            // cualquiera de la ruta). Antes la referencia arrancaba
+            // en el centro de la vista previa —mitad del camino— y
+            // el zoom 18 caía ahí; deslizar desde ahí cruzaría el
+            // mapa a zoom 18. El recentrado tras explorar no pasa
+            // por aquí (la referencia se sincroniza en ese modo) y
+            // sigue volando suave como siempre.
+            navCameraRef.current = camTarget;
+            map.current.setCenter(camTarget);
           }
           const cam = smoothNavStep(navCameraRef.current ?? camTarget, camTarget, dt, Infinity);
           navCameraRef.current = cam;
@@ -834,14 +844,25 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         }
       }
       // Dormir si ya se llegó (tanda 3, hallazgo 14): flecha en el
-      // objetivo y cámara quieta (o sin seguimiento) = no gastar
-      // más frames hasta el siguiente fix, que despierta el loop.
+      // objetivo y cámara EN su destino (o sin seguimiento) = no
+      // gastar más frames hasta el siguiente fix, que despierta el
+      // loop. Ojo (11 dic 2026, Jonathan: al iniciar la ruta el mapa
+      // se acercaba a un punto cualquiera del camino): la cámara
+      // quieta no basta —al arrancar, la flecha ya nace en su
+      // objetivo y la referencia de cámara era el centro de la vista
+      // previa, así que el loop dormía en el primer frame (dt 0) sin
+      // llevar la cámara al usuario, y quieto iOS tarda en entregar
+      // otro fix que lo despertara. Lo mismo al reanudar el
+      // seguimiento tras explorar estando quieto. Dormir exige que
+      // la referencia haya llegado a camTarget (épsilon ~11 cm: el
+      // deslizamiento exponencial nunca llega exacto).
       const settled = !target || !marker || (
         navDisplayRef.current &&
         navDisplayRef.current.lat === target.lat &&
         navDisplayRef.current.lng === target.lng &&
-        (!navFollowRef.current || !navCameraRef.current || !map.current ||
-          !camMoved({ lat: map.current.getCenter()?.lat(), lng: map.current.getCenter()?.lng() }, navCameraRef.current))
+        (!navFollowRef.current || (camTarget && navCameraRef.current &&
+          !camMoved(camTarget, navCameraRef.current, 1e-6) &&
+          !camMoved({ lat: map.current.getCenter()?.lat(), lng: map.current.getCenter()?.lng() }, navCameraRef.current)))
       );
       if (settled) {
         running = false;
@@ -913,10 +934,29 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       navFollowRef.current = true; navLoopWakeRef.current?.();
       if (navResumeTimerRef.current) clearTimeout(navResumeTimerRef.current);
       setNavNorthUp(false);
-      if (map.current && map.current.getZoom() < 18) {
-        map.current.setZoom(18);
+      if (map.current) {
+        if (map.current.getZoom() < 18) {
+          map.current.setZoom(18);
+        }
+        // Y la cámara va al usuario ANTES de que el zoom se vea
+        // (11 dic 2026, Jonathan: se acercaba a un punto cualquiera
+        // de la ruta): la vista previa encuadra todo el camino y su
+        // centro es mitad de la ruta; acercar ahí dejaba el mapa
+        // zoom 18 en un lugar random sin la flecha. El origen de la
+        // navegación es la posición del usuario al iniciar; sin él
+        // no se toca el centro y el loop centra con el primer fix.
+        const start = navPosition || navOrigin || userLocation;
+        if (start?.lat && start?.lng) {
+          const dest = navCameraTarget(map.current, ref.current, start.lat, start.lng);
+          navCameraRef.current = dest;
+          map.current.setCenter(dest);
+        }
       }
     }
+    // Solo al encender la navegación: navPosition/navOrigin/
+    // userLocation se leen de ese render (el origen llega en el
+    // mismo lote que navActive), no se re-centra en cada fix.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navActive]);
 
   // Pausar el seguimiento al mover el mapa a mano en navegación

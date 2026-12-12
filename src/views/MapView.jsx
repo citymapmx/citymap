@@ -321,6 +321,13 @@ export default function MapView() {
     navStepIndexRef.current = 0;
     setNavStepIndex(0);
     setNavOrigin(origin);
+    // La flecha y la cámara arrancan en el usuario (11 dic 2026,
+    // Jonathan: al iniciar la ruta el mapa se acercaba a un punto
+    // cualquiera del camino): sin esto navPosition quedaba null
+    // hasta el primer fix del watch y el zoom 18 de GMap caía sobre
+    // el centro de la vista previa (mitad de la ruta). El primer fix
+    // lo corrige pegado a la ruta, como siempre.
+    setNavPosition(origin);
     // El ancla del tramo arranca en el origen (MAPA-N7).
     navStepAnchorRef.current = origin;
     setNavProgress(null);
@@ -1467,10 +1474,10 @@ export default function MapView() {
                 opaco en oscuro (#1F1F1F) y tapaban la aurora en toda la
                 zona del logo y las píldoras. Mismo patrón de la #524 y
                 la #547 (Revista, /tours y /eventos): cristal
-                `rgba(6,11,20,0.82)` + blur solo en oscuro; en claro
+                `rgba(6,11,20,0.45)` + blur solo en oscuro; en claro
                 sigue `T.white` como hoy. La raíz de la vista no tiene
                 fondo, así que la aurora ya pasaba por ahí. */}
-            <div style={{ padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 10px", background: dark ? "rgba(6,11,20,0.82)" : T.white, backdropFilter: dark ? "blur(8px) saturate(140%)" : undefined, WebkitBackdropFilter: dark ? "blur(8px) saturate(140%)" : undefined, textAlign: "center" }}>
+            <div style={{ padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 10px", background: dark ? "rgba(6,11,20,0.45)" : T.white, backdropFilter: dark ? "blur(24px) saturate(180%)" : undefined, WebkitBackdropFilter: dark ? "blur(24px) saturate(180%)" : undefined, textAlign: "center" }}>
               <img
                 src="/citymap.mx.png"
                 alt="CityMap"
@@ -1483,7 +1490,7 @@ export default function MapView() {
               </p>
             </div>
             {/* Category Bar (Above Map) */}
-            <div style={{ background: dark ? "rgba(6,11,20,0.82)" : T.white, backdropFilter: dark ? "blur(8px) saturate(140%)" : undefined, WebkitBackdropFilter: dark ? "blur(8px) saturate(140%)" : undefined, borderBottom: `1px solid ${dark ? "rgba(255,255,255,0.07)" : T.border}`, padding: "0 20px 12px" }}>
+            <div style={{ background: dark ? "rgba(6,11,20,0.45)" : T.white, backdropFilter: dark ? "blur(24px) saturate(180%)" : undefined, WebkitBackdropFilter: dark ? "blur(24px) saturate(180%)" : undefined, borderBottom: `1px solid ${dark ? "rgba(255,255,255,0.07)" : T.border}`, padding: "0 20px 12px" }}>
               <SectionCategoryBar dark={dark} selectedKey={activeCat}>
                 {[{id: "todas", label: t("todos_category", "Todos"), icon: "📍"}, ...cats].map(c => {
                    const isSel = activeCat === c.id || (c.id === "todas" && activeCat === "explorar");
