@@ -24,6 +24,7 @@ import { cascadeDelayS, CASCADE_WINDOW_MS } from "../lib/cascade.js";
 import CityEmptyState from "./CityEmptyState.jsx";
 import * as dbService from "../services/dbService.js";
 import { sb } from "../lib/supabase.js";
+import { isRevistaPath } from "../lib/revistaRoute.js";
 
 // Widget de Tiqets — se inyecta como script dinámico para evitar problemas con React
 function TiqetsWidget({ T, dark }) {
@@ -306,6 +307,18 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
   // aunque ya hubiera llegado la completa.
   const viewingPlan = (fetchedPlan && fetchedPlan.slug === routeSlug ? fetchedPlan.exp : null) || initialMatch;
   const isViewing = Boolean(routeSlug);
+  // El visor del artículo/tour vive en un portal a document.body: escapa
+  // del display:none con el que AppRouter oculta esta vista keep-alive al
+  // salir de la sección. Si la animación de salida de AnimatePresence no
+  // termina (pasa a veces al salir con la barra inferior), el portal
+  // queda fijo sobre la nueva ruta capturando todos los toques y la
+  // barra global reaparece encima de sus botones Volver/Compartir
+  // (captura de Jonathan, 11 dic 2026, tour del Prado con Mapa activo).
+  // Fuera de la sección no se monta ni el visor ni su AnimatePresence:
+  // salir de Revista lo desmonta al instante, sin depender de que la
+  // animación de salida se complete. Dentro de la sección (volver a la
+  // lista) la salida animada se conserva.
+  const inRevistaSection = isRevistaPath(location.pathname);
 
   // Al volver de un artículo, la tarjeta que se abrió quedaba a medias
   // bajo la barra global fija: al cerrar, se vuelve a ella con el offset
@@ -789,7 +802,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
         {/* Tiqets widget — solo en París */}
         {activeCity === "paris" && <TiqetsParisWidget T={T} dark={dark} />}
       </div>
-      {routeSlug && !viewingPlan && !lookupFailed && createPortal(
+      {inRevistaSection && routeSlug && !viewingPlan && !lookupFailed && createPortal(
         <div role="status" aria-label={t("revista_cargando_articulo", "Cargando artículo")} style={{ position: "fixed", inset: 0, bottom: "calc(57px + env(safe-area-inset-bottom, 8px))", zIndex: 40, background: dark ? "transparent" : T.bg, display: "flex", alignItems: "center", justifyContent: "center" }}>
           <div style={{ width: 32, height: 32, border: `3px solid ${T.border}`, borderTopColor: T.text, borderRadius: "50%", animation: "spin .8s linear infinite" }} />
         </div>, document.body
@@ -797,7 +810,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
       {/* R6 (UX 26 nov 2026): artículo inexistente — página «no existe»
           con salida, mismo patrón que EventNotFound, en vez del spinner
           infinito. */}
-      {routeSlug && !viewingPlan && lookupFailed && createPortal(
+      {inRevistaSection && routeSlug && !viewingPlan && lookupFailed && createPortal(
         <div role="status" aria-label={t("revista_articulo_no_existe", "Este artículo ya no está disponible")} style={{ position: "fixed", inset: 0, bottom: "calc(57px + env(safe-area-inset-bottom, 8px))", zIndex: 40, background: dark ? "transparent" : T.bg, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, padding: 24, textAlign: "center" }}>
           <div style={{ fontSize: 44 }}>📰</div>
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 900, color: T.text }}>{t("revista_articulo_no_existe", "Este artículo ya no está disponible")}</h1>
@@ -805,6 +818,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
           <button type="button" onClick={() => { if (location.state?.articleOrigin) routerNavigate(-1); else routerNavigate(`/revista/${routeCity || activeCity || ''}`, { replace: true }); }} className="press" style={{ marginTop: 8, minHeight: 48, padding: "12px 24px", border: "none", borderRadius: 12, background: T.green, color: dark ? "#18181B" : "#FFFFFF", fontSize: 15, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>{t("revista_explorar", "Explorar la Revista")}</button>
         </div>, document.body
       )}
+      {inRevistaSection && (
       <AnimatePresence>
         {isViewing && viewingPlan && (
           <ExperienceViewer 
@@ -818,6 +832,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
           />
         )}
       </AnimatePresence>
+      )}
     </div>
   );
 }
