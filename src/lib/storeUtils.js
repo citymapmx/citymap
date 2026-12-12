@@ -1,7 +1,27 @@
+export const PAYMENT_OPTIONS = [
+  { id: "efectivo", label: "Efectivo" },
+  { id: "transferencia", label: "Transferencia" },
+  { id: "tarjeta", label: "Tarjeta" },
+];
+
+// En domicilio no se ofrece pago con tarjeta: solo efectivo o
+// transferencia. Recoger y comer en el lugar conservan las tres opciones.
+export function paymentOptionsForOrderType(orderType) {
+  return orderType === "delivery"
+    ? PAYMENT_OPTIONS.filter((option) => option.id !== "tarjeta")
+    : PAYMENT_OPTIONS;
+}
+
+export function normalizePaymentMethod(orderType, paymentMethod) {
+  return paymentOptionsForOrderType(orderType).some((option) => option.id === paymentMethod)
+    ? paymentMethod
+    : "efectivo";
+}
+
 export function buildWhatsAppMessage(cartItems, business, customerName = "", orderType = "pickup", address = "", generalNotes = "", paymentMethod = "efectivo") {
   // Forma de pago: efectivo | transferencia | tarjeta (efectivo por defecto).
   const paymentLabels = { efectivo: "Efectivo", transferencia: "Transferencia", tarjeta: "Tarjeta" };
-  const paymentLabel = paymentLabels[paymentMethod] || paymentLabels.efectivo;
+  const paymentLabel = paymentLabels[normalizePaymentMethod(orderType, paymentMethod)];
   // Format price ($95 or $95.50)
   const f = (val) => {
     const n = Number(val) || 0;

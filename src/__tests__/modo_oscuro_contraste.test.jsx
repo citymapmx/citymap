@@ -102,22 +102,24 @@ describe('modo oscuro: contraste en todo el sitio', () => {
     expect(src).not.toContain('color="#3F3F46"');
   });
 
-  it('control de cantidad de «Tu pedido»: el − también es blanco en modo oscuro, como el +', () => {
+  it('control de cantidad de «Tu pedido»: − y + oscuros, porque esa sección siempre va en claro', () => {
     const src = read('../components/store/CartDrawer.jsx');
-    expect(src).toContain('name="minus" size={16} color={dark ? \'#FAFAFA\' : \'#18181B\'}');
+    expect(src).toContain('name="minus" size={16} color="#18181B"');
+    expect(src).toContain('name="plus" size={16} color="#18181B"');
+    expect(src).not.toContain('useUIStore');
   });
 
-  it('método de entrega no seleccionado: el icono solo se pone en gris (sin opacity 40%, que lo apagaba) y su texto sube a #D4D4D8 en oscuro', () => {
+  it('método de entrega no seleccionado: el icono solo se pone en gris (sin opacity 40%, que lo apagaba) y su texto va en #71717A sobre claro', () => {
     const src = read('../components/store/CartDrawer.jsx');
     expect(src).not.toContain('opacity(40%)');
     expect(src).toContain("filter: orderType === 'pickup' ? 'none' : 'grayscale(100%)'");
     expect(src).toContain("filter: orderType === 'delivery' ? 'none' : 'grayscale(100%)'");
-    // Los 3 botones del método (Recoger, Domicilio, Comer en el lugar):
-    // el conteo se hace solo en ese bloque, porque la forma de pago
-    // reutiliza el mismo gris #D4D4D8 para sus botones no elegidos.
+    // Los 3 botones del método (Recoger, Domicilio, Comer en el lugar)
+    // usan el gris claro fijo: «Tu pedido» no sigue el tema oscuro.
     const block = src.slice(src.indexOf('Método de entrega *'), src.indexOf('Forma de pago *'));
-    const count = block.split("(dark ? '#D4D4D8' : '#71717A')").length - 1;
+    const count = block.split("color: orderType ===").length - 1;
     expect(count).toBe(3);
+    expect(block).not.toContain('dark ?');
   });
 
   it('modal «¿Cómo nos visitas hoy?» de la ficha: el logo LLENA el círculo BLANCO (cover + zoom), como en el perfil', () => {

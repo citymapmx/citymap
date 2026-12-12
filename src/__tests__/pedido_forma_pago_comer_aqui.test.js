@@ -20,11 +20,12 @@ describe('buildWhatsAppMessage: método y pago', () => {
     expect(msg).toContain('Pago: Efectivo');
   });
 
-  it('domicilio dice el método, la dirección y el pago elegido', () => {
+  it('domicilio dice el método y la dirección, sin pago con tarjeta', () => {
     const msg = buildWhatsAppMessage(items, biz, 'Daniel', 'delivery', 'Calle 1 (Ref: portón)', '', 'tarjeta');
     expect(msg).toContain('Método: Envío a domicilio');
     expect(msg).toContain('Dirección: Calle 1 (Ref: portón)');
-    expect(msg).toContain('Pago: Tarjeta');
+    expect(msg).toContain('Pago: Efectivo');
+    expect(msg).not.toContain('Pago: Tarjeta');
   });
 
   it('comer en el lugar dice el método y no pide dirección', () => {
@@ -44,8 +45,7 @@ describe('CartDrawer: forma de pago, comer en el lugar y confirmación', () => {
 
   it('tiene forma de pago con efectivo preseleccionado', () => {
     expect(drawerSrc).toContain("useState('efectivo')");
-    expect(drawerSrc).toContain('Transferencia');
-    expect(drawerSrc).toContain('Tarjeta');
+    expect(drawerSrc).toContain('paymentOptionsForOrderType(orderType)');
     expect(drawerSrc).toContain('Forma de pago *');
   });
 
