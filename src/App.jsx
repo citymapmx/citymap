@@ -1,5 +1,6 @@
 import CityArrivalSplash from './components/CityArrivalSplash.jsx';
 import { isAdminUser } from './lib/adminAccess.js';
+import { computeReviewStats } from './lib/reviewStats.js';
 const AutoSliderEv = ({ children }) => <div className="scroll-fade-x" style={{display:"flex", overflowX:"auto", gap:10}}>{children}</div>;
 // setView es un no-op a propósito en el contexto (DetailView no cambia de
 // vista desde App): se define una sola vez en módulo para que el
@@ -1305,17 +1306,15 @@ useEffect(() => {
       
       await dbService.createReview(newReview);
       
-      const all = await dbService.getBusinessReviews(bizId).catch(() => []);
-      
-      // Ensure the new review is accounted for locally if there's a replica delay
-      const allWithNew = all.find(r => r.user_id === user.id && r.text === newReview.text) ? all : [...all, newReview];
-      
-      const count = allWithNew.length;
-      const avg = count > 0 ? Math.round((allWithNew.reduce((s, r) => s + (r.stars || 0), 0) / count) * 10) / 10 : 0;
-      
-      await dbService.updateBusinessStats(bizId, { rating: avg, review_count: count });
-      
-      const updateBiz = b => b.id === bizId ? { ...b, rating: avg, review_count: count } : b;
+      // Si la relectura falla (null) o trae el tope de 100, NO se
+      // toca el rating guardado: antes se pisaba a «1 reseña».
+      const all = await dbService.getBusinessReviews(bizId).catch(() => null);
+      const stats = computeReviewStats(all, newReview);
+      const avg = stats?.avg;
+      const count = stats?.count;
+      if (stats) await dbService.updateBusinessStats(bizId, { rating: avg, review_count: count });
+
+      const updateBiz = b => (stats && b.id === bizId) ? { ...b, rating: avg, review_count: count } : b;
       // La escritura a localStorage NUNCA va dentro del updater de
       // setMapPins: React evalúa el updater de forma síncrona al
       // despachar y un QuotaExceededError ahí tumbaba toda la
@@ -1373,20 +1372,18 @@ useEffect(() => {
       };
       await dbService.createReview(newReview);
       
-      const all = await dbService.getExperienceReviews(expId).catch(() => []);
-      
-      const allWithNew = all.find(r => r.user_id === user.id && r.text === newReview.text) ? all : [...all, newReview];
-      
-      const count = allWithNew.length;
-      const avg = count > 0 ? Math.round((allWithNew.reduce((s, r) => s + (r.stars || 0), 0) / count) * 10) / 10 : 0;
-      await dbService.updateExperienceStats(expId, { rating: avg, review_count: count });
+      const all = await dbService.getExperienceReviews(expId).catch(() => null);
+      const stats = computeReviewStats(all, newReview);
+      const avg = stats?.avg;
+      const count = stats?.count;
+      if (stats) await dbService.updateExperienceStats(expId, { rating: avg, review_count: count });
       
       // Sin escritura a localStorage aquí: la caché cg_experiences_* no
       // la lee nadie y su escritura sin proteger dentro del updater
       // tumbaba la publicación con QuotaExceededError igual que en
       // postReview.
-      setExperiences(prev => prev.map(e => e.id === expId ? { ...e, rating: avg, review_count: count } : e));
-      setSelectedEvent(prev => prev?.id === expId ? { ...prev, rating: avg, review_count: count } : prev);
+      if (stats) setExperiences(prev => prev.map(e => e.id === expId ? { ...e, rating: avg, review_count: count } : e));
+      if (stats) setSelectedEvent(prev => prev?.id === expId ? { ...prev, rating: avg, review_count: count } : prev);
       await loadExperienceReviews(expId);
       reviewTextRef.current = "";
       setReviewImgFile(null);

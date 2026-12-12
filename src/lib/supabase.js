@@ -104,13 +104,20 @@ const sb = {
     });
     const d = await sb._json(r);
     if (!r.ok) throw new Error(d?.message || d?.hint || `HTTP ${r.status}`);
+    // RLS puede bloquear en silencio: 200 con [] no guardó nada y
+    // anunciar «Guardado» sería mentir. Se lanza para que el
+    // llamador avise el error.
+    if (Array.isArray(d) && d.length === 0) throw new Error("No se guardó el cambio. Inténtalo de nuevo.");
     return d ?? [];
   },
   async del(table, id) {
     const r = await fetchWithTimeout(`${_REST}/${table}?id=eq.${id}`, {
       method: "DELETE", headers: sb.restHeaders(),
     });
-    if (!r.ok) { const d = await sb._json(r); throw new Error(d?.message || `HTTP ${r.status}`); }
+    const d = await sb._json(r);
+    if (!r.ok) throw new Error(d?.message || `HTTP ${r.status}`);
+    // Igual que patch: 200 con [] = RLS no borró nada.
+    if (Array.isArray(d) && d.length === 0) throw new Error("No se borró. Inténtalo de nuevo.");
     return true;
   },
   async delWhere(table, col, val) {

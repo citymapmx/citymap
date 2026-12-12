@@ -3,11 +3,14 @@ import { useState, useRef } from 'react';
 import Icon from '../ui/Icon.jsx';
 import OptimizedImage from '../ui/OptimizedImage.jsx';
 import { useCart } from '../../hooks/useCart.js';
-import { buildWhatsAppMessage, normalizePaymentMethod, paymentOptionsForOrderType } from '../../lib/storeUtils.js';
+import { buildWhatsAppMessage, normalizePaymentMethod, paymentOptionsForOrderType, whatsappNumberForCountry } from '../../lib/storeUtils.js';
+import { currencyForCity, getCountryCode } from '../../lib/domain.js';
+import { useDataStore } from '../../store/useDataStore.js';
 import { safeAreaTop } from '../../lib/safeArea.js';
 import { sb } from '../../lib/supabase.js';
 
 export default function CartDrawer({ business }) {
+  const cities = useDataStore((s) => s.cities);
   const { items, isOpen, setIsOpen, removeItem, updateQuantity, updateNotes, getCartTotal, clearCart } = useCart();
   // «Tu pedido» siempre va en claro, aunque la app esté en oscuro
   // (decisión de Jonathan, 12 dic 2026). No leer el tema global aquí.
@@ -62,10 +65,10 @@ export default function CartDrawer({ business }) {
     }
 
     const finalAddress = references.trim() ? `${address.trim()} (Ref: ${references.trim()})` : address.trim();
-    const message = buildWhatsAppMessage(items, business, customerName, orderType, finalAddress, generalNotes, paymentMethod);
+    const currency = currencyForCity(business?.city_slug, cities || []);
+    const message = buildWhatsAppMessage(items, business, customerName, orderType, finalAddress, generalNotes, paymentMethod, currency);
     const encoded = encodeURIComponent(message);
-    let waNumber = business.whatsapp.replace(/\D/g, '');
-    if (!waNumber.startsWith('52')) waNumber = '52' + waNumber; // Default to Mexico if missing country code
+    const waNumber = whatsappNumberForCountry(business.whatsapp, getCountryCode(business?.city_slug, cities || []));
 
     const url = `https://wa.me/${waNumber}?text=${encoded}`;
     window.open(url, '_blank');

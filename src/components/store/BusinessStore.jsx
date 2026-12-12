@@ -22,7 +22,7 @@ import { AppContext } from '../../context/AppContext.jsx';
  
 import { isOpenNow, getSmartScheduleInfo, cleanCityPrefix, cleanShortAddress, haptic, SRCSET_THUMB } from '../../lib/utils.js';
 import { FONT_BIZ, CITY_TZ } from '../../lib/constants.js';
-import { getProductDisplayPrice } from '../../lib/menuPricing.js';
+import { getProductDisplayPrice, formatMenuAmount } from '../../lib/menuPricing.js';
 import { buildCartByProduct } from '../../lib/menuCartIndex.js';
 import { isCategoryVisibleNow, categoryHasSchedule, categoryScheduleLabel12h, offHoursMessage, menuTimeKey } from '../../lib/menuCategoryHours.js';
 import { resolveMenuTheme, menuHexAlpha, textOnMenuSurface } from '../../lib/menuColorStyles.js';
@@ -200,19 +200,19 @@ const ProductRow = memo(function ProductRow({
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
             {product.old_price && !priceInfo.isFrom && (
                <span style={{ fontSize: viewMode === 'grid' ? 13 : 15, color: '#9CA3AF', textDecoration: 'line-through', fontWeight: 600 }}>
-                 ${Number(product.old_price).toFixed(0)}
+                 {formatMenuAmount(product.old_price)}
                </span>
             )}
             {priceInfo.isFrom ? (
               <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 4 }}>
                 <span style={{ fontSize: 14, fontWeight: 600, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#6B7280') }}>Desde</span>
                 <span style={{ fontSize: viewMode === 'grid' ? 15 : 18, fontWeight: 800, color: menuTheme ? menuTheme.primary : (dark ? '#FAFAFA' : '#111827') }}>
-                  ${Number(priceInfo.amount).toFixed(0)}
+                  {formatMenuAmount(priceInfo.amount)}
                 </span>
               </span>
             ) : (
               <span style={{ fontSize: viewMode === 'grid' ? 15 : 18, fontWeight: 800, color: menuTheme ? menuTheme.primary : (dark ? '#FAFAFA' : '#111827') }}>
-                ${Number(priceInfo.amount).toFixed(0)}
+                {formatMenuAmount(priceInfo.amount)}
               </span>
             )}
           </div>

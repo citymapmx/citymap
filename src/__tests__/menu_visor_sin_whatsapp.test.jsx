@@ -175,7 +175,7 @@ describe('Menú visor sin WhatsApp', () => {
     expect(html).toContain("Katz&#x27;s Delicatessen");
     expect(html).toContain('SANDWICHES');
     expect(html).toContain('Pastrami Sandwich');
-    expect(html).toContain('$31');
+    expect(html).toContain('$30.95'); // precio exacto, sin redondear (auditoría 12 dic)
     expect(html).toContain('Los precios están en dólares (USD) y pueden variar por el tipo de cambio.');
     // Sin UI de pedido.
     expect(html).not.toContain(PLUS_SVG);
