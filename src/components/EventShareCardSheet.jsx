@@ -21,6 +21,7 @@ import { useDataStore } from '../store/useDataStore.js';
 import { useUIStore } from '../store/useUIStore.js';
 import { getThumbUrl } from '../lib/utils.js';
 import EventShareCardTemplate from './EventShareCardTemplate.jsx';
+import { sportsPosterForEvent } from '../lib/sportsEvent.js';
 import {
   canShareImageFiles,
   clampPhotoOffset,
@@ -52,7 +53,14 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
   const toast$ = useUIStore((s) => s.toast$);
   const cities = useDataStore((s) => s.cities);
   const [themeId, setThemeId] = useState('oscura');
-  const [formatId, setFormatId] = useState('story');
+  // Póster deportivo (13 dic 2026): un partido/serie sin foto abre
+  // directo en Post 1080×1350, donde va el póster A/D completo con
+  // fecha, hora y lugar. Con foto elegida (o evento normal) abre en
+  // Historia como siempre; el usuario puede cambiar de formato.
+  const [formatId, setFormatId] = useState(() => {
+    const poster = sportsPosterForEvent(event);
+    return poster && !poster.generic ? 'post' : 'story';
+  });
   // Estilo de la tarjeta (10 dic 2026, Jonathan): solo los 2 estilos
   // del selector; por defecto Festival. Ya no hay chip automático:
   // un valor guardado viejo ('automatico', 'auto') o desconocido

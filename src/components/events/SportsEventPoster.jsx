@@ -8,7 +8,7 @@ import { useState } from 'react';
 // Se escala solo con unidades cqw (container queries): la misma pieza
 // sirve en la tarjeta del listado (~170 px), el carrusel de inicio
 // (~110 px), la ficha (~460 px) y la vista previa de compartir (1080 px).
-function TeamCrest({ team }) {
+export function TeamCrest({ team, size = '34cqw' }) {
   const [failed, setFailed] = useState(false);
   if (team?.crestUrl && !failed) {
     return (
@@ -19,8 +19,8 @@ function TeamCrest({ team }) {
         decoding="async"
         onError={() => setFailed(true)}
         style={{
-          width: '34cqw',
-          height: '34cqw',
+          width: size,
+          height: size,
           objectFit: 'contain',
           display: 'block',
           filter: 'drop-shadow(0 2.5cqw 4cqw rgba(0,0,0,.5)) drop-shadow(0 0 3cqw rgba(255,255,255,.28))',
@@ -32,8 +32,8 @@ function TeamCrest({ team }) {
     <div
       aria-hidden="true"
       style={{
-        width: '30cqw',
-        height: '30cqw',
+        width: `calc(${size} * 0.88)`,
+        height: `calc(${size} * 0.88)`,
         borderRadius: '50%',
         background: 'rgba(255,255,255,.12)',
         border: '0.8cqw solid rgba(255,255,255,.75)',

@@ -18,7 +18,7 @@ describe('plantilla deportiva póster C', () => {
     expect(SPORTS_TEAMS).toHaveLength(30);
     for (const team of SPORTS_TEAMS) {
       expect(team.crestUrl).toBe(
-        `https://dpkjxhjkzdlkvyotoeai.supabase.co/storage/v1/object/public/media/cityguide/escudos/${team.slug}.webp`,
+        `https://dpkjxhjkzdlkvyotoeai.supabase.co/storage/v1/object/public/media/cityguide/escudos/${team.crestFile || team.slug}.webp`,
       );
     }
     const clasico = parseSportsMatch('Chivas vs Atlas — Clausura 2027');

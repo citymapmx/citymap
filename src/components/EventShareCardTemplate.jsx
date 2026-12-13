@@ -30,6 +30,7 @@ import { getThumbUrl } from '../lib/utils.js';
 import { coverObjectPosition } from '../lib/shareCard.js';
 import ShareCardFooterRow from './ShareCardFooterRow.jsx';
 import SportsEventPoster from './events/SportsEventPoster.jsx';
+import SportsSharePoster from './events/SportsSharePoster.jsx';
 import {
   SHARE_CARD_FORMATS,
   EVENT_SHARE_CARD_LAYOUT,
@@ -184,6 +185,18 @@ export default function EventShareCardTemplate({ data, format, onPhotoError, onP
         >
           <ShareCardFooterRow row={layout.footerRow} />
         </div>
+      </div>
+    );
+  }
+
+  // Póster deportivo 1080×1350 (13 dic 2026): en Post sin foto la
+  // tarjeta completa es el póster A (partido único) o D (serie),
+  // misma organización que el canvas. Con foto elegida no entra:
+  // manda la foto.
+  if (layout.sportsShare) {
+    return (
+      <div style={{ width: layout.width, height: layout.height, overflow: 'hidden', fontFamily }}>
+        <SportsSharePoster share={layout.sportsShare} />
       </div>
     );
   }
