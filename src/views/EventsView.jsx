@@ -12,7 +12,7 @@ import Icon from "../components/ui/Icon.jsx";
 import OptimizedImage from "../components/ui/OptimizedImage.jsx";
 import EventPosterFallback from "../components/home/EventPosterFallback.jsx";
 import SportsEventPoster from "../components/events/SportsEventPoster.jsx";
-import { sportsPosterForEvent } from "../lib/sportsEvent.js";
+import { sportsPosterForEvent, isSportsEvent } from "../lib/sportsEvent.js";
 import Footer from "../components/Footer.jsx";
 import { getThumbUrl, haptic, SRCSET_CARD } from "../lib/utils";
 import { smoothScrollIntoView } from "../lib/smoothScroll.js";
@@ -760,14 +760,27 @@ export default function EventsView() {
                             hojear la cartelera sin abrir ficha por ficha.
                             Sin precio publicado: «Precio no publicado» (el
                             evento sigue fuera de los filtros de precio, como
-                            antes); sin hora: «Hora por confirmar». */}
+                            antes); sin hora: «Hora por confirmar».
+                            Deportivo (Jonathan, 13 dic 2026): sin hora o
+                            sin precio no se pone nada de eso; la línea
+                            lleva solo lo que sí hay y si no hay ninguno
+                            de los dos, ni la línea va. */}
                         <div style={{ padding: '10px 12px 12px', textAlign: 'left' }}>
                           <div style={{ fontSize: 14, fontWeight: 800, lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{localizedTitle(ev, lang) || 'Evento'}</div>
                           {ev.venue_name && <div style={{ marginTop: 3, fontSize: 12.5, color: T.sub, lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ev.venue_name}</div>}
-                          <div style={{ marginTop: 3, fontSize: 12.5, lineHeight: 1.3, color: T.sub }}>
-                            <span style={{ fontWeight: 800, color: T.text }}>{price ? price.text : t("eventos_precio_no_publicado", "Precio no publicado")}</span>
-                            {' · '}{timeText || t("eventos_hora_por_confirmar", "Hora por confirmar")}
-                          </div>
+                          {(() => {
+                            const isSports = isSportsEvent(ev);
+                            const priceLabel = price ? price.text : (isSports ? '' : t("eventos_precio_no_publicado", "Precio no publicado"));
+                            const timeLabel = timeText || (isSports ? '' : t("eventos_hora_por_confirmar", "Hora por confirmar"));
+                            if (!priceLabel && !timeLabel) return null;
+                            return (
+                              <div style={{ marginTop: 3, fontSize: 12.5, lineHeight: 1.3, color: T.sub }}>
+                                {priceLabel && <span style={{ fontWeight: 800, color: T.text }}>{priceLabel}</span>}
+                                {priceLabel && timeLabel ? ' · ' : null}
+                                {timeLabel || null}
+                              </div>
+                            );
+                          })()}
                         </div>
                       </button>
                       <SaveHeartButton

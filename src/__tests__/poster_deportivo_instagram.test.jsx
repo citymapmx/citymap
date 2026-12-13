@@ -46,14 +46,14 @@ const serie = {
 };
 
 describe('póster deportivo Instagram 1080×1350', () => {
-  it('A · partido único: fecha protagonista, hora, lugar y precio no publicado sin inventar', () => {
+  it('A · partido único: fecha protagonista, hora y lugar; sin precio no se pone nada', () => {
     const data = buildEventShareCardData(partido, { cityName: 'Zapopan' });
     expect(data.sportsShare.kind).toBe('single');
     expect(data.sportsShare.league).toBe('Clausura 2027');
     expect(data.sportsShare.dateLine).toBe('Sábado 10 de abril de 2027');
     expect(data.sportsShare.timeLine).toBe('8:07 p. m.');
     expect(data.sportsShare.placeLine).toBe('Estadio Akron · Zapopan');
-    expect(data.sportsShare.priceLine).toBe('Precio no publicado');
+    expect(data.sportsShare.priceLine).toBe('');
     const html = renderToStaticMarkup(<SportsSharePoster share={data.sportsShare} />);
     expect(html).toContain('data-sports-share-poster="single"');
     expect(html).toContain('Clausura 2027');
@@ -62,17 +62,17 @@ describe('póster deportivo Instagram 1080×1350', () => {
     expect(html).toContain('Sábado 10 de abril de 2027');
     expect(html).toContain('8:07 p. m.');
     expect(html).toContain('Estadio Akron · Zapopan');
-    expect(html).toContain('Precio no publicado');
+    expect(html).not.toContain('Precio no publicado');
     expect(html).toContain('/logo-brand.png');
     expect(html).not.toContain('$');
   });
 
-  it('A sin hora publicada dice «Hora por confirmar» y con precio dice desde cuánto', () => {
+  it('A sin hora publicada no pone hora y con precio dice desde cuánto', () => {
     const sinHora = buildEventShareCardData(
       { ...partido, time: null, price: '1392' },
       { cityName: 'Zapopan' },
     );
-    expect(sinHora.sportsShare.timeLine).toBe('Hora por confirmar');
+    expect(sinHora.sportsShare.timeLine).toBe('');
     expect(sinHora.sportsShare.priceLine).toContain('Boletos desde $1392');
   });
 
@@ -111,8 +111,9 @@ describe('póster deportivo Instagram 1080×1350', () => {
       { cityName: 'Zapopan', timeText: '7:30 p. m.', priceText: 'Precio no publicado' },
     );
     expect(sinDescripcion.games[0].timeLine).toBe('7:30 p. m.');
-    expect(sinDescripcion.games[1].timeLine).toBe('Hora por confirmar');
-    expect(sinDescripcion.games[2].timeLine).toBe('Hora por confirmar');
+    expect(sinDescripcion.games[1].timeLine).toBe('');
+    expect(sinDescripcion.games[2].timeLine).toBe('');
+    expect(sinDescripcion.priceLine).toBe('');
     expect(sportsSeriesCountdown('2026-12-18', '2026-12-20', new Date(2026, 11, 18))).toBe(
       '¡Hoy empieza la serie!',
     );
