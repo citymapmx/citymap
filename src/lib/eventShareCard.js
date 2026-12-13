@@ -44,7 +44,7 @@
 // detalle: /evento/:ciudad/:slug-corto.
 import { createSlug } from './utils.js';
 import { getEventPrice, getEventPriceAmount } from './eventDetails.js';
-import { sportsPosterForEvent } from './sportsEvent.js';
+import { sportsPosterForEvent, buildSportsSharePoster } from './sportsEvent.js';
 import { eventUrl, eventShortSlug } from './eventUrls.js';
 import {
   SHARE_CARD_FORMATS,
@@ -408,6 +408,16 @@ export function buildEventShareCardData(event, { cityName = '', style: styleOpt 
     // se pinta si no hay foto (una foto elegida manda; si la foto falla
     // al exportar, el póster entra en su lugar en vez de la inicial).
     sports: sportsPosterForEvent({ ...event, img_url: null, img: null }),
+    // Póster deportivo 1080×1350 (13 dic 2026): A · Fecha protagonista
+    // si es partido único, D · Serie completa si es rango/serie. Solo
+    // se pinta en Post sin foto (la foto elegida manda; si la foto
+    // falla al exportar, entra en su lugar). Fecha, hora y lugar
+    // siempre visibles; sin hora/precio publicados se dice así.
+    sportsShare: buildSportsSharePoster(
+      event,
+      sportsPosterForEvent({ ...event, img_url: null, img: null }),
+      { cityName: city, timeText, priceText },
+    ),
     title: (event?.title || '').trim(),
     category: (event?.event_category || event?.category || '').trim(),
     subtitle: eventSubtitle(event?.description),
@@ -606,6 +616,43 @@ export function computeEventShareCardLayout(data, format) {
       // temas. No hay degradados sobre el póster: nada lo tapa.
       logoWhite: true,
       photoAspect,
+      draggable: false,
+    };
+  }
+
+  // Póster deportivo 1080×1350 (13 dic 2026, Jonathan): en Post
+  // (4:5) y sin foto, el evento deportivo no va en el hueco de foto
+  // de Festival: la tarjeta COMPLETA es el póster A (partido único,
+  // fecha protagonista) o D (serie completa), con liga arriba,
+  // escudos gigantes, fecha/hora/lugar siempre visibles, precio
+  // desde y logo citymap al pie. En Historia se queda la tarjeta de
+  // siempre con la plantilla C en el hueco y los datos debajo; con
+  // foto elegida manda la foto en todos los formatos.
+  if (f.id === 'post' && !data?.photoUrl && data?.sportsShare) {
+    const logoH = 56;
+    const logoW2 = Math.round(logoH * (400 / 120));
+    return {
+      format: f,
+      L,
+      style,
+      theme,
+      palette,
+      width: 1080,
+      height: 1350,
+      sportsShare: data.sportsShare,
+      logo: { x: Math.round((1080 - logoW2) / 2), y: 1350 - 54 - logoH, w: logoW2, h: logoH },
+      photo: { x: 0, y: 0, w: 1080, h: 1350, radius: 0 },
+      photoOffset: { x: 0, y: 0 },
+      firstGap: null,
+      chip: null,
+      title: null,
+      subtitle: null,
+      info: [],
+      pill: null,
+      barcode: null,
+      footer: null,
+      footerRow: null,
+      logoWhite: true,
       draggable: false,
     };
   }
@@ -866,6 +913,177 @@ function drawSportsPoster(ctx, poster, assets, x, y, w, h) {
   ctx.shadowBlur = 0;
 }
 
+// Póster deportivo 1080×1350 en canvas (13 dic 2026): misma
+// organización que SportsSharePoster.jsx — A · Fecha protagonista
+// (partido único) o D · Serie completa (juegos con fecha y hora,
+// cuenta atrás, estadio y ciudad al pie) — con la identidad de la
+// plantilla C. Fecha, hora y lugar siempre visibles; lo no
+// publicado ya viene dicho en los datos («Hora por confirmar» /
+// «Precio no publicado»), aquí no se inventa nada.
+function drawSportsSharePoster(ctx, share, assets, geo) {
+  const W = 1080;
+  const H = 1350;
+  const series = share.kind === 'series';
+  const homeColor = share.home?.color || '#123a6d';
+  const awayColor = share.away?.color || '#7a1020';
+  const grad = ctx.createLinearGradient(0, 0, W, H * 0.25);
+  grad.addColorStop(0, homeColor);
+  grad.addColorStop(0.52, '#0a1220');
+  grad.addColorStop(1, awayColor);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, W, H);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(255,255,255,.05)';
+  ctx.lineWidth = 15;
+  for (let sx = -H; sx < W + H; sx += 59) {
+    ctx.beginPath();
+    ctx.moveTo(sx, H);
+    ctx.lineTo(sx + H * 0.55, 0);
+    ctx.stroke();
+  }
+  ctx.restore();
+  const cx = W / 2;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const pill = (text, centerY, size, bg, fg, border) => {
+    ctx.font = `900 ${size}px ${SHARE_CARD_FONT_STACK}`;
+    const w = Math.min(W * 0.94, ctx.measureText(text).width + size * 2.1);
+    const h = size * 1.85;
+    ctx.fillStyle = bg;
+    roundRectPath(ctx, cx - w / 2, centerY - h / 2, w, h, h / 2);
+    ctx.fill();
+    if (border) {
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = border;
+      ctx.stroke();
+    }
+    ctx.fillStyle = fg;
+    ctx.fillText(text, cx, centerY + 2, w - size);
+    return h;
+  };
+  const wrapped = (text, centerY, size, maxW, maxLines, color, weight = 900) => {
+    ctx.font = `${weight} ${size}px ${SHARE_CARD_FONT_STACK}`;
+    ctx.fillStyle = color;
+    const lines = wrapShareCardName(text, maxW, { nameSize: size, nameMaxLines: maxLines });
+    lines.forEach((line, i) => {
+      ctx.fillText(line, cx, centerY + (i - (lines.length - 1) / 2) * size * 1.15);
+    });
+    return lines.length * size * 1.15;
+  };
+
+  let y = 65;
+  // Liga / temporada arriba.
+  y += pill(String(share.league || 'Deportes').toUpperCase(), y + 38, 43, '#f59e0b', '#111111') / 2 + 38;
+  // Escudos gigantes + VS ámbar.
+  const manyGames = series && share.games.length > 3;
+  const crestBox = series ? (manyGames ? 216 : 259) : 340;
+  y += series ? 43 : 65;
+  const crestY = y;
+  const drawTeam = (team, img, centerX) => {
+    if (img) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,.5)';
+      ctx.shadowBlur = 32;
+      ctx.shadowOffsetY = 16;
+      drawContainImage(ctx, img, centerX - crestBox / 2, crestY, crestBox, crestBox);
+      ctx.restore();
+    } else {
+      const r = crestBox * 0.44;
+      ctx.beginPath();
+      ctx.arc(centerX, crestY + crestBox / 2, r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,.12)';
+      ctx.fill();
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = 'rgba(255,255,255,.75)';
+      ctx.stroke();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `900 ${crestBox * 0.34}px ${SHARE_CARD_FONT_STACK}`;
+      ctx.fillText(team?.initials || '?', centerX, crestY + crestBox / 2);
+    }
+  };
+  drawTeam(share.home, assets?.homeCrest, W * 0.27);
+  drawTeam(share.away, assets?.awayCrest, W * 0.73);
+  ctx.font = `900 italic ${series ? 81 : 97}px ${SHARE_CARD_FONT_STACK}`;
+  ctx.fillStyle = '#f59e0b';
+  ctx.shadowColor = 'rgba(0,0,0,.6)';
+  ctx.shadowBlur = 10;
+  ctx.fillText('VS', cx, crestY + crestBox / 2);
+  ctx.shadowBlur = 0;
+  y = crestY + crestBox + 27;
+  // Nombres bajo cada escudo.
+  ctx.font = `900 52px ${SHARE_CARD_FONT_STACK}`;
+  ctx.fillStyle = '#FFFFFF';
+  const nameLines = (team, centerX) => {
+    const lines = wrapShareCardName(String(team?.name || '').toUpperCase(), W * 0.4, {
+      nameSize: 52,
+      nameMaxLines: 2,
+    });
+    lines.forEach((line, i) => ctx.fillText(line, centerX, y + 30 + i * 60));
+    return lines.length;
+  };
+  y += Math.max(nameLines(share.home, W * 0.27), nameLines(share.away, W * 0.73)) * 60;
+
+  if (series) {
+    if (share.countdown) {
+      y += 30;
+      wrapped(String(share.countdown).toUpperCase(), y + 34, 59, W * 0.9, 1, '#f59e0b');
+      y += 68;
+    }
+    y += 24;
+    const rowH = manyGames ? 78 : 88;
+    for (const game of share.games) {
+      ctx.fillStyle = 'rgba(255,255,255,.10)';
+      roundRectPath(ctx, 65, y, W - 130, rowH, 38);
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(255,255,255,.22)';
+      ctx.stroke();
+      ctx.textAlign = 'left';
+      ctx.font = `900 41px ${SHARE_CARD_FONT_STACK}`;
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillText(String(game.label).toUpperCase(), 113, y + rowH / 2 + 2);
+      ctx.textAlign = 'center';
+      ctx.font = `900 50px ${SHARE_CARD_FONT_STACK}`;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(String(game.dateLine).toUpperCase(), cx, y + rowH / 2 + 2);
+      ctx.textAlign = 'right';
+      ctx.font = `800 50px ${SHARE_CARD_FONT_STACK}`;
+      ctx.fillText(game.timeLine, W - 113, y + rowH / 2 + 2);
+      ctx.textAlign = 'center';
+      y += rowH + 24;
+    }
+  } else {
+    // Fecha protagonista + hora.
+    y += 49;
+    const dateH = wrapped(String(share.dateLine).toUpperCase(), y + 50, 86, W * 0.9, 3, '#FFFFFF');
+    y += dateH + 27;
+    wrapped(share.timeLine, y + 33, 58, W * 0.9, 1, '#FFFFFF', 800);
+  }
+
+  // Pie anclado abajo: precio desde, lugar y logo citymap.
+  const placeSize = 50;
+  ctx.font = `800 ${placeSize}px ${SHARE_CARD_FONT_STACK}`;
+  const placeLines = wrapShareCardName(`📍 ${share.placeLine}`, W * 0.9, {
+    nameSize: placeSize,
+    nameMaxLines: 2,
+  });
+  const placeH = placeLines.length * placeSize * 1.25;
+  const priceCenterY = geo.logo.y - 28 - placeH - 28 - 44;
+  pill(share.priceLine, priceCenterY, 48, 'rgba(255,255,255,.14)', '#FFFFFF', 'rgba(255,255,255,.30)');
+  ctx.font = `800 ${placeSize}px ${SHARE_CARD_FONT_STACK}`;
+  ctx.fillStyle = '#FFFFFF';
+  placeLines.forEach((line, i) => {
+    ctx.fillText(line, cx, geo.logo.y - 28 - placeH + placeSize * 0.625 + i * placeSize * 1.25);
+  });
+  if (assets?.logoWhite) {
+    ctx.drawImage(assets.logoWhite, geo.logo.x, geo.logo.y, geo.logo.w, geo.logo.h);
+  }
+}
+
 export function drawEventShareCardCanvas(data, format, assets, layout) {
   const geo = layout || computeEventShareCardLayout(data, format);
   const { L, palette } = geo;
@@ -913,6 +1131,13 @@ export function drawEventShareCardCanvas(data, format, assets, layout) {
     }
     // Pie en blanco en la barra inferior, en los dos temas.
     drawShareCardFooterRow(ctx, geo.footerRow, assets);
+    return canvas;
+  }
+
+  // Póster deportivo 1080×1350: la tarjeta completa es el póster
+  // A/D (misma organización que SportsSharePoster.jsx).
+  if (geo.sportsShare) {
+    drawSportsSharePoster(ctx, geo.sportsShare, assets, geo);
     return canvas;
   }
 
@@ -1023,7 +1248,12 @@ export async function renderEventShareCardCanvas(data, format) {
     photo && photo.naturalWidth && photo.naturalHeight
       ? photo.naturalWidth / photo.naturalHeight
       : undefined;
-  const layout = computeEventShareCardLayout({ ...data, photoAspect }, format);
+  // Si la foto no cargó y hay póster deportivo, la geometría es la
+  // del póster 1080×1350 (la foto elegida manda solo si carga).
+  const layout = computeEventShareCardLayout(
+    { ...data, photoAspect, photoUrl: photo ? data?.photoUrl : null },
+    format,
+  );
   return drawEventShareCardCanvas(data, format, { photo, homeCrest, awayCrest, logoWhite, logoDark, appStore: badges?.appStore || null, googlePlay: badges?.googlePlay || null }, layout);
 }
 

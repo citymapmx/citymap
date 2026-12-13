@@ -20,6 +20,9 @@ function crest(slug) {
 
 // color: fondo del lado del equipo en el póster (oscuro, para que el
 // escudo resalte). aliases: cómo puede venir escrito en el título.
+// crestFile: nombre nuevo cuando un escudo se reemplaza (Jaguares v2,
+// logotipo oficial blanco que mandó Jonathan el 13 dic 2026; el v1 era
+// solo la «N» y la caché de un año exige nombre nuevo).
 const TEAMS = [
   { slug: 'chivas', name: 'Chivas', color: '#8f0a24', aliases: ['chivas', 'guadalajara', 'club deportivo guadalajara'] },
   { slug: 'atlas', name: 'Atlas', color: '#1c1c22', aliases: ['atlas'] },
@@ -36,7 +39,7 @@ const TEAMS = [
   { slug: 'monterrey', name: 'Monterrey', color: '#102a52', aliases: ['monterrey', 'rayados'] },
   { slug: 'fc-juarez', name: 'FC Juárez', color: '#14532d', aliases: ['fc juarez', 'juarez'] },
   { slug: 'charros-de-jalisco', name: 'Charros de Jalisco', color: '#003da5', aliases: ['charros de jalisco', 'charros'] },
-  { slug: 'jaguares-de-nayarit', name: 'Jaguares de Nayarit', color: '#0b2a52', aliases: ['jaguares de nayarit', 'jaguares'] },
+  { slug: 'jaguares-de-nayarit', name: 'Jaguares de Nayarit', color: '#0b2a52', aliases: ['jaguares de nayarit', 'jaguares'], crestFile: 'jaguares-de-nayarit-v2' },
   { slug: 'yaquis-de-obregon', name: 'Yaquis de Obregón', color: '#102a52', aliases: ['yaquis de obregon', 'yaquis de ciudad obregon', 'yaquis'] },
   { slug: 'naranjeros-de-hermosillo', name: 'Naranjeros de Hermosillo', color: '#7a2d00', aliases: ['naranjeros de hermosillo', 'naranjeros'] },
   { slug: 'venados-de-mazatlan', name: 'Venados de Mazatlán', color: '#7d0d1d', aliases: ['venados de mazatlan', 'venados'] },
@@ -53,7 +56,7 @@ const TEAMS = [
   { slug: 'montaneses-fc', name: 'Montañeses FC', color: '#1c1c22', aliases: ['montaneses fc', 'montaneses'] },
 ];
 
-export const SPORTS_TEAMS = TEAMS.map((team) => ({ ...team, crestUrl: crest(team.slug) }));
+export const SPORTS_TEAMS = TEAMS.map((team) => ({ ...team, crestUrl: crest(team.crestFile || team.slug) }));
 
 export function normalizeSportsText(value) {
   return String(value || '')
@@ -91,7 +94,7 @@ function resolveTeam(rawName) {
       name,
       displayName: found.name,
       slug: found.slug,
-      crestUrl: crest(found.slug),
+      crestUrl: crest(found.crestFile || found.slug),
       color: found.color,
       initials: sportsTeamInitials(found.name),
       verified: true,
@@ -138,5 +141,156 @@ export function sportsPosterForEvent(event) {
     league: '',
     title: String(event?.title || '').trim(),
     generic: true,
+  };
+}
+
+// ─── Póster para compartir 1080×1350 (Jonathan, 13 dic 2026) ───
+// Dos formatos verticales de Instagram (4:5), elegidos solos según el
+// evento, con fecha, hora y lugar SIEMPRE visibles:
+//   A · Fecha protagonista (partido único): liga/temporada arriba,
+//       escudos gigantes, fecha en grande, precio desde, logo al pie.
+//   D · Serie completa (rango de fechas, p. ej. serie de béisbol):
+//       los juegos con fecha y hora, cuenta atrás, estadio y ciudad
+//       al pie.
+// Datos reales, sin inventar: hora no publicada = «Hora por
+// confirmar», precio no publicado = «Precio no publicado» (lo arma
+// eventShareCard y viaja en priceText). En serie, la hora de cada
+// juego se lee de la descripción («Juegos: viernes 18 de diciembre a
+// las 7:30 p.m., …» o «…, todos a las 7:30 p.m.»): la columna `time`
+// solo trae la del primer juego y las demás pueden diferir, así que
+// un juego sin hora en la descripción dice «Hora por confirmar» en
+// vez de copiar la del primero.
+
+const MONTHS_ES = [
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+  'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+];
+
+function parseSportsDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return null;
+  const d = new Date(`${value}T12:00:00Z`);
+  return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === value ? d : null;
+}
+
+function capFirstSports(s) {
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+}
+
+// «Sábado 10 de abril de 2027» (fecha protagonista de la opción A).
+export function sportsShareDateLong(value) {
+  const d = parseSportsDate(value);
+  if (!d) return '';
+  const weekday = capFirstSports(
+    new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', weekday: 'long' }).format(d),
+  );
+  return `${weekday} ${d.getUTCDate()} de ${MONTHS_ES[d.getUTCMonth()]} de ${d.getUTCFullYear()}`;
+}
+
+// «Vie 18 dic» (fila de juego de la opción D).
+export function sportsShareDateShort(value) {
+  const d = parseSportsDate(value);
+  if (!d) return '';
+  const weekday = capFirstSports(
+    new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', weekday: 'short' }).format(d),
+  ).replace(/\.$/, '');
+  const month = capFirstSports(
+    new Intl.DateTimeFormat('es-MX', { timeZone: 'UTC', month: 'short' }).format(d),
+  ).replace(/\.$/, '');
+  return `${weekday} ${d.getUTCDate()} ${month}`;
+}
+
+function normalizeShareTime(hour, minutes, meridiem) {
+  const h = Number(hour);
+  if (!h || h > 12) return '';
+  const suffix = meridiem.toLowerCase().startsWith('p') ? 'p. m.' : 'a. m.';
+  return `${h}:${String(minutes).padStart(2, '0')} ${suffix}`;
+}
+
+// Horas por juego desde la descripción de la serie. Devuelve un mapa
+// «día-mes» (mes 0-11) → «7:30 p. m.» y la hora común si dice
+// «todos a las …». Sin descripción o sin patrón: mapa vacío.
+export function sportsSeriesGameTimes(description) {
+  // Sin normalizeSportsText: esa quita los «:» de la hora. Aquí solo
+  // minúsculas y sin acentos, conservando «7:30 p.m.».
+  const text = String(description || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  const byDay = new Map();
+  const monthAlt = MONTHS_ES.join('|');
+  const explicit = new RegExp(
+    `(\\d{1,2}) de (${monthAlt})[^0-9]{0,24}?(\\d{1,2}):(\\d{2})\\s*([ap])\\.?\\s*m\\b`,
+    'g',
+  );
+  for (const m of text.matchAll(explicit)) {
+    const time = normalizeShareTime(m[3], m[4], m[5]);
+    if (time) byDay.set(`${Number(m[1])}-${MONTHS_ES.indexOf(m[2])}`, time);
+  }
+  const all = text.match(/todos a las (\d{1,2}):(\d{2})\s*([ap])\.?\s*m\b/);
+  return { byDay, allTime: all ? normalizeShareTime(all[1], all[2], all[3]) : '' };
+}
+
+// Cuenta atrás de la serie (opción D), en días de calendario según
+// `now` (inyectable para pruebas). Serie terminada: sin cuenta atrás.
+export function sportsSeriesCountdown(startValue, endValue, now = new Date()) {
+  const start = parseSportsDate(startValue);
+  if (!start) return '';
+  const end = parseSportsDate(endValue) || start;
+  const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), 12));
+  const days = Math.round((start - today) / 86400000);
+  if (days > 1) return `¡Faltan ${days} días!`;
+  if (days === 1) return '¡Mañana empieza la serie!';
+  if (days === 0) return '¡Hoy empieza la serie!';
+  if (today <= end) return 'Serie en curso';
+  return '';
+}
+
+// Arma los datos del póster 1080×1350. `poster` es el de
+// sportsPosterForEvent (sin foto: la foto elegida manda y no entra
+// aquí); timeText/priceText ya vienen formateados de eventShareCard
+// (12 h y precio mínimo real o «Precio no publicado»).
+export function buildSportsSharePoster(event, poster, { cityName = '', timeText = '', priceText = '', now } = {}) {
+  if (!poster || poster.generic || !poster.home || !poster.away) return null;
+  const start = parseSportsDate(event?.date);
+  const end = parseSportsDate(event?.end_date);
+  const venue = (event?.venue_name || '').trim();
+  const city = (cityName || '').trim();
+  const placeLine = [venue, city].filter(Boolean).join(' · ') || 'Lugar por confirmar';
+  const base = {
+    league: poster.league || 'Deportes',
+    home: poster.home,
+    away: poster.away,
+    title: poster.title,
+    placeLine,
+    priceLine: priceText || 'Precio no publicado',
+  };
+  if (start && end && end > start) {
+    const { byDay, allTime } = sportsSeriesGameTimes(event?.description);
+    const games = [];
+    // Tope defensivo: una serie real trae 2–4 juegos; un rango largo
+    // (feria deportiva) no debe desbordar el póster.
+    for (let d = new Date(start); d <= end && games.length < 7; d.setUTCDate(d.getUTCDate() + 1)) {
+      const iso = d.toISOString().slice(0, 10);
+      const fromDescription = byDay.get(`${d.getUTCDate()}-${d.getUTCMonth()}`) || allTime;
+      games.push({
+        label: `Juego ${games.length + 1}`,
+        dateLine: sportsShareDateShort(iso),
+        // La columna time es la del primer juego; los demás solo con
+        // hora en la descripción, nunca copiada.
+        timeLine: fromDescription || (games.length === 0 ? timeText : '') || 'Hora por confirmar',
+      });
+    }
+    return {
+      ...base,
+      kind: 'series',
+      games,
+      countdown: sportsSeriesCountdown(event.date, event.end_date, now),
+    };
+  }
+  return {
+    ...base,
+    kind: 'single',
+    dateLine: sportsShareDateLong(event?.date) || 'Fecha por confirmar',
+    timeLine: timeText || 'Hora por confirmar',
   };
 }
