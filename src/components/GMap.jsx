@@ -1160,6 +1160,9 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           spinner.style.justifyContent = "center";
           spinner.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" stroke-width="3" stroke-linecap="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="1s" repeatCount="indefinite"/></path></svg>`;
           content.appendChild(spinner);
+          // Spinner con fin (13 dic 2026, auditoría de animaciones):
+          // si la imagen cuelga, no rota para siempre.
+          setTimeout(() => { if (spinner.parentNode) spinner.parentNode.removeChild(spinner); }, 8000);
           
           const img = document.createElement("img");
           img.src = getThumbUrl(biz.logo_url, 100, 100);
@@ -1254,6 +1257,10 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       newPins.push(m);
     });
 
+    // Tope de pines de fiesta animando (13 dic 2026, auditoría de
+    // animaciones): el latido se queda, pero no en decenas de pines
+    // a la vez repintando sombra cada frame.
+    let partyPinsAnimando = 0;
     // RENDER EVENTS (UP TO 3 DAYS IN ADVANCE)
     const todayObj = new Date();
     todayObj.setHours(0,0,0,0);
@@ -1271,14 +1278,14 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         content.style.display = "flex";
         content.style.alignItems = "center";
         content.style.justifyContent = "center";
-        content.style.transition = "all 0.2s ease";
+        content.style.transition = "transform 0.2s ease";
         content.style.borderRadius = "50%";
         content.style.boxShadow = "0 4px 16px rgba(0, 0, 0, 0.6)";
         content.style.background = "#000";
         content.style.border = "3px solid #fff";
         content.style.position = "relative";
         content.style.zIndex = "999";
-        content.className = "party-pin";
+        content.className = partyPinsAnimando < 12 ? "party-pin" : ""; partyPinsAnimando += 1;
         
         // El emoji de fiesta
         const eDiv = document.createElement("div");
@@ -1922,7 +1929,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           50% { transform: translateY(-10px); }
         }
         .gmap-event-pulse {
-          animation: gmapBounce 1s infinite ease-in-out;
+          animation: gmapBounce 2s infinite ease-in-out;
         }
       `}</style>
       <div ref={ref} style={{ width: "100%", height: "100%", background: dark ? "#18181B" : "#f9fafb" }} />

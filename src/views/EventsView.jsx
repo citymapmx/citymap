@@ -264,9 +264,9 @@ export default function EventsView() {
   // Brillo de tarjetas pausado fuera de pantalla (11 dic 2026,
   // auditoría de desperdicio): .card-shine barría cada 7,5 s en las
   // 40–60 tarjetas cargadas, la mayoría fuera de vista. Mismo patrón
-  // que EventPeekCarousel en el inicio: IntersectionObserver por
-  // grupo de mes pone .card-shine-paused (App.jsx) mientras el grupo
-  // no se ve; al volver, el barrido es el mismo de siempre.
+  // que EventPeekCarousel en el inicio. 13 dic 2026 (auditoría de
+  // animaciones): la pausa es POR TARJETA, no por grupo de mes —
+  // si el grupo asomaba, barrían también las 40–60 bajo el pliegue.
   useEffect(() => {
     const root = eventListRef.current;
     if (!root || typeof IntersectionObserver === "undefined") return undefined;
@@ -275,7 +275,7 @@ export default function EventsView() {
         entry.target.classList.toggle('card-shine-paused', !entry.isIntersecting);
       }
     }, { threshold: 0 });
-    root.querySelectorAll('[data-shine-group]').forEach((el) => io.observe(el));
+    root.querySelectorAll('.card-shine').forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, [monthGroups, dark]);
 

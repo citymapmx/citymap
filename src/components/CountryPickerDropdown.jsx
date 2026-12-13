@@ -138,7 +138,7 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
   // La máquina de escribir solo corre con el panel abierto (11 dic
   // 2026): el componente vive montado en App y, sin esto, re-renderizaba
   // cada 15–40 ms para siempre, compitiendo con las animaciones.
-  const animatedHint = useTypewriter(cityPhrases, { typeMs: 40, pauseMs: 1800, deleteMs: 15, gapMs: 250, startMs: 300, enabled: show });
+  const animatedHint = useTypewriter(cityPhrases, { typeMs: 40, pauseMs: 1800, deleteMs: 15, gapMs: 250, startMs: 300, enabled: show && !searchQuery }); // sin teclear mientras se escribe (13 dic 2026): no re-renderiza el panel
 
   useEffect(()=>{
     if(show) void useDataStore.getState().refreshCities();

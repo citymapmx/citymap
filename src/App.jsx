@@ -39,6 +39,7 @@ import { sectionPathForCity, isSectionCityPath } from './lib/sectionRouting.js';
 import { isRevistaArticlePath } from './lib/revistaRoute.js';
 import { hasSolidHomeTopBar, solidHomeTopBarBackground } from './lib/homeTopBar.js';
 import { isAuroraCovered } from './lib/auroraCovered.js';
+import { setAnimationsCovered } from './lib/animationPause.js';
 import { eventUrl, resolveEventSlug } from './lib/eventUrls.js';
 import { isStayOnInitialPath, resolveHomePath } from './lib/initialRoute.js';
 import { shouldReloadOnResume, claimResumeReload } from './lib/loadRecovery.js';
@@ -96,7 +97,6 @@ const EventDetailModal = lazyWithTimeout(() => import("./components/modals/Event
 const EventNotFound = lazyWithTimeout(() => import("./components/modals/EventNotFound.jsx"));
 const ScheduleModal = lazyWithTimeout(() => import("./components/modals/ScheduleModal.jsx"));
 
-import AutoSlider from './components/ui/sliders/AutoSlider.jsx';
 import AppRouter from './router/AppRouter.jsx';
 const SideMenu = lazyWithTimeout(() => import('./components/SideMenu.jsx'));
 
@@ -1720,7 +1720,11 @@ useEffect(() => {
        está visible (EventPeekCarousel pone .card-shine-paused con
        IntersectionObserver). El look no cambia: al volver a verse, el
        barrido sigue igual; solo no gasta composición fuera de vista. */
-    .card-shine-paused .card-shine::after { animation-play-state: paused; }
+    .card-shine-paused .card-shine::after, .card-shine.card-shine-paused::after { animation-play-state: paused; }
+    /* Inicio tapado por la ficha (13 dic 2026): HomeView pone
+       .home-covered y toda animación CSS de adentro se congela;
+       los autoplay JS pausan por useInViewport + animationPause. */
+    .home-covered *, .home-covered *::before, .home-covered *::after { animation-play-state: paused !important; }
     @media (prefers-reduced-motion: reduce) { .card-shine::after { animation: none; display: none; } }
   `;
 
@@ -1798,7 +1802,7 @@ useEffect(() => {
   // todo el árbol aunque nada de lo que usan hubiera cambiado. Se memoiza
   // con TODOS sus valores reactivos como dependencias (los setters de
   // useState/zustand son estables y nunca lo invalidan). Lo que NO va en
-  // dependencias son solo constantes de módulo (AutoSlider, CAT_EMOJI,
+  // dependencias son solo constantes de módulo (CAT_EMOJI,
   // FONT_BIZ, EVENT_CATS, getEventStatus, createSlug, cleanCityPrefix,
   // parseMenuUrls, AutoSliderEv, LoaderFallback, GMap, sb, noopSetView),
   // cuya identidad no cambia nunca. Antes de este cambio, varias entradas
@@ -1809,7 +1813,7 @@ useEffect(() => {
   // updateCollection y deleteCollection son useCallback en useFavorites, y
   // requestWebNotifications es useCallback en useWebPush.
   const appContextValue = useMemo(() => ({
-    businessListReady, businessListError, requestWebNotifications, viewStyle, cityImg, locating, detectCity, handleCitySelect, setShowCountryPicker, city, isAdmin, setShowAdmin, search, setSearch, user, setShowAuth, toast$, setShowAddBiz, dbReady, dark, cats, activeCat, setActiveCat, T, mapPins, activeCity, banners: filteredBanners, displayList, businessTotalCount, userCoords, locationGranted, getKm, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, isOpen, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, globalFavCounts, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, coupons, biz: filteredBiz, AutoSlider, CAT_EMOJI, FONT_BIZ, detectedTown, detectedState,
+    businessListReady, businessListError, requestWebNotifications, viewStyle, cityImg, locating, detectCity, handleCitySelect, setShowCountryPicker, city, isAdmin, setShowAdmin, search, setSearch, user, setShowAuth, toast$, setShowAddBiz, dbReady, dark, cats, activeCat, setActiveCat, T, mapPins, activeCity, banners: filteredBanners, displayList, businessTotalCount, userCoords, locationGranted, getKm, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, isOpen, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, globalFavCounts, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, coupons, biz: filteredBiz, CAT_EMOJI, FONT_BIZ, detectedTown, detectedState,
     // From MapView
     mapPin, setMapPin, requestLocation, allNearby,
     // From FavsView
@@ -1850,6 +1854,11 @@ useEffect(() => {
   // quietas; visible, anima exactamente igual que siempre. La pausa
   // en segundo plano la pone el propio CosmicBackground.
   const auroraCovered = isAuroraCovered({ pathname: location.pathname, isWorld: IS_WORLD, mapFullScreen, hasSelectedEvent: Boolean(selectedEvent) });
+  // Animaciones tapadas pausan (13 dic 2026, auditoría de animaciones):
+  // la misma decisión que pausa la aurora se publica global para que
+  // useInViewport y Lottie dejen de animar detrás de la ficha/menú/
+  // mapa completo. Visible, todo anima igual que siempre.
+  useEffect(() => { setAnimationsCovered(auroraCovered); }, [auroraCovered]);
   useGoogleMapsPreload(!isDetailOpen && !requireCitySelection && homeCoreCity===activeCity && homeSecondaryCity===activeCity, activeCity);
   const cityPicker = (
 <Suspense fallback={null}>

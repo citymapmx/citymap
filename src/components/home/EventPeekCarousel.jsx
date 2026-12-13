@@ -72,12 +72,17 @@ export default function EventPeekCarousel({ events, onSelect, heading, datePill,
   React.useEffect(() => {
     const el = sectionRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    // 13 dic 2026 (auditoría de animaciones): pausa POR TARJETA, no
+    // por sección — las tarjetas fuera de vista horizontal también
+    // barrían. IO detecta el recorte del carrusel.
     const io = new IntersectionObserver((entries) => {
-      el.classList.toggle('card-shine-paused', !entries[0].isIntersecting);
+      for (const entry of entries) {
+        entry.target.classList.toggle('card-shine-paused', !entry.isIntersecting);
+      }
     }, { threshold: 0 });
-    io.observe(el);
+    el.querySelectorAll('.card-shine').forEach((card) => io.observe(card));
     return () => io.disconnect();
-  }, []);
+  }, [n]);
   if (n === 0) return null;
 
   // Encabezado: solo el título de sección, mismo tamaño (22 px) y estilo

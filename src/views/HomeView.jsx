@@ -139,7 +139,7 @@ export default function HomeView({ isBackground }) {
   const [showSurprise, setShowSurprise] = React.useState(false);
 
   
-  const { businessListReady = true, businessListError = false, viewStyle, cityImg, locating, detectCity, city, isAdmin, setShowAdmin, search, setSearch, setShowAddBiz, activeCat, setActiveCat, T, displayList, businessTotalCount, userCoords, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, requestLocation, allNearby, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, biz, AutoSlider, detectedTown, detectedState, setSelectedEvent } = ctx;
+  const { businessListReady = true, businessListError = false, viewStyle, cityImg, locating, detectCity, city, isAdmin, setShowAdmin, search, setSearch, setShowAddBiz, activeCat, setActiveCat, T, displayList, businessTotalCount, userCoords, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, requestLocation, allNearby, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, biz, detectedTown, detectedState, setSelectedEvent } = ctx;
 
   // Reloj por firma (11 dic 2026, auditoría de desperdicio, tanda 3,
   // hallazgo 8): antes `now` cambiaba cada minuto y repintaba todo
@@ -412,7 +412,7 @@ export default function HomeView({ isBackground }) {
   });
 
   return (
-    <div data-city-home={activeCity} style={{ paddingBottom: 84, position: "relative", ...viewStyle }}>
+    <div data-city-home={activeCity} className={isBackground ? "home-covered" : undefined} style={{ paddingBottom: 84, position: "relative", ...viewStyle }}>
           {/* ── HERO HEADER ── */}
           <HomeHero dark={dark} T={T} t={t} search={search} setSearch={setSearch} locating={locating} detectCity={detectCity} userCoords={userCoords} dbReady={dbReady} cats={cats} activeCat={activeCat} setActiveCat={setActiveCat} activeCity={activeCity} city={city} cities={cities} haptic={haptic} detectedTown={detectedTown} onSurprise={() => { haptic("light"); setShowSurprise(true); }} navigate={navigate} cityImg={cityImg} />
 

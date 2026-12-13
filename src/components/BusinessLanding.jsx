@@ -13,6 +13,7 @@ import { comparePlanFeatures, effectivePlanFeatures } from "../lib/crearNegocio.
 import { NEGOCIOS_STATS_FALLBACK, fetchNegociosStats } from "../lib/negociosStats.js";
 import { EJEMPLO_POR_PLAN, YA_ESTAN_EN_CITYMAP } from "../lib/negociosEjemplos.js";
 import { useCountUp } from "../hooks/useCountUp.js";
+import { useInViewport } from "../hooks/useInViewport.js";
 import { useTranslation } from "../hooks/useTranslation.js";
 import { Reveal } from "./ui/Reveal.jsx";
 import { safeAreaTop } from "../lib/safeArea.js";
@@ -122,10 +123,13 @@ export default function BusinessLanding({ T, dark, navigate, user, myBizList, on
     const id = setTimeout(() => setYaEstanInstant(false), 60);
     return () => clearTimeout(id);
   }, [yaEstanInstant]);
+  // Pausa fuera de pantalla (13 dic 2026, auditoría de animaciones):
+  // el carrusel avanzaba cada 4 s aunque la sección no se viera.
+  const [yaEstanRef, yaEstanInView] = useInViewport();
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
-    if (yaEstanPaused) return undefined;
+    if (yaEstanPaused || !yaEstanInView) return undefined;
     const id = setInterval(() => {
       if (document.hidden) return;
       if (yaEstanPage + 1 >= yaEstanPages) {
@@ -137,7 +141,7 @@ export default function BusinessLanding({ T, dark, navigate, user, myBizList, on
       }
     }, 4000);
     return () => clearInterval(id);
-  }, [yaEstanPaused, yaEstanPages, yaEstanPage]);
+  }, [yaEstanPaused, yaEstanPages, yaEstanPage, yaEstanInView]);
   const yaEstanGoTo = (pi) => {
     // Cambio manual (puntos o deslizamiento): pausar el avance automático
     // y reanudarlo 6 s después, para que no se mueva justo tras el toque.
@@ -561,7 +565,7 @@ export default function BusinessLanding({ T, dark, navigate, user, myBizList, on
               carrusel o sobre los puntos pausa el avance automático, para
               que la tarjeta no se mueva bajo el dedo. Se reanuda 6 s
               después de la última interacción. */}
-          <div className="ya-estan-pause-zone" onMouseEnter={yaEstanPause} onMouseLeave={yaEstanScheduleResume}>
+          <div ref={yaEstanRef} className="ya-estan-pause-zone" onMouseEnter={yaEstanPause} onMouseLeave={yaEstanScheduleResume}>
           <div
             className="ya-estan-viewport"
             onPointerDown={yaEstanPause}

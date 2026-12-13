@@ -338,9 +338,6 @@ export default memo(function HomeHero({
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: dissolvingPhoto ? 'auto' : '100%', margin: dissolvingPhoto ? '10px 20px 8px' : undefined, marginTop: dissolvingPhoto ? 10 : search ? (solidTopBar ? 26 : 76) : 16, zIndex: 10 }}>
         <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
             <style>{`
-              @keyframes magicBorderSpin {
-                100% { transform: rotate(1turn); }
-              }
               .hero-search-magic-container {
                 position: absolute;
                 top: 0; left: 0; right: 0; bottom: 0;
