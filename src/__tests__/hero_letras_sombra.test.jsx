@@ -39,15 +39,15 @@ function render(props = {}) {
 }
 
 const SALUDO_SOMBRA = 'text-shadow:0 2px 14px rgba(0,0,0,0.75), 0 1px 3px rgba(0,0,0,0.8)';
-const SUB_SOMBRA = 'text-shadow:0 1px 10px rgba(0,0,0,0.8)';
+const SUB_PILDORA = 'backdrop-filter:blur(6px)';
 
 describe('hero: letras con sombra fuerte (opción A)', () => {
   it('en claro: saludo y subtítulo blancos con sombra fuerte, sin subtítulo oscuro', () => {
     const html = render({ dark: false });
     expect(html).toContain(SALUDO_SOMBRA);
-    expect(html).toContain(SUB_SOMBRA);
+    expect(html).toContain(SUB_PILDORA);
     // Subtítulo blanco seminegrita (antes #333333 y se perdía).
-    expect(html).toMatch(/font-weight:600;color:#fff/);
+    expect(html).toMatch(/background:rgba\(0,0,0,0\.55\).*color:#fff/);
     expect(html).not.toContain('color:#333333');
     // Foto, disolución y buscador intactos.
     expect(html).toContain('mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 110px), transparent 100%)');
@@ -59,8 +59,8 @@ describe('hero: letras con sombra fuerte (opción A)', () => {
   it('en oscuro: misma sombra fuerte y subtítulo blanco', () => {
     const html = render({ dark: true, T: getT(true) });
     expect(html).toContain(SALUDO_SOMBRA);
-    expect(html).toContain(SUB_SOMBRA);
-    expect(html).toMatch(/font-weight:600;color:#fff/);
+    expect(html).toContain(SUB_PILDORA);
+    expect(html).toMatch(/background:rgba\(0,0,0,0\.55\).*color:#fff/);
     expect(html).not.toContain('color:rgba(255,255,255,0.9)');
   });
 
@@ -78,8 +78,8 @@ describe('hero: letras con sombra fuerte (opción A)', () => {
     const html = render({ dark: false, cityImg: null });
     expect(html).toContain('min-height:228px');
     expect(html).not.toContain(SALUDO_SOMBRA);
-    expect(html).not.toContain(SUB_SOMBRA);
-    expect(html).toContain('color:#6B7280');
+    expect(html).toContain(SUB_PILDORA);
+    expect(html).not.toContain('color:#6B7280');
   });
 
   it('en búsqueda el bloque de textos no se pinta (como antes)', () => {

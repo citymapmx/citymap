@@ -385,3 +385,23 @@ describe('subtítulo según el clima: pools por condición, en ES e inglés', ()
     }
   });
 });
+
+// Píldora negra translúcida (12 dic 2026, Jonathan con captura de
+// Tepic: «El subtítulo enciérralo en una píldora negra para que
+// resalte»; aceptó la variante translúcida).
+describe('subtítulo en píldora negra translúcida', () => {
+  it('fondo negro al 55% con desenfoque, texto blanco, bordes redondeados y centrado', () => {
+    const src = read('../components/home/HomeHero.jsx');
+    expect(src).toContain('background: "rgba(0,0,0,0.55)"');
+    expect(src).toContain('backdropFilter: "blur(6px)"');
+    expect(src).toContain('borderRadius: 999');
+    expect(src).toContain('alignSelf: "center"');
+    expect(src).toContain('color: "#fff"');
+  });
+
+  it('un subtítulo largo no se sale de pantalla', () => {
+    const src = read('../components/home/HomeHero.jsx');
+    expect(src).toContain('maxWidth: "100%"');
+    expect(src).toContain('boxSizing: "border-box"');
+  });
+});
