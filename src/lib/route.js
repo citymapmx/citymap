@@ -37,6 +37,83 @@ export function getRouteMode(id) {
   return ROUTE_MODES.find((m) => m.id === id) || ROUTE_MODES[0];
 }
 
+// Color y estilo de la línea de ruta (13 dic 2026, Jonathan: «usa un
+// color azul más claro para las rutas» y, al presionar la píldora
+// «A pie», «que la animación también sean bolitas», como el tramo
+// peatonal que Google ya pinta con bolitas en Transporte). El azul
+// claro #29B6F6 reemplaza al #4285F4 en TODOS los modos (auto,
+// transporte, a pie y bici): sobre el mapa oscuro resalta mucho más
+// y en claro se sigue leyendo porque la línea sube a peso 6 y
+// opacidad 0.95 (antes 5 y 0.85). La flecha de navegación no es la
+// ruta y se queda en #4285F4.
+export const ROUTE_LINE_COLOR = "#29B6F6";
+
+// Opciones de la polilínea del DirectionsRenderer. En «A pie» la
+// línea sólida se apaga (opacidad 0) porque la ruta la pintan las
+// bolitas animadas de abajo sobre la misma geometría; si el mapa no
+// trae Polyline/SymbolPath para dibujarlas, `walkingDots` va en
+// falso y la ruta a pie se queda sólida en azul claro (nunca
+// invisible). Esto no es la línea punteada recta que se quitó el
+// 30 nov: las bolitas siguen las calles de la ruta real.
+export function routePolylineOptions(mode, walkingDots = false) {
+  return {
+    strokeColor: ROUTE_LINE_COLOR,
+    strokeWeight: 6,
+    strokeOpacity: mode === "WALKING" && walkingDots ? 0 : 0.95,
+  };
+}
+
+// Bolitas de la ruta a pie: círculos del azul claro con borde blanco
+// (el borde las despega tanto del mapa claro como del oscuro),
+// repetidos cada 18 px sobre la ruta. `circlePath` es
+// google.maps.SymbolPath.CIRCLE, que solo existe en el navegador;
+// por eso entra como parámetro y esto se puede probar sin Google.
+// `offsetPx` desplaza las bolitas a lo largo de la ruta: al avanzar
+// de 0 a 18 px y volver, parece que caminan hacia el destino.
+export const WALKING_DOTS_REPEAT_PX = 18;
+
+export function walkingDotsIcons(offsetPx, circlePath) {
+  const offset = ((offsetPx % WALKING_DOTS_REPEAT_PX) + WALKING_DOTS_REPEAT_PX)
+    % WALKING_DOTS_REPEAT_PX;
+  return [{
+    icon: {
+      path: circlePath,
+      scale: 3.2,
+      fillColor: ROUTE_LINE_COLOR,
+      fillOpacity: 1,
+      strokeColor: "#FFFFFF",
+      strokeWeight: 1.4,
+    },
+    offset: `${offset}px`,
+    repeat: `${WALKING_DOTS_REPEAT_PX}px`,
+  }];
+}
+
+export function nextWalkingDotsOffset(offsetPx) {
+  return (offsetPx + 1.5) % WALKING_DOTS_REPEAT_PX;
+}
+
+// Cuándo avanzan las bolitas (13 dic 2026: sin gastar batería cuando
+// no se ven). Se pausan con la pestaña/app oculta, con el mapa fuera
+// de pantalla, con prefers-reduced-motion (quedan fijas, como el
+// resto de animaciones de la app) y en navegación cuando la
+// posición lleva quieta más de 4 s; en vista previa (sin navegar)
+// animan mientras se ven, que es lo que Jonathan pidió al tocar la
+// píldora «A pie». Al reanudarse siguen donde iban, sin saltos.
+export const WALKING_DOTS_QUIET_MS = 4000;
+
+export function shouldAnimateWalkingDots({
+  documentHidden = false,
+  mapVisible = true,
+  reducedMotion = false,
+  navActive = false,
+  msSinceNavMove = 0,
+} = {}) {
+  if (documentHidden || !mapVisible || reducedMotion) return false;
+  if (navActive && msSinceNavMove > WALKING_DOTS_QUIET_MS) return false;
+  return true;
+}
+
 export function formatRouteDistance(distanceMeters) {
   if (!Number.isFinite(distanceMeters)) return "";
   if (distanceMeters < 1000) return `${Math.round(distanceMeters)} m`;
