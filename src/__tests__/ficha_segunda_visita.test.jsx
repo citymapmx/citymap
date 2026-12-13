@@ -45,14 +45,14 @@ const FILA_COMPLETA = {
 describe('F2-P1: la ficha se pinta desde los datos de la consulta', () => {
   it('el objeto que se pinta es fullBusinessQuery.data ?? selected', () => {
     const src = read('../views/DetailView.jsx');
-    expect(src).toContain('const business = fullBusinessQuery.data ?? selected;');
+    expect(src).toContain('const business = selected?._fullFetched ? selected : (fullBusinessQuery.data ?? selected);');
   });
 
   it('el objeto resuelto se define antes de los valores derivados de Google', () => {
     const src = read('../views/DetailView.jsx');
     // Si no, googlePlaceId seguiría saliendo de la fila parcial (sin
     // social_links) y la puerta S6 nunca se abriría en la 2ª visita.
-    expect(src.indexOf('const business = fullBusinessQuery.data ?? selected;'))
+    expect(src.indexOf('const business = selected?._fullFetched ? selected : (fullBusinessQuery.data ?? selected);'))
       .toBeLessThan(src.indexOf('const googlePlaceId ='));
   });
 
@@ -91,9 +91,9 @@ describe('F2-P1: la ficha se pinta desde los datos de la consulta', () => {
     expect(src).toContain("queryKey: ['fullBusiness', selected?.id]");
   });
 
-  it('la ventana de caché no se tocó: la corrección no depende de acortarla', () => {
+  it('la ventana en sesión sigue en 5 min; lo guardado en el teléfono vale 1 h (opción B)', () => {
     const src = read('../views/DetailView.jsx');
-    expect(src).toContain('staleTime: 5 * 60 * 1000');
+    expect(src).toContain('query.state.data?._cacheSavedAt ? BIZ_DETAIL_CACHE_TTL_MS : 5 * 60 * 1000');
   });
 
   it('googlePlaceId sale del objeto resuelto, no de la fila parcial', () => {

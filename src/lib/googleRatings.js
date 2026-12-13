@@ -12,6 +12,69 @@
 // caché para un gratuito, aquí simplemente no se usa (vence a 30 días).
 export const GOOGLE_REVIEWS_PLANS = ['destacado', 'premium', 'pro', 'elite', 'fideliza'];
 
+// Ratings guardados en el teléfono (13 dic 2026, opción B): la tabla
+// google_ratings_cache se re-leía entera en cada arranque aunque el
+// refresco del servidor es mensual. Ahora el mapa se guarda en
+// localStorage con su sello: se pinta al instante (tarjetas y ficha
+// con el rating de Google desde el primer fotograma, también el
+// vencido etiquetado como Google, decisión 13 dic) y solo se re-lee
+// la tabla si el guardado tiene más de GOOGLE_RATINGS_CACHE_TTL_MS
+// (7 días, lib/cacheTtl.js). `expiresAt` viaja en cada entrada para
+// que el JSON-LD siga declarando solo el vigente. Nunca lanza y no
+// usa safeSetItem: guardar ratings no debe evictar la caché de la
+// ciudad por cuota; si no cabe, simplemente no se guarda.
+export const GOOGLE_RATINGS_CACHE_KEY = 'cg_google_ratings_v1';
+const GOOGLE_RATINGS_CACHE_MAX_BYTES = 512 * 1024;
+
+function defaultRatingsStorage() {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+// { ratings: { [businessId]: { rating, count, expiresAt } }, savedAt }
+// o null si no hay nada sano guardado.
+export function readCachedGoogleRatings(storage = defaultRatingsStorage()) {
+  if (!storage) return null;
+  let parsed;
+  try {
+    const raw = storage.getItem(GOOGLE_RATINGS_CACHE_KEY);
+    if (!raw) return null;
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const source = parsed.ratings;
+  if (!source || typeof source !== 'object' || Array.isArray(source)) return null;
+  const ratings = {};
+  for (const [businessId, entry] of Object.entries(source)) {
+    if (!businessId || !entry || typeof entry !== 'object') continue;
+    const rating = entry.rating == null || entry.rating === '' ? null : Number(entry.rating);
+    ratings[businessId] = {
+      rating: Number.isFinite(rating) ? rating : null,
+      count: Number(entry.count) || 0,
+      expiresAt: entry.expiresAt || null,
+    };
+  }
+  const savedAt = Number(parsed.savedAt);
+  return { ratings, savedAt: Number.isFinite(savedAt) && savedAt > 0 ? savedAt : 0 };
+}
+
+export function writeCachedGoogleRatings(ratings, storage = defaultRatingsStorage(), nowMs = Date.now()) {
+  if (!storage || !ratings || typeof ratings !== 'object' || Array.isArray(ratings)) return false;
+  try {
+    const raw = JSON.stringify({ savedAt: nowMs, ratings });
+    if (raw.length > GOOGLE_RATINGS_CACHE_MAX_BYTES) return false;
+    storage.setItem(GOOGLE_RATINGS_CACHE_KEY, raw);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function businessShowsGoogleRating(biz) {
   return GOOGLE_REVIEWS_PLANS.includes(biz?.plan);
 }

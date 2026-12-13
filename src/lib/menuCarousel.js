@@ -34,7 +34,7 @@
 // ni una botella cara fija el máximo. Si un negocio solo tiene bebidas
 // con precio, no entra al carrusel.
 import { sb } from './supabase.js';
-import { isCacheFresh } from './cacheTtl.js';
+import { isCacheFresh, isSavedAtFresh, cacheSavedAtMs, MENU_PRICE_RANGES_REVALIDATE_MS } from './cacheTtl.js';
 import { cleanCityPrefix } from './utils.js';
 import { bizCanHaveMenu } from './antojos.js';
 import { currencyForCity } from './domain.js';
@@ -254,7 +254,7 @@ export function priceRangeByBusiness(rows) {
 // amplio.
 export const MENU_PRICES_PARALLEL_PAGES = 2;
 
-export async function fetchAllMenuPriceRows(getPage, pageSize = MENU_PRICES_PAGE_SIZE) {
+export async function fetchAllMenuPriceRowsWithStatus(getPage, pageSize = MENU_PRICES_PAGE_SIZE) {
   const rows = [];
   for (let base = 0; ; base += MENU_PRICES_PARALLEL_PAGES * pageSize) {
     const offsets = Array.from(
@@ -268,14 +268,19 @@ export async function fetchAllMenuPriceRows(getPage, pageSize = MENU_PRICES_PAGE
         return null;
       }
     }));
-    let done = false;
     for (const page of pages) {
-      if (!Array.isArray(page)) { done = true; break; }
+      // Fallo antes de la tanda corta: lo acumulado es parcial.
+      if (!Array.isArray(page)) return { rows, complete: false };
       rows.push(...page);
-      if (page.length < pageSize) { done = true; break; }
+      // Tanda corta: fin real. Una especulativa posterior que
+      // fallara no cuenta: ya no había más filas que traer.
+      if (page.length < pageSize) return { rows, complete: true };
     }
-    if (done) break;
   }
+}
+
+export async function fetchAllMenuPriceRows(getPage, pageSize = MENU_PRICES_PAGE_SIZE) {
+  const { rows } = await fetchAllMenuPriceRowsWithStatus(getPage, pageSize);
   return rows;
 }
 
@@ -315,12 +320,12 @@ function defaultCacheStorage() {
   }
 }
 
-// Devuelve Map<businessId, { min, max }> del caché si está dentro
-// del TTL de 72 h y sano; si no, null (y el carrusel carga como
-// siempre). Las cachés viejas solo con `day` se interpretan como
-// guardadas al inicio de ese día (ver lib/cacheTtl.js): la de ayer
-// pinta al instante tras actualizar.
-export function readCachedMenuPriceRanges(
+// Entrada del caché de precios: { ranges, savedAt } si está dentro
+// del TTL de pintado de 72 h y sano; si no, null (y el carrusel
+// carga como siempre). Las cachés viejas solo con `day` se
+// interpretan como guardadas al inicio de ese día (ver
+// lib/cacheTtl.js): la de ayer pinta al instante tras actualizar.
+export function readCachedMenuPriceRangesEntry(
   storage = defaultCacheStorage(),
   nowMs = Date.now(),
 ) {
@@ -345,7 +350,30 @@ export function readCachedMenuPriceRanges(
     if (min <= 0 || max < min) continue;
     out.set(businessId, { min, max });
   }
-  return out.size > 0 ? out : null;
+  if (out.size === 0) return null;
+  return { ranges: out, savedAt: cacheSavedAtMs(parsed) || 0 };
+}
+
+// Devuelve Map<businessId, { min, max }> del caché si está dentro
+// del TTL de 72 h y sano; si no, null.
+export function readCachedMenuPriceRanges(
+  storage = defaultCacheStorage(),
+  nowMs = Date.now(),
+) {
+  return readCachedMenuPriceRangesEntry(storage, nowMs)?.ranges || null;
+}
+
+// ¿Dos mapas de rangos dicen lo mismo? El refresco en segundo plano
+// que trae los mismos precios no debe publicar un mapa nuevo: el
+// carrusel se re-renderizaría sin que nada hubiera cambiado.
+export function sameMenuPriceRanges(a, b) {
+  if (a === b) return true;
+  if (!a || !b || a.size !== b.size) return false;
+  for (const [businessId, range] of a) {
+    const other = b.get(businessId);
+    if (!other || other.min !== range.min || other.max !== range.max) return false;
+  }
+  return true;
 }
 
 // Lectura síncrona para el estado inicial del componente: con caché
@@ -473,19 +501,29 @@ export function menuCarouselPlaceholder({
 
 // Una sola carga cacheada por sesión (la promesa es una, aunque por
 // dentro pagine en paralelo): ni por ciudad ni por visita se vuelve
-// a pedir. Al resolver con datos, deja el caché dentro del TTL guardado
-// para el próximo arranque; un resultado vacío (fallo de red) no
-// pisa un caché bueno.
+// a pedir. Opción B (13 dic 2026): si el caché del teléfono tiene
+// menos de 24 h ni siquiera se pide en este arranque —la consulta
+// tarda ~3,9 s en el servidor y los rangos cambian poco—; entre 24 y
+// 72 h se pinta lo guardado y esta carga refresca por detrás. Al
+// resolver completo, deja el caché guardado para el próximo
+// arranque; un resultado vacío o parcial (fallo de red a mitad de la
+// paginación) no pisa un caché bueno ni se guarda como si fuera el
+// total, o el salto de 24 h lo daría por bueno un día entero.
 export function loadMenuPriceRanges() {
   if (!priceRangesPromise) {
-    priceRangesPromise = fetchAllMenuPriceRows((offset, limit) =>
+    const cached = readCachedMenuPriceRangesEntry();
+    if (cached && isSavedAtFresh(cached.savedAt, Date.now(), MENU_PRICE_RANGES_REVALIDATE_MS)) {
+      priceRangesPromise = Promise.resolve(cached.ranges);
+      return priceRangesPromise;
+    }
+    priceRangesPromise = fetchAllMenuPriceRowsWithStatus((offset, limit) =>
       sb.get(
         'store_categories',
         `${MENU_PRICE_RANGES_QUERY}&order=id.asc&limit=${limit}&offset=${offset}`,
       ),
-    ).then((rows) => {
+    ).then(({ rows, complete }) => {
       const priceRanges = priceRangeByBusiness(rows);
-      writeCachedMenuPriceRanges(priceRanges);
+      if (complete) writeCachedMenuPriceRanges(priceRanges);
       return priceRanges;
     });
   }

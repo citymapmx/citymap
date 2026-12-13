@@ -10,7 +10,9 @@ import { boundingBox, nearbyCacheKey, nearbyPoolKind, shouldRecomputeNearby, sor
 import { topLugaresCandidates } from '../lib/lugaresIncreibles.js';
 import { safeSetItem } from '../lib/safeStorage.js';
 import { sameRows } from '../lib/rowsFingerprint.js';
-import { isCacheFresh } from '../lib/cacheTtl.js';
+import { isCacheFresh, isSavedAtFresh, GOOGLE_RATINGS_CACHE_TTL_MS } from '../lib/cacheTtl.js';
+import { hasCityPinsCache, readCityPinsCache, writeCityPinsCache, isCityPinsCacheFresh, cityPinsZoneCovers } from '../lib/cityPinsCache.js';
+import { readCachedGoogleRatings, writeCachedGoogleRatings } from '../lib/googleRatings.js';
 
 const getCityFilterEq = (city) => {
   const zone = METRO_ZONES[city];
@@ -230,18 +232,35 @@ export const useDataStore = create((set, get) => ({
   // mostrando etiquetado como Google en tarjeta y ficha, sin refrescar
   // (cobra); expiresAt viaja para que el JSON-LD solo declare el
   // vigente. Sin dato en caché, la tarjeta usa el conteo de CityMap.
-  googleRatings: {},
+  // Opción B (13 dic 2026): el mapa también se guarda en el teléfono
+  // (lib/googleRatings.js) y arranca desde ahí, así la tarjeta pinta
+  // el rating de Google desde el primer fotograma sin esperar a la
+  // tabla; la tabla solo se re-lee si el guardado tiene más de 7 días
+  // (el refresco del servidor es mensual).
+  googleRatings: readCachedGoogleRatings()?.ratings || {},
   googleRatingsLoaded: false,
   loadGoogleRatings: async () => {
     if (get().googleRatingsLoaded || googleRatingsInFlight) return googleRatingsInFlight;
+    // Lo guardado en el teléfono manda primero: si está dentro del
+    // TTL de 7 días no se pide nada a la red en este arranque.
+    const cached = readCachedGoogleRatings();
+    if (cached && Object.keys(get().googleRatings).length === 0 && Object.keys(cached.ratings).length > 0) {
+      set({ googleRatings: cached.ratings });
+    }
+    if (cached && isSavedAtFresh(cached.savedAt, Date.now(), GOOGLE_RATINGS_CACHE_TTL_MS)) {
+      set({ googleRatingsLoaded: true });
+      return undefined;
+    }
     googleRatingsInFlight = (async () => {
       try {
         const rows = await sb.getAll("google_ratings_cache", "?select=business_id,rating,review_count,expires_at&order=business_id.asc");
+        if (!Array.isArray(rows)) throw new Error("Invalid Google ratings response");
         const map = {};
-        (Array.isArray(rows) ? rows : []).forEach(r => {
+        rows.forEach(r => {
           if (!r?.business_id) return;
           map[r.business_id] = { rating: r.rating != null ? Number(r.rating) : null, count: Number(r.review_count) || 0, expiresAt: r.expires_at || null };
         });
+        writeCachedGoogleRatings(map);
         // Rapidez H11 (10 dic 2026): si el mapa es el mismo que ya está
         // en memoria no se publica: el set() re-ordenaba «Mejor
         // calificados» tras el montaje aunque nada hubiera cambiado. Solo
@@ -250,6 +269,9 @@ export const useDataStore = create((set, get) => ({
         const same = JSON.stringify(Object.entries(map).sort()) === JSON.stringify(Object.entries(get().googleRatings).sort());
         set(same ? { googleRatingsLoaded: true } : { googleRatings: map, googleRatingsLoaded: true });
       } catch (err) {
+        // Sin red se queda lo guardado en el teléfono (ya pintado):
+        // no se marca como cargado para reintentar en otro arranque,
+        // pero tampoco se borra el rating que ya se ve.
         console.warn("Could not load Google ratings cache", err);
       } finally {
         googleRatingsInFlight = null;
@@ -453,6 +475,15 @@ export const useDataStore = create((set, get) => ({
   // Se cachea por ciudad en memoria: no se re-pide para la misma ciudad
   // en la sesión; al cambiar de ciudad se vuelve a pedir. Llamadas
   // concurrentes para la misma ciudad comparten la misma promesa.
+  // Opción B (13 dic 2026): además se persiste en IndexedDB (últimas
+  // 2 ciudades, lib/cityPinsCache.js). Al abrir se pinta lo guardado
+  // al instante —mapa, cerca de ti y secciones por horario sin
+  // esperar la descarga— y la red solo se pide si el guardado tiene
+  // más de 6 h o si la zona metropolitana actual es más ancha que la
+  // guardada; el refresco es silencioso y si falla se queda lo
+  // guardado. En frío sin guardado, todo sigue como siempre: la red
+  // es el contenido y el splash no se toca (esta carga nunca lo ha
+  // bloqueado).
   loadCityPins: async (targetCity, opts = {}) => {
     if (!targetCity) return;
     // Refetch de zona (arreglo 4): como loadMapPins, la primera carga
@@ -471,7 +502,36 @@ export const useDataStore = create((set, get) => ({
       // pintaba una vez con 0 pines (el clusterer se vaciaba) y otra
       // con la ciudad completa. Se ven los pines viejos un instante.
       set({ cityPinsCity: targetCity });
+      let restoredFromCache = false;
       try {
+        // Zona con la que saldría la petición ahora mismo. La zona se
+        // conoce cuando la lista de ciudades ya cargó (METRO_ZONES
+        // solo trae ciudades con zona: una ciudad sola como Tepic no
+        // tiene entrada y su zona es ella misma). Sin ciudades, la
+        // petición saldría estrecha y luego llegaría el refetch ancho.
+        const zoneKnown = get().cities.length > 0;
+        const currentZone = METRO_ZONES[targetCity] || [targetCity];
+        // Pintar lo guardado en IndexedDB antes de decidir la red.
+        // Sin IndexedDB no se espera nada: la petición sale en el
+        // mismo tick, como siempre.
+        const cached = hasCityPinsCache() ? await readCityPinsCache(targetCity) : null;
+        if (requestId !== cityPinsLoadId || get().cityPinsCity !== targetCity) return;
+        if (cached) {
+          const cachedPins = cached.pins.map(b => ({ ...b, schedule: get().parseJSON(b.schedule), photos: get().parseJSON(b.photos) }));
+          restoredFromCache = true;
+          if (!sameRows(get().cityPins, cachedPins) || get().timeBasedBizCity !== targetCity) {
+            set({ cityPins: cachedPins, cityPinsCity: targetCity, timeBasedBiz: cachedPins, timeBasedBizCity: targetCity });
+          }
+          // Fresco y con la zona cubierta: no se re-descarga la
+          // ciudad en este arranque. El refetch de zona también se
+          // ahorra si lo guardado ya trae la zona ancha. Con la zona
+          // aún desconocida tampoco se pide estrecho: si al cargar
+          // las ciudades la zona resulta más ancha, el refetch de
+          // loadData pide la ancha y ahí la cobertura manda.
+          if (isCityPinsCacheFresh(cached) && (!zoneKnown || cityPinsZoneCovers(cached.zone, currentZone))) {
+            return;
+          }
+        }
         const selectCols = "id,name,lat,lng,category,emoji,logo_url,plan,slug,city_slug,status,schedule,rating,review_count,booking_config,photos,subcategory,price,updated_at";
         const pageSize = 1000;
         const all = [];
@@ -485,7 +545,16 @@ export const useDataStore = create((set, get) => ({
           offset += pageSize;
         }
         if (requestId !== cityPinsLoadId || get().cityPinsCity !== targetCity) return;
+        // Una respuesta estrecha (zona aún desconocida) no pisa ni
+        // reemplaza en IndexedDB una ciudad ancha ya guardada y
+        // pintada: los pines vecinos desaparecerían un instante hasta
+        // el refetch ancho. Ese refetch, ya con la zona, sí manda.
+        if (cached && !cityPinsZoneCovers(currentZone, cached.zone)) return;
         const pins = all.map(b => ({ ...b, schedule: get().parseJSON(b.schedule), photos: get().parseJSON(b.photos) }));
+        // Guardar para el próximo arranque (sin esperar: pintar no
+        // espera a IndexedDB). Solo tras la descarga completa: una
+        // ciudad a medias nunca pisa la guardada entera.
+        writeCityPinsCache(targetCity, pins, { zone: currentZone });
         // A12 (21 nov 2026): el pool por horario se deriva de aquí. Son
         // las mismas filas (schedule, rating, review_count, plan, photos)
         // que usaban las secciones; la tercera descarga (200 filas
@@ -498,14 +567,18 @@ export const useDataStore = create((set, get) => ({
         // cambiar de ciudad las filas difieren y se publica como siempre.
         if (!sameRows(get().cityPins, pins)) {
           set({ cityPins: pins, cityPinsCity: targetCity, timeBasedBiz: pins, timeBasedBizCity: targetCity });
+        } else if (get().timeBasedBizCity !== targetCity) {
+          set({ timeBasedBiz: pins, timeBasedBizCity: targetCity });
         }
       } catch (e) {
         console.warn("Error fetching city pins", e);
         // Si falló y nadie más pidió otra ciudad, limpiar para no
         // dejar los pines de la ciudad anterior. En refetch de zona no
-        // se vacía: los pines estrechos siguen siendo válidos.
+        // se vacía: los pines estrechos siguen siendo válidos. Y si se
+        // pintó la ciudad guardada en IndexedDB, tampoco: sin red se
+        // queda lo guardado, que es justo para lo que se persistió.
         if (!refetchZone && requestId === cityPinsLoadId && get().cityPinsCity === targetCity) {
-          set({ cityPins: [] });
+          if (!restoredFromCache) set({ cityPins: [] });
         }
       }
     })();

@@ -13,6 +13,15 @@ import { useUIStore } from '../store/useUIStore.js';
 import { useDataStore } from '../store/useDataStore.js';
 import { buildCityPath } from '../lib/domain.js';
 import { useQuery, useQueries, useQueryClient } from '@tanstack/react-query';
+import {
+  readBizCacheEntry,
+  readBizCacheEntryBySlug,
+  mergeCachedBusiness,
+  saveBizCache,
+  readMenuNamesCacheEntry,
+  readMenuCategoryProductsEntries,
+  readCachedMenuPromotionsEntry,
+} from '../lib/offlineCache.js';
 
 // Caché del menú (hallazgo #5, nov 2026): el contenido del menú (negocio +
 // categorías/productos) casi no cambia, así que una segunda visita al menú
@@ -20,6 +29,12 @@ import { useQuery, useQueries, useQueryClient } from '@tanstack/react-query';
 // (antes 5) y 60 min de retención para que la caché sobreviva a ir y volver
 // entre ficha y menú. El dueño que edita su menú lo ve actualizado al
 // instante: el panel del dueño invalida estas consultas al guardar (S7).
+// Opción B (13 dic 2026): lo guardado en el teléfono (ficha, nombres,
+// productos por categoría y promos, lib/offlineCache.js) se pinta al
+// instante con initialData + su sello, sin pantalla de carga ni
+// esqueleto teniendo datos, y se revalida por detrás solo si pasó el
+// TTL de 30 min de cada sección. Sin nada guardado, la carga es la de
+// siempre.
 const MENU_STALE_TIME = 30 * 60 * 1000;
 const MENU_GC_TIME = 60 * 60 * 1000;
 
@@ -46,13 +61,32 @@ export default function MenuView({ T, dark, navigate: propNavigate }) {
 
   const isMatch = selected && (selected.slug === slug || selected.id === slug || selected.slug === `${city}-${slug}`);
 
+  // Ficha guardada de este negocio (por id si se llegó desde la
+  // tarjeta, por slug si es enlace directo al menú): pinta el menú
+  // con su tema/logo/nombre sin esperar a la red.
+  const selectedId = selected?.id;
+  const cachedBizEntry = useMemo(() => (
+    isMatch && selectedId
+      ? readBizCacheEntry(selectedId)
+      : readBizCacheEntryBySlug([slug, `${city}-${slug}`], { citySlug: city })
+  ), [city, slug, isMatch, selectedId]);
+
   const { data: biz, isLoading: loading, error: queryError } = useQuery({
     queryKey: ['business-menu', slug],
-    initialData: isMatch ? selected : undefined,
+    initialData: cachedBizEntry
+      ? mergeCachedBusiness(isMatch ? selected : null, cachedBizEntry.data)
+      : (isMatch ? selected : undefined),
+    // Con sello guardado, el TTL decide si se revalida por detrás.
+    // Solo con la fila parcial de la tarjeta (sin guardar) se pide
+    // la completa por detrás mientras se pinta lo que hay; si ya es
+    // la fila completa de la ficha, no se repite la petición.
+    initialDataUpdatedAt: cachedBizEntry
+      ? cachedBizEntry.savedAt
+      : (isMatch && !selected?._fullFetched ? 0 : undefined),
     queryFn: async () => {
       const dataList = await sb.get('businesses', `?select=*&or=(slug.eq.${slug},slug.eq.${city}-${slug})&limit=1`);
       if (!dataList || dataList.length === 0) throw new Error("Not found");
-      
+
       let businessData = dataList[0];
       if (typeof businessData.schedule === 'string') {
         try {
@@ -61,13 +95,21 @@ export default function MenuView({ T, dark, navigate: propNavigate }) {
           businessData.schedule = {};
         }
       }
+      // Guardar para la próxima apertura (antes solo la ficha
+      // guardaba: llegar directo al menú no dejaba copia).
+      saveBizCache(businessData.id, businessData);
       return businessData;
     },
     staleTime: MENU_STALE_TIME,
     gcTime: MENU_GC_TIME,
   });
 
-  const error = queryError ? "Negocio no encontrado" : null;
+  // Un fallo de red revalidando por detrás no borra el menú ya
+  // pintado desde lo guardado; solo un «no existe» confirmado por
+  // el servidor (o no tener nada que pintar) muestra el error.
+  const error = queryError && (!biz || queryError.message === "Not found")
+    ? "Negocio no encontrado"
+    : null;
 
   // Carga por categoría (S7, ficha lenta, 2 dic 2026): antes se pedía
   // el menú COMPLETO en una sola consulta (categorías + productos +
@@ -90,9 +132,16 @@ export default function MenuView({ T, dark, navigate: propNavigate }) {
   // menú 100% funcional como antes; Presencia conserva el acceso que
   // ya tenía. Las claves viejas se quedan por compatibilidad.
   const isElite = !!biz && ['pro', 'elite', 'fideliza', 'destacado', 'premium'].includes(biz.plan);
+  const bizId = biz?.id;
+  const cachedNamesEntry = useMemo(
+    () => (bizId ? readMenuNamesCacheEntry(bizId) : null),
+    [bizId],
+  );
   const { data: categoryNames, isLoading: namesLoading } = useQuery({
     queryKey: ['store-category-names', biz?.id],
     queryFn: () => fetchStoreCategoryNames(biz.id),
+    initialData: cachedNamesEntry ? cachedNamesEntry.data : undefined,
+    initialDataUpdatedAt: cachedNamesEntry ? cachedNamesEntry.savedAt : undefined,
     enabled: !!biz?.id && isElite,
     staleTime: MENU_STALE_TIME,
     gcTime: MENU_GC_TIME,
@@ -100,6 +149,16 @@ export default function MenuView({ T, dark, navigate: propNavigate }) {
     retryDelay: MENU_RETRY_DELAY,
   });
   const names = useMemo(() => categoryNames || [], [categoryNames]);
+
+  // Productos guardados por categoría (una sola lectura del árbol):
+  // pintan cada sección al instante aunque su consulta aún no se
+  // haya habilitado, y siembran el initialData cuando se habilita.
+  // Habilitar todas las consultas solo por pintar dispararía la
+  // revalidación del menú entero, que es lo que S7 evita.
+  const cachedProductsByCat = useMemo(
+    () => (bizId ? readMenuCategoryProductsEntries(bizId, names.map((c) => c.id)) : new Map()),
+    [bizId, names],
+  );
 
   // Categorías cuyos productos ya se pidieron (o se están pidiendo).
   // La primera se pide al conocer los nombres; las demás, cuando su
@@ -121,31 +180,42 @@ export default function MenuView({ T, dark, navigate: propNavigate }) {
   }, [names, requestCategory]);
 
   const productQueries = useQueries({
-    queries: enabledCatIds.map((catId) => ({
-      queryKey: ['store-products', biz?.id, catId],
-      queryFn: () => fetchStoreProductsByCategory(biz.id, catId),
-      enabled: !!biz?.id,
-      staleTime: MENU_STALE_TIME,
-      gcTime: MENU_GC_TIME,
-      retry: MENU_QUERY_RETRY,
-      retryDelay: MENU_RETRY_DELAY,
-    })),
+    queries: enabledCatIds.map((catId) => {
+      const cached = cachedProductsByCat.get(catId);
+      return {
+        queryKey: ['store-products', biz?.id, catId],
+        queryFn: () => fetchStoreProductsByCategory(biz.id, catId),
+        initialData: cached ? cached.data : undefined,
+        initialDataUpdatedAt: cached ? cached.savedAt : undefined,
+        enabled: !!biz?.id,
+        staleTime: MENU_STALE_TIME,
+        gcTime: MENU_GC_TIME,
+        retry: MENU_QUERY_RETRY,
+        retryDelay: MENU_RETRY_DELAY,
+      };
+    }),
   });
 
   // Nombres + productos ensamblados para BusinessStore: cada categoría
   // lleva `_productsState` ('pending' | 'loading' | 'ready') para que
   // pinte skeleton mientras sus productos no están. Un error de red no
   // deja skeleton infinito: el fetcher nunca lanza (devuelve [] desde
-  // la caché offline) y la sección se trata como lista y vacía.
+  // la caché offline) y la sección se trata como lista y vacía. Con
+  // productos guardados la sección pinta 'ready' al instante aunque
+  // su consulta aún no se habilite o esté revalidando por detrás:
+  // teniendo datos no hay esqueleto.
   const categoriesData = useMemo(() => names.map((cat) => {
     const idx = enabledCatIds.indexOf(cat.id);
     const q = idx >= 0 ? productQueries[idx] : null;
+    const cached = cachedProductsByCat.get(cat.id);
     return {
       ...cat,
-      store_products: q?.data ?? [],
-      _productsState: !q ? 'pending' : (q.isSuccess || q.isError ? 'ready' : 'loading'),
+      store_products: q?.data ?? cached?.data ?? [],
+      _productsState: (q?.isSuccess || q?.isError || cached)
+        ? 'ready'
+        : (!q ? 'pending' : 'loading'),
     };
-  }), [names, enabledCatIds, productQueries]);
+  }), [names, enabledCatIds, productQueries, cachedProductsByCat]);
 
   // Prefetch de la siguiente categoría: en cuanto una categoría tiene
   // sus productos, la siguiente se pide en segundo plano y queda en
@@ -160,23 +230,32 @@ export default function MenuView({ T, dark, navigate: propNavigate }) {
       if (!next) return;
       const state = queryClient.getQueryState(['store-products', biz.id, next.id]);
       if (state && (state.status === 'success' || state.fetchStatus === 'fetching')) return;
+      const cached = cachedProductsByCat.get(next.id);
       queryClient.prefetchQuery({
         queryKey: ['store-products', biz.id, next.id],
         queryFn: () => fetchStoreProductsByCategory(biz.id, next.id),
+        initialData: cached ? cached.data : undefined,
+        initialDataUpdatedAt: cached ? cached.savedAt : undefined,
         staleTime: MENU_STALE_TIME,
         retry: MENU_QUERY_RETRY,
         retryDelay: MENU_RETRY_DELAY,
       });
     });
-  }, [enabledCatIds, names, biz?.id, queryClient]);
+  }, [enabledCatIds, names, biz?.id, queryClient, cachedProductsByCat]);
 
   // Promos con consulta propia y ligera (S7): solo productos con
   // promoción activada, para que el carrusel no dependa de haber
   // cargado todas las categorías. BusinessStore las mezcla con las de
   // las categorías ya cargadas (sin duplicar).
+  const cachedPromotionsEntry = useMemo(
+    () => (bizId ? readCachedMenuPromotionsEntry(bizId) : null),
+    [bizId],
+  );
   const { data: promotionsData } = useQuery({
     queryKey: ['store-promotions', biz?.id],
     queryFn: () => fetchStorePromotions(biz.id),
+    initialData: cachedPromotionsEntry ? cachedPromotionsEntry.data : undefined,
+    initialDataUpdatedAt: cachedPromotionsEntry ? cachedPromotionsEntry.savedAt : undefined,
     enabled: !!biz?.id && isElite,
     staleTime: MENU_STALE_TIME,
     gcTime: MENU_GC_TIME,

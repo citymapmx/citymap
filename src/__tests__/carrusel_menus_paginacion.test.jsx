@@ -124,7 +124,7 @@ describe('carrusel de menús: paginación de precios mínimos', () => {
   });
 
   it('cableado: loadMenuPriceRanges pagina con limit/offset y orden estable, cacheada por sesión', () => {
-    expect(lib).toContain('fetchAllMenuPriceRows((offset, limit) =>');
+    expect(lib).toContain('fetchAllMenuPriceRowsWithStatus((offset, limit) =>');
     expect(lib).toContain('&order=id.asc&limit=${limit}&offset=${offset}');
     expect(lib).toContain('priceRangesPromise');
     expect(lib).toContain('cheapest.limit=1');

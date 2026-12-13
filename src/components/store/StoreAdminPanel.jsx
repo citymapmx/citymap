@@ -5,6 +5,7 @@ import {isCatalogBusiness,readLegacyCatalog,saveStoreKind} from '../../lib/store
 import {useUIStore} from '../../store/useUIStore.js';
 import {useDataStore} from '../../store/useDataStore.js';
 import { sb } from '../../lib/supabase.js';
+import { saveMenuCache, saveMenuNamesCache } from '../../lib/offlineCache.js';
 import { safeAreaTop } from '../../lib/safeArea.js';
 import Icon from '../ui/Icon.jsx';
 import { lazy } from "react";
@@ -85,6 +86,12 @@ export default function StoreAdminPanel({ business, onClose, T, dataClient = sb 
             }
           });
         setCategories(data);
+        // Opción B (13 dic 2026): el árbol recién traído (tras cada
+        // guardado del dueño) actualiza la copia del teléfono, para
+        // que la próxima apertura del menú pinte lo editado y no el
+        // menú anterior dentro de su TTL.
+        saveMenuCache(business.id, data);
+        saveMenuNamesCache(business.id, data.map(({ store_products: _products, ...rest }) => rest));
         // S7: cada guardado de las pestañas termina llamando a loadData,
         // así que invalidar aquí cubre crear/editar/borrar categorías,
         // productos, opciones y promos. Sin esto el menú público

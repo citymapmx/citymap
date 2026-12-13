@@ -199,9 +199,10 @@ describe('carrusel de menús: caché con TTL de 72 h en localStorage', () => {
     expect(src).toContain('getCachedMenuPriceRanges');
     expect(src).toContain('useState(() => getCachedMenuPriceRanges())');
     expect(src).toContain('loadMenuPriceRanges()');
-    // Si el refresco falla y ya se veía el caché, no desaparece.
-    expect(src).toContain('map.size > 0 ? map : (prev ?? map)');
-    expect(lib).toContain('writeCachedMenuPriceRanges(priceRanges)');
+    // Si el refresco falla y ya se veía el caché, no desaparece; y
+    // si trae lo mismo, no se repinta (opción B).
+    expect(src).toContain('sameMenuPriceRanges(prev, map) ? prev : map');
+    expect(lib).toContain('if (complete) writeCachedMenuPriceRanges(priceRanges)');
     expect(lib).toContain(MENU_PRICE_RANGES_CACHE_KEY);
   });
 });
