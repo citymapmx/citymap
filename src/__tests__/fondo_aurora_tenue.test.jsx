@@ -113,28 +113,26 @@ describe('fondo con aurora en todo el fondo', () => {
     expect(new Set(durations).size).toBeGreaterThan(1);
   });
 
-  it('la barra superior solo aparece al bajar fuera del inicio; en el inicio es sólida desde arriba', () => {
+  it('la barra superior solo aparece al bajar fuera del inicio; en el inicio es de cristal desde arriba', () => {
     const app = read('../App.jsx');
     // 29 nov 2026, Jonathan: «la barra solo debe aparecer si bajo la
     // página» — el cristal siempre de la #514 se veía arriba como una
     // banda gris manchada sobre el hero. Fuera del inicio sigue así:
-    // arriba transparente, sin blur y sin borde, y al bajar cristal en
-    // oscuro y sólido en claro. 11 dic 2026, Jonathan eligió «La a y b
-    // para claro y oscuro»: en el inicio de ciudad con foto
-    // (onCityHero) la barra es sólida desde el primer momento — blanca
-    // en claro, #141416 en oscuro — porque los botones blancos sobre
-    // fotos claras no se veían, igual arriba y al bajar, sin blur.
-    expect(app).toContain('background: onCityHero ? solidHomeTopBarBackground(dark, T.bg) : scrolled ? (dark ? "rgba(6,11,20,0.82)" : T.bg) : "transparent"');
-    expect(app).toContain('backdropFilter: (!onCityHero && dark && scrolled) ? "blur(8px) saturate(1.2)" : "none"');
-    expect(app).toContain('WebkitBackdropFilter: (!onCityHero && dark && scrolled) ? "blur(8px) saturate(1.2)" : "none"');
-    expect(app).toContain('borderBottom: (scrolled || onCityHero) ? (dark ? "1px solid rgba(255,255,255,0.10)" : "1px solid rgba(0,0,0,0.05)") : "1px solid transparent"');
+    // arriba transparente, sin blur y sin borde, y al bajar el mismo
+    // cristal que la barra inferior en claro y oscuro (13 dic 2026,
+    // Jonathan). En el inicio de ciudad con foto (onCityHero) ese
+    // cristal se ve desde el primer momento, igual arriba y al bajar.
+    expect(app).toContain('background: (onCityHero || scrolled) ? glassTopBarBackground(dark) : "transparent"');
+    expect(app).toContain('backdropFilter: (onCityHero || scrolled) ? "blur(8px)" : "none"');
+    expect(app).toContain('WebkitBackdropFilter: (onCityHero || scrolled) ? "blur(8px)" : "none"');
+    expect(app).toContain('borderBottom: (scrolled || onCityHero) ? (dark ? "1px solid rgba(255,255,255,0.14)" : "1px solid rgba(0,0,0,0.08)") : "1px solid transparent"');
     // Ya no hay cristal siempre en oscuro (esa era la banda manchada).
     expect(app).not.toContain('background: dark ? "rgba(6,11,20,0.45)"');
     // Transición suave al aparecer (sin salto brusco).
     expect(app).toContain('transition: "all 0.3s ease"');
-    // Fuera del inicio, en claro sigue como antes: sólido al bajar,
-    // transparente arriba.
-    expect(app).toContain('scrolled ? (dark ? "rgba(6,11,20,0.82)" : T.bg) : "transparent"');
+    // Fuera del inicio sigue transparente arriba; ya no hay sólido
+    // en claro al bajar.
+    expect(app).not.toContain('scrolled ? (dark ? "rgba(6,11,20,0.82)" : T.bg)');
   });
 
   it('el logo de la barra se ve al bajar en los dos modos (en oscuro invertido a blanco)', () => {

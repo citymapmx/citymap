@@ -1,39 +1,42 @@
-// Barra superior sólida en el inicio (11 dic 2026, elección de Jonathan
-// «La a y b para claro y oscuro» sobre previews con foto real): los
-// botones hamburguesa y mundo flotaban en blanco sobre la foto del hero
-// y en fotos claras (Madrid, Tlaquepaque) no se veían. Ahora en el
-// inicio la barra global se ve desde el primer momento como barra
-// sólida — blanca con logo e iconos oscuros en modo claro (opción A),
-// oscura #141416 con logo e iconos blancos en modo oscuro (opción B) —
-// igual arriba y al bajar, sin salto ni cambio brusco al hacer scroll.
+// Barra superior de cristal en el inicio: nació sólida el 11 dic 2026
+// (blanca en claro, #141416 en oscuro) porque hamburguesa y mundo en
+// blanco no se veían sobre fotos claras. El 13 dic 2026 Jonathan pidió
+// «Quiero que la barra de arriba tenga el mismo efecto que la de
+// abajo»: ahora es el cristal translúcido de la barra inferior
+// (fondo al 82% + blur 8px, claro y oscuro) desde el primer momento,
+// igual arriba y al bajar, sin salto. Al 82% logo e iconos en contraste
+// se siguen leyendo sobre cualquier foto.
 //
 // La condición es la misma que ya marcaba «los botones flotan sobre la
 // foto»: ciudad con foto de fondo y ruta de inicio de ciudad o de
 // categoría. Fuera de ahí (Revista, Mapa, Eventos, ciudades sin foto)
-// la barra queda como estaba: transparente arriba y cristal/sólida al
-// bajar. App.jsx (la barra) y HomeHero.jsx (quitar su logo duplicado y
+// la barra queda como estaba: transparente arriba y de cristal al
+// bajar (el mismo cristal de la barra inferior). App.jsx (la barra) y HomeHero.jsx (quitar su logo duplicado y
 // bajar el contenido para que la barra no lo tape) comparten este
 // helper para no divergir.
 //
 // En citymap.world la ruta canónica lleva prefijo de país
 // (/es/madrid, /es/madrid/c/restaurantes). Hay que quitarlo antes de
-// comparar: comparar contra /madrid dejaba Madrid sin barra sólida
+// comparar: comparar contra /madrid dejaba Madrid sin barra de cristal
 // aunque el JS nuevo sí hubiera cargado (11 dic 2026).
 
 import { parseSegments } from './domain.js';
 
 export const HOME_TOP_BAR_HEIGHT = 50; // px, más el safe-area superior
 
-export function hasSolidHomeTopBar({ pathname, activeCity, hasCityPhoto }) {
+export function hasHomeTopBar({ pathname, activeCity, hasCityPhoto }) {
   if (!hasCityPhoto || !activeCity) return false;
   const { segments } = parseSegments(String(pathname || '').split('/').filter(Boolean));
   return segments[0] === activeCity
     && (segments.length === 1 || (segments.length > 2 && segments[1] === 'c'));
 }
 
-// Fondo sólido de la barra en el inicio por modo. En claro es el blanco
-// de la preview A (el mismo T.bg del tema claro); en oscuro el #141416
-// de la preview B.
-export function solidHomeTopBarBackground(dark, lightBackground) {
-  return dark ? "#141416" : lightBackground;
+// Fondo de cristal de la barra superior: EXACTAMENTE el de la barra
+// inferior (BottomNav.jsx), pedido de Jonathan 13 dic 2026 «Quiero que
+// la barra de arriba tenga el mismo efecto que la de abajo». Sustituye
+// al fondo sólido del 11 dic (blanco/#141416): translúcido al 82% con
+// blur(8px) en App.jsx, en claro y en oscuro, para que el contenido se
+// vea desenfocado al pasar por debajo igual que abajo.
+export function glassTopBarBackground(dark) {
+  return dark ? "rgba(6,11,20,0.82)" : "rgba(255,255,255,0.82)";
 }

@@ -1466,10 +1466,11 @@ export default function MapView() {
                 opaco en oscuro (#1F1F1F) y tapaban la aurora en toda la
                 zona del logo y las píldoras. Mismo patrón de la #524 y
                 la #547 (Revista, /tours y /eventos): cristal
-                `rgba(6,11,20,0.82)` + blur solo en oscuro; en claro
-                sigue `T.white` como hoy. La raíz de la vista no tiene
+                cristal al 82% + blur(8px) en claro y oscuro, el mismo
+                efecto que la barra inferior (13 dic 2026, Jonathan). La
+                raíz de la vista no tiene
                 fondo, así que la aurora ya pasaba por ahí. */}
-            <div style={{ padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 10px", background: dark ? "rgba(6,11,20,0.82)" : T.white, backdropFilter: dark ? "blur(8px) saturate(140%)" : undefined, WebkitBackdropFilter: dark ? "blur(8px) saturate(140%)" : undefined, textAlign: "center" }}>
+            <div style={{ padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 10px", background: T.glassBg, backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", textAlign: "center" }}>
               <img
                 src="/citymap.mx.png"
                 alt="CityMap"
@@ -1482,7 +1483,7 @@ export default function MapView() {
               </p>
             </div>
             {/* Category Bar (Above Map) */}
-            <div style={{ background: dark ? "rgba(6,11,20,0.82)" : T.white, backdropFilter: dark ? "blur(8px) saturate(140%)" : undefined, WebkitBackdropFilter: dark ? "blur(8px) saturate(140%)" : undefined, borderBottom: `1px solid ${dark ? "rgba(255,255,255,0.07)" : T.border}`, padding: "0 20px 12px" }}>
+            <div style={{ background: T.glassBg, backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", borderBottom: dark ? "1px solid rgba(255,255,255,0.14)" : "1px solid rgba(0,0,0,0.08)", padding: "0 20px 12px" }}>
               <SectionCategoryBar dark={dark} selectedKey={activeCat}>
                 {[{id: "todas", label: t("todos_category", "Todos"), icon: "📍"}, ...cats].map(c => {
                    const isSel = activeCat === c.id || (c.id === "todas" && activeCat === "explorar");

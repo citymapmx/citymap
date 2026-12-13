@@ -26,7 +26,7 @@ describe('cristal leve: barra inferior', () => {
 });
 
 describe('cristal leve: cabeceras y bandas permanentes', () => {
-  it('Tours sticky, Trips, Events y Map: oscuro 82 % con blur 8', () => {
+  it('Tours sticky, Trips, Events y Map: cristal 82 % con blur 8 en claro y oscuro', () => {
     for (const file of [
       '../components/ToursView.jsx',
       '../components/TripsView.jsx',
@@ -34,8 +34,8 @@ describe('cristal leve: cabeceras y bandas permanentes', () => {
       '../views/MapView.jsx',
     ]) {
       const src = read(file);
-      expect(src, file).toContain('rgba(6,11,20,0.82)');
-      expect(src, file).toContain('blur(8px) saturate(140%)');
+      expect(src, file).toContain('background: T.glassBg');
+      expect(src, file).toMatch(/backdropFilter: ['"]blur\(8px\)['"]/);
       expect(src, file).not.toContain('rgba(6,11,20,0.45)');
       expect(src, file).not.toContain('blur(24px)');
     }
@@ -47,10 +47,10 @@ describe('cristal leve: cabeceras y bandas permanentes', () => {
     expect(constants).toContain('glassBg:  "rgba(6,11,20,0.82)"');
   });
 
-  it('barra superior fuera del inicio: oscuro 82 % con blur 8 al bajar', () => {
+  it('barra superior: mismo cristal que la inferior al bajar y en el inicio', () => {
     const app = read('../App.jsx');
-    expect(app).toContain('scrolled ? (dark ? "rgba(6,11,20,0.82)" : T.bg) : "transparent"');
-    expect(app).toContain('backdropFilter: (!onCityHero && dark && scrolled) ? "blur(8px) saturate(1.2)" : "none"');
+    expect(app).toContain('background: (onCityHero || scrolled) ? glassTopBarBackground(dark) : "transparent"');
+    expect(app).toContain('backdropFilter: (onCityHero || scrolled) ? "blur(8px)" : "none"');
     expect(app).not.toContain('blur(16px) saturate(1.3)');
   });
 
