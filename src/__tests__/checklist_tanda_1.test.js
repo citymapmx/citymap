@@ -218,7 +218,7 @@ describe('INICIO-R9: el brillo se pausa cuando el carrusel no se ve (el look no 
 
   it('App.jsx pausa el barrido con animation-play-state, sin tocar su duración ni su look', () => {
     const app = readSource('../App.jsx');
-    expect(app).toContain('.card-shine-paused .card-shine::after { animation-play-state: paused; }');
+    expect(app).toContain('.card-shine-paused .card-shine::after, .card-shine.card-shine-paused::after { animation-play-state: paused; }');
     expect(app).toContain('cardShineSweep 7.5s ease-in-out infinite');
   });
 });

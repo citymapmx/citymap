@@ -18,7 +18,7 @@ const readSource = (rel) =>
 
 // Constantes de módulo: identidad fija para siempre, no van en dependencias.
 const MODULE_CONSTANTS = new Set([
-  'AutoSlider', 'CAT_EMOJI', 'FONT_BIZ', 'EVENT_CATS', 'getEventStatus',
+  'CAT_EMOJI', 'FONT_BIZ', 'EVENT_CATS', 'getEventStatus',
   'createSlug', 'cleanCityPrefix', 'parseMenuUrls', 'AutoSliderEv',
   'LoaderFallback', 'GMap', 'sb', 'noopSetView',
 ]);

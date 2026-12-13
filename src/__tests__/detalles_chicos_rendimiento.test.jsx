@@ -20,7 +20,7 @@ describe('detalles chicos: efectos visuales', () => {
     const keyframe = css.match(/@keyframes party-blink \{[^}]+\}[^}]+\}[^}]+\}/)?.[0] || '';
     expect(keyframe).toContain('transform: scale(1.15)');
     expect(keyframe).not.toContain('filter');
-    expect(css).toContain('.party-pin { animation: party-blink 1s infinite ease-in-out; }');
+    expect(css).toContain('.party-pin { animation: party-blink 2s infinite ease-in-out; }');
   });
 
   it('los destellos siguen siendo 42 y titilando, sin box-shadow por estrella', () => {

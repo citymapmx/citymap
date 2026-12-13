@@ -36,6 +36,11 @@ export function watchCompass(onHeading, onStatus, win = window, doc = document) 
   let stopped = false;
   let listening = false;
   let absoluteSource = false;
+  // Throttle (13 dic 2026, auditoría de animaciones): el sensor
+  // dispara ~60/s y cada uno reescribía el cono. Máximo 10/s y zona
+  // muerta de 1°: el giro se ve igual, sin repintar de más.
+  let lastEmitAt = 0;
+  let lastHeading = null;
   const clearBearing = () => { onHeading(null); onStatus('waiting'); };
   const armTimeout = () => {
     win.clearTimeout(timer);
@@ -47,6 +52,11 @@ export function watchCompass(onHeading, onStatus, win = window, doc = document) 
     const heading = readCompassHeading(event, Number.isFinite(angle) ? angle : 0);
     if (heading === null || (absoluteSource && event.type !== 'deviceorientationabsolute')) return;
     if (event.type === 'deviceorientationabsolute') absoluteSource = true;
+    const now = Date.now();
+    if (lastHeading !== null && now - lastEmitAt < 100 && Math.abs(headingDelta(heading, lastHeading)) < 1) return;
+    if (now - lastEmitAt < 100) return;
+    lastEmitAt = now;
+    lastHeading = heading;
     onHeading(heading);
     onStatus('active');
     armTimeout();

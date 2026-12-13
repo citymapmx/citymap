@@ -136,15 +136,6 @@ code {
   100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
 }
 
-@keyframes dot-typing {
-  0% { box-shadow: 9984px 0 0 0 var(--color-green), 9999px 0 0 0 var(--color-green), 10014px 0 0 0 var(--color-green); }
-  16.667% { box-shadow: 9984px -10px 0 0 var(--color-green), 9999px 0 0 0 var(--color-green), 10014px 0 0 0 var(--color-green); }
-  33.333% { box-shadow: 9984px 0 0 0 var(--color-green), 9999px 0 0 0 var(--color-green), 10014px 0 0 0 var(--color-green); }
-  50% { box-shadow: 9984px 0 0 0 var(--color-green), 9999px -10px 0 0 var(--color-green), 10014px 0 0 0 var(--color-green); }
-  66.667% { box-shadow: 9984px 0 0 0 var(--color-green), 9999px 0 0 0 var(--color-green), 10014px 0 0 0 var(--color-green); }
-  83.333% { box-shadow: 9984px 0 0 0 var(--color-green), 9999px 0 0 0 var(--color-green), 10014px -10px 0 0 var(--color-green); }
-  100% { box-shadow: 9984px 0 0 0 var(--color-green), 9999px 0 0 0 var(--color-green), 10014px 0 0 0 var(--color-green); }
-}
 
 @keyframes spin {
   from { transform: rotate(0deg); }
@@ -284,36 +275,13 @@ input[type=range].sleek-slider::-webkit-slider-runnable-track {
   background: rgba(255,255,255,0.2);
 }
 @keyframes party-blink { 0% { transform: scale(1); } 50% { transform: scale(1.15); } 100% { transform: scale(1); } }
-.party-pin { animation: party-blink 1s infinite ease-in-out; }
+.party-pin { animation: party-blink 2s infinite ease-in-out; }
+/* popIn global (13 dic 2026): FavsView lo usaba sin definición en su
+   árbol y el modal entraba sin animación. */
+@keyframes popIn { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
 * { -webkit-tap-highlight-color: transparent; }
 
-/* View Transitions API */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 0.35s;
-  animation-timing-function: cubic-bezier(0.34, 1.1, 0.64, 1);
-}
-
-::view-transition-old(root) {
-  animation-name: fadeOutScale;
-}
-
-::view-transition-new(root) {
-  animation-name: fadeInScale;
-}
-
-@keyframes fadeOutScale {
-  from { opacity: 1; transform: scale(1); }
-  to { opacity: 0; transform: scale(0.98); }
-}
-
-@keyframes fadeInScale {
-  from { opacity: 0; transform: scale(1.02); }
-  to { opacity: 1; transform: scale(1); }
-}
-
-/* Specific component transitions can be added via view-transition-name inline styles */
 
 /* ── Hide reCAPTCHA v3 badge (allowed by Google if branding is in privacy policy) ── */
 .grecaptcha-badge { visibility: hidden !important; }

@@ -54,11 +54,10 @@ describe('desperdicio tanda 1: pausa fuera de pantalla', () => {
     expect(bar).toContain('reducedMotion ? (SEARCH_HINTS[0] || "") : typedHint');
   });
 
-  it('el brillo de Eventos se pausa por grupo fuera de pantalla', () => {
+  it('el brillo de Eventos se pausa por tarjeta fuera de pantalla', () => {
     const events = read('../views/EventsView.jsx');
-    expect(events).toContain("querySelectorAll('[data-shine-group]')");
+    expect(events).toContain("querySelectorAll('.card-shine')");
     expect(events).toContain("classList.toggle('card-shine-paused', !entry.isIntersecting)");
-    expect(events).toContain('data-shine-group=""');
   });
 });
 

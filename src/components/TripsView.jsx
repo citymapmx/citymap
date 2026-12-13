@@ -621,13 +621,6 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
           se van con ella, como cualquier contenido — nada de colapso
           rápido con maxHeight/opacidad. Solo queda la barra global. ── */}
       <div style={{ background: dark ? "rgba(6,11,20,0.82)" : T.glassBg, backdropFilter: "blur(8px) saturate(140%)", WebkitBackdropFilter: "blur(8px) saturate(140%)", borderBottom: `1px solid ${T.glassBorder}`, paddingTop: 8 }}>
-        <style>{`
-          @keyframes pillGradientFlow {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
-          }
-        `}</style>
         {/* Buscador (INICIO-E3, 4 dic 2026): el estado `searchQ` y el
             filtro por cuerpo ya existían, pero NINGÚN input lo
             alimentaba — en la Revista no se podía buscar nada. Mismo

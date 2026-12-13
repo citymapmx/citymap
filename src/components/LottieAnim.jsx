@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DotLottieReact, setWasmUrl } from '@lottiefiles/dotlottie-react';
 import dotlottieWasmUrl from '@lottiefiles/dotlottie-web/dotlottie-player.wasm?url';
+import { useInViewport } from '../hooks/useInViewport.js';
 
 // El reproductor dotLottie carga su motor WebAssembly: por defecto lo
 // baja de un CDN (jsdelivr/unpkg). Aquí va empaquetado con la app
@@ -40,6 +41,11 @@ export default function LottieAnim({
   testId,
 }) {
   const [fallo, setFallo] = useState(false);
+  // Pausa fuera de pantalla/tapado (13 dic 2026, auditoría de
+  // animaciones): el bucle WASM pintaba en canvas aunque nadie lo
+  // viera. useInViewport ya incluye pestaña oculta y vista opaca
+  // encima; al volver a verse reanuda solo, sin cambio visual.
+  const [viewportRef, inView] = useInViewport();
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
   const instanciaRef = useRef(null);
@@ -77,10 +83,20 @@ export default function LottieAnim({
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   ));
 
+  useEffect(() => {
+    const instancia = instanciaRef.current;
+    if (!instancia) return;
+    try {
+      if (inView) instancia.play?.();
+      else instancia.pause?.();
+    } catch { /* sin motor no hay nada que pausar */ }
+  }, [inView]);
+
   if (fallo || !src) return null;
 
   return (
     <div
+      ref={viewportRef}
       className={className}
       style={{ width, height, lineHeight: 0, ...style }}
       data-testid={testId}
@@ -89,7 +105,7 @@ export default function LottieAnim({
       <DotLottieReact
         src={src}
         loop={loop}
-        autoplay={autoplay && !movimientoReducido}
+        autoplay={autoplay && !movimientoReducido && inView}
         speed={speed}
         dotLottieRefCallback={alRecibirInstancia}
         style={{ width: '100%', height: '100%' }}
