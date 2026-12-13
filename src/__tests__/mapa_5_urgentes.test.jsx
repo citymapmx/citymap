@@ -107,14 +107,15 @@ describe('R2: la bandera no queda colgada sin GPS', () => {
   it('sin GPS el tap pide ubicación, avisa y amplía, pero NO deja la bandera puesta', () => {
     const fnStart = mapViewSrc.indexOf('const startRouteFromCard = () => {');
     const fn = mapViewSrc.slice(fnStart, mapViewSrc.indexOf('};', fnStart));
-    expect(fn).toContain('if (!userCoords) {');
+    // Tanda C: también con ubicación guardada pero no fresca.
+    expect(fn).toContain('if (!userCoords || !userCoordsFresh) {');
     expect(fn).toContain('requestLocation();');
     expect(fn).toContain('toast$("Activa tu ubicación para iniciar la ruta");');
     expect(fn).toContain('setMapFullScreen(true);');
     // El `return` del bloque sin GPS está antes de marcar la bandera:
     // al conceder el permiso después, la navegación no arranca sola;
     // se arranca con otro tap en «Iniciar ruta» (barra de previa).
-    const noGps = fn.slice(fn.indexOf('if (!userCoords) {'));
+    const noGps = fn.slice(fn.indexOf('if (!userCoords || !userCoordsFresh) {'));
     expect(noGps.indexOf('return;')).toBeLessThan(noGps.indexOf('startNavWhenReadyRef.current = mapPin.id')); 
   });
 

@@ -186,7 +186,10 @@ describe('MAPA-NN4: cg_coords con marca de tiempo y frescura', () => {
   it('serializar guarda la marca y el arranque la lee con frescura', () => {
     expect(parseCachedCoords(serializeCachedCoords({ lat: 20.6, lng: -103.4 }, NOW), NOW))
       .toEqual({ lat: 20.6, lng: -103.4 });
-    expect(geoSrc).toContain('parseCachedCoords(localStorage.getItem("cg_coords"))');
+    // Tanda C: al arrancar se pinta la última conocida sin TTL
+    // (parseLastKnownCoords); la frescura de 10 min de
+    // parseCachedCoords sigue mandando para origen de ruta.
+    expect(geoSrc).toContain('parseLastKnownCoords(localStorage.getItem("cg_coords"))');
     expect(geoSrc).toContain('serializeCachedCoords(next)');
     expect(geoSrc).toContain('serializeCachedCoords(coords)');
     expect(geoSrc).not.toContain('JSON.stringify(next)');
@@ -249,7 +252,7 @@ describe('MAPA-N11: al disparar el recálculo no se resetea el paso', () => {
 
 describe('MAPA-M11: cambiar de modo antes del primer fix usa la última posición conocida', () => {
   it('sin fix, el origen es userCoords o el origen actual', () => {
-    expect(mapSrc).toContain('const origin = navPositionRef.current || userCoords || navOrigin;');
+    expect(mapSrc).toContain('const origin = navPositionRef.current || (userCoordsFresh ? userCoords : null) || navOrigin;');
     expect(mapSrc).not.toContain('if (navActive && navPositionRef.current) setNavOrigin(navPositionRef.current);');
   });
 });

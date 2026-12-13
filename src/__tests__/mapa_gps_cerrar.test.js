@@ -8,7 +8,7 @@ const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8');
 describe('Mapa: la ventana de GPS se puede cerrar', () => {
   it('el overlay tiene estado local de descarte', () => {
     expect(mapView).toContain('gpsDismissed');
-    expect(mapView).toContain('setGpsDismissed(false)');
+    expect(mapView).toContain('cg_gps_card_dismissed');
   });
 
   it('el overlay solo se muestra si no hay ubicación ni permiso Y no se cerró', () => {
@@ -16,12 +16,14 @@ describe('Mapa: la ventana de GPS se puede cerrar', () => {
   });
 
   it('hay un botón de cierre que descarta el overlay', () => {
-    expect(mapView).toContain('setGpsDismissed(true)');
+    expect(mapView).toContain('onClick={dismissGpsCard}');
+    expect(mapView).toContain('localStorage.setItem("cg_gps_card_dismissed", "1")');
     expect(mapView).toContain('aria-label={t("cerrar", "Cerrar")}');
   });
 
-  it('al cambiar de ciudad la ventana puede volver a aparecer', () => {
-    expect(mapView).toContain('useEffect(() => { setGpsDismissed(false); }, [activeCity])');
+  it('el cierre se recuerda entre entradas y ciudades (tanda C)', () => {
+    expect(mapView).not.toContain('setGpsDismissed(false)');
+    expect(mapView).toContain('localStorage.getItem("cg_gps_card_dismissed") === "1"');
   });
 
   it('el overlay se desmonta al cerrarse, no se esconde con CSS: los pines quedan tocables', () => {

@@ -9,6 +9,7 @@ import { updateNavigation, splitStepInstruction, bearingFromAnchor, routeStartBe
 import { speakManeuver, stopNavVoice, speechSupported, maneuverSpeechText, createSpokenTracker, primeNavVoices } from "../lib/navVoice.js";
 import { snapNavPosition } from "../lib/navSmoothing.js";
 import { watchCompass, requestCompassPermission, headingDelta } from "../lib/compass.js";
+import { isGeolocationAvailable, watchGeolocation } from "../lib/geolocationSource.js";
 import { filterNearbyByActiveCity, belongsToActiveCity } from "../lib/nearby.js";
 import { getCityCenter } from "../lib/mapCentering.js";
 import { useAppContext } from "../context/AppContext";
@@ -69,7 +70,7 @@ export default function MapView() {
 
   
   
-  const { viewStyle, T, activeCat, setActiveCat, GMap, navigate, userCoords, locationGranted, requestLocation, allNearby, nearbyRadius, setNearbyRadius, setNearbyFilter, nearbyFilter, city, handleCardTap } = ctx;
+  const { viewStyle, T, activeCat, setActiveCat, GMap, navigate, userCoords, userCoordsFresh, locationGranted, requestLocation, allNearby, nearbyRadius, setNearbyRadius, setNearbyFilter, nearbyFilter, city, handleCardTap } = ctx;
   const tz = city?.timezone || "America/Mexico_City";
   const isOpen = (b) => isOpenNow(b, tz);
 
@@ -299,10 +300,13 @@ export default function MapView() {
     // propuesta 1): el avance usa los tramos agrupados
     // (navRouteSteps), no los pasos crudos.
     if (!mapPin || !routeInfo?.steps?.length) return;
-    const origin = originOverride || userCoords || navPositionRef.current;
+    // La última ubicación guardada se pinta sin TTL, pero como
+    // origen de ruta solo vale fresca (<10 min, tanda C): con una
+    // vieja se pide el fix actual y se arranca cuando llegue.
+    const origin = originOverride || (userCoordsFresh ? userCoords : null) || navPositionRef.current;
     if (!origin) {
-      // Sin GPS no hay desde dónde navegar: se pide y se arranca
-      // cuando llegue (requestLocation acepta callback).
+      // Sin GPS fresco no hay desde dónde navegar: se pide y se
+      // arranca cuando llegue (requestLocation acepta callback).
       requestLocation((coords) => startNavigation(coords));
       return;
     }
@@ -387,7 +391,7 @@ export default function MapView() {
     // bandera puesta — si quedara, al conceder el permiso después la
     // navegación arrancaría sola. Se arranca solo con otro tap en
     // «Iniciar ruta» (barra de vista previa).
-    if (!userCoords) {
+    if (!userCoords || !userCoordsFresh) {
       requestLocation();
       toast$("Activa tu ubicación para iniciar la ruta");
       setMapFullScreen(true);
@@ -440,12 +444,12 @@ export default function MapView() {
   // modo. Llegada (menos de 25 m restantes): se sale de navegación.
   useEffect(() => {
     if (!navActive) return;
-    if (!navigator.geolocation) {
+    if (!isGeolocationAvailable()) {
       toast$("Tu dispositivo no permite ubicación");
       setNavActive(false);
       return;
     }
-    const watchId = navigator.geolocation.watchPosition(
+    const stopWatch = watchGeolocation(
       (pos) => {
         const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         // Precisión del fix (E3): un fix con accuracy mala (túnel,
@@ -594,7 +598,7 @@ export default function MapView() {
       },
       { enableHighAccuracy: !navLowAccuracy, maximumAge: 0, timeout: navLowAccuracy ? 30000 : 15000 }
     );
-    return () => navigator.geolocation.clearWatch(watchId);
+    return stopWatch;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navActive, navLowAccuracy]);
 
@@ -984,7 +988,7 @@ export default function MapView() {
     // la ruta se recalculaba desde el origen viejo; sin fix, el origen
     // es la última posición conocida (userCoords) o el origen actual.
     if (navActive) {
-      const origin = navPositionRef.current || userCoords || navOrigin;
+      const origin = navPositionRef.current || (userCoordsFresh ? userCoords : null) || navOrigin;
       if (origin) setNavOrigin(origin);
     }
     setRouteMode(mode);
@@ -1286,10 +1290,16 @@ export default function MapView() {
   // sale: arranca la navegación en un toque (1 dic 2026).
   const hideRouteButton = mapFullScreen;
 
-  // La ventana de GPS se puede cerrar: queda oculta por la sesión y vuelve
-  // a aparecer al cambiar de ciudad.
-  const [gpsDismissed, setGpsDismissed] = useState(false);
-  useEffect(() => { setGpsDismissed(false); }, [activeCity]);
+  // La ventana de GPS se puede cerrar y el cierre se recuerda
+  // (tanda C, 13 dic 2026): antes volvía en cada entrada al mapa y
+  // al cambiar de ciudad, como si nunca se hubiera cerrado.
+  const [gpsDismissed, setGpsDismissed] = useState(() => {
+    try { return localStorage.getItem("cg_gps_card_dismissed") === "1"; } catch { return false; }
+  });
+  const dismissGpsCard = () => {
+    setGpsDismissed(true);
+    try { localStorage.setItem("cg_gps_card_dismissed", "1"); } catch { /* Storage es opcional. */ }
+  };
 
   // Sin animación de entrada ni de salida si el usuario prefiere reducir
   // movimiento (la clase .scale-in-center ya se apaga sola por CSS).
@@ -1549,7 +1559,7 @@ export default function MapView() {
             {!userCoords && !locationGranted && !gpsDismissed && (
               <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", zIndex: 15 }}>
               <div className="scale-in-center" style={{ background: T.white, padding: "16px 20px", borderRadius: 20, boxShadow: "0 12px 32px rgba(0,0,0,0.2)", display: "flex", flexDirection: "column", alignItems: "center", gap: 10, maxWidth: 260, textAlign: "center", border: `1px solid ${T.border}`, position: "relative" }}>
-                <button type="button" aria-label={t("cerrar", "Cerrar")} onClick={() => setGpsDismissed(true)} className="glass-touch" style={{ position: "absolute", top: 8, right: 8, width: 28, height: 28, borderRadius: "50%", border: 0, background: "transparent", color: T.sub, fontSize: 16, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
+                <button type="button" aria-label={t("cerrar", "Cerrar")} onClick={dismissGpsCard} className="glass-touch" style={{ position: "absolute", top: 8, right: 8, width: 28, height: 28, borderRadius: "50%", border: 0, background: "transparent", color: T.sub, fontSize: 16, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>✕</button>
                 <div style={{ fontWeight: 800, fontSize: 14, color: T.text }}>{t("que_hay_cerca", "¿Qué hay cerca?")}</div>
                 <div style={{ fontSize: 12, color: T.sub, lineHeight: 1.3 }}>{t("activa_ubicacion_desc", "Activa tu ubicación para explorar lugares a tu alrededor.")}</div>
                 <button className="press" onClick={() => { localStorage.removeItem("cg_manual_city"); requestLocation(); }} style={{ background: "#0ea5e9", color: "#fff", border: "none", padding: "8px 20px", borderRadius: 20, fontSize: 13, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: 6, marginTop: 2 }}>
