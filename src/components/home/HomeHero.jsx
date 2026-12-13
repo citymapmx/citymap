@@ -374,14 +374,14 @@ export default memo(function HomeHero({
                    (pista #374151, palabra azul #1D4ED8, tecleado
                    #111827, lupa #1F2937). El modo OSCURO queda con la
                    variante D: celeste rgba(56,150,255,0.45) →
-                   rgba(45,45,49,0.72) → violeta rgba(150,90,255,0.40),
+                   rgba(6,11,20,0.72) → violeta rgba(150,90,255,0.40),
                    blur 8px + saturate(140%) (cristal leve, 11 dic 2026), borde
                    rgba(147,197,253,0.38), texto #FFFFFF, pista #CCD6E4,
                    palabra azul #60A5FA, lupa #DBEAFE. El subtítulo
                    rotativo no se toca (el dado del botón sí se cambió el
                    6 dic 2026 por la mini ruleta, opción 2 de
                    propuestas-boton-ruleta). */
-                background: ${dark ? 'linear-gradient(115deg, rgba(56,150,255,0.45), rgba(45,45,49,0.72) 55%, rgba(150,90,255,0.40))' : '#FFFFFF'};
+                background: ${dark ? 'linear-gradient(115deg, rgba(56,150,255,0.45), rgba(6,11,20,0.72) 55%, rgba(150,90,255,0.40))' : '#FFFFFF'};
                 backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'};
                 -webkit-backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'};
                 box-shadow: ${dark ? '0 4px 12px rgba(0,0,0,0.1)' : '0 4px 16px rgba(96,165,250,0.25)'};
@@ -502,7 +502,7 @@ export default memo(function HomeHero({
     {moreOpen && createPortal((
       <div role="dialog" aria-modal="true" aria-label={t("home_todas_categorias", "Todas las categorías")} style={{ position: "fixed", inset: 0, zIndex: 100000, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
         <div aria-hidden="true" onClick={() => setMoreOpen(false)} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)" }} />
-        <div style={{ position: "relative", width: "100%", maxWidth: 560, maxHeight: "70vh", overflowY: "auto", background: dark ? "#1A1A1A" : "#FFFFFF", color: dark ? "#F4F4F5" : "#18181B", borderRadius: "24px 24px 0 0", padding: "8px 16px calc(16px + env(safe-area-inset-bottom, 0px))", boxShadow: "0 -8px 32px rgba(0,0,0,0.3)" }}>
+        <div style={{ position: "relative", width: "100%", maxWidth: 560, maxHeight: "70vh", overflowY: "auto", background: dark ? "#0C1424" : "#FFFFFF", color: dark ? "#F4F4F5" : "#18181B", borderRadius: "24px 24px 0 0", padding: "8px 16px calc(16px + env(safe-area-inset-bottom, 0px))", boxShadow: "0 -8px 32px rgba(0,0,0,0.3)" }}>
           <div aria-hidden="true" style={{ width: 40, height: 4, borderRadius: 999, background: dark ? "rgba(255,255,255,0.25)" : "rgba(0,0,0,0.2)", margin: "4px auto 12px" }} />
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
             <span style={{ fontSize: 17, fontWeight: 800 }}>{t("home_todas_categorias", "Todas las categorías")}</span>

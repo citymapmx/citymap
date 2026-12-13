@@ -14,7 +14,7 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 describe('cristal leve: barra inferior', () => {
   it('fondo 82 % y blur 8 en claro y oscuro, misma altura y pestañas', () => {
     const nav = read('../components/BottomNav.jsx');
-    expect(nav).toContain('background: dark ? "rgba(45,45,49,0.82)" : "rgba(255,255,255,0.82)"');
+    expect(nav).toContain('background: dark ? "rgba(6,11,20,0.82)" : "rgba(255,255,255,0.82)"');
     expect(nav).toContain('backdropFilter: "blur(8px)"');
     expect(nav).toContain('WebkitBackdropFilter: "blur(8px)"');
     expect(nav).not.toContain('blur(24px)');
@@ -41,10 +41,10 @@ describe('cristal leve: cabeceras y bandas permanentes', () => {
     }
   });
 
-  it('el glassBg claro sube a 82 % y el oscuro se queda en 92 %', () => {
+  it('el glassBg claro sube a 82 % y el oscuro lleva el tono del recuadro', () => {
     const constants = read('../lib/constants.js');
     expect(constants).toContain('glassBg:  "rgba(255,255,255,0.82)"');
-    expect(constants).toContain('glassBg:  "rgba(31,31,31,0.92)"');
+    expect(constants).toContain('glassBg:  "rgba(6,11,20,0.82)"');
   });
 
   it('barra superior fuera del inicio: oscuro 82 % con blur 8 al bajar', () => {
@@ -56,7 +56,7 @@ describe('cristal leve: cabeceras y bandas permanentes', () => {
 
   it('píldora buscador: hero oscuro más sólido con blur 8, claro intacto', () => {
     const hero = read('../components/home/HomeHero.jsx');
-    expect(hero).toContain("'linear-gradient(115deg, rgba(56,150,255,0.45), rgba(45,45,49,0.72) 55%, rgba(150,90,255,0.40))'");
+    expect(hero).toContain("'linear-gradient(115deg, rgba(56,150,255,0.45), rgba(6,11,20,0.72) 55%, rgba(150,90,255,0.40))'");
     expect(hero).toContain("backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'};");
     expect(hero).toContain("-webkit-backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'};");
     expect(hero).not.toContain('blur(24px)');
@@ -64,7 +64,7 @@ describe('cristal leve: cabeceras y bandas permanentes', () => {
 
   it('píldora del muro global: 82 % y blur 8 en los dos modos', () => {
     const wall = read('../views/GlobalHomeView.jsx');
-    expect(wall).toContain("background: ${dark ? 'rgba(45,45,49,0.82)' : 'rgba(255,255,255,0.82)'};");
+    expect(wall).toContain("background: ${dark ? 'rgba(6,11,20,0.82)' : 'rgba(255,255,255,0.82)'};");
     expect(wall).toContain('backdrop-filter: blur(8px);');
     expect(wall).toContain('-webkit-backdrop-filter: blur(8px);');
     expect(wall).not.toContain('blur(24px)');

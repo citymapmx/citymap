@@ -419,7 +419,7 @@ describe('MenuCarousel: contrato del componente', () => {
     // veía en blanco mientras cargaba (el <img> es transparente hasta
     // que llega y detrás solo estaba la tarjeta). El contenedor de la
     // foto lleva fondo propio en ambos modos.
-    expect(src).toContain('background: dark ? "#232326" : "#d9dee6"');
+    expect(src).toContain('background: dark ? "#16233A" : "#d9dee6"');
     // La foto llena el contenedor; sin foto se usa el mismo fondo.
     expect(src).toContain('width: "100%", height: "100%", objectFit: "cover"');
   });

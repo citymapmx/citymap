@@ -514,7 +514,7 @@ export default function DetailView() {
         style={{ width: "100%", maxWidth: 600, height: "100%", overflowY: "auto", overflowX: "hidden", background: T.bg, position: "relative", boxShadow: "0 0 40px rgba(0,0,0,0.1)" }}
       >
         {/* Header Image Full Bleed */}
-            <div style={{ height: (business.banner_url || business.photos?.[0]?.url || business.logo_url) ? (isElite ? "40vh" : 300) : 64, position: "relative", background: dark ? "#232326" : "#E5E7EB", overflow: "hidden", flexShrink: 0 }}>
+            <div style={{ height: (business.banner_url || business.photos?.[0]?.url || business.logo_url) ? (isElite ? "40vh" : 300) : 64, position: "relative", background: dark ? "#16233A" : "#E5E7EB", overflow: "hidden", flexShrink: 0 }}>
               {(business.banner_url || business.photos?.[0]?.url || business.logo_url) && <img src={getThumbUrl(heroUrl, 1200, 900)} srcSet={getThumbSrcSet(heroUrl, SRCSET_BANNER, 900)} sizes="(max-width: 600px) 100vw, 600px" decoding="async" alt={t('detalle_foto_de', 'Foto de {nombre}').replace('{nombre}', business.name)} style={{ width: "100%", height: "100%", objectFit: "cover", backgroundColor: "transparent" }} />}
               {isElite && <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "50%", background: "linear-gradient(to top, #111111 0%, rgba(17,17,17,0) 100%)" }} />}
               <div style={{ position: "absolute", top: safeAreaTop(12), left: 16, right: 16, display: "flex", justifyContent: "space-between", alignItems: "center", zIndex: 20 }}>
@@ -1400,7 +1400,7 @@ export default function DetailView() {
               onClick={(e) => e.stopPropagation()}
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              style={{ background: dark ? '#232326' : '#FFFFFF', width: '100%', maxWidth: 320, borderRadius: 24, padding: '32px 24px', textAlign: 'center', boxShadow: '0 24px 48px rgba(0,0,0,0.2)', boxSizing: 'border-box' }}
+              style={{ background: dark ? '#16233A' : '#FFFFFF', width: '100%', maxWidth: 320, borderRadius: 24, padding: '32px 24px', textAlign: 'center', boxShadow: '0 24px 48px rgba(0,0,0,0.2)', boxSizing: 'border-box' }}
             >
               {/* Logo en círculo BLANCO con cover + zoom 1.12 (nov 2026,
                   Jonathan: debe verse como en el perfil, donde el
@@ -1413,7 +1413,7 @@ export default function DetailView() {
                   zoom 1.12 lo lleva al borde sin recortar el texto
                   («TOSTADAS DE ATÚN», «KAVA», «BAKERY COFFEE &
                   BRUNCH» intactos). Zoom mayor (1.25+) sí recorta. */}
-              <div style={{ width: 80, height: 80, borderRadius: '50%', background: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', boxShadow: '0 4px 12px rgba(0,0,0,0.08)', overflow: 'hidden', border: `3px solid ${dark ? '#232326' : '#FFFFFF'}`, boxSizing: 'border-box' }}>
+              <div style={{ width: 80, height: 80, borderRadius: '50%', background: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', boxShadow: '0 4px 12px rgba(0,0,0,0.08)', overflow: 'hidden', border: `3px solid ${dark ? '#16233A' : '#FFFFFF'}`, boxSizing: 'border-box' }}>
                 {(business.logo_url || business.logo) ? (
                   // Logo con prioridad (hallazgo #7): antes era un <img>
                   // plano con el original entero (132 KB en Carrito La
@@ -1451,7 +1451,7 @@ export default function DetailView() {
                     localStorage.setItem(`intent_${business.id}`, 'local'); navigate(buildMenuPath(business.city_slug || activeCity, cleanSlug, cities));
                   }}
                   className="press"
-                  style={{ width: '100%', padding: '16px', background: dark ? '#18181B' : '#FAFAFA', border: `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}`, borderRadius: 16, color: dark ? '#FAFAFA' : '#18181B', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}
+                  style={{ width: '100%', padding: '16px', background: dark ? '#18181B' : '#FAFAFA', border: `1px solid ${dark ? '#22314D' : '#E4E4E7'}`, borderRadius: 16, color: dark ? '#FAFAFA' : '#18181B', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}
                 >
                   <span style={{ fontSize: 24 }}>🍽️</span>
                   {t('detalle_estoy_local', 'Estoy en el local')}
@@ -1464,7 +1464,7 @@ export default function DetailView() {
                     localStorage.setItem(`intent_${business.id}`, 'delivery'); navigate(buildMenuPath(business.city_slug || activeCity, cleanSlug, cities));
                   }}
                   className="press"
-                  style={{ width: '100%', padding: '16px', background: dark ? '#18181B' : '#FAFAFA', border: `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}`, borderRadius: 16, color: dark ? '#FAFAFA' : '#18181B', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}
+                  style={{ width: '100%', padding: '16px', background: dark ? '#18181B' : '#FAFAFA', border: `1px solid ${dark ? '#22314D' : '#E4E4E7'}`, borderRadius: 16, color: dark ? '#FAFAFA' : '#18181B', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}
                 >
                   <img src="/pedido.png" alt={t('detalle_para_llevar_corto', 'Para llevar')} style={{ width: 24, height: 24, objectFit: 'contain' }} />
                   {t('detalle_para_llevar', 'Para llevar / Domicilio')}

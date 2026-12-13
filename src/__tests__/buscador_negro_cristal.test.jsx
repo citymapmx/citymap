@@ -26,7 +26,7 @@ describe('buscador del hero con cristal tintado (D en oscuro, C+A en claro)', ()
     // Oscuro: celeste → gris oscuro → violeta. Claro: blanco sólido
     // #FFFFFF (la D en claro quedó reemplazada por la C).
     // Blur 24px + saturate(160%) solo en oscuro.
-    expect(heroSrc).toContain('linear-gradient(115deg, rgba(56,150,255,0.45), rgba(45,45,49,0.72) 55%, rgba(150,90,255,0.40))');
+    expect(heroSrc).toContain('linear-gradient(115deg, rgba(56,150,255,0.45), rgba(6,11,20,0.72) 55%, rgba(150,90,255,0.40))');
     expect(heroSrc).toContain("' : '#FFFFFF'");
     expect(heroSrc).toContain("backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'};");
     // Bordes: D en oscuro, C en claro; el borde viejo del cristal
@@ -35,7 +35,7 @@ describe('buscador del hero con cristal tintado (D en oscuro, C+A en claro)', ()
     expect(heroSrc).toContain("1.5px solid #C7D6F5");
     expect(heroSrc).not.toContain('1px solid rgba(255,255,255,0.14)');
     // Ya no hay píldora negra en el hero ni borde claro sólido.
-    expect(heroSrc).not.toContain('rgba(45,45,49,0.55)');
+    expect(heroSrc).not.toContain('rgba(6,11,20,0.55)');
     expect(heroSrc).not.toContain("1px solid #ECEFF2");
     expect(heroSrc).not.toContain("1px solid #3F3F46");
   });
@@ -56,7 +56,7 @@ describe('buscador del hero con cristal tintado (D en oscuro, C+A en claro)', ()
   });
 
   it('el selector de ciudad no se tocó (solo se copiaron sus valores)', () => {
-    expect(pickerSrc).toContain('background: dark ? "#2D2D31" : "#FFFFFF"');
+    expect(pickerSrc).toContain('background: dark ? "#16233A" : "#FFFFFF"');
     expect(pickerSrc).toContain('hintText.slice(0, 7)');
     expect(pickerSrc).toContain('hintText.slice(7)');
     expect(pickerSrc).toContain('"#2563EB"');
@@ -70,7 +70,7 @@ describe('buscador del hero con cristal tintado (D en oscuro, C+A en claro)', ()
     // lugar del azul marino (6,11,20), que daba el tinte gris-azulado.
     expect(heroSrc).toContain('rgba(0,0,0,0.48) 0%, rgba(0,0,0,0.40) 45%, rgba(0,0,0,0.48) 100%');
     expect(heroSrc).toContain('rgba(0,0,0,0.40) 0%, rgba(0,0,0,0.32) 45%, rgba(0,0,0,0.42) 100%');
-    expect(heroSrc).not.toContain('rgba(6,11,20');
+    expect(heroSrc).not.toContain('rgba(45,45,49');
     expect(heroSrc).not.toContain('rgba(0,0,0,0.60)');
     expect(heroSrc).not.toContain('rgba(0,0,0,0.65)');
   });

@@ -107,7 +107,7 @@ describe('Menú personalizado: BusinessStore aplica el estilo (PR #291)', () => 
     // hallazgo #4, nov 2026) y en el borde del logo: ninguna sección
     // pinta ya un fondo distinto (ver el bloque del degradado parejo).
     expect(src).toContain('menuTheme.firstColor');
-    expect(src).toContain("background: menuTheme ? menuTheme.firstColor : (dark ? '#18181B' : '#FFFFFF')");
+    expect(src).toContain("background: menuTheme ? menuTheme.firstColor : (dark ? '#060B14' : '#FFFFFF')");
     expect(src).toContain('menuTheme ? menuTheme.primary : (dark');
     expect(src).toContain('menuTheme ? menuTheme.onPrimary');
     expect(src).toContain("menuTheme ? menuTheme.primary : '#3F3F46'");
@@ -123,12 +123,12 @@ describe('Menú personalizado: BusinessStore aplica el estilo (PR #291)', () => 
   it('sin estilo: el render es idéntico al actual (los fallbacks siguen en el código)', () => {
     const src = read('../components/store/BusinessStore.jsx');
     // Fondo, encabezado, píldora, título y precio conservan su valor de hoy.
-    expect(src).toContain("dark ? '#18181B' : '#FAFAFA'");
-    expect(src).toContain("dark ? '#18181B' : '#FFFFFF'");
+    expect(src).toContain("dark ? '#060B14' : '#FAFAFA'");
+    expect(src).toContain("dark ? '#060B14' : '#FFFFFF'");
     expect(src).toContain("dark ? '#FFFFFF' : '#111111'");
     expect(src).toContain("dark ? '#F87171' : '#EF4444'");
     expect(src).toContain("dark ? '#FAFAFA' : '#111827'");
-    expect(src).toContain("background: dark ? '#232326' : '#FFFFFF'");
+    expect(src).toContain("background: dark ? '#16233A' : '#FFFFFF'");
   });
 });
 
@@ -328,7 +328,7 @@ describe('Menú público: el tema se adapta a todo (encabezado, píldoras, texto
     // El único degradado es el de la tarjeta de la página; el área del
     // banner ya no repite el degradado (antes lo reiniciaba y el encabezado
     // se veía rosa→morado mientras el resto era naranja→rosa).
-    expect(src).toContain("background: menuTheme ? menuTheme.background : (dark ? '#18181B' : '#FAFAFA')");
+    expect(src).toContain("background: menuTheme ? menuTheme.background : (dark ? '#060B14' : '#FAFAFA')");
     expect(src).toContain("color: menuTheme ? menuTheme.text : (dark ? '#FFFFFF' : '#111111')");
     // Dirección, separador y pin en el texto del tema atenuado.
     expect(src).toContain("menuTheme ? menuHexAlpha(menuTheme.text, 'B3')");
@@ -553,7 +553,7 @@ describe('Menú público: un solo degradado parejo en toda la página (no por pa
     // repita el degradado (nov 2026, error 3; hallazgo #2).
     const uses = src.match(/menuTheme \? menuTheme\.background/g) || [];
     expect(uses.length).toBe(1);
-    expect(src).toContain("background: menuTheme ? menuTheme.background : (dark ? '#18181B' : '#FAFAFA')");
+    expect(src).toContain("background: menuTheme ? menuTheme.background : (dark ? '#060B14' : '#FAFAFA')");
     const screen = read('../components/store/MenuLoadingScreen.jsx');
     expect(screen).toContain('menuTheme.background');
     // La primera parada sólida como fondo vive SOLO en la barra fija: el
@@ -591,7 +591,7 @@ describe('Menú público: un solo degradado parejo en toda la página (no por pa
     // Con estilo, fondo sólido con la primera parada del degradado (el
     // diseño documentado en menuColorStyles): el sólido opaco tapa las
     // tarjetas que pasan por debajo, que era el trabajo del blur.
-    expect(stickyBlock).toContain("background: menuTheme ? menuTheme.firstColor : (dark ? '#18181B' : '#FFFFFF')");
+    expect(stickyBlock).toContain("background: menuTheme ? menuTheme.firstColor : (dark ? '#060B14' : '#FFFFFF')");
     // Sin blur: el blur(12px) repintaba la zona en cada frame al bajar
     // (hallazgo #4, nov 2026). La píldora de horario (blur 4px) y los
     // toasts no se tocan: no se mueven al hacer scroll.
@@ -602,9 +602,9 @@ describe('Menú público: un solo degradado parejo en toda la página (no por pa
 
   it('sin estilo, la página queda igual que hoy: la barra y el banner conservan sus fondos sólidos', () => {
     const src = read('../components/store/BusinessStore.jsx');
-    expect(src).toContain("background: menuTheme ? menuTheme.firstColor : (dark ? '#18181B' : '#FFFFFF')");
+    expect(src).toContain("background: menuTheme ? menuTheme.firstColor : (dark ? '#060B14' : '#FFFFFF')");
     expect(src).toContain("background: menuTheme ? 'transparent' : '#232326'");
-    expect(src).toContain("background: menuTheme ? menuTheme.background : (dark ? '#18181B' : '#FAFAFA')");
+    expect(src).toContain("background: menuTheme ? menuTheme.background : (dark ? '#060B14' : '#FAFAFA')");
   });
 
   it('textos clave legibles sobre el degradado único: Atardecer (el guardado de Carrito La Paz), Esmeralda (oscuro) y Crema (claro)', () => {

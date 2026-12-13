@@ -19,7 +19,7 @@ const navSrc = readFileSync(new URL('../components/BottomNav.jsx', import.meta.u
 
 describe('barra de navegación: cristal oscuro en modo oscuro (propuesta A)', () => {
   it('el fondo es el cristal del buscador en modo oscuro', () => {
-    expect(navSrc).toContain('background: dark ? "rgba(45,45,49,0.82)" : "rgba(255,255,255,0.82)"');
+    expect(navSrc).toContain('background: dark ? "rgba(6,11,20,0.82)" : "rgba(255,255,255,0.82)"'); // tono del recuadro de Eventos (13 dic 2026)
     expect(navSrc).toContain('backdropFilter: "blur(8px)"');
     expect(navSrc).toContain('WebkitBackdropFilter: "blur(8px)"');
     expect(navSrc).toContain('borderTop: dark ? "1px solid rgba(255,255,255,0.14)" : "1px solid rgba(0,0,0,0.08)"');
@@ -53,6 +53,6 @@ describe('barra de navegación: cristal oscuro en modo oscuro (propuesta A)', ()
   it('el punto rojo de notificaciones sigue con su borde oscuro en oscuro', () => {
     expect(navSrc).toContain('unreadNotifCount');
     expect(navSrc).toContain('#FF3B30');
-    expect(navSrc).toContain('border: dark ? "1.5px solid #2D2D31" : "1.5px solid #FFFFFF"');
+    expect(navSrc).toContain('border: dark ? "1.5px solid #0C1424" : "1.5px solid #FFFFFF"');
   });
 });

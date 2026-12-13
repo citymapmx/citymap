@@ -132,8 +132,8 @@ describe('pantalla de error del inicio (11 dic 2026)', () => {
     setup();
     ui.dark = true;
     const html = renderToStaticMarkup(<LoadFailureView error={new Error('boom')} fullPage />);
-    expect(html).toContain('background:#18181B');
-    expect(html).toContain('background:#1F1F1F');
+    expect(html).toContain('background:#060B14');
+    expect(html).toContain('background:#0C1424');
     expect(html).toContain('/logo-brand.png');
   });
 

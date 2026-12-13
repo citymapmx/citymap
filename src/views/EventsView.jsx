@@ -719,7 +719,7 @@ export default function EventsView() {
                           como una sola pieza. */}
                       <div className={newBatchIds?.has(ev.id) ? 'scale-in-ver-top' : cascadeDelayById?.has(ev.id) ? 'cascade-in' : undefined} style={{ position: 'relative', ...(cascadeDelayById?.has(ev.id) ? { animationDelay: `${cascadeDelayById.get(ev.id)}s` } : {}) }}>
                       <button type="button" {...tapFor(ev.id, () => handleEventTap(ev))} aria-label={`${localizedTitle(ev, lang) || 'Evento'}. ${fmtCardDate(ev)}`} className={"event-list-card" + (!dark ? " card-shine" : "")} style={{ display:'block', width:'100%', textAlign:'left', border:0, padding:0, background:'transparent', color:T.text, cursor:'pointer', fontFamily:'inherit' }}>
-                        <div style={{ aspectRatio:'5 / 7', position:'relative', overflow:'hidden', background:dark ? '#23252b' : '#edf0f4' }}>
+                        <div style={{ aspectRatio:'5 / 7', position:'relative', overflow:'hidden', background:dark ? '#0C1424' : '#edf0f4' }}>
                           {/* La foto LLENA la tarjeta (cover, PR #153): sin
                               bandas ni fondo difuminado. Un póster vertical
                               apenas recorta en la tarjeta 5:7; una foto

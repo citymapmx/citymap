@@ -35,7 +35,7 @@ export default function EventPoster({ src, alt = '', dark = false }) {
     // imagen llega, minHeight baja a 0 con una transición suave y el
     // contenedor se ciñe al alto natural del póster, sin banda gris
     // debajo y sin salto brusco.
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', width: '100%', overflow: 'hidden', minHeight: sized ? 0 : 360, transition: 'min-height 300ms ease', background: dark ? '#232326' : '#E5E7EB' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', width: '100%', overflow: 'hidden', minHeight: sized ? 0 : 360, transition: 'min-height 300ms ease', background: dark ? '#16233A' : '#E5E7EB' }}>
       {hasPreview && (
         <img
           src={previewSrc}

@@ -131,7 +131,7 @@ describe('tarjeta «Evento guardado» centrada (opción A)', () => {
 
   it('en modo oscuro sigue el tema sin cambiar el aspecto claro', () => {
     const html = render(MOCHAKK, { dark: true });
-    expect(html).toContain('background:#1F1F1F'); // T.white oscuro
+    expect(html).toContain('background:#0C1424'); // T.white oscuro
     expect(html).toContain('background:rgba(255,45,85,.16)'); // círculo del corazón
     expect(html).toContain('background:#E4E4E7'); // primario T.greenD oscuro
     expect(html).toContain('fill="#FF2D55"');

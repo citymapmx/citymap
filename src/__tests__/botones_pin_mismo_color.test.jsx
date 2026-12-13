@@ -19,7 +19,7 @@ describe('botones de la tarjeta del pin del mismo color por modo (2 dic 2026)', 
     // getT en constants.js: oscuro texto casi blanco sobre fondo
     // casi negro; claro texto casi negro sobre fondo blanco.
     expect(constantsSrc).toContain('text:     "#F4F4F5"');
-    expect(constantsSrc).toContain('bg:       "#18181B"');
+    expect(constantsSrc).toContain('bg:       "#060B14"');
     expect(constantsSrc).toContain('text:     "#0F1A14"');
     expect(constantsSrc).toContain('bg:       "#FFFFFF"');
     // navT es T fuera de navegación (NAVT, la paleta clara, solo

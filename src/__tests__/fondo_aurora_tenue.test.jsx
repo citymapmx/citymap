@@ -183,14 +183,14 @@ describe('fondo con aurora en todo el fondo', () => {
         expect(block).toContain('rgba(56,150,255,0.45)');
         expect(block).toContain("'#FFFFFF'");
         expect(block).not.toContain('rgba(125,199,255,0.48)');
-        expect(block).not.toContain('rgba(45,45,49,0.55)');
+        expect(block).not.toContain('rgba(6,11,20,0.55)');
         expect(block).not.toContain('rgba(255,255,255,0.55)');
         expect(block).toContain("1px solid rgba(147,197,253,0.38)");
         expect(block).toContain("1.5px solid #C7D6F5");
         expect(src).toContain("color: ${dark ? '#FFFFFF' : '#111827'} !important;");
       } else {
         // Translúcido (no sólido): la foto se ve a través.
-        expect(block).toContain('rgba(45,45,49,0.82)');
+        expect(block).toContain('rgba(6,11,20,0.82)');
         expect(block).toContain('rgba(255,255,255,0.82)');
         expect(src).toContain("color: ${dark ? '#F4F4F5' : '#111'} !important;");
       }
@@ -223,7 +223,7 @@ describe('fondo con aurora en todo el fondo', () => {
     expect(hero).toContain('rgba(0,0,0,0.40)');
     expect(hero).toContain('rgba(0,0,0,0.32)');
     expect(hero).toContain('rgba(0,0,0,0.42)');
-    expect(hero).not.toContain('rgba(6,11,20');
+    expect(hero).not.toContain('rgba(45,45,49');
     // En modo claro el degradado es negro ligero (legibilidad sobre fotos).
     expect(hero).toContain('rgba(0,0,0,0.48)');
     expect(hero).toContain('rgba(0,0,0,0.40)');

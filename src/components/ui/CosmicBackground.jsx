@@ -18,7 +18,7 @@ const CosmicBackground = ({ light = false, paused = false }) => {
   }, []);
   const animationPlayState = paused || hidden ? "paused" : "running";
   return (
-    <div style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", zIndex: 0, background: light ? "transparent" : "#0F172A", overflow: "hidden", pointerEvents: "none" }}>
+    <div style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", zIndex: 0, background: light ? "transparent" : "#060B14", overflow: "hidden", pointerEvents: "none" }}>
       {/* Fondo oscuro con aurora boreal en TODO el fondo (29 nov 2026,
           elección de Jonathan: «La aurora es todo el fondo»).
 

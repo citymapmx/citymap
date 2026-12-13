@@ -66,7 +66,7 @@ describe('degradado del hero sobre la foto de ciudad', () => {
     }
     expect(darkStops.find((s) => s.pos === 45).alpha).toBeGreaterThanOrEqual(0.3);
     // Ya no hay azul marino (6,11,20): era lo que daba el tinte gris.
-    expect(hero).not.toContain('rgba(6,11,20');
+    expect(hero).not.toContain('rgba(45,45,49');
   });
 
   // El fundido inferior viejo (solo oscuro, a #18181B) se quitó el

@@ -267,7 +267,7 @@ export default function ProductModal({ product, businessId, onClose, T, menuInte
         </div>
 
         {(sortedOptions.length > 0 || menuIntent !== 'local') && (
-          <div style={{ height: 8, background: T.dark ? '#232326' : '#FAFAFA', borderTop: `1px solid ${T.border}`, borderBottom: `1px solid ${T.border}` }} />
+          <div style={{ height: 8, background: T.dark ? '#16233A' : '#FAFAFA', borderTop: `1px solid ${T.border}`, borderBottom: `1px solid ${T.border}` }} />
         )}
 
         {/* Options */}
@@ -538,7 +538,7 @@ export default function ProductModal({ product, businessId, onClose, T, menuInte
               )}
 
               {(menuIntent !== 'local' || index < arr.length - 1) && (
-                <div style={{ height: 8, background: T.dark ? '#232326' : '#FAFAFA', borderTop: `1px solid ${T.border}`, borderBottom: `1px solid ${T.border}` }} />
+                <div style={{ height: 8, background: T.dark ? '#16233A' : '#FAFAFA', borderTop: `1px solid ${T.border}`, borderBottom: `1px solid ${T.border}` }} />
               )}
             </div>
           );

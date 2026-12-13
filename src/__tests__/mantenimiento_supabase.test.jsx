@@ -50,7 +50,7 @@ describe('pantalla de mantenimiento', () => {
   it('en modo oscuro el fondo es oscuro y en claro es blanco', () => {
     const darkHtml = renderToStaticMarkup(<MaintenanceScreen dark />);
     const lightHtml = renderToStaticMarkup(<MaintenanceScreen dark={false} />);
-    expect(darkHtml).toContain('background:#18181B');
+    expect(darkHtml).toContain('background:#060B14');
     expect(lightHtml).toContain('background:#FFFFFF');
   });
 

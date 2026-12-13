@@ -99,7 +99,7 @@ function MenuCarouselPlaceholder({ height, skeleton, dark, T, viewportRef }) {
       {skeleton && (
         <>
           <div style={{ borderRadius: 14, overflow: "hidden", display: "flex", height: MENU_CAROUSEL_CARD_HEIGHT, background: T.card, border: `1px solid ${T.border}`, boxSizing: "border-box" }}>
-            <div style={{ width: "58%", height: "100%", flexShrink: 0, background: dark ? "#232326" : "#d9dee6" }} />
+            <div style={{ width: "58%", height: "100%", flexShrink: 0, background: dark ? "#16233A" : "#d9dee6" }} />
             <div style={{ flex: 1, minWidth: 0, padding: "12px", display: "flex", flexDirection: "column", justifyContent: "center", gap: 8, background: "#18181B" }}>
               <div style={{ height: 15, width: "82%", borderRadius: 4, background: "rgba(255,255,255,0.22)" }} />
               <div style={{ height: 11, width: "55%", borderRadius: 4, background: "rgba(255,255,255,0.14)" }} />
@@ -434,7 +434,7 @@ export default function MenuCarousel({ T }) {
               // hasta que llega y detrás solo estaba la tarjeta blanca en
               // modo claro). Mientras carga se ve el gris; al cargar, la
               // foto lo tapa por completo.
-              <div aria-hidden="true" style={{ width: "58%", height: "100%", flexShrink: 0, background: dark ? "#232326" : "#d9dee6", position: "relative", overflow: "hidden" }}>
+              <div aria-hidden="true" style={{ width: "58%", height: "100%", flexShrink: 0, background: dark ? "#16233A" : "#d9dee6", position: "relative", overflow: "hidden" }}>
                 <OptimizedImage
                   src={getThumbUrl(item.photo, 400)}
                   widthRequest={400}
@@ -446,7 +446,7 @@ export default function MenuCarousel({ T }) {
                 />
               </div>
             ) : (
-              <div aria-hidden="true" style={{ width: "58%", height: "100%", background: dark ? "#232326" : "#d9dee6", flexShrink: 0 }} />
+              <div aria-hidden="true" style={{ width: "58%", height: "100%", background: dark ? "#16233A" : "#d9dee6", flexShrink: 0 }} />
             )}
             <div style={{ flex: 1, minWidth: 0, padding: "12px", display: "flex", flexDirection: "column", justifyContent: "center", gap: 2, textAlign: "left", background: panelBg }}>
               <div style={{ fontSize: 15, fontWeight: 800, color: panelText, lineHeight: 1.25, flexShrink: 0, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{item.name}</div>

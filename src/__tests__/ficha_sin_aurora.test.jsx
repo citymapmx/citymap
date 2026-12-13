@@ -23,7 +23,7 @@ describe('ficha de negocio: fondo oscuro plano, sin aurora', () => {
 
   it('el contenedor de scroll y el héroe vuelven a su fondo opaco original', () => {
     expect(src).toContain('overflowY: "auto", overflowX: "hidden", background: T.bg');
-    expect(src).toContain('background: dark ? "#232326" : "#E5E7EB"');
+    expect(src).toContain('background: dark ? "#16233A" : "#E5E7EB"');
   });
 
   it('la aurora del inicio sigue intacta en App.jsx', () => {
