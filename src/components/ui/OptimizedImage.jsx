@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { getThumbUrl, getThumbSrcSet } from '../../lib/utils';
+import { getThumbUrl, getThumbSrcSet, photoCrossOrigin } from '../../lib/utils';
 
 const globalLoadedImages = new Set();
 
@@ -49,16 +49,26 @@ const OptimizedImage = memo(({
   const [loadedSrc, setLoadedSrc] = React.useState(null);
   const [retrySrc, setRetrySrc] = React.useState(null);
   const [failedSrc, setFailedSrc] = React.useState(null);
+  // Fotos con CORS (13 dic 2026, opción A): crossOrigin="anonymous"
+  // en orígenes CDN que mandan ACAO (photoCrossOrigin) para que la
+  // respuesta llegue 200 legible y la regla SW la cachee 30 días, en
+  // vez de opaca (status 0, no cacheable) re-descargada cada visita.
+  // Si aun así falla (el origen dejó de mandar ACAO), se reintenta
+  // la MISMA URL sin CORS antes que cualquier otro fallback: la foto
+  // nunca se rompe por pedir CORS.
+  const [noCorsSrc, setNoCorsSrc] = React.useState(null);
   const displaySrc = retrySrc === optimizedSrc ? src : optimizedSrc;
+  const crossOrigin = noCorsSrc === optimizedSrc ? undefined : photoCrossOrigin(displaySrc);
   const loaded = loadedSrc === optimizedSrc || globalLoadedImages.has(optimizedSrc);
   const fallback = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="#e8ecf0"/><path d="M240 240l44-52 34 35 24-26 32 43z" fill="#a4afbb"/><circle cx="335" cy="164" r="15" fill="#a4afbb"/></svg>');
   
   if (!src) return null;
 
   return (
-    <img 
-      src={failedSrc === optimizedSrc ? fallback : displaySrc} 
+    <img
+      src={failedSrc === optimizedSrc ? fallback : displaySrc}
       alt={alt}
+      crossOrigin={crossOrigin}
       srcSet={srcSet}
       sizes={sizes}
       loading={priority ? "eager" : "lazy"}
@@ -81,6 +91,10 @@ const OptimizedImage = memo(({
         setLoadedSrc(optimizedSrc);
       }}
       onError={() => {
+        // Primero soltar el CORS (misma URL): si el origen no manda
+        // ACAO, la foto carga como siempre, solo sin entrar a la
+        // caché SW. Después, el fallback de siempre a la URL original.
+        if (crossOrigin) { setNoCorsSrc(optimizedSrc); return; }
         if (displaySrc !== src) { setRetrySrc(optimizedSrc); return; }
         setFailedSrc(optimizedSrc);
         setLoadedSrc(optimizedSrc);

@@ -1,6 +1,10 @@
 // App congelada en iPhone (dic 2026): dos pasos del diagnóstico.
-// Paso 1 — la recarga al reanudar cubre TODAS las rutas a partir de
-//   10 min oculto (antes solo fichas rotas desde 60 s).
+// Paso 1 — la recarga al reanudar cubría TODAS las rutas a partir de
+//   10 min oculto. 13 dic 2026 (opción A de Jonathan, «que se quede
+//   la información»): esa recarga general se quitó — volver era un
+//   arranque en frío con splash y scroll perdidos. Queda solo la
+//   recarga de ficha rota (desde 60 s) y, a los 10 min, un refresco
+//   silencioso de datos con loadData() (shouldRefreshOnResume).
 // Paso 2 — lazyWithTimeout (tope + reintento en los import() perezosos),
 //   calentamiento de los 4 chunks del perfil y caché runtime de JS en
 //   el SW (app-js-cache, CacheFirst).
@@ -8,7 +12,7 @@ import fs from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadLazyModule, lazyWithTimeout, LAZY_IMPORT_TIMEOUT_MS, LAZY_IMPORT_RETRIES } from '../lib/lazyWithTimeout.js';
 import { warmChunks, warmProfileChunks } from '../lib/warmProfileChunks.js';
-import { shouldReloadOnResume, claimResumeReload, RESUME_STALE_SESSION_MS, isRecoverableChunkError, isStaleAssetError } from '../lib/loadRecovery.js';
+import { shouldReloadOnResume, claimResumeReload, shouldRefreshOnResume, RESUME_REFRESH_MS, isRecoverableChunkError, isStaleAssetError } from '../lib/loadRecovery.js';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
@@ -122,36 +126,43 @@ describe('warmProfileChunks: calentamiento en ocioso (rapidez H8)', () => {
   });
 });
 
-describe('shouldReloadOnResume: sesión rancia a los 10 min en cualquier ruta', () => {
-  it('recarga el inicio, una sección y /cuenta tras 10 min oculto', () => {
+describe('al reanudar tras 10 min: sin recarga general, refresco silencioso (opción A)', () => {
+  it('NO recarga el inicio, una sección ni /cuenta tras 10 min (ni tras horas) oculto', () => {
     setupSession();
-    expect(shouldReloadOnResume({ hiddenMs: 10 * 60 * 1000, pathname: '/', hasSelected: false, hasSelectedEvent: false })).toBe(true);
-    expect(shouldReloadOnResume({ hiddenMs: 10 * 60 * 1000, pathname: '/eventos/guadalajara', hasSelected: false, hasSelectedEvent: false })).toBe(true);
-    expect(shouldReloadOnResume({ hiddenMs: 10 * 60 * 1000, pathname: '/cuenta', hasSelected: false, hasSelectedEvent: false })).toBe(true);
-  });
-
-  it('recarga hasta una ficha sana tras 10 min oculto', () => {
-    setupSession();
-    expect(shouldReloadOnResume({ hiddenMs: 10 * 60 * 1000, pathname: '/guadalajara/dennys-la-capilla', hasSelected: true, hasSelectedEvent: false })).toBe(true);
-    expect(shouldReloadOnResume({ hiddenMs: 10 * 60 * 1000, pathname: '/evento/zapopan/zz-top', hasSelected: false, hasSelectedEvent: true })).toBe(true);
-  });
-
-  it('no recarga antes de los 10 min fuera de una ficha rota', () => {
-    setupSession();
-    expect(shouldReloadOnResume({ hiddenMs: 9 * 60 * 1000 + 59000, pathname: '/cuenta', hasSelected: false, hasSelectedEvent: false })).toBe(false);
-    expect(shouldReloadOnResume({ hiddenMs: 5 * 60 * 1000, pathname: '/', hasSelected: false, hasSelectedEvent: false })).toBe(false);
-  });
-
-  it('la guardia del reintento sigue valiendo para la sesión rancia', () => {
-    const storage = setupSession();
-    expect(claimResumeReload()).toBe(true);
+    expect(shouldReloadOnResume({ hiddenMs: 10 * 60 * 1000, pathname: '/', hasSelected: false, hasSelectedEvent: false })).toBe(false);
+    expect(shouldReloadOnResume({ hiddenMs: 10 * 60 * 1000, pathname: '/eventos/guadalajara', hasSelected: false, hasSelectedEvent: false })).toBe(false);
     expect(shouldReloadOnResume({ hiddenMs: 60 * 60 * 1000, pathname: '/cuenta', hasSelected: false, hasSelectedEvent: false })).toBe(false);
-    storage.set('resume_reload_guard', String(Date.now() - 61 * 1000));
-    expect(shouldReloadOnResume({ hiddenMs: 60 * 60 * 1000, pathname: '/cuenta', hasSelected: false, hasSelectedEvent: false })).toBe(true);
   });
 
-  it('el umbral de sesión rancia es 10 min', () => {
-    expect(RESUME_STALE_SESSION_MS).toBe(10 * 60 * 1000);
+  it('NO recarga una ficha sana tras 10 min oculto (el seleccionado se queda)', () => {
+    setupSession();
+    expect(shouldReloadOnResume({ hiddenMs: 10 * 60 * 1000, pathname: '/guadalajara/dennys-la-capilla', hasSelected: true, hasSelectedEvent: false })).toBe(false);
+    expect(shouldReloadOnResume({ hiddenMs: 10 * 60 * 1000, pathname: '/evento/zapopan/zz-top', hasSelected: false, hasSelectedEvent: true })).toBe(false);
+  });
+
+  it('la ficha ROTA sigue recargando desde los 60 s, con su guardia', () => {
+    const storage = setupSession();
+    expect(shouldReloadOnResume({ hiddenMs: 60 * 1000, pathname: '/guadalajara/dennys-la-capilla', hasSelected: false, hasSelectedEvent: false })).toBe(true);
+    expect(claimResumeReload()).toBe(true);
+    expect(shouldReloadOnResume({ hiddenMs: 60 * 60 * 1000, pathname: '/guadalajara/dennys-la-capilla', hasSelected: false, hasSelectedEvent: false })).toBe(false);
+    storage.set('resume_reload_guard', String(Date.now() - 61 * 1000));
+    expect(shouldReloadOnResume({ hiddenMs: 60 * 60 * 1000, pathname: '/guadalajara/dennys-la-capilla', hasSelected: false, hasSelectedEvent: false })).toBe(true);
+  });
+
+  it('shouldRefreshOnResume: refresca datos a los 10 min, no antes', () => {
+    expect(RESUME_REFRESH_MS).toBe(10 * 60 * 1000);
+    expect(shouldRefreshOnResume({ hiddenMs: 10 * 60 * 1000 })).toBe(true);
+    expect(shouldRefreshOnResume({ hiddenMs: 60 * 60 * 1000 })).toBe(true);
+    expect(shouldRefreshOnResume({ hiddenMs: 9 * 60 * 1000 + 59000 })).toBe(false);
+    expect(shouldRefreshOnResume({ hiddenMs: 60 * 1000 })).toBe(false);
+    expect(shouldRefreshOnResume({})).toBe(false);
+  });
+
+  it('cableado: App.jsx refresca con loadData() al reanudar y solo recarga la ficha rota', () => {
+    const src = read('../App.jsx');
+    expect(src).toContain('shouldRefreshOnResume({ hiddenMs, navActive })');
+    expect(src).toContain('loadData();');
+    expect(src).toContain('shouldReloadOnResume({ hiddenMs,');
   });
 
   // MAPA-N6 (tanda 1, regresión de la #617): con una navegación en
@@ -164,10 +175,15 @@ describe('shouldReloadOnResume: sesión rancia a los 10 min en cualquier ruta', 
     expect(shouldReloadOnResume({ hiddenMs: 60 * 60 * 1000, pathname: '/guadalajara/dennys-la-capilla', hasSelected: false, hasSelectedEvent: false, navActive: true })).toBe(false);
   });
 
-  it('sin navActive el comportamiento no cambia (la ficha rota y la sesión rancia siguen recargando)', () => {
+  it('sin navActive la ficha rota sigue recargando; el inicio no', () => {
     setupSession();
-    expect(shouldReloadOnResume({ hiddenMs: 10 * 60 * 1000, pathname: '/', hasSelected: false, hasSelectedEvent: false, navActive: false })).toBe(true);
+    expect(shouldReloadOnResume({ hiddenMs: 10 * 60 * 1000, pathname: '/', hasSelected: false, hasSelectedEvent: false, navActive: false })).toBe(false);
     expect(shouldReloadOnResume({ hiddenMs: 60 * 1000, pathname: '/guadalajara/dennys-la-capilla', hasSelected: false, hasSelectedEvent: false, navActive: false })).toBe(true);
+  });
+
+  it('con navActive tampoco hay refresco silencioso (no tocar la navegación)', () => {
+    expect(shouldRefreshOnResume({ hiddenMs: 60 * 60 * 1000, navActive: true })).toBe(false);
+    expect(shouldRefreshOnResume({ hiddenMs: 60 * 60 * 1000, navActive: false })).toBe(true);
   });
 });
 

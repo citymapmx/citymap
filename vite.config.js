@@ -234,12 +234,18 @@ export default defineConfig({
             // («La foto no se pudo cargar»). Con [200] solo se guardan
             // respuestas CORS legibles, y el nombre v2 abandona las
             // entradas ya envenenadas en images-cdn-cache.
+            // 13 dic 2026 (opción A): los <img> CDN piden
+            // crossOrigin="anonymous" (utils.js photoCrossOrigin) y
+            // las respuestas 200 por fin entran aquí en vez de
+            // re-descargarse cada visita; tope 150 → 400 entradas
+            // (150 se llenaba en una sesión). Solo media público y
+            // Cloudinary: nada privado entra.
             urlPattern: /^https:\/\/(?:dpkjxhjkzdlkvyotoeai\.supabase\.co\/storage\/v1\/(?:render\/image|object)\/public\/media\/|res\.cloudinary\.com\/).*/i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'images-cdn-cache-v2',
               expiration: {
-                maxEntries: 150,
+                maxEntries: 400,
                 maxAgeSeconds: 60 * 60 * 24 * 30 // Cache for 30 days
               },
               cacheableResponse: {

@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from "react";
-import { createSlug, getThumbUrl, getThumbSrcSet, SRCSET_CARD, cleanCityPrefix } from "../../lib/utils.js";
+import { createSlug, getThumbUrl, getThumbSrcSet, SRCSET_CARD, cleanCityPrefix, photoCrossOrigin } from "../../lib/utils.js";
 import { buildCityPath } from "../../lib/domain.js";
 import { LUGARES_AUTOPLAY_MS, LUGARES_RESUME_AFTER_MS, LUGARES_MIN_CANDIDATOS, nextLugaresIndex, topLugaresIncreibles, lugarPhotoUrl } from "../../lib/lugaresIncreibles.js";
 import { useTranslation } from "../../hooks/useTranslation.js";
@@ -199,7 +199,7 @@ export default memo(function TopLugaresIncreibles({ businesses, T, city, cities,
                  overflow: "hidden"
               }}
             >
-              {imgUrl && <img src={imgUrl} srcSet={imgSrcSet} sizes="(max-width: 640px) 100vw, 800px" loading="lazy" decoding="async" alt="" style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition:"center", display:"block" }} />}
+              {imgUrl && <img src={imgUrl} crossOrigin={photoCrossOrigin(imgUrl)} srcSet={imgSrcSet} sizes="(max-width: 640px) 100vw, 800px" loading="lazy" decoding="async" alt="" style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition:"center", display:"block" }} />}
               <div aria-hidden="true" style={{position:'absolute',inset:0,background:'linear-gradient(180deg, rgba(0,0,0,0.04) 15%, rgba(0,0,0,0.45) 55%, rgba(0,0,0,0.85) 100%)',pointerEvents:'none'}} />
               <div style={{ position: 'relative', zIndex: 1 }}>
                 <h3 style={{margin:0,color:'#fff',fontFamily:'var(--sans, system-ui, sans-serif)',fontSize:'clamp(18px, 4.8vw, 22px)',fontWeight:700,lineHeight:1.25,letterSpacing:'-0.025em',textAlign:'left',overflowWrap:'anywhere',textShadow:'0 1px 4px rgba(0,0,0,0.4)'}}>{b.name}</h3>

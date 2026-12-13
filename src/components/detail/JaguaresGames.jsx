@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getThumbUrl } from '../../lib/utils.js';
+import { getThumbUrl, photoCrossOrigin } from '../../lib/utils.js';
 
 const CALENDAR_URL = 'https://jaguaresdenayarit.com/rol-de-juego/';
 
@@ -26,7 +26,7 @@ function JaguaresContent({ business, T }) {
       <h2 style={{ margin: '0 0 12px', color: T.text, fontFamily: 'inherit', fontSize: 16, fontWeight: 800 }}>Juegos de Jaguares</h2>
       <div style={{ padding: 20, borderRadius: 18, background: 'linear-gradient(135deg, #0B1731, #173969)', color: '#fff' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-          {business.logo_url && <img src={getThumbUrl(business.logo_url, 200)} alt="" width="46" height="46" style={{ width: 46, height: 46, borderRadius: '50%', objectFit: 'contain', background: '#fff' }} loading="lazy" decoding="async" />}
+          {business.logo_url && <img src={getThumbUrl(business.logo_url, 200)} crossOrigin={photoCrossOrigin(business.logo_url)} alt="" width="46" height="46" style={{ width: 46, height: 46, borderRadius: '50%', objectFit: 'contain', background: '#fff' }} loading="lazy" decoding="async" />}
           <div>
             <p style={{ margin: '0 0 3px', color: '#B8CCE8', fontSize: 10, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase' }}>Calendario oficial</p>
             <h3 style={{ margin: 0, fontFamily: 'inherit', fontSize: 19, fontWeight: 800 }}>Jaguares de Nayarit</h3>

@@ -1,6 +1,6 @@
 import { CITY_TZ } from './constants.js';
 import { eventDayKey, selectHomeEvents } from './homeEventSelection.js';
-import { getThumbSrcSet, getThumbUrl, isNear, SRCSET_CARD } from './utils.js';
+import { getThumbSrcSet, getThumbUrl, isNear, photoCrossOrigin, SRCSET_CARD } from './utils.js';
 
 // Tamaño que el carrusel de eventos muestra en la primera tarjeta: ~110 px
 // CSS en teléfono (3 dic 2026, Jonathan: tarjetas chicas, min(28%, 300px)),
@@ -57,6 +57,12 @@ export function preloadFirstEventImage(events, citySlug, doc = typeof document !
   link.setAttribute('fetchpriority', 'high');
   link.setAttribute('data-event-preload', img);
   link.setAttribute('href', getThumbUrl(img, EVENT_IMG_W));
+  // Mismo modo CORS que el <img> del carrusel (13 dic 2026, opción
+  // A): si la precarga va no-cors y el <img> con CORS, el navegador
+  // las trata como peticiones distintas y descarga dos veces; con
+  // CORS en ambas, la respuesta 200 además entra a la caché SW.
+  const crossOrigin = photoCrossOrigin(img);
+  if (crossOrigin) link.setAttribute('crossorigin', crossOrigin);
   if (srcSet) {
     link.setAttribute('imagesrcset', srcSet);
     link.setAttribute('imagesizes', EVENT_PRELOAD_SIZES);

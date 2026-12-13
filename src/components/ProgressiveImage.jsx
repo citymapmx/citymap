@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { m } from "framer-motion";
+import { photoCrossOrigin } from '../lib/utils.js';
 
 const globalLoadedImages = new Set();
 
@@ -29,6 +30,13 @@ export default function ProgressiveImage({
   ...props
 }) {
   const [isLoaded, setIsLoaded] = useState(() => globalLoadedImages.has(src));
+  // Fotos con CORS (13 dic 2026, opción A): crossOrigin="anonymous"
+  // solo en orígenes CDN con ACAO (photoCrossOrigin) para que la
+  // respuesta 200 entre a la caché SW en vez de llegar opaca y
+  // re-descargarse cada visita. Si falla, se reintenta sin CORS:
+  // la foto nunca se rompe por pedirlo.
+  const [noCors, setNoCors] = useState(false);
+  const crossOrigin = noCors ? undefined : photoCrossOrigin(src);
 
   return (
     <m.div
@@ -47,9 +55,11 @@ export default function ProgressiveImage({
       <img
         src={src}
         alt={alt}
+        crossOrigin={crossOrigin}
         srcSet={srcSet}
         sizes={sizes}
         loading="lazy"
+        onError={() => { if (crossOrigin) setNoCors(true); }}
         onLoad={() => {
           globalLoadedImages.add(src);
           setIsLoaded(true);

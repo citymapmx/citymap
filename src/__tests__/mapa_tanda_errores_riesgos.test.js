@@ -49,8 +49,12 @@ describe('MAPA-E1: eventos en curso de varios días pintan pin', () => {
 
 describe('MAPA-N6: cableado — App.jsx pasa navActive a la recarga al reanudar', () => {
   it('la llamada a shouldReloadOnResume lee navActive fresco del store', () => {
+    // 13 dic 2026 (opción A): navActive se lee fresco una vez y se
+    // pasa a la recarga de ficha rota y al refresco silencioso.
     const src = read('../App.jsx');
-    expect(src).toContain('navActive: useUIStore.getState().navActive');
+    expect(src).toContain('const navActive = useUIStore.getState().navActive;');
+    expect(src).toContain('shouldReloadOnResume({ hiddenMs,');
+    expect(src).toContain('shouldRefreshOnResume({ hiddenMs, navActive })');
   });
 
   it('con navActive no recarga ni en ficha rota tras 1 h (la unidad completa está en app_congelada_reanudacion)', () => {

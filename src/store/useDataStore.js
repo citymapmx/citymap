@@ -10,6 +10,7 @@ import { boundingBox, nearbyCacheKey, nearbyPoolKind, shouldRecomputeNearby, sor
 import { topLugaresCandidates } from '../lib/lugaresIncreibles.js';
 import { safeSetItem } from '../lib/safeStorage.js';
 import { sameRows } from '../lib/rowsFingerprint.js';
+import { isCacheFresh } from '../lib/cacheTtl.js';
 
 const getCityFilterEq = (city) => {
   const zone = METRO_ZONES[city];
@@ -106,12 +107,14 @@ let googleRatingsInFlight = null;
 const updateCityCache = (key, updates) => {
   try {
     const existing = JSON.parse(localStorage.getItem(key) || "{}");
-    // H2 (velocidad, 5 dic 2026): estampar el día local en cada escritura
-    // de red. La caché no tenía TTL y el fast-path del splash solo vale
-    // con caché del día: un caché sin sello (viejo) nunca se toma como
-    // «listo», y uno de ayer tampoco. El sello se refresca en cada
-    // escritura que llega bien de la red.
-    safeSetItem(key, JSON.stringify({ ...existing, ...updates, savedDay: localTodayStr() }));
+    // H2 (velocidad, 5 dic 2026) + opción A (13 dic 2026): estampar
+    // cuándo se guardó en cada escritura de red. El fast-path del
+    // splash vale con caché de hasta 72 h (lib/cacheTtl.js), ya no
+    // solo del día: la de ayer pinta al abrir y refresca por detrás.
+    // `savedDay` se sigue estampando por compatibilidad con lectores
+    // viejos; la frescura se decide con `savedAt`. Un caché sin sello
+    // (anterior a H2) nunca se toma como «listo».
+    safeSetItem(key, JSON.stringify({ ...existing, ...updates, savedDay: localTodayStr(), savedAt: Date.now() }));
   } catch (err) {
     console.warn("City cache write error", err);
   }
@@ -138,7 +141,7 @@ const nearbyRequests = new Map();
 // al arrancar y sus callbacks (112–517 ms de supabase-js) compiten con
 // el montaje del fast-path (H2): si las respuestas llegan primero, el
 // contenido sale a los ~3,2 s; si gana el montaje, a los ~1,9 s. Con el
-// fast-path tomado (caché completa y del día) la oleada se lanza cuando
+// fast-path tomado (caché completa dentro del TTL de 72 h) la oleada se lanza cuando
 // el hilo queda libre tras el primer pintado — requestIdleCallback con
 // tope, o doble rAF / setTimeout donde no hay idle callback — y el
 // contenido monta siempre en el tiempo del caso rápido. La
@@ -788,7 +791,7 @@ export const useDataStore = create((set, get) => ({
 
     // Instant synchronous cache restoration before any network call
     // fastPathTaken: la restauración síncrona tomó el fast-path de H2
-    // (caché completa y del día) — lo usa la revalidación diferida de
+    // (caché completa dentro del TTL de 72 h) — lo usa la revalidación diferida de
     // abajo para decidir si la oleada de red sale inmediata o tras el
     // primer pintado.
     let fastPathTaken = false;
@@ -803,9 +806,12 @@ export const useDataStore = create((set, get) => ({
           foundCache = true;
           const now = new Date();
           const todayStr = localTodayStr(now);
-          
+          // Eventos vigentes restaurados: los pasados se filtran aquí
+          // siempre, también con caché de ayer o de hace 3 días — lo
+          // que pinta al abrir nunca incluye eventos ya terminados.
+          let validCachedEvents = null;
           if (Array.isArray(c.e)) {
-            const validCachedEvents = c.e.filter(ev => {
+            validCachedEvents = c.e.filter(ev => {
               if (!ev || !ev.date) return false;
               if (ev.end_date) return ev.end_date >= todayStr;
               return ev.date >= todayStr;
@@ -857,29 +863,44 @@ export const useDataStore = create((set, get) => ({
               }
             } catch { /* La caché inválida la reemplaza la red. */ }
           }
-          // H2 (velocidad, 5 dic 2026): fast-path del splash desde la
-          // caché. Hoy homeCoreCity solo se fija al final de loadData,
-          // tras la ronda de red (banners/categorías/ciudades/favs/
-          // pines), aunque la restauración síncrona ya tenga los datos
-          // y la 2ª visita tarde 16 s con todo cacheado. Si la caché
-          // local está COMPLETA (pines + eventos + experiencias +
-          // ciudades) y es DEL DÍA (savedDay estampado por
-          // updateCityCache en cada escritura de red), fijar
-          // homeCoreCity aquí: el splash sale con datos reales
-          // verificados, sin esperar una ronda de red que no aporta
-          // nada. NO es soltar el splash antes: mapPinsCity y
-          // initialBizCount los fija loadMapPins desde la caché de
-          // pines en el mismo arranque, dbReady ya está arriba, y la
-          // red sigue refrescando en segundo plano (al final de
-          // loadData homeCoreCity se vuelve a fijar con el mismo valor).
-          // Sin sello (caché vieja), con sello de otro día, sin pines
-          // o sin alguna sección core, NO se toma el fast-path y todo
-          // sigue como antes (la red manda).
+          // H2 (velocidad, 5 dic 2026) + opción A (13 dic 2026, «que
+          // se quede la información»): fast-path del splash desde la
+          // caché. homeCoreCity solo se fijaba al final de loadData,
+          // tras la ronda de red, aunque la restauración síncrona ya
+          // tuviera los datos. Si la caché local está COMPLETA (pines
+          // + eventos + experiencias + ciudades) y dentro del TTL de
+          // 72 h (lib/cacheTtl.js; antes vencía a medianoche y la
+          // caché completa de ayer esperaba la red tras el splash),
+          // fijar homeCoreCity aquí: el splash sale con lo guardado
+          // y la red refresca por detrás (stale-while-revalidate).
+          // NO es soltar el splash antes: mapPinsCity e
+          // initialBizCount salen de la caché de pines en el mismo
+          // arranque, dbReady ya está arriba, los eventos pasados ya
+          // se filtraron al restaurar, y al final de loadData
+          // homeCoreCity se vuelve a fijar con el mismo valor. Sin
+          // sello, con sello de más de 72 h, sin pines o sin alguna
+          // sección core, NO se toma el fast-path: el primer arranque
+          // sin caché (o con caché vencida) sigue cargando todo tras
+          // el splash, como prefiere Jonathan.
           const pinsCached = Boolean(localStorage.getItem(`cg_mapPins_${rawTarget}`));
           const coreComplete = Array.isArray(c.e) && Array.isArray(c.ex) && Array.isArray(c.ci) && c.ci.length > 0;
-          if (pinsCached && coreComplete && c.savedDay === todayStr) {
+          const cacheFresh = isCacheFresh(c, now.getTime());
+          if (pinsCached && coreComplete && cacheFresh) {
             set({ homeCoreCity: rawTarget });
             fastPathTaken = true;
+          }
+          // Secundaria desde caché (opción A): homeSecondaryCity solo
+          // se fijaba cuando llegaban los eventos de red, así que la
+          // rueda de eventos y el carrusel de menús mostraban
+          // esqueleto teniendo los datos ya restaurados en el store.
+          // Si la caché trae eventos, la secundaria se da por lista
+          // en el acto y lo guardado pinta sin esqueleto; la red
+          // refresca por detrás y fetchSecondary la vuelve a fijar.
+          // Con caché vencida solo si quedan eventos vigentes: si
+          // todos ya pasaron, pintar «sin eventos» sería mentir
+          // hasta que llegue la red, y ahí el esqueleto es lo honesto.
+          if (Array.isArray(c.e) && (cacheFresh || (validCachedEvents && validCachedEvents.length > 0))) {
+            set({ homeSecondaryCity: rawTarget });
           }
         } catch (e) { console.error(e); }
       }

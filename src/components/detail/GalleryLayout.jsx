@@ -1,4 +1,4 @@
-import { getThumbUrl, getThumbSrcSet, SRCSET_CARD } from '../../lib/utils.js';
+import { getThumbUrl, getThumbSrcSet, SRCSET_CARD, photoCrossOrigin } from '../../lib/utils.js';
 import { useTranslation } from '../../hooks/useTranslation.js';
 
 export default function GalleryLayout({ photos, T, setShowGallery, bizName }) {
@@ -59,6 +59,7 @@ export default function GalleryLayout({ photos, T, setShowGallery, bizName }) {
             >
               <img
                 src={getThumbUrl(url, isSingle ? 800 : 400)}
+                crossOrigin={photoCrossOrigin(url)}
                 srcSet={getThumbSrcSet(url, isSingle ? [400, 800, 1200] : SRCSET_CARD)}
                 sizes={isSingle ? '(max-width: 600px) 100vw, 800px' : '(max-width: 600px) 50vw, 400px'}
                 alt={(typeof photo === 'object' && (photo.alt || photo.label)) || t('detalle_foto_numero', 'Foto {n} de {lugar}').replace('{n}', index + 1).replace('{lugar}', bizName || t('detalle_este_lugar', 'este lugar'))}

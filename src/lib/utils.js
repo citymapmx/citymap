@@ -725,6 +725,27 @@ export function getThumbSrcSet(url, widths, hForMaxWidth = null, fit = "cover") 
   return [...byUrl.entries()].map(([u, w]) => `${u} ${w}w`).join(", ");
 }
 
+// crossOrigin para fotos CDN (13 dic 2026, opción A «que se quede la
+// información»): un <img> sin crossOrigin pide la foto en modo
+// no-cors y la respuesta llega opaca (status 0); la regla SW de
+// imágenes solo guarda status 200 (guardar opacas envenenaba la hoja
+// Compartir, que pide la misma URL con CORS — bug 7 dic 2026), así
+// que las fotos se re-descargaban en cada visita (~1,5 MB medidos).
+// Con crossOrigin="anonymous" la respuesta es CORS legible (200) y
+// entra a la caché SW de 30 días. Solo se pide CORS a los orígenes
+// que sí mandan Access-Control-Allow-Origin y que la regla SW ya
+// cubre: Supabase Storage público (render/image y object/public) y
+// Cloudinary — la hoja Compartir ya carga esas mismas URLs con CORS
+// y funciona. Cualquier otro origen (foto externa pegada a mano, URL
+// relativa, data:) devuelve undefined: el <img> va sin crossOrigin
+// como siempre, porque pedir CORS a un origen sin ACAO ROMPE la
+// foto en vez de cachearla.
+const PHOTO_CORS_ORIGIN_RE = /^https:\/\/(?:[a-z0-9-]+\.supabase\.co\/storage\/v1\/(?:render\/image|object)\/public\/|res\.cloudinary\.com\/)/i;
+export function photoCrossOrigin(url) {
+  if (!url || typeof url !== 'string') return undefined;
+  return PHOTO_CORS_ORIGIN_RE.test(url) ? 'anonymous' : undefined;
+}
+
 export const getCategoryDescription = (categoryId, categoryLabel, cityLabel) => {
   const city = (cityLabel || "tu ciudad").split(',')[0].trim();
   const label = categoryLabel ? categoryLabel.toLowerCase().trim() : (categoryId || "").toLowerCase().trim();

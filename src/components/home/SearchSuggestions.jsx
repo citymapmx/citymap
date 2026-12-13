@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Icon from '../ui/Icon.jsx';
-import { getKm, getThumbUrl } from '../../lib/utils.js';
+import { getKm, getThumbUrl, photoCrossOrigin } from '../../lib/utils.js';
 import { useTranslation } from '../../hooks/useTranslation.js';
 import { useTouchTapList } from '../../lib/touchTap.js';
 
@@ -14,7 +14,7 @@ function PlaceThumbnail({ business, T }) {
   const logoUrl = typeof business.logo_url === 'string' ? business.logo_url.trim() : '';
   const source = logoUrl || photoUrl || business.banner_url;
   return <span aria-hidden="true" style={{ width: 46, height: 46, flexShrink: 0, borderRadius: 10, overflow: 'hidden', background: T.card, display: 'flex', alignItems: 'center', justifyContent: 'center', border: `1px solid ${T.border}`, fontSize: 19, fontWeight: 800 }}>
-    {source && !failed ? <img src={getThumbUrl(source, 100, 100, 'cover')} alt="" width={46} height={46} loading="lazy" decoding="async" onError={() => setFailed(true)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : (business.emoji || business.name?.trim()?.[0] || '★')}
+    {source && !failed ? <img src={getThumbUrl(source, 100, 100, 'cover')} crossOrigin={photoCrossOrigin(source)} alt="" width={46} height={46} loading="lazy" decoding="async" onError={() => setFailed(true)} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : (business.emoji || business.name?.trim()?.[0] || '★')}
   </span>;
 }
 
