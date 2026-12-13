@@ -34,10 +34,11 @@ describe('sin «Ver detalles» en la tarjeta del pin a pantalla completa', () =>
   });
 
   it('tarjeta de evento: la fila de píldoras solo se pinta en incrustado', () => {
-    // La fila sobre la foto va detrás de !mapFullScreen; la
+    // La fila del pie (fuera de la imagen, póster libre 13 dic
+    // 2026) va detrás de !mapFullScreen; la
     // tarjeta entera sigue abriendo el evento al tocarla
     // (onClick del m.div con setSelectedEvent).
-    expect(mapSrc).toContain('{!mapFullScreen && (\n                  <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>');
+    expect(mapSrc).toContain('{!mapFullScreen && (\n                <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>');
     expect(mapSrc).toContain('style={{ display: "inline-block", background: navT.text, color: navT.bg, padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2 }}>{t("ver_detalles", "Ver detalles")}</div>');
     expect(mapSrc).toContain('onClick={() => { setOpenedFromMap(true); setSelectedEvent(mapPin); setMapPin(null); }}');
   });
@@ -61,7 +62,7 @@ describe('sin «Ver detalles» en la tarjeta del pin a pantalla completa', () =>
     // evento y el botón del negocio. La de servicio sigue con su
     // único botón «Iniciar ruta» (fondo invertido, como las demás).
     expect((mapSrc.match(/ver_detalles/g) || []).length).toBe(2);
-    expect((mapSrc.match(/background: navT\.text/g) || []).length).toBe(5);
+    expect((mapSrc.match(/background: navT\.text/g) || []).length).toBe(6); // + cuenta atrás al pie (póster libre, 13 dic 2026)
   });
 
   it('a pantalla completa el botón «Iniciar ruta» de la tarjeta sigue oculto (vive en la barra)', () => {

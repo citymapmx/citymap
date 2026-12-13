@@ -51,7 +51,7 @@ describe('Tonos de navegación: azul Facebook #1877F2 en lugar del marino', () =
   it('los botones de la tarjeta del pin no se tocan (regla de la #550)', () => {
     // Los 5 botones de las tres tarjetas siguen con el fondo
     // invertido (blancos en oscuro, negros en claro).
-    expect((map().match(/background: navT\.text/g) || []).length).toBe(5);
+    expect((map().match(/background: navT\.text/g) || []).length).toBe(6); // + cuenta atrás al pie (póster libre, 13 dic 2026)
     expect(map()).not.toContain('background: "#1877F2", color: navT.bg');
   });
 
