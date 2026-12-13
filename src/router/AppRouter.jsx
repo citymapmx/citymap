@@ -10,6 +10,7 @@ import { parseRevistaPath } from '../lib/revistaRoute.js';
 import { isDirectCategorySegments } from '../lib/categoryRouting.js';
 import { isBookingPath } from '../lib/bookingLink.js';
 import { isMenuPath } from '../lib/menuRoute.js';
+import { homeKeepAliveState } from '../lib/homeKeepAlive.js';
 
 // La carga de las rutas NO es la pantalla negra de marca (BrandSplash):
 // al navegar se ven los tres puntos sobre el fondo de la página, sin
@@ -172,22 +173,46 @@ export default function AppRouter(props) {
   const [revistaMounted, setRevistaMounted] = useState(isRevistaPath);
   useEffect(() => { if (isRevistaPath && !revistaMounted) setRevistaMounted(true); }, [isRevistaPath, revistaMounted]);
 
+  // ── INICIO (keep-alive) ───────────────────────────────────────────
+  // HomeView se mantiene montada una vez visitada: al salir a otra
+  // sección y volver no se remonta ni enseña los tres puntos teniendo
+  // ya chunk y datos (13 dic 2026, Jonathan). Se oculta con
+  // display:none y queda como fondo (animaciones pausadas). En
+  // enlace frío sin pasar por el inicio no se monta (ficha lenta S2).
+  const [homeMounted, setHomeMounted] = useState(() => homeKeepAliveState({ showHomeView, isGlobalHome }).visible);
+  const homeKeepAlive = homeKeepAliveState({ showHomeView, isGlobalHome, showDetail, homeMounted });
+  useEffect(() => { if (homeKeepAlive.visible && !homeMounted) setHomeMounted(true); }, [homeKeepAlive.visible, homeMounted]);
+
   // Show detail overlay on top of HomeView
   return (
     <ErrorBoundary resetKey={pathname} hasCachedContent={homeCacheAvailable}>
-      <Suspense fallback={<LoaderFallback/>}>
 
-        {/* ── HOME VIEW ──────────────────────────────────────────────────
-            Always kept mounted when on home or detail paths.
-            This avoids the React.lazy remount / Suspense white-screen
-            bug that occurred when pressing back from a detail view.
-            EXCEPCIÓN (2 dic 2026, ficha lenta S2): en enlace frío
-            (detalle sin background) HomeView NO se monta detrás, para
-            no descargar su chunk (47 KB) en vano; al cerrar la ficha,
-            navigate("home") dispara el lazy() con el fallback de
-            Suspense. Con background se monta como siempre.
+        {/* ── HOME VIEW (keep-alive) ───────────────────────────────────
+            Montada una vez visitada y oculta al salir a otra sección:
+            al regresar pinta lo que ya hay, sin remontaje ni tres
+            puntos (13 dic 2026, Jonathan). Vive en su propio Suspense,
+            fuera del de las demás rutas, para que la carga de otra
+            sección no la tape ni la desmonte; los tres puntos solo
+            salen en su primera visita (arranque en frío, chunk sin
+            bajar). EXCEPCIÓN (2 dic 2026, ficha lenta S2): en enlace
+            frío (detalle sin background y sin haber visitado el
+            inicio) HomeView NO se monta detrás, para no descargar su
+            chunk (47 KB) en vano.
         ──────────────────────────────────────────────────────────────── */}
-        {showHomeView && (isGlobalHome ? <GlobalHomeView /> : <div inert={showDetail || undefined}><HomeView isBackground={showDetail} /></div>)}
+        {homeKeepAlive.shouldMount && (
+          <div style={{ display: homeKeepAlive.visible ? undefined : 'none' }} inert={homeKeepAlive.background || undefined}>
+            <Suspense fallback={<LoaderFallback/>}>
+              <HomeView isBackground={homeKeepAlive.background} />
+            </Suspense>
+          </div>
+        )}
+        {showHomeView && isGlobalHome && (
+          <Suspense fallback={<LoaderFallback/>}>
+            <GlobalHomeView />
+          </Suspense>
+        )}
+
+      <Suspense fallback={<LoaderFallback/>}>
 
         {/* ── REVISTA (keep-alive) ────────────────────────────────────
             Montada una vez visitada y oculta al salir, para que las fotos
