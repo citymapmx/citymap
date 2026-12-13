@@ -41,9 +41,13 @@ describe('imagen del negocio al abrirlo (popup del mapa)', () => {
     expect(getThumbUrl(FOTO_EDUARDO, 400, 300)).toContain('width=400');
   });
 
-  it('MapView: el popup del negocio pide la imagen a 800×400', () => {
+  it('MapView: el popup del negocio pide la imagen a 800 de ancho, completa (póster libre, 13 dic 2026)', () => {
     const src = read('../views/MapView.jsx');
-    expect(src).toContain('mapPin.photos?.[0]?.url || mapPin.logo_url || mapPin.banner_url, 800, 400');
+    // Sin alto: el servidor escala proporcional (contain) y la foto
+    // sale completa y nítida, como la del evento; el 800×400 con
+    // cover recortaba arriba/abajo.
+    expect(src).toContain('mapPin.photos?.[0]?.url || mapPin.logo_url || mapPin.banner_url, 800)');
+    expect(src).not.toContain('mapPin.photos?.[0]?.url || mapPin.logo_url || mapPin.banner_url, 800, 400');
     expect(src).not.toContain('mapPin.photos?.[0]?.url || mapPin.logo_url || mapPin.banner_url, 400, 300');
   });
 

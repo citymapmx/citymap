@@ -51,8 +51,9 @@ describe('botones de la tarjeta del pin del mismo color por modo (2 dic 2026)', 
     // La de servicio no tiene «Ver detalles» (no hay ficha): solo
     // «Iniciar ruta», que ya usaba background: navT.text con
     // color: navT.bg. En total, los 5 botones de las tres tarjetas
-    // usan el fondo invertido.
-    expect((mapSrc.match(/background: navT\.text/g) || []).length).toBe(5);
+    // usan el fondo invertido, más la cuenta atrás del evento que
+    // salió de la imagen al pie (póster libre, 13 dic 2026): 6.
+    expect((mapSrc.match(/background: navT\.text/g) || []).length).toBe(6);
     expect((mapSrc.match(/<Icon name="nav" size=\{13\} color=\{navT\.bg\} \/> Iniciar ruta<\/button>/g) || []).length).toBe(2);
   });
 

@@ -1636,15 +1636,21 @@ export default function MapView() {
               }}
             >
               <div className="scale-in-center" style={{ background: navT.white, borderRadius: 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${navT.border}`, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
-              {/* Póster del evento: al viajar se reduce a 64 (5 dic
-                  2026, propuesta 1) — desplegada, la tarjeta no debe
-                  tapar el mapa con el póster. */}
-              <div style={{ width: "100%", height: navActive ? 64 : 260, background: "#111", position: "relative" }}>
+              {/* Póster libre (13 dic 2026, Jonathan, opción A): la
+                  imagen va completa, sin recortar y en su proporción
+                  natural, con tope de alto para no tapar el mapa de
+                  más; si el póster es muy vertical, el sobrante son
+                  barras negras laterales como en Póster libre. El
+                  título, la cuenta atrás y las píldoras van FUERA de
+                  la imagen, en el pie de la tarjeta. */}
+              <div style={{ width: "100%", background: "#111", position: "relative" }}>
                 <button onClick={(e) => { e.stopPropagation(); setMapPin(null); }} aria-label={t("cerrar", "Cerrar")} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
                   <Icon name="x" size={14} color={glassCircleIcon} />
                 </button>
                 {/* Sin alto: con alto el servicio recorta el póster a 3:4 en el servidor (resize=cover) y se pierde arriba/abajo; solo con ancho lo escala proporcional (resize=contain) y el póster sale completo. */}
-                <img src={getThumbUrl(mapPin.img_url || mapPin.img, 800)} alt="" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+                <img src={getThumbUrl(mapPin.img_url || mapPin.img, 800)} alt="" style={{ display: "block", width: "100%", height: "auto", maxHeight: "min(46vh, 380px)", objectFit: "contain", background: "#111" }} />
+              </div>
+              <div style={{ padding: "12px 14px 14px", display: "flex", flexDirection: "column", alignItems: "center", gap: 8, textAlign: "center" }}>
                 {(() => {
                   let countdownStr = "";
                   if (mapPin.date) {
@@ -1656,41 +1662,34 @@ export default function MapView() {
                     else if (diff === 1) countdownStr = t("mapa_manana", "Mañana");
                     else if (diff > 1) countdownStr = t("mapa_faltan_dias", `Faltan ${diff} días`, {diff});
                   }
-                  return countdownStr && !navActive ? (
-                    <div style={{ position: "absolute", bottom: 88, left: "50%", transform: "translateX(-50%)", zIndex: 5, background: "#111111", color: "#fff", padding: "4px 10px", borderRadius: 10, fontSize: 9, fontWeight: 800, textTransform: "uppercase", lineHeight: 1.2, letterSpacing: 0.5, boxShadow: "0 2px 8px rgba(0, 0, 0, 0.5)" }}>
+                  return countdownStr ? (
+                    <div style={{ background: navT.text, color: navT.bg, padding: "4px 10px", borderRadius: 10, fontSize: 9, fontWeight: 800, textTransform: "uppercase", lineHeight: 1.2, letterSpacing: 0.5 }}>
                       {countdownStr}
                     </div>
                   ) : null;
                 })()}
-                
-                <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "50%", background: "linear-gradient(to top, rgba(0,0,0,0.8), transparent)", pointerEvents: "none" }} />
-                <div style={{ position: "absolute", bottom: 16, left: 12, right: 12, zIndex: 2, textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
-                  <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 15, color: "#fff", textShadow: "0 2px 8px rgba(0,0,0,0.8)", lineHeight: 1.1 }}>{mapPin.title}</div>
-                  {/* Sin «Ver detalles» a pantalla completa (2 dic 2026,
-                      Jonathan): ahí sobra — se llega desde la ficha y la
-                      tarjeta entera ya abre el evento al tocarla. En
-                      incrustado la fila sigue: es la entrada a la ficha. */}
-                  {!mapFullScreen && (
-                  <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
-                    <div style={{ display: "inline-block", background: navT.text, color: navT.bg, padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2 }}>{t("ver_detalles", "Ver detalles")}</div>
-                    {!hideRouteButton && (<button className="press glass-touch" onClick={(e) => { e.stopPropagation(); startRouteFromCard(); }} style={{ display: "inline-block", background: navT.text, color: navT.bg, padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2, border: "none", cursor: "pointer", fontFamily: "inherit", position: "relative" }}>Iniciar ruta</button>)}
+                <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 16, color: navT.text, lineHeight: 1.15 }}>{mapPin.title}</div>
+                {/* Sin «Ver detalles» a pantalla completa (2 dic 2026,
+                    Jonathan): ahí sobra — se llega desde la ficha y la
+                    tarjeta entera ya abre el evento al tocarla. En
+                    incrustado la fila sigue: es la entrada a la ficha. */}
+                {!mapFullScreen && (
+                <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+                  <div style={{ display: "inline-block", background: navT.text, color: navT.bg, padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2 }}>{t("ver_detalles", "Ver detalles")}</div>
+                  {!hideRouteButton && (<button className="press glass-touch" onClick={(e) => { e.stopPropagation(); startRouteFromCard(); }} style={{ display: "inline-block", background: navT.text, color: navT.bg, padding: "3px 12px", borderRadius: 8, fontSize: 10, fontWeight: 800, lineHeight: 1.2, border: "none", cursor: "pointer", fontFamily: "inherit", position: "relative" }}>Iniciar ruta</button>)}
+                </div>
+                )}
+                {/* Controles de ruta DEBAJO de la foto (E4, 30 nov 2026,
+                    análisis de la sección): en flujo normal y la tarjeta
+                    crece hacia abajo. Solo a pantalla completa
+                    (routeControls devuelve null en incrustado). */}
+                {mapFullScreen && (
+                  <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 6, textAlign: "left" }}>
+                    {routeControls(false)}
+                    {transitItinerary}
                   </div>
-                  )}
-                </div>
+                )}
               </div>
-              {/* Controles de ruta DEBAJO de la foto (E4, 30 nov 2026,
-                  análisis de la sección): dentro del overlay de la
-                  foto, la lista de pasos desplegada tapaba el póster
-                  y la cuenta atrás. Como en las tarjetas de negocio y
-                  servicio, en flujo normal y la tarjeta crece hacia
-                  abajo. Solo a pantalla completa (routeControls
-                  devuelve null en incrustado). */}
-              {mapFullScreen && (
-                <div style={{ padding: "10px 14px 12px", display: "flex", flexDirection: "column", gap: 6, textAlign: "left" }}>
-                  {routeControls(false)}
-                  {transitItinerary}
-                </div>
-              )}
 
               {navManeuverSectionInset}
               {transitManeuverSectionInset}
@@ -1730,22 +1729,20 @@ export default function MapView() {
               }}
             >
               <div className="scale-in-center" style={{ background: navT.white, borderRadius: 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${navT.border}`, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
-              {/* Imagen Banner: al viajar se reduce a 64 (5 dic 2026,
-                  propuesta 1) — desplegada, la tarjeta no debe tapar
-                  el mapa con la foto. */}
-              <div style={{ width: "100%", height: navActive ? 64 : 110, background: navT.bg, position: "relative" }}>
+              {/* Imagen estilo póster libre (13 dic 2026, Jonathan,
+                  opción A): foto completa sin recortar, proporción
+                  natural con tope de alto; el título y las píldoras
+                  ya van fuera, en el contenido de abajo. */}
+              <div style={{ width: "100%", background: navT.bg, position: "relative" }}>
                 <button onClick={() => setMapPin(null)} aria-label={t("cerrar", "Cerrar")} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
                   <Icon name="x" size={14} color={glassCircleIcon} />
                 </button>
-                {/* Imagen Banner: 800×400. La caja es 320×160 CSS (2:1); a 400×300 el
-                    render de Supabase servía 400×300 y en un teléfono DPR 3 se
-                    estiraba 2,4× (borroso, medido con la foto real de Eduardo
-                    Barber, cuya fuente es 1254×1254). 800×400 cubre DPR 2,5 y
-                    calca el popup de eventos (800 de ancho), que es el que se
-                    ve nítido. */}
+                {/* Solo ancho (800): con alto el servicio recorta a
+                    cover en el servidor; sin alto escala proporcional
+                    y la foto sale completa y nítida en DPR alto. */}
                 {(mapPin.photos?.[0]?.url || mapPin.logo_url || mapPin.banner_url)
-                  ? <img src={getThumbUrl(mapPin.photos?.[0]?.url || mapPin.logo_url || mapPin.banner_url, 800, 400)} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} loading="lazy" />
-                  : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 48 }}>
+                  ? <img src={getThumbUrl(mapPin.photos?.[0]?.url || mapPin.logo_url || mapPin.banner_url, 800)} alt="" style={{ display: "block", width: "100%", height: "auto", maxHeight: "min(34vh, 240px)", objectFit: "contain", background: navT.bg }} loading="lazy" />
+                  : <div style={{ width: "100%", height: 110, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 48 }}>
                       {(() => {
                         // La categoría «Puntos de interés» (lugares) muestra
                         // 🏛️ como las demás: el override va antes de iconFile
