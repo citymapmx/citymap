@@ -54,9 +54,10 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
   const cities = useDataStore((s) => s.cities);
   const [themeId, setThemeId] = useState('oscura');
   // Póster deportivo (13 dic 2026): un partido/serie sin foto abre
-  // directo en Post 1080×1350, donde va el póster A/D completo con
-  // fecha, hora y lugar. Con foto elegida (o evento normal) abre en
-  // Historia como siempre; el usuario puede cambiar de formato.
+  // directo en Post 1080×1350, donde va el póster B/D completo con
+  // los equipos centrados y fecha/lugar discretos al pie. Con foto
+  // elegida (o evento normal) abre en Historia como siempre; el
+  // usuario puede cambiar de formato.
   const [formatId, setFormatId] = useState(() => {
     const poster = sportsPosterForEvent(event);
     return poster && !poster.generic ? 'post' : 'story';
