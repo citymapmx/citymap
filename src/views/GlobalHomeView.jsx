@@ -88,7 +88,7 @@ function HeroSearchBar({ dark, query, setQuery }) {
                con el fondo sólido no se notaba nada. Placeholder, lupa
                y texto siguen legibles: el velo + blur suavizan la foto
                detrás. */
-            background: ${dark ? 'rgba(45,45,49,0.82)' : 'rgba(255,255,255,0.82)'};
+            background: ${dark ? 'rgba(6,11,20,0.82)' : 'rgba(255,255,255,0.82)'};
             backdrop-filter: blur(8px);
             -webkit-backdrop-filter: blur(8px);
             box-shadow: ${dark ? 'inset 0 1px 1px rgba(255,255,255,0.15), 0 4px 12px rgba(0,0,0,0.1)' : 'inset 0 1px 2px rgba(0,0,0,0.03), 0 2px 6px rgba(0,0,0,0.02)'};
@@ -600,7 +600,7 @@ export default function GlobalHomeView() {
               </div>
               <div className="scroll-fade-x" style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 6, scrollbarWidth: 'none' }}>
                 {[0, 1, 2, 3, 4].map((i) => (
-                  <div key={i} style={{ flex: '0 0 168px', height: 132, borderRadius: 16, background: dark ? '#1e1e1e' : '#f1f1f1' }} />
+                  <div key={i} style={{ flex: '0 0 168px', height: 132, borderRadius: 16, background: dark ? '#0C1424' : '#f1f1f1' }} />
                 ))}
               </div>
             </section>
@@ -615,28 +615,28 @@ export default function GlobalHomeView() {
                sin ellos el pie de página se movía cuando el contenido aparecía
                (casi todo el CLS 0.44 del reporte nuevo) */}
             <section style={{ marginBottom: 32 }} aria-hidden="true">
-              <div style={{ width: 220, height: 22, borderRadius: 8, background: dark ? '#1e1e1e' : '#f1f1f1', marginBottom: 14 }} />
+              <div style={{ width: 220, height: 22, borderRadius: 8, background: dark ? '#0C1424' : '#f1f1f1', marginBottom: 14 }} />
               <div className="scroll-fade-x" style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 6, scrollbarWidth: 'none' }}>
                 {[0, 1, 2].map((i) => (
-                  <div key={i} style={{ flex: '0 0 170px', aspectRatio: '3 / 4', borderRadius: 16, background: dark ? '#1e1e1e' : '#f1f1f1' }} />
+                  <div key={i} style={{ flex: '0 0 170px', aspectRatio: '3 / 4', borderRadius: 16, background: dark ? '#0C1424' : '#f1f1f1' }} />
                 ))}
               </div>
             </section>
             {[0, 1].map((s) => (
               <section key={s} style={{ marginBottom: 32 }} aria-hidden="true">
-                <div style={{ width: 220, height: 22, borderRadius: 8, background: dark ? '#1e1e1e' : '#f1f1f1', marginBottom: 14 }} />
+                <div style={{ width: 220, height: 22, borderRadius: 8, background: dark ? '#0C1424' : '#f1f1f1', marginBottom: 14 }} />
                 <div className="scroll-fade-x" style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 6, scrollbarWidth: 'none' }}>
                   {[0, 1, 2].map((i) => (
-                    <div key={i} style={{ flex: '0 0 240px', height: 168, borderRadius: 16, background: dark ? '#1e1e1e' : '#f1f1f1' }} />
+                    <div key={i} style={{ flex: '0 0 240px', height: 168, borderRadius: 16, background: dark ? '#0C1424' : '#f1f1f1' }} />
                   ))}
                 </div>
               </section>
             ))}
             <section style={{ marginBottom: 32 }} aria-hidden="true">
-              <div style={{ width: 220, height: 22, borderRadius: 8, background: dark ? '#1e1e1e' : '#f1f1f1', marginBottom: 14 }} />
+              <div style={{ width: 220, height: 22, borderRadius: 8, background: dark ? '#0C1424' : '#f1f1f1', marginBottom: 14 }} />
               <div className="scroll-fade-x" style={{ display: 'flex', gap: 14, overflowX: 'auto', paddingBottom: 6, scrollbarWidth: 'none' }}>
                 {[0, 1].map((i) => (
-                  <div key={i} style={{ flex: '0 0 260px', height: 150, borderRadius: 16, background: dark ? '#1e1e1e' : '#f1f1f1' }} />
+                  <div key={i} style={{ flex: '0 0 260px', height: 150, borderRadius: 16, background: dark ? '#0C1424' : '#f1f1f1' }} />
                 ))}
               </div>
             </section>
@@ -663,7 +663,7 @@ export default function GlobalHomeView() {
                 <h3 style={{ fontSize: 15, fontWeight: 800, color: T.text, margin: '0 0 10px' }}>{t("home_ciudades", "Ciudades")}</h3>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   {searchResults.cities.map((c) => (
-                    <button key={c.slug} onClick={() => navigate(`/${c.slug}`)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px 8px 8px', borderRadius: 999, border: `1px solid ${T.border}`, background: dark ? '#1e1e1e' : '#fff', cursor: 'pointer' }}>
+                    <button key={c.slug} onClick={() => navigate(`/${c.slug}`)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px 8px 8px', borderRadius: 999, border: `1px solid ${T.border}`, background: dark ? '#0C1424' : '#fff', cursor: 'pointer' }}>
                       {c.bg_image && <img src={getThumbUrl(c.bg_image, 100)} alt="" width={30} height={30} style={{ width: 30, height: 30, borderRadius: '50%', objectFit: 'cover' }} />}
                       <span style={{ fontSize: 14, fontWeight: 700, color: T.text }}>{c.name}</span>
                     </button>
@@ -858,7 +858,7 @@ export default function GlobalHomeView() {
                       <article
                         key={`g-${exp.id}`}
                         {...tapFor(`guia-${exp.id}`, () => navigate(`/revista/${exp.city_slug || ''}/${createSlug(exp.title || '')}`), { ignoreNestedControls: true })}
-                        style={{ flex: '0 0 260px', borderRadius: 16, overflow: 'hidden', border: `1px solid ${T.border}`, background: dark ? '#1e1e1e' : '#fff', cursor: 'pointer', boxShadow: '0 1px 6px rgba(0,0,0,0.07)' }}
+                        style={{ flex: '0 0 260px', borderRadius: 16, overflow: 'hidden', border: `1px solid ${T.border}`, background: dark ? '#0C1424' : '#fff', cursor: 'pointer', boxShadow: '0 1px 6px rgba(0,0,0,0.07)' }}
                       >
                         <div style={{ position: 'relative', height: 150, background: 'linear-gradient(135deg,#111,#333)' }}>
                           {typeof img === 'string' && img

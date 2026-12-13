@@ -75,11 +75,11 @@ export default function NoMenuLanding({ business, T, dark, onBack }) {
   const showSections = (eventsToShow && eventsToShow.length > 0) || (nearbyMenus && nearbyMenus.length > 0);
 
   return (
-    <div style={{ minHeight: '100vh', background: dark ? '#18181B' : '#FFFFFF', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '48px 20px 40px', boxSizing: 'border-box' }}>
+    <div style={{ minHeight: '100vh', background: dark ? '#060B14' : '#FFFFFF', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '48px 20px 40px', boxSizing: 'border-box' }}>
       <Helmet>
         <title>{`Menú de ${business?.name || ''} en ${cityName} | Precios y Pedidos`}</title>
       </Helmet>
-      <div style={{ width: 72, height: 72, borderRadius: '50%', background: dark ? '#232326' : '#E4E4E7', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
+      <div style={{ width: 72, height: 72, borderRadius: '50%', background: dark ? '#16233A' : '#E4E4E7', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
         <Icon name="store" size={32} color={dark ? '#71717A' : '#A1A1AA'} />
       </div>
       <h2 style={{ fontWeight: 800, fontSize: 20, margin: '0 0 10px', color: dark ? '#F4F4F5' : '#18181B', textAlign: 'center' }}>{storeLabel === 'catálogo' ? 'Catálogo no disponible' : 'Menú no disponible'}</h2>
@@ -99,15 +99,15 @@ export default function NoMenuLanding({ business, T, dark, onBack }) {
         <div style={{ width: '100%', maxWidth: 560, marginTop: 36, textAlign: 'left' }}>
           <h3 style={{ fontSize: 18, fontWeight: 800, color: dark ? '#FAFAFA' : '#18181B', margin: '0 0 4px' }}>{isCatalog ? 'Catálogos cerca de ti' : 'Restaurantes con menú cerca'}</h3>
           <p style={{ fontSize: 13, color: dark ? '#A1A1AA' : '#71717A', margin: '0 0 14px' }}>Estos lugares en {cityName} sí tienen su {storeLabel} publicado.</p>
-          <div style={{ display: 'flex', flexDirection: 'column', background: dark ? '#232326' : '#FFFFFF', borderRadius: 20, border: `1px solid ${dark ? '#3F3F46' : '#F3F4F6'}`, overflow: 'hidden', boxShadow: dark ? '0 2px 10px rgba(0,0,0,0.2)' : '0 2px 12px rgba(0,0,0,0.04)' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', background: dark ? '#16233A' : '#FFFFFF', borderRadius: 20, border: `1px solid ${dark ? '#22314D' : '#F3F4F6'}`, overflow: 'hidden', boxShadow: dark ? '0 2px 10px rgba(0,0,0,0.2)' : '0 2px 12px rgba(0,0,0,0.04)' }}>
             {nearbyMenus.map((b, index) => {
               const cleanSlug = cleanCityPrefix(b.slug || b.id, city);
               return (
-                <div key={b.id} onClick={() => navigate(`/${city}/${cleanSlug}/menu`)} className="press" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', cursor: 'pointer', borderBottom: index < nearbyMenus.length - 1 ? `1px solid ${dark ? '#3F3F46' : '#E5E7EB'}` : 'none' }}>
+                <div key={b.id} onClick={() => navigate(`/${city}/${cleanSlug}/menu`)} className="press" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', cursor: 'pointer', borderBottom: index < nearbyMenus.length - 1 ? `1px solid ${dark ? '#22314D' : '#E5E7EB'}` : 'none' }}>
                   {b.logo_url ? (
                     <OptimizedImage src={getThumbUrl(b.logo_url, 100, 100)} style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} alt="" />
                   ) : (
-                    <div style={{ width: 48, height: 48, borderRadius: '50%', background: dark ? '#3F3F46' : '#F3F4F6', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <div style={{ width: 48, height: 48, borderRadius: '50%', background: dark ? '#22314D' : '#F3F4F6', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                       <Icon name="store" size={22} color={dark ? '#71717A' : '#A1A1AA'} />
                     </div>
                   )}
@@ -131,11 +131,11 @@ export default function NoMenuLanding({ business, T, dark, onBack }) {
             {eventsToShow.map(ev => {
               const img = ev.img_url || ev.img;
               return (
-                <div key={ev.id} onClick={() => handleEventTap(ev)} className="press" style={{ flexShrink: 0, width: 248, background: dark ? '#232326' : '#FFFFFF', border: `1px solid ${dark ? '#3F3F46' : '#E5E7EB'}`, borderRadius: 16, overflow: 'hidden', cursor: 'pointer', boxShadow: dark ? '0 2px 10px rgba(0,0,0,0.2)' : '0 2px 12px rgba(0,0,0,0.04)' }}>
+                <div key={ev.id} onClick={() => handleEventTap(ev)} className="press" style={{ flexShrink: 0, width: 248, background: dark ? '#16233A' : '#FFFFFF', border: `1px solid ${dark ? '#22314D' : '#E5E7EB'}`, borderRadius: 16, overflow: 'hidden', cursor: 'pointer', boxShadow: dark ? '0 2px 10px rgba(0,0,0,0.2)' : '0 2px 12px rgba(0,0,0,0.04)' }}>
                   {img ? (
                     <OptimizedImage src={getThumbUrl(img, 400)} style={{ width: '100%', height: 120, objectFit: 'cover', display: 'block' }} alt="" />
                   ) : (
-                    <div style={{ width: '100%', height: 120, background: dark ? '#3F3F46' : '#F3F4F6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <div style={{ width: '100%', height: 120, background: dark ? '#22314D' : '#F3F4F6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <Icon name="image" size={28} color={dark ? '#71717A' : '#D4D4D8'} />
                     </div>
                   )}
@@ -152,7 +152,7 @@ export default function NoMenuLanding({ business, T, dark, onBack }) {
       )}
 
       {todayEvents !== null && nearbyMenus !== null && !showSections && (
-        <button onClick={() => navigate(`/${city}`)} style={{ marginTop: 32, padding: '12px 28px', background: 'transparent', color: dark ? '#FAFAFA' : '#18181B', border: `1px solid ${dark ? '#3F3F46' : '#E5E7EB'}`, borderRadius: 24, fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>Explorar {cityName}</button>
+        <button onClick={() => navigate(`/${city}`)} style={{ marginTop: 32, padding: '12px 28px', background: 'transparent', color: dark ? '#FAFAFA' : '#18181B', border: `1px solid ${dark ? '#22314D' : '#E5E7EB'}`, borderRadius: 24, fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>Explorar {cityName}</button>
       )}
     </div>
   );

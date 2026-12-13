@@ -1000,7 +1000,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         // mapId). El `colorScheme` elige la variante del Map ID: en
         // oscuro, la oscura de la nube; en claro, la clara.
         colorScheme: dark ? 'DARK' : 'LIGHT',
-        backgroundColor: dark ? "#18181B" : "#f9fafb",
+        backgroundColor: dark ? "#060B14" : "#f9fafb",
         disableDefaultUI: true,
         zoomControl: false,
         gestureHandling: "greedy",
@@ -1495,7 +1495,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     if (!ok || !map.current) return;
     map.current.setOptions({
       colorScheme: dark ? 'DARK' : 'LIGHT',
-      backgroundColor: dark ? "#18181B" : "#f9fafb",
+      backgroundColor: dark ? "#060B14" : "#f9fafb",
       styles: buildMapStyles(dark),
     });
   }, [ok, mapReady, dark]);
@@ -1915,7 +1915,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   };
 
   if (!ok) return (
-    <div style={{ width: "100%", height: "100%", background: dark ? "#18181B" : "#F2F4F2", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10 }}>
+    <div style={{ width: "100%", height: "100%", background: dark ? "#060B14" : "#F2F4F2", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10 }}>
       <div style={{ width: 28, height: 28, border: "2px solid #EAF4F0", borderTop: "2px solid #1A7A5E", borderRadius: "50%", animation: "spin .9s linear infinite" }} />
       <span style={{ fontSize: 13, color: dark ? "#A1A1AA" : "#5A6872" }}>Cargando mapa…</span>
     </div>
@@ -1932,10 +1932,10 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           animation: gmapBounce 2s infinite ease-in-out;
         }
       `}</style>
-      <div ref={ref} style={{ width: "100%", height: "100%", background: dark ? "#18181B" : "#f9fafb" }} />
+      <div ref={ref} style={{ width: "100%", height: "100%", background: dark ? "#060B14" : "#f9fafb" }} />
       {/* MAPA-R7: aviso cuando la creación del mapa falló. */}
       {mapError && (
-        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: dark ? "#18181B" : "#f9fafb", zIndex: 5 }}>
+        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: dark ? "#060B14" : "#f9fafb", zIndex: 5 }}>
           <div style={{ textAlign: "center", color: dark ? "#A1A1AA" : "#52525B", fontSize: 14, fontWeight: 600, padding: 24 }}>No se pudo cargar el mapa</div>
         </div>
       )}

@@ -10,7 +10,7 @@ export default function BottomNav({ dark, navigate, onPreloadTab }) {
   const location = useLocation();
   // Propuesta A elegida por Jonathan (3 dic 2026): cristal oscuro en
   // modo oscuro, con los mismos valores del buscador del hero (PR #559):
-  // fondo rgba(45,45,49,0.82) + blur(8px) (cristal leve, 11 dic 2026),
+  // fondo rgba(6,11,20,0.82) + blur(8px) (cristal leve; tono del recuadro de Eventos en todas las secciones, 13 dic 2026),
   // borde rgba(255,255,255,0.14),
   // texto #F4F4F5 e inactivo #A1A1AA (PR #577). Corrección de Jonathan
   // 3 dic 22:08: en modo CLARO la barra era oscura; ahí lleva el
@@ -29,7 +29,7 @@ export default function BottomNav({ dark, navigate, onPreloadTab }) {
   const p = location.pathname;
 
   return (
-    <nav style={{ position: "fixed", bottom: 0, left: 0, right: 0, width: "100%", height: "calc(57px + env(safe-area-inset-bottom, 8px))", boxSizing: "border-box", background: dark ? "rgba(45,45,49,0.82)" : "rgba(255,255,255,0.82)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", borderTop: dark ? "1px solid rgba(255,255,255,0.14)" : "1px solid rgba(0,0,0,0.08)", display: "flex", alignItems: "center", justifyContent: "space-around", padding: "4px 12px", paddingBottom: "calc(4px + env(safe-area-inset-bottom, 8px))", zIndex: 50, boxShadow: "0 -4px 20px rgba(0,0,0,0.15)" }}>
+    <nav style={{ position: "fixed", bottom: 0, left: 0, right: 0, width: "100%", height: "calc(57px + env(safe-area-inset-bottom, 8px))", boxSizing: "border-box", background: dark ? "rgba(6,11,20,0.82)" : "rgba(255,255,255,0.82)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", borderTop: dark ? "1px solid rgba(255,255,255,0.14)" : "1px solid rgba(0,0,0,0.08)", display: "flex", alignItems: "center", justifyContent: "space-around", padding: "4px 12px", paddingBottom: "calc(4px + env(safe-area-inset-bottom, 8px))", zIndex: 50, boxShadow: "0 -4px 20px rgba(0,0,0,0.15)" }}>
       {[{ id: "home", icon: "home", label: t("inicio", "Inicio") }, { id: "mis-planes", icon: "newspaper", label: t("menu_revista", "Revista") }, { id: "map", icon: "map_svg", label: t("mapa", "Mapa") }, { id: "eventos", icon: "ticket", label: t("eventos", "Eventos") }, { id: "account", icon: "user", label: t("mi_perfil", "Mi Perfil") }].map(n => {
         let isActive = false;
         // INICIO-R11 (4 dic 2026): «Inicio» quedaba activo en /negocios,
@@ -51,7 +51,7 @@ export default function BottomNav({ dark, navigate, onPreloadTab }) {
                 el admin, actividad de «Notificaciones de Admin» sin
                 ver desde la última apertura (11 dic 2026). */}
             {n.id === "account" && user && (unreadNotifCount > 0 || unreadAdminNotifCount > 0) && (
-              <span role="status" aria-label={unreadAdminNotifCount > 0 && unreadNotifCount === 0 ? `${unreadAdminNotifCount} notificaciones de admin sin ver` : `${unreadNotifCount} notificaciones sin leer`} style={{ position: "absolute", top: -2, right: -6, width: 8, height: 8, borderRadius: "50%", background: "#FF3B30", border: dark ? "1.5px solid #2D2D31" : "1.5px solid #FFFFFF", zIndex: 2 }} />
+              <span role="status" aria-label={unreadAdminNotifCount > 0 && unreadNotifCount === 0 ? `${unreadAdminNotifCount} notificaciones de admin sin ver` : `${unreadNotifCount} notificaciones sin leer`} style={{ position: "absolute", top: -2, right: -6, width: 8, height: 8, borderRadius: "50%", background: "#FF3B30", border: dark ? "1.5px solid #0C1424" : "1.5px solid #FFFFFF", zIndex: 2 }} />
             )}
           </div>
           <span className="text-micro" style={{ position: "relative", zIndex: 1, fontWeight: isActive ? 800 : 600, color: isActive ? (dark ? "#F4F4F5" : "#18181B") : (dark ? "#A1A1AA" : "#52525B"), whiteSpace: "nowrap", transition: "color .2s" }}>{n.label}</span>

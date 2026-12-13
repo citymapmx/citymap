@@ -47,7 +47,7 @@ export const MAX_EVENTS = 10;
 // tapa al cargar, con su fundido de opacidad).
 function CardPlaceholder({ dark }) {
   return (
-    <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: dark ? '#232326' : '#e8ecf0', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+    <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: dark ? '#16233A' : '#e8ecf0', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
       <ShimmerBand />
     </div>
   );

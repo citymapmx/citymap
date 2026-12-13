@@ -144,7 +144,7 @@ describe('render estático: Terms, ScheduleModal, ClaimModal y OnboardingModal',
     const darkHtml = renderToStaticMarkup(React.createElement(Terms, { T: getT(true), onBack: () => {} }));
     expect(darkHtml).toContain('color:#60A5FA');
     expect(darkHtml).not.toContain('color:#1877F2');
-    expect(darkHtml).toContain('background:#1F1F1F');
+    expect(darkHtml).toContain('background:#0C1424');
     const lightHtml = renderToStaticMarkup(React.createElement(Terms, { T: getT(false), onBack: () => {} }));
     expect(lightHtml).toContain('color:#1877F2');
     expect(lightHtml).not.toContain('color:#60A5FA');
@@ -157,7 +157,7 @@ describe('render estático: Terms, ScheduleModal, ClaimModal y OnboardingModal',
     const darkHtml = renderToStaticMarkup(
       React.createElement(ScheduleModal, { selected, showSchedule: true, setShowSchedule: () => {} }),
     );
-    expect(darkHtml).toContain('background:#1F1F1F');
+    expect(darkHtml).toContain('background:#0C1424');
     expect(darkHtml).toContain('color:#F4F4F5');
     expect(darkHtml).toContain('color:#F07060');
     expect(darkHtml).toContain('Cerrado');
@@ -190,7 +190,7 @@ describe('render estático: Terms, ScheduleModal, ClaimModal y OnboardingModal',
     const darkHtml = renderToStaticMarkup(
       React.createElement(OnboardingModal, { T: getT(true), onComplete: () => {} }),
     );
-    expect(darkHtml).toContain('background:#18181B');
+    expect(darkHtml).toContain('background:#060B14');
     expect(darkHtml).toContain('color:#F4F4F5');
     MOCK_UI.dark = false;
     const lightHtml = renderToStaticMarkup(

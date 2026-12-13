@@ -346,7 +346,7 @@ export default function EventDetailModal() {
                 {imgSrc ? (
                   <EventPoster key={imgSrc} src={imgSrc} alt={displayTitle || ""} dark={dark} />
                 ) : (
-                  <div style={{ width: "100%", minHeight: 200, display: "flex", alignItems: "center", justifyContent: "center", background: dark ? "#232326" : "#111", borderBottom: dark ? "1px solid #3F3F46" : "none", paddingTop: 44 }}>
+                  <div style={{ width: "100%", minHeight: 200, display: "flex", alignItems: "center", justifyContent: "center", background: dark ? "#16233A" : "#111", borderBottom: dark ? "1px solid #3F3F46" : "none", paddingTop: 44 }}>
                     <Icon name="calendar" size={44} color={dark ? "#71717A" : "rgba(255,255,255,0.55)"} />
                   </div>
                 )}

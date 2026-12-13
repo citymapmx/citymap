@@ -8,7 +8,7 @@
 // y los valores C+A en claro.
 // Valores exactos:
 // - Oscuro (D): degradado 115deg celeste rgba(56,150,255,0.30) →
-//   rgba(45,45,49,0.42) 55% → violeta rgba(150,90,255,0.22);
+//   rgba(6,11,20,0.42) 55% → violeta rgba(150,90,255,0.22);
 //   borde rgba(147,197,253,0.38); texto #FFFFFF; pista #CCD6E4;
 //   lupa #DBEAFE; palabra azul #60A5FA.
 // - Claro (C+A): fondo #FFFFFF sólido; borde 1.5px #C7D6F5;
@@ -28,7 +28,7 @@ import DebouncedSearchBar from '../components/home/DebouncedSearchBar.jsx';
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 const DARK_GRADIENT =
-  'linear-gradient(115deg, rgba(56,150,255,0.45), rgba(45,45,49,0.72) 55%, rgba(150,90,255,0.40))';
+  'linear-gradient(115deg, rgba(56,150,255,0.45), rgba(6,11,20,0.72) 55%, rgba(150,90,255,0.40))';
 const LIGHT_GRADIENT =
   'linear-gradient(115deg, rgba(125,199,255,0.48), rgba(255,255,255,0.45) 55%, rgba(196,181,253,0.42))';
 
@@ -77,7 +77,7 @@ describe('buscador del hero: cristal tintado (D) en oscuro, blanca sólida (C+A)
     // Se mira el código sin comentarios: el comentario del cambio
     // menciona los valores viejos solo para explicar el reemplazo.
     const code = heroSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
-    expect(code).not.toContain('rgba(45,45,49,0.55)');
+    expect(code).not.toContain('rgba(6,11,20,0.55)');
     expect(code).not.toContain('1px solid rgba(255,255,255,0.14)');
     // El brillo interior del cristal negro se quitó (la maqueta D no
     // lo lleva); queda solo la sombra suave (sin tinte en oscuro,
@@ -139,7 +139,7 @@ describe('buscador del hero: cristal tintado (D) en oscuro, blanca sólida (C+A)
 
   it('el buscador del muro conserva su vidrio (solo hereda los grises del componente compartido)', () => {
     const wallSrc = read('../views/GlobalHomeView.jsx');
-    expect(wallSrc).toContain("rgba(45,45,49,0.82)");
+    expect(wallSrc).toContain("rgba(6,11,20,0.82)");
     expect(wallSrc).toContain("rgba(255,255,255,0.82)");
     // Y esos grises se leen bien sobre su vidrio: en oscuro el vidrio
     // es oscuro (pista clara #CCD6E4), en claro es claro (pista oscura

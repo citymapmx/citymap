@@ -373,7 +373,7 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
                 onChange={e => setSearchQuery(e.target.value)}
                 onFocus={() => setFocusedPlaceholder(animatedHint)}
                 onBlur={() => setFocusedPlaceholder(null)}
-                style={{ width: "100%", padding: "10px 12px 10px 34px", borderRadius: 100, border: fieldBorder, background: dark ? "#2D2D31" : "#FFFFFF", color: T.text, fontSize: 14, outline: "none", fontFamily: "inherit", caretColor: T.text, gridArea: "1 / 1" }}
+                style={{ width: "100%", padding: "10px 12px 10px 34px", borderRadius: 100, border: fieldBorder, background: dark ? "#16233A" : "#FFFFFF", color: T.text, fontSize: 14, outline: "none", fontFamily: "inherit", caretColor: T.text, gridArea: "1 / 1" }}
               />
               {!searchQuery && (
                 <span aria-hidden="true" style={{ gridArea: "1 / 1", alignSelf: "center", minWidth: 0, maxWidth: "100%", padding: "10px 12px 10px 34px", zIndex: 4, pointerEvents: "none", fontSize: 14, fontWeight: 400, lineHeight: "20px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textAlign: "left", color: dark ? "#A1A1AA" : "#64748b" }}>

@@ -153,28 +153,28 @@ const getT = dark => dark ? {
   dark: true,
   // ── DARK MODE ──────────────────────────────
   green:    "#F4F4F5", // White primary
-  greenL:   "#1F1F1F", // Dark gray for active tags/chips
+  greenL:   "#12203A", // Azul oscuro para tags/chips activos
   greenD:   "#E4E4E7", // Light gray for hover states
-  bg:       "#18181B",
-  white:    "#1F1F1F",
+  bg:       "#060B14", // Tono del recuadro del buscador de Eventos (13 dic 2026, Jonathan: todas las secciones)
+  white:    "#0C1424",
   text:     "#F4F4F5",
-  sub:      "#A1A1AA",
-  border:   "#3F3F46",
+  sub:      "#A8B6C8",
+  border:   "#22314D",
   red:      "#F07060",
   gold:     "#C9A84C",
-  card:     "#1F1F1F",
-  surface:  "#1F1F1F",
+  card:     "#0C1424",
+  surface:  "#0C1424",
   shadow:   "0 2px 16px rgba(0,0,0,.20)",
   shadowLg: "0 8px 40px rgba(0,0,0,.35)",
-  skBase:   "#1F1F1F",
-  skShine:  "#2D2D31",
-  glassBg:  "rgba(31,31,31,0.92)",
+  skBase:   "#0C1424",
+  skShine:  "#1B2A44",
+  glassBg:  "rgba(6,11,20,0.82)", // Cristal leve con el tono del recuadro
   glassBorder: "rgba(255,255,255,0.12)",
   overlay:  "rgba(0,0,0,0.8)",
-  iconBg:   "#2D2D31",
-  btnBg:    "#2D2D31",
+  iconBg:   "#16233A",
+  btnBg:    "#16233A",
   btnText:  "#F4F4F5",
-  tagBg:    "#1F1F1F",
+  tagBg:    "#0C1424",
   invert:   1, // For filters like invert(1) on dark mode
 } : {
   dark: false,

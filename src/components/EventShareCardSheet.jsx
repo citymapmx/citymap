@@ -256,7 +256,7 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
         className="scale-in-center"
         onClick={(e) => e.stopPropagation()}
         style={{
-          background: dark ? '#232326' : '#FFFFFF',
+          background: dark ? '#16233A' : '#FFFFFF',
           width: 'calc(100vw - 32px)',
           maxWidth: 460,
           borderRadius: 24,
@@ -319,7 +319,7 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
                 flex: 1,
                 padding: '8px',
                 borderRadius: 14,
-                border: `1.5px solid ${formatId === f.id ? '#000000' : dark ? '#3F3F46' : '#E4E4E7'}`,
+                border: `1.5px solid ${formatId === f.id ? '#000000' : dark ? '#22314D' : '#E4E4E7'}`,
                 background: formatId === f.id ? '#000000' : 'transparent',
                 color: formatId === f.id ? '#FFFFFF' : dark ? '#FAFAFA' : '#18181B',
                 cursor: isLibre ? 'not-allowed' : 'pointer',
@@ -365,7 +365,7 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
                 flex: 1,
                 padding: '8px',
                 borderRadius: 14,
-                border: `1.5px solid ${themeId === t.id ? '#000000' : dark ? '#3F3F46' : '#E4E4E7'}`,
+                border: `1.5px solid ${themeId === t.id ? '#000000' : dark ? '#22314D' : '#E4E4E7'}`,
                 background: themeId === t.id ? '#000000' : 'transparent',
                 color: themeId === t.id ? '#FFFFFF' : dark ? '#FAFAFA' : '#18181B',
                 cursor: 'pointer',
@@ -421,7 +421,7 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
                   flexShrink: 0,
                   padding: '8px 12px',
                   borderRadius: 999,
-                  border: `1.5px solid ${styleId === s.id ? '#000000' : dark ? '#3F3F46' : '#E4E4E7'}`,
+                  border: `1.5px solid ${styleId === s.id ? '#000000' : dark ? '#22314D' : '#E4E4E7'}`,
                   background: styleId === s.id ? '#000000' : 'transparent',
                   color: styleId === s.id ? '#FFFFFF' : dark ? '#FAFAFA' : '#18181B',
                   cursor: 'pointer',
@@ -530,7 +530,7 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
           style={{
             marginTop: 6,
             paddingTop: 10,
-            borderTop: `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}`,
+            borderTop: `1px solid ${dark ? '#22314D' : '#E4E4E7'}`,
           }}
         >
           <button
