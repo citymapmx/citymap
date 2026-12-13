@@ -15,12 +15,13 @@ import AppDownloadBadges from '../AppDownloadBadges.jsx';
 import SaveHeartButton from '../ui/SaveHeartButton.jsx';
 import EventPoster from '../detail/EventPoster.jsx';
 import SportsEventPoster from '../events/SportsEventPoster.jsx';
-import { sportsPosterForEvent } from '../../lib/sportsEvent.js';
+import SportsSharePoster from '../events/SportsSharePoster.jsx';
+import { sportsPosterForEvent, buildSportsSharePoster, isSportsEvent } from '../../lib/sportsEvent.js';
 import EventInformation, { EventTicketBar } from '../detail/EventInformation.jsx';
 import PrivateEventRsvp from '../detail/PrivateEventRsvp.jsx';
 import PrivateEventChat from '../detail/PrivateEventChat.jsx';
 import { isPrivateEvent, isPrivateEventHost, privateEventUrl, summarizeRsvps, heroDateParts, deletePrivateEvent, PRIVATE_EVENT_DELETED_EVENT } from '../../lib/privateEvents';
-import { getEventPrice, getEventPriceAmount, getEventMusicQuery, getEventMusicFallbackQuery, loadMusicTracks } from '../../lib/eventDetails.js';
+import { getEventPrice, getEventPriceAmount, formatEventTime12h, getEventMusicQuery, getEventMusicFallbackQuery, loadMusicTracks } from '../../lib/eventDetails.js';
 import { SPRING_UI } from '../../lib/spring.js';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useTranslation } from '../../hooks/useTranslation.js';
@@ -44,6 +45,21 @@ import { useDataStore } from '../../store/useDataStore';
 // Tarjeta para compartir el evento como imagen (PR #152): la misma hoja
 // centrada de los negocios, con los 5 estilos según el tipo de evento.
 const EventShareCardSheet = lazy(() => import('../EventShareCardSheet.jsx'));
+
+// Datos del póster A/D del encabezado de la ficha deportiva sin foto
+// (Jonathan, 13 dic 2026): el diseño completo del compartir — liga,
+// escudos gigantes, VS, nombres, fecha, hora si hay, precio desde si
+// hay, lugar/ciudad y logo citymap. Sin hora/precio las líneas no
+// van. La foto elegida en el picker manda (sportsPoster ya es null
+// con foto) y el deportivo genérico sin «vs» se queda con la C.
+function sportsShareForDetail(ev, sportsPoster, cityName, price, priceAmount) {
+  if (!sportsPoster || sportsPoster.generic) return null;
+  return buildSportsSharePoster(ev, sportsPoster, {
+    cityName,
+    timeText: [formatEventTime12h(ev.time), formatEventTime12h(ev.end_time)].filter(Boolean).join(' – '),
+    priceText: price?.free ? 'Entrada gratuita' : priceAmount ? `Boletos desde ${priceAmount}` : '',
+  });
+}
 
 export default function EventDetailModal() {
   const { t, lang } = useTranslation();
@@ -129,10 +145,13 @@ export default function EventDetailModal() {
   const reduceMotion = useReducedMotion();
   const location = useLocation();
   const routerNavigate = useNavigate();
-  const exploreEvents = useCallback(() => {
+  // Sin useCallback manual: el compilador de React memoiza solo y el
+  // manual hacía que ESLint marcara la dependencia evCitySlug como
+  // mutable al crecer el componente (póster A/D en la ficha).
+  const exploreEvents = () => {
     setSelectedEvent(null);
     routerNavigate(evCitySlug ? `/eventos/${evCitySlug}` : '/eventos', { replace: true });
-  }, [setSelectedEvent, routerNavigate, evCitySlug]);
+  };
   const shareEvent = useCallback(() => {
     const ev = selectedEvent;
     if (!ev) return;
@@ -304,8 +323,13 @@ export default function EventDetailModal() {
         const price = getEventPrice(ev);
         const priceAmount = getEventPriceAmount(ev);
         // R2 (UX 26 nov 2026): sin precio publicado la fila superior dice
-        // «Precio no publicado» en vez de quedarse sin precio.
-        const topPriceLabel = !isPrivateEvent(ev) && !isPast ? (price ? (price.free ? t("eventos_entrada_gratuita", "Entrada gratuita") : (priceAmount ? `${t("eventos_boletos_desde", "Boletos desde:")} ${priceAmount}` : null)) : t("eventos_precio_no_publicado", "Precio no publicado")) : null;
+        // «Precio no publicado» en vez de quedarse sin precio. Excepción
+        // deportiva (Jonathan, 13 dic 2026): en un partido sin precio no
+        // se pone nada, ni en esta fila ni en el póster ni en la tarjeta
+        // de datos (EventInformation hace lo mismo con la hora).
+        const isSports = isSportsEvent(ev);
+        const topPriceLabel = !isPrivateEvent(ev) && !isPast ? (price ? (price.free ? t("eventos_entrada_gratuita", "Entrada gratuita") : (priceAmount ? `${t("eventos_boletos_desde", "Boletos desde:")} ${priceAmount}` : null)) : (isSports ? null : t("eventos_precio_no_publicado", "Precio no publicado"))) : null;
+        const sportsShare = sportsShareForDetail(ev, sportsPoster, cityName, price, priceAmount);
         const category = ev.event_category || ev.category;
         const showTopRow = !isPrivateEvent(ev) && Boolean(category || topPriceLabel);
 
@@ -348,6 +372,13 @@ export default function EventDetailModal() {
                     completo con su altura natural y nada tapa su pie. */}
                 {imgSrc ? (
                   <EventPoster key={imgSrc} src={imgSrc} alt={displayTitle || ""} dark={dark} />
+                ) : sportsShare ? (
+                  // Póster A/D completo en proporción 4:5 (la del
+                  // compartir), sin recortar datos; una serie larga
+                  // crece a lo alto para que quepan todos los juegos.
+                  <div style={{ width: "100%", aspectRatio: sportsShare.kind === 'series' && sportsShare.games.length > 5 ? '4 / 5.9' : sportsShare.kind === 'series' && sportsShare.games.length > 3 ? '4 / 5.4' : '4 / 5' }}>
+                    <SportsSharePoster share={sportsShare} variant="detail" />
+                  </div>
                 ) : sportsPoster ? (
                   <SportsEventPoster poster={sportsPoster} variant="detail" />
                 ) : (

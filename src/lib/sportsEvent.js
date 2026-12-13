@@ -152,14 +152,15 @@ export function sportsPosterForEvent(event) {
 //   D · Serie completa (rango de fechas, p. ej. serie de béisbol):
 //       los juegos con fecha y hora, cuenta atrás, estadio y ciudad
 //       al pie.
-// Datos reales, sin inventar: hora no publicada = «Hora por
-// confirmar», precio no publicado = «Precio no publicado» (lo arma
-// eventShareCard y viaja en priceText). En serie, la hora de cada
-// juego se lee de la descripción («Juegos: viernes 18 de diciembre a
-// las 7:30 p.m., …» o «…, todos a las 7:30 p.m.»): la columna `time`
-// solo trae la del primer juego y las demás pueden diferir, así que
-// un juego sin hora en la descripción dice «Hora por confirmar» en
-// vez de copiar la del primero.
+// Datos reales, sin inventar (corrección de Jonathan, 13 dic 2026
+// 16:50): si no hay hora o precio publicados NO se pone nada — ni
+// «Hora por confirmar» ni «Precio no publicado» — en ninguna
+// superficie deportiva; las líneas viajan vacías y cada superficie
+// reacomoda el resto. En serie, la hora de cada juego se lee de la
+// descripción («Juegos: viernes 18 de diciembre a las 7:30 p.m., …»
+// o «…, todos a las 7:30 p.m.»): la columna `time` solo trae la del
+// primer juego y las demás pueden diferir, así que un juego sin hora
+// en la descripción va sin hora en vez de copiar la del primero.
 
 const MONTHS_ES = [
   'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
@@ -245,10 +246,13 @@ export function sportsSeriesCountdown(startValue, endValue, now = new Date()) {
   return '';
 }
 
-// Arma los datos del póster 1080×1350. `poster` es el de
+// Arma los datos del póster A/D. `poster` es el de
 // sportsPosterForEvent (sin foto: la foto elegida manda y no entra
-// aquí); timeText/priceText ya vienen formateados de eventShareCard
-// (12 h y precio mínimo real o «Precio no publicado»).
+// aquí); timeText/priceText ya vienen formateados (12 h y precio
+// mínimo real). Lo usa el compartir 1080×1350 y el encabezado de la
+// ficha (Jonathan, 13 dic 2026: en la ficha va el diseño completo
+// del póster, no solo los escudos). Sin hora/precio, las líneas
+// quedan vacías ('') y no se pintan.
 export function buildSportsSharePoster(event, poster, { cityName = '', timeText = '', priceText = '', now } = {}) {
   if (!poster || poster.generic || !poster.home || !poster.away) return null;
   const start = parseSportsDate(event?.date);
@@ -262,7 +266,7 @@ export function buildSportsSharePoster(event, poster, { cityName = '', timeText 
     away: poster.away,
     title: poster.title,
     placeLine,
-    priceLine: priceText || 'Precio no publicado',
+    priceLine: priceText && priceText !== 'Precio no publicado' ? priceText : '',
   };
   if (start && end && end > start) {
     const { byDay, allTime } = sportsSeriesGameTimes(event?.description);
@@ -277,7 +281,7 @@ export function buildSportsSharePoster(event, poster, { cityName = '', timeText 
         dateLine: sportsShareDateShort(iso),
         // La columna time es la del primer juego; los demás solo con
         // hora en la descripción, nunca copiada.
-        timeLine: fromDescription || (games.length === 0 ? timeText : '') || 'Hora por confirmar',
+        timeLine: fromDescription || (games.length === 0 ? timeText : '') || '',
       });
     }
     return {
@@ -291,6 +295,6 @@ export function buildSportsSharePoster(event, poster, { cityName = '', timeText 
     ...base,
     kind: 'single',
     dateLine: sportsShareDateLong(event?.date) || 'Fecha por confirmar',
-    timeLine: timeText || 'Hora por confirmar',
+    timeLine: timeText || '',
   };
 }

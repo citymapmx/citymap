@@ -3,6 +3,7 @@ import Icon from '../ui/Icon.jsx';
 import { getEventPrice, getEventLinks, splitDescription } from '../../lib/eventDetails.js';
 import { getEventCalendarUrl } from '../../lib/eventCalendar.js';
 import { isPrivateEvent } from '../../lib/privateEvents.js';
+import { isSportsEvent } from '../../lib/sportsEvent.js';
 import { useTranslation } from '../../hooks/useTranslation.js';
 
 function dateLabel(value, options, locale = 'es-MX') {
@@ -125,7 +126,11 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
   const addressWords = words(address);
   const venueInAddress = venueWords.length > 0 && addressWords.some((_, i) => venueWords.every((w, j) => addressWords[i + j] === w));
   const showVenueLine = Boolean(venue && !venueInAddress);
-  const showPriceRow = Boolean(!hideTickets && !hidePriceRow && (price ? !(isPrivateEvent(event) && price.free) : !isPrivateEvent(event)));
+  // Deportivo sin hora/precio (Jonathan, 13 dic 2026): no se pone
+  // nada — ni «Hora por confirmar» ni «Precio no publicado» — en
+  // ninguna superficie deportiva. Los eventos normales conservan R2.
+  const isSports = isSportsEvent(event);
+  const showPriceRow = Boolean(!hideTickets && !hidePriceRow && (price ? !(isPrivateEvent(event) && price.free) : !isPrivateEvent(event) && !isSports));
   // «Añadir a mi calendario»: enlace a Google Calendar con fecha, hora,
   // título y recinto reales del evento; null si la fecha no es válida.
   const calendarUrl = getEventCalendarUrl(event);
@@ -157,8 +162,9 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
           {times && <p style={{ margin: dateText ? '3px 0 0' : 0, color: 'rgba(255,255,255,0.75)', fontSize: 14, lineHeight: 1.5 }}>{times}</p>}
           {/* R2 (UX 26 nov 2026): con fecha pero sin hora, «Hora por
               confirmar» en vez de silencio — no es lo mismo que un
-              evento de todo el día. */}
-          {!times && start && <p style={{ margin: dateText ? '3px 0 0' : 0, color: 'rgba(255,255,255,0.75)', fontSize: 14, lineHeight: 1.5 }}>{t("eventos_hora_por_confirmar", "Hora por confirmar")}</p>}
+              evento de todo el día. En deportivos no va (13 dic 2026:
+              sin hora no se pone nada). */}
+          {!times && start && !isSports && <p style={{ margin: dateText ? '3px 0 0' : 0, color: 'rgba(255,255,255,0.75)', fontSize: 14, lineHeight: 1.5 }}>{t("eventos_hora_por_confirmar", "Hora por confirmar")}</p>}
           {calendarUrl && <a href={calendarUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, marginTop: 2, color: '#FFFFFF', fontSize: 13, fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: 3 }}><Icon name="calendar" size={14} color="#FFFFFF" />{t("eventos_anadir_calendario", "Añadir a mi calendario")}</a>}
         </div>
       </div>}
@@ -173,7 +179,8 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
       {showPriceRow && <div style={rowStyle}>
         <Icon name="ticket" size={26} color="#FFFFFF" style={iconStyle} />
         {/* R2 (UX 26 nov 2026): sin precio publicado la fila dice
-            «Precio no publicado» — no es «gratis» ni falta de datos. */}
+            «Precio no publicado» — no es «gratis» ni falta de datos.
+            En deportivos la fila ni se pinta sin precio (13 dic 2026). */}
         <div><p style={{ margin: 0, color: '#FFFFFF', fontSize: 15, lineHeight: 1.5, fontWeight: 650 }}>{price ? price.text : t("eventos_precio_no_publicado", "Precio no publicado")}</p></div>
       </div>}
     </div>}
