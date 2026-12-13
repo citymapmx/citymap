@@ -9,6 +9,7 @@ import { getEventStatus, createSlug, getThumbUrl } from '../../lib/utils.js';
 import { filterAdminEvents, countEventsWithoutImage, eventHasImage } from '../../lib/adminEventFilters.js';
 import AdminEventFilters from './AdminEventFilters';
 import { EVENT_CATEGORIES } from '../../lib/constants.js';
+import { isSportsCategory } from '../../lib/sportsEvent.js';
 import { cloudDelete } from '../../lib/supabase.js';
 import { eventNotificationImage } from '../../lib/notifications.js';
 
@@ -232,6 +233,15 @@ export default function AdminEventsTab({
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
             <div><label className="text-xs" style={{ fontWeight: 700, color: "#5A6872", textTransform: "uppercase", letterSpacing: .8, display: "block", marginBottom: 4 }}>Precio</label><select value={evForm.price_type || "gratis"} onChange={e => setEvForm(f => ({ ...f, price_type: e.target.value }))} style={{ width: "100%", padding: "11px 12px", border: "1.5px solid #E4E8E4", borderRadius: 10, fontSize: 13, color: "#0F1A14", background: "#fff", fontFamily: "inherit" }}><option value="gratis">Gratis</option><option value="paid">De pago</option></select></div>
             {evForm.price_type === "paid" && <FI label="Monto" field="price" src={evForm} set={setEvForm} ph="$200" />}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, background: "#FEF3C7", borderRadius: 12, padding: "10px 12px", marginBottom: 12 }}>
+            <div style={{ flex: 1, textAlign: "left" }}>
+              <div style={{ fontSize: 14, fontWeight: 800, color: "#0F1A14" }}>⚽ Evento deportivo</div>
+              <div style={{ fontSize: 12, color: "#5A6872" }}>Activa la plantilla póster con escudos. Título: «Local vs Visitante — Liga». Se guarda como categoría Deportes, sin migración.</div>
+            </div>
+            <button type="button" role="switch" aria-checked={isSportsCategory(evForm.event_category)} aria-label="Evento deportivo" onClick={() => setEvForm(f => ({ ...f, event_category: isSportsCategory(f.event_category) ? "" : "Deportes" }))} style={{ width: 48, height: 28, borderRadius: 9999, border: "none", background: isSportsCategory(evForm.event_category) ? "#F59E0B" : "#E4E8E4", position: "relative", cursor: "pointer", flexShrink: 0, padding: 0 }}>
+              <span style={{ position: "absolute", top: 3, left: 3, transform: isSportsCategory(evForm.event_category) ? "translateX(20px)" : "translateX(0px)", width: 22, height: 22, borderRadius: "50%", background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,.3)", transition: "transform .15s ease" }} />
+            </button>
           </div>
           <div>
             <label className="text-xs" style={{ fontWeight: 700, color: "#5A6872", textTransform: "uppercase", letterSpacing: .8, display: "block", marginBottom: 6 }}>

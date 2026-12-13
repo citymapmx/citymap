@@ -14,6 +14,8 @@ import TwinklingStars from '../ui/TwinklingStars.jsx';
 import AppDownloadBadges from '../AppDownloadBadges.jsx';
 import SaveHeartButton from '../ui/SaveHeartButton.jsx';
 import EventPoster from '../detail/EventPoster.jsx';
+import SportsEventPoster from '../events/SportsEventPoster.jsx';
+import { sportsPosterForEvent } from '../../lib/sportsEvent.js';
 import EventInformation, { EventTicketBar } from '../detail/EventInformation.jsx';
 import PrivateEventRsvp from '../detail/PrivateEventRsvp.jsx';
 import PrivateEventChat from '../detail/PrivateEventChat.jsx';
@@ -283,6 +285,7 @@ export default function EventDetailModal() {
         const evLocalized = { ...ev, title: displayTitle, description: displayDescription };
         const associatedBiz = ev.biz_id ? (mapPins.find(b => b.id === ev.biz_id) || cityPins.find(b => b.id === ev.biz_id) || (fetchedBiz?.id === ev.biz_id ? fetchedBiz : null)) : null;
         const imgSrc = ev.img_url || ev.img;
+        const sportsPoster = sportsPosterForEvent(ev);
         const isHost = Boolean(user?.id && ev.user_id && user.id === ev.user_id);
         // Guardado del evento (corazón arriba, sobre la foto): mismo
         // estado que la lista y el muro.
@@ -345,6 +348,8 @@ export default function EventDetailModal() {
                     completo con su altura natural y nada tapa su pie. */}
                 {imgSrc ? (
                   <EventPoster key={imgSrc} src={imgSrc} alt={displayTitle || ""} dark={dark} />
+                ) : sportsPoster ? (
+                  <SportsEventPoster poster={sportsPoster} variant="detail" />
                 ) : (
                   <div style={{ width: "100%", minHeight: 200, display: "flex", alignItems: "center", justifyContent: "center", background: dark ? "#16233A" : "#111", borderBottom: dark ? "1px solid #3F3F46" : "none", paddingTop: 44 }}>
                     <Icon name="calendar" size={44} color={dark ? "#71717A" : "rgba(255,255,255,0.55)"} />

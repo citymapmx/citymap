@@ -3,6 +3,8 @@ import OptimizedImage from '../ui/OptimizedImage.jsx';
 import { SRCSET_CARD } from '../../lib/utils.js';
 import { EVENT_IMG_W } from '../../lib/eventPreload.js';
 import EventPosterFallback from './EventPosterFallback.jsx';
+import SportsEventPoster from '../events/SportsEventPoster.jsx';
+import { sportsPosterForEvent } from '../../lib/sportsEvent.js';
 import { useTranslation } from '../../hooks/useTranslation.js';
 import { ShimmerBand } from '../ui/Skeleton.jsx';
 
@@ -126,7 +128,7 @@ export default function EventPeekCarousel({ events, onSelect, heading, datePill,
           return (
             <article key={item.key} onClick={() => onSelect?.(item)} aria-label={item.title} className={!T.dark ? "card-shine" : undefined} style={{ flex: '0 0 min(28%, 300px)', scrollSnapAlign: single ? 'center' : 'start', borderRadius: 16, overflow: 'hidden', border: `1px solid ${T.border}`, background: T.card, cursor: 'pointer', boxShadow: '0 1px 6px rgba(0,0,0,0.07)' }}>
               <div style={{ position: 'relative', aspectRatio: '3 / 4', background: '#111' }}>
-                {item.img ? (<><CardPlaceholder dark={T.dark} /><OptimizedImage src={item.img} alt={item.title || ''} widthRequest={EVENT_IMG_W} priority={i === 0} srcSetWidths={SRCSET_CARD} sizes="(max-width: 640px) 28vw, 300px" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', position: 'relative' }} /></>) : <EventPosterFallback title={item.title} radius={0} />}
+                {item.img ? (<><CardPlaceholder dark={T.dark} /><OptimizedImage src={item.img} alt={item.title || ''} widthRequest={EVENT_IMG_W} priority={i === 0} srcSetWidths={SRCSET_CARD} sizes="(max-width: 640px) 28vw, 300px" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', position: 'relative' }} /></>)  : sportsPosterForEvent(item.raw || item) ? <SportsEventPoster poster={sportsPosterForEvent(item.raw || item)} /> : <EventPosterFallback title={item.title} radius={0} />}
                 {datePillTag(item)}
               </div>
             </article>

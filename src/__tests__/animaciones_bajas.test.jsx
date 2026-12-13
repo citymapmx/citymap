@@ -149,7 +149,7 @@ describe('animaciones bajas: transiciones seguras', () => {
       '../components/modals/CreateEventModal.jsx',
     ].map(read).join('\n');
     expect(toggles).not.toContain('transition: "left');
-    expect(count(toggles, 'translateX(20px)')).toBe(3);
+    expect(count(toggles, 'translateX(20px)')).toBe(4); // + interruptor «Evento deportivo»
     expect(count(toggles, 'translateX(22px)')).toBe(2);
     for (const f of [
       '../components/Uploader.jsx',
