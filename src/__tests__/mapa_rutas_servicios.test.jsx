@@ -71,14 +71,18 @@ describe('mapa: rutas en vivo (M1)', () => {
     expect(gmapSrc).toContain('new maps.DirectionsRenderer({');
     expect(gmapSrc).toContain('directionsService.route(');
     expect(gmapSrc).toContain('directionsRenderer.setDirections(result)');
-    // Polilínea azul Google #4285F4 (30 nov 2026, Jonathan: «la línea
-    // de la ruta va en azul como la de Google»), peso 5, y cámara con
-    // hueco arriba para la tarjeta del pin (MAPA-R10, tanda 1: el
-    // hueco ya no es el 248 fijo, es el borde inferior real medido —
-    // routeFitPadding — con 248 solo como fallback sin medición).
-    expect(gmapSrc).toContain('strokeColor: "#4285F4"');
+    // Polilínea azul claro #29B6F6 (13 dic 2026, Jonathan: «usa un
+    // color azul más claro para las rutas»; antes azul Google
+    // #4285F4 del 30 nov), peso 6, y cámara con hueco arriba para
+    // la tarjeta del pin (MAPA-R10, tanda 1: el hueco ya no es el
+    // 248 fijo, es el borde inferior real medido — routeFitPadding —
+    // con 248 solo como fallback sin medición). A pie la línea se
+    // apaga y mandan las bolitas animadas (ruta_a_pie_bolitas).
+    expect(gmapSrc).toContain('polylineOptions: routePolylineOptions(routeMode, walkingDots)');
+    expect(routeSrc).toContain('export const ROUTE_LINE_COLOR = "#29B6F6"');
+    expect(gmapSrc).not.toContain('strokeColor: "#4285F4"');
     expect(gmapSrc).not.toContain('strokeColor: "#6366F1"');
-    expect(gmapSrc).toContain('strokeWeight: 5');
+    expect(routeSrc).toContain('strokeWeight: 6');
     expect(gmapSrc).toContain('routeFitPadding(pinCenterOffsetRef.current)');
     expect(gmapSrc).not.toContain('top: 248');
     expect(gmapSrc).not.toContain('top: 320');
@@ -210,9 +214,11 @@ describe('mapa: rutas en vivo (M1)', () => {
 
   it('no hay línea punteada aproximada en ningún lado', () => {
     // Ni el código de la recta ni la etiqueta «Ruta aproximada».
+    // Las bolitas a pie del 13 dic 2026 no son esto: siguen las
+    // calles de la ruta real de Directions (ruta_a_pie_bolitas).
     expect(routeSrc).not.toContain('approximate');
     expect(routeSrc).not.toContain('repeat: "20px"');
-    expect(routeSrc).not.toContain('Polyline');
+    expect(routeSrc).not.toContain('new maps.Polyline');
     expect(gmapSrc).not.toContain('repeat: "20px"');
     expect(gmapSrc).not.toContain('Ruta aproximada');
     expect(mapSrc).not.toContain('Ruta aproximada');

@@ -42,8 +42,11 @@ describe('Tonos de navegación: azul Facebook #1877F2 en lugar del marino', () =
     expect(map()).not.toContain('style={{ background: "#0F172A", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 14px"');
   });
 
-  it('la línea de la ruta y la flecha siguen azul #4285F4', () => {
-    expect(gmap()).toContain('strokeColor: "#4285F4"');
+  it('la línea de la ruta es azul claro #29B6F6 y la flecha sigue #4285F4', () => {
+    // 13 dic 2026 (Jonathan: «usa un color azul más claro para las
+    // rutas»): la ruta cambió, la flecha de navegación no.
+    expect(gmap()).toContain('polylineOptions: routePolylineOptions(routeMode, walkingDots)');
+    expect(gmap()).not.toContain('strokeColor: "#4285F4"');
     expect(gmap()).toContain("circle.style.background = '#4285F4'");
     expect(map()).not.toContain('#4285F4');
   });

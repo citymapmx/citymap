@@ -11,7 +11,7 @@ import { isKnownGasBrand, isPemexGasBrand } from "../lib/gasBrands.js";
 import { isBankAtm } from "../lib/atmBanks.js";
 import { useDataStore } from "../store/useDataStore.js";
 import { getCountryCode } from "../lib/domain.js";
-import { parseRouteSteps, parseTransitLeg } from "../lib/route.js";
+import { parseRouteSteps, parseTransitLeg, routePolylineOptions, walkingDotsIcons, nextWalkingDotsOffset, shouldAnimateWalkingDots } from "../lib/route.js";
 import { smoothMapHeading, pinOffsetForHeading, navArrowOffsetPx, NAV_MAP_HEADING_DEAD_ZONE_DEG, camMoved } from "../lib/navigation.js";
 import { navHiddenPins, isDestinationUtilityPin } from "../lib/navPins.js";
 import { smoothNavStep } from "../lib/navSmoothing.js";
@@ -276,6 +276,48 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // "nuevos").
   const hiddenNavPinsRef = useRef([]);
   const activeDirectionsRef = useRef(null);
+  // Bolitas animadas de la ruta a pie (13 dic 2026, Jonathan: al
+  // presionar la píldora «A pie» la ruta se veía línea sólida y la
+  // quiere con bolitas como el tramo peatonal de Transporte). Es una
+  // polilínea propia sobre la geometría de la ruta activa (la línea
+  // sólida del renderer se apaga en ese modo) y su intervalo mueve
+  // el offset de los círculos hacia el destino. El intervalo se
+  // pausa sin gastar batería: pestaña/app oculta, mapa fuera de
+  // pantalla (IntersectionObserver, como las animaciones del
+  // inicio), prefers-reduced-motion o navegación quieta (posición
+  // sin moverse más de 4 s) — ver shouldAnimateWalkingDots.
+  const walkingDotsRef = useRef(null);
+  const walkingDotsTimerRef = useRef(null);
+  const mapVisibleRef = useRef(true);
+  const navLastMoveRef = useRef(null);
+  const clearWalkingDots = () => {
+    if (walkingDotsTimerRef.current) {
+      clearInterval(walkingDotsTimerRef.current);
+      walkingDotsTimerRef.current = null;
+    }
+    walkingDotsRef.current?.line?.setMap(null);
+    walkingDotsRef.current = null;
+  };
+  const startWalkingDots = (line, circlePath) => {
+    clearWalkingDots();
+    walkingDotsRef.current = { line, circlePath, offsetPx: 0 };
+    walkingDotsTimerRef.current = setInterval(() => {
+      const dots = walkingDotsRef.current;
+      if (!dots) return;
+      const animate = shouldAnimateWalkingDots({
+        documentHidden: typeof document !== "undefined" && document.hidden,
+        mapVisible: mapVisibleRef.current,
+        reducedMotion: Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches),
+        navActive: navActiveRef.current,
+        msSinceNavMove: navLastMoveRef.current
+          ? Date.now() - navLastMoveRef.current.at
+          : 0,
+      });
+      if (!animate) return;
+      dots.offsetPx = nextWalkingDotsOffset(dots.offsetPx);
+      dots.line.set("icons", walkingDotsIcons(dots.offsetPx, dots.circlePath));
+    }, 90);
+  };
   // Últimos bounds de la ruta activa (MAPA-R10): para re-encuadrar
   // cuando cambia la altura medida de la tarjeta sin volver a pedir
   // la ruta a Directions.
@@ -305,6 +347,10 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     navArrow.current = null;
     activeDirectionsRef.current?.setMap(null);
     activeDirectionsRef.current = null;
+    if (walkingDotsTimerRef.current) clearInterval(walkingDotsTimerRef.current);
+    walkingDotsTimerRef.current = null;
+    walkingDotsRef.current?.line?.setMap(null);
+    walkingDotsRef.current = null;
     infoWin.current?.close();
     if(map.current) window.google?.maps?.event?.clearInstanceListeners(map.current);
   },[]);
@@ -320,6 +366,34 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     ro.observe(ref.current);
     return () => ro.disconnect();
   }, [ok, mapReady]);
+
+  // ¿El mapa se está viendo? (13 dic 2026, bolitas a pie): si el
+  // contenedor sale de pantalla la animación se pausa, mismo patrón
+  // IntersectionObserver que las animaciones del inicio. Sin
+  // IntersectionObserver se asume visible (la pausa por pestaña
+  // oculta sigue cubriendo el segundo plano).
+  useEffect(() => {
+    if (!ref.current || typeof IntersectionObserver === "undefined") return undefined;
+    const io = new IntersectionObserver((entries) => {
+      mapVisibleRef.current = entries.some((e) => e.isIntersecting);
+    });
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [ok, mapReady]);
+
+  // Último movimiento real en navegación (13 dic 2026, bolitas a
+  // pie): si la posición no se mueve más de 3 m, la animación se
+  // pausa a los 4 s para no gastar batería quieto; al arrancar la
+  // navegación hay gracia desde el primer fix. Fuera de navegación
+  // no se toca: en vista previa las bolitas animan mientras se ven.
+  useEffect(() => {
+    if (!navActive) { navLastMoveRef.current = null; return; }
+    if (!navPosition?.lat || !navPosition?.lng) return;
+    const prev = navLastMoveRef.current;
+    if (!prev || haversineMeters(prev.lat, prev.lng, navPosition.lat, navPosition.lng) > 3) {
+      navLastMoveRef.current = { lat: navPosition.lat, lng: navPosition.lng, at: Date.now() };
+    }
+  }, [navActive, navPosition]);
 
   // Recarga de mosaicos tras un giro/cambio de zoom o al volver la
   // conexión (2 dic 2026, Jonathan: huecos blancos tras tocar la
@@ -1575,6 +1649,9 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         activeDirectionsRef.current.setMap(null);
         activeDirectionsRef.current = null;
       }
+      // Las bolitas a pie van con la ruta: sin ruta no quedan
+      // bolitas huérfanas ni su intervalo corriendo.
+      clearWalkingDots();
       lastRouteBoundsRef.current = null;
     };
     // Renderer de la petición en curso (aún sin ruta): si el efecto
@@ -1642,14 +1719,17 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       // Una petición más nueva ya tomó el relevo: no pedir otra.
       if (mySeq !== routeSeq.current) return;
       const directionsService = new maps.DirectionsService();
+      // Azul claro en todos los modos y bolitas animadas a pie
+      // (13 dic 2026, Jonathan). Las bolitas solo si el mapa trae
+      // Polyline y SymbolPath para dibujarlas; si no, la ruta a pie
+      // se queda sólida en azul claro, nunca invisible.
+      const walkingDots = routeMode === 'WALKING'
+        && typeof maps.Polyline === 'function'
+        && maps.SymbolPath?.CIRCLE != null;
       const directionsRenderer = new maps.DirectionsRenderer({
         suppressMarkers: true,
         preserveViewport: true,
-        polylineOptions: {
-          strokeColor: "#4285F4",
-          strokeWeight: 5,
-          strokeOpacity: 0.85,
-        },
+        polylineOptions: routePolylineOptions(routeMode, walkingDots),
       });
       directionsRenderer.setMap(map.current);
       pendingRenderer = directionsRenderer;
@@ -1676,6 +1756,35 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
             }
             activeDirectionsRef.current = directionsRenderer;
             directionsRenderer.setDirections(result);
+            // Bolitas a pie sobre la geometría de la ruta nueva
+            // (13 dic 2026): se reemplazan junto con la línea, así
+            // en un recálculo las viejas aguantan hasta que llega la
+            // ruta nueva (R5) y en otro modo desaparecen. Si la
+            // geometría no alcanza para dibujarlas, la línea sólida
+            // azul claro vuelve (nunca ruta invisible).
+            clearWalkingDots();
+            if (walkingDots) {
+              const overview = result.routes?.[0]?.overview_path;
+              const path = Array.isArray(overview) && overview.length > 1
+                ? overview
+                : (leg.steps || []).flatMap((s) => (Array.isArray(s.path) ? s.path : []));
+              if (path.length > 1) {
+                const dotsLine = new maps.Polyline({
+                  path,
+                  geodesic: true,
+                  clickable: false,
+                  strokeOpacity: 0,
+                  icons: walkingDotsIcons(0, maps.SymbolPath.CIRCLE),
+                  zIndex: 60,
+                });
+                dotsLine.setMap(map.current);
+                startWalkingDots(dotsLine, maps.SymbolPath.CIRCLE);
+              } else {
+                directionsRenderer.setOptions({
+                  polylineOptions: routePolylineOptions(routeMode, false),
+                });
+              }
+            }
             // Transporte (5 dic 2026, propuesta 2): los pasos llevan
             // el detalle de cada tramo (línea, paradas, horas) y el
             // resumen trae pasaje, transbordos y llegada; las rutas
