@@ -65,6 +65,35 @@ async function loadPlugin(env) {
   return mod.Geolocation;
 }
 
+// Tope de tiempo para cada llamada (13 dic 2026, Jonathan: botones
+// de GPS muertos y selector en «Buscando...» tras la tanda C). En
+// iPhone el plugin puede figurar registrado pero no responder nunca
+// (binario sin compilar con él, permiso a medias), y la API web de
+// WKWebView también cuelga a veces sin resolver ni rechazar: sin
+// tope, la promesa queda viva para siempre, `locating` nunca se
+// limpia y el botón «Cerca de mí» queda deshabilitado. Con tope, el
+// fallo llega como timeout (code 3) y quien llama puede reintentar
+// o caer a la otra fuente.
+export function withGeolocationTimeout(promise, ms, message = 'Location timeout') {
+  let timer;
+  return Promise.race([
+    Promise.resolve(promise).finally(() => clearTimeout(timer)),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(geolocationError(new Error(message))), ms);
+    }),
+  ]);
+}
+
+// ¿El fallo nativo merece caer a la API web? Sí si el plugin no está
+// implementado, no está disponible o no respondió a tiempo. No si el
+// usuario denegó el permiso (code 1): pedirlo por web justo después
+// sería insistir contra su decisión.
+export function shouldFallbackToWeb(err) {
+  if (!err || err.code === 1) return false;
+  const message = String(err?.message ?? err ?? '');
+  return err.code === 3 || /not implemented|unavailable|not available/i.test(message);
+}
+
 // Estado del permiso nativo a partir del PermissionStatus del plugin:
 // concedido si `location` o `coarseLocation` lo están (Android 12+
 // deja elegir aproximada), denegado solo si ambos lo están, y
@@ -82,8 +111,10 @@ export function permissionStateFromStatus(status) {
 export async function checkGeolocationPermission(env) {
   if (nativeGeolocationAvailable(env)) {
     try {
-      const plugin = await loadPlugin(env);
-      return permissionStateFromStatus(await plugin.checkPermissions());
+      const plugin = await withGeolocationTimeout(loadPlugin(env), 3000);
+      return permissionStateFromStatus(
+        await withGeolocationTimeout(plugin.checkPermissions(), 3000),
+      );
     } catch {
       return null;
     }
@@ -91,7 +122,7 @@ export async function checkGeolocationPermission(env) {
   const nav = navOf(env);
   if (!nav?.permissions?.query) return null;
   try {
-    const result = await nav.permissions.query({ name: 'geolocation' });
+    const result = await withGeolocationTimeout(nav.permissions.query({ name: 'geolocation' }), 3000);
     return result?.state ?? null;
   } catch {
     return null;
@@ -112,13 +143,18 @@ export function geolocationError(err) {
 }
 
 function getWebPosition(nav, options) {
-  return new Promise((resolve, reject) => {
+  const position = new Promise((resolve, reject) => {
     if (!nav?.geolocation) {
       reject(geolocationError(new Error('Geolocation not available')));
       return;
     }
     nav.geolocation.getCurrentPosition(resolve, (err) => reject(geolocationError(err)), options);
   });
+  // WKWebView a veces no llama ni al éxito ni al error aunque lleve
+  // `timeout`: el tope propio garantiza que el botón siempre termina
+  // (posición, error o aviso), nunca queda «Buscando...» eterno.
+  const timeoutMs = Number.isFinite(options?.timeout) ? options.timeout + 2000 : 12000;
+  return withGeolocationTimeout(position, timeoutMs);
 }
 
 // Una posición, una vez. Con `requestPermission: true` (acción
@@ -127,27 +163,36 @@ function getWebPosition(nav, options) {
 // mostrar ningún aviso — así ningún arranque pide ubicación solo.
 export async function getCurrentPositionOnce(options = {}, { requestPermission = false, env } = {}) {
   if (nativeGeolocationAvailable(env)) {
-    const plugin = await loadPlugin(env);
-    let state;
     try {
-      state = permissionStateFromStatus(await plugin.checkPermissions());
-    } catch {
-      state = null;
-    }
-    if (state === 'prompt' && requestPermission) {
+      const plugin = await withGeolocationTimeout(loadPlugin(env), 3000);
+      let state;
       try {
-        state = permissionStateFromStatus(await plugin.requestPermissions());
-      } catch (err) {
-        throw geolocationError(err);
+        state = permissionStateFromStatus(
+          await withGeolocationTimeout(plugin.checkPermissions(), 3000),
+        );
+      } catch {
+        state = null;
       }
-    }
-    if (state === 'denied' || (state === 'prompt' && !requestPermission)) {
-      throw geolocationError(new Error('Location permission denied'));
-    }
-    try {
-      return await plugin.getCurrentPosition(options);
+      if (state === 'prompt' && requestPermission) {
+        state = permissionStateFromStatus(
+          await withGeolocationTimeout(plugin.requestPermissions(), 10000),
+        );
+      }
+      if (state === 'denied' || (state === 'prompt' && !requestPermission)) {
+        throw geolocationError(new Error('Location permission denied'));
+      }
+      const timeoutMs = Number.isFinite(options?.timeout) ? options.timeout + 2000 : 12000;
+      return await withGeolocationTimeout(plugin.getCurrentPosition(options), timeoutMs);
     } catch (err) {
-      throw geolocationError(err);
+      const geoErr = geolocationError(err);
+      // Plugin registrado pero mudo/no implementado en este binario:
+      // la API web de siempre sigue funcionando en el WebView, así
+      // que el botón de GPS no muere por la tanda C. Denegado (1)
+      // no cae a web: es la decisión del usuario.
+      if (shouldFallbackToWeb(geoErr) && navOf(env)?.geolocation) {
+        return getWebPosition(navOf(env), options);
+      }
+      throw geoErr;
     }
   }
   return getWebPosition(navOf(env), options);
@@ -160,21 +205,50 @@ export async function getCurrentPositionOnce(options = {}, { requestPermission =
 // cuenta, así que el watch solo debe arrancarse con el permiso ya
 // concedido (o en web con el legado de WKWebView, ver useGeolocation).
 export function watchGeolocation(onSuccess, onError, options = {}, env) {
+  const startWebWatch = () => {
+    const nav = navOf(env);
+    if (!nav?.geolocation) {
+      onError?.(geolocationError(new Error('Geolocation not available')));
+      return () => {};
+    }
+    const watchId = nav.geolocation.watchPosition(
+      onSuccess,
+      (err) => onError?.(geolocationError(err)),
+      options,
+    );
+    return () => nav.geolocation.clearWatch(watchId);
+  };
   if (nativeGeolocationAvailable(env)) {
     let watchId = null;
     let stopped = false;
-    loadPlugin(env)
-      .then((plugin) => plugin.watchPosition(options, (pos, err) => {
+    let stopWebWatch = null;
+    let gotPosition = false;
+    const fallbackToWeb = (err) => {
+      if (stopped || gotPosition || stopWebWatch) return false;
+      if (!shouldFallbackToWeb(geolocationError(err)) || !navOf(env)?.geolocation) return false;
+      stopWebWatch = startWebWatch();
+      return true;
+    };
+    withGeolocationTimeout(loadPlugin(env), 3000)
+      .then((plugin) => withGeolocationTimeout(plugin.watchPosition(options, (pos, err) => {
         if (stopped) return;
-        if (err) onError?.(geolocationError(err));
-        else if (pos) onSuccess(pos);
-      }).then((id) => {
+        if (err) {
+          if (!fallbackToWeb(err)) onError?.(geolocationError(err));
+        } else if (pos) {
+          gotPosition = true;
+          onSuccess(pos);
+        }
+      }), 5000).then((id) => {
         watchId = id;
         if (stopped) plugin.clearWatch({ id }).catch(() => {});
       }))
-      .catch((err) => { if (!stopped) onError?.(geolocationError(err)); });
+      .catch((err) => {
+        if (stopped) return;
+        if (!fallbackToWeb(err)) onError?.(geolocationError(err));
+      });
     return () => {
       stopped = true;
+      if (stopWebWatch) stopWebWatch();
       if (watchId !== null) {
         const id = watchId;
         watchId = null;
@@ -182,15 +256,5 @@ export function watchGeolocation(onSuccess, onError, options = {}, env) {
       }
     };
   }
-  const nav = navOf(env);
-  if (!nav?.geolocation) {
-    onError?.(geolocationError(new Error('Geolocation not available')));
-    return () => {};
-  }
-  const watchId = nav.geolocation.watchPosition(
-    onSuccess,
-    (err) => onError?.(geolocationError(err)),
-    options,
-  );
-  return () => nav.geolocation.clearWatch(watchId);
+  return startWebWatch();
 }

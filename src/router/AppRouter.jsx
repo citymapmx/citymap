@@ -200,7 +200,7 @@ export default function AppRouter(props) {
             chunk (47 KB) en vano.
         ──────────────────────────────────────────────────────────────── */}
         {homeKeepAlive.shouldMount && (
-          <div style={{ display: homeKeepAlive.visible ? undefined : 'none' }} inert={homeKeepAlive.background || undefined}>
+          <div style={{ display: homeKeepAlive.visible ? undefined : 'none' }} inert={homeKeepAlive.visible && showDetail ? true : undefined}>
             <Suspense fallback={<LoaderFallback/>}>
               <HomeView isBackground={homeKeepAlive.background} />
             </Suspense>
@@ -219,7 +219,7 @@ export default function AppRouter(props) {
             queden en caché y no parpadeen al volver a la sección.
         ──────────────────────────────────────────────────────────────── */}
         {revistaMounted && (
-          <div style={{ display: isRevistaPath ? undefined : 'none' }} inert={showDetail || undefined}>
+          <div style={{ display: isRevistaPath ? undefined : 'none' }} inert={isRevistaPath && showDetail ? true : undefined}>
             <TripsView T={T} dark={dark} navigate={navigate} mapPins={mapPins} activeCity={activeCity} cities={cities} user={user} userCoords={userCoords} profile={profile} routeCity={revistaRoute?.city || undefined} routeSlug={revistaRoute?.slug || undefined} initialPlanId={initialPlanParam?.current} initialJoinToken={initialJoinParam?.current} onInitialPlanOpened={() => { if(initialPlanParam) initialPlanParam.current = null; if(initialJoinParam) initialJoinParam.current = null; }} />
           </div>
         )}
