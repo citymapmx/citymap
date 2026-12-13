@@ -86,7 +86,7 @@ const EVENT_CATEGORIES = [
   "Festival",
   "Obra de teatro",
   "Fiesta",
-  "Deporte",
+  "Deportes",
   "Gastronomía",
   "Cultura",
   "Otro"

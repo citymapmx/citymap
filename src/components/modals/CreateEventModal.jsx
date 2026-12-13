@@ -7,6 +7,7 @@ import { sb } from '../../lib/supabase';
 import { getT, EVENT_CATEGORIES } from '../../lib/constants';
 import { createSlug, randomToken, normalizeWhatsapp, isValidWhatsapp } from '../../lib/utils';
 import { privateEventUrl } from '../../lib/privateEvents.js';
+import { isSportsCategory } from '../../lib/sportsEvent.js';
 import { EVENT_IMAGE_OPTIMIZE } from '../../lib/imageOptimize.js';
 import Icon from '../ui/Icon';
 import { useTranslation } from '../../hooks/useTranslation.js';
@@ -218,6 +219,15 @@ export default function CreateEventModal({ showCreateEvent, setShowCreateEvent }
                 </div>
                 <button type="button" role="switch" aria-checked={isPrivate} aria-label={t('modal_evento_privado_aria', 'Evento privado')} onClick={() => setIsPrivate(v => !v)} style={{ width: 48, height: 28, borderRadius: 9999, border: "none", background: isPrivate ? T.green : T.border, position: "relative", cursor: "pointer", flexShrink: 0, padding: 0 }}>
                   <span style={{ position: "absolute", top: 3, left: 3, transform: isPrivate ? "translateX(20px)" : "translateX(0px)", width: 22, height: 22, borderRadius: "50%", background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,.3)", transition: "transform .15s ease" }} />
+                </button>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, background: dark ? "rgba(245,158,11,0.14)" : "#FEF3C7", borderRadius: 12, padding: "10px 12px" }}>
+                <div style={{ flex: 1, textAlign: "left" }}>
+                  <div style={{ fontSize: 14, fontWeight: 800, color: T.text }}>⚽ Evento deportivo</div>
+                  <div style={{ fontSize: 12, color: T.sub }}>Activa la plantilla póster con escudos. Escribe el título como «Local vs Visitante — Liga». Se guarda como categoría Deportes.</div>
+                </div>
+                <button type="button" role="switch" aria-checked={isSportsCategory(createEvForm.event_category)} aria-label="Evento deportivo" onClick={() => setCreateEvForm(f => ({ ...f, event_category: isSportsCategory(f.event_category) ? "" : "Deportes" }))} style={{ width: 48, height: 28, borderRadius: 9999, border: "none", background: isSportsCategory(createEvForm.event_category) ? "#F59E0B" : T.border, position: "relative", cursor: "pointer", flexShrink: 0, padding: 0 }}>
+                  <span style={{ position: "absolute", top: 3, left: 3, transform: isSportsCategory(createEvForm.event_category) ? "translateX(20px)" : "translateX(0px)", width: 22, height: 22, borderRadius: "50%", background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,.3)", transition: "transform .15s ease" }} />
                 </button>
               </div>
               <div><div className="text-xs" style={labelStyle}>{t('modal_descripcion', 'Descripción')}</div><textarea className="inp" placeholder={t('modal_placeholder_describe_evento', 'Describe el evento...')} rows={3} value={createEvForm.description} onChange={e => setCreateEvForm(f => ({ ...f, description: e.target.value }))} style={{ resize: "none", height: 64 }} /></div>

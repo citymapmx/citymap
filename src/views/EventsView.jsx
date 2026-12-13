@@ -11,6 +11,8 @@ import { useShallow } from 'zustand/react/shallow';
 import Icon from "../components/ui/Icon.jsx";
 import OptimizedImage from "../components/ui/OptimizedImage.jsx";
 import EventPosterFallback from "../components/home/EventPosterFallback.jsx";
+import SportsEventPoster from "../components/events/SportsEventPoster.jsx";
+import { sportsPosterForEvent } from "../lib/sportsEvent.js";
 import Footer from "../components/Footer.jsx";
 import { getThumbUrl, haptic, SRCSET_CARD } from "../lib/utils";
 import { smoothScrollIntoView } from "../lib/smoothScroll.js";
@@ -144,7 +146,7 @@ export default function EventsView() {
     if (q === "festival") return cat.includes("fest") || title.includes("festival");
     if (q === "obra de teatro") return cat.includes("teatro") || cat.includes("drama") || title.includes("teatro") || title.includes("obra");
     if (q === "fiesta") return cat.includes("party") || cat.includes("antro") || cat.includes("club") || title.includes("fiesta");
-    if (q === "deporte") return cat.includes("deport") || cat.includes("carrera") || cat.includes("futbol") || cat.includes("maratón");
+    if (q === "deporte" || q === "deportes") return cat.includes("deport") || cat.includes("carrera") || cat.includes("futbol") || cat.includes("maratón");
     if (q === "gastronomía") return cat.includes("gastro") || cat.includes("comida") || cat.includes("taco") || cat.includes("vino") || cat.includes("cerveza");
     if (q === "cultura") return cat.includes("cultur") || cat.includes("arte") || cat.includes("museo") || cat.includes("galería");
     return cat.includes(q) || title.includes(q);
@@ -160,7 +162,7 @@ export default function EventsView() {
       "Festival",
       "Obra de teatro",
       "Fiesta",
-      "Deporte",
+      "Deportes",
       "Gastronomía",
       "Cultura"
     ];
@@ -703,6 +705,7 @@ export default function EventsView() {
                       {group.events.map((ev, index) => {
                   const isSaved = savedEventIds.includes(ev.id);
                   const imgSrc = ev.img_url || ev.img;
+                  const sportsPoster = sportsPosterForEvent(ev);
                   const price = getEventPrice(ev);
                   const timeText = formatEventTime12h(ev.time, lang);
 
@@ -728,7 +731,7 @@ export default function EventsView() {
                               + fondo difuminado — queda anulada). */}
                           {imgSrc ? (
                             <OptimizedImage src={imgSrc} alt={localizedTitle(ev, lang) || 'Evento'} widthRequest={600} priority={index < 2} srcSetWidths={SRCSET_CARD} sizes="(max-width: 640px) 50vw, 300px" style={{ position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover', zIndex:1 }} />
-                          ) : <EventPosterFallback title={localizedTitle(ev, lang) || 'Evento'} radius={0} />}
+                           ) : sportsPoster ? <SportsEventPoster poster={sportsPoster} /> : <EventPosterFallback title={localizedTitle(ev, lang) || 'Evento'} radius={0} />}
                           {/* Píldora de fecha y, si el evento es recurrente,
                               la píldora «Cada semana» con el MISMO estilo
                               (fondo oscuro semitransparente, texto blanco,

@@ -29,6 +29,7 @@ import React, { useCallback, useState } from 'react';
 import { getThumbUrl } from '../lib/utils.js';
 import { coverObjectPosition } from '../lib/shareCard.js';
 import ShareCardFooterRow from './ShareCardFooterRow.jsx';
+import SportsEventPoster from './events/SportsEventPoster.jsx';
 import {
   SHARE_CARD_FORMATS,
   EVENT_SHARE_CARD_LAYOUT,
@@ -154,6 +155,8 @@ export default function EventShareCardTemplate({ data, format, onPhotoError, onP
                 display: 'block',
               }}
             />
+          ) : data?.sports ? (
+            <SportsEventPoster poster={data.sports} />
           ) : (
             <span
               style={{
@@ -257,6 +260,8 @@ export default function EventShareCardTemplate({ data, format, onPhotoError, onP
               display: 'block',
             }}
           />
+        ) : data?.sports ? (
+          <SportsEventPoster poster={data.sports} />
         ) : (
           <span
             style={{
