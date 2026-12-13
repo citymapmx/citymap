@@ -557,10 +557,10 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
       {/* Cristal translúcido en oscuro (30 nov 2026, aurora en
           Revista): el mismo `rgba(6,11,20,0.82)` de la barra global
           de App.jsx (#514) para que la aurora se vea también detrás
-          de la marca; con `T.glassBg` (0.92) quedaba tapada. El blur
-          mantiene legible el logo y el subtítulo. En claro nada
-          cambia. */}
-      <div style={{ background: dark ? "rgba(6,11,20,0.82)" : T.glassBg, backdropFilter: "blur(8px) saturate(140%)", WebkitBackdropFilter: "blur(8px) saturate(140%)" }}>
+          de la marca. Desde el 13 dic 2026 es el mismo cristal que la
+          barra inferior (T.glassBg al 82% + blur 8px) en claro y
+          oscuro, pedido de Jonathan. */}
+      <div style={{ background: T.glassBg, backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}>
         <style>{`
           .exp-city-anim {
             display: inline;
@@ -612,7 +612,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
           temas) quedan fijas en su lugar dentro de la página y al bajar
           se van con ella, como cualquier contenido — nada de colapso
           rápido con maxHeight/opacidad. Solo queda la barra global. ── */}
-      <div style={{ background: dark ? "rgba(6,11,20,0.82)" : T.glassBg, backdropFilter: "blur(8px) saturate(140%)", WebkitBackdropFilter: "blur(8px) saturate(140%)", borderBottom: `1px solid ${T.glassBorder}`, paddingTop: 8 }}>
+      <div style={{ background: T.glassBg, backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", borderBottom: dark ? "1px solid rgba(255,255,255,0.14)" : "1px solid rgba(0,0,0,0.08)", paddingTop: 8 }}>
         {/* Buscador (INICIO-E3, 4 dic 2026): el estado `searchQ` y el
             filtro por cuerpo ya existían, pero NINGÚN input lo
             alimentaba — en la Revista no se podía buscar nada. Mismo

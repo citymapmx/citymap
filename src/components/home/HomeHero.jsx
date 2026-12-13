@@ -10,7 +10,7 @@ import { Sk } from '../ui/Skeleton.jsx';
 import Icon from '../ui/Icon.jsx';
 import MiniRouletteWheel from './MiniRouletteWheel.jsx';
 import { getHeroGreeting, getHeroSubtitle } from '../../lib/heroSubtitle.js';
-import { hasSolidHomeTopBar, HOME_TOP_BAR_HEIGHT } from '../../lib/homeTopBar.js';
+import { hasHomeTopBar, HOME_TOP_BAR_HEIGHT } from '../../lib/homeTopBar.js';
 import WeatherWidget from './WeatherWidget.jsx';
 import useTimeStore from '../../store/useTimeStore.js';
 
@@ -82,17 +82,17 @@ export default memo(function HomeHero({
   // Fondo con la foto de la ciudad (la misma que sube Jonathan, bg_image):
   // solo cuando la ciudad tiene foto; las demás se quedan como hoy.
   const hasBg = Boolean(cityImg);
-  // Barra superior sólida en el inicio (11 dic 2026, Jonathan: «La a y b
-  // para claro y oscuro»): la barra global de App.jsx ya trae hamburguesa,
-  // logo y mundo sobre fondo sólido desde el primer momento, así que el
+  // Barra superior de cristal en el inicio (13 dic 2026, mismo efecto
+  // que la de abajo): la barra global de App.jsx ya trae hamburguesa,
+  // logo y mundo sobre cristal desde el primer momento, así que el
   // hero no repite su logo y su contenido baja el alto de la barra
   // (HOME_TOP_BAR_HEIGHT + safe-area) para que nada quede tapado. Misma
   // condición que en App.jsx, vía el helper compartido.
   const location = useLocation();
-  const solidTopBar = hasSolidHomeTopBar({ pathname: location.pathname, activeCity, hasCityPhoto: hasBg });
+  const glassTopBar = hasHomeTopBar({ pathname: location.pathname, activeCity, hasCityPhoto: hasBg });
   // El diseño nuevo aplica al inicio con foto y sin búsqueda. Sin foto
   // o buscando, el hero conserva exactamente la geometría anterior.
-  const dissolvingPhoto = hasBg && solidTopBar && !search;
+  const dissolvingPhoto = hasBg && glassTopBar && !search;
 
   const heroRef = React.useRef(null);
   const bgImgRef = React.useRef(null);
@@ -210,13 +210,13 @@ export default memo(function HomeHero({
     <>
     {/* FOTO QUE SE DISUELVE (11 dic 2026, preview aprobada por
         Jonathan): con foto y sin búsqueda, la imagen empieza completa
-        debajo de la barra sólida (ya no queda tapada por ella), sin el
+        debajo de la barra de cristal (ya no queda tapada por ella), sin el
         velo oscuro parejo que la lavaba. Mide 280 px y solo los últimos
         110 px se disuelven hacia el fondo real mediante máscara, así el
         final coincide en claro (fondo/aurora clara) y oscuro (base y
         aurora) sin pintar un color fijo. Sin foto o en búsqueda se
         conserva la geometría anterior, incluido minHeight 228. */}
-    <div ref={heroRef} style={{ position: "relative", minHeight: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + HERO_PHOTO_HEIGHT}px)` : 228, padding: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT}px) 0 0` : solidTopBar ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + 10}px) 20px 20px` : "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px", display: "flex", flexDirection: "column", background: "transparent" }}>
+    <div ref={heroRef} style={{ position: "relative", minHeight: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + HERO_PHOTO_HEIGHT}px)` : 228, padding: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT}px) 0 0` : glassTopBar ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + 10}px) 20px 20px` : "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px", display: "flex", flexDirection: "column", background: "transparent" }}>
 
       {hasBg && (
         <div aria-hidden="true" style={{ position: "absolute", top: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT}px)` : 0, left: 0, right: 0, height: dissolvingPhoto ? HERO_PHOTO_HEIGHT : "100%", overflow: "hidden", zIndex: 0, maskImage: dissolvingPhoto ? `linear-gradient(180deg, #000 0%, #000 calc(100% - ${HERO_PHOTO_DISSOLVE_HEIGHT}px), transparent 100%)` : "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)", WebkitMaskImage: dissolvingPhoto ? `linear-gradient(180deg, #000 0%, #000 calc(100% - ${HERO_PHOTO_DISSOLVE_HEIGHT}px), transparent 100%)` : "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)" }}>
@@ -226,7 +226,7 @@ export default memo(function HomeHero({
           {/* Sin velo en el diseño nuevo: la foto se ve tal cual y el
               saludo lleva sombra; subtítulo y clima quedan sobre la
               zona ya disuelta. El velo anterior solo se conserva en
-              búsqueda o fuera de la condición de barra sólida. */}
+              búsqueda o fuera de la condición de barra de cristal. */}
           {!dissolvingPhoto && (
             <div style={{ position: "absolute", inset: 0, background: dark ? "linear-gradient(180deg, rgba(0,0,0,0.40) 0%, rgba(0,0,0,0.32) 45%, rgba(0,0,0,0.42) 100%)" : "linear-gradient(180deg, rgba(0,0,0,0.48) 0%, rgba(0,0,0,0.40) 45%, rgba(0,0,0,0.48) 100%)" }} />
           )}
@@ -247,10 +247,10 @@ export default memo(function HomeHero({
           // disolución y buscador intactos.
           return (
             <div style={{ display: "flex", flexDirection: "column", justifyContent: dissolvingPhoto ? "flex-end" : "center", minHeight: dissolvingPhoto ? HERO_PHOTO_HEIGHT : undefined, boxSizing: "border-box", marginBottom: 0, paddingTop: 0, paddingBottom: dissolvingPhoto ? 16 : 0, paddingLeft: dissolvingPhoto ? 20 : 10, paddingRight: dissolvingPhoto ? 20 : 10, textAlign: "center", position: "relative", zIndex: 10 }}>
-              {/* Con barra sólida el logo vive en la barra (11 dic 2026);
-                  el del hero solo sale cuando no hay barra sólida, para
+              {/* Con barra de cristal el logo vive en la barra;
+                  el del hero solo sale cuando no hay barra, para
                   no duplicarlo. */}
-              {!solidTopBar && (
+              {!glassTopBar && (
               <div style={{ marginBottom: 4 }}>
                 <img 
                   src="/citymap.mx.png" 
@@ -340,11 +340,10 @@ export default memo(function HomeHero({
             pasa de 26 px a 39 px (el contenido del hero ya supera el
             `minHeight: 228`, que no se toca, y el desvanecido tampoco).
             Medido en el render real a 390 px, claro y oscuro. */}
-        {/* En búsqueda con barra sólida el margen baja de 76 a 26: el
-            padding superior del hero ya creció el alto de la barra
-            (50 px), así el buscador queda en la misma posición absoluta
-            que antes de la barra sólida. */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: dissolvingPhoto ? 'auto' : '100%', margin: dissolvingPhoto ? '10px 20px 8px' : undefined, marginTop: dissolvingPhoto ? 10 : search ? (solidTopBar ? 26 : 76) : 16, zIndex: 10 }}>
+        {/* En búsqueda con barra el margen baja de 76 a 26: el padding
+            superior del hero ya creció el alto de la barra (50 px), así
+            el buscador queda en la misma posición absoluta de siempre. */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: dissolvingPhoto ? 'auto' : '100%', margin: dissolvingPhoto ? '10px 20px 8px' : undefined, marginTop: dissolvingPhoto ? 10 : search ? (glassTopBar ? 26 : 76) : 16, zIndex: 10 }}>
         <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
             <style>{`
               .hero-search-magic-container {

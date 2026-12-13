@@ -12,11 +12,9 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 describe('Aurora en el mapa: el encabezado deja ver la aurora en oscuro', () => {
   const src = () => read('../views/MapView.jsx');
 
-  it('las dos bandas del encabezado son cristal en oscuro y T.white en claro', () => {
+  it('las dos bandas del encabezado son cristal en claro y oscuro (13 dic 2026, mismo efecto que la barra de abajo)', () => {
     const map = src();
-    expect(map.match(/background: dark \? "rgba\(6,11,20,0\.82\)" : T\.white/g)?.length).toBe(2);
-    expect(map.match(/backdropFilter: dark \? "blur\(8px\) saturate\(140%\)" : undefined/g)?.length).toBe(2);
-    expect(map.match(/WebkitBackdropFilter: dark \? "blur\(8px\) saturate\(140%\)" : undefined/g)?.length).toBe(2);
+    expect(map.match(/background: T\.glassBg, backdropFilter: "blur\(8px\)", WebkitBackdropFilter: "blur\(8px\)"/g)?.length).toBe(2);
   });
 
   it('la banda del logo ya no es T.white opaco', () => {
@@ -27,8 +25,8 @@ describe('Aurora en el mapa: el encabezado deja ver la aurora en oscuro', () => 
     expect(src()).not.toContain('background: T.white, borderBottom: `1px solid ${T.border}`');
   });
 
-  it('en claro nada cambia: ambas bandas siguen con T.white', () => {
-    expect(src()).toContain('dark ? "rgba(6,11,20,0.82)" : T.white');
+  it('en claro ya no es T.white sólido: también cristal', () => {
+    expect(src()).not.toContain('dark ? "rgba(6,11,20,0.82)" : T.white');
   });
 
   it('la raíz de la vista no tiene fondo opaco (la aurora ya pasaba por ahí)', () => {

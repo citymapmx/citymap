@@ -37,7 +37,7 @@ import { IS_WORLD, buildCityPath, buildBizUrl } from './lib/domain.js';
 import { crossDomainCityUrl, cityHomeSlugFromPath } from './lib/seoRoutes.js';
 import { sectionPathForCity, isSectionCityPath } from './lib/sectionRouting.js';
 import { isRevistaArticlePath } from './lib/revistaRoute.js';
-import { hasSolidHomeTopBar, solidHomeTopBarBackground } from './lib/homeTopBar.js';
+import { hasHomeTopBar, glassTopBarBackground } from './lib/homeTopBar.js';
 import { isAuroraCovered } from './lib/auroraCovered.js';
 import { setAnimationsCovered } from './lib/animationPause.js';
 import { eventUrl, resolveEventSlug } from './lib/eventUrls.js';
@@ -562,12 +562,11 @@ export default function CityGuide() {
   // otra URL (el fondo cambió en base), manda la de base y el enlace se
   // reemplaza solo.
   const cityImg = cities.find(c => c.slug === activeCity)?.bg_image || getCityHeroBgImage(activeCity) || null;
-  // El encabezado de la ciudad tiene la foto de fondo. Desde el 11 dic
-  // 2026 (elección de Jonathan «La a y b para claro y oscuro») en el
-  // inicio la barra superior es sólida desde el primer momento — blanca
-  // en claro, #141416 en oscuro — porque los botones blancos flotando
-  // sobre fotos claras no se veían; ver src/lib/homeTopBar.js.
-  const onCityHero = hasSolidHomeTopBar({ pathname: location.pathname, activeCity, hasCityPhoto: Boolean(cityImg) });
+  // El encabezado de la ciudad tiene la foto de fondo. En el inicio la
+  // barra superior se ve desde el primer momento: nació sólida el 11 dic
+  // 2026 y desde el 13 dic 2026 lleva el mismo cristal que la barra
+  // inferior (pedido de Jonathan); ver src/lib/homeTopBar.js.
+  const onCityHero = hasHomeTopBar({ pathname: location.pathname, activeCity, hasCityPhoto: Boolean(cityImg) });
 
   // Velocidad H4 (5 dic 2026): precargar el héroe en cuanto se conoce la
   // ciudad — bg_image llega con la oleada 1 de ciudades (o de la caché) y
@@ -2007,20 +2006,21 @@ useEffect(() => {
             alignItems: "center", 
             padding: "env(safe-area-inset-top, 0px) 16px 0", 
             zIndex: 998, 
-            // Barra sólida desde el inicio en la home de ciudad con foto
-            // (11 dic 2026, Jonathan eligió «La a y b para claro y
-            // oscuro»): blanca en claro, #141416 en oscuro, con logo e
-            // iconos en contraste, igual arriba y al bajar — los botones
-            // blancos flotando sobre fotos claras no se veían. Fuera del
-            // inicio queda como estaba (29 nov 2026, «la barra solo debe
-            // aparecer si bajo la página»): transparente arriba y al
-            // bajar cristal en oscuro y sólido en claro, con transición
-            // suave. En el inicio no hay blur ni cambio al bajar: la
-            // barra es la misma siempre, sin salto.
-            background: onCityHero ? solidHomeTopBarBackground(dark, T.bg) : scrolled ? (dark ? "rgba(6,11,20,0.82)" : T.bg) : "transparent",
-            backdropFilter: (!onCityHero && dark && scrolled) ? "blur(8px) saturate(1.2)" : "none",
-            WebkitBackdropFilter: (!onCityHero && dark && scrolled) ? "blur(8px) saturate(1.2)" : "none",
-            borderBottom: (scrolled || onCityHero) ? (dark ? "1px solid rgba(255,255,255,0.10)" : "1px solid rgba(0,0,0,0.05)") : "1px solid transparent",
+            // Barra de cristal desde el inicio en la home de ciudad con
+            // foto, con el MISMO efecto que la barra inferior (13 dic
+            // 2026, Jonathan: «Quiero que la barra de arriba tenga el
+            // mismo efecto que la de abajo»): fondo translúcido al 82%
+            // + blur(8px) + borde y sombra espejo, en claro y oscuro,
+            // igual arriba y al bajar, sin salto. Sustituye a la barra
+            // sólida del 11 dic. Fuera del inicio queda como estaba
+            // (29 nov 2026, «la barra solo debe aparecer si bajo la
+            // página»): transparente arriba y al bajar el mismo cristal
+            // (antes en claro era sólida), con transición suave.
+            background: (onCityHero || scrolled) ? glassTopBarBackground(dark) : "transparent",
+            backdropFilter: (onCityHero || scrolled) ? "blur(8px)" : "none",
+            WebkitBackdropFilter: (onCityHero || scrolled) ? "blur(8px)" : "none",
+            borderBottom: (scrolled || onCityHero) ? (dark ? "1px solid rgba(255,255,255,0.14)" : "1px solid rgba(0,0,0,0.08)") : "1px solid transparent",
+            boxShadow: (scrolled || onCityHero) ? "0 4px 20px rgba(0,0,0,0.15)" : "none",
             transition: "all 0.3s ease" 
           }}>
             {/* Left: Menu */}
@@ -2044,7 +2044,7 @@ useEffect(() => {
             </div>
 
             {/* Center: Logo. En el inicio se ve desde el primer momento
-                dentro de la barra sólida (11 dic 2026) y el hero ya no
+                dentro de la barra de cristal y el hero ya no
                 trae el suyo duplicado; fuera del inicio aparece al bajar,
                 como antes. */}
             <div style={{ 

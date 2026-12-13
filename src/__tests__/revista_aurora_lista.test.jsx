@@ -39,8 +39,8 @@ describe('aurora en la lista de Revista', () => {
     expect(trips).not.toContain('zIndex: 40, background: T.bg, display: "flex"');
   });
 
-  it('las bandas del encabezado usan el cristal translúcido de la barra global en oscuro', () => {
-    expect(trips).toContain('background: dark ? "rgba(6,11,20,0.82)" : T.glassBg');
+  it('las bandas del encabezado usan el cristal de la barra de abajo en claro y oscuro', () => {
+    expect(trips).toContain('background: T.glassBg, backdropFilter: "blur(8px)"');
     expect(trips).not.toContain('background: T.glassBg, backdropFilter: "blur(24px) saturate(180%)"');
   });
 

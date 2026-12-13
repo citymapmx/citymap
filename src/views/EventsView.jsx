@@ -496,10 +496,10 @@ export default function EventsView() {
         }
       `}</style>
       <div style={{
-        background: dark ? "rgba(6,11,20,0.82)" : T.bg,
-        backdropFilter: dark ? "blur(8px) saturate(140%)" : undefined,
-        WebkitBackdropFilter: dark ? "blur(8px) saturate(140%)" : undefined,
-        borderBottom: `1px solid ${dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
+        background: T.glassBg,
+        backdropFilter: "blur(8px)",
+        WebkitBackdropFilter: "blur(8px)",
+        borderBottom: dark ? "1px solid rgba(255,255,255,0.14)" : "1px solid rgba(0,0,0,0.08)",
         padding: "calc(env(safe-area-inset-top, 0px) + 10px) 20px 4px"
       }}>
         {/* CityMap logo + subtitle + under-construction notice */}
@@ -531,10 +531,10 @@ export default function EventsView() {
           marca + buscador + categorías se van con la página como
           cualquier contenido. Solo queda la barra global de App.jsx. ── */}
       <div style={{
-        background: dark ? "rgba(6,11,20,0.82)" : T.bg,
-        backdropFilter: dark ? "blur(8px) saturate(140%)" : undefined,
-        WebkitBackdropFilter: dark ? "blur(8px) saturate(140%)" : undefined,
-        borderBottom: `1px solid ${dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)'}`,
+        background: T.glassBg,
+        backdropFilter: "blur(8px)",
+        WebkitBackdropFilter: "blur(8px)",
+        borderBottom: dark ? "1px solid rgba(255,255,255,0.14)" : "1px solid rgba(0,0,0,0.08)",
         padding: "8px 20px 12px"
       }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>

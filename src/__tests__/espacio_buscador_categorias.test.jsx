@@ -41,7 +41,7 @@ describe('espacio buscador → categorías del inicio', () => {
     // búsqueda es 26 (el padding del hero ya creció el alto de la
     // barra, 50 px) y el buscador queda en la misma posición absoluta;
     // sin barra sigue 76. En no-búsqueda sigue 16.
-    expect(hero).toContain('marginTop: dissolvingPhoto ? 10 : search ? (solidTopBar ? 26 : 76) : 16');
+    expect(hero).toContain('marginTop: dissolvingPhoto ? 10 : search ? (glassTopBar ? 26 : 76) : 16');
   });
 
   it('en modo búsqueda el buscador no cambia (sigue 76)', () => {
@@ -49,7 +49,7 @@ describe('espacio buscador → categorías del inicio', () => {
     // búsqueda es 26 (el padding del hero ya creció el alto de la
     // barra, 50 px) y el buscador queda en la misma posición absoluta;
     // sin barra sigue 76. En no-búsqueda sigue 16.
-    expect(hero).toContain('marginTop: dissolvingPhoto ? 10 : search ? (solidTopBar ? 26 : 76) : 16');
+    expect(hero).toContain('marginTop: dissolvingPhoto ? 10 : search ? (glassTopBar ? 26 : 76) : 16');
   });
 
   it('hueco clima→buscador (8 dic 2026, reporte de Jonathan, captura de Vancouver): 38 px era demasiado aire entre la línea «☀️ N°» y la píldora; con marginTop 16 queda en 16 px medidos a 390 px, y el hueco buscador→categorías queda en 39 px (el contenido ya supera el minHeight 228, que no se toca)', () => {
@@ -57,7 +57,7 @@ describe('espacio buscador → categorías del inicio', () => {
     // búsqueda es 26 (el padding del hero ya creció el alto de la
     // barra, 50 px) y el buscador queda en la misma posición absoluta;
     // sin barra sigue 76. En no-búsqueda sigue 16.
-    expect(hero).toContain('marginTop: dissolvingPhoto ? 10 : search ? (solidTopBar ? 26 : 76) : 16');
+    expect(hero).toContain('marginTop: dissolvingPhoto ? 10 : search ? (glassTopBar ? 26 : 76) : 16');
     expect(hero).toContain(': 228');
   });
 
@@ -67,7 +67,7 @@ describe('espacio buscador → categorías del inicio', () => {
     expect(m[1]).toContain(': 228');
     // 11 dic 2026, barra superior sólida: con barra el padding superior
     // crece el alto de la barra; sin barra es el de siempre.
-    expect(hero).toContain('padding: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT}px) 0 0` : solidTopBar ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + 10}px) 20px 20px` : "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px"');
+    expect(hero).toContain('padding: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT}px) 0 0` : glassTopBar ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + 10}px) 20px 20px` : "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px"');
   });
 
   it('la foto se disuelve solo abajo (110 px); la máscara larga queda en búsqueda', () => {
