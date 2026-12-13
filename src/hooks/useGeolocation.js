@@ -1,15 +1,27 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { sb } from '../lib/supabase.js';
+import {
+  checkGeolocationPermission,
+  getCurrentPositionOnce,
+  isGeolocationAvailable,
+  nativeGeolocationAvailable,
+  watchGeolocation,
+} from '../lib/geolocationSource.js';
 
 // Coordenadas en caché con frescura (MAPA-NN4, tanda 2): `cg_coords`
-// se guardaba como {lat, lng} sin marca de tiempo y se leía tal cual
-// al arrancar — con coords de otra sesión/ciudad/día, la primera
-// ruta se pedía desde un punto viejo. Ahora se guarda con `ts` y al
-// leer solo vale si tiene menos de 10 minutos; sin `ts` (formato
-// viejo) o más vieja, se ignora y el GPS la repone. 10 minutos cubre
-// reabrir la app en el mismo sitio sin pedir la primera ruta desde
-// un punto de hace horas.
+// se guarda con `ts`. La frescura de 10 minutos sigue mandando para
+// pedir una ruta (no salir desde un punto de hace horas), pero desde
+// la tanda C de caché (13 dic 2026) ya no manda para pintar: la
+// última ubicación conocida se muestra al instante al abrir, tenga
+// la edad que tenga, y el GPS la refresca por detrás si el permiso
+// está concedido. Antes, entre entradas la posición se descartaba y
+// no había pin hasta el fix nuevo — «siempre me pide la ubicación,
+// no se guarda», en palabras de Jonathan.
 export const CG_COORDS_MAX_AGE_MS = 10 * 60 * 1000;
+
+// Bandera propia de permiso concedido alguna vez: sobrevive aunque
+// las coords se limpien, y evita volver a pedir la tarjeta GPS.
+export const CG_LOCATION_GRANTED_KEY = 'cg_location_granted';
 
 export function parseCachedCoords(raw, now = Date.now()) {
   try {
@@ -18,6 +30,25 @@ export function parseCachedCoords(raw, now = Date.now()) {
     if (!Number.isFinite(v.ts)) return null;
     if (now - v.ts > CG_COORDS_MAX_AGE_MS) return null;
     return { lat: v.lat, lng: v.lng };
+  } catch {
+    return null;
+  }
+}
+
+// Última ubicación conocida, sin TTL: para pintar al instante.
+// `fresh` dice si además vale como origen de ruta (<10 min). El
+// formato viejo sin `ts` también pinta, pero nunca es fresco.
+export function parseLastKnownCoords(raw, now = Date.now()) {
+  try {
+    const v = JSON.parse(raw);
+    if (!v || !Number.isFinite(v.lat) || !Number.isFinite(v.lng)) return null;
+    const ts = Number.isFinite(v.ts) ? v.ts : null;
+    return {
+      lat: v.lat,
+      lng: v.lng,
+      ts,
+      fresh: ts !== null && now - ts <= CG_COORDS_MAX_AGE_MS,
+    };
   } catch {
     return null;
   }
@@ -46,39 +77,73 @@ export function useGeolocation({ toast$, cities, mapPins, setActiveCity, activeC
     try { localStorage.setItem('cg_city_name', cityLabel); } catch { /* Storage is optional. */ }
   }, [activeCity, cityLabel]);
   const [locating, setLocating] = useState(false);
-  const [userCoords, setUserCoords] = useState(() => {
+  // Última ubicación conocida pintada al instante, sin TTL (tanda C):
+  // `userCoordsFresh` separa «se pinta» de «vale como origen de
+  // ruta» (fix de menos de 10 minutos o recién obtenido).
+  const [initialCoords] = useState(() => {
     try {
-      return parseCachedCoords(localStorage.getItem("cg_coords"));
+      return parseLastKnownCoords(localStorage.getItem("cg_coords"));
     } catch (e) { console.error(e); }
     return null;
   });
+  const [userCoords, setUserCoordsState] = useState(() =>
+    initialCoords ? { lat: initialCoords.lat, lng: initialCoords.lng } : null);
+  const [userCoordsFresh, setUserCoordsFresh] = useState(() => !!initialCoords?.fresh);
   // Permiso ya concedido o posición ya obtenida (11 dic 2026): la
   // tarjeta «¿Qué hay cerca?» del mapa solo debe salir cuando de
-  // verdad no hay permiso ni posición. Antes salía con solo faltar
-  // `userCoords` — p. ej. tras recargar con la caché vencida — aunque
-  // el GPS ya estuviera activado. Si alguna vez se guardaron coords,
-  // el permiso se concedió alguna vez; si luego se deniega, la
-  // consulta de permiso de abajo lo apaga.
+  // verdad no hay permiso ni posición. Si alguna vez se guardaron
+  // coords o la bandera propia, el permiso se concedió alguna vez;
+  // si luego se deniega, la consulta de permiso de abajo lo apaga.
   const [locationGranted, setLocationGranted] = useState(() => {
-    try { return !!localStorage.getItem("cg_coords"); } catch { return false; }
+    try {
+      return !!localStorage.getItem("cg_coords") ||
+        localStorage.getItem(CG_LOCATION_GRANTED_KEY) === '1';
+    } catch { return false; }
   });
   const everGrantedRef = useRef(locationGranted);
   const markGranted = useCallback(() => {
     everGrantedRef.current = true;
     setLocationGranted(true);
+    try { localStorage.setItem(CG_LOCATION_GRANTED_KEY, '1'); } catch { /* Storage es opcional. */ }
   }, []);
+  // Aceptar una posición real (watch, detectar ciudad o «Mi
+  // ubicación»): marca permiso, pinta, la deja fresca y la guarda
+  // como última conocida. Es el único camino de escritura.
+  const acceptCoords = useCallback((coords) => {
+    if (!coords || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lng)) return;
+    markGranted();
+    setUserCoordsState(coords);
+    setUserCoordsFresh(true);
+    try { localStorage.setItem("cg_coords", serializeCachedCoords(coords)); } catch { /* Storage es opcional. */ }
+  }, [markGranted]);
+  const setUserCoords = useCallback((coords) => {
+    if (coords) acceptCoords(coords);
+    else { setUserCoordsState(null); setUserCoordsFresh(false); }
+  }, [acceptCoords]);
   const [detectedTown, setDetectedTown] = useState(null);
   const [detectedState, setDetectedState] = useState(null);
 
-  // Read position once on mount (and again only if the user moved >50m).
-  // watchPosition with high accuracy fires every few seconds on Mac/Android
-  // causing cascading re-renders of all userCoords-dependent useMemos.
+  // Watch de baja precisión en primer plano (solo repinta si el
+  // usuario se movió >50 m; un fix quieto solo confirma frescura).
+  // Tanda C (13 dic 2026): el watch ya no dispara el aviso de
+  // permiso al abrir. Con plugin nativo solo arranca si el permiso
+  // del sistema ya está concedido —consultarlo no lo pide—; si está
+  // en «prompt» no se pide nada al arrancar y la última ubicación
+  // guardada se queda pintada hasta que el usuario toque «Activar
+  // GPS» / «Mi ubicación». En web se conserva el legado de
+  // WKWebView (11 dic): el permiso puede reportarse «prompt» aunque
+  // esté concedido, así que basta que se haya concedido alguna vez;
+  // watchPosition falla solo si de verdad está denegado, y el estado
+  // «denied» sí apaga todo.
   useEffect(() => {
-    if (!navigator.geolocation) return undefined;
+    if (!isGeolocationAvailable()) return undefined;
 
-    let watchId = null;
-    let permission = null;
-    let lastCoords = null;
+    let stopWatch = null;
+    let permissionState = null;
+    let lastCoords = initialCoords
+      ? { lat: initialCoords.lat, lng: initialCoords.lng }
+      : null;
+    let lastPersistAt = initialCoords?.ts ?? 0;
     const MIN_DISTANCE_M = 50;
     const haversineM = (a, b) => {
       const R = 6371000;
@@ -91,64 +156,80 @@ export function useGeolocation({ toast$, cities, mapPins, setActiveCity, activeC
     };
     const onSuccess = (pos) => {
       const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-      if (lastCoords && haversineM(lastCoords, next) < MIN_DISTANCE_M) return;
+      const moved = !lastCoords || haversineM(lastCoords, next) >= MIN_DISTANCE_M;
       lastCoords = next;
+      if (moved) {
+        lastPersistAt = Date.now();
+        acceptCoords(next);
+        return;
+      }
+      // Quieto en el mismo sitio: no repintar, pero el fix confirma
+      // que la ubicación pintada sigue vigente (frescura de ruta) y
+      // se renueva su marca como mucho una vez por minuto.
       markGranted();
-      setUserCoords(next);
-      try { localStorage.setItem("cg_coords", serializeCachedCoords(next)); } catch { /* Storage es opcional. */ }
+      setUserCoordsFresh(true);
+      if (Date.now() - lastPersistAt > 60 * 1000) {
+        lastPersistAt = Date.now();
+        try { localStorage.setItem("cg_coords", serializeCachedCoords(next)); } catch { /* Storage es opcional. */ }
+      }
     };
     const stopWatching = () => {
-      if (watchId === null) return;
-      navigator.geolocation.clearWatch(watchId);
-      watchId = null;
+      if (!stopWatch) return;
+      stopWatch();
+      stopWatch = null;
     };
-    // GPS solo en primer plano: en segundo plano se apaga el watch
-    // (batería y repintados de la raíz) y al volver se reanuda.
-    // `lastCoords` sobrevive a la pausa, así reanudar en el mismo
-    // sitio no dispara un repintado de más.
-    // Ojo iOS/WKWebView (11 dic 2026): al volver de segundo plano el
-    // estado del permiso puede reportarse «prompt» aunque el GPS esté
-    // concedido; si el watch solo reanudara con «granted», quedaba
-    // muerto, `userCoords` nunca llegaba tras recargar y la tarjeta
-    // «¿Qué hay cerca?» salía en cada entrada al mapa. Por eso basta
-    // que el permiso se haya concedido alguna vez en la sesión (o en
-    // una anterior, vía cg_coords): watchPosition por sí solo falla
-    // si de verdad está denegado, y el estado «denied» sí apaga todo.
     const startWatching = () => {
-      if (watchId !== null || document.hidden) return;
-      watchId = navigator.geolocation.watchPosition(
+      if (stopWatch || document.hidden) return;
+      stopWatch = watchGeolocation(
         onSuccess,
-        (err) => { console.warn("watchPosition error:", err); },
+        (err) => {
+          console.warn("watchPosition error:", err);
+          if (err?.code === 1) {
+            everGrantedRef.current = false;
+            setLocationGranted(false);
+            stopWatching();
+          }
+        },
         { enableHighAccuracy: false, maximumAge: 300000, timeout: 15000 }
       );
     };
     const syncWatching = () => {
       if (document.hidden) { stopWatching(); return; }
-      if (permission?.state === 'granted') markGranted();
-      if (permission?.state === 'denied') {
+      if (permissionState === 'granted') markGranted();
+      if (permissionState === 'denied') {
         everGrantedRef.current = false;
         setLocationGranted(false);
+        try { localStorage.removeItem(CG_LOCATION_GRANTED_KEY); } catch { /* Storage es opcional. */ }
         stopWatching();
         return;
       }
-      if (permission?.state === 'granted' || everGrantedRef.current) startWatching();
+      if (permissionState === 'granted') startWatching();
+      // Sin permiso concedido: con plugin nativo no se arranca (eso
+      // pediría el permiso al abrir); en web, el legado WKWebView.
+      else if (!nativeGeolocationAvailable() && everGrantedRef.current) startWatching();
       else stopWatching();
     };
-    document.addEventListener('visibilitychange', syncWatching);
-
-    if (navigator.permissions) {
-      navigator.permissions.query({ name: 'geolocation' }).then(result => {
-        permission = result;
-        result.onchange = syncWatching;
+    // Consultar el permiso nunca lo pide. Se re-consulta al volver a
+    // primer plano: si el usuario lo concedió en Ajustes mientras la
+    // app estaba detrás, el watch arranca solo al volver.
+    const refreshPermission = () => {
+      checkGeolocationPermission().then((state) => {
+        permissionState = state;
         syncWatching();
       }).catch(() => {});
-    }
+    };
+    const onVisibility = () => {
+      if (document.hidden) stopWatching();
+      else refreshPermission();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    refreshPermission();
 
     return () => {
-      document.removeEventListener('visibilitychange', syncWatching);
-      if (permission) permission.onchange = null;
+      document.removeEventListener('visibilitychange', onVisibility);
       stopWatching();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
 const getKm = useCallback((lat1, lng1, lat2, lng2) => { 
@@ -160,7 +241,7 @@ const getKm = useCallback((lat1, lng1, lat2, lng2) => {
   }, []);
 
   const detectCity = useCallback(({ showToast = false, onDone, onError } = {}) => {
-    if (!navigator.geolocation) {
+    if (!isGeolocationAvailable()) {
       onError?.();
       return;
     }
@@ -173,14 +254,18 @@ const getKm = useCallback((lat1, lng1, lat2, lng2) => {
       onError?.();
     }, 8000);
 
-    navigator.geolocation.getCurrentPosition(
+    // Pedir el permiso solo en la acción explícita (showToast: el
+    // tap en detectar ciudad); la llamada automática al abrir ya
+    // viene filtrada por permiso concedido y nunca debe pedirlo.
+    getCurrentPositionOnce(
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 },
+      { requestPermission: showToast },
+    ).then(
       pos => {
         clearTimeout(fallbackTimer);
         const { latitude: lat, longitude: lng } = pos.coords;
         const coords = { lat, lng };
-        markGranted();
-        setUserCoords(coords);
-        localStorage.setItem("cg_coords", serializeCachedCoords(coords));
+        acceptCoords(coords);
         const nominatimCtrl = new AbortController();
         const nominatimTimer = setTimeout(() => nominatimCtrl.abort(), 6000);
         fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&accept-language=es`, { signal: nominatimCtrl.signal })
@@ -263,15 +348,14 @@ const getKm = useCallback((lat1, lng1, lat2, lng2) => {
             setLocating(false);
           });
       },
-      () => { 
+      () => {
         clearTimeout(fallbackTimer);
-        setLocating(false); 
-        if (showToast && toast$) toast$("Activa el GPS en ajustes"); 
+        setLocating(false);
+        if (showToast && toast$) toast$("Activa el GPS en ajustes");
         onError?.();
       },
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
     );
-  }, [cities, mapPins, setActiveCity, toast$, getKm, markGranted]);
+  }, [cities, mapPins, setActiveCity, toast$, getKm, acceptCoords]);
 
   const handleCitySelect = useCallback((c) => {
     const realState = c.state ? c.state.split(";")[0] : "";
@@ -291,7 +375,7 @@ const getKm = useCallback((lat1, lng1, lat2, lng2) => {
   return {
     city: cityLabel, setCity,
     locating, setLocating,
-    userCoords, setUserCoords, locationGranted,
+    userCoords, setUserCoords, userCoordsFresh, locationGranted,
     detectedTown, setDetectedTown,
     detectedState, setDetectedState,
     getKm, detectCity, handleCitySelect

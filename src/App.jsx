@@ -22,7 +22,8 @@ import { useAuthStore } from "./store/useAuthStore.js";
 import { useShallow } from 'zustand/react/shallow';
 import { useDataStore } from './store/useDataStore.js';
 import { useUIStore } from './store/useUIStore.js';
-import { useGeolocation, serializeCachedCoords } from './hooks/useGeolocation.js';
+import { useGeolocation } from './hooks/useGeolocation.js';
+import { checkGeolocationPermission, getCurrentPositionOnce } from './lib/geolocationSource.js';
 import { useTranslation } from './hooks/useTranslation.js';
 
 const AuthModal = lazyWithTimeout(() => import('./components/AuthModal.jsx'));
@@ -456,7 +457,7 @@ export default function CityGuide() {
     })();
   }, [user, loadMyBiz]);
   
-  const { city, setCity, locating, setLocating, userCoords, setUserCoords, locationGranted, detectedTown, setDetectedTown, detectedState, setDetectedState, getKm, detectCity, handleCitySelect } = useGeolocation({ activeCity, cities, mapPins, toast$, setActiveCity: (s) => {
+  const { city, setCity, locating, setLocating, userCoords, setUserCoords, userCoordsFresh, locationGranted, detectedTown, setDetectedTown, detectedState, setDetectedState, getKm, detectCity, handleCitySelect } = useGeolocation({ activeCity, cities, mapPins, toast$, setActiveCity: (s) => {
       const oldPath = buildCityPath(activeCity, cities);
       const newPath = buildCityPath(s, cities);
       const isOnHomePath = location.pathname === "/" || location.pathname === `/${activeCity}` || location.pathname === `/${s}` || location.pathname === oldPath || location.pathname === newPath || location.pathname.includes("/c/")
@@ -1454,17 +1455,23 @@ useEffect(() => {
   };
 
   const isAdmin = isAdminUser(user, profile);
-  const requestLocation = useCallback((cb) => { 
-    navigator.geolocation?.getCurrentPosition(pos => {
+  // Acción explícita («Activar GPS», «Mi ubicación», iniciar ruta):
+  // aquí sí se pide el permiso si falta — en la app nativa es el del
+  // sistema, que se recuerda entre arranques (tanda C, 13 dic 2026).
+  // setUserCoords guarda la posición como última conocida.
+  const requestLocation = useCallback((cb) => {
+    getCurrentPositionOnce(
+      { enableHighAccuracy: true, timeout: 10000 },
+      { requestPermission: true },
+    ).then(pos => {
       const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       setUserCoords(coords);
-      localStorage.setItem("cg_coords", serializeCachedCoords(coords));
       if (typeof cb === 'function') cb(coords);
-    }, () => {
+    }).catch(() => {
       // Antes el error se tragaba en silencio y la ventana de GPS quedaba
       // para siempre: ahora se avisa y el usuario puede reintentar o cerrar.
       toast$(t("ubicacion_error", "No pudimos obtener tu ubicación"));
-    }, { enableHighAccuracy: true, timeout: 10000 }); 
+    });
   }, [toast$, t, setUserCoords]);
   useEffect(() => {
     const cachedCity = localStorage.getItem("cg_city_slug") || activeCity;
@@ -1474,11 +1481,12 @@ useEffect(() => {
     if (!cachedCity && cities.length > 0 && location.pathname !== '/' && !["about", "privacy", "terms"].includes(initialView)) {
        
       setRequireCitySelection(true);
-    } else if (cachedCity && cities.length > 0 && navigator.permissions && navigator.geolocation) {
-      // Auto-update location if permission was previously granted AND user hasn't manually locked city
+    } else if (cachedCity && cities.length > 0) {
+      // Auto-update location if permission was previously granted AND user hasn't manually locked city.
+      // Consultar el permiso nunca lo pide: al abrir no sale ningún aviso.
       if (!localStorage.getItem("cg_manual_city")) {
-        navigator.permissions.query({ name: 'geolocation' }).then(result => {
-          if (result.state === 'granted') {
+        checkGeolocationPermission().then(state => {
+          if (state === 'granted') {
             detectCity({ 
               showToast: false, 
               onDone: (slug) => {
@@ -1839,7 +1847,7 @@ useEffect(() => {
   // updateCollection y deleteCollection son useCallback en useFavorites, y
   // requestWebNotifications es useCallback en useWebPush.
   const appContextValue = useMemo(() => ({
-    businessListReady, businessListError, requestWebNotifications, viewStyle, cityImg, locating, detectCity, handleCitySelect, setShowCountryPicker, city, isAdmin, setShowAdmin, search, setSearch, user, setShowAuth, toast$, setShowAddBiz, dbReady, dark, cats, activeCat, setActiveCat, T, mapPins, activeCity, banners: filteredBanners, displayList, businessTotalCount, userCoords, locationGranted, getKm, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, isOpen, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, globalFavCounts, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, coupons, biz: filteredBiz, CAT_EMOJI, FONT_BIZ, detectedTown, detectedState,
+    businessListReady, businessListError, requestWebNotifications, viewStyle, cityImg, locating, detectCity, handleCitySelect, setShowCountryPicker, city, isAdmin, setShowAdmin, search, setSearch, user, setShowAuth, toast$, setShowAddBiz, dbReady, dark, cats, activeCat, setActiveCat, T, mapPins, activeCity, banners: filteredBanners, displayList, businessTotalCount, userCoords, userCoordsFresh, locationGranted, getKm, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, isOpen, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, globalFavCounts, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, coupons, biz: filteredBiz, CAT_EMOJI, FONT_BIZ, detectedTown, detectedState,
     // From MapView
     mapPin, setMapPin, requestLocation, allNearby,
     // From FavsView
@@ -1850,7 +1858,7 @@ useEffect(() => {
     selected, setView: noopSetView, setFade, showGallery, setShowGallery, reviews, promos, wallet, setWallet, parseMenuUrls, setShowMenuGallery, goWeb, showReview, setShowReview, reviewStar, setReviewStar, reviewTextRef, reviewImgFile, setReviewImgFile, reviewImgLoading, postReview, postExperienceReview, loadExperienceReviews, sb, setReviews, setBiz: setMapPins, toggleLikeReview, setClaimBiz, callPhone,
     // Globals
     LoaderFallback, GMap
-  }), [businessListReady, businessListError, requestWebNotifications, viewStyle, cityImg, locating, detectCity, handleCitySelect, setShowCountryPicker, city, isAdmin, setShowAdmin, search, setSearch, user, setShowAuth, toast$, setShowAddBiz, dbReady, dark, cats, activeCat, setActiveCat, T, mapPins, activeCity, filteredBanners, displayList, businessTotalCount, userCoords, locationGranted, getKm, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, isOpen, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, globalFavCounts, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, coupons, filteredBiz, detectedTown, detectedState, mapPin, setMapPin, requestLocation, allNearby, collections, activeCollection, setActiveCollection, newColModal, setNewColModal, newColForm, setNewColForm, createCollection, updateCollection, deleteCollection, setMovingBiz, movingBiz, setCollections, filteredEvents, savedEventIds, toggleSaveEvent, selectedEvent, setSelectedEvent, setShowCreateEvent, setSavedEventIds, savedExpIds, setSavedExpIds, selected, setFade, showGallery, setShowGallery, reviews, promos, wallet, setWallet, setShowMenuGallery, goWeb, showReview, setShowReview, reviewStar, setReviewStar, reviewTextRef, reviewImgFile, setReviewImgFile, reviewImgLoading, postReview, postExperienceReview, loadExperienceReviews, setReviews, setMapPins, toggleLikeReview, setClaimBiz, callPhone]);
+  }), [businessListReady, businessListError, requestWebNotifications, viewStyle, cityImg, locating, detectCity, handleCitySelect, setShowCountryPicker, city, isAdmin, setShowAdmin, search, setSearch, user, setShowAuth, toast$, setShowAddBiz, dbReady, dark, cats, activeCat, setActiveCat, T, mapPins, activeCity, filteredBanners, displayList, businessTotalCount, userCoords, userCoordsFresh, locationGranted, getKm, favIds, toggleFav, setSelected, navigate, trackEvent, goWhatsApp, goDir, doShare, handleCardTap, handleEventTap, loadPaginatedBiz, hasMore, loadingMore, nearbyRadius, setNearbyRadius, nearbyFilter, setNearbyFilter, isOpen, topFavsMemo, showMoreTopFavs, setShowMoreTopFavs, globalFavCounts, topRatedMemo, showMoreTopRated, setShowMoreTopRated, newBizMemo, coupons, filteredBiz, detectedTown, detectedState, mapPin, setMapPin, requestLocation, allNearby, collections, activeCollection, setActiveCollection, newColModal, setNewColModal, newColForm, setNewColForm, createCollection, updateCollection, deleteCollection, setMovingBiz, movingBiz, setCollections, filteredEvents, savedEventIds, toggleSaveEvent, selectedEvent, setSelectedEvent, setShowCreateEvent, setSavedEventIds, savedExpIds, setSavedExpIds, selected, setFade, showGallery, setShowGallery, reviews, promos, wallet, setWallet, setShowMenuGallery, goWeb, showReview, setShowReview, reviewStar, setReviewStar, reviewTextRef, reviewImgFile, setReviewImgFile, reviewImgLoading, postReview, postExperienceReview, loadExperienceReviews, setReviews, setMapPins, toggleLikeReview, setClaimBiz, callPhone]);
 
   // H1 (rapidez gama baja, 10 dic 2026): quitar el #boot-splash en cuanto
   // el fast-path haya montado contenido real — misma condición que el

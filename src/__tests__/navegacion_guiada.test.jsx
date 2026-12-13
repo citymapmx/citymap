@@ -160,11 +160,12 @@ describe('navegación guiada: los dos estados en la app', () => {
   });
 
   it('Estado 2: watchPosition propio con alta precisión, local a MapView', () => {
-    expect(mapSrc).toContain('navigator.geolocation.watchPosition');
+    // Tanda C: el watch va por la capa única (plugin nativo o web).
+    expect(mapSrc).toContain('const stopWatch = watchGeolocation(');
     // Alta precisión al arrancar; tras un timeout baja solo a baja
     // precisión antes de avisar (E8, 30 nov 2026, análisis de la sección).
     expect(mapSrc).toContain('enableHighAccuracy: !navLowAccuracy');
-    expect(mapSrc).toContain('navigator.geolocation.clearWatch');
+    expect(mapSrc).toContain('return stopWatch;');
     // La posición en vivo NO se escribe en userCoords global (ese
     // watch alimenta media app y cada fix re-renderizaría todo).
     expect(mapSrc).toContain('navPosition');

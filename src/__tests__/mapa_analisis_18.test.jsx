@@ -139,7 +139,7 @@ describe('análisis del mapa: E6 cambiar de modo en navegación recalcula desde 
     expect(mapSrc).toContain('const changeRouteMode = (mode) => {');
     // MAPA-M11 (tanda 2): antes del primer fix no hay navPositionRef;
     // el origen es la última posición conocida (userCoords) o el actual.
-    expect(mapSrc).toContain('const origin = navPositionRef.current || userCoords || navOrigin;');
+    expect(mapSrc).toContain('const origin = navPositionRef.current || (userCoordsFresh ? userCoords : null) || navOrigin;');
     expect(mapSrc).toContain('changeRouteMode(m.id)');
     expect(mapSrc).not.toContain('e.stopPropagation(); setRouteMode(m.id)');
   });
