@@ -13,7 +13,7 @@ import { buildEventShareCardData } from '../lib/eventShareCard.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-describe('plantilla deportiva póster C', () => {
+describe('plantilla deportiva póster centrado B', () => {
   it('reconoce los 30 equipos de los 29 partidos con escudo propio verificado', () => {
     expect(SPORTS_TEAMS).toHaveLength(30);
     for (const team of SPORTS_TEAMS) {
@@ -52,7 +52,7 @@ describe('plantilla deportiva póster C', () => {
     expect(isSportsCategory('Deporte')).toBe(true);
   });
 
-  it('pinta escudos gigantes, liga y nombres sin inventar hora ni precio', () => {
+  it('pinta escudos grandes centrados, liga y nombres en dos líneas sin inventar hora ni precio', () => {
     const poster = sportsPosterForEvent({
       title: 'Chivas vs Atlas — Clausura 2027',
       event_category: 'Deportes',
@@ -63,7 +63,7 @@ describe('plantilla deportiva póster C', () => {
     expect(html).toContain('escudos/chivas.webp');
     expect(html).toContain('escudos/atlas.webp');
     expect(html).toContain('Clausura 2027');
-    expect(html).toContain('34cqw');
+    expect(html).toContain('28cqw');
     expect(html).not.toContain('Hora');
     expect(html).not.toContain('$');
   });

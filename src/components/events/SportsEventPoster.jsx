@@ -1,7 +1,10 @@
 import { useState } from 'react';
 
-// Póster deportivo C (Jonathan, 13 dic 2026): escudos gigantes sobre el
-// color de cada equipo, franjas diagonales y VS ámbar. Sin fotos. Si un
+// Póster deportivo (Jonathan, 13 dic 2026): escudos grandes sobre el
+// color de cada equipo, franjas diagonales y los equipos en dos líneas
+// centradas con VS ámbar entre ellas (opción B · Dos líneas centradas,
+// la misma organización del póster de compartir/ficha, para que
+// listado y carrusel se vean coherentes con él). Sin fotos. Si un
 // escudo no está verificado (o falla al cargar) salen las iniciales del
 // equipo, nunca un logo inventado ni una imagen rota.
 //
@@ -40,7 +43,7 @@ export function TeamCrest({ team, size = '34cqw' }) {
         display: 'grid',
         placeItems: 'center',
         color: '#fff',
-        fontSize: '11cqw',
+        fontSize: `calc(${size} * 0.32)`,
         fontWeight: 900,
         letterSpacing: '0.5cqw',
         boxSizing: 'border-box',
@@ -56,9 +59,17 @@ export default function SportsEventPoster({ poster, variant = 'card', style }) {
   const homeColor = poster.home?.color || '#123a6d';
   const awayColor = poster.away?.color || '#7a1020';
   const detail = variant === 'detail';
+  // En el hueco de foto de compartir (Historia/Póster libre) y en la
+  // ficha genérica el alto es menor que en tarjeta/carrusel: escudos
+  // y nombres se achican para que las dos líneas quepan completas
+  // sin recorte.
+  const share = variant === 'share';
+  const crestSize = share ? '26cqw' : detail ? '28cqw' : '34cqw';
+  const nameSize = share ? '6cqw' : detail ? '6.2cqw' : '7cqw';
   return (
     <div
       data-sports-poster=""
+      data-sports-layout="centrado-b"
       role="img"
       aria-label={poster.title || 'Evento deportivo'}
       style={{
@@ -75,7 +86,7 @@ export default function SportsEventPoster({ poster, variant = 'card', style }) {
         ...style,
       }}
     >
-      {/* Franjas diagonales del póster C */}
+      {/* Franjas diagonales del póster */}
       <div
         aria-hidden="true"
         style={{
@@ -96,7 +107,7 @@ export default function SportsEventPoster({ poster, variant = 'card', style }) {
           alignItems: 'center',
           justifyContent: 'center',
           gap: '3cqw',
-          padding: detail ? '14cqw 5cqw 7cqw' : '18cqw 4cqw 7cqw',
+          padding: share ? '6cqw 4cqw' : detail ? '12cqw 5cqw 5cqw' : '18cqw 4cqw 7cqw',
           textAlign: 'center',
         }}
       >
@@ -148,45 +159,47 @@ export default function SportsEventPoster({ poster, variant = 'card', style }) {
           </>
         ) : (
           <>
+            {/* Escudos grandes y centrados */}
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '2.5cqw',
+                gap: '7cqw',
                 width: '100%',
               }}
             >
-              <TeamCrest team={poster.home} />
+              <TeamCrest team={poster.home} size={crestSize} />
+              <TeamCrest team={poster.away} size={crestSize} />
+            </div>
+            {/* Dos líneas centradas: local, VS ámbar, visitante */}
+            <div
+              data-sports-team-lines=""
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                width: '100%',
+              }}
+            >
+              <div style={{ fontSize: nameSize, fontWeight: 900, lineHeight: 1.12, textTransform: 'uppercase', overflowWrap: 'anywhere', maxWidth: '100%' }}>
+                {poster.home?.name}
+              </div>
               <span
                 aria-hidden="true"
                 style={{
-                  fontSize: '9cqw',
+                  fontSize: '4.6cqw',
                   fontWeight: 900,
                   fontStyle: 'italic',
                   color: '#f59e0b',
                   textShadow: '0 2px 10px rgba(0,0,0,.6)',
-                  flexShrink: 0,
+                  lineHeight: 1.15,
+                  margin: '0.7cqw 0',
                 }}
               >
                 VS
               </span>
-              <TeamCrest team={poster.away} />
-            </div>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr auto 1fr',
-                gap: '2.5cqw',
-                width: '100%',
-                alignItems: 'start',
-              }}
-            >
-              <div style={{ fontSize: '4.6cqw', fontWeight: 900, lineHeight: 1.15, textTransform: 'uppercase', overflowWrap: 'anywhere' }}>
-                {poster.home?.name}
-              </div>
-              <span style={{ width: '9cqw' }} />
-              <div style={{ fontSize: '4.6cqw', fontWeight: 900, lineHeight: 1.15, textTransform: 'uppercase', overflowWrap: 'anywhere' }}>
+              <div style={{ fontSize: nameSize, fontWeight: 900, lineHeight: 1.12, textTransform: 'uppercase', overflowWrap: 'anywhere', maxWidth: '100%' }}>
                 {poster.away?.name}
               </div>
             </div>

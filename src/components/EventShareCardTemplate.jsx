@@ -157,7 +157,7 @@ export default function EventShareCardTemplate({ data, format, onPhotoError, onP
               }}
             />
           ) : data?.sports ? (
-            <SportsEventPoster poster={data.sports} />
+            <SportsEventPoster poster={data.sports} variant="share" />
           ) : (
             <span
               style={{
@@ -190,9 +190,9 @@ export default function EventShareCardTemplate({ data, format, onPhotoError, onP
   }
 
   // Póster deportivo 1080×1350 (13 dic 2026): en Post sin foto la
-  // tarjeta completa es el póster A (partido único) o D (serie),
-  // misma organización que el canvas. Con foto elegida no entra:
-  // manda la foto.
+  // tarjeta completa es el póster B (partido único, dos líneas
+  // centradas) o D (serie), misma organización que el canvas. Con
+  // foto elegida no entra: manda la foto.
   if (layout.sportsShare) {
     return (
       <div style={{ width: layout.width, height: layout.height, overflow: 'hidden', fontFamily }}>
@@ -274,7 +274,7 @@ export default function EventShareCardTemplate({ data, format, onPhotoError, onP
             }}
           />
         ) : data?.sports ? (
-          <SportsEventPoster poster={data.sports} />
+          <SportsEventPoster poster={data.sports} variant="share" />
         ) : (
           <span
             style={{

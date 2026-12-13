@@ -1,5 +1,6 @@
-// Plantilla deportiva «Póster» (opción C elegida por Jonathan el 13 dic
-// 2026): escudos gigantes, sin fotos de internet. La plantilla se activa
+// Plantilla deportiva «Póster» (Jonathan, 13 dic 2026): escudos
+// grandes y centrados, equipos en dos líneas centradas (opción B),
+// sin fotos de internet. La plantilla se activa
 // con la categoría existente `Deportes` — el interruptor «Evento
 // deportivo» de crear/editar guarda exactamente esa categoría, sin
 // columna nueva ni migración — y solo sustituye el hueco de la foto
@@ -146,12 +147,13 @@ export function sportsPosterForEvent(event) {
 
 // ─── Póster para compartir 1080×1350 (Jonathan, 13 dic 2026) ───
 // Dos formatos verticales de Instagram (4:5), elegidos solos según el
-// evento, con fecha, hora y lugar SIEMPRE visibles:
-//   A · Fecha protagonista (partido único): liga/temporada arriba,
-//       escudos gigantes, fecha en grande, precio desde, logo al pie.
+// evento:
+//   B · Dos líneas centradas (partido único): liga arriba, escudos
+//       grandes y centrados, equipos protagonistas en dos líneas
+//       centradas, fecha pequeña y lugar discretos al pie.
 //   D · Serie completa (rango de fechas, p. ej. serie de béisbol):
-//       los juegos con fecha y hora, cuenta atrás, estadio y ciudad
-//       al pie.
+//       los juegos con fecha y hora, cuenta atrás, equipos
+//       centrados y estadio/ciudad discretos al pie.
 // Datos reales, sin inventar (corrección de Jonathan, 13 dic 2026
 // 16:50): si no hay hora o precio publicados NO se pone nada — ni
 // «Hora por confirmar» ni «Precio no publicado» — en ninguna
@@ -246,7 +248,7 @@ export function sportsSeriesCountdown(startValue, endValue, now = new Date()) {
   return '';
 }
 
-// Arma los datos del póster A/D. `poster` es el de
+// Arma los datos del póster B/D. `poster` es el de
 // sportsPosterForEvent (sin foto: la foto elegida manda y no entra
 // aquí); timeText/priceText ya vienen formateados (12 h y precio
 // mínimo real). Lo usa el compartir 1080×1350 y el encabezado de la

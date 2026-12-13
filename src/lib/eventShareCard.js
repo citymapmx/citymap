@@ -380,7 +380,7 @@ export function buildEventShareCardData(event, { cityName = '', style: styleOpt 
   } else if (isSportsEvent(event)) {
     // Deportivo sin precio (Jonathan, 13 dic 2026): no se pone nada,
     // ni «Precio no publicado», en ninguna superficie deportiva —
-    // póster A/D, Historia con la C o foto elegida. Sin priceText no
+    // póster B/D, Historia con la plantilla centrada o foto elegida. Sin priceText no
     // hay píldora y el resto se reacomoda. priceKind sigue 'none'.
     priceText = '';
     priceKind = 'none';
@@ -411,15 +411,16 @@ export function buildEventShareCardData(event, { cityName = '', style: styleOpt 
   return {
     style,
     photoUrl: event?.img_url || event?.img || null,
-    // Póster deportivo C: viaja siempre en eventos Deportes, pero solo
+    // Póster deportivo: viaja siempre en eventos Deportes, pero solo
     // se pinta si no hay foto (una foto elegida manda; si la foto falla
     // al exportar, el póster entra en su lugar en vez de la inicial).
     sports: sportsPosterForEvent({ ...event, img_url: null, img: null }),
-    // Póster deportivo 1080×1350 (13 dic 2026): A · Fecha protagonista
-    // si es partido único, D · Serie completa si es rango/serie. Solo
-    // se pinta en Post sin foto (la foto elegida manda; si la foto
-    // falla al exportar, entra en su lugar). Fecha y lugar siempre;
-    // hora y precio solo si hay (sin dato no se pone nada).
+    // Póster deportivo 1080×1350 (13 dic 2026): B · Dos líneas
+    // centradas si es partido único, D · Serie completa si es
+    // rango/serie. Solo se pinta en Post sin foto (la foto elegida
+    // manda; si la foto falla al exportar, entra en su lugar).
+    // Fecha pequeña y lugar discretos al pie; hora y precio solo
+    // si hay (sin dato no se pone nada).
     sportsShare: buildSportsSharePoster(
       event,
       sportsPosterForEvent({ ...event, img_url: null, img: null }),
@@ -629,12 +630,13 @@ export function computeEventShareCardLayout(data, format) {
 
   // Póster deportivo 1080×1350 (13 dic 2026, Jonathan): en Post
   // (4:5) y sin foto, el evento deportivo no va en el hueco de foto
-  // de Festival: la tarjeta COMPLETA es el póster A (partido único,
-  // fecha protagonista) o D (serie completa), con liga arriba,
-  // escudos gigantes, fecha y lugar siempre, hora y precio desde
-  // solo si hay, y logo citymap al pie. En Historia se queda la tarjeta de
-  // siempre con la plantilla C en el hueco y los datos debajo; con
-  // foto elegida manda la foto en todos los formatos.
+  // de Festival: la tarjeta COMPLETA es el póster B (partido único,
+  // dos líneas centradas) o D (serie completa), con liga arriba,
+  // escudos grandes y centrados, equipos protagonistas, fecha
+  // pequeña y lugar discretos al pie, hora y precio desde solo si
+  // hay, y logo citymap al pie. En Historia se queda la tarjeta de
+  // siempre con la plantilla centrada en el hueco y los datos
+  // debajo; con foto elegida manda la foto en todos los formatos.
   if (f.id === 'post' && !data?.photoUrl && data?.sportsShare) {
     const logoH = 56;
     const logoW2 = Math.round(logoH * (400 / 120));
@@ -820,10 +822,11 @@ export function computeEventShareCardLayout(data, format) {
 // ─── Dibujo en canvas ───
 
 
-// Póster deportivo C en canvas: la misma composición que
+// Póster deportivo en canvas: la misma composición que
 // SportsEventPoster.jsx (colores de cada equipo, franjas, escudos
-// gigantes, VS ámbar, liga en píldora ámbar y nombres en mayúsculas).
-// Sin escudo cargado salen las iniciales, nunca un logo inventado.
+// grandes y centrados, equipos en dos líneas centradas con VS ámbar
+// entre ellas — opción B — y liga en píldora ámbar). Sin escudo
+// cargado salen las iniciales, nunca un logo inventado.
 function drawSportsPoster(ctx, poster, assets, x, y, w, h) {
   const homeColor = poster.home?.color || '#123a6d';
   const awayColor = poster.away?.color || '#7a1020';
@@ -876,9 +879,25 @@ function drawSportsPoster(ctx, poster, assets, x, y, w, h) {
     });
     return;
   }
-  const crestBox = Math.min(w * 0.34, (h - top - y) * 0.72);
-  const crestY = top + Math.max(0, (h - (top - y) - crestBox) / 2 - h * 0.06);
-  const drawTeam = (team, img, centerX) => {
+  const nameSize = Math.max(28, w * 0.07);
+  const vsSize = Math.max(24, w * 0.046);
+  const homeNameLines = wrapShareCardName((poster.home?.name || '').toUpperCase(), w * 0.92, {
+    nameSize,
+    nameMaxLines: 2,
+  });
+  const awayNameLines = wrapShareCardName((poster.away?.name || '').toUpperCase(), w * 0.92, {
+    nameSize,
+    nameMaxLines: 2,
+  });
+  const namesH =
+    (homeNameLines.length + awayNameLines.length) * nameSize * 1.15 + vsSize * 1.3;
+  const crestBox = Math.max(
+    60,
+    Math.min(w * 0.34, h - (top - y) - namesH - h * 0.1),
+  );
+  const blockH = crestBox + h * 0.035 + namesH;
+  const crestY = top + Math.max(0, (h - (top - y) - blockH) / 2);
+  const drawCrest = (team, img, centerX) => {
     if (img) {
       ctx.save();
       ctx.shadowColor = 'rgba(0,0,0,.5)';
@@ -896,40 +915,46 @@ function drawSportsPoster(ctx, poster, assets, x, y, w, h) {
       ctx.strokeStyle = 'rgba(255,255,255,.75)';
       ctx.stroke();
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = `900 ${crestBox * 0.34}px ${SHARE_CARD_FONT_STACK}`;
+      ctx.font = `900 ${crestBox * 0.32}px ${SHARE_CARD_FONT_STACK}`;
       ctx.fillText(team?.initials || '?', centerX, crestY + crestBox / 2);
     }
-    const nameSize = Math.max(24, w * 0.046);
-    ctx.font = `900 ${nameSize}px ${SHARE_CARD_FONT_STACK}`;
-    ctx.fillStyle = '#FFFFFF';
-    const lines = wrapShareCardName((team?.name || '').toUpperCase(), w * 0.4, {
-      nameSize,
-      nameMaxLines: 2,
-    });
-    lines.forEach((line, i) => {
-      ctx.fillText(line, centerX, crestY + crestBox + nameSize * (0.85 + i * 1.15));
-    });
   };
-  drawTeam(poster.home, assets?.homeCrest, x + w * 0.27);
-  drawTeam(poster.away, assets?.awayCrest, x + w * 0.73);
-  ctx.font = `900 italic ${Math.max(36, w * 0.09)}px ${SHARE_CARD_FONT_STACK}`;
+  drawCrest(poster.home, assets?.homeCrest, x + w * 0.27);
+  drawCrest(poster.away, assets?.awayCrest, x + w * 0.73);
+  // Dos líneas centradas: local, VS ámbar, visitante.
+  let ny = crestY + crestBox + h * 0.035;
+  ctx.font = `900 ${nameSize}px ${SHARE_CARD_FONT_STACK}`;
+  ctx.fillStyle = '#FFFFFF';
+  homeNameLines.forEach((line, i) => {
+    ctx.fillText(line, cx, ny + nameSize * 0.575 + i * nameSize * 1.15);
+  });
+  ny += homeNameLines.length * nameSize * 1.15;
+  ctx.font = `900 italic ${vsSize}px ${SHARE_CARD_FONT_STACK}`;
   ctx.fillStyle = '#f59e0b';
   ctx.shadowColor = 'rgba(0,0,0,.6)';
   ctx.shadowBlur = 10;
-  ctx.fillText('VS', cx, crestY + crestBox / 2);
+  ctx.fillText('VS', cx, ny + vsSize * 0.65);
   ctx.shadowBlur = 0;
+  ny += vsSize * 1.3;
+  ctx.font = `900 ${nameSize}px ${SHARE_CARD_FONT_STACK}`;
+  ctx.fillStyle = '#FFFFFF';
+  awayNameLines.forEach((line, i) => {
+    ctx.fillText(line, cx, ny + nameSize * 0.575 + i * nameSize * 1.15);
+  });
 }
 
 // Póster deportivo 1080×1350 en canvas (13 dic 2026): misma
-// organización que SportsSharePoster.jsx — A · Fecha protagonista
-// (partido único) o D · Serie completa (juegos con fecha y hora si
-// hay, cuenta atrás, estadio y ciudad al pie) — con la identidad de
-// la plantilla C. Sin hora/precio no se pone nada (ni «Hora por
-// confirmar» ni «Precio no publicado»): esas líneas no se dibujan y
-// el resto se reacomoda. El alto de los escudos se calcula con lo
-// que ocupan liga, nombres, fecha/juegos y el pie anclado abajo,
-// así nada se encima aunque la fecha y los nombres vayan en dos
-// líneas (antes la hora caía sobre la píldora de precio).
+// organización que SportsSharePoster.jsx — B · Dos líneas centradas
+// (partido único: escudos grandes y centrados, equipos protagonistas
+// en dos líneas centradas con VS ámbar entre ellas, fecha pequeña y
+// lugar discretos al pie) o D · Serie completa (juegos con fecha y
+// hora si hay, cuenta atrás, equipos centrados y pie discreto) —
+// con la identidad de siempre. Sin hora/precio no se pone nada (ni
+// «Hora por confirmar» ni «Precio no publicado»): esas líneas no se
+// dibujan y el resto se reacomoda. El alto de los escudos se calcula
+// con lo que ocupan liga, nombres, juegos y el pie anclado abajo,
+// así nada se encima ni se corta aunque los nombres vayan en dos
+// líneas.
 function drawSportsSharePoster(ctx, share, assets, geo) {
   const W = 1080;
   const H = 1350;
@@ -1000,50 +1025,65 @@ function drawSportsSharePoster(ctx, share, assets, geo) {
             ? 0.82
             : 0.76;
   const leagueSize = Math.round(40 * scale);
-  const nameSize = Math.round(46 * scale);
-  const homeNameLines = wrappedLines(String(share.home?.name || '').toUpperCase(), nameSize, W * 0.4, 2);
-  const awayNameLines = wrappedLines(String(share.away?.name || '').toUpperCase(), nameSize, W * 0.4, 2);
-  const namesH = Math.max(homeNameLines.length, awayNameLines.length) * nameSize * 1.15;
+  // Equipos protagonistas en dos líneas centradas (B y D).
+  const nameSize = series ? Math.round(60 * scale) : 82;
+  const vsSize = series ? Math.round(41 * scale) : 52;
+  const homeNameLines = wrappedLines(String(share.home?.name || '').toUpperCase(), nameSize, W * 0.92, 2);
+  const awayNameLines = wrappedLines(String(share.away?.name || '').toUpperCase(), nameSize, W * 0.92, 2);
+  const namesH =
+    (homeNameLines.length + awayNameLines.length) * nameSize * 1.15 +
+    vsSize * 1.15 +
+    Math.round(14 * scale);
 
-  // Pie anclado abajo: precio desde solo si hay, lugar y logo.
-  const placeSize = Math.round(48 * scale);
-  const placeLines = wrappedLines(`📍 ${share.placeLine}`, placeSize, W * 0.9, 2);
-  const placeH = placeLines.length * placeSize * 1.25;
-  const priceSize = Math.round(46 * scale);
-  const pricePillH = share.priceLine ? priceSize * 1.85 : 0;
-  const footerTop =
-    geo.logo.y - 24 - placeH - (share.priceLine ? 24 + pricePillH : 0);
+  // Pie discreto anclado abajo: fecha pequeña (partido único),
+  // hora/precio solo si hay (una línea), lugar y logo citymap.
+  const dateSize = 51;
+  const dateLines = series ? [] : wrappedLines(String(share.dateLine).toUpperCase(), dateSize, W * 0.92, 2);
+  const metaText = series
+    ? share.priceLine
+    : [share.timeLine, share.priceLine].filter(Boolean).join(' · ');
+  const metaSize = Math.round(45 * scale);
+  const metaLines = metaText ? wrappedLines(metaText, metaSize, W * 0.92, 2) : [];
+  const placeSize = Math.round(45 * scale);
+  const placeLines = wrappedLines(`📍 ${share.placeLine}`, placeSize, W * 0.92, 2);
+  const footerGap = Math.round(16 * scale);
+  const footerH =
+    (dateLines.length ? dateLines.length * dateSize * 1.2 + footerGap : 0) +
+    (metaLines.length ? metaLines.length * metaSize * 1.2 + footerGap : 0) +
+    placeLines.length * placeSize * 1.25 +
+    18;
+  const footerTop = geo.logo.y - footerH;
 
-  // Bloque central (fecha/hora o cuenta atrás + juegos), medido antes
-  // de dibujar para repartir el alto sin encimar.
-  const dateSize = 80;
-  const dateLines = series ? [] : wrappedLines(String(share.dateLine).toUpperCase(), dateSize, W * 0.9, 3);
-  const countdownSize = Math.round(56 * scale);
-  const rowH = Math.round(84 * scale);
-  const rowGap = Math.round(20 * scale);
+  // Bloque de serie (cuenta atrás + juegos), medido antes de dibujar
+  // para repartir el alto sin encimar ni cortar el pie.
+  const countdownSize = Math.round(48 * scale);
+  const rowH = Math.round(76 * scale);
+  const rowGap = Math.round(17 * scale);
   const middleH = series
-    ? (share.countdown ? 34 * scale + countdownSize * 1.15 : 0) +
-      34 * scale +
+    ? (share.countdown ? 26 * scale + countdownSize * 1.15 : 0) +
+      26 * scale +
       games.length * rowH +
       Math.max(0, games.length - 1) * rowGap
-    : 34 + dateLines.length * dateSize * 1.15 + (share.timeLine ? 20 + 58 * 1.15 : 0);
+    : 0;
 
   const topPad = Math.round(58 * scale);
   const leagueH = leagueSize * 1.85;
-  const crestGap = Math.round((series ? 38 : 46) * scale);
-  const namesGap = Math.round(22 * scale);
-  const fixedH = topPad + leagueH + crestGap + namesGap + namesH + middleH;
-  const desiredCrest = series ? 227 : 302;
+  const namesGap = Math.round((series ? 22 : 32) * scale);
+  const fixedH = topPad + leagueH + namesGap + namesH + middleH;
+  const desiredCrest = series ? 205 : 324;
   const crestBox = Math.max(
-    130,
-    Math.min(desiredCrest * scale, footerTop - 28 - fixedH),
+    120,
+    Math.min(desiredCrest * scale, footerTop - 36 - fixedH),
   );
+  // Aire sobrante repartido: los equipos quedan centrados entre la
+  // liga y el pie (o los juegos), como en la vista previa.
+  const spare = Math.max(0, footerTop - 36 - fixedH - crestBox);
 
   let y = topPad;
   // Liga / temporada arriba.
   pill(String(share.league || 'Deportes').toUpperCase(), y + leagueH / 2, leagueSize, '#f59e0b', '#111111');
-  y += leagueH + crestGap;
-  // Escudos gigantes + VS ámbar.
+  y += leagueH + spare;
+  // Escudos grandes y centrados.
   const crestY = y;
   const drawTeam = (team, img, centerX) => {
     if (img) {
@@ -1063,33 +1103,27 @@ function drawSportsSharePoster(ctx, share, assets, geo) {
       ctx.strokeStyle = 'rgba(255,255,255,.75)';
       ctx.stroke();
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = `900 ${crestBox * 0.34}px ${SHARE_CARD_FONT_STACK}`;
+      ctx.font = `900 ${crestBox * 0.32}px ${SHARE_CARD_FONT_STACK}`;
       ctx.fillText(team?.initials || '?', centerX, crestY + crestBox / 2);
     }
   };
   drawTeam(share.home, assets?.homeCrest, W * 0.27);
   drawTeam(share.away, assets?.awayCrest, W * 0.73);
-  ctx.font = `900 italic ${Math.round((series ? 76 : 92) * scale)}px ${SHARE_CARD_FONT_STACK}`;
+  y = crestY + crestBox + namesGap;
+  // Dos líneas centradas: local, VS ámbar, visitante.
+  y += drawLines(homeNameLines, y, nameSize, '#FFFFFF');
+  ctx.font = `900 italic ${vsSize}px ${SHARE_CARD_FONT_STACK}`;
   ctx.fillStyle = '#f59e0b';
   ctx.shadowColor = 'rgba(0,0,0,.6)';
   ctx.shadowBlur = 10;
-  ctx.fillText('VS', cx, crestY + crestBox / 2);
+  ctx.fillText('VS', cx, y + vsSize * 0.575);
   ctx.shadowBlur = 0;
-  y = crestY + crestBox + namesGap;
-  // Nombres bajo cada escudo.
-  ctx.font = `900 ${nameSize}px ${SHARE_CARD_FONT_STACK}`;
-  ctx.fillStyle = '#FFFFFF';
-  homeNameLines.forEach((line, i) =>
-    ctx.fillText(line, W * 0.27, y + nameSize * 0.575 + i * nameSize * 1.15),
-  );
-  awayNameLines.forEach((line, i) =>
-    ctx.fillText(line, W * 0.73, y + nameSize * 0.575 + i * nameSize * 1.15),
-  );
-  y += namesH;
+  y += vsSize * 1.15 + Math.round(14 * scale);
+  y += drawLines(awayNameLines, y, nameSize, '#FFFFFF');
 
   if (series) {
     if (share.countdown) {
-      y += 34 * scale;
+      y += 26 * scale;
       drawLines(
         wrappedLines(String(share.countdown).toUpperCase(), countdownSize, W * 0.9, 1),
         y,
@@ -1098,7 +1132,7 @@ function drawSportsSharePoster(ctx, share, assets, geo) {
       );
       y += countdownSize * 1.15;
     }
-    y += 34 * scale;
+    y += 26 * scale;
     for (const game of games) {
       ctx.fillStyle = 'rgba(255,255,255,.10)';
       roundRectPath(ctx, 65, y, W - 130, rowH, 38);
@@ -1107,51 +1141,36 @@ function drawSportsSharePoster(ctx, share, assets, geo) {
       ctx.strokeStyle = 'rgba(255,255,255,.22)';
       ctx.stroke();
       ctx.textAlign = 'left';
-      ctx.font = `900 ${Math.round(40 * scale)}px ${SHARE_CARD_FONT_STACK}`;
+      ctx.font = `900 ${Math.round(37 * scale)}px ${SHARE_CARD_FONT_STACK}`;
       ctx.fillStyle = '#f59e0b';
       ctx.fillText(String(game.label).toUpperCase(), 113, y + rowH / 2 + 2);
       ctx.textAlign = 'center';
-      ctx.font = `900 ${Math.round(49 * scale)}px ${SHARE_CARD_FONT_STACK}`;
+      ctx.font = `900 ${Math.round(43 * scale)}px ${SHARE_CARD_FONT_STACK}`;
       ctx.fillStyle = '#FFFFFF';
       ctx.fillText(String(game.dateLine).toUpperCase(), cx, y + rowH / 2 + 2);
       // Sin hora de ese juego no se pone nada; la fecha queda centrada.
       if (game.timeLine) {
         ctx.textAlign = 'right';
-        ctx.font = `800 ${Math.round(49 * scale)}px ${SHARE_CARD_FONT_STACK}`;
+        ctx.font = `800 ${Math.round(43 * scale)}px ${SHARE_CARD_FONT_STACK}`;
         ctx.fillText(game.timeLine, W - 113, y + rowH / 2 + 2);
         ctx.textAlign = 'center';
       }
       y += rowH + rowGap;
     }
-  } else {
-    // Fecha protagonista; la hora solo si hay hora.
-    y += 34;
-    y += drawLines(dateLines, y, dateSize, '#FFFFFF');
-    if (share.timeLine) {
-      y += 20;
-      drawLines([share.timeLine], y, 58, '#FFFFFF', 800);
-    }
   }
 
-  // Pie: precio (si hay), lugar y logo citymap.
-  if (share.priceLine) {
-    pill(
-      share.priceLine,
-      footerTop + pricePillH / 2,
-      priceSize,
-      'rgba(255,255,255,.14)',
-      '#FFFFFF',
-      'rgba(255,255,255,.30)',
-    );
+  // Pie discreto: fecha pequeña, hora/precio si hay, lugar y logo.
+  let fy = footerTop;
+  if (dateLines.length) {
+    fy += drawLines(dateLines, fy, dateSize, '#FFFFFF', 800) + footerGap - dateSize * 0.05;
   }
-  ctx.font = `800 ${placeSize}px ${SHARE_CARD_FONT_STACK}`;
+  if (metaLines.length) {
+    fy += drawLines(metaLines, fy, metaSize, '#FFFFFF', 800) + footerGap - metaSize * 0.05;
+  }
+  ctx.font = `700 ${placeSize}px ${SHARE_CARD_FONT_STACK}`;
   ctx.fillStyle = '#FFFFFF';
   placeLines.forEach((line, i) => {
-    ctx.fillText(
-      line,
-      cx,
-      geo.logo.y - 24 - placeH + placeSize * 0.625 + i * placeSize * 1.25,
-    );
+    ctx.fillText(line, cx, fy + placeSize * 0.625 + i * placeSize * 1.25);
   });
   if (assets?.logoWhite) {
     ctx.drawImage(assets.logoWhite, geo.logo.x, geo.logo.y, geo.logo.w, geo.logo.h);
@@ -1209,7 +1228,7 @@ export function drawEventShareCardCanvas(data, format, assets, layout) {
   }
 
   // Póster deportivo 1080×1350: la tarjeta completa es el póster
-  // A/D (misma organización que SportsSharePoster.jsx).
+  // B/D (misma organización que SportsSharePoster.jsx).
   if (geo.sportsShare) {
     drawSportsSharePoster(ctx, geo.sportsShare, assets, geo);
     return canvas;

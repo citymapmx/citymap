@@ -64,8 +64,8 @@ const serie = {
   city_slug: 'zapopan',
 };
 
-describe('póster A/D en el encabezado de la ficha', () => {
-  it('A · partido único: la ficha pinta el póster completo, no solo escudos', () => {
+describe('póster B/D en el encabezado de la ficha', () => {
+  it('B · partido único: la ficha pinta el póster completo, no solo escudos', () => {
     const share = buildSportsSharePoster(jaguares, sportsPosterForEvent(jaguares), {
       cityName: 'Tepic',
       timeText: '6:00 p. m.',
@@ -108,14 +108,14 @@ describe('póster A/D en el encabezado de la ficha', () => {
     expect(html).toContain('/logo-brand.png');
   });
 
-  it('la ficha usa el póster A/D en 4:5 sin foto, la foto elegida manda y el genérico sigue con la C', () => {
+  it('la ficha usa el póster B/D sin foto, la foto elegida manda y el genérico sigue con la plantilla centrada', () => {
     const modal = read('../components/modals/EventDetailModal.jsx');
     expect(modal).toContain('buildSportsSharePoster(ev, sportsPoster');
     expect(modal).toContain('<SportsSharePoster share={sportsShare} variant="detail" />');
     expect(modal).toContain("aspectRatio:");
     expect(modal).toContain("'4 / 5'");
-    // La foto va primero en el encabezado; sin póster A/D (genérico
-    // sin «vs») cae a la plantilla C de siempre.
+    // La foto va primero en el encabezado; sin póster B/D (genérico
+    // sin «vs») cae a la plantilla centrada de siempre.
     expect(modal.indexOf('<EventPoster')).toBeLessThan(modal.indexOf('<SportsSharePoster'));
     expect(modal).toContain('<SportsEventPoster poster={sportsPoster} variant="detail" />');
     expect(sportsPosterForEvent({ ...jaguares, img_url: 'https://example.com/elegida.webp' })).toBeNull();
@@ -133,7 +133,7 @@ describe('sin hora/precio no se pone nada en superficies deportivas', () => {
     expect(html).not.toContain('Precio no publicado');
     expect(html).toContain('Domingo 24 de enero de 2027');
     expect(html).toContain('Estadio Nicolás Álvarez Ortega · Tepic');
-    // Historia (plantilla C + datos debajo): sin píldora de precio.
+    // Historia (plantilla centrada + datos debajo): sin píldora de precio.
     const story = computeEventShareCardLayout(data, EVENT_SHARE_CARD_FORMATS.story);
     expect(story.pill).toBeNull();
     expect(data.infoLines.join(' ')).not.toContain('Hora');
@@ -174,7 +174,7 @@ describe('sin hora/precio no se pone nada en superficies deportivas', () => {
     expect(html).toContain('Juego 2');
   });
 
-  it('deportivo genérico sin «vs»: plantilla C y tampoco hora/precio ausentes', () => {
+  it('deportivo genérico sin «vs»: plantilla centrada y tampoco hora/precio ausentes', () => {
     const generico = { ...tigresSinDatos, title: 'Maratón de Tepic 2027', time: null, price: '' };
     const data = buildEventShareCardData(generico, { cityName: 'Tepic' });
     expect(data.sports.generic).toBe(true);
@@ -218,7 +218,7 @@ describe('con hora/precio sí aparecen y los normales quedan intactos', () => {
   });
 });
 
-describe('canvas del póster A/D: sin textos ausentes y sin encimar', () => {
+describe('canvas del póster B/D: sin textos ausentes y sin encimar', () => {
   function drawPoster(event) {
     const calls = [];
     let font = '';
@@ -282,16 +282,17 @@ describe('canvas del póster A/D: sin textos ausentes y sin encimar', () => {
     }
   });
 
-  it('con hora y precio y fecha en dos líneas, la hora no se encima con el precio', () => {
+  it('con hora y precio van en una línea discreta al pie, sin encimarse con el lugar', () => {
     const texts = drawPoster({ ...tigresSinDatos, time: '19:00', price: '150' });
-    const hora = texts.find((t) => t.text === '7:00 p. m.');
-    const precio = texts.find((t) => t.text.includes('Boletos desde $150'));
+    const meta = texts.find((t) => t.text.includes('7:00 p. m.') && t.text.includes('Boletos desde $150'));
+    const fecha = texts.find((t) => t.text.includes('24 DE ENERO'));
     const lugar = texts.find((t) => t.text.includes('Estadio Nicolás'));
-    expect(hora).toBeDefined();
-    expect(precio).toBeDefined();
+    expect(meta).toBeDefined();
+    expect(fecha).toBeDefined();
     expect(lugar).toBeDefined();
-    // Orden vertical con aire: hora, luego precio, luego lugar.
-    expect(precio.y - hora.y).toBeGreaterThan(70);
-    expect(lugar.y - precio.y).toBeGreaterThan(50);
+    // Pie discreto en orden: fecha pequeña, hora/precio, lugar.
+    expect(meta.y - fecha.y).toBeGreaterThan(40);
+    expect(lugar.y - meta.y).toBeGreaterThan(40);
+    expect(lugar.y).toBeLessThan(1240);
   });
 });

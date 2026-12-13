@@ -46,7 +46,7 @@ const serie = {
 };
 
 describe('póster deportivo Instagram 1080×1350', () => {
-  it('A · partido único: fecha protagonista, hora y lugar; sin precio no se pone nada', () => {
+  it('B · partido único: equipos centrados, fecha pequeña y lugar al pie; sin precio no se pone nada', () => {
     const data = buildEventShareCardData(partido, { cityName: 'Zapopan' });
     expect(data.sportsShare.kind).toBe('single');
     expect(data.sportsShare.league).toBe('Clausura 2027');
@@ -67,7 +67,7 @@ describe('póster deportivo Instagram 1080×1350', () => {
     expect(html).not.toContain('$');
   });
 
-  it('A sin hora publicada no pone hora y con precio dice desde cuánto', () => {
+  it('B sin hora publicada no pone hora y con precio dice desde cuánto', () => {
     const sinHora = buildEventShareCardData(
       { ...partido, time: null, price: '1392' },
       { cityName: 'Zapopan' },
@@ -150,7 +150,7 @@ describe('póster deportivo Instagram 1080×1350', () => {
     expect(
       computeEventShareCardLayout(normal, EVENT_SHARE_CARD_FORMATS.post).sportsShare,
     ).toBeUndefined();
-    // Deportivo genérico (sin «vs»): no entra A/D, se queda la C.
+    // Deportivo genérico (sin «vs»): no entra B/D, se queda la plantilla centrada.
     const generico = buildEventShareCardData(
       { ...partido, title: 'Maratón de Guadalajara 2027' },
       { cityName: 'Guadalajara' },

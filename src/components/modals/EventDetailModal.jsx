@@ -46,12 +46,14 @@ import { useDataStore } from '../../store/useDataStore';
 // centrada de los negocios, con los 5 estilos según el tipo de evento.
 const EventShareCardSheet = lazy(() => import('../EventShareCardSheet.jsx'));
 
-// Datos del póster A/D del encabezado de la ficha deportiva sin foto
+// Datos del póster B/D del encabezado de la ficha deportiva sin foto
 // (Jonathan, 13 dic 2026): el diseño completo del compartir — liga,
-// escudos gigantes, VS, nombres, fecha, hora si hay, precio desde si
-// hay, lugar/ciudad y logo citymap. Sin hora/precio las líneas no
-// van. La foto elegida en el picker manda (sportsPoster ya es null
-// con foto) y el deportivo genérico sin «vs» se queda con la C.
+// escudos grandes y centrados, equipos en dos líneas centradas con
+// VS entre ellas, fecha pequeña y lugar discretos al pie, hora y
+// precio desde solo si hay, y logo citymap. Sin hora/precio las
+// líneas no van. La foto elegida en el picker manda (sportsPoster
+// ya es null con foto) y el deportivo genérico sin «vs» se queda
+// con la plantilla centrada.
 function sportsShareForDetail(ev, sportsPoster, cityName, price, priceAmount) {
   if (!sportsPoster || sportsPoster.generic) return null;
   return buildSportsSharePoster(ev, sportsPoster, {
@@ -147,7 +149,7 @@ export default function EventDetailModal() {
   const routerNavigate = useNavigate();
   // Sin useCallback manual: el compilador de React memoiza solo y el
   // manual hacía que ESLint marcara la dependencia evCitySlug como
-  // mutable al crecer el componente (póster A/D en la ficha).
+  // mutable al crecer el componente (póster B/D en la ficha).
   const exploreEvents = () => {
     setSelectedEvent(null);
     routerNavigate(evCitySlug ? `/eventos/${evCitySlug}` : '/eventos', { replace: true });
@@ -373,10 +375,15 @@ export default function EventDetailModal() {
                 {imgSrc ? (
                   <EventPoster key={imgSrc} src={imgSrc} alt={displayTitle || ""} dark={dark} />
                 ) : sportsShare ? (
-                  // Póster A/D completo en proporción 4:5 (la del
-                  // compartir), sin recortar datos; una serie larga
-                  // crece a lo alto para que quepan todos los juegos.
-                  <div style={{ width: "100%", aspectRatio: sportsShare.kind === 'series' && sportsShare.games.length > 5 ? '4 / 5.9' : sportsShare.kind === 'series' && sportsShare.games.length > 3 ? '4 / 5.4' : '4 / 5' }}>
+                  // Póster B/D completo, sin recortar datos: partido
+                  // único en 4:5 (la del compartir) y serie con un
+                  // poco más de alto para que aparezca entera en la
+                  // ficha, estadio y logo al pie incluidos (captura
+                  // de Jonathan, 13 dic: la serie Jaguares vs
+                  // Charros se cortaba y no se veía el estadio);
+                  // una serie larga crece más para que quepan todos
+                  // los juegos.
+                  <div style={{ width: "100%", aspectRatio: sportsShare.kind === 'series' && sportsShare.games.length > 5 ? '4 / 5.9' : sportsShare.kind === 'series' && sportsShare.games.length > 3 ? '4 / 5.4' : sportsShare.kind === 'series' ? '4 / 5.15' : '4 / 5' }}>
                     <SportsSharePoster share={sportsShare} variant="detail" />
                   </div>
                 ) : sportsPoster ? (
