@@ -222,19 +222,22 @@ export const useDataStore = create((set, get) => ({
   cityCats: [],
   cities: [], setCities: (val) => set(s => ({ cities: typeof val === 'function' ? val(s.cities) : val })),
   // Caché de calificaciones de Google (rating + conteo, refresco mensual en
-  // servidor). Solo filas vigentes; sin dato, la tarjeta usa el conteo de CityMap.
+  // servidor). Se carga completo, también vencido: desde el 13 dic 2026
+  // (Jonathan, caso Barbarella) el último dato cacheado se sigue
+  // mostrando etiquetado como Google en tarjeta y ficha, sin refrescar
+  // (cobra); expiresAt viaja para que el JSON-LD solo declare el
+  // vigente. Sin dato en caché, la tarjeta usa el conteo de CityMap.
   googleRatings: {},
   googleRatingsLoaded: false,
   loadGoogleRatings: async () => {
     if (get().googleRatingsLoaded || googleRatingsInFlight) return googleRatingsInFlight;
     googleRatingsInFlight = (async () => {
       try {
-        const now = new Date().toISOString();
-        const rows = await sb.get("google_ratings_cache", `?select=business_id,rating,review_count&expires_at=gt.${encodeURIComponent(now)}`);
+        const rows = await sb.getAll("google_ratings_cache", "?select=business_id,rating,review_count,expires_at&order=business_id.asc");
         const map = {};
         (Array.isArray(rows) ? rows : []).forEach(r => {
           if (!r?.business_id) return;
-          map[r.business_id] = { rating: r.rating != null ? Number(r.rating) : null, count: Number(r.review_count) || 0 };
+          map[r.business_id] = { rating: r.rating != null ? Number(r.rating) : null, count: Number(r.review_count) || 0, expiresAt: r.expires_at || null };
         });
         // Rapidez H11 (10 dic 2026): si el mapa es el mismo que ya está
         // en memoria no se publica: el set() re-ordenaba «Mejor

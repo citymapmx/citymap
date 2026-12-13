@@ -79,8 +79,9 @@ const renderFavoriteButton = (isFav, onClick, showPlus, overlay = false, T, icon
 
 const renderRatingRow = (b, realFavs, hideReviews, hideFavs, T, starStyle = {}, textStyle = {}, googleRatings = null) => {
   if (hideReviews) return null;
-  // Con dato vigente en caché se muestra el conteo de Google; si no,
-  // el conteo propio de CityMap (displayRating decide).
+  // Con dato en caché (aunque vencido, decisión 13 dic 2026) se muestra
+  // el conteo de Google con su G; si no hay, el conteo propio de
+  // CityMap (displayRating decide). Sin ninguno, estrellas vacías.
   const disp = displayRating(b, googleRatings);
   // Rango de precios (28 nov 2026): «★ 4.7 (1,234) · $$». Solo si el
   // negocio trae un rango válido; sin price no se pinta nada.

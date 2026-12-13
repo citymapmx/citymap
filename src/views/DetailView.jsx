@@ -622,9 +622,13 @@ export default function DetailView() {
                             <>
                               <Icon name="star_f" size={16} color={dText} style={{ marginTop: -2 }} />
                               <span className="text-sm" style={{ fontWeight: 800, color: dText }}>{rRating > 0 ? rRating : t('detalle_nuevo', 'Nuevo')}</span>
-                              <span className="text-xs" style={{ color: dSub }}>({formatReviewCount(rCount)})</span>
-                              {disp.source === "google" && (
-                                <img src="/googlelogo.svg" alt="Google" style={{ width: 14, height: 14, objectFit: "contain" }} />
+                              {disp.source === "google" ? (
+                                // Dato de Google (caché en base), etiquetado
+                                // como tal: «4.5 ★ en Google · 4,569 reseñas»,
+                                // nunca como reseñas propias de CityMap.
+                                <span className="text-xs" style={{ color: dSub }}>{t('detalle_google_conteo', 'en Google · {n} reseñas').replace('{n}', formatReviewCount(rCount))}</span>
+                              ) : (
+                                <span className="text-xs" style={{ color: dSub }}>({formatReviewCount(rCount)})</span>
                               )}
                               {priceLabel && (
                                 <>
