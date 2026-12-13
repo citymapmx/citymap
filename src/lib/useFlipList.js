@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { computeFlipMoves } from './flip.js';
 
 const FLIP_MS = 350;
@@ -23,6 +23,41 @@ export function useFlipList(keys) {
   const itemRefs = useRef(new Map());
   const prevRects = useRef(new Map());
   const reduced = useRef(false);
+  // Frames y temporizadores pendientes (13 dic 2026, auditoría de
+  // animaciones, bajos): antes un rAF podía disparar tras desmontar
+  // y escribir estilos en nodos muertos. Se registran todos y al
+  // desmontar se cancelan. No se cancelan entre reordenes: una
+  // entrada a medias (opacity 0 esperando su frame) quedaría
+  // invisible si su frame se cancelara sin reponer el estilo.
+  const pendingFrames = useRef(new Set());
+  const pendingTimers = useRef(new Set());
+  const scheduleFrame = useCallback((cb) => {
+    const id = nextFrame(() => {
+      pendingFrames.current.delete(id);
+      cb();
+    });
+    pendingFrames.current.add(id);
+    return id;
+  }, []);
+  const scheduleTimer = useCallback((cb, ms) => {
+    const id = setTimeout(() => {
+      pendingTimers.current.delete(id);
+      cb();
+    }, ms);
+    pendingTimers.current.add(id);
+    return id;
+  }, []);
+  useEffect(() => () => {
+    pendingFrames.current.forEach((id) => {
+      if (typeof window !== 'undefined' && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(id);
+      }
+      clearTimeout(id);
+    });
+    pendingFrames.current.clear();
+    pendingTimers.current.forEach((id) => clearTimeout(id));
+    pendingTimers.current.clear();
+  }, []);
 
   const register = useCallback(
     (key) => (el) => {
@@ -56,11 +91,11 @@ export function useFlipList(keys) {
           el.style.transition = 'none';
           el.style.opacity = '0';
           el.style.transform = 'translateY(10px)';
-          nextFrame(() => {
+          scheduleFrame(() => {
             el.style.transition = `opacity 300ms ease, transform ${FLIP_MS}ms cubic-bezier(.22,1,.36,1)`;
             el.style.opacity = '';
             el.style.transform = '';
-            setTimeout(() => {
+            scheduleTimer(() => {
               el.style.transition = '';
             }, FLIP_MS + 50);
           });
@@ -68,17 +103,17 @@ export function useFlipList(keys) {
         }
         el.style.transition = 'none';
         el.style.transform = `translate(${move.dx}px, ${move.dy}px)`;
-        nextFrame(() => {
+        scheduleFrame(() => {
           el.style.transition = `transform ${FLIP_MS}ms cubic-bezier(.22,1,.36,1)`;
           el.style.transform = '';
-          setTimeout(() => {
+          scheduleTimer(() => {
             el.style.transition = '';
           }, FLIP_MS + 50);
         });
       });
     }
     prevRects.current = next;
-  }, [keys]);
+  }, [keys, scheduleFrame, scheduleTimer]);
 
   return register;
 }

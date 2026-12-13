@@ -25,8 +25,13 @@ describe('BannerSlider', () => {
     expect(html).toContain('Ver banner 1 de 3');
     expect(html).toContain('Ver banner 2 de 3');
     expect(html).toContain('Ver banner 3 de 3');
+    // El punto activo se ve de 18 px y los demás de 6: desde la
+    // tanda de animaciones bajas (13 dic 2026) el punto mide 18
+    // siempre y se encoge con scaleX (la ranura del botón ya era
+    // fija de 24), así que el de 6 es scaleX(0.3333), no width.
     expect(html).toContain('width:18px');
-    expect(html).toContain('width:6px');
+    expect(html).toContain('transform:scaleX(1)');
+    expect(html).toContain('transform:scaleX(0.3333)');
   });
 
   it('sin puntos con un solo banner y nada sin banners', async () => {

@@ -4,6 +4,7 @@ import { SRCSET_CARD } from '../../lib/utils.js';
 import { EVENT_IMG_W } from '../../lib/eventPreload.js';
 import EventPosterFallback from './EventPosterFallback.jsx';
 import { useTranslation } from '../../hooks/useTranslation.js';
+import { ShimmerBand } from '../ui/Skeleton.jsx';
 
 // Carrusel B de «Próximos eventos» (2 dic 2026, Jonathan, opción B de
 // la página de propuestas `propuestas-proximos-eventos-sin-movimiento`):
@@ -47,7 +48,7 @@ export const MAX_EVENTS = 10;
 function CardPlaceholder({ dark }) {
   return (
     <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: dark ? '#232326' : '#e8ecf0', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-      <div className="skel-shimmer" />
+      <ShimmerBand />
     </div>
   );
 }

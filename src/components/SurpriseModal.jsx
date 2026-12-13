@@ -545,8 +545,8 @@ export default function SurpriseModal({ open, onClose, mapPins, events = [], exp
         {/* ── STEP: AI LOADING ── */}
         {step === 'ai_loading' && (
           <div style={{ padding: '50px 20px', textAlign: 'center' }}>
-            <div style={{ fontSize: 48, animation: 'pulse 1s ease-in-out infinite', display: 'inline-block' }}>🤖</div>
-            <style>{`@keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.15)} }`}</style>
+            <div style={{ fontSize: 48, animation: 'surprisePulse 1s ease-in-out infinite', display: 'inline-block' }}>🤖</div>
+            <style>{`@keyframes surprisePulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.15)} }`}</style>
             <p style={{ fontSize: 16, fontWeight: 700, color: dText, marginTop: 16 }}>{t('modal_consultando_ia', 'Consultando a la IA…')}</p>
             <p style={{ fontSize: 13, color: dSub }}>{t('modal_analizando_lugares', 'Analizando los mejores lugares de {ciudad}').replace('{ciudad}', (city || '').split(',')[0])}</p>
           </div>

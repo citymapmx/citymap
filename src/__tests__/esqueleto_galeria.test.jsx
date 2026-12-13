@@ -61,7 +61,7 @@ describe('esqueleto con brillo (#3) y galeria con fundido (#13)', () => {
   it('Gallery: autoplay every 3 s with crossfade and dots, off by default', () => {
     expect(gallery).toContain('autoplay = false');
     expect(gallery).toContain('AUTOPLAY_MS = 3000');
-    expect(gallery).toContain('setTimeout(() => setI(x => (x + 1) % total), AUTOPLAY_MS)');
+    expect(gallery).toContain('setTimeout(() => setI(x => (x + 1) % total), delay)');
     // Fundido: la foto saliente queda debajo y la nueva entra en 0,6 s.
     expect(gallery).toContain('prevUrl');
     expect(gallery).toContain('transition: "opacity 0.6s ease-out"');
@@ -70,9 +70,10 @@ describe('esqueleto con brillo (#3) y galeria con fundido (#13)', () => {
     expect(gallery).toContain('role="tablist"');
     expect(gallery).toContain("translate('detalle_galeria_foto_n_de_total', 'Foto ${n} de ${total}'");
     expect(gallery).toContain('{ n: j + 1, total }');
-    // Cada cambio de foto reinicia el conteo de 3 s (el automático no
-    // pelea con el usuario).
-    expect(gallery).toContain('}, [canAutoplay, i, total]);');
+    // Cada cambio de foto reinicia el conteo; tras un toque manual el
+    // automático cede 9 s (tanda de animaciones bajas, 13 dic 2026).
+    expect(gallery).toContain('}, [canAutoplay, i, total, manualPauseUntil]);');
+    expect(gallery).toContain('MANUAL_PAUSE_MS = 9000');
   });
 
   // Sin zoom desde la #381 (16 nov 2026, Jonathan: quitar el botón

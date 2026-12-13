@@ -112,9 +112,14 @@ export default memo(function HomeHero({
     let raf = 0;
     let ticking = false;
     let heroVisible = true;
+    // Altura cacheada (13 dic 2026, auditoría de animaciones, bajos):
+    // antes cada frame de scroll leía offsetHeight (layout). Se mide
+    // al montar y cuando el hero cambia de tamaño (ResizeObserver,
+    // sin leer layout en el callback: trae la medida puesta).
+    let heroHeight = heroEl.offsetHeight || 1;
     const update = () => {
       ticking = false;
-      const h = heroEl.offsetHeight || 1;
+      const h = heroHeight || 1;
       const progress = Math.max(0, Math.min(1, window.scrollY / h));
       imgEl.style.transform = `translate3d(0, ${(progress * 22).toFixed(1)}px, 0)`;
       if (contentEl) {
@@ -137,8 +142,17 @@ export default memo(function HomeHero({
       });
       observer.observe(heroEl);
     }
+    let resizeObserver = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver((entries) => {
+        const nextHeight = entries[0]?.contentRect?.height;
+        if (nextHeight) heroHeight = nextHeight;
+      });
+      resizeObserver.observe(heroEl);
+    }
     return () => {
       observer?.disconnect();
+      resizeObserver?.disconnect();
       window.removeEventListener('scroll', onScroll);
       cancelAnimationFrame(raf);
       imgEl.style.transform = '';
@@ -248,11 +262,6 @@ export default memo(function HomeHero({
               </div>
               )}
               <style>{`
-                @keyframes heroGradientFlow {
-                  0% { background-position: 0% center; }
-                  50% { background-position: 100% center; }
-                  100% { background-position: 0% center; }
-                }
                 
 
                 .animated-city {
@@ -267,7 +276,7 @@ export default memo(function HomeHero({
                   background-size: 200% auto;
                   -webkit-background-clip: text;
                   -webkit-text-fill-color: transparent;
-                  animation: heroGradientFlow 8s ease-in-out 2;
+                  animation: heroGradientFlow 8s ease-in-out 1;
                 }
                 
               `}</style>

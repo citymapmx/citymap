@@ -10,11 +10,14 @@ import { useTranslation } from "../hooks/useTranslation.js";
 // la portada de evento, que normalmente tiene una sola foto), las fotos
 // se cruzan con un fundido suave cada 3 s, con puntos indicadores.
 // Cualquier toque manual (flecha, miniatura, punto o deslizamiento)
-// reinicia el conteo de 3 s: el automático nunca pelea con el usuario.
+// pausa el automático 9 s (13 dic 2026, auditoría de animaciones,
+// bajos: antes volvía a moverse a los 3 s de tocarla); después
+// retoma su ritmo de 3 s. El automático nunca pelea con el usuario.
 // Sin avance automático con prefers-reduced-motion ni mientras la
 // pestaña está oculta. El botón «+ Ampliar» se quitó (16 nov 2026,
 // Jonathan): la galería ya no amplía la foto.
 const AUTOPLAY_MS = 3000;
+const MANUAL_PAUSE_MS = 9000;
 const CROSSFADE_MS = 600;
 
 export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", initialIndex = 0, autoplay = false }) {
@@ -22,6 +25,8 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
   const [i, setI] = useState(initialIndex);
   const [loadedUrl, setLoadedUrl] = useState(null);
   const [paused, setPaused] = useState(false);
+  // Hasta cuándo cede el automático tras un toque manual (epoch ms).
+  const [manualPauseUntil, setManualPauseUntil] = useState(0);
   // Foto saliente del fundido: queda debajo mientras la nueva entra.
   const [prevUrl, setPrevUrl] = useState(null);
   const shownRef = useRef(null);
@@ -41,8 +46,10 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
   const p = typeof raw === 'string' ? { url: raw } : raw;
   const loaded = loadedUrl === p?.url;
   const total = photos?.length || 0;
-  const prev = () => { setI(x => (x - 1 + total) % total); };
-  const next = () => { setI(x => (x + 1) % total); };
+  const markManual = () => setManualPauseUntil(Date.now() + MANUAL_PAUSE_MS);
+  const prev = () => { markManual(); setI(x => (x - 1 + total) % total); };
+  const next = () => { markManual(); setI(x => (x + 1) % total); };
+  const goTo = (j) => { markManual(); setI(j); };
 
   // La foto que se va queda de fondo del fundido; se desmonta 650 ms
   // después de que la nueva terminó de cargar (el fundido dura 600 ms).
@@ -67,14 +74,15 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
   }, [autoplay]);
 
   // Avance automático cada 3 s. Depende de `i`: cada cambio de foto
-  // (manual o automático) reinicia el conteo, así nunca interrumpe
-  // al usuario a mitad de mirar una foto.
+  // reinicia el conteo; si el cambio fue manual, el siguiente avance
+  // espera a que pase la pausa de 9 s desde el toque.
   const canAutoplay = autoplay && total > 1 && !reduceMotion && !paused;
   useEffect(() => {
     if (!canAutoplay) return;
-    const t = window.setTimeout(() => setI(x => (x + 1) % total), AUTOPLAY_MS);
+    const delay = Math.max(AUTOPLAY_MS, manualPauseUntil - Date.now());
+    const t = window.setTimeout(() => setI(x => (x + 1) % total), delay);
     return () => window.clearTimeout(t);
-  }, [canAutoplay, i, total]);
+  }, [canAutoplay, i, total, manualPauseUntil]);
 
   if (!p?.url) return (
     <div style={{ height: h, background: bg, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12 }}>
@@ -138,7 +146,7 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
         {total > 1 && (
           <div role="tablist" aria-label={translate('detalle_galeria_fotos', 'Fotos de la galería')} style={{ position: "absolute", left: "50%", bottom: 12, transform: "translateX(-50%)", display: "flex", gap: 6, zIndex: 10 }}>
             {photos.map((_, j) => (
-              <button key={j} type="button" role="tab" aria-selected={j === i} aria-label={translate('detalle_galeria_foto_n_de_total', 'Foto ${n} de ${total}', { n: j + 1, total })} onClick={() => { setI(j); }} style={{ width: j === i ? 16 : 6, height: 6, borderRadius: 3, border: "none", padding: 0, background: j === i ? "#fff" : "rgba(255,255,255,0.5)", cursor: "pointer", transition: "all 0.3s" }} />
+              <button key={j} type="button" role="tab" aria-selected={j === i} aria-label={translate('detalle_galeria_foto_n_de_total', 'Foto ${n} de ${total}', { n: j + 1, total })} onClick={() => goTo(j)} style={{ width: j === i ? 16 : 6, height: 6, borderRadius: 3, border: "none", padding: 0, background: j === i ? "#fff" : "rgba(255,255,255,0.5)", cursor: "pointer", transition: "width 0.3s ease, background-color 0.3s ease" }} />
             ))}
           </div>
         )}
@@ -167,7 +175,7 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
           {photos.map((ph, j) => (
             <div
               key={j}
-              onClick={() => { setI(j); }}
+              onClick={() => goTo(j)}
               style={{
                 flexShrink: 0,
                 width: 72,
@@ -177,7 +185,7 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
                 cursor: "pointer",
                 border: j === i ? "2.5px solid #fff" : "2.5px solid transparent",
                 opacity: j === i ? 1 : 0.75,
-                transition: "all 0.2s ease",
+                transition: "border-color 0.2s ease, opacity 0.2s ease",
                 background: "#222",
               }}
             >

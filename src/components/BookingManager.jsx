@@ -65,7 +65,7 @@ export default function BookingManager({ bookingConfig, onChange, T }) {
           </div>
         </div>
         <button type="button" onClick={toggleEnabled} style={{ width: 44, height: 24, borderRadius: 12, background: config.enabled ? "#1A7A5E" : "#D1D5DB", border: "none", position: "relative", cursor: "pointer", transition: "all 0.2s" }}>
-          <div style={{ width: 20, height: 20, borderRadius: "50%", background: "#fff", position: "absolute", top: 2, left: config.enabled ? 22 : 2, transition: "all 0.2s", boxShadow: "0 1px 3px rgba(0,0,0,0.2)" }} />
+          <div style={{ width: 20, height: 20, borderRadius: "50%", background: "#fff", position: "absolute", top: 2, left: 2, transform: config.enabled ? "translateX(20px)" : "translateX(0px)", transition: "transform 0.2s ease", boxShadow: "0 1px 3px rgba(0,0,0,0.2)" }} />
         </button>
       </div>
 

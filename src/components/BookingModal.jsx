@@ -417,7 +417,7 @@ ${notes ? `*Notas:* ${notes}` : ""}
                               border: isSelected ? (dark ? "1px solid #5CA4FF" : "1px solid #BFDBFE") : (dark ? "1px solid rgba(255,255,255,0.08)" : "1px solid rgba(0,0,0,0.05)"),
                               background: isSelected ? (dark ? "rgba(92,164,255,0.15)" : "#EFF6FF") : T.white,
                               cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between",
-                              transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+                              transition: "background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
                               boxShadow: isSelected ? "none" : (dark ? "none" : "0 4px 12px rgba(0,0,0,0.03), inset 0 2px 4px rgba(255,255,255,0.8)"),
                               transform: isSelected ? "scale(1.02)" : "scale(1)"
                             }}
@@ -487,7 +487,7 @@ ${notes ? `*Notas:* ${notes}` : ""}
                           border: isSelected ? (dark ? "2px solid #F4F4F5" : "2px solid #0F1A14") : (dark ? "2px solid rgba(255,255,255,0.15)" : "2px solid rgba(15,26,20,0.15)"),
                           background: isSelected ? (dark ? "#F4F4F5" : "#0F1A14") : T.white,
                           color: isSelected ? (dark ? "#18181B" : "#fff") : T.text, cursor: "pointer",
-                          transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+                          transition: "background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), color 0.3s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
                           boxShadow: "none",
                           transform: isSelected ? "scale(1.05)" : "scale(1)"
                         }}
@@ -611,7 +611,7 @@ ${notes ? `*Notas:* ${notes}` : ""}
               
               <div style={{ display: "flex", gap: 6 }}>
                 {[1, 2, 3].map(i => (
-                  <div key={i} style={{ width: i === step ? 24 : 8, height: 8, borderRadius: 4, background: i === step ? "#5CA4FF" : (dark ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.1)"), transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)" }} />
+                  <div key={i} style={{ width: i === step ? 24 : 8, height: 8, borderRadius: 4, background: i === step ? "#5CA4FF" : (dark ? "rgba(255,255,255,0.2)" : "rgba(0,0,0,0.1)"), transition: "width 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1)" }} />
                 ))}
               </div>
 

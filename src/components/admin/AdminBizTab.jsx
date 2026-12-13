@@ -443,7 +443,7 @@ export default function AdminBizTab({
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <label className="text-sm" style={{ fontWeight: 600, color: "#0F1A14" }}>Estado actual:</label>
-          <button onClick={() => setBizForm(f => ({ ...f, open: !f.open }))} style={{ width: 46, height: 24, borderRadius: 12, border: "none", cursor: "pointer", background: bizForm.open ? "#1A7A5E" : "#E4E8E4", position: "relative", transition: "background .2s" }}><div style={{ position: "absolute", top: 2, left: bizForm.open ? 24 : 2, width: 20, height: 20, borderRadius: "50%", background: "#fff", transition: "left .2s", boxShadow: "0 1px 4px rgba(0,0,0,.2)" }} /></button>
+          <button onClick={() => setBizForm(f => ({ ...f, open: !f.open }))} style={{ width: 46, height: 24, borderRadius: 12, border: "none", cursor: "pointer", background: bizForm.open ? "#1A7A5E" : "#E4E8E4", position: "relative", transition: "background .2s" }}><div style={{ position: "absolute", top: 2, left: 2, transform: bizForm.open ? "translateX(22px)" : "translateX(0px)", width: 20, height: 20, borderRadius: "50%", background: "#fff", transition: "transform .2s ease", boxShadow: "0 1px 4px rgba(0,0,0,.2)" }} /></button>
           <span className="text-sm" style={{ color: bizForm.open ? "#16A34A" : "#D94F3D", fontWeight: 700 }}>{bizForm.open ? "Abierto" : "Cerrado"}</span>
         </div>
       </div>
@@ -454,7 +454,7 @@ export default function AdminBizTab({
           <div className="text-sm" style={{ fontWeight: 800, color: "#0F1A14" }}>Ubicación</div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span className="text-xs" style={{ color: bizForm.hide_location ? "#D94F3D" : "#5A6872", fontWeight: 600 }}>{bizForm.hide_location ? "Oculta" : "Visible"}</span>
-            <button onClick={() => setBizForm(f => ({ ...f, hide_location: !f.hide_location }))} style={{ width: 46, height: 24, borderRadius: 12, border: "none", cursor: "pointer", background: bizForm.hide_location ? "#D94F3D" : "#1A7A5E", position: "relative", transition: "background .2s" }}><div style={{ position: "absolute", top: 2, left: bizForm.hide_location ? 24 : 2, width: 20, height: 20, borderRadius: "50%", background: "#fff", transition: "left .2s", boxShadow: "0 1px 4px rgba(0,0,0,.2)" }} /></button>
+            <button onClick={() => setBizForm(f => ({ ...f, hide_location: !f.hide_location }))} style={{ width: 46, height: 24, borderRadius: 12, border: "none", cursor: "pointer", background: bizForm.hide_location ? "#D94F3D" : "#1A7A5E", position: "relative", transition: "background .2s" }}><div style={{ position: "absolute", top: 2, left: 2, transform: bizForm.hide_location ? "translateX(22px)" : "translateX(0px)", width: 20, height: 20, borderRadius: "50%", background: "#fff", transition: "transform .2s ease", boxShadow: "0 1px 4px rgba(0,0,0,.2)" }} /></button>
           </div>
         </div>
         {bizForm.hide_location && <div className="text-xs" style={{ color: "#D94F3D", background: "#FEF2F2", borderRadius: 8, padding: "8px 10px", marginBottom: 8, fontWeight: 500 }}>La ubicación y el mapa no se mostrarán en el perfil público del negocio. Ideal para dark kitchens o servicios a domicilio.</div>}

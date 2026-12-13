@@ -1143,7 +1143,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         content.style.display = "flex";
         content.style.alignItems = "center";
         content.style.justifyContent = "center";
-        content.style.transition = "all 0.2s ease";
+        content.style.transition = "transform 0.2s ease, width 0.2s ease, height 0.2s ease, border-color 0.2s ease, font-size 0.2s ease";
 
         if (isPremiumLogo) {
           content.style.borderRadius = "50%";

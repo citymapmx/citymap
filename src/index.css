@@ -240,6 +240,34 @@ input, select, textarea {
   100% { transform: scale(1); }
 }
 
+/* Gradientes de texto (13 dic 2026, auditoría de animaciones, bajos):
+   definición ÚNICA aquí. Antes heroGradientFlow estaba definido en
+   HomeHero y GlobalHomeView, y expGradientFlow en TripsView, MapView
+   y EventsView — con direcciones distintas según la vista, así que
+   la que montara última pisaba a las demás. Se conserva cada
+   dirección: expGradientFlow va 0%→200% (Mapa/Eventos) y
+   expGradientFlowReverse 100%→0% (Viajes). Las clases
+   (.animated-city / .exp-city-anim) siguen en cada vista; aquí solo
+   viven los keyframes. Una sola iteración: el aspecto inicial es el
+   mismo y el repintado por background-position dura la mitad. */
+@keyframes heroGradientFlow {
+  0% { background-position: 0% center; }
+  50% { background-position: 100% center; }
+  100% { background-position: 0% center; }
+}
+@keyframes expGradientFlow {
+  0% { background-position: 0% center; }
+  100% { background-position: 200% center; }
+}
+@keyframes expGradientFlowReverse {
+  0% { background-position: 100% center; }
+  100% { background-position: 0% center; }
+}
+@keyframes expFadeUp {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
 /* Custom sleek slider */
 input[type=range].sleek-slider {
   -webkit-appearance: none;

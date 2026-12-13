@@ -272,7 +272,7 @@ export default function LoyaltyCardView({ T, user, setShowAuth }) {
           
           {currentStamps >= (card.stamps_required || 5) ? (
             <div style={{ textAlign: "center", marginTop: 8 }}>
-              <div style={{ fontSize: 13, fontWeight: 900, color: "#F59E0B", textTransform: "uppercase", letterSpacing: 1, textShadow: "0 2px 10px rgba(245, 158, 11, 0.4)", animation: "pulse 2s infinite" }}>✨ ¡Premio Desbloqueado! ✨</div>
+              <div style={{ fontSize: 13, fontWeight: 900, color: "#F59E0B", textTransform: "uppercase", letterSpacing: 1, textShadow: "0 2px 10px rgba(245, 158, 11, 0.4)", animation: "pulse 2s 3" }}>✨ ¡Premio Desbloqueado! ✨</div>
               <div style={{ fontSize: 14, fontWeight: 900, color: card.text_color, marginTop: 4 }}>{card.reward_text}</div>
             </div>
           ) : (

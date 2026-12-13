@@ -562,14 +562,6 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
           cambia. */}
       <div style={{ background: dark ? "rgba(6,11,20,0.82)" : T.glassBg, backdropFilter: "blur(8px) saturate(140%)", WebkitBackdropFilter: "blur(8px) saturate(140%)" }}>
         <style>{`
-          @keyframes expGradientFlow {
-            0% { background-position: 100% center; }
-            100% { background-position: 0% center; }
-          }
-          @keyframes expFadeUp {
-            0% { opacity: 0; transform: translateY(10px); }
-            100% { opacity: 1; transform: translateY(0); }
-          }
           .exp-city-anim {
             display: inline;
             background: linear-gradient(90deg, #34D399 0%, #38BDF8 25%, #818CF8 50%, #38BDF8 75%, #34D399 100%);
@@ -577,7 +569,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
             background-clip: text;
-            animation: expGradientFlow 4s linear 2;
+            animation: expGradientFlowReverse 4s linear 1;
             font-weight: 900;
           }
           .exp-subtitle-anim {
