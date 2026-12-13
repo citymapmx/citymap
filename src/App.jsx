@@ -15,6 +15,8 @@ import { m } from "framer-motion";
 import './App.css';
 import { sb, cloudUpload } from './lib/supabase.js';
 import { persistMapPinsCache } from './lib/safeStorage.js';
+import { readBizCacheEntry, readBizCacheEntryBySlug, saveBizCache } from './lib/offlineCache.js';
+import { isSavedAtFresh, BIZ_DETAIL_CACHE_TTL_MS } from './lib/cacheTtl.js';
 import * as dbService from './services/dbService.js';
 
 import BottomNav from './components/BottomNav.jsx';
@@ -700,32 +702,79 @@ useEffect(() => {
       let deepLinkPromise = null;
       if (urlB) {
         deepLinkPromise = (async () => {
-          try {
-            const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(urlB);
+          const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(urlB);
+          const parseBizRow = (row) => ({
+            ...row,
+            schedule: parseDeepLinkJSON(row.schedule),
+            social_links: parseDeepLinkJSON(row.social_links),
+            booking_config: parseDeepLinkJSON(row.booking_config),
+            blocked_slots: parseDeepLinkJSON(row.blocked_slots),
+            photos: parseDeepLinkJSON(row.photos),
+            _fullFetched: true,
+          });
+          const fetchBizRow = async () => {
             const q = isUUID ? `?id=eq.${urlB}` : `?slug=eq.${urlB}`;
             let r = await dbService.getBusinesses(`${q}&status=eq.approved`);
             if (!r?.[0] && !isUUID) {
               const searchName = urlB.split("-").join("%25");
               r = await dbService.getBusinesses(`?name=ilike.*${searchName}*&status=eq.approved`);
             }
+            return r?.[0] || null;
+          };
+          // Visita por enlace directo (Google, enlace compartido, QR):
+          // el contador de Actividad de Negocios solo registraba el
+          // toque en la tarjeta (handleCardTap), así que estas visitas
+          // no aparecían. Este resolver corre una sola vez al arranque
+          // (deepLinkHandled), así que no cuenta doble con el toque.
+          const trackDeepLinkView = (bizId) => trackEvent(bizId, "view");
+          try {
+            // Opción B (13 dic 2026): si la ficha ya está guardada en
+            // el teléfono, se pinta al instante sin esperar a la red
+            // (sin pantalla de carga teniendo datos). Fresca (<1 h)
+            // ni se pide; vieja se refresca por detrás sin bloquear
+            // el arranque, y si la red falla se queda lo guardado.
+            const deepCity = initialParams.current.citySlugIsDefault ? null : initialParams.current.citySlug;
+            const shortSlug = deepCity && urlB.startsWith(`${deepCity}-`) ? urlB.slice(deepCity.length + 1) : null;
+            const cachedEntry = isUUID
+              ? readBizCacheEntry(urlB)
+              : readBizCacheEntryBySlug([urlB, shortSlug], { citySlug: deepCity });
+            if (cachedEntry?.data?.id) {
+              setSelected(cachedEntry.data);
+              navigate("detail");
+              setResolvingDeepLink(false);
+              if (isSavedAtFresh(cachedEntry.savedAt, Date.now(), BIZ_DETAIL_CACHE_TTL_MS)) {
+                trackDeepLinkView(cachedEntry.data.id);
+                return;
+              }
+              // Refresco silencioso desacoplado: la ficha ya se ve.
+              fetchBizRow().then((row) => {
+                if (window.location.pathname !== deepLinkPathname) return;
+                if (row) {
+                  const parsedB = parseBizRow(row);
+                  saveBizCache(parsedB.id, parsedB);
+                  setSelected(parsedB);
+                  trackDeepLinkView(parsedB.id);
+                } else {
+                  // El servidor confirma que ya no existe/aprobado:
+                  // lo guardado estaba viejo y se sale como antes.
+                  navigate("home");
+                }
+              }).catch(() => {
+                // Sin red se queda la ficha guardada ya pintada.
+                if (window.location.pathname === deepLinkPathname) {
+                  trackDeepLinkView(cachedEntry.data.id);
+                }
+              });
+              return;
+            }
+            const row = await fetchBizRow();
             if (window.location.pathname !== deepLinkPathname) return;
-            if (r?.[0]) {
-              const parsedB = {
-                ...r[0],
-                schedule: parseDeepLinkJSON(r[0].schedule),
-                social_links: parseDeepLinkJSON(r[0].social_links),
-                booking_config: parseDeepLinkJSON(r[0].booking_config),
-                blocked_slots: parseDeepLinkJSON(r[0].blocked_slots),
-                photos: parseDeepLinkJSON(r[0].photos)
-              };
+            if (row) {
+              const parsedB = parseBizRow(row);
+              saveBizCache(parsedB.id, parsedB);
               setSelected(parsedB);
               navigate("detail");
-              // Visita por enlace directo (Google, enlace compartido, QR):
-              // el contador de Actividad de Negocios solo registraba el
-              // toque en la tarjeta (handleCardTap), así que estas visitas
-              // no aparecían. Este resolver corre una sola vez al arranque
-              // (deepLinkHandled), así que no cuenta doble con el toque.
-              trackEvent(parsedB.id, "view");
+              trackDeepLinkView(parsedB.id);
             }
             else navigate("home");
           } catch { if (window.location.pathname === deepLinkPathname) navigate("home"); }

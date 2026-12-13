@@ -15,6 +15,7 @@ import {
   createMenuCarouselAutoplay,
   getCachedMenuPriceRanges,
   loadMenuPriceRanges,
+  sameMenuPriceRanges,
   menuBusinessesForCity,
   menuCarouselPlaceholder,
   readMenuCarouselCityMemory,
@@ -172,7 +173,13 @@ export default function MenuCarousel({ T }) {
     let cancelled = false;
     loadMenuPriceRanges().then((map) => {
       if (cancelled) return;
-      setPriceRanges((prev) => (map && map.size > 0 ? map : (prev ?? map)));
+      // Refresco silencioso sin salto: si trae los mismos rangos que
+      // ya se pintan, se conserva el mapa anterior y no hay
+      // re-render; si trae cambios, el orden barajado se conserva.
+      setPriceRanges((prev) => {
+        if (!map || map.size === 0) return prev ?? map;
+        return sameMenuPriceRanges(prev, map) ? prev : map;
+      });
     });
     return () => { cancelled = true; };
   }, []);

@@ -10,11 +10,15 @@ describe('Contador: la visita por enlace directo también cuenta', () => {
     // Antes no registraba nada y el contador solo veía los toques en
     // la tarjeta: por eso Alo Andares tenía 3 clics en Search Console
     // y 0 vistas en Actividad de Negocios (23 Nov 2026).
-    const openPos = src.indexOf('setSelected(parsedB)');
+    // Opción B: con ficha guardada se pinta esa y el conteo va por
+    // trackDeepLinkView (fresca al instante; vieja al confirmar el
+    // refresco o al fallar la red, nunca doble).
+    const openPos = src.indexOf('setSelected(cachedEntry.data)');
     expect(openPos).toBeGreaterThan(-1);
     const block = src.slice(openPos, openPos + 800);
     expect(block).toContain('navigate("detail")');
-    expect(block).toContain('trackEvent(parsedB.id, "view")');
+    expect(block).toContain('trackDeepLinkView(cachedEntry.data.id)');
+    expect(src).toContain('const trackDeepLinkView = (bizId) => trackEvent(bizId, "view");');
   });
 
   it('el toque en la tarjeta sigue registrando "view" (handleCardTap)', () => {
@@ -31,8 +35,9 @@ describe('Contador: la visita por enlace directo también cuenta', () => {
     const resolverPos = src.indexOf('setSelected(parsedB)');
     const effectEnd = src.indexOf('}, []);', resolverPos);
     expect(effectEnd).toBeGreaterThan(resolverPos);
-    // Y solo hay un registro de "view" por enlace directo en todo App.jsx.
-    const matches = src.match(/trackEvent\(parsedB\.id, "view"\)/g) || [];
+    // Y solo hay una definición del registro "view" por enlace
+    // directo en todo App.jsx (trackDeepLinkView).
+    const matches = src.match(/trackEvent\(bizId, "view"\)/g) || [];
     expect(matches).toHaveLength(1);
   });
 

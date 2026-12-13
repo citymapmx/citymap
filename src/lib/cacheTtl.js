@@ -17,6 +17,41 @@
 // re-estampe.
 export const CACHE_TTL_MS = 72 * 60 * 60 * 1000;
 
+// TTL por sección (13 dic 2026, opción B de Jonathan: ciudad completa
+// en IndexedDB y ficha/menú stale-while-revalidate). Cada sección
+// pinta lo guardado al instante; el TTL solo decide si además se
+// revalida por detrás o se ahorra la petición:
+// - Ciudad completa (cityPins): 6 h. Trae horario/plan/foto de toda
+//   la ciudad (cientos de KB); dentro de 6 h no se re-descarga, y
+//   pasado el TTL se pinta lo guardado y se refresca en silencio.
+// - Ficha del negocio: 1 h desde que se guardó en el teléfono. Es
+//   una fila; pasado el TTL se pinta la guardada y se revalida.
+// - Menú (nombres, productos por categoría y promos): 30 min, el
+//   mismo staleTime que ya tenía en sesión. Los precios se pintan
+//   guardados y se revalidan por detrás pasado ese rato.
+// - Rangos de precios del carrusel: se pintan hasta 72 h (como en la
+//   opción A), pero la consulta cara (~3,9 s) solo se repite si el
+//   caché tiene más de 24 h; entre 24 y 72 h se refresca detrás.
+// - Ratings de Google cacheados en servidor: 7 días en el teléfono.
+//   El refresco del servidor es mensual y Jonathan no quiere pagar
+//   refrescos de Google; leer la tabla cada arranque era desperdicio.
+//   Pasados 7 días se pinta lo guardado y se re-lee la tabla detrás.
+export const CITY_PINS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+export const BIZ_DETAIL_CACHE_TTL_MS = 60 * 60 * 1000;
+export const MENU_CACHE_TTL_MS = 30 * 60 * 1000;
+export const MENU_PRICE_RANGES_REVALIDATE_MS = 24 * 60 * 60 * 1000;
+export const GOOGLE_RATINGS_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+// Frescura de un timestamp suelto (savedAt en ms) contra un TTL de
+// sección. Sin sello utilizable no hay frescura: se pinta lo guardado
+// si existe, pero se revalida por detrás.
+export function isSavedAtFresh(savedAt, nowMs = Date.now(), ttlMs = CACHE_TTL_MS) {
+  const saved = Number(savedAt);
+  if (!Number.isFinite(saved) || saved <= 0 || !Number.isFinite(nowMs)) return false;
+  const ageMs = nowMs - saved;
+  return ageMs >= -5 * 60 * 1000 && ageMs <= ttlMs;
+}
+
 // Instante en que se guardó la caché, en ms, o null si no hay sello
 // utilizable (caché vieja sin sello, sello corrupto): sin sello no
 // hay frescura que valga y el arranque va por red, como antes.

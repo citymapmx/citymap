@@ -107,7 +107,7 @@ describe('H10: la ficha/evento se resuelve en paralelo con loadData', () => {
     // Evento de otra ciudad -> cambia de ciudad y carga sus datos.
     expect(early).toContain('setActiveCity(r[0].city_slug)');
     // El conteo de la visita por enlace directo sigue siendo uno solo.
-    expect(early).toContain('trackEvent(parsedB.id, "view")');
+    expect(early).toContain('trackDeepLinkView(parsedB.id)');
     // La guarda de ruta y el fin de la resolución viven en la continuación.
     expect(early).toContain('window.location.pathname !== deepLinkPathname');
     expect(app.match(/finally \{ setResolvingDeepLink\(false\); \}/g)).toHaveLength(2);

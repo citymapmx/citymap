@@ -138,8 +138,11 @@ describe('sin internet: caché de ficha y menú', () => {
     const banner = { id: 'bn-1', title: 'Promo' };
     const category = { slug: 'restaurantes', name: 'Restaurantes', icon: '🍽️', emoji: '🍽️' };
     const city = { slug: 'tepic', name: 'Tepic' };
+    // Fecha futura relativa: un día fijo se vuelve evento pasado y
+    // la restauración lo filtra correctamente (bomba de tiempo).
+    const futureDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     storage.setItem('cg_data_tepic_v5', JSON.stringify({
-      e: [{ id: 'ev-1', date: '2026-12-01', title: 'Concierto' }],
+      e: [{ id: 'ev-1', date: futureDate, title: 'Concierto' }],
       bn: [banner], ca: [category], cc: [], ci: [city],
       globalFavs: [{ biz_id: 'biz-1', fav_count: '4' }],
     }));

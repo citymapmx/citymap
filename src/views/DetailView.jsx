@@ -2,7 +2,7 @@ import { CIVITATIS_PLATFORM } from '../lib/reservationPlatforms.js';
 import '../components/detail/businessTypography.css';
 import {isCatalogBusiness} from '../lib/storePresentation.js';
 import BusinessHours from '../components/detail/BusinessHours.jsx';
-import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
+import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from "react";
 import { bookingButtonState } from "../lib/bookingButtonState.js";
 import { formatWheelDayPill, eventCalendarDay } from "../lib/eventListing.js";
 import { eventDayKey } from "../lib/homeEventSelection.js";
@@ -54,6 +54,8 @@ const ShareCardSheet = lazy(() => import('../components/ShareCardSheet.jsx'));
 import CartStrip from '../components/store/CartStrip.jsx';
 import MercadoLibreShowcase from '../components/MercadoLibreShowcase.jsx';
 import { Helmet } from 'react-helmet-async';
+import { readBizCacheEntry, readCachedHasMenuEntry, mergeCachedBusiness } from '../lib/offlineCache.js';
+import { BIZ_DETAIL_CACHE_TTL_MS } from '../lib/cacheTtl.js';
 
 // staleTime de las consultas de la ficha (2 dic 2026, ficha lenta
 // S4.3): el default global ya es 5 min (main.jsx); estos dos se
@@ -119,6 +121,18 @@ export default function DetailView() {
   // fallaba, el botón «Reservar» simplemente no existía (nov 2026,
   // Eduardo Barber: estaba a las 22:08 y ya no a las 22:09). Ahora el
   // estado se usa para mostrar el botón cargando o con reintento.
+  // Opción B (13 dic 2026): la última ficha guardada en el teléfono
+  // se pinta al instante (initialData fusionada con la fila de la
+  // tarjeta, que manda en nombre/foto/plan) y se revalida por detrás
+  // solo si se guardó hace más de 1 h (BIZ_DETAIL_CACHE_TTL_MS); el
+  // dato ya traído de red en la sesión conserva su staleTime de
+  // 5 min. Sin ficha guardada, todo como siempre: se pinta la fila
+  // de la lista y la consulta completa por detrás.
+  const selectedId = selected?.id;
+  const cachedBizEntry = useMemo(
+    () => (selectedId ? readBizCacheEntry(selectedId) : null),
+    [selectedId],
+  );
   const fullBusinessQuery = useQuery({
     queryKey: ['fullBusiness', selected?.id],
     queryFn: async () => {
@@ -135,8 +149,12 @@ export default function DetailView() {
       }
       return null;
     },
+    initialData: cachedBizEntry
+      ? { ...mergeCachedBusiness(selected, cachedBizEntry.data), _cacheSavedAt: cachedBizEntry.savedAt }
+      : undefined,
+    initialDataUpdatedAt: cachedBizEntry ? cachedBizEntry.savedAt : undefined,
     enabled: !!selected?.id && !selected?._fullFetched,
-    staleTime: 5 * 60 * 1000
+    staleTime: (query) => (query.state.data?._cacheSavedAt ? BIZ_DETAIL_CACHE_TTL_MS : 5 * 60 * 1000),
   });
 
   // F2-P1: la ficha se pinta desde los datos de la consulta, no solo
@@ -153,7 +171,10 @@ export default function DetailView() {
   // siguen dependiendo de que `selected` se complete. Esto cubre
   // también el remontaje de la anomalía secundaria del reporte:
   // aunque el `setSelected` se pierda, el render lee los datos.
-  const business = fullBusinessQuery.data ?? selected;
+  // Si `selected` ya es la fila completa recién traída (enlace
+  // directo refrescado por App.jsx), manda ella sobre el initialData
+  // guardado: pintar lo guardado tras el refresco sería retroceder.
+  const business = selected?._fullFetched ? selected : (fullBusinessQuery.data ?? selected);
 
   
   // Tarjeta + membresía para el modal de lealtad (nov 2026): el botón
@@ -194,12 +215,21 @@ export default function DetailView() {
   // la consulta, igual que antes con la query propia.
   const hasLoyalty = !!loyaltyDetailQuery.data?.card;
 
+  // Opción B: si el menú de este negocio ya se vio, el botón «VER
+  // MENÚ» pinta desde lo guardado sin esperar a la red; la consulta
+  // revalida por detrás pasado el staleTime de siempre.
+  const cachedHasMenuEntry = useMemo(
+    () => (selectedId ? readCachedHasMenuEntry(selectedId) : null),
+    [selectedId],
+  );
   const { data: hasMenu = false } = useQuery({
     queryKey: ['hasMenu', selected?.id],
     queryFn: async () => {
       const res = await sb.get("store_categories", `?business_id=eq.${selected.id}&limit=1&select=id`);
       return !!(res && res.length > 0);
     },
+    initialData: cachedHasMenuEntry ? cachedHasMenuEntry.data : undefined,
+    initialDataUpdatedAt: cachedHasMenuEntry ? cachedHasMenuEntry.savedAt : undefined,
     enabled: !!selected?.id && ["pro", "premium", "elite", "fideliza"].includes(selected?.plan),
     staleTime: HAS_MENU_STALE_TIME
   });
@@ -449,9 +479,13 @@ export default function DetailView() {
   // reserva: mientras la consulta fullBusiness no resuelve sale cargando
   // y si falló sale con reintento (ver bookingButtonState.js).
   const bookingBtn = bookingButtonState({
-    bookingConfig: selected?.booking_config,
-    fullPending: fullBusinessQuery.isPending,
-    fullError: fullBusinessQuery.isError,
+    // Desde el objeto que se pinta: con la ficha guardada (opción B)
+    // booking_config ya se conoce aunque `selected` sea la fila
+    // parcial de la lista. Mientras revalida por detrás sin saber
+    // aún si hay reserva, el botón sale cargando, no escondido.
+    bookingConfig: business?.booking_config,
+    fullPending: fullBusinessQuery.isPending || fullBusinessQuery.isFetching,
+    fullError: fullBusinessQuery.isError || fullBusinessQuery.isRefetchError,
   });
 
   useEffect(() => {
