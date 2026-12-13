@@ -42,7 +42,7 @@ import { isAuroraCovered } from './lib/auroraCovered.js';
 import { setAnimationsCovered } from './lib/animationPause.js';
 import { eventUrl, resolveEventSlug } from './lib/eventUrls.js';
 import { isStayOnInitialPath, resolveHomePath } from './lib/initialRoute.js';
-import { shouldReloadOnResume, claimResumeReload } from './lib/loadRecovery.js';
+import { shouldReloadOnResume, claimResumeReload, shouldRefreshOnResume } from './lib/loadRecovery.js';
 import { lazyWithTimeout } from './lib/lazyWithTimeout.js';
 import { warmProfileChunks } from './lib/warmProfileChunks.js';
 import Icon from './components/ui/Icon.jsx';
@@ -1163,17 +1163,20 @@ useEffect(() => {
   }, []);
 
   // Recuperación al reanudar tras horas en segundo plano (nov 2026,
-  // pantalla blanca en ficha; dic 2026, app congelada en iPhone): la
-  // ficha depende de `selected` / `selectedEvent` en memoria; si al
-  // volver la ruta es de detalle pero el seleccionado ya no está, la
-  // vista queda en blanco y nada la restaura (el resolver del arranque
-  // solo corre una vez). Recargar una vez, con guardia, vuelve a correr
-  // el arranque: la ficha se restaura desde la URL o cae en la lista.
-  // Y desde dic 2026, si lo oculto supera 10 min, recarga en CUALQUIER
-  // ruta (también /cuenta y el inicio): fuera de las fichas no había red
-  // de seguridad y un estado a medio morir dejaba los botones muertos.
-  // Invisible: sin botón ni mensaje, y solo dispara cuando la app ya
-  // está rota o la sesión lleva mucho rato oculta.
+  // pantalla blanca en ficha): la ficha depende de `selected` /
+  // `selectedEvent` en memoria; si al volver la ruta es de detalle
+  // pero el seleccionado ya no está, la vista queda en blanco y nada
+  // la restaura (el resolver del arranque solo corre una vez).
+  // Recargar una vez, con guardia, vuelve a correr el arranque: la
+  // ficha se restaura desde la URL o cae en la lista. Es la ÚNICA
+  // recarga al reanudar que queda: la general de los 10 min en
+  // cualquier ruta (dic 2026, «sesión rancia») se quitó el 13 dic
+  // 2026 (opción A de Jonathan, «que se quede la información»):
+  // volver era un arranque en frío con splash y scroll perdidos.
+  // Ahora, tras 10 min oculto, los datos se refrescan en silencio
+  // con loadData(): con la caché vigente el fast-path mantiene el
+  // contenido en pantalla y lo fresco llega por detrás, sin splash
+  // ni esqueletos. Invisible: sin botón ni mensaje.
   const resumeHiddenAtRef = useRef(null);
   useEffect(() => {
     const onVis = () => {
@@ -1185,13 +1188,18 @@ useEffect(() => {
       // cierre del efecto — el efecto solo se re-suscribe con
       // selected/selectedEvent y la navegación puede arrancar o
       // terminar entre medias.
-      if (shouldReloadOnResume({ hiddenMs, pathname: window.location.pathname, hasSelected: !!selected, hasSelectedEvent: !!selectedEvent, isWorld: IS_WORLD, navActive: useUIStore.getState().navActive })) {
+      const navActive = useUIStore.getState().navActive;
+      if (shouldReloadOnResume({ hiddenMs, pathname: window.location.pathname, hasSelected: !!selected, hasSelectedEvent: !!selectedEvent, isWorld: IS_WORLD, navActive })) {
         if (claimResumeReload()) window.location.reload();
+        return;
+      }
+      if (shouldRefreshOnResume({ hiddenMs, navActive })) {
+        loadData();
       }
     };
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
-  }, [selected, selectedEvent]);
+  }, [selected, selectedEvent, loadData]);
 
   // Calentar el chunk de Notificaciones (dic 2026, app congelada): el
   // destino alcanzable desde /cuenta se descarga cuando el navegador está

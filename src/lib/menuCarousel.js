@@ -34,6 +34,7 @@
 // ni una botella cara fija el máximo. Si un negocio solo tiene bebidas
 // con precio, no entra al carrusel.
 import { sb } from './supabase.js';
+import { isCacheFresh } from './cacheTtl.js';
 import { cleanCityPrefix } from './utils.js';
 import { bizCanHaveMenu } from './antojos.js';
 import { currencyForCity } from './domain.js';
@@ -278,21 +279,24 @@ export async function fetchAllMenuPriceRows(getPage, pageSize = MENU_PRICES_PAGE
   return rows;
 }
 
-// Caché del DÍA en el teléfono (11 dic 2026, Jonathan: el carrusel
-// es lo que más tarda en cargar). La consulta de precios tarda
-// segundos en el servidor y la promesa de sesión no sobrevive al
-// cerrar la app: cada arranque en frío pagaba la espera con la caja
-// vacía del esqueleto. El mapa de rangos ya calculado se guarda en
-// localStorage con la fecha local; al arrancar, si es de HOY, el
-// carrusel sale al instante con lo guardado y la consulta se
-// refresca en segundo plano (los precios de menú cambian poco; si el
-// refresco trae cambios, la tarjeta se actualiza sin reordenar, ver
-// reorderMenuItemsByIds). Un caché de otro día NO se sirve como si
-// fuera de hoy: se ignora y se carga normal. Son ~91 negocios: el
-// JSON pesa unos pocos KB; aun así se pone un tope y no se guarda si
-// lo pasa. Un caché corrupto (JSON roto, forma inesperada, precios
-// imposibles) se ignora sin romper nada, y cualquier fallo de
-// localStorage (modo privado, cuota) también.
+// Caché en el teléfono con TTL de 72 h (11 dic 2026, Jonathan: el
+// carrusel es lo que más tarda en cargar; 13 dic 2026, opción A
+// «que se quede la información»: antes vencía a medianoche y el
+// primer arranque del día pagaba la espera con esqueleto). La
+// consulta de precios tarda segundos en el servidor y la promesa de
+// sesión no sobrevive al cerrar la app. El mapa de rangos ya
+// calculado se guarda en localStorage con su timestamp (`savedAt`;
+// el `day` se sigue guardando por compatibilidad); al arrancar, si
+// está dentro del TTL (lib/cacheTtl.js, el mismo criterio que la
+// caché de ciudad), el carrusel sale al instante con lo guardado y
+// la consulta se refresca en segundo plano (los precios de menú
+// cambian poco; si el refresco trae cambios, la tarjeta se
+// actualiza sin reordenar, ver reorderMenuItemsByIds). Un caché de
+// más de 72 h o sin sello se ignora y se carga normal. Son ~91
+// negocios: el JSON pesa unos pocos KB; aun así se pone un tope y
+// no se guarda si lo pasa. Un caché corrupto (JSON roto, forma
+// inesperada, precios imposibles) se ignora sin romper nada, y
+// cualquier fallo de localStorage (modo privado, cuota) también.
 export const MENU_PRICE_RANGES_CACHE_KEY = 'cg_menu_price_ranges_v1';
 const MENU_PRICE_RANGES_CACHE_MAX_BYTES = 64 * 1024;
 
@@ -311,11 +315,14 @@ function defaultCacheStorage() {
   }
 }
 
-// Devuelve Map<businessId, { min, max }> del caché si es de hoy y
-// está sano; si no, null (y el carrusel carga como siempre).
+// Devuelve Map<businessId, { min, max }> del caché si está dentro
+// del TTL de 72 h y sano; si no, null (y el carrusel carga como
+// siempre). Las cachés viejas solo con `day` se interpretan como
+// guardadas al inicio de ese día (ver lib/cacheTtl.js): la de ayer
+// pinta al instante tras actualizar.
 export function readCachedMenuPriceRanges(
   storage = defaultCacheStorage(),
-  today = menuPriceRangesDayKey(),
+  nowMs = Date.now(),
 ) {
   if (!storage) return null;
   let parsed;
@@ -326,7 +333,7 @@ export function readCachedMenuPriceRanges(
   } catch {
     return null;
   }
-  if (!parsed || parsed.day !== today) return null;
+  if (!parsed || !isCacheFresh(parsed, nowMs)) return null;
   const ranges = parsed.ranges;
   if (!ranges || typeof ranges !== 'object' || Array.isArray(ranges)) return null;
   const out = new Map();
@@ -342,8 +349,8 @@ export function readCachedMenuPriceRanges(
 }
 
 // Lectura síncrona para el estado inicial del componente: con caché
-// de hoy no hay esqueleto; sin caché, null y el esqueleto de siempre
-// mientras llega la consulta.
+// dentro del TTL no hay esqueleto; sin caché, null y el esqueleto de
+// siempre mientras llega la consulta.
 export function getCachedMenuPriceRanges() {
   return readCachedMenuPriceRanges();
 }
@@ -351,7 +358,7 @@ export function getCachedMenuPriceRanges() {
 export function writeCachedMenuPriceRanges(
   priceRanges,
   storage = defaultCacheStorage(),
-  today = menuPriceRangesDayKey(),
+  nowMs = Date.now(),
 ) {
   if (!storage || !priceRanges || priceRanges.size === 0) return;
   try {
@@ -359,7 +366,7 @@ export function writeCachedMenuPriceRanges(
     for (const [businessId, range] of priceRanges) {
       ranges[businessId] = [range.min, range.max];
     }
-    const raw = JSON.stringify({ day: today, ranges });
+    const raw = JSON.stringify({ savedAt: nowMs, day: menuPriceRangesDayKey(new Date(nowMs)), ranges });
     if (raw.length > MENU_PRICE_RANGES_CACHE_MAX_BYTES) return;
     storage.setItem(MENU_PRICE_RANGES_CACHE_KEY, raw);
   } catch {
@@ -437,7 +444,7 @@ export function rememberMenuCarouselCity(
 // y pool de la ciudad listo y aun así cero menús). Si hay que
 // reservar, la altura es la exacta del bloque real: 170 px con
 // puntos (lo normal y lo desconocido) o 156 px si la ciudad se
-// recuerda con un solo menú. Con caché del día no se muestra
+// recuerda con un solo menú. Con caché dentro del TTL no se muestra
 // esqueleto: solo se reserva el espacio en blanco mientras llega el
 // pool de negocios, y la tarjeta lo ocupa sin saltar. Un mapa de
 // precios vacío es fallo de red, no «no hay menús»: no se reserva
@@ -458,7 +465,7 @@ export function menuCarouselPlaceholder({
       ? MENU_CAROUSEL_CARD_HEIGHT
       : MENU_CAROUSEL_BLOCK_HEIGHT,
     // Esqueleto solo mientras los precios aún no llegan y no había
-    // caché del día; con precios (caché o recién cargados) basta el
+    // caché dentro del TTL; con precios (caché o recién cargados) basta el
     // espacio en blanco hasta que el pool permita pintar.
     skeleton: !startedWithCache && !priceRanges,
   };
@@ -466,7 +473,7 @@ export function menuCarouselPlaceholder({
 
 // Una sola carga cacheada por sesión (la promesa es una, aunque por
 // dentro pagine en paralelo): ni por ciudad ni por visita se vuelve
-// a pedir. Al resolver con datos, deja el caché del día guardado
+// a pedir. Al resolver con datos, deja el caché dentro del TTL guardado
 // para el próximo arranque; un resultado vacío (fallo de red) no
 // pisa un caché bueno.
 export function loadMenuPriceRanges() {

@@ -55,11 +55,14 @@ describe('H3: el patrón CacheFirst del SW casa con render/image', () => {
     expect(pattern.test(otherHostUrl)).toBe(false);
   });
 
-  it('sigue siendo CacheFirst, 30 días, 150 entradas (no NetworkFirst por accidente)', () => {
+  it('sigue siendo CacheFirst, 30 días, 400 entradas (no NetworkFirst por accidente)', () => {
+    // 400 desde el 13 dic 2026 (opción A): con crossOrigin en los
+    // <img> CDN las fotos por fin entran a la caché y 150 se llenaba
+    // en una sesión.
     const rule = imagesRule();
     expect(rule).toContain("handler: 'CacheFirst'");
     expect(rule).toContain("cacheName: 'images-cdn-cache-v2'");
-    expect(rule).toContain('maxEntries: 150');
+    expect(rule).toContain('maxEntries: 400');
     expect(rule).toContain('maxAgeSeconds: 60 * 60 * 24 * 30');
   });
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { getThumbUrl } from '../../lib/utils';
+import { getThumbUrl, photoCrossOrigin } from '../../lib/utils';
 
 // Both uncropped layers share the same grid cell and their natural proportions.
 export default function EventPoster({ src, alt = '', dark = false }) {
@@ -39,6 +39,7 @@ export default function EventPoster({ src, alt = '', dark = false }) {
       {hasPreview && (
         <img
           src={previewSrc}
+          crossOrigin={photoCrossOrigin(previewSrc)}
           alt=""
           aria-hidden="true"
           loading="eager"
@@ -49,6 +50,7 @@ export default function EventPoster({ src, alt = '', dark = false }) {
       )}
       <img
         src={detailSrc}
+        crossOrigin={photoCrossOrigin(detailSrc)}
         alt={alt}
         loading="eager"
         fetchPriority="high"

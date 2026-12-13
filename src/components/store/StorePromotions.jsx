@@ -1,7 +1,7 @@
 import React,{useEffect,useState,memo} from 'react';
 import {getProductPriceLabel,getProductDisplayPrice} from '../../lib/menuPricing.js';
 import {isPromotionActive,getPromotionProduct,promotionScheduleLabel,validatePromotion} from '../../lib/menuPromotions.js';
-import {getThumbUrl} from '../../lib/utils.js';
+import {getThumbUrl,photoCrossOrigin} from '../../lib/utils.js';
 
 // Memoizado (hallazgo #8): el padre (BusinessStore) re-renderiza por
 // tecla, por tick y por scroll; las promos solo dependen de products,
@@ -37,7 +37,7 @@ export default memo(function StorePromotions({products = [],intent,timeZone,T,on
     <div style={{display:'flex',alignItems:'baseline',justifyContent:'space-between',gap:12,margin:'0 16px 10px'}}><h2 style={{fontSize:18,letterSpacing:-.3,fontWeight:800,margin:0,color:T.text}}>Promociones</h2>{active.length>1&&<span style={{fontSize:12,color:T.sub}}>Desliza para ver más</span>}</div>
     <div className="scroll-fade-x" style={{display:'flex',gap:12,overflowX:'auto',scrollSnapType:'x mandatory',scrollbarWidth:'none',padding:'0 16px 4px'}}>
       {active.map(product=>{const p=product.promotion,promoted=getPromotionProduct(product,timeZone),current=getProductDisplayPrice(promoted),original=getProductDisplayPrice(product);return <article key={product.id} style={{flex:`0 0 ${active.length>1?'88%':'100%'}`,minWidth:0,scrollSnapAlign:'center',background:'#30120E',color:'#fff',borderRadius:20,overflow:'hidden',position:'relative',boxSizing:'border-box'}}>
-        {product.image_url&&<img src={getThumbUrl(product.image_url,800)} alt="" style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover',opacity:.58}}/>}
+        {product.image_url&&<img src={getThumbUrl(product.image_url,800)} crossOrigin={photoCrossOrigin(product.image_url)} alt="" style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover',opacity:.58}}/>}
         <div style={{position:'absolute',inset:0,background:'linear-gradient(90deg,rgba(29,12,8,.96) 0%,rgba(29,12,8,.78) 52%,rgba(29,12,8,.12) 100%)'}}/>
         <div style={{position:'relative',padding:20,display:'flex',flexDirection:'column',alignItems:'flex-start',gap:9,minHeight:235,boxSizing:'border-box'}}>
           <span style={{fontSize:10,fontWeight:800,letterSpacing:.9,textTransform:'uppercase',background:'#FCD34D',color:'#35170A',padding:'5px 9px',borderRadius:999}}>{p.badge || 'Promoción'}</span>

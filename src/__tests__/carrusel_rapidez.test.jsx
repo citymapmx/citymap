@@ -15,9 +15,11 @@ import {
 // tarda»). Medido: la consulta de precios tardaba ~6,6 s con las dos
 // tandas secuenciales (el costo está en el cálculo del servidor) y
 // cada arranque en frío la repetía. Arreglos de código: tandas en
-// paralelo (~3,9 s medidos) y caché del día en localStorage (visitas
-// repetidas al instante, refresco en segundo plano). El índice en la
-// base va aparte por editor SQL.
+// paralelo (~3,9 s medidos) y caché en localStorage (visitas repetidas
+// al instante, refresco en segundo plano). El índice en la base va
+// aparte por editor SQL. 13 dic 2026 (opción A, «que se quede la
+// información»): la caché ya no vence a medianoche, vale 72 h desde
+// que se guardó (mismo TTL que la caché de ciudad, lib/cacheTtl.js).
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const lib = read('../lib/menuCarousel.js');
 const src = read('../components/home/MenuCarousel.jsx');
@@ -88,39 +90,68 @@ describe('carrusel de menús: tandas en paralelo', () => {
   });
 });
 
-describe('carrusel de menús: caché del día en localStorage', () => {
-  const today = '2026-12-11';
+describe('carrusel de menús: caché con TTL de 72 h en localStorage', () => {
+  const now = new Date(2026, 11, 13, 12, 0).getTime();
+  const today = '2026-12-13';
   const ranges = new Map([
     ['roma-pizza', { min: 15, max: 260 }],
     ['campomar', { min: 335, max: 890 }],
   ]);
 
-  it('guardar y leer el mismo día devuelve los rangos tal cual', () => {
+  it('guardar y leer devuelve los rangos tal cual', () => {
     const storage = fakeStorage();
-    writeCachedMenuPriceRanges(ranges, storage, today);
-    const cached = readCachedMenuPriceRanges(storage, today);
+    writeCachedMenuPriceRanges(ranges, storage, now);
+    const cached = readCachedMenuPriceRanges(storage, now);
     expect(cached).toBeInstanceOf(Map);
     expect(cached.get('roma-pizza')).toEqual({ min: 15, max: 260 });
     expect(cached.get('campomar')).toEqual({ min: 335, max: 890 });
   });
 
-  it('caché de ayer no se sirve como si fuera de hoy', () => {
+  it('la caché de ayer (y la de hace 71 h) SÍ se sirve: ya no vence a medianoche', () => {
     const storage = fakeStorage();
-    writeCachedMenuPriceRanges(ranges, storage, '2026-12-10');
-    expect(readCachedMenuPriceRanges(storage, today)).toBeNull();
+    writeCachedMenuPriceRanges(ranges, storage, now - 24 * 60 * 60 * 1000);
+    expect(readCachedMenuPriceRanges(storage, now)?.get('roma-pizza'))
+      .toEqual({ min: 15, max: 260 });
+    const casi = fakeStorage();
+    writeCachedMenuPriceRanges(ranges, casi, now - 71 * 60 * 60 * 1000);
+    expect(readCachedMenuPriceRanges(casi, now)).not.toBeNull();
+  });
+
+  it('pasadas las 72 h la caché vence y se carga normal', () => {
+    const storage = fakeStorage();
+    writeCachedMenuPriceRanges(ranges, storage, now - 73 * 60 * 60 * 1000);
+    expect(readCachedMenuPriceRanges(storage, now)).toBeNull();
+  });
+
+  it('caché vieja solo con day (formato anterior): la de ayer entra, la de hace 4 días no', () => {
+    const ayer = fakeStorage({
+      [MENU_PRICE_RANGES_CACHE_KEY]: JSON.stringify({
+        day: '2026-12-12',
+        ranges: { 'roma-pizza': [15, 260] },
+      }),
+    });
+    expect(readCachedMenuPriceRanges(ayer, now)?.get('roma-pizza'))
+      .toEqual({ min: 15, max: 260 });
+    const vieja = fakeStorage({
+      [MENU_PRICE_RANGES_CACHE_KEY]: JSON.stringify({
+        day: '2026-12-09',
+        ranges: { 'roma-pizza': [15, 260] },
+      }),
+    });
+    expect(readCachedMenuPriceRanges(vieja, now)).toBeNull();
   });
 
   it('caché corrupto se ignora sin lanzar', () => {
     const roto = fakeStorage({ [MENU_PRICE_RANGES_CACHE_KEY]: '{esto no es json' });
-    expect(readCachedMenuPriceRanges(roto, today)).toBeNull();
+    expect(readCachedMenuPriceRanges(roto, now)).toBeNull();
     const formaRara = fakeStorage({
       [MENU_PRICE_RANGES_CACHE_KEY]: JSON.stringify({ day: today, ranges: [1, 2, 3] }),
     });
-    expect(readCachedMenuPriceRanges(formaRara, today)).toBeNull();
-    const sinDia = fakeStorage({
+    expect(readCachedMenuPriceRanges(formaRara, now)).toBeNull();
+    const sinSello = fakeStorage({
       [MENU_PRICE_RANGES_CACHE_KEY]: JSON.stringify({ ranges: { a: [10, 20] } }),
     });
-    expect(readCachedMenuPriceRanges(sinDia, today)).toBeNull();
+    expect(readCachedMenuPriceRanges(sinSello, now)).toBeNull();
   });
 
   it('entradas imposibles se saltan; las sanas se quedan', () => {
@@ -136,26 +167,26 @@ describe('carrusel de menús: caché del día en localStorage', () => {
         },
       }),
     });
-    const cached = readCachedMenuPriceRanges(storage, today);
+    const cached = readCachedMenuPriceRanges(storage, now);
     expect([...cached.keys()]).toEqual(['bueno']);
     expect(cached.get('bueno')).toEqual({ min: 50, max: 120 });
   });
 
   it('sin storage o con storage que lanza, no rompe nada', () => {
-    expect(readCachedMenuPriceRanges(null, today)).toBeNull();
+    expect(readCachedMenuPriceRanges(null, now)).toBeNull();
     const explota = {
       getItem: () => { throw new Error('modo privado'); },
       setItem: () => { throw new Error('cuota'); },
     };
-    expect(readCachedMenuPriceRanges(explota, today)).toBeNull();
-    expect(() => writeCachedMenuPriceRanges(ranges, explota, today)).not.toThrow();
+    expect(readCachedMenuPriceRanges(explota, now)).toBeNull();
+    expect(() => writeCachedMenuPriceRanges(ranges, explota, now)).not.toThrow();
   });
 
   it('un resultado vacío no pisa el caché bueno', () => {
     const storage = fakeStorage();
-    writeCachedMenuPriceRanges(ranges, storage, today);
-    writeCachedMenuPriceRanges(new Map(), storage, today);
-    expect(readCachedMenuPriceRanges(storage, today).get('roma-pizza'))
+    writeCachedMenuPriceRanges(ranges, storage, now);
+    writeCachedMenuPriceRanges(new Map(), storage, now);
+    expect(readCachedMenuPriceRanges(storage, now).get('roma-pizza'))
       .toEqual({ min: 15, max: 260 });
   });
 

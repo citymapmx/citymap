@@ -165,9 +165,16 @@ export function retryPageLoad(error, { clearStaleAssets = false } = {}) {
 // a correr, la ficha se restaura desde la URL o cae en la lista. Es
 // invisible (sin botón ni mensaje) y solo dispara cuando la app ya está
 // rota: ruta de detalle + seleccionado ausente + suspensión real.
-// Extensión (dic 2026, app congelada): a partir de 10 min oculto
-// (RESUME_STALE_SESSION_MS) recarga en CUALQUIER ruta, también con el
-// seleccionado presente — fuera de las fichas no había red de seguridad.
+// La extensión de dic 2026 (recargar en CUALQUIER ruta tras 10 min
+// oculto, «sesión rancia») se quitó el 13 dic 2026 (opción A de
+// Jonathan, «que se quede la información»): volver a la app era un
+// arranque en frío con splash, scroll y memoria perdidos, justo lo
+// contrario de que la información se quede. Tras 10 min oculto ahora
+// solo se refrescan los datos en silencio con loadData()
+// (shouldRefreshOnResume, cableado en App.jsx): lo que se ve no se
+// mueve y lo fresco llega por detrás. La recarga queda solo para la
+// ficha rota, donde no hay nada que preservar porque la vista ya
+// está en blanco.
 
 // Prefijos de sistema (espejo de NON_HOME_PREFIXES en AppRouter.jsx):
 // una ruta que empieza por uno de ellos nunca es una ficha.
@@ -195,17 +202,34 @@ export const RESUME_MIN_HIDDEN_MS = 60000;
 const RESUME_RELOAD_GUARD_KEY = 'resume_reload_guard';
 const RESUME_RELOAD_MIN_INTERVAL_MS = 60000;
 
-// Sesión rancia (dic 2026, app congelada en iPhone): fuera de las fichas
-// no había recuperación al reanudar — /cuenta estaba explícitamente en
-// DETAIL_SYSTEM_PREFIXES y cualquier estado a medio morir que quedara al
-// volver (transición colgada, chunk a medias, cliente con la conexión
-// muerta) se quedaba para siempre, con los botones muertos. A partir de
-// 10 min oculto, la app recarga sola en CUALQUIER ruta, con el mismo
-// guardia: es red de seguridad, no arreglo de la causa; el umbral es
-// largo a propósito porque la recarga pierde el estado en memoria
-// (posición de scroll, formularios a medias). La ficha rota sigue
-// recargando desde los 60 s, como antes.
-export const RESUME_STALE_SESSION_MS = 10 * 60 * 1000;
+// Refresco silencioso al reanudar (13 dic 2026, opción A): a partir
+// de 10 min oculto los datos se consideran viejos y App.jsx llama a
+// loadData() sin recargar la página — la oleada de red actualiza el
+// store por detrás (con la caché vigente el fast-path mantiene
+// homeCoreCity/homeSecondaryCity en el mismo tick, sin splash ni
+// esqueletos) y el scroll, la ruta y los formularios a medias se
+// quedan como estaban. Antes ese umbral recargaba la app entera en
+// cualquier ruta («sesión rancia», dic 2026): se quitó porque
+// convertía cada regreso en un arranque en frío. Si el estado quedó
+// a medio morir (transición colgada, chunk a medias), las vías que
+// quedan son el reintento en el lugar del ErrorBoundary y la recarga
+// de ficha rota de abajo; un cuelgue sin error fuera de una ficha ya
+// no se auto-recupera — es el precio de no perder la sesión, y es lo
+// que Jonathan eligió.
+export const RESUME_REFRESH_MS = 10 * 60 * 1000;
+// Nombre viejo del umbral, conservado como alias para lectores y
+// tests anteriores: ya no significa «recargar», solo «refrescar».
+export const RESUME_STALE_SESSION_MS = RESUME_REFRESH_MS;
+
+export function shouldRefreshOnResume({ hiddenMs, navActive = false } = {}) {
+  if (!Number.isFinite(hiddenMs) || hiddenMs < RESUME_REFRESH_MS) return false;
+  // MAPA-N6: con una navegación en curso no se toca nada al reanudar
+  // — ni recarga (la mata) ni refresco de datos (loadData resetea
+  // pines y secciones que la navegación está usando). Al terminar la
+  // navegación, la siguiente reanudación larga refresca igual.
+  if (navActive) return false;
+  return true;
+}
 
 export function shouldReloadOnResume({ hiddenMs, pathname, hasSelected, hasSelectedEvent, isWorld = false, navActive = false, now = Date.now() } = {}) {
   if (!Number.isFinite(hiddenMs) || hiddenMs < RESUME_MIN_HIDDEN_MS) return false;
@@ -213,13 +237,14 @@ export function shouldReloadOnResume({ hiddenMs, pathname, hasSelected, hasSelec
   // curso NO se recarga nunca — la recarga pierde navActive,
   // navOrigin, navProgress y la ruta (viven en memoria) y el usuario
   // vuelve al mapa sin navegación tras bloquear el teléfono 10+ min.
-  // La red de seguridad de la sesión rancia no aplica aquí: recargar
-  // no restaura una navegación, la mata.
   if (navActive) return false;
   const kind = detailKindForPath(pathname, isWorld);
   const detailBroken = !!kind && ((kind === 'event' && !hasSelectedEvent) || (kind === 'business' && !hasSelected));
-  const staleSession = hiddenMs >= RESUME_STALE_SESSION_MS;
-  if (!detailBroken && !staleSession) return false;
+  // Solo la ficha rota recarga (13 dic 2026, opción A): sin
+  // seleccionado la vista está en blanco y no hay sesión que perder.
+  // Una ficha sana, el inicio o /cuenta tras horas ocultos NO
+  // recargan: refrescan datos en silencio (shouldRefreshOnResume).
+  if (!detailBroken) return false;
   try {
     const last = Number(sessionStorage.getItem(RESUME_RELOAD_GUARD_KEY) || '0');
     if (!Number.isFinite(last) || now - last <= RESUME_RELOAD_MIN_INTERVAL_MS) return false;

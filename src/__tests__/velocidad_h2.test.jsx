@@ -1,14 +1,20 @@
-// Velocidad H2 (5 dic 2026, PR velocidad-h2):
+// Velocidad H2 (5 dic 2026, PR velocidad-h2) + opción A (13 dic 2026,
+// Jonathan: «que se quede la información»):
 // El splash no confiaba en la caché: la 2ª visita tardaba 16 s con todo
 // cacheado porque homeCoreCity solo se fijaba al final de loadData, tras
 // la ronda de red, aunque la restauración síncrona ya tuviera los datos.
 // Fast-path: si la caché local está COMPLETA (pines + eventos +
-// experiencias + ciudades) y es DEL DÍA (savedDay estampado por
-// updateCityCache en cada escritura de red), homeCoreCity se fija al
-// restaurar, y el splash sale con datos reales sin esperar la red (la
-// red sigue refrescando en segundo plano). NO es soltar el splash
-// antes: sin sello, con sello de otro día, sin pines o sin alguna
-// sección core, no se toma el fast-path y todo sigue como antes.
+// experiencias + ciudades) y dentro del TTL de 72 h (savedAt estampado
+// por updateCityCache en cada escritura de red; las cachés viejas solo
+// con savedDay se interpretan como guardadas al inicio de ese día),
+// homeCoreCity se fija al restaurar, y el splash sale con lo guardado
+// sin esperar la red (la red sigue refrescando en segundo plano). Antes
+// vencía a medianoche: la caché completa de ayer esperaba la red tras
+// el splash. NO es soltar el splash antes: sin sello, con sello de más
+// de 72 h, sin pines o sin alguna sección core, no se toma el
+// fast-path y todo sigue como antes (primer arranque cargando todo).
+// Además homeSecondaryCity se fija desde la caché restaurada: la rueda
+// de eventos y el carrusel pintan lo guardado sin esqueleto.
 import fs from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { useDataStore } from '../store/useDataStore.js';
@@ -41,14 +47,15 @@ const makeStorage = (seed = {}) => {
   };
 };
 
-const seedCache = (storage, { savedDay, withPins = true } = {}) => {
+const seedCache = (storage, { savedDay, savedAt, withPins = true, events } = {}) => {
   const today = todayStr();
   const cache = {
-    e: [{ id: 1, title: 'FIL Guadalajara', city_slug: 'guadalajara', date: today, status: 'approved' }],
+    e: events ?? [{ id: 1, title: 'FIL Guadalajara', city_slug: 'guadalajara', date: today, status: 'approved' }],
     ex: [{ id: 10, title: 'Tour Centro', city_slug: 'guadalajara', status: 'approved' }],
     ci: CITIES,
   };
   if (savedDay !== undefined) cache.savedDay = savedDay;
+  if (savedAt !== undefined) cache.savedAt = savedAt;
   storage.setItem('cg_data_guadalajara_v5', JSON.stringify(cache));
   if (withPins) {
     storage.setItem('cg_mapPins_guadalajara', JSON.stringify([
@@ -72,18 +79,25 @@ const mockNetwork = () => {
 describe('H2: fast-path del splash desde la caché (fuente)', () => {
   const src = () => read('../../src/store/useDataStore.js');
 
-  it('updateCityCache estampa el día local en cada escritura de red', () => {
+  it('updateCityCache estampa savedAt (y savedDay por compatibilidad) en cada escritura de red', () => {
     const s = src();
-    expect(s).toContain('savedDay: localTodayStr()');
+    expect(s).toContain('savedDay: localTodayStr(), savedAt: Date.now()');
   });
 
-  it('la restauración fija homeCoreCity solo con caché completa y del día', () => {
+  it('la restauración fija homeCoreCity solo con caché completa dentro del TTL de 72 h', () => {
     const s = src();
-    expect(s).toContain('c.savedDay === todayStr');
+    expect(s).toContain('const cacheFresh = isCacheFresh(c, now.getTime());');
     expect(s).toContain('const pinsCached = Boolean(localStorage.getItem(`cg_mapPins_${rawTarget}`));');
     expect(s).toContain('const coreComplete = Array.isArray(c.e) && Array.isArray(c.ex) && Array.isArray(c.ci) && c.ci.length > 0;');
-    expect(s).toContain('if (pinsCached && coreComplete && c.savedDay === todayStr) {');
+    expect(s).toContain('if (pinsCached && coreComplete && cacheFresh) {');
     expect(s).toContain('set({ homeCoreCity: rawTarget });');
+    // Ya no vence a medianoche.
+    expect(s).not.toContain('c.savedDay === todayStr');
+  });
+
+  it('la secundaria se fija desde la caché restaurada (sin esqueleto con datos guardados)', () => {
+    const s = src();
+    expect(s).toContain('set({ homeSecondaryCity: rawTarget });');
   });
 
   it('al final de loadData homeCoreCity se sigue fijando por red (la red manda después)', () => {
@@ -116,16 +130,82 @@ describe('H2: fast-path del splash desde la caché (comportamiento)', () => {
     }
   });
 
-  it('caché de ayer: NO se toma el fast-path (homeCoreCity espera a la red)', async () => {
+  it('caché de ayer (solo savedDay, formato viejo): SÍ se toma el fast-path y la secundaria pinta sin esqueleto', async () => {
     const storage = makeStorage();
     vi.stubGlobal('localStorage', storage);
     seedCache(storage, { savedDay: yesterdayStr() });
     const { getSpy, rpcSpy } = mockNetwork();
     try {
       const p = useDataStore.getState().loadData('guadalajara');
-      expect(useDataStore.getState().homeCoreCity).toBeNull();
+      // En el mismo tick, sin esperar la red: core y secundaria
+      // listos desde la caché de ayer.
+      expect(useDataStore.getState().homeCoreCity).toBe('guadalajara');
+      expect(useDataStore.getState().homeSecondaryCity).toBe('guadalajara');
       await p;
       expect(useDataStore.getState().homeCoreCity).toBe('guadalajara');
+    } finally {
+      getSpy.mockRestore();
+      rpcSpy.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('caché con savedAt de hace 71 h: fast-path; de hace 73 h: espera a la red', async () => {
+    const storage = makeStorage();
+    vi.stubGlobal('localStorage', storage);
+    const { getSpy, rpcSpy } = mockNetwork();
+    try {
+      seedCache(storage, { savedAt: Date.now() - 71 * 60 * 60 * 1000 });
+      const p1 = useDataStore.getState().loadData('guadalajara');
+      expect(useDataStore.getState().homeCoreCity).toBe('guadalajara');
+      await p1;
+      seedCache(storage, { savedAt: Date.now() - 73 * 60 * 60 * 1000 });
+      const p2 = useDataStore.getState().loadData('guadalajara');
+      expect(useDataStore.getState().homeCoreCity).toBeNull();
+      await p2;
+      expect(useDataStore.getState().homeCoreCity).toBe('guadalajara');
+    } finally {
+      getSpy.mockRestore();
+      rpcSpy.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('eventos pasados de la caché no pintan: se filtran al restaurar aunque la caché sea de ayer', async () => {
+    const storage = makeStorage();
+    vi.stubGlobal('localStorage', storage);
+    seedCache(storage, {
+      savedDay: yesterdayStr(),
+      events: [
+        { id: 1, title: 'Ya pasó', city_slug: 'guadalajara', date: yesterdayStr(), status: 'approved' },
+        { id: 2, title: 'Vigente', city_slug: 'guadalajara', date: todayStr(), status: 'approved' },
+      ],
+    });
+    const { getSpy, rpcSpy } = mockNetwork();
+    try {
+      const p = useDataStore.getState().loadData('guadalajara');
+      expect(useDataStore.getState().events.map((e) => e.id)).toEqual([2]);
+      expect(useDataStore.getState().homeSecondaryCity).toBe('guadalajara');
+      await p;
+    } finally {
+      getSpy.mockRestore();
+      rpcSpy.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('caché vencida con todos los eventos pasados: la secundaria espera a la red (no pinta «sin eventos» falso)', async () => {
+    const storage = makeStorage();
+    vi.stubGlobal('localStorage', storage);
+    seedCache(storage, {
+      savedAt: Date.now() - 96 * 60 * 60 * 1000,
+      events: [{ id: 1, title: 'Ya pasó', city_slug: 'guadalajara', date: yesterdayStr(), status: 'approved' }],
+    });
+    const { getSpy, rpcSpy } = mockNetwork();
+    try {
+      const p = useDataStore.getState().loadData('guadalajara');
+      expect(useDataStore.getState().homeSecondaryCity).toBeNull();
+      await p;
     } finally {
       getSpy.mockRestore();
       rpcSpy.mockRestore();
@@ -167,17 +247,18 @@ describe('H2: fast-path del splash desde la caché (comportamiento)', () => {
     }
   });
 
-  it('la escritura de red estampa el día: la siguiente carga sí toma el fast-path', async () => {
+  it('la escritura de red estampa savedAt: la siguiente carga toma el fast-path', async () => {
     const storage = makeStorage();
     vi.stubGlobal('localStorage', storage);
-    seedCache(storage, { savedDay: yesterdayStr() });
+    seedCache(storage, { savedAt: Date.now() - 96 * 60 * 60 * 1000 });
     const { getSpy, rpcSpy } = mockNetwork();
     try {
-      // Primera carga: caché de ayer, la red escribe y estampa hoy.
+      // Primera carga: caché vencida, la red escribe y estampa ahora.
       await useDataStore.getState().loadData('guadalajara');
       const written = JSON.parse(storage.getItem('cg_data_guadalajara_v5'));
       expect(written.savedDay).toBe(todayStr());
-      // Segunda carga, mismo día: fast-path en el acto.
+      expect(Math.abs(Date.now() - written.savedAt)).toBeLessThan(60 * 1000);
+      // Segunda carga: fast-path en el acto.
       const p = useDataStore.getState().loadData('guadalajara');
       expect(useDataStore.getState().homeCoreCity).toBe('guadalajara');
       await p;

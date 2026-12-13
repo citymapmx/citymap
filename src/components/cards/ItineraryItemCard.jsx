@@ -1,6 +1,6 @@
 import { memo } from "react";
 import Icon from "../ui/Icon.jsx";
-import { getThumbUrl, getScheduleStatus, isOpenNow } from "../../lib/utils.js";
+import { getThumbUrl, getScheduleStatus, isOpenNow, photoCrossOrigin } from "../../lib/utils.js";
 
 const CAT_EMOJI = {
   restaurant: "🍽️", cafe: "☕", bar: "🍺", hotel: "🏨", shop: "🛍️",
@@ -68,7 +68,7 @@ function ItineraryItemCard({ item, T, dark, note, onEditNote, stayTimeStr }) {
       {/* Cover photo with name overlay */}
       <div style={{ width: "100%", height: 140, background: T.bg, position: "relative", flexShrink: 0 }}>
         {b.photos?.[0]?.url
-          ? <img src={getThumbUrl(b.photos[0].url, 1000, 700)} alt={b.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} loading="lazy" />
+          ? <img src={getThumbUrl(b.photos[0].url, 1000, 700)} crossOrigin={photoCrossOrigin(b.photos[0].url)} alt={b.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} loading="lazy" />
           : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 48 }}>
               {b.emoji || CAT_EMOJI[b.category] || "📍"}
             </div>

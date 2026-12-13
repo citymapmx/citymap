@@ -2,7 +2,7 @@ import React from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import OptimizedImage from "../ui/OptimizedImage.jsx";
-import { SRCSET_CARD, getThumbUrl } from "../../lib/utils.js";
+import { SRCSET_CARD, getThumbUrl, photoCrossOrigin } from "../../lib/utils.js";
 import { useUIStore } from "../../store/useUIStore.js";
 import { useDataStore } from "../../store/useDataStore.js";
 import { useTranslation } from "../../hooks/useTranslation.js";
@@ -48,7 +48,7 @@ import {
 // desde el primer pintado para que lo de abajo no salte al aparecer
 // (11 dic 2026, Jonathan: «primero aparece sin el espacio y rápido
 // aparece»); la memoria por ciudad evita reservar donde se sabe que
-// no hay menús. Con caché del día no hay esqueleto: solo el espacio
+// no hay menús. Con caché dentro del TTL no hay esqueleto: solo el espacio
 // reservado hasta que el pool permite pintar la tarjeta.
 //
 // BUG nombre invisible (10 dic 2026, captura de Jonathan: se veía
@@ -83,7 +83,7 @@ const slideVariants = {
 // MENU_CAROUSEL_CARD_HEIGHT + fila de puntos de
 // MENU_CAROUSEL_DOTS_HEIGHT cuando la altura reservada los incluye),
 // para que «Próximos eventos» no se mueva ni un píxel al aparecer la
-// tarjeta. Sin caché del día se ve un esqueleto discreto con la
+// tarjeta. Sin caché dentro del TTL se ve un esqueleto discreto con la
 // forma de la tarjeta (foto a la izquierda, panel oscuro a la
 // derecha, sin animación); con caché solo se reserva el espacio en
 // blanco, sin esqueleto, hasta que llega el pool de negocios.
@@ -135,13 +135,13 @@ export default function MenuCarousel({ T }) {
   const cities = useDataStore(s => s.cities);
   const [idx, setIdx] = React.useState(0);
   const [dir, setDir] = React.useState(1);
-  // Caché del día (11 dic 2026, Jonathan: el carrusel es lo que más
+  // Caché con TTL de 72 h (11 dic 2026, Jonathan: el carrusel es lo que más
   // tarda): si hoy ya se cargaron los rangos, el estado arranca con
   // lo guardado en el teléfono y el carrusel sale al instante, sin
   // esqueleto; la consulta de abajo refresca en segundo plano. Sin
-  // caché de hoy arranca en null y se ve el esqueleto de siempre.
+  // caché vigente arranca en null y se ve el esqueleto de siempre.
   const [priceRanges, setPriceRanges] = React.useState(() => getCachedMenuPriceRanges());
-  // Si se arrancó con caché del día, mientras llega el pool solo se
+  // Si se arrancó con caché dentro del TTL, mientras llega el pool solo se
   // reserva el espacio en blanco, sin esqueleto (ver
   // MenuCarouselPlaceholder).
   const [startedWithCache] = React.useState(() => priceRanges !== null);
@@ -164,7 +164,7 @@ export default function MenuCarousel({ T }) {
   // componente monta tras el fast-path y la consulta corre en
   // paralelo, con las tandas en paralelo (11 dic 2026). Cacheada por
   // sesión en el lib, así que cambiar de ciudad no la repite; y con
-  // caché del día en el teléfono, esta carga es solo el refresco en
+  // caché dentro del TTL en el teléfono, esta carga es solo el refresco en
   // segundo plano: si trae cambios, los precios se actualizan sin
   // reordenar las tarjetas (el orden barajado se conserva); si falla
   // y ya se veía el caché, el carrusel NO desaparece.
@@ -304,7 +304,10 @@ export default function MenuCarousel({ T }) {
       if (!it?.photo) continue;
       for (const w of SRCSET_CARD) urls.add(getThumbUrl(it.photo, w));
     }
-    urls.forEach((u) => { const img = new Image(); img.src = u; });
+    // Precarga en el mismo modo CORS que el <img> (OptimizedImage):
+    // si no, son peticiones distintas y la foto se descarga dos
+    // veces; con CORS la respuesta 200 entra a la caché SW.
+    urls.forEach((u) => { const img = new Image(); const co = photoCrossOrigin(u); if (co) img.crossOrigin = co; img.src = u; });
   }, [displayItems, count, safeIdx, inView]);
 
   // Al cambiar de ciudad el carrusel vuelve al primero y reanuda.
