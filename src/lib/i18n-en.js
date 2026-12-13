@@ -1117,6 +1117,7 @@ export const EN_TRANSLATIONS = {
     "detalle_rentar_auto": "Rent a Car",
     "detalle_resena_eliminada": "Review deleted",
     "detalle_resenas": "Reviews",
+    "detalle_google_conteo": "on Google · {n} reviews",
     "detalle_resenas_google": "Google reviews",
     "detalle_reservar": "Book",
     "detalle_reservar_en": "Book on",

@@ -17,14 +17,21 @@ export function businessShowsGoogleRating(biz) {
 }
 
 // La tarjeta y la ficha muestran el conteo de Google cuando el negocio
-// es de pago y hay un dato vigente en caché; si no lo hay (sin
-// place_id, sin refresco aún, dato vencido, o plan gratuito), usan el
-// conteo propio de CityMap. Las reseñas propias de CityMap se
-// conservan siempre: esto solo cambia el número que se muestra.
+// es de pago y hay un dato en caché; si no lo hay (sin place_id, sin
+// refresco aún o plan gratuito), usan el conteo propio de CityMap.
+// Decisión 13 dic 2026 (Jonathan, caso Barbarella): el caché venció el
+// 10 dic y las tarjetas salieron con estrellas vacías teniendo el dato
+// en base (4.5 · 4,569); se sigue mostrando ese último dato cacheado,
+// etiquetado como Google, sin refrescar (el refresco cobra). El
+// JSON-LD sí sigue exigiendo caché vigente (googleAggregateRating).
+// Las reseñas propias de CityMap se conservan siempre: esto solo
+// cambia el número que se muestra.
 export function displayRating(biz, googleMap) {
   const g = businessShowsGoogleRating(biz) && biz?.id ? googleMap?.[biz.id] : null;
-  if (g && typeof g.rating === "number" && typeof g.count === "number") {
-    return { rating: g.rating, count: g.count, source: "google" };
+  const gRating = g?.rating == null || g.rating === '' ? NaN : Number(g.rating);
+  const gCount = Number(g?.count ?? g?.review_count);
+  if (Number.isFinite(gRating) && gRating > 0 && gRating <= 5 && Number.isFinite(gCount) && gCount > 0) {
+    return { rating: gRating, count: gCount, source: "google" };
   }
   const rating = parseFloat(String(biz?.rating ?? "").replace(",", "."));
   return {
@@ -41,6 +48,10 @@ export function displayRating(biz, googleMap) {
 // por el rating/review_count interno de CityMap.
 export function googleAggregateRating(biz, google) {
   if (!businessShowsGoogleRating(biz)) return null;
+  // El dato vencido se puede mostrar etiquetado como Google, pero no
+  // se declara en datos estructurados: ahí solo va caché vigente.
+  const expiresAt = google?.expires_at ?? google?.expiresAt;
+  if (expiresAt && !(Date.parse(expiresAt) > Date.now())) return null;
   const rating = google?.rating == null || google.rating === '' ? NaN : Number(google.rating);
   const rawCount = google?.count ?? google?.review_count;
   const count = rawCount == null || rawCount === '' ? NaN : Number(rawCount);

@@ -1098,6 +1098,7 @@ export const TRANSLATIONS = {
     "detalle_rentar_auto": "Rentar Auto",
     "detalle_resena_eliminada": "Reseña eliminada",
     "detalle_resenas": "Reseñas",
+    "detalle_google_conteo": "en Google · {n} reseñas",
     "detalle_resenas_google": "Reseñas en Google",
     "detalle_reservar": "Reservar",
     "detalle_reservar_en": "Reservar en",
