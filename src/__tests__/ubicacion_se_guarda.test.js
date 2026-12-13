@@ -101,6 +101,77 @@ describe('Ubicación se guarda: respaldo web', () => {
   });
 });
 
+describe('Arreglo 13 dic: GPS no muere ni deja «Buscando...» eterno', () => {
+  const webNav = () => ({
+    geolocation: {
+      getCurrentPosition: (ok) => ok(POS),
+      watchPosition: () => 7,
+      clearWatch: vi.fn(),
+    },
+    permissions: { query: async () => ({ state: 'granted' }) },
+  });
+
+  it('plugin registrado pero no implementado cae a la API web', async () => {
+    const plugin = fakePlugin({ location: 'granted', coarseLocation: 'granted' });
+    plugin.getCurrentPosition = vi.fn(async () => {
+      throw new Error('"Geolocation.getCurrentPosition()" is not implemented on ios');
+    });
+    await expect(getCurrentPositionOnce({}, {
+      requestPermission: true,
+      env: { native: true, plugin, nav: webNav() },
+    })).resolves.toBe(POS);
+  });
+
+  it('plugin que nunca responde vence por timeout y cae a web', async () => {
+    vi.useFakeTimers();
+    try {
+      const plugin = fakePlugin({ location: 'granted', coarseLocation: 'granted' });
+      plugin.getCurrentPosition = vi.fn(() => new Promise(() => {}));
+      const promise = getCurrentPositionOnce({ timeout: 100 }, {
+        requestPermission: true,
+        env: { native: true, plugin, nav: webNav() },
+      });
+      await vi.advanceTimersByTimeAsync(2200);
+      await expect(promise).resolves.toBe(POS);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('denegado no cae a web: es la decisión del usuario', async () => {
+    const plugin = fakePlugin({ location: 'denied', coarseLocation: 'denied' });
+    const nav = webNav();
+    const spy = vi.spyOn(nav.geolocation, 'getCurrentPosition');
+    await expect(getCurrentPositionOnce({}, {
+      requestPermission: true,
+      env: { native: true, plugin, nav },
+    })).rejects.toMatchObject({ code: 1 });
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('la API web que cuelga también vence (code 3), no promesa eterna', async () => {
+    vi.useFakeTimers();
+    try {
+      const nav = webNav();
+      nav.geolocation.getCurrentPosition = () => {};
+      const promise = getCurrentPositionOnce({ timeout: 100 }, { env: { native: false, nav } });
+      const assertion = expect(promise).rejects.toMatchObject({ code: 3 });
+      await vi.advanceTimersByTimeAsync(2200);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('detectCity es un solo vuelo con watchdog y la auto-detección corre una vez', () => {
+    expect(geo).toContain('detectWaitersRef');
+    expect(geo).toContain('const watchdog = setTimeout(() => fail("Tiempo de GPS agotado"), 18000)');
+    expect(geo).toContain('detectWaitersRef.current = null');
+    expect(app).toContain('autoDetectDoneRef');
+    expect(app).toContain('if (autoDetectDoneRef.current || cities.length === 0) return;');
+  });
+});
+
 describe('Ubicación se guarda: última conocida sin TTL', () => {
   const NOW = 1794000000000;
   it('de ayer se pinta igual, pero no es fresca para ruta', () => {

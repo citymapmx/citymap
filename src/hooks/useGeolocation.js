@@ -240,19 +240,48 @@ const getKm = useCallback((lat1, lng1, lat2, lng2) => {
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)); 
   }, []);
 
+  // Un solo vuelo de detección (13 dic 2026, Jonathan: selector en
+  // «Buscando...» y botón de ciudad muerto tras las tandas de
+  // caché): la auto-detección al abrir y el tap en «Cerca de mí»
+  // podían apilarse, y si una promesa de GPS/red colgaba, `locating`
+  // quedaba en true para siempre y el botón deshabilitado. Ahora la
+  // segunda llamada se suma como espera del mismo vuelo y un
+  // watchdog total garantiza que `locating` siempre se limpia y los
+  // callbacks se llaman una sola vez.
+  const detectWaitersRef = useRef(null);
   const detectCity = useCallback(({ showToast = false, onDone, onError } = {}) => {
     if (!isGeolocationAvailable()) {
       onError?.();
       return;
     }
+    if (detectWaitersRef.current) {
+      detectWaitersRef.current.push({ showToast, onDone, onError });
+      return;
+    }
+    const waiters = [{ showToast, onDone, onError }];
+    detectWaitersRef.current = waiters;
     setLocating(true);
-    
-    // Fallback timer for MacOS/Safari bug where getCurrentPosition hangs indefinitely
-    const fallbackTimer = setTimeout(() => {
+    let settled = false;
+    const settle = (fn) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(watchdog);
+      detectWaitersRef.current = null;
       setLocating(false);
-      if (showToast && toast$) toast$("Tiempo de GPS agotado");
-      onError?.();
-    }, 8000);
+      fn(waiters);
+    };
+    const fail = (toastMsg) => settle((ws) => {
+      if (toastMsg && toast$ && ws.some(w => w.showToast)) toast$(toastMsg);
+      ws.forEach(w => w.onError?.());
+    });
+    const done = (slug, toastName) => settle((ws) => {
+      if (toastName && toast$ && ws.some(w => w.showToast)) toast$(toastName);
+      ws.forEach(w => w.onDone?.(slug));
+    });
+    // Watchdog total: GPS (8 s) + geocodificación (6 s) + cercanía
+    // caben de sobra; si algo cuelga sin responder, se libera el
+    // botón y se avisa, en vez de «Buscando...» eterno.
+    const watchdog = setTimeout(() => fail("Tiempo de GPS agotado"), 18000);
 
     // Pedir el permiso solo en la acción explícita (showToast: el
     // tap en detectar ciudad); la llamada automática al abrir ya
@@ -262,7 +291,7 @@ const getKm = useCallback((lat1, lng1, lat2, lng2) => {
       { requestPermission: showToast },
     ).then(
       pos => {
-        clearTimeout(fallbackTimer);
+        if (settled) return;
         const { latitude: lat, longitude: lng } = pos.coords;
         const coords = { lat, lng };
         acceptCoords(coords);
@@ -276,9 +305,7 @@ const getKm = useCallback((lat1, lng1, lat2, lng2) => {
             // caía a Tepic estuvieras donde estuvieras.
             let name = d.address?.city || d.address?.town || d.address?.village || d.address?.county || "";
             if (!name) {
-              if (showToast && toast$) toast$("No se pudo obtener la ciudad");
-              onError?.();
-              setLocating(false);
+              fail("No se pudo obtener la ciudad");
               return;
             }
             let state = d.address?.state || "";
@@ -299,9 +326,7 @@ const getKm = useCallback((lat1, lng1, lat2, lng2) => {
               if (setActiveCity && finalSlug !== currentSlug) setActiveCity(finalSlug);
               localStorage.setItem("cg_city_slug", finalSlug);
               localStorage.setItem("cg_city_name", displayName);
-              if (showToast && toast$) toast$(name);
-              onDone?.(finalSlug);
-              setLocating(false);
+              done(finalSlug, name);
             };
 
             if (!isSupported && mapPins && mapPins.length > 0) {
@@ -319,11 +344,11 @@ const getKm = useCallback((lat1, lng1, lat2, lng2) => {
               // Solo se cambia a una ciudad soportada; si la detectada
               // no lo es y no hay una cercana, no se toca la ciudad.
               if (cities && cities.some(c => c.slug === slug)) handleCityUpdate(slug);
-              else { onError?.(); setLocating(false); }
+              else { fail(); }
             } else if (!isSupported) {
               // Si no hay mapPins cargados (porque apenas abrió la app), buscamos el negocio más cercano en BD
               const bounds = { minLat: lat - 0.5, maxLat: lat + 0.5, minLng: lng - 0.5, maxLng: lng + 0.5 };
-              sb.get("businesses", `?select=city_slug,lat,lng&lat=gte.${bounds.minLat}&lat=lte.${bounds.maxLat}&lng=gte.${bounds.minLng}&lng=lte.${bounds.maxLng}&status=eq.approved&limit=50`)
+              Promise.race([sb.get("businesses", `?select=city_slug,lat,lng&lat=gte.${bounds.minLat}&lat=lte.${bounds.maxLat}&lng=gte.${bounds.minLng}&lng=lte.${bounds.maxLng}&status=eq.approved&limit=50`), new Promise((_, reject) => setTimeout(reject, 6000))])
                 .then(nearby => {
                   let closestSlug = slug;
                   if (nearby && nearby.length > 0) {
@@ -334,25 +359,20 @@ const getKm = useCallback((lat1, lng1, lat2, lng2) => {
                     }
                   }
                   if (cities && cities.some(c => c.slug === closestSlug)) handleCityUpdate(closestSlug);
-                  else { onError?.(); setLocating(false); }
+                  else { fail(); }
                 })
-                .catch(() => { onError?.(); setLocating(false); });
+                .catch(() => { fail(); });
             } else {
               handleCityUpdate(slug);
             }
           })
           .catch(() => {
             clearTimeout(nominatimTimer);
-            if (showToast && toast$) toast$("No se pudo obtener la ciudad"); 
-            onError?.();
-            setLocating(false);
+            fail("No se pudo obtener la ciudad");
           });
       },
       () => {
-        clearTimeout(fallbackTimer);
-        setLocating(false);
-        if (showToast && toast$) toast$("Activa el GPS en ajustes");
-        onError?.();
+        fail("Activa el GPS en ajustes");
       },
     );
   }, [cities, mapPins, setActiveCity, toast$, getKm, acceptCoords]);

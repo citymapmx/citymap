@@ -199,8 +199,13 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
       window.location.href = target.url;
       return;
     }
-    onSelectCity(city);
-    onClose();
+    // Cerrar siempre (13 dic 2026): si seleccionar lanzara, la hoja
+    // quedaba abierta pareciendo que el toque se ignoró.
+    try {
+      onSelectCity(city);
+    } finally {
+      onClose();
+    }
   };
 
   // El selector muestra TODAS las ciudades en los dos dominios (nov
@@ -395,8 +400,7 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
             <div style={{ marginBottom: 12 }}>
               <button
                 onClick={onDetectCity}
-                disabled={locating}
-                style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", background: "transparent", border: fieldBorder, borderRadius: 12, cursor: locating ? "wait" : "pointer", color: dark ? "#f8fafc" : "#0f172a", fontSize: 15, fontWeight: 600, textAlign: "left", transition: "background 0.2s", width: "100%", opacity: locating ? 0.7 : 1 }}
+                style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", background: "transparent", border: fieldBorder, borderRadius: 12, cursor: "pointer", color: dark ? "#f8fafc" : "#0f172a", fontSize: 15, fontWeight: 600, textAlign: "left", transition: "background 0.2s", width: "100%", opacity: locating ? 0.7 : 1 }}
                 onMouseOver={e => { if (!locating) e.currentTarget.style.background = dark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)"; }}
                 onMouseOut={e => { if (!locating) e.currentTarget.style.background = "transparent"; }}
               >

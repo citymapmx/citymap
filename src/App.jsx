@@ -1522,7 +1522,15 @@ useEffect(() => {
       toast$(t("ubicacion_error", "No pudimos obtener tu ubicación"));
     });
   }, [toast$, t, setUserCoords]);
+  // Auto-detección una sola vez por sesión (13 dic 2026): este efecto
+  // depende de `cities` y refreshCities publica un arreglo nuevo en
+  // cada loadData/apertura del selector, así que la detección se
+  // relanzaba una y otra vez, dejaba el selector en «Buscando...» y
+  // podía pisar la ciudad elegida a mano. Una vez basta al abrir.
+  const autoDetectDoneRef = useRef(false);
   useEffect(() => {
+    if (autoDetectDoneRef.current || cities.length === 0) return;
+    autoDetectDoneRef.current = true;
     const cachedCity = localStorage.getItem("cg_city_slug") || activeCity;
 
     // Las páginas estáticas (/about, /privacy, /terms) no piden ciudad:
@@ -1950,7 +1958,7 @@ useEffect(() => {
             cities={cities} 
             activeCity={activeCity} 
             onSelectCity={(city) => { handleCitySelect(city); setRequireCitySelection(false); setShowCountryPicker(false); const pending = pendingSectionRef.current; pendingSectionRef.current = null; if (pending && city?.slug) goToSectionInCity(pending, city.slug); }} 
-            onDetectCity={() => { if (!locating) detectCity({ showToast: true, onDone: (slug) => { const found = cities.find(c => c.slug === slug); if (found) handleCitySelect(found); setRequireCitySelection(false); const pending = pendingSectionRef.current; pendingSectionRef.current = null; if (pending && slug) goToSectionInCity(pending, slug); } }); setShowCountryPicker(false); }}
+            onDetectCity={() => { detectCity({ showToast: true, onDone: (slug) => { const found = cities.find(c => c.slug === slug); if (found) handleCitySelect(found); setRequireCitySelection(false); const pending = pendingSectionRef.current; pendingSectionRef.current = null; if (pending && slug) goToSectionInCity(pending, slug); } }); setShowCountryPicker(false); }}
             locating={locating}
             onClose={() => { if(!requireCitySelection) { pendingSectionRef.current = null; setShowCountryPicker(false); } }} 
             dark={dark}
