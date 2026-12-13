@@ -237,13 +237,14 @@ export default memo(function TopLugaresIncreibles({ businesses, T, city, cities,
               <span
                 aria-hidden="true"
                 style={{
-                  width: i === active ? 18 : 6,
+                  width: 18,
+                  transform: i === active ? "scaleX(1)" : "scaleX(0.3333)",
                   height: 6,
                   borderRadius: 999,
                   background: i === active
                     ? (dark ? "#FFFFFF" : "#0F172A")
                     : (dark ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.22)"),
-                  transition: "width 0.3s ease, background 0.3s ease",
+                  transition: "transform 0.3s ease, background-color 0.3s ease",
                   display: "block",
                 }}
               />

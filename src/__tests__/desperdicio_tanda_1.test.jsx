@@ -153,7 +153,7 @@ describe('desperdicio tanda 1: efectos caros sin cambio visual', () => {
     for (const f of ['../components/home/HomeHero.jsx', '../views/GlobalHomeView.jsx', '../views/EventsView.jsx', '../views/MapView.jsx']) {
       const src = read(f);
       expect(src).not.toMatch(/GradientFlow [^;]*infinite/);
-      expect(src).toMatch(/GradientFlow [^;]* 2;/);
+      expect(src).toMatch(/GradientFlow [^;]* 1;/);
     }
   });
 

@@ -82,7 +82,7 @@ export default function LoyaltyCard({ member, card, biz, dark, T, onCardClick })
 
       {completed ? (
         <div style={{ padding: '12px 20px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
-          <div style={{ fontWeight: 900, fontSize: 13, color: '#F59E0B', textTransform: 'uppercase', letterSpacing: 1, textShadow: "0 2px 10px rgba(245, 158, 11, 0.4)", animation: "pulse 2s infinite" }}>
+          <div style={{ fontWeight: 900, fontSize: 13, color: '#F59E0B', textTransform: 'uppercase', letterSpacing: 1, textShadow: "0 2px 10px rgba(245, 158, 11, 0.4)", animation: "pulse 2s 3" }}>
             ✨ ¡Premio Desbloqueado! ✨
           </div>
         </div>

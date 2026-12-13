@@ -124,7 +124,7 @@ export default function Uploader({ onDone, label = "Subir foto", accept = "image
         <div style={{ border: "1.5px solid #1A7A5E", borderRadius: 10, padding: 14, textAlign: "center", background: "#EAF4F0" }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: "#1A7A5E", marginBottom: 6 }}>Subiendo {pct}%</div>
           <div style={{ height: 4, background: "#E4E8E4", borderRadius: 2, overflow: "hidden" }}>
-            <div style={{ height: "100%", width: `${pct}%`, background: "#1A7A5E", transition: "width .3s", borderRadius: 2 }} />
+            <div style={{ height: "100%", width: "100%", transform: `scaleX(${Math.min(100, Math.max(0, pct)) / 100})`, transformOrigin: "left center", background: "#1A7A5E", transition: "transform .3s ease", borderRadius: 2 }} />
           </div>
         </div>
       ) : compact ? (

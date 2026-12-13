@@ -1430,14 +1430,6 @@ export default function MapView() {
           {/* Default List Header (Always visible now) */}
           <div>
             <style>{`
-              @keyframes expGradientFlow {
-                0% { background-position: 0% center; }
-                100% { background-position: 200% center; }
-              }
-              @keyframes expFadeUp {
-                0% { opacity: 0; transform: translateY(10px); }
-                100% { opacity: 1; transform: translateY(0); }
-              }
               .exp-city-anim {
                 display: inline;
                 background: linear-gradient(90deg, #34D399 0%, #38BDF8 25%, #818CF8 50%, #38BDF8 75%, #34D399 100%);
@@ -1445,7 +1437,7 @@ export default function MapView() {
                 -webkit-background-clip: text;
                 -webkit-text-fill-color: transparent;
                 background-clip: text;
-                animation: expGradientFlow 4s linear 2;
+                animation: expGradientFlow 4s linear 1;
                 font-weight: 900;
               }
               .exp-subtitle-anim {
@@ -1495,7 +1487,7 @@ export default function MapView() {
                 {[{id: "todas", label: t("todos_category", "Todos"), icon: "📍"}, ...cats].map(c => {
                    const isSel = activeCat === c.id || (c.id === "todas" && activeCat === "explorar");
                    return (
-                     <button key={c.id} className="press" aria-pressed={isSel} onClick={() => setActiveCat(c.id === "todas" ? "explorar" : c.id)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 16px", background: isSel ? (dark ? "#FFFFFF" : "#0F172A") : "transparent", color: isSel ? (dark ? "#18181B" : "#FFFFFF") : (dark ? "#D4D4D8" : T.sub), border: "none", borderRadius: 9999, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", transition: "all 0.2s", flexShrink: 0 }}>
+                     <button key={c.id} className="press" aria-pressed={isSel} onClick={() => setActiveCat(c.id === "todas" ? "explorar" : c.id)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 16px", background: isSel ? (dark ? "#FFFFFF" : "#0F172A") : "transparent", color: isSel ? (dark ? "#18181B" : "#FFFFFF") : (dark ? "#D4D4D8" : T.sub), border: "none", borderRadius: 9999, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", transition: "background-color 0.2s ease, color 0.2s ease", flexShrink: 0 }}>
                        {(() => {
                          // La categoría «Puntos de interés» (lugares) muestra
                          // el emoji 🏛️ como las demás categorías (decisión de
@@ -2167,7 +2159,7 @@ export default function MapView() {
                           const cardImg = b.photos?.[0]?.url || b.logo_url || b.banner_url;
                           return (
                           <div key={b.id} className="press" onClick={() => setMapPin(b)}
-                            style={{ minWidth: 108, maxWidth: 108, height: "max-content", flexShrink: 0, background: T.white, borderRadius: 12, overflow: "hidden", border: `2px solid ${mapPin?.id === b.id ? T.green : "transparent"}`, boxShadow: T.shadow, transition: "all .2s", cursor: "pointer" }}>
+                            style={{ minWidth: 108, maxWidth: 108, height: "max-content", flexShrink: 0, background: T.white, borderRadius: 12, overflow: "hidden", border: `2px solid ${mapPin?.id === b.id ? T.green : "transparent"}`, boxShadow: T.shadow, transition: "border-color .2s ease", cursor: "pointer" }}>
                             {/* Photo */}
                             <div style={{ height: 68, overflow: "hidden", position: "relative", background: T.border }}>
                               {cardImg

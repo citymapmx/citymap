@@ -194,7 +194,7 @@ export default function LoyaltyMemberDetail({
             <span style={{ fontSize: 13, color: T.sub, fontWeight: 600 }}>{current} de {stampsRequired} sellos</span>
           </div>
           <div style={{ height: 8, borderRadius: 999, background: '#E2E8F0', marginTop: 12, overflow: 'hidden' }}>
-            <div style={{ height: '100%', width: `${pct}%`, borderRadius: 999, background: '#22C55E', transition: 'width .3s ease' }} />
+            <div style={{ height: '100%', width: '100%', transform: `scaleX(${Math.min(100, Math.max(0, pct)) / 100})`, transformOrigin: 'left center', borderRadius: 999, background: '#22C55E', transition: 'transform .3s ease' }} />
           </div>
           <div style={{ marginTop: 10, fontSize: 13, color: isCompleted ? (T.dark ? '#4ADE80' : '#15803D') : T.sub, fontWeight: isCompleted ? 700 : 500 }}>
             {isCompleted

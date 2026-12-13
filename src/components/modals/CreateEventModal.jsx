@@ -217,7 +217,7 @@ export default function CreateEventModal({ showCreateEvent, setShowCreateEvent }
                   <div style={{ fontSize: 12, color: T.sub }}>{t('modal_privado_desc', 'Solo quien tenga el enlace podrá verlo. No sale en público ni necesita aprobación.')}</div>
                 </div>
                 <button type="button" role="switch" aria-checked={isPrivate} aria-label={t('modal_evento_privado_aria', 'Evento privado')} onClick={() => setIsPrivate(v => !v)} style={{ width: 48, height: 28, borderRadius: 9999, border: "none", background: isPrivate ? T.green : T.border, position: "relative", cursor: "pointer", flexShrink: 0, padding: 0 }}>
-                  <span style={{ position: "absolute", top: 3, left: isPrivate ? 23 : 3, width: 22, height: 22, borderRadius: "50%", background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,.3)", transition: "left .15s ease" }} />
+                  <span style={{ position: "absolute", top: 3, left: 3, transform: isPrivate ? "translateX(20px)" : "translateX(0px)", width: 22, height: 22, borderRadius: "50%", background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,.3)", transition: "transform .15s ease" }} />
                 </button>
               </div>
               <div><div className="text-xs" style={labelStyle}>{t('modal_descripcion', 'Descripción')}</div><textarea className="inp" placeholder={t('modal_placeholder_describe_evento', 'Describe el evento...')} rows={3} value={createEvForm.description} onChange={e => setCreateEvForm(f => ({ ...f, description: e.target.value }))} style={{ resize: "none", height: 64 }} /></div>

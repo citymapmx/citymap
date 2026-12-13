@@ -679,7 +679,7 @@ export default function HomeView({ isBackground }) {
                     cursor: "pointer",
                     boxShadow: "none",
                     flexShrink: 0,
-                    transition: "all 0.2s cubic-bezier(0.16, 1, 0.3, 1)"
+                    transition: "background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-width 0.2s cubic-bezier(0.16, 1, 0.3, 1)"
                   }}
                 >
                   {t("home_todos", "Todos")}
@@ -708,7 +708,7 @@ export default function HomeView({ isBackground }) {
                         cursor: "pointer",
                         boxShadow: "none",
                         flexShrink: 0,
-                        transition: "all 0.2s cubic-bezier(0.16, 1, 0.3, 1)"
+                        transition: "background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-width 0.2s cubic-bezier(0.16, 1, 0.3, 1)"
                       }}
                     >
                       {sub}

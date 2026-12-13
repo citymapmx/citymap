@@ -163,7 +163,7 @@ export default function ItinerarySettingsModal({ T, itinerary, onClose, onSave }
               <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8 }}>
                 <div style={{ fontSize: 13, fontWeight: 700, color: "#fff" }}>Subiendo... {coverUploadPct}%</div>
                 <div style={{ width: "60%", height: 6, background: "rgba(255,255,255,0.2)", borderRadius: 4, overflow: "hidden" }}>
-                  <div style={{ width: `${coverUploadPct}%`, height: "100%", background: "#22c55e", borderRadius: 4, transition: "width 0.3s" }} />
+                  <div style={{ width: "100%", transform: `scaleX(${Math.min(100, Math.max(0, coverUploadPct)) / 100})`, transformOrigin: "left center", height: "100%", background: "#22c55e", borderRadius: 4, transition: "transform 0.3s ease" }} />
                 </div>
               </div>
             )}

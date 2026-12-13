@@ -130,6 +130,9 @@ describe('mapa lento: precarga ligera de la ciudad', () => {
     expect(gmap).toContain('lastClusterPosition');
     expect(gmap).toContain('transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)');
     expect(gmap).toContain('_justAdded');
-    expect(gmap).toContain('all 0.2s ease');
+    // La transición del pin nombra propiedades desde la tanda de
+    // animaciones bajas (13 dic 2026); el easing de salida del
+    // clúster de arriba no se toca.
+    expect(gmap).toContain('content.style.transition = "transform 0.2s ease, width 0.2s ease, height 0.2s ease, border-color 0.2s ease, font-size 0.2s ease";');
   });
 });

@@ -246,13 +246,14 @@ export default function BannerSlider({ activeBanners, loading = false }) {
               <span
                 aria-hidden="true"
                 style={{
-                  width: i === safeIdx ? 18 : 6,
+                  width: 18,
+                  transform: i === safeIdx ? "scaleX(1)" : "scaleX(0.3333)",
                   height: 6,
                   borderRadius: 999,
                   background: i === safeIdx
                     ? (dark ? "#FFFFFF" : "#0F172A")
                     : (dark ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.22)"),
-                  transition: "width 0.3s ease, background 0.3s ease",
+                  transition: "transform 0.3s ease, background-color 0.3s ease",
                   display: "block",
                 }}
               />

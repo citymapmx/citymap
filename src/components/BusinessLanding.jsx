@@ -605,7 +605,7 @@ export default function BusinessLanding({ T, dark, navigate, user, myBizList, on
           {yaEstanPages > 1 && (
             <div role="tablist" aria-label={t("negocios_ya_estan_paginas", "Negocios en CityMap")} style={{ display: 'flex', justifyContent: 'center', gap: 6, marginTop: 14 }}>
               {yaEstanChunks.map((_, pi) => (
-                <button key={pi} type="button" role="tab" aria-selected={pi === yaEstanPage} aria-label={`Página ${pi + 1} de ${yaEstanPages}`} onClick={() => yaEstanGoTo(pi)} style={{ width: pi === yaEstanPage ? 16 : 6, height: 6, borderRadius: 3, border: 'none', padding: 0, background: pi === yaEstanPage ? accent : muted, cursor: 'pointer', transition: 'all 0.3s' }} />
+                <button key={pi} type="button" role="tab" aria-selected={pi === yaEstanPage} aria-label={`Página ${pi + 1} de ${yaEstanPages}`} onClick={() => yaEstanGoTo(pi)} style={{ width: pi === yaEstanPage ? 16 : 6, height: 6, borderRadius: 3, border: 'none', padding: 0, background: pi === yaEstanPage ? accent : muted, cursor: 'pointer', transition: 'width 0.3s ease, background-color 0.3s ease' }} />
               ))}
             </div>
           )}

@@ -1,3 +1,22 @@
+import { useInViewport } from "../../hooks/useInViewport.js";
+
+// Banda de luz del esqueleto (13 dic 2026, auditoría de animaciones,
+// bajos): antes cada bloque barría su banda en bucle aunque estuviera
+// bajo el pliegue o tapado por la ficha; decenas de shimmers a la vez
+// durante la carga. Ahora cada banda pausa fuera de pantalla (margen
+// 0), con la pestaña oculta y tapada (useInViewport ya incluye las
+// tres cosas); visible, el barrido es el mismo de siempre.
+export function ShimmerBand() {
+  const [viewportRef, inView] = useInViewport({ rootMargin: "0px" });
+  return (
+    <div
+      ref={viewportRef}
+      className="skel-shimmer"
+      aria-hidden="true"
+      style={{ animationPlayState: inView ? "running" : "paused" }}
+    />
+  );
+}
 
 export function Sk({ w, h, r, dark, style }) {
   const bg = dark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.05)";
@@ -5,7 +24,7 @@ export function Sk({ w, h, r, dark, style }) {
     <div style={{ width: w, height: h, borderRadius: r || 4, position: "relative", overflow: "hidden", ...style }}>
       <div className="skel-block" style={{ width: '100%', height: '100%', borderRadius: r || 4, background: bg }} />
       {/* Banda de luz diagonal (demo #3): cruza el bloque cada 1,3 s. */}
-      <div className="skel-shimmer" aria-hidden="true" />
+      <ShimmerBand />
     </div>
   );
 }
@@ -26,7 +45,7 @@ export function CardSk({ dark }) {
       overflow: "hidden"
     }}>
       {/* Banda de luz diagonal (demo #3): cruza la tarjeta cada 1,3 s. */}
-      <div className="skel-shimmer" aria-hidden="true" />
+      <ShimmerBand />
       
       {/* Imagen */}
       <div className="skel-block" style={{ width: 80, height: 80, borderRadius: 12, flexShrink: 0, background: bg }}></div>
@@ -47,7 +66,7 @@ export function DuoSk({ dark }) {
     <div style={{ display: "flex", gap: 12, padding: "0 20px 10px" }}>
       {[1, 2].map(i => (
         <div key={i} style={{ flex: 1, minWidth: "calc(50% - 6px)", height: 140, borderRadius: 16, background: bg, position: "relative", overflow: "hidden" }}>
-          <div className="skel-shimmer" aria-hidden="true" />
+          <ShimmerBand />
         </div>
       ))}
     </div>
@@ -60,7 +79,7 @@ export function EventSk({ dark }) {
     <div style={{ display: "flex", gap: 12, padding: "0 0 8px 20px", overflowX: "hidden" }}>
       {[1, 2, 3].map(i => (
         <div key={i} style={{ width: 140, height: 180, flexShrink: 0, borderRadius: 4, background: bg, position: "relative", overflow: "hidden" }}>
-          <div className="skel-shimmer" aria-hidden="true" />
+          <ShimmerBand />
         </div>
       ))}
     </div>

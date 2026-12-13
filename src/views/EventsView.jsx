@@ -340,7 +340,7 @@ export default function EventsView() {
     fontSize: 13,
     cursor: "pointer",
     whiteSpace: "nowrap",
-    transition: "all 0.2s",
+    transition: "background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, border-width 0.2s ease, font-weight 0.2s ease",
     fontFamily: "inherit",
   });
   // Fila de píldoras con desvanecido a la derecha (se ve que hay más).
@@ -481,14 +481,6 @@ export default function EventsView() {
           es sticky y se desplaza con la página como el hero del
           inicio. Solo queda la barra global de App.jsx. ── */}
       <style>{`
-        @keyframes expGradientFlow {
-          0% { background-position: 0% center; }
-          100% { background-position: 200% center; }
-        }
-        @keyframes expFadeUp {
-          0% { opacity: 0; transform: translateY(10px); }
-          100% { opacity: 1; transform: translateY(0); }
-        }
         .exp-city-anim {
           display: inline;
           background: linear-gradient(90deg, #34D399 0%, #38BDF8 25%, #818CF8 50%, #38BDF8 75%, #34D399 100%);
@@ -496,7 +488,7 @@ export default function EventsView() {
           -webkit-background-clip: text;
           -webkit-text-fill-color: transparent;
           background-clip: text;
-          animation: expGradientFlow 4s linear 2;
+          animation: expGradientFlow 4s linear 1;
           font-weight: 900;
         }
         .exp-subtitle-anim {

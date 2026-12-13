@@ -346,18 +346,37 @@ export default function CityGuide() {
   // ciudad, se abre esa sección en esa ciudad (no la ciudad guardada).
   const pendingSectionRef = useRef(null);
   useEffect(() => {
-    const handleScroll = () => {
+    // Guard + rAF (13 dic 2026, auditoría de animaciones, bajos):
+    // antes cada evento de scroll llamaba setNavbarVisible aunque el
+    // valor no cambiara. Ahora los eventos se juntan en un frame y
+    // solo se avisa a React cuando la barra cambia de verdad; el
+    // umbral de 8 px y el comportamiento son los mismos.
+    let raf = 0;
+    let ticking = false;
+    let visible = true;
+    const update = () => {
+      ticking = false;
       const currentY = window.scrollY;
-       
-      if (currentY < 10) { setNavbarVisible(true); }
-       
-      else if (currentY > lastScrollY.current + 8) { setNavbarVisible(false); }
-       
-      else if (currentY < lastScrollY.current - 8) { setNavbarVisible(true); }
+      let next = visible;
+      if (currentY < 10) next = true;
+      else if (currentY > lastScrollY.current + 8) next = false;
+      else if (currentY < lastScrollY.current - 8) next = true;
       lastScrollY.current = currentY;
+      if (next !== visible) {
+        visible = next;
+        setNavbarVisible(next);
+      }
+    };
+    const handleScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      raf = window.requestAnimationFrame(update);
     };
     window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      window.cancelAnimationFrame(raf);
+    };
   }, []);
 
   // Iniciar un plan de pago: con negocio, se abre el modal de pago

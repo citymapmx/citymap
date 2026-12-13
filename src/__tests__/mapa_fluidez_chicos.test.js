@@ -5,9 +5,10 @@ import { describe, expect, it } from 'vitest';
 // Auditoría del 15 nov 2026.
 // 6: el nombre de la ciudad tenía una animación infinita
 // (expGradientFlow 4s linear infinite) que mantenía el compositor
-// trabajando también mientras se mueve el mapa. Ahora corre 2 ciclos
-// y se queda quieta. (La clase vive en TripsView.jsx, no en MapView
-// como decía la auditoría; ahí está su única definición.)
+// trabajando también mientras se mueve el mapa. Corrió 2 ciclos y
+// desde la tanda de animaciones bajas (13 dic 2026) corre 1, con la
+// definición única en index.css; TripsView usa la variante inversa
+// expGradientFlowReverse porque su gradiente va 100%→0%.
 // 7: al cambiar de ciudad, loadCityPins vaciaba los pines antes de
 // pedir: el mapa se pintaba una vez con 0 pines y otra con la ciudad
 // completa. Ahora no se vacía hasta que llega la respuesta; si la
@@ -19,10 +20,11 @@ const readSource = (rel) =>
   fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
 
 describe('fluidez del mapa: hallazgos chicos 6, 7 y 8', () => {
-  it('la animación del nombre de la ciudad corre 2 ciclos, no infinita', () => {
+  it('la animación del nombre de la ciudad corre 1 ciclo, no infinita', () => {
     const trips = readSource('../components/TripsView.jsx');
-    expect(trips).toContain('animation: expGradientFlow 4s linear 2;');
-    expect(trips).not.toContain('expGradientFlow 4s linear infinite');
+    expect(trips).toContain('animation: expGradientFlowReverse 4s linear 1;');
+    expect(trips).not.toContain('@keyframes expGradientFlow');
+    expect(trips).not.toMatch(/GradientFlow\w* [^;]*infinite/);
   });
 
   it('loadCityPins no vacía los pines al cambiar de ciudad', () => {
