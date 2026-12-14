@@ -62,10 +62,14 @@ describe('eventos: filtro de fecha del servidor', () => {
 
   it('las consultas de experiencias no llevan el filtro de eventos', () => {
     const expQueries = store.split('\n').filter(l => l.includes('sb.get("experiences"'));
-    // H2 (rapidez gama baja, 10 dic 2026): queda UNA sola consulta de
-    // experiences (fase 2, tras montar la rueda); el early + el refetch
-    // de la #166 ya no existen.
-    expect(expQueries.length).toBe(1);
+    // H2 (rapidez gama baja, 10 dic 2026): una sola consulta de
+    // experiences en el arranque (fase 2, tras montar la rueda); el
+    // early + el refetch de la #166 ya no existen.
+    // 13 dic 2026: segunda consulta bajo demanda, solo
+    // id+descripciones para la búsqueda de Revista al abrir la
+    // sección (fuera del arranque: 131 de 142 KB gzip).
+    expect(expQueries.length).toBe(2);
+    expect(expQueries.some(q => q.includes('?select=id,description,description_en&id=in.('))).toBe(true);
     for (const q of expQueries) {
       expect(q).not.toContain('eventsDateFilterOr');
     }

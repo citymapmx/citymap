@@ -282,9 +282,14 @@ function scheduleFormatter(tz) {
   return fmt;
 }
 
+// Sin negocio (b nulo) no hay horario que leer: cerrado y sin texto.
+// DetailView montado bajo la ficha de un evento no tiene negocio
+// seleccionado y su firma de reloj llamaba getSmartScheduleInfo
+// (undefined): TypeError en render → ErrorBoundary → «Algo salió mal
+// / Reintentar» al cerrar el evento (13 dic 2026, Android, Eventos).
 export function isOpenNow(b, tz, now) {
-  const sch = b.schedule;
-  if (!sch || typeof sch !== "object" || Object.keys(sch).length === 0) return !!b.open;
+  const sch = b?.schedule;
+  if (!sch || typeof sch !== "object" || Object.keys(sch).length === 0) return !!b?.open;
   if (sch.type === "always_open") return true;
   
   try {
@@ -441,7 +446,8 @@ export function getScheduleStatus(b, isOpen, short = false) {
 }
 
 export function getSmartScheduleInfo(b, tz, now) {
-  const sch = b.schedule;
+  const sch = b?.schedule;
+  if (!b) return { text: "", color: "transparent", hidden: true };
   if (!sch || typeof sch !== "object" || Object.keys(sch).length === 0) return { text: b.open ? "Abierto ahora" : "Cerrado", color: b.open ? "#16A34A" : "#DC2626" };
   if (sch.type === "none") return { text: "", color: "transparent", hidden: true };
   // Jonathan 14 Nov 2026: un negocio por cita nunca está «Cerrado»: el estado

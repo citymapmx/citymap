@@ -93,18 +93,26 @@ const EVENTS_SELECT = "id,title,title_en,description_en,slug,date,end_date,time,
 // (experienceLookup.js) cuando se abre el detalle. Sin limit de filas: la
 // ciudad mayor (Guadalajara) tiene 58 y la Revista las muestra todas con
 // «Cargar más»; un limit rompería el listado.
-// description/description_en van en el select para que la búsqueda de
-// Revista por palabra del cuerpo funcione (TripsView filtra por esos
-// campos): sin ellas el filtro nunca matcheaba nada (INICIO-E3, 4 dic
-// 2026). También las usa el lookup del deep link de un artículo, que
-// antes nunca traía la descripción.
-const EXPERIENCES_SELECT = "id,slug,title,title_en,description,description_en,city_slug,price,duration,gallery,activity_type,theme,people,created_at,languages,booking_config,updated_at";
+// description/description_en YA NO van en el select del arranque
+// (13 dic 2026, «tardó muchísimo» al entrar): medido en vivo en
+// Guadalajara, eran 131 de los 142 KB gzip de esta consulta (67
+// filas) y nadie en el inicio las pinta —TopImperdibles solo lee
+// título y galería—. La búsqueda de Revista por palabra del cuerpo
+// (INICIO-E3, 4 dic 2026) sigue funcionando: TripsView pide
+// id+description+description_en al abrir la sección y las fusiona en
+// el store (loadExperienceDescriptions). La ficha de un artículo ya
+// pedía la fila completa bajo demanda (experienceLookup.js). De
+// paso la caché de ciudad deja de guardar ~300 KB de descripciones
+// que se parseaban en cada arranque.
+const EXPERIENCES_SELECT = "id,slug,title,title_en,city_slug,price,duration,gallery,activity_type,theme,people,created_at,languages,booking_config,updated_at";
 const CITIES_SELECT = "id,slug,name,state,country,country_code,lat,lng,bg_image,timezone,active";
 
 let inFlightLoadPromise = null;
 let inFlightCity = null;
 let citiesRefreshPromise = null;
 let googleRatingsInFlight = null;
+let experienceDescriptionsInFlight = null;
+let experienceDescriptionsKey = null;
 
 const updateCityCache = (key, updates) => {
   try {
@@ -295,6 +303,41 @@ export const useDataStore = create((set, get) => ({
       } finally { citiesRefreshPromise=null; }
     })();
     return citiesRefreshPromise;
+  },
+  // Descripciones de experiencias bajo demanda (13 dic 2026): fuera
+  // del arranque (131 de 142 KB gzip en Guadalajara), solo las lee la
+  // búsqueda de Revista por cuerpo. TripsView llama esto al abrir la
+  // sección; se piden solo las que faltan y se fusionan en el store
+  // sin tocar el resto de campos. Llamadas concurrentes con el mismo
+  // conjunto comparten promesa; si falla, la búsqueda sigue por
+  // título/tema como si no hubiera cuerpo, sin romper la sección.
+  loadExperienceDescriptions: async () => {
+    const missing = get().experiences.filter((ex) => ex?.id && ex.description === undefined && ex.description_en === undefined);
+    if (missing.length === 0) return;
+    const key = missing.map((ex) => ex.id).sort().join(",");
+    if (experienceDescriptionsInFlight && experienceDescriptionsKey === key) {
+      return experienceDescriptionsInFlight;
+    }
+    experienceDescriptionsKey = key;
+    experienceDescriptionsInFlight = (async () => {
+      try {
+        const rows = await sb.get("experiences", `?select=id,description,description_en&id=in.(${missing.map((ex) => ex.id).join(",")})`);
+        if (!Array.isArray(rows) || rows.length === 0) return;
+        const byId = new Map(rows.map((r) => [r.id, r]));
+        set({
+          experiences: get().experiences.map((ex) => {
+            const row = byId.get(ex.id);
+            return row ? { ...ex, description: row.description ?? null, description_en: row.description_en ?? null } : ex;
+          }),
+        });
+      } catch (error) {
+        console.warn("Could not load experience descriptions", error);
+      } finally {
+        experienceDescriptionsInFlight = null;
+        experienceDescriptionsKey = null;
+      }
+    })();
+    return experienceDescriptionsInFlight;
   },
   wallet: (() => { try { return JSON.parse(localStorage.getItem("citymap_wallet") || "[]"); } catch { return []; } })(),
   setWallet: (val) => set(s => ({ wallet: typeof val === 'function' ? val(s.wallet) : val })),
@@ -894,7 +937,20 @@ export const useDataStore = create((set, get) => ({
             // ahora, antes de que React pinte el carrusel con el caché.
             preloadFirstEventImage(validCachedEvents, rawTarget);
           }
-          if (c.ex) set({ experiences: c.ex.filter(Boolean) });
+          if (c.ex) {
+            // Cachés anteriores al 13 dic 2026 guardaban las
+            // descripciones completas (~300 KB que se parseaban en
+            // cada arranque): se quitan al restaurar y la caché se
+            // reescribe ligera una sola vez. Revista las vuelve a
+            // pedir al abrirse (loadExperienceDescriptions).
+            const cachedEx = c.ex.filter(Boolean);
+            const hadDescriptions = cachedEx.some((ex) => ex.description || ex.description_en);
+            const slimEx = hadDescriptions
+              ? cachedEx.map(({ description, description_en, ...rest }) => rest)
+              : cachedEx;
+            set({ experiences: slimEx });
+            if (hadDescriptions) updateCityCache(cacheKey, { ex: slimEx });
+          }
           if (c.p) set({ promos: c.p.filter(Boolean) });
           if (c.c) set({ coupons: c.c.filter(Boolean) });
           if (c.bn) set({ banners: c.bn.filter(Boolean) });

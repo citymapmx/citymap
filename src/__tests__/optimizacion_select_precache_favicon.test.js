@@ -48,15 +48,18 @@ describe('optimización 1: selects recortados en el arranque', () => {
     // TopImperdibles, hoja de compartir) solo lee estas 16 columnas;
     // faq, includes y demás solo los usa la ficha, que pide
     // la fila completa con experienceLookup.js al abrir el detalle.
-    // INICIO-E3 (4 dic 2026): description y description_en SÍ van en
-    // el select de la lista — la búsqueda de Revista filtra por el
-    // cuerpo (TripsView) y sin ellas nunca encontraba nada. Es el
-    // único crecimiento del payload respecto al ligero de la #464.
+    // INICIO-E3 (4 dic 2026): description y description_en iban en
+    // el select de la lista para la búsqueda de Revista por cuerpo.
+    // 13 dic 2026 («tardó muchísimo» al entrar): eran 131 de los
+    // 142 KB gzip de la consulta en Guadalajara y el inicio no las
+    // pinta; salen del arranque y TripsView las pide al abrir
+    // Revista (loadExperienceDescriptions), así la búsqueda por
+    // cuerpo sigue funcionando sin pagarlas en cada entrada.
     const cols = selectConst(store, 'EXPERIENCES_SELECT');
-    for (const col of ['id', 'slug', 'title', 'title_en', 'city_slug', 'price', 'duration', 'gallery', 'booking_config', 'activity_type', 'theme', 'languages', 'people', 'created_at', 'description', 'description_en']) {
+    for (const col of ['id', 'slug', 'title', 'title_en', 'city_slug', 'price', 'duration', 'gallery', 'booking_config', 'activity_type', 'theme', 'languages', 'people', 'created_at']) {
       expect(cols).toContain(col);
     }
-    for (const col of ['meeting_point', 'meeting_url', 'route_url', 'includes', 'not_includes', 'faq', 'author_name', 'affiliate_products', 'biz_id']) {
+    for (const col of ['description', 'description_en', 'meeting_point', 'meeting_url', 'route_url', 'includes', 'not_includes', 'faq', 'author_name', 'affiliate_products', 'biz_id']) {
       expect(cols).not.toContain(col);
     }
     // H11 (rapidez gama baja, 10 dic 2026): `updated_at` VA como huella

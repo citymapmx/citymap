@@ -7,6 +7,7 @@ import Icon from "./ui/Icon.jsx";
 import Uploader from "./Uploader.jsx";
 import { useGMaps } from "./GMap.jsx";
 import { ANALYTICS_PERIODS, activityByBiz, analyticsBuckets, analyticsInPeriod, analyticsPeriodRange, countAnalyticsByType } from "../lib/businessAnalytics.js";
+import { isAdminTabReady, fetchAnalyticsPages } from "../lib/adminLoad.js";
 
 // Select ligero para la lista de experiencias del Admin (optimización
 // Admin 24 nov 2026, PR #465): solo lo que lee la lista (título, galería,
@@ -67,6 +68,10 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
   const [tab, setTab] = useState("welcome");
   const [data, setData] = useState({ biz: [], events: [], experiences: [], promos: [], coupons: [], raffles: [], banners: [], cities: [], categories: [], city_categories: [], analytics: [], reservations: [], claims: [] });
   const [loading, setLoading] = useState(true);
+  // Carga progresiva (13 dic 2026, «tardó muchísimo» al entrar): qué
+  // tablas ya llegaron y se publicaron. Cada pestaña espera solo las
+  // suyas (lib/adminLoad.js); Inicio no espera ninguna.
+  const [loadedTables, setLoadedTables] = useState(() => new Set());
   const [dashCityFilter, setDashCityFilter] = useState("all");
   const [dashAnalyticsPeriod, setDashAnalyticsPeriod] = useState("all"); // resumen: todo el tiempo por defecto
   const [analyticsTarget, setAnalyticsTarget] = useState(null);
@@ -88,19 +93,12 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
   // «Todo el tiempo» ya descargado: no se vuelve a pedir.
   const analyticsFullRef = useRef(false);
 
-  // Una página de actividad (paginación por offset de PostgREST, 1000 por
-  // página). `since` null = toda la historia.
-  const loadAnalyticsPage = async (since) => {
-    let all = [];
-    let offset = 0;
-    while (true) {
-      const chunk = await sb.get("analytics", `?select=event_type,city_slug,biz_id,created_at,id${since ? `&created_at=gte.${since}` : ""}&order=created_at.asc,id.asc&limit=1000&offset=${offset}`);
-      all = all.concat(chunk);
-      if (chunk.length < 1000) break;
-      offset += 1000;
-    }
-    return all;
-  };
+  // Actividad paginada por offset de PostgREST, 1000 por página, en
+  // paralelo especulativo (13 dic 2026): en serie eran 4+ rondas
+  // secuenciales solo para esta tabla y frenaban todo el Admin.
+  // `since` null = toda la historia.
+  const loadAnalyticsPage = async (since) => fetchAnalyticsPages((offset, limit) =>
+    sb.get("analytics", `?select=event_type,city_slug,biz_id,created_at,id${since ? `&created_at=gte.${since}` : ""}&order=created_at.asc,id.asc&limit=${limit}&offset=${offset}`));
 
   // Carga UNA tabla y devuelve el parche para `data` (la clave es la de
   // `data`, no la de la tabla: businesses → biz, business_claims → claims).
@@ -172,23 +170,40 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
       // (~1 MB por edición). Sin argumento (montaje) se pide todo como
       // antes. Acepta una tabla o un arreglo (aprobar un reclamo toca
       // businesses y business_claims).
+      // Carga progresiva (13 dic 2026): cada tabla se publica en
+      // cuanto llega y se marca cargada; la pestaña que solo lee esa
+      // tabla ya pinta sin esperar a la más lenta (la actividad).
+      // Antes un solo Promise.all dejaba el Admin en esqueleto hasta
+      // la última de las 13 tablas, aunque Inicio no lee ni un dato.
+      const publishTable = async (t) => {
+        const patch = await loadTable(t);
+        if (Object.keys(patch).length) setData(prev => ({ ...prev, ...patch }));
+        const loadedKey = t === "analytics-all" ? "analytics" : t;
+        setLoadedTables(prev => (prev.has(loadedKey) ? prev : new Set(prev).add(loadedKey)));
+      };
       if (table) {
         const tables = Array.isArray(table) ? table : [table];
-        const patches = await Promise.all(tables.map(t => loadTable(t)));
-        const patch = Object.assign({}, ...patches);
-        if (Object.keys(patch).length) setData(prev => ({ ...prev, ...patch }));
+        await Promise.all(tables.map(t => publishTable(t)));
         return;
       }
       // mercadolibre_products se pedía y se descartaba (no iba a `data`):
       // ya no se pide.
-      const patches = await Promise.all([
-        loadTable("businesses"), loadTable("events"), loadTable("experiences"),
-        loadTable("promos"), loadTable("coupons"), loadTable("banners"),
-        loadTable("cities"), loadTable("categories"), loadTable("city_categories"),
-        loadTable("analytics"), loadTable("reservations"), loadTable("business_claims"),
-        loadTable("raffles"),
-      ]);
-      setData(Object.assign({}, ...patches));
+      // Un fallo en una tabla ya no tumba las demás: se avisa una vez,
+      // esa tabla se marca cargada (su pestaña pinta con lo que haya,
+      // como antes pintaba todo vacío) y el resto sigue llegando.
+      let toasted = false;
+      await Promise.all([
+        "businesses", "events", "experiences", "promos", "coupons",
+        "banners", "cities", "categories", "city_categories",
+        "analytics", "reservations", "business_claims", "raffles",
+      ].map(async (t) => {
+        try {
+          await publishTable(t);
+        } catch (e) {
+          setLoadedTables(prev => (prev.has(t) ? prev : new Set(prev).add(t)));
+          if (!toasted) { toasted = true; onToast("Error cargando datos"); }
+        }
+      }));
     } catch (e) {
       onToast("Error cargando datos");
     } finally {
@@ -271,6 +286,11 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
   const uploadPDF = async (url, bizId) => { await sb.patch("businesses", bizId, { menu_pdf_url: url }); onToast("Menú PDF actualizado ✓"); await load("businesses"); };
   const removePDF = async (bizId) => { await sb.patch("businesses", bizId, { menu_pdf_url: null }); onToast("PDF eliminado"); await load("businesses"); };
 
+  // Esqueleto solo si a ESTA pestaña aún le faltan tablas (carga
+  // progresiva): Inicio entra al instante y una recarga tras editar
+  // ya no blanquea el panel entero mientras vuelve su tabla.
+  const tabLoading = loading && !isAdminTabReady(tab, loadedTables);
+
   return <div style={{ position: "fixed", inset: 0, background: "#F7F8F6", zIndex: 9999, display: "flex", flexDirection: "column", fontFamily: "'DM Sans',system-ui,sans-serif", overflowY: "auto" }}>
     <div style={{ background: "linear-gradient(135deg, #111827 0%, #000000 100%)", padding: "52px 16px 0", flexShrink: 0 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
@@ -284,8 +304,8 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
     </div>
 
     <div style={{ flex: 1, overflowY: "auto", padding: "20px 16px 80px" }}>
-      {loading && <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>{[1, 2, 3].map(i => <div key={i} style={{ background: "#fff", borderRadius: 12, height: 70, boxShadow: "0 2px 8px rgba(0,0,0,.05)" }} />)}</div>}
-      {!loading && <>
+      {tabLoading && <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>{[1, 2, 3].map(i => <div key={i} style={{ background: "#fff", borderRadius: 12, height: 70, boxShadow: "0 2px 8px rgba(0,0,0,.05)" }} />)}</div>}
+      {!tabLoading && <>
 
         {/* ─ WELCOME ─ */}
         {tab === "welcome" && (
