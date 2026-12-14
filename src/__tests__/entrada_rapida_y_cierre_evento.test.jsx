@@ -68,7 +68,9 @@ describe('Admin progresivo: cada pestaña espera solo sus tablas', () => {
   it('AdminPanel publica por tabla y el esqueleto es por pestaña', () => {
     const panel = read('../components/AdminPanel.jsx');
     expect(panel).toContain('const publishTable = async (t) => {');
-    expect(panel).toContain('const tabLoading = loading && !isAdminTabReady(tab, loadedTables);');
+    // 14 dic 2026: el esqueleto ya no depende del flag global de
+    // carga (al cambiar de pestaña pintaba vacía un instante).
+    expect(panel).toContain('const tabLoading = !isAdminTabReady(tab, loadedTables);');
     expect(panel).toContain('{tabLoading &&');
     expect(panel).not.toContain('setData(Object.assign({}, ...patches));');
   });

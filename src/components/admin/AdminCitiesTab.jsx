@@ -87,7 +87,7 @@ export default function AdminCitiesTab({
                 else await sb.patch("cities", cityForm.id, payload);
                 onToast(cityForm._new ? "Ciudad creada" : "Ciudad actualizada");
                 setCityForm(null);
-                await useDataStore.getState().refreshCities();
+                await useDataStore.getState().refreshCities(true); // forzado: se acaba de editar una ciudad
                 await load("cities");
               } catch (e) { onToast("Error: " + e.message); } finally { setSaving(false); }
             }} disabled={saving || !cityForm.name || !cityForm.slug} style={{ flex: 2, padding: 14, background: (saving || !cityForm.name || !cityForm.slug) ? "#9CA3AF" : "#1A7A5E", border: "none", borderRadius: 12, fontWeight: 700, fontSize: 15, color: "#fff", cursor: "pointer", fontFamily: "inherit" }}>{saving ? "Guardando…" : "Guardar"}</button>

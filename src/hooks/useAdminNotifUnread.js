@@ -46,6 +46,10 @@ export function useAdminNotifUnread() {
       }
       inFlight = true;
       try {
+        // Token vigente (14 dic 2026): con la app viva horas el JWT
+        // vence y el chequeo leía 401 en silencio cada 30 s. Con el
+        // token fresco esto no toca la red (solo lee el exp).
+        await sb.ensureFreshSession?.().catch(() => false);
         // Solo lo posterior a la marca, filtrado en servidor (tanda 2
         // de la auditoría de desperdicio): el ciclo normal ya no
         // descarga 90 filas cada 30 s. El intervalo no se alarga.
@@ -66,6 +70,9 @@ export function useAdminNotifUnread() {
     check();
     const interval = setInterval(() => {
       if (document.hidden) return; // no sondear en segundo plano
+      // Con la lista abierta no hace falta sondear: ella misma está
+      // leyendo las tres fuentes y marca visto al cargar.
+      if (window.location.pathname.endsWith('/admin_notifs')) return;
       check();
     }, 30000);
 

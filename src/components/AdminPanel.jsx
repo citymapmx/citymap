@@ -7,7 +7,7 @@ import Icon from "./ui/Icon.jsx";
 import Uploader from "./Uploader.jsx";
 import { useGMaps } from "./GMap.jsx";
 import { ANALYTICS_PERIODS, activityByBiz, analyticsBuckets, analyticsInPeriod, analyticsPeriodRange, countAnalyticsByType } from "../lib/businessAnalytics.js";
-import { isAdminTabReady, fetchAnalyticsPages } from "../lib/adminLoad.js";
+import { isAdminTabReady, missingAdminTables, fetchAnalyticsPages } from "../lib/adminLoad.js";
 
 // Select ligero para la lista de experiencias del Admin (optimización
 // Admin 24 nov 2026, PR #465): solo lo que lee la lista (título, galería,
@@ -67,7 +67,6 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
   const LT = T.dark ? { text: "#0F1A14", sub: "#5A6872", border: "#E5E7EB", white: "#FFFFFF", bg: "#F7F8F6", green: "#000000", shadow: "0 2px 8px rgba(0,0,0,.05)" } : T;
   const [tab, setTab] = useState("welcome");
   const [data, setData] = useState({ biz: [], events: [], experiences: [], promos: [], coupons: [], raffles: [], banners: [], cities: [], categories: [], city_categories: [], analytics: [], reservations: [], claims: [] });
-  const [loading, setLoading] = useState(true);
   // Carga progresiva (13 dic 2026, «tardó muchísimo» al entrar): qué
   // tablas ya llegaron y se publicaron. Cada pestaña espera solo las
   // suyas (lib/adminLoad.js); Inicio no espera ninguna.
@@ -92,6 +91,10 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
 
   // «Todo el tiempo» ya descargado: no se vuelve a pedir.
   const analyticsFullRef = useRef(false);
+  // Tablas ya pedidas en esta sesión del panel (14 dic 2026): cada
+  // pestaña pide solo las suyas al abrirse y no se repiten al
+  // volver. Abrir el Admin en Inicio ya no descarga las 13 tablas.
+  const requestedTablesRef = useRef(new Set());
 
   // Actividad paginada por offset de PostgREST, 1000 por página, en
   // paralelo especulativo (13 dic 2026): en serie eran 4+ rondas
@@ -157,7 +160,6 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
   };
 
   const load = useCallback(async (table) => {
-    setLoading(true);
     try {
       // Token vigente antes de la oleada (13 dic 2026): con la app
       // viva horas sin recargar (#715/#718/#732) el access_token
@@ -176,6 +178,8 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
       // Antes un solo Promise.all dejaba el Admin en esqueleto hasta
       // la última de las 13 tablas, aunque Inicio no lee ni un dato.
       const publishTable = async (t) => {
+        requestedTablesRef.current.add(t);
+        requestedTablesRef.current.add(t === "analytics-all" ? "analytics" : t);
         const patch = await loadTable(t);
         if (Object.keys(patch).length) setData(prev => ({ ...prev, ...patch }));
         const loadedKey = t === "analytics-all" ? "analytics" : t;
@@ -183,7 +187,18 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
       };
       if (table) {
         const tables = Array.isArray(table) ? table : [table];
-        await Promise.all(tables.map(t => publishTable(t)));
+        // Un fallo en una tabla marca esa tabla cargada (su pestaña
+        // pinta con lo que haya) y avisa una vez; las demás siguen.
+        let toasted = false;
+        await Promise.all(tables.map(async (t) => {
+          try {
+            await publishTable(t);
+          } catch (e) {
+            const loadedKey = t === "analytics-all" ? "analytics" : t;
+            setLoadedTables(prev => (prev.has(loadedKey) ? prev : new Set(prev).add(loadedKey)));
+            if (!toasted) { toasted = true; onToast("Error cargando datos"); }
+          }
+        }));
         return;
       }
       // mercadolibre_products se pedía y se descartaba (no iba a `data`):
@@ -206,13 +221,20 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
       }));
     } catch (e) {
       onToast("Error cargando datos");
-    } finally {
-      setLoading(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Carga por pestaña (14 dic 2026): al abrir una pestaña se piden
+  // solo las tablas que lee y que aún no se han pedido en esta
+  // sesión del panel. Inicio/Push: cero consultas. Antes el montaje
+  // descargaba las 13 tablas aunque no se abriera ninguna pestaña
+  // de datos (277 KB en el cable + actividad paginada, medido el
+  // 13 dic), y en gama baja eso se sentía en toda la app.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    const missing = missingAdminTables(tab, requestedTablesRef.current);
+    if (missing.length) load(missing);
+  }, [tab]);
 
   // «Todo el tiempo» (detalle de actividad) pide la historia completa una
   // sola vez; los demás periodos ya vienen con los 90 días.
@@ -223,9 +245,10 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
 
   // El Resumen general muestra todo el tiempo por defecto: la primera vez
   // que se abre el Panel se pide la historia completa (una sola vez, por
-  // analyticsFullRef). La carga inicial sigue siendo solo 90 días para el
-  // detalle de actividad; con los datos completos, los periodos del
-  // resumen se filtran en cliente con analyticsInPeriod.
+  // analyticsFullRef; missingAdminTables ya la pide como analytics-all
+  // sin descargar antes los 90 días, y este efecto cubre el caso de
+  // haber pasado primero por Actividad). Con los datos completos, los
+  // periodos del resumen se filtran en cliente con analyticsInPeriod.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (tab === "dashboard" && !analyticsFullRef.current) load("analytics-all");
@@ -289,7 +312,11 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
   // Esqueleto solo si a ESTA pestaña aún le faltan tablas (carga
   // progresiva): Inicio entra al instante y una recarga tras editar
   // ya no blanquea el panel entero mientras vuelve su tabla.
-  const tabLoading = loading && !isAdminTabReady(tab, loadedTables);
+  // Esqueleto mientras falten tablas de ESTA pestaña, sin depender
+  // del flag global de carga: al cambiar de pestaña el primer
+  // render ya sabe que faltan datos y no pinta la pestaña vacía un
+  // instante antes de que el efecto dispare la petición.
+  const tabLoading = !isAdminTabReady(tab, loadedTables);
 
   return <div style={{ position: "fixed", inset: 0, background: "#F7F8F6", zIndex: 9999, display: "flex", flexDirection: "column", fontFamily: "'DM Sans',system-ui,sans-serif", overflowY: "auto" }}>
     <div style={{ background: "linear-gradient(135deg, #111827 0%, #000000 100%)", padding: "52px 16px 0", flexShrink: 0 }}>

@@ -1,13 +1,21 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Icon from './ui/Icon.jsx';
 import { sb } from '../lib/supabase.js';
-import { loadAdminNotifItems, markAdminNotifsSeen, ADMIN_NOTIFS_DISMISSED_KEY } from '../lib/adminNotifs.js';
+import { loadAdminNotifItems, markAdminNotifsSeen, readCachedAdminNotifs, ADMIN_NOTIFS_DISMISSED_KEY } from '../lib/adminNotifs.js';
 import { useUIStore } from '../store/useUIStore.js';
 import { safeAreaTop } from '../lib/safeArea.js';
 
 export default function AdminNotifs({ T, onBack }) {
-  const [loading, setLoading] = useState(true);
-  const [notifs, setNotifs] = useState([]);
+  // Pintar al instante lo último conocido (14 dic 2026, Jonathan:
+  // se quedaba en «Cargando actividad...»): la caché del
+  // dispositivo entra en el primer render y la red refresca por
+  // detrás. «Cargando» solo sale en la primera apertura sin caché,
+  // y aun así cada fuente pinta en cuanto llega (onPartial).
+  const cachedRef = useRef(null);
+  if (cachedRef.current === null) cachedRef.current = readCachedAdminNotifs();
+  const [notifs, setNotifs] = useState(cachedRef.current);
+  const [loading, setLoading] = useState(cachedRef.current.length === 0);
+  const [loadError, setLoadError] = useState(false);
   const [dismissed, setDismissed] = useState(() => {
     try { return JSON.parse(localStorage.getItem(ADMIN_NOTIFS_DISMISSED_KEY)) || []; }
     catch { return []; }
@@ -24,13 +32,25 @@ export default function AdminNotifs({ T, onBack }) {
 
   const loadData = async () => {
     try {
-      setLoading(true);
-      setNotifs(await loadAdminNotifItems(sb));
+      setLoadError(false);
+      if (notifs.length === 0) setLoading(true);
+      // Token vigente antes de leer (14 dic 2026): con la app viva
+      // horas el access_token vence y profiles/analytics responden
+      // 401; el Admin ya lo renueva (#736) y aquí faltaba. Si el
+      // refresco falla de forma transitoria se pide igual.
+      await sb.ensureFreshSession?.().catch(() => false);
+      setNotifs(await loadAdminNotifItems(sb, {
+        onPartial: (items) => { if (items.length) { setNotifs(items); setLoading(false); } },
+      }));
       // Lo que haya llegado mientras cargaba también quedó visto.
       markAdminNotifsSeen();
       useUIStore.getState().setUnreadAdminNotifCount(0);
     } catch (e) {
       console.error("Error loading notifs", e);
+      // Error visible con reintento, no «Cargando» eterno ni «No
+      // hay actividad» mintiendo. Con caché pintada se queda la
+      // lista y el aviso va arriba de ella.
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -81,6 +101,12 @@ export default function AdminNotifs({ T, onBack }) {
       </div>
 
       <div style={{ padding: "20px" }}>
+        {loadError && (
+          <div style={{ textAlign: "center", padding: "16px 0 24px", color: T.sub }}>
+            <div style={{ marginBottom: 12 }}>No se pudo cargar la actividad.</div>
+            <button onClick={loadData} className="press" style={{ background: T.white, border: `1.5px solid ${T.border}`, borderRadius: 999, padding: "8px 18px", color: T.text, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>Reintentar</button>
+          </div>
+        )}
         {loading ? (
           <div style={{ textAlign: "center", padding: "40px 0", color: T.sub }}>Cargando actividad...</div>
         ) : notifs.filter(n => !dismissed.includes(n.id)).length === 0 ? (

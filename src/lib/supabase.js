@@ -68,8 +68,12 @@ const sb = {
     try { return normalizeStoreOptionsInData(JSON.parse(text)); } catch { return { message: text }; }
   },
 
-  async get(table, params = "") {
-    const r = await fetchWithTimeout(`${_REST}/${table}${params}`, { headers: sb.restHeaders() });
+  // `timeoutMs` opcional (14 dic 2026, rendimiento general): lecturas
+  // chicas que el usuario está mirando (notificaciones de Admin) no
+  // deben colgar 15 s por fuente antes de pintar algo; quien llama
+  // puede pedir un tope más corto. Sin argumento, el de siempre.
+  async get(table, params = "", timeoutMs = undefined) {
+    const r = await fetchWithTimeout(`${_REST}/${table}${params}`, { headers: sb.restHeaders() }, timeoutMs);
     const d = await sb._json(r);
     if (!r.ok) throw new Error(d?.message || d?.hint || d?.error || `HTTP ${r.status}`);
     return d ?? [];
@@ -237,6 +241,9 @@ const sb = {
     sb._token = null;
     localStorage.removeItem("cg_t");
     localStorage.removeItem("cg_r");
+    // La caché de notificaciones de Admin (14 dic 2026) es de la
+    // sesión admin: fuera al cerrar sesión.
+    try { localStorage.removeItem("admin_notifs_cache_v1"); } catch { /* sin almacenamiento */ }
   },
   // ── Recuperación de contraseña ──
   // Envía el correo de restablecimiento a `email` con el enlace de vuelta

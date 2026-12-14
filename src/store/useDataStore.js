@@ -114,6 +114,36 @@ let googleRatingsInFlight = null;
 let experienceDescriptionsInFlight = null;
 let experienceDescriptionsKey = null;
 
+// Frescura en sesión (14 dic 2026, Jonathan: «todo en general lo
+// estoy sintiendo más lento» y «al cambiar la ciudad también se
+// siente pesado»). Medido en vivo: cada consulta a Supabase tarda
+// ~0,6–1,1 s desde la VM y la oleada de ciudad son ~13 consultas
+// (cities, eventos, pines x2, banners, categories, city_categories,
+// favoritos globales, experiencias, rifas, promos, cupones +
+// destacados). Cambiar de ciudad y volver a la anterior un minuto
+// después repetía la oleada ENTERA aunque todo siguiera en
+// memoria/caché, compitiendo con el pintado en un gama baja.
+// - Tablas globales (cities/categories/city_categories/favoritos
+//   globales): no dependen de la ciudad; dentro de 5 min en la
+//   misma sesión se reusan las filas crudas ya leídas (las
+//   categorías se re-filtran por ciudad en cliente, como siempre).
+// - Oleada de ciudad: si esa ciudad ya cargó completa hace menos
+//   de 3 min en esta sesión y su caché local está completa/fresca
+//   (fast-path), volver a ella no re-dispara la oleada: pinta la
+//   caché y listo. loadData() sin ciudad explícita (arranque,
+//   cierre del Admin tras editar, reintentos) SIEMPRE revalida.
+export const GLOBAL_TABLES_FRESH_MS = 5 * 60 * 1000;
+export const CITY_WAVE_FRESH_MS = 3 * 60 * 1000;
+let citiesLoadedAt = 0;
+let categoriesRaw = null;
+let categoriesLoadedAt = 0;
+let cityCategoriesRaw = null;
+let cityCategoriesLoadedAt = 0;
+let globalFavsLoadedAt = 0;
+const cityWaveLoadedAt = new Map();
+const homeHighlightsByCity = new Map();
+const isFreshAt = (loadedAt, ttlMs) => loadedAt > 0 && Date.now() - loadedAt < ttlMs;
+
 const updateCityCache = (key, updates) => {
   try {
     const existing = JSON.parse(localStorage.getItem(key) || "{}");
@@ -287,14 +317,23 @@ export const useDataStore = create((set, get) => ({
     })();
     return googleRatingsInFlight;
   },
-  refreshCities: async () => {
+  refreshCities: async (force = false) => {
     if(citiesRefreshPromise) return citiesRefreshPromise;
+    // Ciudades frescas en sesión: no re-descargar la tabla en cada
+    // cambio de ciudad ni al abrir el selector (14 dic 2026). El
+    // Admin fuerza tras editar una ciudad (refreshCities(true)).
+    if(!force && get().cities.length > 0 && isFreshAt(citiesLoadedAt, GLOBAL_TABLES_FRESH_MS)) {
+      return get().cities;
+    }
     citiesRefreshPromise=(async()=>{
       try {
         const rows=await sb.get('cities',`?select=${CITIES_SELECT}&order=name.asc`);
         if(!Array.isArray(rows)) throw new Error('Invalid cities response');
         const cities=rows.filter(Boolean);
-        set({cities});
+        citiesLoadedAt = Date.now();
+        // Rapidez H11: si son las mismas no se publica un arreglo
+        // nuevo (re-renderizaba selector, detección GPS y home).
+        if (!sameRows(get().cities, cities)) set({cities});
         updateMetroZones(cities);
         return cities;
       } catch(error) {
@@ -724,6 +763,13 @@ export const useDataStore = create((set, get) => ({
 
   loadHomeHighlights: (targetCity) => {
     if (!targetCity || get().mapPinsCity !== targetCity || get().highlightsCity === targetCity) return Promise.resolve();
+    // Destacados de esta ciudad ya leídos en la sesión (14 dic
+    // 2026): volver a la ciudad no repite sus 2 consultas.
+    const cachedHighlights = homeHighlightsByCity.get(targetCity);
+    if (cachedHighlights && isFreshAt(cachedHighlights.at, CITY_WAVE_FRESH_MS)) {
+      set({ homeHighlights: cachedHighlights.rows, highlightsCity: targetCity });
+      return Promise.resolve();
+    }
     if (highlightRequests.has(targetCity)) return highlightRequests.get(targetCity);
     const request = (async () => {
       try {
@@ -757,7 +803,9 @@ export const useDataStore = create((set, get) => ({
         // El horario se parsea como en loadCityPins: PostgREST lo puede
         // devolver como texto y la ficha lo espera como objeto.
         const unique = new Map([...rated, ...favorites].map(b => [b.id, { ...b, photos: get().parseJSON(b.photos), schedule: get().parseJSON(b.schedule) }]));
-        set({ homeHighlights: Array.from(unique.values()), highlightsCity: targetCity });
+        const highlightRows = Array.from(unique.values());
+        homeHighlightsByCity.set(targetCity, { rows: highlightRows, at: Date.now() });
+        set({ homeHighlights: highlightRows, highlightsCity: targetCity });
       } catch (e) {
         console.warn("Error fetching home highlights", e);
       }
@@ -902,7 +950,7 @@ export const useDataStore = create((set, get) => ({
     if (rawTarget && prevCity && rawTarget !== prevCity) {
       businessLoadId++;
       cityPinsLoadId++;
-      set({ dbReady: false, events: [], experiences: [], banners: [], promos: [], coupons: [], mapPins: [], cityPins: [], cityPinsCity: null, mapPinsCity: null, timeBasedBiz: [], timeBasedBizCity: null, homeHighlights: [], highlightsCity: null, topLugares: [], topLugaresCity: null, initialBizCount: null });
+      set({ dbReady: false, events: [], experiences: [], banners: [], promos: [], coupons: [], raffles: [], mapPins: [], cityPins: [], cityPinsCity: null, mapPinsCity: null, timeBasedBiz: [], timeBasedBizCity: null, homeHighlights: [], highlightsCity: null, topLugares: [], topLugaresCity: null, initialBizCount: null });
     }
 
     // Instant synchronous cache restoration before any network call
@@ -951,6 +999,7 @@ export const useDataStore = create((set, get) => ({
             set({ experiences: slimEx });
             if (hadDescriptions) updateCityCache(cacheKey, { ex: slimEx });
           }
+          if (c.r) set({ raffles: c.r.filter(Boolean) });
           if (c.p) set({ promos: c.p.filter(Boolean) });
           if (c.c) set({ coupons: c.c.filter(Boolean) });
           if (c.bn) set({ banners: c.bn.filter(Boolean) });
@@ -1225,7 +1274,10 @@ export const useDataStore = create((set, get) => ({
           }
 
           if (Array.isArray(r)) {
-            if (!sameRows(get().raffles, r)) updates.raffles = r;
+            if (!sameRows(get().raffles, r)) {
+              updates.raffles = r;
+              cacheUpdates.r = r;
+            }
           }
           if (Array.isArray(p)) {
             if (!sameRows(get().promos, p)) {
@@ -1262,10 +1314,34 @@ export const useDataStore = create((set, get) => ({
       // guardada se borraban con vacíos (nov 2026, sin internet). Solo se
       // aplican los fetches que tuvieron éxito (Array).
       const pBanners = sb.get("banners", `?active=eq.true&city_slug=in.(${bannerCities.join(',')})`).catch(() => {coreError=true;return null;});
-      const pCats = sb.get("categories", "?active=eq.true&order=sort_order.asc").catch(() => {coreError=true;return null;});
-      const pCityCats = sb.get("city_categories").catch(() => {coreError=true;return null;});
+      // Tablas globales frescas en sesión (14 dic 2026): categories,
+      // city_categories y favoritos globales no dependen de la
+      // ciudad; re-descargarlos en cada cambio eran 3 rondas más
+      // compitiendo con el pintado. Se reusan las filas crudas y
+      // abajo se re-filtran por ciudad igual que con red. El select
+      // además va recortado a lo que el store lee (antes select=*).
+      // Solo el cambio de ciudad (override explícito) reusa: el
+      // arranque y el cierre del Admin tras editar llaman loadData()
+      // sin argumento y deben ver el cambio al momento.
+      const reuseGlobals = Boolean(cityOverride);
+      const pCats = (reuseGlobals && categoriesRaw && isFreshAt(categoriesLoadedAt, GLOBAL_TABLES_FRESH_MS))
+        ? Promise.resolve(categoriesRaw)
+        : sb.get("categories", "?select=slug,name,icon,emoji,img_url,subtitle,sort_order&active=eq.true&order=sort_order.asc")
+            .then(rows => { if (Array.isArray(rows)) { categoriesRaw = rows; categoriesLoadedAt = Date.now(); } return rows; })
+            .catch(() => {coreError=true;return null;});
+      const pCityCats = (reuseGlobals && cityCategoriesRaw && isFreshAt(cityCategoriesLoadedAt, GLOBAL_TABLES_FRESH_MS))
+        ? Promise.resolve(cityCategoriesRaw)
+        : sb.get("city_categories", "?select=city_slug,category_slug")
+            .then(rows => { if (Array.isArray(rows)) { cityCategoriesRaw = rows; cityCategoriesLoadedAt = Date.now(); } return rows; })
+            .catch(() => {coreError=true;return null;});
       const pCities = currentCities && currentCities.length > 0 ? Promise.resolve(currentCities) : sb.get("cities", `?select=${CITIES_SELECT}&order=name.asc`).catch(() => null);
-      const pFavs = sb.rpc("get_global_favs").catch(() => sb.get("favorites")).catch(() => null);
+      // Favoritos globales: conteos para tarjetas; dentro de 5 min
+      // en sesión se queda el mapa ya publicado (null = no tocar).
+      const pFavs = (reuseGlobals && isFreshAt(globalFavsLoadedAt, GLOBAL_TABLES_FRESH_MS))
+        ? Promise.resolve(null)
+        : sb.rpc("get_global_favs").catch(() => sb.get("favorites"))
+            .then(rows => { if (Array.isArray(rows)) globalFavsLoadedAt = Date.now(); return rows; })
+            .catch(() => null);
 
       // Solo lo que necesita la primera pantalla: banners, categorías,
       // ciudades, favoritos y los primeros 20 negocios. El resto (la lista
@@ -1343,7 +1419,10 @@ export const useDataStore = create((set, get) => ({
         } catch (cacheErr) { console.error(cacheErr); }
       }
 
-      if(get().mapPinsCity===targetCity)set({ dbReady: true, dbError: coreError, homeCoreCity:targetCity,homeCoreError:coreError || get().homeCoreError });
+      if(get().mapPinsCity===targetCity){
+        set({ dbReady: true, dbError: coreError, homeCoreCity:targetCity,homeCoreError:coreError || get().homeCoreError });
+        if (!coreError) cityWaveLoadedAt.set(targetCity, Date.now());
+      }
     } catch (err) {
       console.warn("loadData error", err);
       set({ dbError: true, dbReady: true,homeCoreError:true });
@@ -1364,6 +1443,26 @@ export const useDataStore = create((set, get) => ({
     // no se toca: homeCoreCity ya se fijó arriba por el fast-path y
     // dbReady/mapPinsCity/initialBizCount también (restauración
     // síncrona), así que su gate ya está satisfecho antes de la oleada.
+    // Volver a una ciudad cargada hace <3 min en esta sesión
+    // (14 dic 2026): la caché completa ya restauró todo y el gate
+    // del splash está satisfecho; re-disparar las ~13 consultas de
+    // la oleada solo competía con el pintado en gama baja. Solo
+    // con ciudad explícita distinta de la actual (cambio de
+    // ciudad / GPS / ruta): el arranque y el cierre del Admin
+    // llaman loadData() sin argumento y siempre revalidan, así una
+    // edición se ve al salir; repetir la misma ciudad también
+    // revalida como siempre (revalidación diferida).
+    if (fastPathTaken && cityOverride && prevCity && prevCity !== rawTarget && isFreshAt(cityWaveLoadedAt.get(rawTarget) || 0, CITY_WAVE_FRESH_MS)) {
+      // Los pines completos de la ciudad pueden seguir en IndexedDB
+      // frescos (6 h): loadCityPins pinta eso sin red en el caso
+      // normal y solo pide si venció o la zona creció.
+      get().loadCityPins(rawTarget);
+      inFlightLoadPromise = Promise.resolve();
+      inFlightLoadPromise.then(() => {
+        if (inFlightCity === rawTarget) { inFlightLoadPromise = null; inFlightCity = null; }
+      });
+      return inFlightLoadPromise;
+    }
     if (fastPathTaken) {
       inFlightLoadPromise = scheduleDeferredRevalidation(rawTarget, runWave);
       return inFlightLoadPromise;

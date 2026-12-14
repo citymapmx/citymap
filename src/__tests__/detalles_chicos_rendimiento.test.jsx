@@ -94,11 +94,15 @@ describe('detalles chicos: trabajo que ya no corre de más', () => {
     expect(html).toBe('');
   });
 
-  it('el splash sondea cada 300 ms y deja de sondear tras el error', () => {
+  it('el splash sondea fino (100 ms) solo mientras está puesto y deja de sondear tras el error', () => {
     const src = read('../components/CityArrivalSplash.jsx');
-    expect(src).toContain('setInterval(inspect, 300)');
-    expect(src).not.toContain('setInterval(inspect, 150)');
-    expect(src).toContain('if (error) return () => clearTimeout(exitTimer);');
+    // 14 dic 2026 (cambio de ciudad pesado): el sondeo de 300 ms +
+    // el timer de salida de 100 ms añadían hasta 400 ms de pantalla
+    // negra con la ciudad ya lista. Sondeo de 100 ms acotado al
+    // splash (máx. el tope de 3 s) y salida inmediata al cumplir.
+    expect(src).toContain('setInterval(inspect, 100)');
+    expect(src).not.toContain('setInterval(inspect, 300)');
+    expect(src).toContain('if (error) return undefined;');
     // La regla de esperar a que cargue todo no se tocó.
     expect(src).toContain('shouldExitSplash({ready, error, visual, elapsedMs: elapsed})');
   });
