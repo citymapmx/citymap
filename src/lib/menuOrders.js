@@ -90,8 +90,8 @@ export const UI_STATUS_BY_DB = {
 // primera línea; los paneles lo interpretan y no lo muestran. El
 // `cliente=<uid>` es lo que permite «Mis pedidos» en Mi actividad
 // (14 dic 2026, Jonathan): la tabla real no tiene customer_user_id y
-// la RLS no deja al cliente leer menu_orders, así que /api/mis-pedidos
-// valida el JWT y devuelve solo las filas con su marcador. Un pedido
+// la RLS no deja al cliente leer menu_orders, así que la ruta consolidada
+// ?action=mis-pedidos valida el JWT y devuelve solo las filas con su marcador. Un pedido
 // de invitado no lleva marcador y no aparece en la cuenta de nadie.
 const ORDER_META_RE = /^\[citymap([^\]]*)\]\n?/;
 export function buildOrderMetaNote({ paymentMethod, orderType, currency, clientToken, customerUserId } = {}) {
@@ -337,13 +337,14 @@ export async function fetchOwnerOrders(db, bizId, { limit = 300 } = {}) {
 
 // «Mis pedidos» del cliente (14 dic 2026, Jonathan): la RLS de
 // menu_orders solo deja leer al dueño/admin, así que el cliente no
-// puede consultar la tabla directo. La ruta /api/mis-pedidos valida
+// puede consultar la tabla directo. La ruta consolidada ?action=mis-pedidos
+// (en api/delete-account.js, límite Hobby de 12 funciones) valida
 // su JWT en el servidor y devuelve solo los pedidos cuyo marcador
 // `cliente=<uid>` es el suyo (los que hizo con sesión iniciada),
 // con el estado actual que mueve el negocio en su panel.
 export async function fetchMyOrders({ token, fetchFn = fetch } = {}) {
   if (!token) throw new Error('Debes iniciar sesión');
-  const res = await fetchFn('/api/mis-pedidos', {
+  const res = await fetchFn('/api/delete-account?action=mis-pedidos', {
     headers: { Authorization: `Bearer ${token}` },
   });
   const data = await res.json().catch(() => ({}));

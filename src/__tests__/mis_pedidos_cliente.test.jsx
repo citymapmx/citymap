@@ -6,7 +6,7 @@ import {
   fetchMyOrders,
   normalizeOrderRow,
 } from '../lib/menuOrders.js';
-import handler, { orderCustomerUserId } from '../../api/mis-pedidos.js';
+import { handleMyOrders as handler, orderCustomerUserId } from '../../server/myOrders.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -14,7 +14,8 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 // con Pedidos → Clientes → Reservaciones primero (14 dic 2026,
 // Jonathan). La tabla real menu_orders no tiene customer_user_id: el
 // pedido con sesión lleva `cliente=<uid>` en el marcador de notes y
-// /api/mis-pedidos valida el JWT y devuelve solo los suyos.
+// ?action=mis-pedidos (consolidado en api/delete-account.js por el
+// límite Hobby de 12 funciones) valida el JWT y devuelve solo los suyos.
 const items = [{
   id: 'i1', quantity: 2, unitTotal: 95,
   product: { id: 'p1', name: 'Taco al pastor', price: 90 },
@@ -57,7 +58,7 @@ describe('mis pedidos: vínculo pedido ↔ cliente', () => {
       }),
     }));
     const rows = await fetchMyOrders({ token: 'jwt-cliente', fetchFn });
-    expect(fetchFn).toHaveBeenCalledWith('/api/mis-pedidos', {
+    expect(fetchFn).toHaveBeenCalledWith('/api/delete-account?action=mis-pedidos', {
       headers: { Authorization: 'Bearer jwt-cliente' },
     });
     expect(rows.map((r) => r.id)).toEqual(['o2', 'o3']);
@@ -67,7 +68,7 @@ describe('mis pedidos: vínculo pedido ↔ cliente', () => {
   });
 });
 
-describe('mis pedidos: ruta /api/mis-pedidos', () => {
+describe('mis pedidos: ruta consolidada ?action=mis-pedidos', () => {
   const originalFetch = globalThis.fetch;
   const originalEnv = { ...process.env };
   afterEach(() => {
@@ -128,6 +129,12 @@ describe('mis pedidos: ruta /api/mis-pedidos', () => {
     expect(ordersCall).toContain(encodeURIComponent('*cliente=user-123*'));
     expect(ordersCall).not.toContain('customer_phone');
     expect(ordersCall).not.toContain('customer_name');
+  });
+
+  it('sin función nueva: se despacha desde delete-account (límite Hobby 12/12)', () => {
+    const api = read('../../api/delete-account.js');
+    expect(api).toContain("req.query?.action === 'mis-pedidos'");
+    expect(api).toContain('handleMyOrders(req, res)');
   });
 
   it('orderCustomerUserId lee solo el marcador de la primera línea', () => {
