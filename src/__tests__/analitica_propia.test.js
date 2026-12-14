@@ -10,7 +10,7 @@ import {
   normalizeSearchTerm,
   sectionFromPath,
 } from '../lib/siteAnalytics.js';
-import { ADMIN_TAB_TABLES, isAdminTabReady, missingAdminTables } from '../lib/adminLoad.js';
+import { ADMIN_TAB_TABLES, isAdminTabReady, missingAdminTables, resolveAdminTab } from '../lib/adminLoad.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -230,13 +230,17 @@ describe('analítica propia: cableado', () => {
     expect(app).toContain('lastSearchTrackedRef');
   });
 
-  it('la pestaña de Admin carga perezosa y no descarga tablas al entrar', () => {
-    expect(ADMIN_TAB_TABLES['site-analytics']).toEqual([]);
-    expect(missingAdminTables('site-analytics', new Set())).toEqual([]);
-    expect(isAdminTabReady('site-analytics', new Set())).toBe(true);
+  it('vive arriba de Actividad fusionada, perezosa y sin descargar al entrar al Admin', () => {
+    // La pestaña «📈 Visitas» se fusionó en «📊 Actividad»: el id
+    // viejo redirige y la sección pide las tablas de negocios.
+    expect(resolveAdminTab('site-analytics')).toBe('activity');
+    expect(ADMIN_TAB_TABLES['site-analytics']).toBeUndefined();
+    expect(missingAdminTables('site-analytics', new Set())).toEqual(['businesses', 'analytics']);
+    expect(isAdminTabReady('site-analytics', new Set())).toBe(false);
     const panel = read('../components/AdminPanel.jsx');
     expect(panel).toContain("lazyWithTimeout(() => import('./admin/AdminSiteAnalyticsTab.jsx'))");
-    expect(panel).toContain('["site-analytics", "📈 Visitas"]');
+    expect(panel).toContain('["activity", "📊 Actividad"]');
+    expect(panel).not.toContain('["site-analytics", "📈 Visitas"]');
     const tab = read('../components/admin/AdminSiteAnalyticsTab.jsx');
     expect(tab).toContain('aggregateSiteAnalytics');
     expect(tab).toContain('Reintentar');

@@ -7,7 +7,7 @@ import Icon from "./ui/Icon.jsx";
 import Uploader from "./Uploader.jsx";
 import { useGMaps } from "./GMap.jsx";
 import { ANALYTICS_PERIODS, activityByBiz, analyticsBuckets, analyticsInPeriod, analyticsPeriodRange, countAnalyticsByType } from "../lib/businessAnalytics.js";
-import { isAdminTabReady, missingAdminTables, fetchAnalyticsPages } from "../lib/adminLoad.js";
+import { isAdminTabReady, missingAdminTables, fetchAnalyticsPages, resolveAdminTab } from "../lib/adminLoad.js";
 import { lazyWithTimeout } from "../lib/lazyWithTimeout.js";
 import ErrorBoundary from "./ErrorBoundary.jsx";
 
@@ -54,7 +54,7 @@ function MetricCard({ label, value, icon, color, T }) {
 // lazy() pelado de las secciones. Un import() colgado al reanudar iOS
 // dejaba la pestaña en blanco para siempre (Suspense fallback null) y
 // uno fallido tras un despliegue quedaba rechazado para siempre en
-// React.lazy, así que cada toque a Actividad/Visitas volvía a tirar
+// React.lazy, así que cada toque a Actividad volvía a tirar
 // el mismo error y el boundary global remontaba toda la app. Con
 // timeout + reintentos el fallo se limpia y el boundary local de
 // abajo muestra Reintentar sin tumbar el panel.
@@ -92,12 +92,23 @@ const ADMIN_TAB_PRELOAD = {
   categories: AdminCategoriesTab,
   reservations: AdminReservationsTab,
   activity: AdminActivityTab,
-  "site-analytics": AdminSiteAnalyticsTab,
 };
-const preloadAdminTab = (id) => { ADMIN_TAB_PRELOAD[id]?.preload?.(); };
+// Actividad fusionada (14 dic 2026): la sección trae visitas arriba
+// y negocios abajo, dos chunks lazy. Al tocar la pestaña (o el
+// acceso de Inicio) se precargan AMBOS en paralelo, antes del
+// click; los datos no se piden hasta entrar a la sección. El id
+// viejo "site-analytics" redirige aquí (resolveAdminTab).
+const preloadAdminTab = (id) => {
+  if (resolveAdminTab(id) === "activity") {
+    AdminSiteAnalyticsTab.preload?.();
+    AdminActivityTab.preload?.();
+    return;
+  }
+  ADMIN_TAB_PRELOAD[id]?.preload?.();
+};
 
 // Esqueleto visible mientras baja el chunk de la pestaña (antes
-// fallback null: el toque a Actividad/Visitas dejaba el cuerpo en
+// fallback null: el toque a Actividad dejaba el cuerpo en
 // blanco y parecía que no entraba). El mismo de la carga de tablas.
 function AdminTabSkeleton() {
   return <div style={{ display: "flex", flexDirection: "column", gap: 12 }} aria-label="Cargando pestaña">{[1, 2, 3].map(i => <div key={i} style={{ background: "#fff", borderRadius: 12, height: 70, boxShadow: "0 2px 8px rgba(0,0,0,.05)" }} />)}</div>;
@@ -107,7 +118,10 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
   // Cáscara clara fija (#F7F8F6): en oscuro esta sección se queda en paleta clara
   // local para no mezclar texto claro (T.text/T.sub) sobre fondo claro.
   const LT = T.dark ? { text: "#0F1A14", sub: "#5A6872", border: "#E5E7EB", white: "#FFFFFF", bg: "#F7F8F6", green: "#000000", shadow: "0 2px 8px rgba(0,0,0,.05)" } : T;
-  const [tab, setTab] = useState("welcome");
+  const [tab, setTabState] = useState("welcome");
+  // Todo cambio de pestaña pasa por el alias: un enlace interno
+  // viejo a "site-analytics" (Visitas) cae en Actividad fusionada.
+  const setTab = useCallback((id) => setTabState(resolveAdminTab(id)), []);
   const [data, setData] = useState({ biz: [], events: [], experiences: [], promos: [], coupons: [], raffles: [], banners: [], cities: [], categories: [], city_categories: [], analytics: [], reservations: [], claims: [] });
   // Carga progresiva (13 dic 2026, «tardó muchísimo» al entrar): qué
   // tablas ya llegaron y se publicaron. Cada pestaña espera solo las
@@ -337,7 +351,7 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
   const dashAn = dashCityFilter === "all" ? data.analytics : data.analytics.filter(a => a.city_slug === "all" || (a.city_slug && a.city_slug.split(",").includes(dashCityFilter)));
   const stats = { total: dashBiz.filter(b => b.status !== "pending" && b.status !== "needs_changes").length, approved: dashBiz.filter(b => b.status === "approved").length, pending: dashBiz.filter(b => b.status === "pending" || b.status === "needs_changes").length + dashEv.filter(ev => ev.status === "pending").length, views: dashAn.filter(a => a.event_type === "view").length, whatsapp: dashAn.filter(a => a.event_type === "whatsapp").length, phone: dashAn.filter(a => a.event_type === "phone").length, website: dashAn.filter(a => a.event_type === "website").length, maps: dashAn.filter(a => a.event_type === "maps").length };
 
-  const TABS = [["welcome", "🏠 Inicio"], ["dashboard", "Panel"], ["biz", "Negocios"], ["pending", "Pendientes"], ["media", "Multimedia"], ["events", "Eventos"], ["experiences", "Experiencias"], ["promos", "Promos"], ["coupons", "Cupones"], ["raffles", "Sorteos"], ["banners", "Banners"], ["cities", "Ciudades"], ["categories", "Categorías"], ["reservations", "Reservas"], ["activity", "📊 Actividad"], ["site-analytics", "📈 Visitas"], ["push", "Push"]];
+  const TABS = [["welcome", "🏠 Inicio"], ["dashboard", "Panel"], ["biz", "Negocios"], ["pending", "Pendientes"], ["media", "Multimedia"], ["events", "Eventos"], ["experiences", "Experiencias"], ["promos", "Promos"], ["coupons", "Cupones"], ["raffles", "Sorteos"], ["banners", "Banners"], ["cities", "Ciudades"], ["categories", "Categorías"], ["reservations", "Reservas"], ["activity", "📊 Actividad"], ["push", "Push"]];
 
 
 
@@ -394,6 +408,11 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
   // render ya sabe que faltan datos y no pinta la pestaña vacía un
   // instante antes de que el efecto dispare la petición.
   const tabLoading = !isAdminTabReady(tab, loadedTables);
+  // Actividad fusionada: las visitas de arriba no esperan las tablas
+  // de negocios (piden sus filas al montarse, como en su pestaña
+  // vieja); solo el bloque de negocios de abajo muestra esqueleto
+  // mientras llegan businesses + analytics.
+  const showTabSkeleton = tabLoading && tab !== "activity";
 
   return <div data-cg-admin="1" style={{ position: "fixed", inset: 0, background: "#F7F8F6", zIndex: 9999, display: "flex", flexDirection: "column", fontFamily: "'DM Sans',system-ui,sans-serif", overflowY: "auto" }}>
     <div style={{ background: "linear-gradient(135deg, #111827 0%, #000000 100%)", padding: "52px 16px 0", flexShrink: 0 }}>
@@ -408,8 +427,8 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
     </div>
 
     <div style={{ flex: 1, overflowY: "auto", padding: "20px 16px 80px" }}>
-      {tabLoading && <AdminTabSkeleton />}
-      {!tabLoading && <ErrorBoundary resetKey={tab} autoRetry={false}>
+      {showTabSkeleton && <AdminTabSkeleton />}
+      {!showTabSkeleton && <ErrorBoundary resetKey={tab} autoRetry={false}>
 
         {/* ─ WELCOME ─ */}
         {tab === "welcome" && (
@@ -654,18 +673,27 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
           </Suspense>
         )}
 
-        {/* ─ ACTIVITY ─ */}
+        {/* ─ ACTIVIDAD FUSIONADA: visitas arriba, negocios abajo ─
+            Cada bloque conserva su chunk lazy, su esqueleto y su
+            boundary local con Reintentar: si un bloque falla, el
+            otro sigue usable sin salir de la sección. */}
         {tab === "activity" && (
-          <Suspense fallback={<AdminTabSkeleton />}>
-            <AdminActivityTab data={data} sb={sb} load={load} onToast={onToast} T={T} onOpenAnalytics={(id) => { openAnalytics(id, "activity"); setTab("analytics"); }} />
-          </Suspense>
-        )}
-
-        {/* ─ ANALÍTICA PROPIA ─ */}
-        {tab === "site-analytics" && (
-          <Suspense fallback={<AdminTabSkeleton />}>
-            <AdminSiteAnalyticsTab sb={sb} />
-          </Suspense>
+          <div>
+            <ErrorBoundary resetKey="activity-visitas" autoRetry={false}>
+              <Suspense fallback={<AdminTabSkeleton />}>
+                <AdminSiteAnalyticsTab sb={sb} />
+              </Suspense>
+            </ErrorBoundary>
+            <div style={{ marginTop: 32 }}>
+              <ErrorBoundary resetKey="activity-negocios" autoRetry={false}>
+                {tabLoading ? <AdminTabSkeleton /> : (
+                  <Suspense fallback={<AdminTabSkeleton />}>
+                    <AdminActivityTab data={data} sb={sb} load={load} onToast={onToast} T={T} onOpenAnalytics={(id) => { openAnalytics(id, "activity"); setTab("analytics"); }} />
+                  </Suspense>
+                )}
+              </ErrorBoundary>
+            </div>
+          </div>
         )}
 
         {/* ─ PUSH ─ */}

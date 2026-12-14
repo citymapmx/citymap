@@ -1,7 +1,8 @@
 // Foto de ciudad que se disuelve (11 dic 2026, preview aprobada por
-// Jonathan): empieza completa debajo de la barra sólida, sin velo que
-// la lave, y solo los últimos 110 px se funden con el fondo real.
-// Sin foto o en búsqueda, el hero conserva la geometría anterior.
+// Jonathan): empieza completa debajo de la barra superior, sin velo
+// que la lave, y solo el tramo final se funde con el fondo real.
+// Compacta desde el 14 dic 2026 (210 px, disolución 84 px, clima
+// dentro de la píldora). Sin foto no se reserva el alto de la foto.
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -40,17 +41,17 @@ function render(props = {}) {
 }
 
 describe('hero con foto que se disuelve abajo', () => {
-  it('medidas de la preview aprobada: foto 280 px, disolución 110 px', () => {
-    expect(HERO_PHOTO_HEIGHT).toBe(280);
-    expect(HERO_PHOTO_DISSOLVE_HEIGHT).toBe(110);
+  it('medidas compactas (14 dic 2026): foto 210 px, disolución 84 px', () => {
+    expect(HERO_PHOTO_HEIGHT).toBe(210);
+    expect(HERO_PHOTO_DISSOLVE_HEIGHT).toBe(84);
   });
 
   it('en claro la foto empieza bajo la barra, sin velo lavado y se disuelve al fondo', () => {
     const html = render({ dark: false });
     expect(html).toContain('top:calc(env(safe-area-inset-top, 0px) + 50px)');
-    expect(html).toContain('height:280px');
-    expect(html).toContain('mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 110px), transparent 100%)');
-    expect(html).toContain('-webkit-mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 110px), transparent 100%)');
+    expect(html).toContain('height:210px');
+    expect(html).toContain('mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 84px), transparent 100%)');
+    expect(html).toContain('-webkit-mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 84px), transparent 100%)');
     // El velo parejo anterior ya no lava la foto en este diseño.
     expect(html).not.toContain('rgba(0,0,0,0.48) 0%');
     // Saludo centrado (11 dic 2026, Jonathan) con sombra fuerte y
@@ -65,26 +66,26 @@ describe('hero con foto que se disuelve abajo', () => {
 
   it('en oscuro usa la misma disolución por máscara y textos claros legibles', () => {
     const html = render({ dark: true, T: getT(true) });
-    expect(html).toContain('mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 110px), transparent 100%)');
+    expect(html).toContain('mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 84px), transparent 100%)');
     expect(html).not.toContain('rgba(0,0,0,0.40) 0%');
     expect(html).toMatch(/background:rgba\(0,0,0,0\.55\).*color:#fff/);
     expect(html).toContain('backdrop-filter:blur(6px)');
   });
 
-  it('el clima queda centrado sobre el fondo disuelto, con su espacio reservado', () => {
+  it('el clima va dentro de la píldora, sin línea aparte ni espacio reservado', () => {
     const hero = read('../components/home/HomeHero.jsx');
     const widget = read('../components/home/WeatherWidget.jsx');
-    expect(hero).toContain('minHeight: dissolvingPhoto ? 34 : undefined');
-    expect(hero).toContain('align="center"');
-    expect(hero).toContain('overPhoto={dissolvingPhoto ? false : undefined}');
-    expect(widget).toContain('const overPhoto = overPhotoProp ?? (Boolean(hasBg) || Boolean(dark));');
-    expect(widget).toContain('textAlign: align');
+    expect(hero).toContain('onCityClock={onCityClock} inline />');
+    expect(hero).not.toContain('minHeight: dissolvingPhoto ? 34 : undefined');
+    expect(widget).toContain('whiteSpace: "nowrap"');
+    expect(widget).toContain('data-testid="weather-widget"');
   });
 
-  it('sin foto no truena ni reserva la foto: geometría anterior', () => {
+  it('sin foto no truena ni reserva alto de foto: sin hueco grande', () => {
     const html = render({ dark: false, cityImg: null });
-    expect(html).toContain('min-height:228px');
-    expect(html).not.toContain('mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 110px)');
+    expect(html).not.toContain('min-height:228px');
+    expect(html).not.toContain('height:210px');
+    expect(html).not.toContain('mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 84px)');
     expect(html).not.toContain('guadalajara.jpg');
   });
 

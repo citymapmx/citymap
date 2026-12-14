@@ -14,11 +14,11 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 describe('foto del hero más alta (desvanecido termina más abajo)', () => {
   const hero = read('../components/home/HomeHero.jsx');
 
-  it('sin el diseño nuevo el contenedor conserva minHeight 228; con foto que se disuelve reserva barra + 280', () => {
+  it('sin foto no se reserva alto (14 dic 2026, compacto) y en búsqueda queda 228; con foto reserva barra + 210', () => {
     const m = hero.match(/ref=\{heroRef\} style=\{\{([\s\S]*?)\}\}>/);
     expect(m, 'el div del hero (ref={heroRef}) debe existir').toBeTruthy();
     expect(m[1]).toContain('HOME_TOP_BAR_HEIGHT + HERO_PHOTO_HEIGHT');
-    expect(m[1]).toContain(': 228');
+    expect(m[1]).toContain('search ? 228 : undefined');
   });
 
   it('es un mínimo, no una altura fija: el contenido puede crecer y el safe-area grande ya lo alarga', () => {
@@ -29,13 +29,13 @@ describe('foto del hero más alta (desvanecido termina más abajo)', () => {
     expect(hero).toContain('padding: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT}px) 0 0` : glassTopBar ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + 10}px) 20px 20px` : "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px"');
   });
 
-  it('la foto nueva solo se disuelve en los últimos 110 px; la máscara larga queda para búsqueda', () => {
+  it('la foto solo se disuelve en los últimos 84 px; la máscara larga queda para búsqueda', () => {
     expect(hero).toContain('maskImage: dissolvingPhoto ? `linear-gradient(180deg, #000 0%, #000 calc(100% - ${HERO_PHOTO_DISSOLVE_HEIGHT}px), transparent 100%)` : "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)"');
     expect(hero).toContain('WebkitMaskImage: dissolvingPhoto ? `linear-gradient(180deg, #000 0%, #000 calc(100% - ${HERO_PHOTO_DISSOLVE_HEIGHT}px), transparent 100%)` : "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)"');
   });
 
-  it('el marco del parallax sigue siendo 18% más alto que el hero', () => {
-    expect(hero).toContain('height: "118%"');
+  it('el marco del parallax es 24% más alto que la foto compacta (sin hueco al moverla)', () => {
+    expect(hero).toContain('height: "124%"');
     expect(hero).toContain('objectFit: "cover"');
   });
 

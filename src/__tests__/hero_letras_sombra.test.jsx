@@ -50,8 +50,8 @@ describe('hero: letras con sombra fuerte (opción A)', () => {
     expect(html).toMatch(/background:rgba\(0,0,0,0\.55\).*color:#fff/);
     expect(html).not.toContain('color:#333333');
     // Foto, disolución y buscador intactos.
-    expect(html).toContain('mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 110px), transparent 100%)');
-    expect(html).toContain('height:280px');
+    expect(html).toContain('mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 84px), transparent 100%)');
+    expect(html).toContain('height:210px');
     expect(html).toContain('margin:10px 20px 8px');
     expect(html).toContain('text-align:center');
   });
@@ -64,19 +64,17 @@ describe('hero: letras con sombra fuerte (opción A)', () => {
     expect(html).not.toContain('color:rgba(255,255,255,0.9)');
   });
 
-  it('el clima queda legible sobre la zona disuelta, centrado y con espacio reservado', () => {
+  it('el clima va blanco dentro de la píldora, sin línea aparte', () => {
     const hero = read('../components/home/HomeHero.jsx');
     const widget = read('../components/home/WeatherWidget.jsx');
-    expect(hero).toContain('align="center"');
-    expect(hero).toContain('overPhoto={dissolvingPhoto ? false : undefined}');
-    expect(hero).toContain('minHeight: dissolvingPhoto ? 34 : undefined');
-    // Color del tema (oscuro en claro, blanco en oscuro) sin sombra.
-    expect(widget).toContain("color: overPhoto ? '#fff' : T.text");
+    expect(hero).toContain('onCityClock={onCityClock} inline />');
+    expect(hero).not.toContain('minHeight: dissolvingPhoto ? 34 : undefined');
+    expect(widget).toContain('color: "#fff"');
   });
 
   it('sin foto no truena ni lleva la sombra fuerte: hero como estaba', () => {
     const html = render({ dark: false, cityImg: null });
-    expect(html).toContain('min-height:228px');
+    expect(html).not.toContain('min-height:228px');
     expect(html).not.toContain(SALUDO_SOMBRA);
     expect(html).toContain(SUB_PILDORA);
     expect(html).not.toContain('color:#6B7280');

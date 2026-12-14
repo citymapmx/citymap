@@ -9,10 +9,12 @@
 // simplemente no se pinta: sin error visible ni botón de reintentar.
 //
 // Variante mínima (8 dic 2026, opción A elegida por Jonathan): solo el
-// emoji y los grados, centrado arriba del buscador en el hero. Sin
-// tarjeta, sin la condición («Despejado») y sin la línea de plan. La
-// condición solo vive en el `aria-label`, para el lector de pantalla.
-// La tarjeta grande bajo las categorías se quitó (misma fecha).
+// emoji y los grados. Sin tarjeta, sin la condición («Despejado») y
+// sin la línea de plan. La condición solo vive en el `aria-label`,
+// para el lector de pantalla. La tarjeta grande bajo las categorías
+// se quitó (misma fecha). Desde el 14 dic 2026 va DENTRO de la
+// píldora del subtítulo (`inline`), junto a la frase y con su
+// separador: ya no hay línea de clima aparte debajo de la píldora.
 //
 // El widget además alimenta el saludo y el subtítulo del héroe (8 dic
 // 2026): `onWeather({ temp, code })` para la recomendación según el
@@ -36,7 +38,7 @@ import {
   WEATHER_CACHE_TTL_MS,
 } from '../../lib/delDia.js';
 
-export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWeather, onCityClock, align = "center", overPhoto: overPhotoProp }) {
+export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWeather, onCityClock, align = "center", overPhoto: overPhotoProp, inline = false }) {
   const city = React.useMemo(
     () => (Array.isArray(cities) ? cities.find((c) => c.slug === activeCity) : undefined),
     [cities, activeCity],
@@ -176,6 +178,24 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWe
   const temp =
     typeof weather.temp === 'number' ? `${Math.round(weather.temp)}°` : null;
   if (temp === null) return null;
+
+  // Dentro de la píldora del subtítulo (14 dic 2026): en línea con la
+  // frase, blanco sobre el negro translúcido, mismo tamaño que el
+  // subtítulo y sin partirse (emoji + grados siempre juntos). El
+  // separador va aquí dentro para que sin clima no quede un «·»
+  // colgando al final de la frase.
+  if (inline) {
+    return (
+      <span
+        data-testid="weather-widget"
+        role="status"
+        aria-label={`${temp}, ${condition.label}`}
+        style={{ whiteSpace: "nowrap", fontWeight: 800, color: "#fff" }}
+      >
+        <span aria-hidden="true"> · {condition.icon}</span> {temp}
+      </span>
+    );
+  }
 
   // Sobre la foto del hero: blanco con sombra para que se lea en claro y
   // oscuro. En la foto que se disuelve el clima queda sobre el fondo ya

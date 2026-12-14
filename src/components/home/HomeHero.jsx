@@ -41,10 +41,14 @@ const CATEGORY_ICONS = {
 const categoryIcon = (id) => CATEGORY_ICONS[(id || '').trim().toLowerCase()] || 'pin';
 
 // Foto de ciudad que se disuelve (11 dic 2026, preview aprobada por
-// Jonathan): empieza completa debajo de la barra sólida, mide 280 px
-// y solo los últimos 110 px se funden con el fondo real de la página.
-export const HERO_PHOTO_HEIGHT = 280;
-export const HERO_PHOTO_DISSOLVE_HEIGHT = 110;
+// Jonathan): empieza completa debajo de la barra superior y solo el
+// tramo final se funde con el fondo real de la página. Compacta
+// (14 dic 2026, Jonathan: la imagen que inicie abajo de la barra
+// superior, héroe más compacto): 210 px en vez de 280 y disolución
+// de 84 px (misma proporción, ~40% del alto), con el clima ya dentro
+// de la píldora del subtítulo en vez de su línea aparte de 34 px.
+export const HERO_PHOTO_HEIGHT = 210;
+export const HERO_PHOTO_DISSOLVE_HEIGHT = 84;
 
 export default memo(function HomeHero({
   dark, T, t, search, setSearch,
@@ -211,22 +215,27 @@ export default memo(function HomeHero({
     {/* FOTO QUE SE DISUELVE (11 dic 2026, preview aprobada por
         Jonathan): con foto y sin búsqueda, la imagen empieza completa
         debajo de la barra de cristal (ya no queda tapada por ella), sin el
-        velo oscuro parejo que la lavaba. Mide 280 px y solo los últimos
-        110 px se disuelven hacia el fondo real mediante máscara, así el
-        final coincide en claro (fondo/aurora clara) y oscuro (base y
-        aurora) sin pintar un color fijo. Sin foto o en búsqueda se
-        conserva la geometría anterior, incluido minHeight 228. */}
-    <div ref={heroRef} style={{ position: "relative", minHeight: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + HERO_PHOTO_HEIGHT}px)` : 228, padding: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT}px) 0 0` : glassTopBar ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + 10}px) 20px 20px` : "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px", display: "flex", flexDirection: "column", background: "transparent" }}>
+        velo oscuro parejo que la lavaba. La foto arranca DEBAJO de la
+        barra superior de cristal (top = safe-area + alto de la barra,
+        nunca detrás de ella) y mide 210 px (compacta desde el 14 dic
+        2026; eran 280), disolviéndose solo en los últimos 84 px hacia
+        el fondo real mediante máscara, así el final coincide en claro
+        (fondo/aurora clara) y oscuro (base y aurora) sin pintar un
+        color fijo. Sin foto no se reserva ese alto: el héroe mide lo
+        que mide su contenido (Tepic, sin foto, sin hueco grande); en
+        búsqueda se conserva el minHeight 228 de siempre. */}
+    <div ref={heroRef} style={{ position: "relative", minHeight: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + HERO_PHOTO_HEIGHT}px)` : search ? 228 : undefined, padding: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT}px) 0 0` : glassTopBar ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + 10}px) 20px 20px` : "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px", display: "flex", flexDirection: "column", background: "transparent" }}>
 
       {hasBg && (
         <div aria-hidden="true" style={{ position: "absolute", top: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT}px)` : 0, left: 0, right: 0, height: dissolvingPhoto ? HERO_PHOTO_HEIGHT : "100%", overflow: "hidden", zIndex: 0, maskImage: dissolvingPhoto ? `linear-gradient(180deg, #000 0%, #000 calc(100% - ${HERO_PHOTO_DISSOLVE_HEIGHT}px), transparent 100%)` : "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)", WebkitMaskImage: dissolvingPhoto ? `linear-gradient(180deg, #000 0%, #000 calc(100% - ${HERO_PHOTO_DISSOLVE_HEIGHT}px), transparent 100%)` : "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)" }}>
-          <div ref={bgImgRef} style={{ position: "absolute", left: 0, right: 0, top: "-9%", height: "118%" }}>
+          <div ref={bgImgRef} style={{ position: "absolute", left: 0, right: 0, top: "-12%", height: "124%" }}>
             <OptimizedImage src={cityImg} alt="" widthRequest={800} priority srcSetWidths={SRCSET_CARD} sizes="100vw" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
           </div>
           {/* Sin velo en el diseño nuevo: la foto se ve tal cual y el
-              saludo lleva sombra; subtítulo y clima quedan sobre la
-              zona ya disuelta. El velo anterior solo se conserva en
-              búsqueda o fuera de la condición de barra de cristal. */}
+              saludo lleva sombra; la píldora del subtítulo (con el
+              clima dentro) queda sobre la zona ya disuelta. El velo
+              anterior solo se conserva en búsqueda o fuera de la
+              condición de barra de cristal. */}
           {!dissolvingPhoto && (
             <div style={{ position: "absolute", inset: 0, background: dark ? "linear-gradient(180deg, rgba(0,0,0,0.40) 0%, rgba(0,0,0,0.32) 45%, rgba(0,0,0,0.42) 100%)" : "linear-gradient(180deg, rgba(0,0,0,0.48) 0%, rgba(0,0,0,0.40) 45%, rgba(0,0,0,0.48) 100%)" }} />
           )}
@@ -241,12 +250,12 @@ export default memo(function HomeHero({
         {!search && (() => {
           // Textos centrados (11 dic 2026, Jonathan con captura de
           // Guadalajara de noche: «Quiero que esos textos estén
-          // centrados»): saludo y subtítulo heredan este textAlign;
-          // el clima se centra con align="center". Aplica igual con
-          // foto que se disuelve, sin foto y en claro/oscuro; foto,
-          // disolución y buscador intactos.
+          // centrados»): saludo y píldora del subtítulo heredan este
+          // textAlign; el clima va dentro de la píldora (14 dic
+          // 2026). Aplica igual con foto que se disuelve, sin foto
+          // y en claro/oscuro; buscador intacto.
           return (
-            <div style={{ display: "flex", flexDirection: "column", justifyContent: dissolvingPhoto ? "flex-end" : "center", minHeight: dissolvingPhoto ? HERO_PHOTO_HEIGHT : undefined, boxSizing: "border-box", marginBottom: 0, paddingTop: 0, paddingBottom: dissolvingPhoto ? 16 : 0, paddingLeft: dissolvingPhoto ? 20 : 10, paddingRight: dissolvingPhoto ? 20 : 10, textAlign: "center", position: "relative", zIndex: 10 }}>
+            <div style={{ display: "flex", flexDirection: "column", justifyContent: dissolvingPhoto ? "flex-end" : "center", minHeight: dissolvingPhoto ? HERO_PHOTO_HEIGHT : undefined, boxSizing: "border-box", marginBottom: 0, paddingTop: 0, paddingBottom: dissolvingPhoto ? 12 : 0, paddingLeft: dissolvingPhoto ? 20 : 10, paddingRight: dissolvingPhoto ? 20 : 10, textAlign: "center", position: "relative", zIndex: 10 }}>
               {/* Con barra de cristal el logo vive en la barra;
                   el del hero solo sale cuando no hay barra, para
                   no duplicarlo. */}
@@ -286,9 +295,9 @@ export default memo(function HomeHero({
                   panel): saludo blanco con sombra oscura fuerte y
                   subtítulo blanco seminegrita con sombra, en claro y
                   oscuro. Antes el subtítulo iba oscuro en claro y se
-                  perdía sobre la foto. El clima queda con el color del
-                  tema sobre la zona ya disuelta. Foto, disolución,
-                  buscador y categorías intactos; sin foto no aplica. */}
+                  perdía sobre la foto. El clima va blanco dentro de
+                  la píldora. Buscador y categorías intactos; sin
+                  foto no aplica la sombra. */}
               <h1 className="text-focus-in" style={{ fontFamily: "'Montserrat', sans-serif", fontSize: dissolvingPhoto ? "clamp(26px, 7vw, 30px)" : "clamp(22px, 5.5vw, 28px)", fontWeight: 800, lineHeight: dissolvingPhoto ? 1.08 : 1.1, margin: 0, letterSpacing: "-0.5px", color: (dark || hasBg) ? "#fff" : T.text, textShadow: dissolvingPhoto ? "0 2px 14px rgba(0,0,0,0.75), 0 1px 3px rgba(0,0,0,0.8)" : undefined }}>
                 {greeting} <span className={hasBg ? undefined : "animated-city"}>{cityName}</span>
 
@@ -300,17 +309,21 @@ export default memo(function HomeHero({
                   desenfoque, texto blanco, centrada, en claro y
                   oscuro. maxWidth 100% + boxSizing para que un
                   subtítulo largo se parta dentro de la píldora y nunca
-                  se salga de pantalla. Título y clima intactos. */}
-              <p style={{ margin: "8px auto 0 auto", alignSelf: "center", maxWidth: "100%", boxSizing: "border-box", padding: "6px 16px", borderRadius: 999, background: "rgba(0,0,0,0.55)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", boxShadow: "0 2px 10px rgba(0,0,0,0.25)", fontSize: dissolvingPhoto ? 15 : 14, fontWeight: 600, lineHeight: 1.3, color: "#fff", textAlign: "center" }}>
+                  se salga de pantalla.
+                  Clima dentro de la píldora (14 dic 2026, Jonathan):
+                  emoji y grados junto al subtítulo, sin duplicarlo
+                  fuera (la línea aparte y su espacio reservado de
+                  34 px se quitaron; el héroe queda más compacto).
+                  La letra baja un punto y escala con el ancho
+                  (clamp) para que frase + clima quepan en una línea
+                  en pantallas chicas siempre que se pueda; si la
+                  frase es larga, se parte dentro de la píldora como
+                  antes. Sin coords o sin internet, el widget no
+                  pinta nada y la píldora queda solo con la frase. */}
+              <p style={{ margin: "8px auto 0 auto", alignSelf: "center", maxWidth: "100%", boxSizing: "border-box", padding: "6px 14px", borderRadius: 999, background: "rgba(0,0,0,0.55)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", boxShadow: "0 2px 10px rgba(0,0,0,0.25)", fontSize: dissolvingPhoto ? "clamp(13px, 3.6vw, 14.5px)" : "clamp(13px, 3.6vw, 14px)", fontWeight: 600, lineHeight: 1.3, color: "#fff", textAlign: "center" }}>
                 {contextMessage}
+                <WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} inline />
               </p>
-              {/* Clima, opción A (8 dic 2026, elección de Jonathan): solo
-                  el emoji y los grados, centrado arriba del buscador.
-                  Sin tarjeta, sin condición ni línea de plan. Vive en el
-                  bloque del título, así que se oculta al buscar, como el
-                  saludo. Si no hay coords o no hay internet, no se
-                  pinta nada. */}
-              <div style={{ minHeight: dissolvingPhoto ? 34 : undefined }}><WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} align="center" overPhoto={dissolvingPhoto ? false : undefined} /></div>
             </div>
           );
         })()}
@@ -339,7 +352,10 @@ export default memo(function HomeHero({
             clima→buscador queda en 16 px y el de buscador→categorías
             pasa de 26 px a 39 px (el contenido del hero ya supera el
             `minHeight: 228`, que no se toca, y el desvanecido tampoco).
-            Medido en el render real a 390 px, claro y oscuro. */}
+            Medido en el render real a 390 px, claro y oscuro.
+            14 dic 2026: el clima entró a la píldora del subtítulo y
+            la foto compacta mide 210 px; los márgenes del buscador
+            no cambian (10 con foto que se disuelve, 16 sin ella). */}
         {/* En búsqueda con barra el margen baja de 76 a 26: el padding
             superior del hero ya creció el alto de la barra (50 px), así
             el buscador queda en la misma posición absoluta de siempre. */}
