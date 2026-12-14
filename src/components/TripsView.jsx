@@ -284,6 +284,13 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
   const setSavedExpIds = ctx?.setSavedExpIds || (() => {});
   
   const { experiences, setExperiences, dbReady } = useDataStore();
+  // Descripciones bajo demanda (13 dic 2026): ya no vienen en el
+  // arranque (131 de 142 KB gzip en Guadalajara); la búsqueda por
+  // cuerpo las necesita, así que al abrir Revista se piden y se
+  // fusionan en el store. Sin red, la búsqueda sigue por título/tema.
+  useEffect(() => {
+    if (experiences?.length) useDataStore.getState().loadExperienceDescriptions();
+  }, [experiences]);
   const routerNavigate = useNavigate();
   const location = useLocation();
   const routeParams = useParams();

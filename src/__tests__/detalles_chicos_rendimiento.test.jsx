@@ -130,7 +130,11 @@ describe('detalles chicos: trabajo que ya no corre de más', () => {
 
   it('el arranque logueado carga en paralelo lo que no depende entre sí', () => {
     const app = read('../App.jsx');
-    expect(app).toContain('const [, , , myBizLoaded, myItin] = await Promise.all([');
+    // 13 dic 2026 («tardó muchísimo»): la oleada sigue en paralelo
+    // pero ya no se espera para terminar el arranque; solo el enlace
+    // ?manage= la aguarda.
+    expect(app).toContain('const userDataPromise = Promise.all([');
+    expect(app).toContain('const myBizLoaded = initialManageParam.current');
     expect(app).toContain('loadProfileWithFixes()');
     expect(app).toContain('loadFavs(u.id)');
     expect(app).toContain('loadSavedEvents(u.id)');

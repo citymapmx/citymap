@@ -131,9 +131,16 @@ describe('INICIO-E1: el contador usa el total real, no la página', () => {
 });
 
 describe('INICIO-E3: la búsqueda de Revista por cuerpo trae las descripciones', () => {
-  it('EXPERIENCES_SELECT incluye description y description_en', () => {
+  it('las descripciones se piden bajo demanda al abrir Revista, no en el arranque', () => {
+    // 13 dic 2026: fuera de EXPERIENCES_SELECT (131 de 142 KB gzip
+    // en Guadalajara, sin uso en el inicio); TripsView las carga con
+    // loadExperienceDescriptions y la búsqueda por cuerpo sigue.
     const storeJs = readSource('../store/useDataStore.js');
-    expect(storeJs).toContain('description,description_en');
+    expect(storeJs).toContain('?select=id,description,description_en&id=in.(');
+    const select = storeJs.match(/const EXPERIENCES_SELECT = "([^"]+)";/)?.[1] || '';
+    expect(select).not.toContain('description');
+    const trips = readSource('../components/TripsView.jsx');
+    expect(trips).toContain('loadExperienceDescriptions()');
   });
 
   it('el buscador de Revista existe y alimenta searchQ (antes el estado no lo tocaba ningún input)', () => {

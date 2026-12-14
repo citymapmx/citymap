@@ -300,8 +300,18 @@ export default function AppRouter(props) {
                   ficha con el modal de Reservar ya abierto (DetailView
                   lee el sufijo de la URL). */}
               <Route path="/:city/:slug/reservar" element={<DetailView />} />
-              <Route path="/evento/:slug" element={<DetailView />} />
-              <Route path="/evento/:city/:slug" element={<DetailView />} />
+              {/* La ficha del evento es el modal de App.jsx
+                  (selectedEvent), no DetailView: montar aquí la ficha
+                  de NEGOCIO sin negocio seleccionado la hacía tronar
+                  en render (getSmartScheduleInfo(undefined)) y el
+                  ErrorBoundary sustituía Eventos tras el modal —
+                  al cerrar el evento salía «Algo salió mal /
+                  Reintentar» (13 dic 2026, Android). Sin elemento,
+                  abrir un evento tampoco descarga el chunk de
+                  DetailView. El negocio abierto desde el evento
+                  («Ofrecido por») entra por /:city/:slug, arriba. */}
+              <Route path="/evento/:slug" element={null} />
+              <Route path="/evento/:city/:slug" element={null} />
               {/* citymap.world routes (country prefix) */}
               <Route path="/:country/:city/:slug" element={<DetailView />} />
               <Route path="/:country/:city/:slug/reservar" element={<DetailView />} />

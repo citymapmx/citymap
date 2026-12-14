@@ -139,6 +139,7 @@ import { rankTopRated } from './lib/googleRatings.js';
 import { preloadCityHeroImage, preloadDetailHeroImage, preloadEventPosterImage } from './lib/heroPreload.js';
 import { getCityHeroBgImage } from './lib/cityHeroImages.js';
 import { shouldHoldSplashForSavedCity } from './lib/savedCityBoot.js';
+import { isBootFastPathReady } from './lib/bootGate.js';
 import { shouldSkipCityLoadOnRoot } from './lib/arranque.js';
 const NON_HOME_PREFIXES = ['/mapa', '/eventos', '/explorar', '/explorer', '/mis-planes', '/revista', '/experiencias', '/tours', '/negocios', '/planes', '/favoritos', '/cuenta', '/itinerarios', '/itinerario', '/plan', '/about', '/privacy', '/terms', '/admin_notifs', '/user_notifs', '/manage', '/stats', '/precios', '/lealtad', '/wallet', '/scan', '/login', '/reservar'];
 
@@ -823,19 +824,36 @@ useEffect(() => {
         })();
       }
       if (deepLinkPromise) deepLinkPromise.catch(() => {});
+      // Entrada rápida (13 dic 2026, «Ya entro pero tardó muchísimo»):
+      // loadData() restaura la caché de forma SÍNCRONA antes de
+      // devolver su promesa. Si el gate del splash ya quedó satisfecho
+      // desde la caché completa (fast-path H2), la promesa que queda es
+      // solo la revalidación diferida (idle hasta 1,5 s + oleada de
+      // red): esperarla aquí sostenía el splash en "/" hasta
+      // authChecked aunque el contenido ya estaba pintado. Con
+      // fast-path no se espera —la revalidación corre por detrás y
+      // refresca igual—; en frío o con caché vencida/incompleta se
+      // espera la red como siempre, sin soltar el splash antes.
+      const savedCitySlug = localStorage.getItem("cg_city_slug");
+      const cityLoadPromise = (async () => {
+        if (savedCitySlug) {
+          const loadPromise = loadData();
+          if (!isBootFastPathReady(useDataStore.getState(), savedCitySlug)) {
+            await loadPromise;
+          } else {
+            loadPromise.catch(() => {});
+          }
+        } else {
+          await useDataStore.getState().refreshCities();
+        }
+        // Calificaciones de Google en caché (para las tarjetas); sin
+        // await, no frena el arranque. Sin dato, la tarjeta usa el
+        // conteo propio de CityMap.
+        useDataStore.getState().loadGoogleRatings();
+      })();
       const [u] = await Promise.all([
         sb.getUser(),
-        (async () => {
-          if (localStorage.getItem("cg_city_slug")) {
-            await loadData();
-          } else {
-            await useDataStore.getState().refreshCities();
-          }
-          // Calificaciones de Google en caché (para las tarjetas); sin
-          // await, no frena el arranque. Sin dato, la tarjeta usa el
-          // conteo propio de CityMap.
-          useDataStore.getState().loadGoogleRatings();
-        })()
+        cityLoadPromise
       ]);
 
       // La carga inicial terminó: quitar la pantalla de arranque (index.html).
@@ -858,8 +876,16 @@ useEffect(() => {
         // propios e itinerarios solo dependen del id del usuario, no
         // entre sí; antes cada uno esperaba al anterior. El ajuste de
         // nombre/avatar/ciudad del perfil sí depende del perfil y va
-        // dentro de su rama. `myBizLoaded` se sigue esperando porque
-        // el enlace ?manage= de abajo lo necesita.
+        // dentro de su rama.
+        // Entrada rápida (13 dic 2026): esa oleada ya NO se espera para
+        // terminar el arranque. Nada de la primera pantalla la necesita
+        // (el botón de Admin aparece cuando llega el perfil, los
+        // corazones cuando llegan los favoritos), pero authChecked la
+        // esperaba entera y con ella el splash de "/" y la redirección
+        // a la ciudad guardada: cinco consultas más en el camino
+        // crítico de entrar. Solo el enlace ?manage= la sigue
+        // esperando, porque necesita saber si el negocio es suyo antes
+        // de decidir la ruta.
         const loadProfileWithFixes = async () => {
           let myProf = await useAuthStore.getState().loadProfile(u.id);
           if (myProf && (!myProf.name || !myProf.avatar_url) && u.user_metadata) {
@@ -880,14 +906,24 @@ useEffect(() => {
           setProfile(myProf);
           return myProf;
         };
-        const [, , , myBizLoaded, myItin] = await Promise.all([
+        const userDataPromise = Promise.all([
           loadProfileWithFixes(),
           loadFavs(u.id),
           loadSavedEvents(u.id),
           loadMyBiz(u.id),
           dbService.getUserItineraries(u.id),
-        ]);
-        useDataStore.getState().setMyItineraries(myItin);
+        ]).then(([, , , myBizLoaded, myItin]) => {
+          // Si cerró sesión mientras cargaba, lo de este usuario ya no
+          // se publica (el perfil ya se protege solo en loadProfile).
+          if (useAuthStore.getState().user?.id === u.id) {
+            useDataStore.getState().setMyItineraries(myItin);
+          }
+          return myBizLoaded;
+        });
+        userDataPromise.catch(() => {});
+        const myBizLoaded = initialManageParam.current
+          ? await userDataPromise.catch(() => [])
+          : [];
 
         // Asociar token de push al usuario recién autenticado
         if (Capacitor.isNativePlatform()) {

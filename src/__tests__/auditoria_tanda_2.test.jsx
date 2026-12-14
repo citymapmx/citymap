@@ -15,7 +15,11 @@ describe('auditoría 12 dic · tanda 2', () => {
     expect(read('../components/CountryPickerDropdown.jsx')).toContain('sb.getAll("businesses"');
     const admin = read('../components/AdminPanel.jsx');
     expect(admin).toContain('sb.getAll("businesses"');
-    expect(admin).toContain('order=created_at.asc,id.asc&limit=1000');
+    // 13 dic 2026: la actividad pagina en paralelo especulativo
+    // (fetchAnalyticsPages, rondas de 4) en vez de en serie; el
+    // orden y el tamaño de página se conservan.
+    expect(admin).toContain('fetchAnalyticsPages((offset, limit) =>');
+    expect(admin).toContain('order=created_at.asc,id.asc&limit=${limit}&offset=${offset}');
     expect(read('../services/dbService.js')).toContain('sb.getAll("analytics"');
     const landing = read('../components/store/NoMenuLanding.jsx');
     expect(landing).toContain('store_products!inner(id)');
