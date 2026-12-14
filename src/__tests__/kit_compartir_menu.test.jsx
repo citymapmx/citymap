@@ -138,15 +138,14 @@ describe('kit compartir mi menú: la hoja', () => {
     expect(html).toContain('wa.me');
   });
 
-  it('el botón vive en Mi Negocio junto a Compartir mi negocio, solo elegible', () => {
+  it('la fila ya no va en Mi Negocio (14 dic 2026); el kit no se borra', () => {
     const src = read('../components/AccountView.jsx');
-    expect(src).toContain('canShareMenuKit(b, { isOwner: true, isAdmin })');
-    expect(src).toContain('owner_menu_kit_');
-    // La rama owner_menu_kit_ va antes que owner_menu_ (prefijo).
-    expect(src.indexOf('owner_menu_kit_')).toBeLessThan(
-      src.indexOf('act.startsWith("owner_menu_")'),
-    );
-    expect(src).toContain('<MenuShareKitSheet');
+    expect(src).not.toContain('owner_menu_kit_');
+    expect(src).not.toContain('<MenuShareKitSheet');
+    const sheet = read('../components/MenuShareKitSheet.jsx');
+    expect(sheet).toContain('Compartir mi menú');
+    const lib = read('../lib/menuShareKit.js');
+    expect(lib).toContain('canShareMenuKit');
   });
 
   it('sin blur de pantalla completa en la hoja', () => {

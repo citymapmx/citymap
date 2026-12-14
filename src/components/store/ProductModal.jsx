@@ -5,6 +5,7 @@ import OptimizedImage from '../ui/OptimizedImage.jsx';
 import { useCart, calculateItemTotal } from '../../hooks/useCart.js';
 import { getProductDisplayPrice, formatMenuAmount, isVariantGroup } from '../../lib/menuPricing.js';
 import { safeAreaTop } from '../../lib/safeArea.js';
+import { useTranslation } from '../../hooks/useTranslation.js';
 import {
   getCleanOptionName,
   getOptionRules,
@@ -13,7 +14,8 @@ import {
   getOptionSelectionSummary,
 } from '../../lib/modifierRules.js';
 
-export default function ProductModal({ product, businessId, onClose, T, menuIntent }) {
+export default function ProductModal({ product, businessId, onClose, T, menuIntent, orderingBlocked = false, closedStatusText = '' }) {
+  const { t } = useTranslation();
   const [selectedOptions, setSelectedOptions] = useState({});
   const [collapsedGroups, setCollapsedGroups] = useState({});
   const [activeGroupId, setActiveGroupId] = useState(null);
@@ -123,6 +125,9 @@ export default function ProductModal({ product, businessId, onClose, T, menuInte
   };
 
   const handleAdd = () => {
+    // Cerrado con horario publicado: no se agrega (el menú se ve,
+    // pero no se puede pedir hasta que abra).
+    if (orderingBlocked) return;
     // Validate all option groups (min and max rules)
     const errors = [];
     const invalidIds = [];
@@ -582,21 +587,29 @@ export default function ProductModal({ product, businessId, onClose, T, menuInte
           paddingBottom: 'max(14px, env(safe-area-inset-bottom))',
           zIndex: 10
         }}>
-          <button 
-            onClick={handleAdd} 
-            style={{ 
-              width: '100%', 
-              background: '#18181B', 
+          {orderingBlocked && (
+            <div role="status" style={{ fontSize: 14, fontWeight: 700, color: '#92400E', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 12, padding: '10px 12px', marginBottom: 12, lineHeight: 1.45 }}>
+              {t('pedido_cerrado_titulo', 'Cerrado ahora, no se pueden hacer pedidos')}
+              {closedStatusText ? `. ${closedStatusText}` : ''}
+            </div>
+          )}
+          <button
+            onClick={handleAdd}
+            disabled={orderingBlocked}
+            aria-disabled={orderingBlocked || undefined}
+            style={{
+              width: '100%',
+              background: orderingBlocked ? '#A1A1AA' : '#18181B',
               color: '#fff', 
               border: 'none', 
               borderRadius: 16, 
               padding: '16px 20px', 
               fontSize: 16, 
               fontWeight: 700, 
-              cursor: 'pointer', 
-              display: 'flex', 
-              justifyContent: 'space-between', 
-              alignItems: 'center', 
+              cursor: orderingBlocked ? 'not-allowed' : 'pointer',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
               boxShadow: '0 4px 16px rgba(15, 23, 42, 0.25)',
               transition: 'transform 0.1s ease, opacity 0.1s ease',
               outline: 'none'
@@ -604,7 +617,7 @@ export default function ProductModal({ product, businessId, onClose, T, menuInte
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <Icon name="shopping-cart" size={20} color="#fff" />
-              <span>Agregar al carrito</span>
+              <span>{orderingBlocked ? t('pedido_cerrado_corto', 'Cerrado ahora') : 'Agregar al carrito'}</span>
             </div>
             <div style={{ fontSize: 16, fontWeight: 800 }}>
               {finalTotal > 0 

@@ -31,6 +31,7 @@ import MenuLoadingScreen, { MenuSectionSkeleton } from './MenuLoadingScreen.jsx'
 import { safeAreaTop } from '../../lib/safeArea.js';
 import { useTouchTapList } from '../../lib/touchTap.js';
 import { currencyForCity } from '../../lib/domain.js';
+import { orderingStatus } from '../../lib/orderSchedule.js';
 
 // Fila de producto memoizada (11 dic 2026, auditoría de desperdicio,
 // tanda 3, hallazgo 5): antes cada fila era JSX en línea y cualquier
@@ -406,6 +407,22 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
   }, []);
 
   const handleAddWithToast = useCallback((product, opts, instructions, qty, bizId) => {
+    // Horario de pedidos: cerrado con horario publicado no agrega
+    // (chequeo con hora fresca, por si cerró con el menú abierto).
+    if (menuIntent !== 'local') {
+      const status = orderingStatus(business, {
+        timeZone: business.timezone || CITY_TZ[business.city_slug] || 'America/Mazatlan',
+        now: new Date(),
+      });
+      if (status.blocked) {
+        if (offHoursTimer.current) clearTimeout(offHoursTimer.current);
+        setOffHoursNotice(status.statusText
+          ? `${t('pedido_fuera_horario', 'Fuera de horario de pedidos')} · ${t(status.statusText)}`
+          : t('pedido_fuera_horario', 'Fuera de horario de pedidos'));
+        offHoursTimer.current = setTimeout(() => setOffHoursNotice(''), 3500);
+        return false;
+      }
+    }
     const success = addItem(product, opts, instructions, qty, bizId);
     if (success) {
       setToastName(product.name);
@@ -413,7 +430,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
       setTimeout(() => setShowToast(false), 1800);
     }
     return success;
-  }, [addItem]);
+  }, [addItem, business, menuIntent, t]);
 
   const onAddRow = useCallback((productWithCategory, bizId) => {
     handleAddWithToast(productWithCategory, [], "", 1, bizId);
@@ -429,7 +446,10 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
   // Hora actual en la zona horaria del negocio: las secciones con horario se
   // re-evalúan cada minuto para que el menú cambie solo al llegar la hora,
   // sin recargar la página.
-  const timeZone = CITY_TZ[business.city_slug] || 'America/Mazatlan';
+  const timeZone = business.timezone
+    || CITY_TZ[business.city_slug]
+    || (cities || []).find((c) => c.slug === business.city_slug)?.timezone
+    || 'America/Mazatlan';
   const [now, setNow] = useState(() => new Date());
   // Tick de 60 s (hallazgo #8): solo re-renderiza si cambió algo que
   // depende de la hora (firma menuTimeKey). Sin cambios, el menú no se
@@ -458,6 +478,30 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
   // nov 2026): siempre se muestran, atenuadas, y al tocar avisan que están
   // fuera de servicio. Una sección sin horario siempre está en horario.
   const isCatOffHours = useCallback((c) => categoryHasSchedule(c) && !isCategoryVisibleNow(c, { now, timeZone }), [now, timeZone]);
+  // Horario de pedidos (14 dic 2026, Jonathan): con horario
+  // publicado y cerrado ahora, el menú se ve pero no deja pedir.
+  // Sin horario publicado no bloquea (no se inventa un cierre).
+  // En modo local (Presencia/visor) no hay pedido que bloquear.
+  const orderStatus = useMemo(
+    () => orderingStatus(business, { timeZone, now }),
+    [business, timeZone, now],
+  );
+  const orderingBlocked = menuIntent !== 'local' && orderStatus.blocked;
+  const closedStatusText = orderStatus.statusText ? t(orderStatus.statusText) : '';
+  const showClosedNotice = useCallback(() => {
+    const message = closedStatusText
+      ? `${t('pedido_fuera_horario', 'Fuera de horario de pedidos')} · ${closedStatusText}`
+      : t('pedido_fuera_horario', 'Fuera de horario de pedidos');
+    if (offHoursTimer.current) clearTimeout(offHoursTimer.current);
+    setOffHoursNotice(message);
+    offHoursTimer.current = setTimeout(() => setOffHoursNotice(''), 3500);
+  }, [closedStatusText, t]);
+  // Toque en producto/sección bloqueada: si el negocio está cerrado
+  // manda ese aviso; si no, el de la sección fuera de horario.
+  const showBlockedNotice = useCallback((cat) => {
+    if (orderingBlocked) { showClosedNotice(); return; }
+    showOffHoursNotice(cat);
+  }, [orderingBlocked, showClosedNotice, showOffHoursNotice]);
   // Estado de carga de los productos de una categoría (S7): sin marca
   // (árbol completo) es 'ready'. Una sección pendiente o cargando se
   // sigue mostrando —con skeleton— para que las pestañas y el scroll
@@ -527,11 +571,13 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
     return [...byId.values()];
   }, [initialPromotions, activeCategories]);
   const handlePromotionSelect = useCallback((p) => {
-    // Una promoción de una sección fuera de horario no abre el modal: avisa.
+    // Negocio cerrado o promoción de una sección fuera de horario:
+    // no abre el modal, avisa.
+    if (orderingBlocked) { showClosedNotice(); return; }
     const cat = categories.find((c) => c.id === p.category_id);
     if (cat && isCatOffHours(cat)) { showOffHoursNotice(cat); return; }
     setSelectedProduct(p);
-  }, [categories, isCatOffHours, showOffHoursNotice]);
+  }, [categories, isCatOffHours, showOffHoursNotice, orderingBlocked, showClosedNotice]);
 
   useEffect(() => {
     if (!activeTabId && activeCategories.length > 0) {
@@ -658,8 +704,8 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
   // así que ahí siempre son 220). Sin esto, el paso ficha → menú
   // cambiaba la altura de la portada y se sentía brusco.
   const coverHeight = coverPhoto ? 300 : 64;
-  const isOpen = isOpenNow(business, business.timezone);
-  const scheduleInfo = getSmartScheduleInfo(business, business.timezone);
+  const isOpen = isOpenNow(business, timeZone, now);
+  const scheduleInfo = getSmartScheduleInfo(business, timeZone, now);
 
   return (
     <div style={{ marginTop: (!inline && !showMenuModal && visibleCartCount > 0) ? 24 : 0, paddingBottom: (visibleCartCount > 0 && (showMenuModal || inline)) ? 80 : 0 }}>
@@ -905,6 +951,25 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
 
             <div style={{ paddingBottom: visibleCartCount > 0 ? 120 : 80 }}>
       <StorePromotions products={promotionProducts} intent={menuIntent} timeZone={timeZone} T={menuT} onSelect={handlePromotionSelect} />
+      {/* Cerrado ahora (horario publicado): el menú se ve completo,
+          pero no se puede pedir hasta que abra. */}
+      {orderingBlocked && (
+        <div role="status" style={{ margin: '4px 16px 14px', background: '#FFFBEB', border: '1.5px solid #FDE68A', borderRadius: 16, padding: '14px 16px', display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+          <Icon name="clock" size={22} color="#92400E" />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 16, fontWeight: 900, color: '#92400E', lineHeight: 1.3 }}>
+              {t('pedido_cerrado_titulo', 'Cerrado ahora, no se pueden hacer pedidos')}
+            </div>
+            <div style={{ fontSize: 14, fontWeight: 600, color: '#92400E', lineHeight: 1.45, marginTop: 3 }}>
+              {closedStatusText && <>{closedStatusText}. </>}
+              {orderStatus.todayLabel && orderStatus.todayLabel !== 'Abierto 24/7' && (
+                <>{t('pedido_horario_hoy', 'Horario de hoy')}: {orderStatus.todayLabel}. </>
+              )}
+              {t('pedido_cerrado_desc', 'Puedes ver el menú y pedir cuando abra.')}
+            </div>
+          </div>
+        </div>
+      )}
       {/* Sticky Header: Search + Tabs. Con estilo, fondo sólido con la
           primera parada del degradado (menuTheme.firstColor): sin blur, el
           navegador ya no repinta la zona esmerilada en cada frame al bajar
@@ -1053,9 +1118,11 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
             key={cat.id} data-catid={cat.id} ref={el => categoryRefs.current[cat.id] = el} style={{ marginBottom: 24, scrollMarginTop: '160px' }}>
             <div style={{ margin: '0 16px 12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
               <h3 style={{ fontSize: 21, fontWeight: 800, color: menuTheme ? menuTheme.primary : (dark ? '#F87171' : '#EF4444'), margin: 0, letterSpacing: '-0.5px', textTransform: 'uppercase' }}>{cat.name}</h3>
-              {offHours && (
+              {(offHours || orderingBlocked) && (
                 <span style={{ fontSize: 13, fontWeight: 700, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#71717A'), whiteSpace: 'nowrap' }}>
-                  Fuera de servicio · {categoryScheduleLabel12h(cat)}
+                  {orderingBlocked
+                    ? t('pedido_cerrado_corto', 'Cerrado ahora')
+                    : `Fuera de servicio · ${categoryScheduleLabel12h(cat)}`}
                 </span>
               )}
             </div>
@@ -1070,13 +1137,13 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
                 boxShadow: dark ? '0 2px 10px rgba(0,0,0,0.2)' : '0 2px 12px rgba(0,0,0,0.04)',
                 border: menuTheme ? `1px solid ${menuHexAlpha(menuTheme.text, '33')}` : `1px solid ${dark ? '#22314D' : '#F3F4F6'}`,
                 overflow: 'hidden',
-                opacity: offHours ? 0.55 : 1
+                opacity: offHours ? 0.55 : orderingBlocked ? 0.7 : 1
               } : {
                 display: 'grid',
                 gridTemplateColumns: 'repeat(2, 1fr)',
                 gap: 12,
                 margin: '0 16px',
-                opacity: offHours ? 0.55 : 1
+                opacity: offHours ? 0.55 : orderingBlocked ? 0.7 : 1
               }
             }>
               {availableProducts.map((product, index) => {
@@ -1091,7 +1158,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
                     dark={dark}
                     menuTheme={menuTheme}
                     menuIntent={menuIntent}
-                    offHours={offHours}
+                    offHours={offHours || orderingBlocked}
                     businessId={business.id}
                     totalInCart={cartEntry?.total || 0}
                     firstCartId={cartEntry?.firstId}
@@ -1101,7 +1168,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
                     tapFor={tapFor}
                     onAddRow={onAddRow}
                     onSelectProduct={setSelectedProduct}
-                    showOffHoursNotice={showOffHoursNotice}
+                    showOffHoursNotice={showBlockedNotice}
                     removeItem={removeItem}
                     updateQuantity={updateQuantity}
                   />
@@ -1216,12 +1283,14 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
 
       {selectedProduct && (
         <Suspense fallback={null}>
-          <ProductModal 
-            product={selectedProduct} 
+          <ProductModal
+            product={selectedProduct}
             businessId={business.id}
-            onClose={() => setSelectedProduct(null)} 
-            T={menuT} 
+            onClose={() => setSelectedProduct(null)}
+            T={menuT}
             menuIntent={menuIntent}
+            orderingBlocked={orderingBlocked}
+            closedStatusText={closedStatusText}
           />
         </Suspense>
       )}

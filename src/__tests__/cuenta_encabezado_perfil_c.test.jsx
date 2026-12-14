@@ -204,9 +204,12 @@ describe('Cuenta: encabezado propuesta C (botones redondos de 44 px, nombre cent
 
   it('los elementos de «Mi Negocio» quedan tal cual', () => {
     const html = renderAccount();
-    for (const label of ['Reservaciones', 'Estadísticas', 'Tarjetas de Lealtad (Wallet)', 'Compartir mi negocio', 'Editar menú o catálogo', 'Editar negocio', 'Ver planes']) {
+    for (const label of ['Reservaciones', 'Estadísticas', 'Tarjetas de Lealtad (Wallet)', 'Editar menú o catálogo', 'Editar negocio', 'Ver planes']) {
       expect(html).toContain(label);
     }
+    // «Compartir mi negocio/menú» fuera de Mi Negocio (14 dic 2026).
+    expect(html).not.toContain('Compartir mi negocio');
+    expect(html).not.toContain('Compartir mi menú');
   });
 
   it('en Mi Negocio primero Pedidos, después Clientes, después Reservaciones', () => {

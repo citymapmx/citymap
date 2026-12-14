@@ -369,7 +369,8 @@ describe('pedidos al panel: cableado en la app', () => {
     expect(panel).toContain('summarizeDayOrders');
     expect(panel).toContain('groupCustomers');
     expect(panel).toContain("t('pedidos_falta_activar'");
-    expect(panel).toContain('30000');
+    // Conteo ligero de nuevos cada 15 s para el aviso/sonido.
+    expect(panel).toContain('}, 15000);');
     const adminBiz = read('../components/admin/AdminBizTab.jsx');
     expect(adminBiz).toContain('canReceivePanelOrders(b)');
     expect(adminBiz).toContain('<OwnerOrdersPanel');
@@ -383,8 +384,7 @@ describe('pedidos al panel: cableado en la app', () => {
     // Remonta por negocio+pestaña: no hereda la apertura anterior.
     expect(account).toContain('key={`${ordersBiz.id}-${ordersTab}`}');
     const panel = read('../components/owner/OwnerOrdersPanel.jsx');
-    expect(panel).toContain("useState(initialTab === 'clientes' ? 'clientes' : 'pedidos')");
-    expect(panel).toContain("setTab(initialTab === 'clientes' ? 'clientes' : 'pedidos')");
+    expect(panel).toContain("initialTab === 'clientes' ? 'clientes' : initialTab === 'menu' ? 'menu' : 'pedidos'");
     // El encabezado dice Clientes al entrar por Clientes.
     expect(panel).toContain("tab === 'clientes'");
     expect(panel).toContain("t('pedidos_clientes', 'Clientes')");
