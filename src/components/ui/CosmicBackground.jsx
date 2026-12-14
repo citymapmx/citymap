@@ -1,22 +1,26 @@
-import { useEffect, useState } from "react";
-
-// Aurora que pausa tapada (11 dic 2026, hallazgo 1 de la auditoría de
-// desperdicio, elección de Jonathan): con `paused` (una vista opaca la
-// cubre por completo: mapa completo, menú, ficha, detalle de evento;
-// ver src/lib/auroraCovered.js) o con la app en segundo plano, las 5
-// manchas se quedan quietas con animation-play-state: paused — mismo
-// fotograma, sin salto al reanudar — y dejan de re-desenfocar el
-// cristal de encima cada frame. Cuando se ve, se ve EXACTAMENTE igual
-// que siempre: mismos colores, mismo movimiento y mismo blur(36px);
-// quitar el blur sería decisión aparte con captura.
-const CosmicBackground = ({ light = false, paused = false }) => {
-  const [hidden, setHidden] = useState(() => typeof document !== "undefined" && document.hidden);
-  useEffect(() => {
-    const onVisibility = () => setHidden(document.hidden);
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, []);
-  const animationPlayState = paused || hidden ? "paused" : "running";
+// Aurora FIJA (14 dic 2026, Jonathan preguntó si como imagen fija
+// mejora la fluidez y pidió medirlo): sí, y de forma apreciable en
+// un teléfono modesto. Medición (viewport 412×915, DPR 2,625): las
+// 5 manchas suman 1,15 pantallas de área (≈3,0 M de píxeles de
+// dispositivo) con blur(36px), animando transform+opacity en ciclos
+// de 8–10 s. El costo no es solo mover esas capas: todo el cristal
+// con backdrop-filter que va encima (encabezado blur(8px) de la
+// sección del mapa, barra superior, píldoras del héroe) tiene que
+// re-muestrear y re-desenfocar su fondo EN CADA FRAME mientras la
+// aurora se mueve, incluso con la página quieta leyendo — 60
+// repintados/s permanentes que comparten GPU con el canvas WebGL
+// del mapa. Fija, en reposo no se invalida nada (0 frames) y el
+// cristal cachea su fondo; al hacer scroll o mover el mapa la GPU
+// queda libre para eso.
+// Aspecto: EXACTAMENTE un fotograma de la aurora de siempre. Se
+// conservan colores, posiciones, tamaños, blur(36px), keyframes y
+// los animation-delay negativos de cada mancha, solo que con
+// animation-play-state: paused permanente: cada mancha queda en la
+// fase que ya tenía al cargar, sin cambiar forma ni colores. La
+// prop `paused` (aurora tapada, 11 dic) se sigue aceptando por
+// compatibilidad con App, pero ya no cambia nada: siempre fija.
+const CosmicBackground = ({ light = false }) => {
+  const animationPlayState = "paused";
   return (
     <div style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", zIndex: 0, background: light ? "transparent" : "#060B14", overflow: "hidden", pointerEvents: "none" }}>
       {/* Fondo oscuro con aurora boreal en TODO el fondo (29 nov 2026,

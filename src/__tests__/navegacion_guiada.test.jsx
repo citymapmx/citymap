@@ -264,7 +264,8 @@ describe('navegación guiada: los dos estados en la app', () => {
 
   it('GMap: los botones del mapa suben por encima de la barra inferior', () => {
     expect(gmapSrc).toContain('bottomBarVisible');
-    expect(gmapSrc).toContain('bottom: bottomBarVisible ? 100 : 30');
+    // Sube 70 px por transform (30→100) sin animar bottom (14 dic 2026).
+    expect(gmapSrc).toContain('transform: bottomBarVisible ? "translateY(-70px)" : "translateY(0)"');
   });
 
   it('sin voz y con la limitación del segundo plano documentadas', () => {

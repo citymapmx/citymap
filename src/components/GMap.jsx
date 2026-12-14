@@ -4,6 +4,7 @@ import MapCompass from "./map/MapCompass.jsx";
 import { MarkerClusterer } from "@googlemaps/markerclusterer";
 import { bizEmoji, getThumbUrl, getLocalIsoDate, isGpsNearActiveCity } from "../lib/utils.js";
 import { selectionZoom, shouldRecenterOnPinsArrival, routeFitPadding } from "../lib/mapCentering.js";
+import { flyDurationMs, flyDistancePx, interpolateFlyCamera, sameFlyTarget } from "../lib/mapFly.js";
 import { isEventPinVisible, eventCalendarDay, eventCityTimeZone } from "../lib/eventListing.js";
 import { mapContainerHasSize, shouldRefreshMapTiles, tilesWatchdogShouldRetry, TILES_WATCHDOG_MS } from "../lib/mapTilesRecovery.js";
 import { createOverlayMarker } from "../lib/googleOverlayMarker.js";
@@ -62,24 +63,36 @@ import useGMaps from "./map/useGMaps.js";
 // eslint-disable-next-line react-refresh/only-export-components
 export { useGMaps };
 
-// Temporizadores del vuelo suave (30 nov 2026, análisis de la
-// sección): un vuelo nuevo cancela los del anterior (si no, dos
-// vuelos encadenados pelean por el zoom) y al desmontar el mapa se
-// limpian todos para no tocar un mapa que ya no existe.
-let flyTimerIds = [];
-function clearFlyTimers() {
-  flyTimerIds.forEach((id) => clearTimeout(id));
-  flyTimerIds = [];
+// Vuelo suave al pin (14 dic 2026, Jonathan: parpadeo al acercarse
+// a un pin y en los botones blancos). Antes: panTo() y a los 200 ms
+// setZoom() de 2 en 2 cada 80 ms. Cada setZoom era un salto de
+// escala instantáneo (13→15 = ×4 en un frame), interrumpía el paneo
+// de Google y disparaba 'idle' por paso: el clusterer re-agrupaba y
+// quitaba/reponía pines DOM varias veces por vuelo, saturando el
+// hilo principal y el compositor (parpadeaban mapa, pines y botones
+// sobre el canvas WebGL). Ahora es UNA animación rAF que interpola
+// centro + zoom fraccionario (lib/mapFly.js): movimiento continuo,
+// un solo 'idle' al final y una sola pasada del clusterer, con el
+// easing de salida de los pines intacto. Un vuelo nuevo cancela el
+// anterior y retoma desde la cámara actual (sin salto); el mismo
+// vuelo ya en curso no se relanza (el efecto de pines se re-corre al
+// llegar datos o re-medir la tarjeta). Arrastrar el mapa lo cancela.
+let flyRafId = null;
+let activeFlyTarget = null;
+function clearFlyAnimation() {
+  if (flyRafId !== null && typeof cancelAnimationFrame !== "undefined") cancelAnimationFrame(flyRafId);
+  flyRafId = null;
+  activeFlyTarget = null;
 }
 export function cancelFlyToLocation() {
-  clearFlyTimers();
+  clearFlyAnimation();
 }
 
 function flyToLocation(mapInstance, lat, lng, targetZoom = 15, yOffsetPx = 0) {
   if (!mapInstance) return;
-  // Un vuelo nuevo cancela el anterior: si el usuario toca otro pin
-  // a mitad del vuelo, el zoom suave viejo no sigue peleando.
-  clearFlyTimers();
+  const target = { lat, lng, targetZoom, yOffsetPx };
+  if (sameFlyTarget(activeFlyTarget, target)) return;
+  clearFlyAnimation();
 
   // Desplazar el centro de cámara para que el pin quede yOffsetPx por
   // debajo del centro del mapa (30 nov 2026): el pin no va al centro
@@ -102,32 +115,60 @@ function flyToLocation(mapInstance, lat, lng, targetZoom = 15, yOffsetPx = 0) {
       const { dx, dy } = pinOffsetForHeading(yOffsetPx, headingDeg);
       point.x += dx / scale;
       point.y += dy / scale;
-      const target = proj.fromPointToLatLng(point);
-      dest = { lat: target.lat(), lng: target.lng() };
+      const targetLatLng = proj.fromPointToLatLng(point);
+      dest = { lat: targetLatLng.lat(), lng: targetLatLng.lng() };
     }
   }
 
-  // Iniciar el paneo suave
-  mapInstance.panTo(dest);
-  
-  const currentZoom = mapInstance.getZoom();
-  if (currentZoom === targetZoom) return;
+  const centerNow = mapInstance.getCenter?.();
+  const startCenter = centerNow ? { lat: centerNow.lat(), lng: centerNow.lng() } : dest;
+  const startZoom = Number.isFinite(mapInstance.getZoom?.()) ? mapInstance.getZoom() : targetZoom;
+  const distancePx = flyDistancePx(startCenter, dest, startZoom);
+  // Destino lejano (p. ej. «Mi ubicación» en otra zona): como hacía
+  // panTo, el centro salta y solo el zoom se anima; volar cruzando
+  // media ciudad obligaría a cargar teselas sin parar (parpadeo).
+  const fromCenter = distancePx > 2500 ? dest : startCenter;
 
-  // Zoom suave directo hacia el objetivo sin "rebotar" hacia atrás
-  const smoothZoom = (targetZ, currentZ) => {
-    if (currentZ === targetZ) return;
-    // Pasos de 2: cada setZoom re-agrupa y re-dibuja los pines; con
-    // pasos de 1 el vuelo hacía el doble de trabajo del clusterer por
-    // el mismo vuelo. El clamp evita pasarse del objetivo (p. ej. de
-    // 14 a 15, no a 16).
-    const dir = currentZ < targetZ ? 1 : -1;
-    const nextZoom = dir > 0 ? Math.min(currentZ + 2, targetZ) : Math.max(currentZ - 2, targetZ);
-    mapInstance.setZoom(nextZoom);
-    flyTimerIds.push(setTimeout(() => smoothZoom(targetZ, nextZoom), 80));
+  const applyCamera = (center, zoom) => {
+    if (typeof mapInstance.moveCamera === "function") {
+      // heading/tilt explícitos: moveCamera sin ellos puede aplanar
+      // el mapa (tilt 45) o perder el giro de navegación.
+      const camera = { center, zoom };
+      if (Number.isFinite(mapInstance.getHeading?.())) camera.heading = mapInstance.getHeading();
+      if (Number.isFinite(mapInstance.getTilt?.())) camera.tilt = mapInstance.getTilt();
+      mapInstance.moveCamera(camera);
+    } else {
+      mapInstance.setCenter(center);
+      mapInstance.setZoom(zoom);
+    }
   };
 
-  // Esperar un poco para que el paneo inicie y luego ajustar el zoom suavemente
-  flyTimerIds.push(setTimeout(() => smoothZoom(targetZoom, currentZoom), 200));
+  const reduceMotion = typeof window !== "undefined"
+    && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  if (reduceMotion || typeof requestAnimationFrame === "undefined"
+    || (distancePx < 2 && Math.abs(targetZoom - startZoom) < 0.01)) {
+    applyCamera(dest, targetZoom);
+    return;
+  }
+
+  const duration = flyDurationMs({ zoomDelta: targetZoom - startZoom, distancePx });
+  activeFlyTarget = target;
+  let startTime = null;
+  const frame = (now) => {
+    if (startTime === null) startTime = now;
+    const progress = Math.min(1, (now - startTime) / duration);
+    const cam = interpolateFlyCamera({
+      startCenter: fromCenter, destCenter: dest, startZoom, targetZoom, progress,
+    });
+    applyCamera(cam.center, cam.zoom);
+    if (progress < 1) {
+      flyRafId = requestAnimationFrame(frame);
+    } else {
+      flyRafId = null;
+      activeFlyTarget = null;
+    }
+  };
+  flyRafId = requestAnimationFrame(frame);
 }
 
 // Destino de cámara en navegación (30 nov 2026, Jonathan: la flecha
@@ -334,15 +375,12 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // los pines flotando, Android Tepic; ver lib/mapTilesRecovery.js).
   // containerSized despierta el efecto de creación si el contenedor
   // nació sin tamaño (0×0) y luego creció; tilesLoadedRef y el
-  // watchdog vigilan que la primera carga de teselas sí llegue;
-  // createdWithDarkRef evita el setOptions de tema redundante justo
-  // tras crear el mapa (ya nació con ese colorScheme).
+  // watchdog vigilan que la primera carga de teselas sí llegue.
   const [containerSized, setContainerSized] = useState(false);
   const containerSizedRef = useRef(false);
   const tilesLoadedRef = useRef(false);
   const tilesWatchdogAttemptsRef = useRef(0);
   const tilesWatchdogTimerRef = useRef(null);
-  const createdWithDarkRef = useRef(null);
 
   // Recarga de mosaicos (2 dic 2026, Jonathan: huecos blancos tras
   // tocar la brújula en navegación; 13 dic 2026: también al reanudar
@@ -1126,7 +1164,9 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // 15 s sin tocar el mapa.
   useEffect(() => {
     if (!ok || !map.current) return;
-    const onDrag = () => { if (navActiveRef.current) pauseNavFollow(); };
+    // Arrastrar cancela el vuelo al pin (14 dic 2026): si no, la
+    // animación rAF seguiría peleando con la mano del usuario.
+    const onDrag = () => { cancelFlyToLocation(); if (navActiveRef.current) pauseNavFollow(); };
     const dragListener = map.current.addListener('dragstart', onDrag);
     return () => {
       dragListener.remove();
@@ -1172,15 +1212,15 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         // El mapId va en los dos modos (30 nov 2026, Jonathan: giro en
         // modo oscuro): antes en oscuro no se pasaba y el mapa era
         // raster, así que `setHeading` no hacía nada. El tema ya no
-        // recrea el mapa (N-M1, 3 dic 2026): el colorScheme cambia
-        // sobre la instancia viva con setOptions.
+        // recrea el mapa SOLO al cambiar de tema (14 dic 2026, ver
+        // ThemedGMap): colorScheme es de solo-inicialización en la
+        // API de Google y setOptions no lo cambia.
         mapId: import.meta.env.VITE_GMAPS_MAP_ID || undefined, // Required for WebGL Vector Maps
         maxZoom: 18,
         minZoom: 10,
         styles: buildMapStyles(dark),
       });
       map.current._hasCentered = Boolean(camera?.current?.center);
-      createdWithDarkRef.current = dark;
       infoWin.current = new window.google.maps.InfoWindow();
       setMapReady(true);
       attachWebglRecovery();
@@ -1263,24 +1303,41 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       draw() {
         const pos = this.getProjection().fromLatLngToDivPixel(this.position);
         if (pos) {
-          this.div.style.left = pos.x + "px";
-          this.div.style.top = pos.y + "px";
-          
+          // Posición en píxeles enteros y sin reescribir si no cambió
+          // (14 dic 2026, parpadeo al acercarse a un pin): draw()
+          // corre en cada frame del vuelo para cada pin visible;
+          // escribir left/top con decimales obligaba a repintar
+          // sombras y filtros (drop-shadow/text-shadow) en posiciones
+          // subpíxel distintas cada frame —brillo tembloroso— y a
+          // recalcular layout de decenas de divs por frame, lo que
+          // también hacía parpadear los botones sobre el mapa.
+          const x = Math.round(pos.x);
+          const y = Math.round(pos.y);
+          if (this._drawnX !== x || this._drawnY !== y) {
+            this._drawnX = x;
+            this._drawnY = y;
+            this.div.style.left = x + "px";
+            this.div.style.top = y + "px";
+          }
+
           if (this.lastClusterPosition && this._justAdded) {
             const oldPos = this.getProjection().fromLatLngToDivPixel(this.lastClusterPosition);
             if (oldPos) {
               const dx = oldPos.x - pos.x;
               const dy = oldPos.y - pos.y;
-              // Reset transition and apply offset transform
+              // Salida desde el grupo con easing (se conserva): nace
+              // desplazado y desliza a su sitio. Sin reflow forzado
+              // por pin (void offsetWidth): con decenas de pines
+              // saliendo a la vez era una ráfaga de layouts síncronos
+              // en pleno vuelo; un rAF compartido arranca la
+              // transición en el siguiente frame igual de bien.
               this.div.style.transition = "none";
               this.div.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-              
-              // Force reflow
-              void this.div.offsetWidth;
-              
-              // Animate to origin
-              this.div.style.transition = "transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)";
-              this.div.style.transform = "translate(-50%, -50%)";
+              const div = this.div;
+              requestAnimationFrame(() => {
+                div.style.transition = "transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)";
+                div.style.transform = "translate(-50%, -50%)";
+              });
             } else {
               this.div.style.transform = "translate(-50%, -50%)";
             }
@@ -1640,23 +1697,41 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       }
     }
 
-    // Al seleccionar un pin, el mapa solo se acerca (mini mapa). La ruta
-    // en vivo la dibuja el efecto de ruta (abajo), solo a pantalla
-    // completa y con GPS, por las calles con DirectionsService.
-    // El pin queda centrado en el espacio libre debajo de la tarjeta
-    // (30 nov 2026): pinCenterOffset es la mitad de (alto de la
-    // tarjeta + su distancia a la parte superior del mapa), medida en
-    // MapView; la fórmula vale para la tarjeta centrada de incrustado
-    // y para la de arriba completa de pantalla completa.
-    if (selected?.lat && selected?.lng && !showRoute) {
-      const dest = { lat: parseFloat(selected.lat), lng: parseFloat(selected.lng) };
-      // Mini map mode: just pan to the pin without drawing a route.
-      // Acercar hasta 15 si está lejos, pero nunca alejar si ya está cerca:
-      // antes cada toque forzaba zoom 15 y el mapa se alejaba 2-3 niveles.
-      flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()), pinCenterOffset);
-    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ok, businesses, events, selected, showRoute, pinCenterOffset, containerSized]);
+  }, [ok, businesses, events, selected, containerSized]);
+
+  // Vuelo al pin seleccionado, en efecto propio (14 dic 2026,
+  // parpadeo al seleccionar): antes vivía al final del efecto de
+  // pines, así que CADA re-corrida de ese efecto (llegan negocios o
+  // eventos, se re-mide la tarjeta a los 500 ms, cambia el offset)
+  // relanzaba panTo + zoom y el acercamiento parpadeaba y se
+  // reiniciaba; incluso un refresco de datos devolvía la cámara al
+  // pin aunque el usuario ya hubiera movido el mapa. Ahora solo se
+  // vuela cuando cambia el pin o cuando el desplazamiento bajo la
+  // tarjeta cambia de verdad (>24 px: la primera medida llega tras
+  // el primer render, con offset viejo, y la corrección retoma el
+  // vuelo desde la cámara actual sin salto). La ruta en vivo la
+  // dibuja el efecto de ruta (abajo), solo a pantalla completa y con
+  // GPS; aquí solo se acerca (mini mapa), hasta 15 si está lejos y
+  // nunca alejando si ya está cerca. El pin queda centrado en el
+  // espacio libre debajo de la tarjeta (pinCenterOffset, medido en
+  // MapView; vale para incrustado y pantalla completa).
+  const lastSelectionFlyRef = useRef(null);
+  useEffect(() => {
+    if (!ok || !map.current || showRoute) return;
+    if (!selected?.lat || !selected?.lng) { lastSelectionFlyRef.current = null; return; }
+    const key = `${selected.id ?? ""}|${selected.lat}|${selected.lng}`;
+    const last = lastSelectionFlyRef.current;
+    if (last?.key === key && Math.abs(last.offset - pinCenterOffset) <= 24) return;
+    lastSelectionFlyRef.current = { key, offset: pinCenterOffset };
+    flyToLocation(
+      map.current,
+      parseFloat(selected.lat),
+      parseFloat(selected.lng),
+      selectionZoom(map.current.getZoom()),
+      pinCenterOffset,
+    );
+  }, [ok, mapReady, selected, showRoute, pinCenterOffset]);
 
   // Pines ocultos en navegación (6 dic 2026, Jonathan: más rápido y
   // limpio al manejar): al iniciar la navegación se ocultan TODOS los
@@ -1704,35 +1779,6 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       m.setMap(null);
     });
   }, [ok, mapReady, navActive, selected]);
-
-  // Cambio de tema sin recrear el mapa (N-M1, 3 dic 2026): antes
-  // `ThemedGMap` remontaba GMap con `key={dark?'dark':'light'}` y
-  // cada cambio de tema re-descargaba los mosaicos y recreaba
-  // marcadores y clusterer. La API permite cambiar el esquema sobre
-  // la instancia viva con `setOptions({ colorScheme })`, así que el
-  // tema cambia sin remontaje; el `backgroundColor` y los `styles`
-  // de respaldo (raster, sin mapId) van en el mismo setOptions. La
-  // cámara, los marcadores y el clusterer quedan intactos.
-  useEffect(() => {
-    if (!ok || !map.current) return;
-    // Sin setOptions redundante al nacer (13 dic 2026, mapa en
-    // negro): el mapa ya se creó con este colorScheme; reaplicarlo
-    // en el mismo arranque invalida el estilo en la nube y obliga a
-    // re-pedir las teselas que acaban de pedirse. Solo se aplica
-    // cuando el tema cambia de verdad respecto al de creación (o al
-    // último aplicado).
-    if (createdWithDarkRef.current === dark) return;
-    createdWithDarkRef.current = dark;
-    map.current.setOptions({
-      colorScheme: dark ? 'DARK' : 'LIGHT',
-      backgroundColor: dark ? "#060B14" : "#f9fafb",
-      styles: buildMapStyles(dark),
-    });
-    // El cambio de estilo re-pide teselas: si alguna se queda en el
-    // camino, el refresh las vuelve a pedir ya con el tema nuevo.
-    refreshMapTiles();
-    // refreshMapTiles solo lee refs.
-  }, [ok, mapReady, dark]);
 
   // Centrado inicial en el usuario (30 nov 2026, análisis de la
   // sección): antes vivía dentro del efecto de pines y cada cambio de
@@ -2239,15 +2285,21 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         // Con la barra inferior de ruta/navegación, los botones
         // suben por encima de ella (30 nov 2026): si no, la barra
         // los tapaba.
-        bottom: bottomBarVisible ? 100 : 30,
+        bottom: 30,
         right: 14,
         display: "flex",
         flexDirection: "column",
         gap: 10,
         zIndex: 10,
-        // Sube/baja deslizando cuando aparece la barra de ruta, no de
-        // golpe (14 dic 2026, parpadeo de botones del mapa).
-        transition: "bottom 0.3s ease",
+        // Sube deslizando cuando aparece la barra de ruta (14 dic
+        // 2026, parpadeo de botones): por transform, no animando
+        // `bottom` — animar bottom/top es layout + repintado de la
+        // sombra en cada frame sobre el canvas WebGL, y los botones
+        // blancos parpadeaban justo al seleccionar un pin (cuando
+        // aparece la barra). transform lo mueve el compositor.
+        transform: bottomBarVisible ? "translateY(-70px)" : "translateY(0)",
+        transition: "transform 0.3s ease",
+        willChange: "transform",
       }}>
         {/* Mi Ubicación */}
         <button
@@ -2340,7 +2392,17 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
 export default function ThemedGMap(props) {
   const dark=useUIStore(state=>state.dark);
   const camera=useRef(null);
-  // Sin `key` por tema (N-M1, 3 dic 2026): el tema cambia con
-  // `setOptions` sobre la instancia viva, sin remontar el mapa.
-  return <GMap {...props} dark={dark} camera={camera}/>;
+  // Remontar SOLO al cambiar claro/oscuro (14 dic 2026, Jonathan:
+  // «el mapa debe ser claro en modo claro, hoy sale oscuro»). Causa:
+  // `colorScheme` de Google Maps solo vale al inicializar el mapa;
+  // el setOptions({ colorScheme }) que había desde N-M1 (3 dic) no
+  // tiene efecto según la documentación oficial, así que un mapa
+  // creado en oscuro (de noche, o antes de cambiar a claro) se
+  // quedaba oscuro para siempre, más con el keep-alive de la #743.
+  // La única vía es crear la instancia de nuevo con el esquema
+  // correcto; la cámara se conserva (camera ref: el cleanup guarda
+  // centro/zoom y la instancia nueva nace ahí). El costo —recrear
+  // pines/clusterer y re-pedir teselas— solo se paga al cambiar de
+  // tema, no al entrar a la sección.
+  return <GMap key={dark?'dark':'light'} {...props} dark={dark} camera={camera}/>;
 }

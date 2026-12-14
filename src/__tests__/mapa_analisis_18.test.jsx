@@ -148,8 +148,10 @@ describe('análisis del mapa: E6 cambiar de modo en navegación recalcula desde 
 describe('análisis del mapa: E7 pines de evento obsoletos', () => {
   it('events está en las dependencias del efecto de pines y en el comparador del memo', () => {
     // 13 dic 2026: + containerSized (despierta la creación si el
-    // contenedor nació sin tamaño; mapa en negro).
-    expect(gmapSrc).toContain('}, [ok, businesses, events, selected, showRoute, pinCenterOffset, containerSized]);');
+    // contenedor nació sin tamaño; mapa en negro). 14 dic 2026: el
+    // vuelo al pin salió a un efecto propio, así que showRoute y
+    // pinCenterOffset ya no re-corren el diff de pines.
+    expect(gmapSrc).toContain('}, [ok, businesses, events, selected, containerSized]);');
     expect(gmapSrc).toContain('prev.events === next.events &&');
   });
 
@@ -349,16 +351,18 @@ describe('análisis del mapa: E17 código muerto — se conserva documentado, no
   });
 });
 
-describe('análisis del mapa: E18 temporizadores de flyToLocation limpiados y rating con 1 decimal', () => {
-  it('un vuelo nuevo cancela el anterior y al desmontar se limpian todos', () => {
-    expect(gmapSrc).toContain('let flyTimerIds = [];');
+describe('análisis del mapa: E18 vuelo de flyToLocation cancelable y rating con 1 decimal', () => {
+  it('un vuelo nuevo cancela el anterior y al desmontar se cancela', () => {
+    // 14 dic 2026 (parpadeo al pin): el vuelo ya no usa
+    // temporizadores de setZoom; es un rAF cancelable.
+    expect(gmapSrc).toContain('let flyRafId = null;');
+    expect(gmapSrc).not.toContain('let flyTimerIds = [];');
     expect(gmapSrc).toContain('export function cancelFlyToLocation() {');
-    // clearFlyTimers se llama en 2 sitios: al empezar un vuelo nuevo
-    // (cancela el anterior) y dentro de cancelFlyToLocation.
-    expect((gmapSrc.match(/clearFlyTimers\(\);/g) || []).length).toBe(2);
-    // El cleanup de desmontaje del mapa llama a la cancelación.
-    expect((gmapSrc.match(/cancelFlyToLocation\(\);/g) || []).length).toBe(1);
-    expect(gmapSrc).toContain('cancelFlyToLocation();');
+    // clearFlyAnimation se llama al empezar un vuelo nuevo (cancela
+    // el anterior) y dentro de cancelFlyToLocation.
+    expect((gmapSrc.match(/clearFlyAnimation\(\);/g) || []).length).toBe(2);
+    // cancelFlyToLocation se llama al desmontar y al arrastrar.
+    expect((gmapSrc.match(/cancelFlyToLocation\(\);/g) || []).length).toBe(2);
   });
 
   it('el rating de la tarjeta de negocio lleva un decimal, como la lista cercana', () => {

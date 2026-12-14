@@ -68,19 +68,21 @@ describe('fluidez 3: R11 — efecto de servicios', () => {
   });
 });
 
-describe('fluidez 3: N-M1 — cambio de tema sin remontar el mapa', () => {
+describe('fluidez 3: tema del mapa claro/oscuro (14 dic 2026)', () => {
   const gmap = readSource('../components/GMap.jsx');
 
-  it('ThemedGMap ya no remonta con key por tema', () => {
-    expect(gmap).not.toContain("return <GMap key={dark?'dark':'light'}");
-    expect(gmap).toContain('return <GMap {...props} dark={dark} camera={camera}/>;');
+  it('ThemedGMap remonta SOLO al cambiar de tema, conservando la cámara', () => {
+    // colorScheme de Google es de solo-inicialización: el
+    // setOptions de N-M1 no cambiaba nada y el mapa creado en
+    // oscuro se quedaba oscuro en modo claro (Jonathan, 14 dic).
+    expect(gmap).toContain("return <GMap key={dark?'dark':'light'} {...props} dark={dark} camera={camera}/>;");
+    expect(gmap).not.toContain('map.current.setOptions({');
   });
 
-  it('el tema cambia con setOptions sobre la instancia viva', () => {
+  it('la instancia nace con el colorScheme y estilos del modo', () => {
     expect(gmap).toContain("colorScheme: dark ? 'DARK' : 'LIGHT',");
     expect(gmap).toContain('styles: buildMapStyles(dark)');
     expect(gmap).toContain('const buildMapStyles = (dark) => [');
-    expect(gmap).toContain('[ok, mapReady, dark]');
   });
 });
 

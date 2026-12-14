@@ -99,9 +99,6 @@ export default memo(function HomeTopGrids({
               const dist = userCoords ? getKm(userCoords.lat, userCoords.lng, parseFloat(b.lat), parseFloat(b.lng)) : null;
               const distStr = dist !== null ? (dist < 1 ? `${Math.round(dist * 1000)}m` : `${dist.toFixed(1)}km`) : null;
               
-              const numColor = dark ? "#fff" : "#4B5563";
-              const pillBg = dark ? "#333" : "#F3F4F6";
-
               return (
                 <div key={b.id} ref={el => { registerFavs(b.id)(el); if (index === 5) firstNewFavRef.current = el; }} style={{ position: "relative", paddingBottom: 0 }}>
                   {/* Solo las 5 nuevas de "Ver 5 más" bajan escalonadas a
@@ -110,9 +107,6 @@ export default memo(function HomeTopGrids({
                       insignia y la tarjeta juntas, para que toda la fila
                       anime como una sola pieza. */}
                   <div className={freshFavs && index >= 5 ? 'load-more-in' : cascadeActive && index < 5 ? 'cascade-in' : undefined} style={{ position: "relative", ...(freshFavs && index >= 5 ? { animationDelay: `${loadMoreDelayS(index - 5)}s` } : cascadeActive && index < 5 ? { animationDelay: `${cascadeDelayS(index)}s` } : {}) }}>
-                  <div style={{ position: "absolute", top: index < 3 ? -2 : -2, left: index < 3 ? -2 : -2, width: index < 3 ? 38 : 34, height: index < 3 ? 38 : 34, borderRadius: "50%", background: index < 3 ? "transparent" : pillBg, color: numColor, display: "flex", alignItems: "center", justifyContent: "center", fontSize: index < 3 ? 32 : 15, fontWeight: 900, boxShadow: index < 3 ? "none" : "0 4px 10px rgba(0,0,0,0.15)", zIndex: 10, border: index < 3 ? "none" : `2.5px solid ${dark ? "#111" : "#f4f4f5"}`, filter: index < 3 ? "drop-shadow(0 4px 6px rgba(0,0,0,0.2))" : "none" }}>
-                    {index === 0 ? "🥇" : index === 1 ? "🥈" : index === 2 ? "🥉" : index + 1}
-                  </div>
                   <CompactCard b={b} T={T} dark={dark} isFav={favIds.includes(b.id)} toggleFav={toggleFav} onTap={handleCardTap} distStr={distStr} realFavs={globalFavCounts[b.id] || 0} hideReviews={true} hideSchedule={true} revealInstant={cascadeActive && index < 5} />
                   </div>
                 </div>
@@ -144,9 +138,6 @@ export default memo(function HomeTopGrids({
               const dist = userCoords ? getKm(userCoords.lat, userCoords.lng, parseFloat(b.lat), parseFloat(b.lng)) : null;
               const distStr = dist !== null ? (dist < 1 ? `${Math.round(dist * 1000)}m` : `${dist.toFixed(1)}km`) : null;
               
-              const numColor = dark ? "#fff" : "#4B5563";
-              const pillBg = dark ? "#333" : "#F3F4F6";
-
               return (
                 <div key={b.id} ref={el => { registerRated(b.id)(el); if (index === 5) firstNewRatedRef.current = el; }} style={{ position: "relative", paddingBottom: 0 }}>
                   {/* Solo las 5 nuevas de "Ver 5 más" bajan escalonadas a
@@ -154,12 +145,8 @@ export default memo(function HomeTopGrids({
                       La clase va en este envoltorio interior, nunca
                       en el div de FLIP (registerRated escribe transform
                       inline ahí y la animación con fill both lo taparía
-                      para siempre). La insignia va dentro para que toda la
-                      fila anime como una sola pieza. */}
+                      para siempre). */}
                   <div className={freshRated && index >= 5 ? 'load-more-in' : cascadeActive && index < 5 ? 'cascade-in' : undefined} style={{ position: "relative", ...(freshRated && index >= 5 ? { animationDelay: `${loadMoreDelayS(index - 5)}s` } : cascadeActive && index < 5 ? { animationDelay: `${cascadeDelayS(index)}s` } : {}) }}>
-                  <div style={{ position: "absolute", top: index < 3 ? -2 : -2, left: index < 3 ? -2 : -2, width: index < 3 ? 38 : 34, height: index < 3 ? 38 : 34, borderRadius: "50%", background: index < 3 ? "transparent" : pillBg, color: numColor, display: "flex", alignItems: "center", justifyContent: "center", fontSize: index < 3 ? 32 : 15, fontWeight: 900, boxShadow: index < 3 ? "none" : "0 4px 10px rgba(0,0,0,0.15)", zIndex: 10, border: index < 3 ? "none" : `2.5px solid ${dark ? "#111" : "#f4f4f5"}`, filter: index < 3 ? "drop-shadow(0 4px 6px rgba(0,0,0,0.2))" : "none" }}>
-                    {index === 0 ? "🥇" : index === 1 ? "🥈" : index === 2 ? "🥉" : index + 1}
-                  </div>
                   <CompactCard b={b} T={T} dark={dark} isFav={favIds.includes(b.id)} toggleFav={toggleFav} onTap={handleCardTap} distStr={distStr} realFavs={globalFavCounts[b.id] || 0} hideFavs={true} hideSchedule={true} revealInstant={cascadeActive && index < 5} />
                   </div>
                 </div>
