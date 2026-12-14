@@ -2045,10 +2045,10 @@ async function bitmapFromBlob(blob) {
 // La foto se pide ancha (1200w por el bucket de getThumbUrl) para que
 // salga nítida a 1080 px. Si no se puede leer con CORS, null: la tarjeta
 // sale con el bloque de la inicial, nunca rota.
-export async function loadShareCardPhoto(photoUrl) {
+export async function loadShareCardPhoto(photoUrl, width = 1080) {
   if (!photoUrl) return null;
   try {
-    const res = await fetch(getThumbUrl(photoUrl, 1080), {
+    const res = await fetch(getThumbUrl(photoUrl, width), {
       mode: 'cors',
       cache: 'force-cache',
     });

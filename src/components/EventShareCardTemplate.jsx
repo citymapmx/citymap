@@ -190,8 +190,9 @@ export default function EventShareCardTemplate({ data, format, onPhotoError, onP
   }
 
   // Póster deportivo 1080×1350 (13 dic 2026): en Post sin foto la
-  // tarjeta completa es el póster B (partido único, dos líneas
-  // centradas) o D (serie), misma organización que el canvas. Con
+  // tarjeta completa es el póster de la preview B (partido único:
+  // nombre bajo cada escudo, VS entre los logos) o D (serie),
+  // misma organización que el canvas. Con
   // foto elegida no entra: manda la foto.
   if (layout.sportsShare) {
     return (

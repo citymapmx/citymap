@@ -1,28 +1,35 @@
-import { TeamCrest } from './SportsEventPoster.jsx';
+import { SportsLeaguePill, SportsTeamsRow } from './SportsEventPoster.jsx';
 
-// Póster deportivo B · Dos líneas centradas (Jonathan, 13 dic 2026,
-// opción B de las propuestas de póster centrado). Sustituye a la A
-// (fecha protagonista) en partido único y convive con la D en serie:
-//   B · Partido único: liga arriba, escudos grandes y centrados y
-//       los equipos como protagonistas en dos líneas centradas
-//       (local, VS ámbar, visitante); fecha pequeña y lugar debajo,
-//       discretos al pie, con hora y precio desde solo si hay.
-//   D · Serie completa (serie de béisbol): conserva sus juegos con
-//       fecha y hora si hay, pero con los equipos centrados igual
-//       que la B y el pie discreto (precio si hay, estadio y ciudad
-//       pequeños, logo).
+// Póster deportivo de la preview B (Jonathan, 13 dic 2026; corrección
+// 17:56 «Las letras de la preview se veían mejor porque estaban más
+// chicas, pon esas mismas. También el nombre de los equipo se ve
+// mejor así» + «El VS entre los logos» + «Y el nombre abajo en 2
+// líneas si es necesario»). Tamaños exactos de la preview B del
+// Space propuestas-poster-deportivo-centrado:
+//   liga 4.4cqw con tracking .14em · escudo 45cqw de alto · nombre
+//   5.5cqw peso 800 DEBAJO de cada escudo (2 líneas si hace falta) ·
+//   VS 10.5cqw entre los logos, subido 6.5cqw · fecha 4.3cqw peso
+//   700 con tracking .1em · lugar 3.9cqw peso 500 atenuado.
+//   B · Partido único: esa composición tal cual, con hora/precio
+//       discretos al pie solo si hay.
+//   D · Serie completa (serie de béisbol): la misma composición en
+//       proporción menor (escudos y letras achicados parejo) para
+//       que quepan sus juegos con fecha y hora si hay, y el pie
+//       discreto (precio si hay, estadio y ciudad pequeños, logo).
 // Se usa en el compartir vertical 1080×1350 y en el encabezado de la
-// ficha (variant="detail"). Misma identidad de siempre (colores de
-// cada equipo, franjas diagonales, VS ámbar, píldora de liga ámbar).
+// ficha (variant="detail", mismos tamaños: la ficha es 4:5 como la
+// preview). Misma identidad de siempre (colores de cada equipo,
+// franjas diagonales, VS ámbar, píldora de liga ámbar).
 // Sin hora o sin precio publicados NO se pone nada (ni «Hora por
 // confirmar» ni «Precio no publicado»): la línea no se pinta y el
-// resto se reacomoda (el pie sigue anclado abajo con marginTop:auto).
+// resto se reacomoda (los equipos quedan centrados entre la liga y
+// el pie, que sigue anclado abajo).
 // Recorte en ficha de serie (captura de Jonathan, 13 dic: Jaguares
 // de Nayarit vs Charros de Jalisco, no se veía el estadio al pie):
-// en detail la serie va compacta (escudos y nombres más chicos, pie
-// discreto) y la ficha le da un poco más de alto (4:5.15 con 3
-// juegos), así el póster aparece completo sin recorte, estadio y
-// logo incluidos, aun con el área segura de arriba.
+// en detail la serie va compacta y la ficha le da un poco más de
+// alto (4:5.15 con 3 juegos), así el póster aparece completo sin
+// recorte, estadio y logo incluidos, aun con el área segura de
+// arriba.
 // Escala con cqw: en la hoja se pinta a 1080 px y se reduce con
 // transform; el PNG lo dibuja el canvas con la misma organización
 // (drawSportsSharePoster en lib/eventShareCard.js).
@@ -47,19 +54,20 @@ export default function SportsSharePoster({ share, variant = 'share' }) {
             ? 0.82
             : 0.76;
   const u = (n) => `${(n * scale).toFixed(2)}cqw`;
-  const crestSize = series
-    ? u(manyGames ? (detail ? 15 : 16.5) : detail ? 16.5 : 19)
-    : detail
-      ? '27cqw'
-      : '30cqw';
-  const nameSize = series ? u(detail ? 5 : 5.6) : detail ? '7cqw' : '7.6cqw';
-  const vsSize = series ? u(3.8) : '4.8cqw';
-  // Pie discreto: fecha, hora/precio y lugar pequeños; en serie el
-  // precio y el lugar también bajan de tamaño.
-  const footerDateSize = detail ? '4.4cqw' : '4.7cqw';
-  const footerMetaSize = series ? u(3.9) : detail ? '4cqw' : '4.2cqw';
-  const footerPlaceSize = series ? u(3.9) : detail ? '4cqw' : '4.2cqw';
-  const logoHeight = series ? u(3.6) : detail ? '3.8cqw' : '4cqw';
+  // Partido único: los tamaños exactos de la preview B, igual en
+  // ficha y en compartir. Serie: la misma composición achicada
+  // parejo para dejar sitio a los juegos.
+  const crestSize = series ? u(detail ? 23 : 24) : '45cqw';
+  const nameSize = series ? u(detail ? 4.4 : 4.6) : '5.5cqw';
+  const vsSize = series ? u(detail ? 7 : 7.5) : '10.5cqw';
+  const vsShift = series ? u(-4) : '-6.5cqw';
+  const teamGap = series ? u(2.2) : '3.4cqw';
+  // Pie discreto de la preview B: fecha 4.3cqw con tracking, lugar
+  // 3.9cqw atenuado; hora/precio en el mismo tamaño chico del lugar.
+  const footerDateSize = '4.3cqw';
+  const footerMetaSize = series ? u(3.9) : '3.9cqw';
+  const footerPlaceSize = series ? u(3.9) : '3.9cqw';
+  const logoHeight = series ? u(3.5) : '3.5cqw';
   // Hora y precio del partido único comparten una línea discreta al
   // pie; si falta uno va solo el otro y si faltan los dos, nada.
   const metaLine = series
@@ -69,7 +77,7 @@ export default function SportsSharePoster({ share, variant = 'share' }) {
     <div
       data-sports-share-poster={share.kind}
       data-sports-poster-variant={variant}
-      data-sports-layout="centrado-b"
+      data-sports-layout="preview-b"
       role="img"
       aria-label={share.title || 'Evento deportivo'}
       style={{
@@ -103,166 +111,153 @@ export default function SportsSharePoster({ share, variant = 'share' }) {
           flexDirection: 'column',
           alignItems: 'center',
           textAlign: 'center',
-          // En la ficha los botones flotantes (atrás/corazón/compartir)
-          // van sobre las esquinas: la píldora de liga baja bajo el
-          // área segura y se angosta para no meterse debajo de ellos.
+          // Padding de la preview B (6.5 / 4.5 / 5). En la ficha los
+          // botones flotantes (atrás/corazón/compartir) van sobre
+          // las esquinas: la píldora de liga baja bajo el área
+          // segura y se angosta para no meterse debajo de ellos.
           padding: detail
-            ? 'calc(env(safe-area-inset-top, 0px) + 10px) 6cqw 3.5cqw'
-            : `${u(5.5)} 6cqw ${u(4.5)}`,
+            ? 'calc(env(safe-area-inset-top, 0px) + 10px) 4.5cqw 5cqw'
+            : series
+              ? `${u(5.5)} 4.5cqw ${u(5)}`
+              : '6.5cqw 4.5cqw 5cqw',
         }}
       >
         {/* Liga / temporada arriba */}
-        <span
-          style={{
-            background: '#f59e0b',
-            color: '#111',
-            borderRadius: 999,
-            padding: `${u(1.4)} ${u(3.6)}`,
-            fontSize: u(3.7),
-            fontWeight: 900,
-            letterSpacing: '0.35cqw',
-            textTransform: 'uppercase',
-            lineHeight: 1.15,
-            maxWidth: detail ? '64%' : '94%',
-            flexShrink: 0,
-          }}
+        <SportsLeaguePill
+          fontSize={series ? u(4.2) : '4.4cqw'}
+          padding={series ? `${u(1.7)} ${u(6)}` : '1.9cqw 6.5cqw'}
+          maxWidth={detail ? '64%' : '94%'}
         >
           {share.league}
-        </span>
+        </SportsLeaguePill>
 
-        {/* Aire flexible: los equipos quedan centrados como
-            protagonistas entre la liga y el pie (en serie el bloque
-            de juegos manda y el aire se reduce solo). */}
-        <div aria-hidden="true" style={{ flex: '1 1 auto', minHeight: series ? u(1.5) : '2cqw' }} />
-
-        {/* Escudos grandes y centrados */}
+        {/* Equipos centrados entre la liga y el pie, como en la
+            preview (su .teams es flex:1). En serie los juegos van
+            debajo de los equipos dentro del mismo bloque centrado. */}
         <div
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: series ? u(6) : '7cqw',
+            flex: '1 1 auto',
+            minHeight: 0,
             width: '100%',
-            flexShrink: 0,
-          }}
-        >
-          <TeamCrest team={share.home} size={crestSize} />
-          <TeamCrest team={share.away} size={crestSize} />
-        </div>
-
-        {/* Dos líneas centradas: local, VS ámbar, visitante */}
-        <div
-          data-sports-team-lines=""
-          style={{
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            width: '100%',
-            marginTop: series ? u(2) : '3cqw',
-            flexShrink: 0,
+            justifyContent: 'center',
+            padding: series ? `${u(2)} 0` : '4cqw 0 2cqw',
+            boxSizing: 'border-box',
           }}
         >
-          <div style={{ fontSize: nameSize, fontWeight: 900, lineHeight: 1.12, textTransform: 'uppercase', overflowWrap: 'anywhere', maxWidth: '100%' }}>
-            {share.home?.name}
-          </div>
-          <span
-            aria-hidden="true"
-            style={{
-              fontSize: vsSize,
-              fontWeight: 900,
-              fontStyle: 'italic',
-              color: '#f59e0b',
-              textShadow: '0 2px 10px rgba(0,0,0,.6)',
-              lineHeight: 1.15,
-              margin: series ? `${u(0.6)} 0` : '0.8cqw 0',
-            }}
-          >
-            VS
-          </span>
-          <div style={{ fontSize: nameSize, fontWeight: 900, lineHeight: 1.12, textTransform: 'uppercase', overflowWrap: 'anywhere', maxWidth: '100%' }}>
-            {share.away?.name}
-          </div>
-        </div>
+          <SportsTeamsRow
+            home={share.home}
+            away={share.away}
+            crestSize={crestSize}
+            nameSize={nameSize}
+            vsSize={vsSize}
+            vsShift={vsShift}
+            teamGap={teamGap}
+            imgSizes={series ? '(max-width: 640px) 24vw, 110px' : '(max-width: 640px) 38vw, 175px'}
+          />
 
-        {series ? (
-          <>
-            {share.countdown ? (
+          {series ? (
+            <>
+              {share.countdown ? (
+                <div
+                  style={{
+                    marginTop: u(2.4),
+                    fontSize: u(manyGames ? 4.1 : 4.4),
+                    fontWeight: 900,
+                    color: '#f59e0b',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.3cqw',
+                    lineHeight: 1.15,
+                    flexShrink: 0,
+                  }}
+                >
+                  {share.countdown}
+                </div>
+              ) : null}
+              {/* Los juegos de la serie: fecha siempre; la hora solo
+                  si hay hora real de ese juego (sin hora, la fecha
+                  queda centrada y no se pone texto alguno). */}
               <div
                 style={{
+                  width: '100%',
                   marginTop: u(2.4),
-                  fontSize: u(manyGames ? 4.1 : 4.4),
-                  fontWeight: 900,
-                  color: '#f59e0b',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.3cqw',
-                  lineHeight: 1.15,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: u(manyGames ? 1.3 : 1.6),
                   flexShrink: 0,
                 }}
               >
-                {share.countdown}
+                {share.games.map((game) => (
+                  <div
+                    key={game.label}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1fr auto 1fr',
+                      alignItems: 'center',
+                      gap: '3cqw',
+                      background: 'rgba(255,255,255,.10)',
+                      border: '0.35cqw solid rgba(255,255,255,.22)',
+                      borderRadius: '3.5cqw',
+                      padding: manyGames ? `${u(1.2)} ${u(4)}` : `${u(1.5)} ${u(4.5)}`,
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    <span style={{ fontSize: u(manyGames ? 3.2 : 3.4), fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.3cqw', color: '#f59e0b', textAlign: 'left' }}>
+                      {game.label}
+                    </span>
+                    <span style={{ fontSize: u(manyGames ? 3.8 : 4), fontWeight: 900, textTransform: 'uppercase' }}>
+                      {game.dateLine}
+                    </span>
+                    <span style={{ fontSize: u(manyGames ? 3.8 : 4), fontWeight: 800, textAlign: 'right' }}>
+                      {game.timeLine || ''}
+                    </span>
+                  </div>
+                ))}
               </div>
-            ) : null}
-            {/* Los juegos de la serie: fecha siempre; la hora solo si
-                hay hora real de ese juego (sin hora, la fecha queda
-                centrada y no se pone texto alguno). */}
-            <div
-              style={{
-                width: '100%',
-                marginTop: u(2.4),
-                display: 'flex',
-                flexDirection: 'column',
-                gap: u(manyGames ? 1.3 : 1.6),
-                flexShrink: 0,
-              }}
-            >
-              {share.games.map((game) => (
-                <div
-                  key={game.label}
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr auto 1fr',
-                    alignItems: 'center',
-                    gap: '3cqw',
-                    background: 'rgba(255,255,255,.10)',
-                    border: '0.35cqw solid rgba(255,255,255,.22)',
-                    borderRadius: '3.5cqw',
-                    padding: manyGames ? `${u(1.2)} ${u(4)}` : `${u(1.5)} ${u(4.5)}`,
-                    boxSizing: 'border-box',
-                  }}
-                >
-                  <span style={{ fontSize: u(manyGames ? 3.2 : 3.4), fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.3cqw', color: '#f59e0b', textAlign: 'left' }}>
-                    {game.label}
-                  </span>
-                  <span style={{ fontSize: u(manyGames ? 3.8 : 4), fontWeight: 900, textTransform: 'uppercase' }}>
-                    {game.dateLine}
-                  </span>
-                  <span style={{ fontSize: u(manyGames ? 3.8 : 4), fontWeight: 800, textAlign: 'right' }}>
-                    {game.timeLine || ''}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </>
-        ) : null}
+            </>
+          ) : null}
+        </div>
 
-        {/* Pie discreto anclado abajo: fecha pequeña (partido único),
-            hora/precio solo si hay, lugar y logo citymap. Sin hora o
-            sin precio no se pone nada de eso. */}
+        {/* Pie discreto anclado abajo: fecha pequeña con tracking
+            (partido único), hora/precio solo si hay, lugar atenuado
+            y logo citymap. Sin hora o sin precio no se pone nada
+            de eso. */}
         <div
           data-sports-footer="discreto"
-          style={{ marginTop: 'auto', paddingTop: series ? u(2) : '3.5cqw', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: series ? u(1.3) : '1.5cqw', width: '100%', flexShrink: 0 }}
+          style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: series ? u(2.6) : '2.6cqw', width: '100%', flexShrink: 0 }}
         >
           {!series ? (
-            <div style={{ fontSize: footerDateSize, fontWeight: 800, lineHeight: 1.2, textTransform: 'uppercase', overflowWrap: 'anywhere', maxWidth: '96%' }}>
+            <div
+              style={{
+                fontSize: footerDateSize,
+                fontWeight: 700,
+                letterSpacing: '0.1em',
+                lineHeight: 1.2,
+                textTransform: 'uppercase',
+                color: 'rgba(255,255,255,.95)',
+                overflowWrap: 'anywhere',
+                maxWidth: '96%',
+              }}
+            >
               {share.dateLine}
             </div>
           ) : null}
           {metaLine ? (
-            <div style={{ fontSize: footerMetaSize, fontWeight: 800, lineHeight: 1.2, maxWidth: '96%' }}>
+            <div style={{ fontSize: footerMetaSize, fontWeight: 600, lineHeight: 1.2, maxWidth: '96%' }}>
               {metaLine}
             </div>
           ) : null}
-          <div style={{ fontSize: footerPlaceSize, fontWeight: 700, lineHeight: 1.25, maxWidth: '96%', opacity: 0.92 }}>
+          <div
+            style={{
+              fontSize: footerPlaceSize,
+              fontWeight: 500,
+              lineHeight: 1.25,
+              maxWidth: '96%',
+              color: 'rgba(255,255,255,.78)',
+            }}
+          >
             📍 {share.placeLine}
           </div>
           {/* Logo citymap al pie */}
@@ -274,7 +269,6 @@ export default function SportsSharePoster({ share, variant = 'share' }) {
               width: 'auto',
               display: 'block',
               filter: 'brightness(0) invert(1)',
-              marginTop: '0.4cqw',
             }}
           />
         </div>

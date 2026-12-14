@@ -1,32 +1,54 @@
 import { useState } from 'react';
+import { getThumbSrcSet, getThumbUrl, photoCrossOrigin } from '../../lib/utils.js';
 
-// Póster deportivo (Jonathan, 13 dic 2026): escudos grandes sobre el
-// color de cada equipo, franjas diagonales y los equipos en dos líneas
-// centradas con VS ámbar entre ellas (opción B · Dos líneas centradas,
-// la misma organización del póster de compartir/ficha, para que
-// listado y carrusel se vean coherentes con él). Sin fotos. Si un
-// escudo no está verificado (o falla al cargar) salen las iniciales del
-// equipo, nunca un logo inventado ni una imagen rota.
+// Póster deportivo (Jonathan, 13 dic 2026; corrección 17:56): la
+// composición y las letras de la preview B del Space
+// propuestas-poster-deportivo-centrado, tal cual: nombre de cada
+// equipo DEBAJO de su escudo, lado a lado (partido en 2 líneas si
+// hace falta), el VS ámbar ENTRE los logos y tipografía chica y
+// discreta (nombre 5.5cqw, VS 10.5cqw, liga 4.4cqw con tracking).
+// La misma fila de equipos (SportsTeamsRow) se usa en listado,
+// carrusel, ficha y compartir 1080×1350 para que todo se vea igual.
+// Sin fotos. Si un escudo no está verificado (o falla al cargar)
+// salen las iniciales del equipo, nunca un logo inventado ni una
+// imagen rota.
 //
-// Se escala solo con unidades cqw (container queries): la misma pieza
-// sirve en la tarjeta del listado (~170 px), el carrusel de inicio
-// (~110 px), la ficha (~460 px) y la vista previa de compartir (1080 px).
-export function TeamCrest({ team, size = '34cqw' }) {
+// Se escala solo con unidades cqw (container queries): la misma
+// pieza sirve en la tarjeta del listado (~170 px), el carrusel de
+// inicio (~110 px), la ficha (~460 px) y la vista previa de
+// compartir (1080 px).
+export function TeamCrest({ team, size = '36cqw', imgSizes = '(max-width: 640px) 18vw, 110px' }) {
   const [failed, setFailed] = useState(false);
+  const [useOriginal, setUseOriginal] = useState(false);
   if (team?.crestUrl && !failed) {
+    // Escudo al tamaño real de despliegue (Jonathan, 13 dic 18:06):
+    // variante transformada de Supabase en caja 200/400 con contain
+    // (sin recortar ni deformar) y srcset para que el navegador
+    // elija según el ancho en pantalla y la densidad retina, sin
+    // pasarse. El original mide 238–800 px y 12–44 KB; en tarjeta
+    // se descargan ~5–10 KB y en ficha/compartir ~20–26 KB. Si la
+    // transformación fallara, se cae al original y solo después a
+    // las iniciales.
+    const src = useOriginal ? team.crestUrl : getThumbUrl(team.crestUrl, 200, 200, 'contain');
     return (
       <img
-        src={team.crestUrl}
+        src={src}
+        srcSet={useOriginal ? undefined : getThumbSrcSet(team.crestUrl, [200, 400], 400, 'contain')}
+        sizes={imgSizes}
+        crossOrigin={photoCrossOrigin(src)}
         alt=""
         loading="lazy"
         decoding="async"
-        onError={() => setFailed(true)}
+        onError={() => (useOriginal ? setFailed(true) : setUseOriginal(true))}
         style={{
           width: size,
           height: size,
+          // Como en la preview: el escudo manda en alto y nunca se
+          // sale de su columna (contain lo centra sin recortar).
+          maxWidth: '100%',
           objectFit: 'contain',
           display: 'block',
-          filter: 'drop-shadow(0 2.5cqw 4cqw rgba(0,0,0,.5)) drop-shadow(0 0 3cqw rgba(255,255,255,.28))',
+          filter: 'drop-shadow(0 2.4cqw 3.4cqw rgba(0,0,0,.55)) drop-shadow(0 0 3cqw rgba(255,255,255,.28))',
         }}
       />
     );
@@ -37,6 +59,7 @@ export function TeamCrest({ team, size = '34cqw' }) {
       style={{
         width: `calc(${size} * 0.88)`,
         height: `calc(${size} * 0.88)`,
+        maxWidth: '100%',
         borderRadius: '50%',
         background: 'rgba(255,255,255,.12)',
         border: '0.8cqw solid rgba(255,255,255,.75)',
@@ -54,22 +77,139 @@ export function TeamCrest({ team, size = '34cqw' }) {
   );
 }
 
+function TeamColumn({ team, side, crestSize, nameSize, teamGap, imgSizes }) {
+  return (
+    <div
+      data-sports-team={side}
+      style={{
+        flex: '1 1 0',
+        minWidth: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: teamGap,
+      }}
+    >
+      <TeamCrest team={team} size={crestSize} imgSizes={imgSizes} />
+      {/* Nombre bajo su escudo, en 2 líneas si hace falta (preview B:
+          5.5cqw, peso 800, balanceado). */}
+      <div
+        data-sports-team-name={side}
+        style={{
+          fontSize: nameSize,
+          fontWeight: 800,
+          lineHeight: 1.14,
+          textAlign: 'center',
+          textTransform: 'uppercase',
+          letterSpacing: '0.01em',
+          textWrap: 'balance',
+          overflowWrap: 'anywhere',
+          textShadow: '0 2px 14px rgba(0,0,0,.6)',
+          maxWidth: '100%',
+        }}
+      >
+        {team?.name}
+      </div>
+    </div>
+  );
+}
+
+// Fila de la preview B: escudo + nombre debajo, VS entre los logos
+// (subido 6.5cqw para quedar a la altura de los escudos, no de los
+// nombres) y escudo + nombre debajo.
+export function SportsTeamsRow({
+  home,
+  away,
+  crestSize = '45cqw',
+  nameSize = '5.5cqw',
+  vsSize = '10.5cqw',
+  vsShift = '-6.5cqw',
+  teamGap = '3.4cqw',
+  imgSizes,
+}) {
+  // Nombre largo (Naranjeros de Hermosillo, Guaiqueríes de
+  // Margarita): la letra baja un poco para que quepa en 2 líneas
+  // bajo su escudo, como pidió Jonathan, sin partirse en 3.
+  const longest = Math.max(home?.name?.length || 0, away?.name?.length || 0);
+  const base = parseFloat(nameSize) || 5.5;
+  const fitted = longest > 24 ? base * (4.6 / 5.5) : longest > 20 ? base * (5 / 5.5) : base;
+  const fittedNameSize = `${Number(fitted.toFixed(2))}cqw`;
+  return (
+    <div
+      data-sports-teams=""
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '2cqw',
+        width: '100%',
+        flexShrink: 0,
+      }}
+    >
+      <TeamColumn team={home} side="home" crestSize={crestSize} nameSize={fittedNameSize} teamGap={teamGap} imgSizes={imgSizes} />
+      <span
+        data-sports-vs=""
+        aria-hidden="true"
+        style={{
+          flex: '0 0 auto',
+          alignSelf: 'center',
+          transform: `translateY(${vsShift})`,
+          fontSize: vsSize,
+          fontWeight: 900,
+          fontStyle: 'italic',
+          lineHeight: 1,
+          color: '#f59e0b',
+          textShadow: '0 1.4cqw 3cqw rgba(0,0,0,.55)',
+        }}
+      >
+        VS
+      </span>
+      <TeamColumn team={away} side="away" crestSize={crestSize} nameSize={fittedNameSize} teamGap={teamGap} imgSizes={imgSizes} />
+    </div>
+  );
+}
+
+// Píldora de liga de la preview B (4.4cqw, tracking .14em).
+export function SportsLeaguePill({ children, fontSize = '4.4cqw', padding = '1.9cqw 6.5cqw', maxWidth = '92%' }) {
+  return (
+    <span
+      style={{
+        background: '#f59e0b',
+        color: '#171106',
+        borderRadius: 999,
+        padding,
+        fontSize,
+        fontWeight: 900,
+        letterSpacing: '0.14em',
+        textTransform: 'uppercase',
+        lineHeight: 1.15,
+        maxWidth,
+        boxSizing: 'border-box',
+        flexShrink: 0,
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
 export default function SportsEventPoster({ poster, variant = 'card', style }) {
   if (!poster) return null;
   const homeColor = poster.home?.color || '#123a6d';
   const awayColor = poster.away?.color || '#7a1020';
   const detail = variant === 'detail';
   // En el hueco de foto de compartir (Historia/Póster libre) y en la
-  // ficha genérica el alto es menor que en tarjeta/carrusel: escudos
-  // y nombres se achican para que las dos líneas quepan completas
-  // sin recorte.
+  // ficha genérica el alto es menor que en tarjeta/carrusel: el
+  // escudo se achica un poco, pero el nombre y el VS quedan con las
+  // letras de la preview B para que todo se vea coherente.
   const share = variant === 'share';
-  const crestSize = share ? '26cqw' : detail ? '28cqw' : '34cqw';
-  const nameSize = share ? '6cqw' : detail ? '6.2cqw' : '7cqw';
+  const crestSize = share ? '32cqw' : detail ? '28cqw' : '36cqw';
+  const vsSize = share ? '9cqw' : detail ? '8.5cqw' : '10.5cqw';
+  const vsShift = share ? '-5cqw' : detail ? '-4.5cqw' : '-6.5cqw';
   return (
     <div
       data-sports-poster=""
-      data-sports-layout="centrado-b"
+      data-sports-layout="preview-b"
       role="img"
       aria-label={poster.title || 'Evento deportivo'}
       style={{
@@ -106,50 +246,20 @@ export default function SportsEventPoster({ poster, variant = 'card', style }) {
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: '3cqw',
-          padding: share ? '6cqw 4cqw' : detail ? '12cqw 5cqw 5cqw' : '18cqw 4cqw 7cqw',
+          gap: '4cqw',
+          padding: share ? '6cqw 4.5cqw' : detail ? '12cqw 4.5cqw 5cqw' : '18cqw 4.5cqw 7cqw',
           textAlign: 'center',
         }}
       >
-        {poster.league ? (
-          <span
-            style={{
-              background: '#f59e0b',
-              color: '#111',
-              borderRadius: 999,
-              padding: '1.4cqw 3.4cqw',
-              fontSize: '3.6cqw',
-              fontWeight: 900,
-              letterSpacing: '0.35cqw',
-              textTransform: 'uppercase',
-              lineHeight: 1.15,
-              maxWidth: '92%',
-            }}
-          >
-            {poster.league}
-          </span>
-        ) : null}
+        {poster.league ? <SportsLeaguePill>{poster.league}</SportsLeaguePill> : null}
         {poster.generic ? (
           <>
-            <span
-              style={{
-                background: '#f59e0b',
-                color: '#111',
-                borderRadius: 999,
-                padding: '1.4cqw 3.4cqw',
-                fontSize: '3.6cqw',
-                fontWeight: 900,
-                letterSpacing: '0.35cqw',
-                textTransform: 'uppercase',
-              }}
-            >
-              Deportes
-            </span>
+            <SportsLeaguePill>Deportes</SportsLeaguePill>
             <div
               style={{
-                fontSize: '8.5cqw',
-                fontWeight: 900,
-                lineHeight: 1.12,
+                fontSize: '6.5cqw',
+                fontWeight: 800,
+                lineHeight: 1.14,
                 textTransform: 'uppercase',
                 overflowWrap: 'anywhere',
               }}
@@ -158,52 +268,20 @@ export default function SportsEventPoster({ poster, variant = 'card', style }) {
             </div>
           </>
         ) : (
-          <>
-            {/* Escudos grandes y centrados */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '7cqw',
-                width: '100%',
-              }}
-            >
-              <TeamCrest team={poster.home} size={crestSize} />
-              <TeamCrest team={poster.away} size={crestSize} />
-            </div>
-            {/* Dos líneas centradas: local, VS ámbar, visitante */}
-            <div
-              data-sports-team-lines=""
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                width: '100%',
-              }}
-            >
-              <div style={{ fontSize: nameSize, fontWeight: 900, lineHeight: 1.12, textTransform: 'uppercase', overflowWrap: 'anywhere', maxWidth: '100%' }}>
-                {poster.home?.name}
-              </div>
-              <span
-                aria-hidden="true"
-                style={{
-                  fontSize: '4.6cqw',
-                  fontWeight: 900,
-                  fontStyle: 'italic',
-                  color: '#f59e0b',
-                  textShadow: '0 2px 10px rgba(0,0,0,.6)',
-                  lineHeight: 1.15,
-                  margin: '0.7cqw 0',
-                }}
-              >
-                VS
-              </span>
-              <div style={{ fontSize: nameSize, fontWeight: 900, lineHeight: 1.12, textTransform: 'uppercase', overflowWrap: 'anywhere', maxWidth: '100%' }}>
-                {poster.away?.name}
-              </div>
-            </div>
-          </>
+          <SportsTeamsRow
+            home={poster.home}
+            away={poster.away}
+            crestSize={crestSize}
+            vsSize={vsSize}
+            vsShift={vsShift}
+            imgSizes={
+              share
+                ? '140px'
+                : detail
+                  ? '(max-width: 640px) 30vw, 140px'
+                  : '(max-width: 640px) 18vw, 110px'
+            }
+          />
         )}
       </div>
     </div>

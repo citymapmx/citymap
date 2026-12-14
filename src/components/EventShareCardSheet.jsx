@@ -55,7 +55,8 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
   const [themeId, setThemeId] = useState('oscura');
   // Póster deportivo (13 dic 2026): un partido/serie sin foto abre
   // directo en Post 1080×1350, donde va el póster B/D completo con
-  // los equipos centrados y fecha/lugar discretos al pie. Con foto
+  // el nombre bajo cada escudo, el VS entre los logos y
+  // fecha/lugar discretos al pie. Con foto
   // elegida (o evento normal) abre en Historia como siempre; el
   // usuario puede cambiar de formato.
   const [formatId, setFormatId] = useState(() => {
