@@ -60,11 +60,13 @@ describe('póster preview B · nombre bajo cada escudo, VS entre logos (partido 
     expect(html).toContain('data-sports-footer="discreto"');
     // Tamaños exactos de la preview B: escudo 45cqw de alto, nombre
     // 5.5cqw peso 800 bajo su escudo, VS 10.5cqw entre los logos
-    // (local, VS, visitante en ese orden) y liga 4.4cqw.
+    // (local, VS, visitante en ese orden) y liga 3.9cqw en una
+    // línea (achicada el 13 dic para que no se parta en la ficha).
     expect(html).toContain('45cqw');
     expect(html).toContain('font-size:5.5cqw');
     expect(html).toContain('font-size:10.5cqw');
-    expect(html).toContain('font-size:4.4cqw');
+    expect(html).toContain('font-size:3.9cqw');
+    expect(html).toContain('white-space:nowrap');
     expect(html).toContain('letter-spacing:0.14em');
     expect(html).toContain('transform:translateY(-6.5cqw)');
     const teams = html.slice(html.indexOf('data-sports-teams'));
@@ -252,7 +254,7 @@ describe('canvas PNG 1080×1350 con la misma preview B', () => {
       {},
       {
         get(_t, prop) {
-          if (prop === 'createLinearGradient') return () => gradient;
+          if (prop === 'createLinearGradient' || prop === 'createRadialGradient') return () => gradient;
           if (prop === 'measureText') {
             return (text) => {
               const size = Number((font.match(/(\d+(?:\.\d+)?)px/) || [])[1] || 16);

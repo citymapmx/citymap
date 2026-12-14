@@ -1,4 +1,4 @@
-import { SportsLeaguePill, SportsTeamsRow } from './SportsEventPoster.jsx';
+import { SportsLeaguePill, SportsSunburst, SportsTeamsRow } from './SportsEventPoster.jsx';
 
 // Póster deportivo de la preview B (Jonathan, 13 dic 2026; corrección
 // 17:56 «Las letras de la preview se veían mejor porque estaban más
@@ -6,7 +6,9 @@ import { SportsLeaguePill, SportsTeamsRow } from './SportsEventPoster.jsx';
 // mejor así» + «El VS entre los logos» + «Y el nombre abajo en 2
 // líneas si es necesario»). Tamaños exactos de la preview B del
 // Space propuestas-poster-deportivo-centrado:
-//   liga 4.4cqw con tracking .14em · escudo 45cqw de alto · nombre
+//   liga 3.9cqw con tracking .14em (achicada el 13 dic 18:12 para
+//   que no se parta en 2 líneas en la ficha, siempre una línea) ·
+//   escudo 45cqw de alto · nombre
 //   5.5cqw peso 800 DEBAJO de cada escudo (2 líneas si hace falta) ·
 //   VS 10.5cqw entre los logos, subido 6.5cqw · fecha 4.3cqw peso
 //   700 con tracking .1em · lugar 3.9cqw peso 500 atenuado.
@@ -102,6 +104,10 @@ export default function SportsSharePoster({ share, variant = 'share' }) {
           pointerEvents: 'none',
         }}
       />
+      {/* Rayos sutiles desde el centro, detrás del VS (patrón A,
+          apenas perceptible; en serie el centro sube con los
+          escudos, que van sobre los juegos). */}
+      <SportsSunburst centerY={series ? '32%' : '40%'} />
       <div
         style={{
           position: 'relative',
@@ -122,19 +128,27 @@ export default function SportsSharePoster({ share, variant = 'share' }) {
               : '6.5cqw 4.5cqw 5cqw',
         }}
       >
-        {/* Liga / temporada arriba */}
+        {/* Liga / temporada arriba, más chica y en una línea; en
+            ficha angosta (64%) para no pisar atrás/corazón/
+            compartir, y la letra se achica más si la liga es larga. */}
         <SportsLeaguePill
-          fontSize={series ? u(4.2) : '4.4cqw'}
-          padding={series ? `${u(1.7)} ${u(6)}` : '1.9cqw 6.5cqw'}
+          fontSize={series ? u(3.7) : '3.9cqw'}
+          padding={series ? `${u(1.4)} ${u(4.5)}` : '1.6cqw 5cqw'}
           maxWidth={detail ? '64%' : '94%'}
         >
           {share.league}
         </SportsLeaguePill>
 
-        {/* Equipos centrados entre la liga y el pie, como en la
-            preview (su .teams es flex:1). En serie los juegos van
-            debajo de los equipos dentro del mismo bloque centrado. */}
+        {/* Equipos centrados entre la píldora y la fecha (Jonathan,
+            13 dic: «la posición de los logos quede centrada entre
+            la píldora y la fecha»): el área es flex:1 entre la
+            píldora y el pie —cuya primera línea es la fecha— y el
+            respiro es simétrico (2cqw arriba y abajo) para que el
+            centro del bloque sea el punto medio exacto. En serie
+            los juegos van debajo de los equipos dentro del mismo
+            bloque centrado entre la píldora y el pie. */}
         <div
+          data-sports-teams-area=""
           style={{
             flex: '1 1 auto',
             minHeight: 0,
@@ -143,7 +157,7 @@ export default function SportsSharePoster({ share, variant = 'share' }) {
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: series ? `${u(2)} 0` : '4cqw 0 2cqw',
+            padding: series ? `${u(2)} 0` : '2cqw 0',
             boxSizing: 'border-box',
           }}
         >

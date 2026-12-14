@@ -823,12 +823,44 @@ export function computeEventShareCardLayout(data, format) {
 // ─── Dibujo en canvas ───
 
 
+// Patrón A · Rayos desde el centro, sutiles (Jonathan, 13 dic
+// 2026): sunburst apenas perceptible detrás del VS, blanco al
+// 4,5% desvaneciéndose hacia afuera, igual que el DOM
+// (SportsSunburst en SportsEventPoster.jsx). clipTop deja fuera
+// la píldora de liga.
+function drawSportsSunburst(ctx, cx, cy, radius, clip) {
+  ctx.save();
+  if (clip) {
+    ctx.beginPath();
+    ctx.rect(clip.x, clip.y, clip.w, clip.h);
+    ctx.clip();
+  }
+  ctx.translate(cx, cy);
+  const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+  grad.addColorStop(0, 'rgba(255,255,255,.045)');
+  grad.addColorStop(0.68, 'rgba(255,255,255,0)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grad;
+  const wedge = (6 * Math.PI) / 180;
+  const step = (12 * Math.PI) / 180;
+  for (let a = -Math.PI / 2; a < Math.PI * 1.5; a += step) {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, radius, a, a + wedge);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 // Póster deportivo en canvas: la misma composición que
 // SportsEventPoster.jsx — la preview B (Jonathan, 13 dic 2026
 // 17:56): nombre de cada equipo debajo de su escudo, lado a lado
 // (2 líneas si hace falta), VS ámbar entre los logos y letras
-// chicas (nombre 5.5% del ancho, liga 4.4% con tracking). Sin
-// escudo cargado salen las iniciales, nunca un logo inventado.
+// chicas (nombre 5.5% del ancho, liga 3.9% con tracking, en una
+// línea: si la liga es larga la letra baja hasta que quepa).
+// Bloque de equipos centrado entre la píldora y el borde inferior.
+// Sin escudo cargado salen las iniciales, nunca un logo inventado.
 function drawSportsPoster(ctx, poster, assets, x, y, w, h) {
   const homeColor = poster.home?.color || '#123a6d';
   const awayColor = poster.away?.color || '#7a1020';
@@ -857,16 +889,25 @@ function drawSportsPoster(ctx, poster, assets, x, y, w, h) {
   const chipText = (poster.league || (poster.generic ? 'Deportes' : '')).toUpperCase();
   let top = y + h * 0.06;
   if (chipText) {
-    const size = Math.max(22, w * 0.044);
-    ctx.font = `900 ${size}px ${SHARE_CARD_FONT_STACK}`;
-    ctx.letterSpacing = `${size * 0.14}px`;
-    const chipW = Math.min(w * 0.94, ctx.measureText(chipText).width + w * 0.13);
-    const chipH = size * 1.15 + w * 0.038;
+    // Píldora chica en una línea: la letra baja hasta que el texto
+    // medido quepa con su padding dentro del 94% del ancho.
+    let size = Math.max(20, w * 0.039);
+    const setChipFont = () => {
+      ctx.font = `900 ${size}px ${SHARE_CARD_FONT_STACK}`;
+      ctx.letterSpacing = `${size * 0.14}px`;
+    };
+    setChipFont();
+    while (size > 14 && ctx.measureText(chipText).width + w * 0.1 > w * 0.94) {
+      size -= 2;
+      setChipFont();
+    }
+    const chipW = Math.min(w * 0.94, ctx.measureText(chipText).width + w * 0.1);
+    const chipH = size * 1.15 + w * 0.032;
     ctx.fillStyle = '#f59e0b';
     roundRectPath(ctx, cx - chipW / 2, top, chipW, chipH, chipH / 2);
     ctx.fill();
     ctx.fillStyle = '#171106';
-    ctx.fillText(chipText, cx, top + chipH / 2, chipW - size);
+    ctx.fillText(chipText, cx, top + chipH / 2);
     ctx.letterSpacing = '0px';
     top += chipH;
   }
@@ -878,8 +919,19 @@ function drawSportsPoster(ctx, poster, assets, x, y, w, h) {
       nameSize: size,
       nameMaxLines: 4,
     });
+    // Título centrado entre la píldora y el borde inferior, con
+    // los rayos sutiles detrás.
+    const centerY = (top + y + h * 0.94) / 2;
+    drawSportsSunburst(ctx, cx, centerY, Math.max(w, h) * 0.75, {
+      x,
+      y: top,
+      w,
+      h: y + h - top,
+    });
+    ctx.font = `800 ${size}px ${SHARE_CARD_FONT_STACK}`;
+    ctx.fillStyle = '#FFFFFF';
     lines.forEach((line, i) => {
-      ctx.fillText(line, cx, y + h / 2 + (i - (lines.length - 1) / 2) * size * 1.14);
+      ctx.fillText(line, cx, centerY + (i - (lines.length - 1) / 2) * size * 1.14);
     });
     return;
   }
@@ -927,6 +979,13 @@ function drawSportsPoster(ctx, poster, assets, x, y, w, h) {
   );
   const blockH = crestH + teamGap + namesH;
   const crestY = areaTop + Math.max(0, (areaBottom - areaTop - blockH) / 2);
+  // Rayos sutiles desde el centro de los escudos/VS, bajo la píldora.
+  drawSportsSunburst(ctx, cx, crestY + crestH / 2, Math.max(w, h) * 0.75, {
+    x,
+    y: top,
+    w,
+    h: y + h - top,
+  });
   const homeCx = x + padX + columnW / 2;
   const awayCx = x + w - padX - columnW / 2;
   const drawCrest = (team, img, centerX) => {
@@ -978,7 +1037,7 @@ function drawSportsPoster(ctx, poster, assets, x, y, w, h) {
 // Póster deportivo 1080×1350 en canvas (13 dic 2026): misma
 // organización que SportsSharePoster.jsx — la preview B (partido
 // único: nombre 59px debajo de cada escudo, VS 113px entre los
-// logos subido 70px, liga 48px con tracking, fecha 46px con
+// logos subido 70px, liga 42px con tracking en una línea, fecha 46px con
 // tracking y lugar 42px atenuado al pie) o D · Serie completa
 // (misma composición achicada parejo, juegos con fecha y hora si
 // hay, cuenta atrás y pie discreto) — con la identidad de siempre.
@@ -1041,8 +1100,23 @@ function drawSportsSharePoster(ctx, share, assets, geo) {
             ? 0.82
             : 0.76;
   // Tamaños de la preview B en px de 1080 (cqw × 10.8); la serie
-  // usa la misma composición achicada parejo.
-  const leagueSize = series ? Math.round(45 * scale) : 48;
+  // usa la misma composición achicada parejo. La píldora de liga va
+  // más chica (3.9cqw = 42px; serie 3.7cqw) y en una línea: si la
+  // liga es larga, la letra baja hasta que el texto medido quepa
+  // con su padding dentro del 94% del ancho, como en la vista previa.
+  const leagueText = String(share.league || 'Deportes').toUpperCase();
+  const leaguePadX = series ? Math.round(97 * scale) : 108;
+  let leagueSize = series ? Math.round(40 * scale) : 42;
+  const setLeagueFont = () => {
+    ctx.font = `900 ${leagueSize}px ${SHARE_CARD_FONT_STACK}`;
+    ctx.letterSpacing = `${leagueSize * 0.14}px`;
+  };
+  setLeagueFont();
+  while (leagueSize > 20 && ctx.measureText(leagueText).width + leaguePadX > W * 0.94) {
+    leagueSize -= 2;
+    setLeagueFont();
+  }
+  ctx.letterSpacing = '0px';
   const longestName = Math.max(share.home?.name?.length || 0, share.away?.name?.length || 0);
   let nameSize = Math.round(
     (series ? 50 * scale : 59) * (longestName > 24 ? 4.6 / 5.5 : longestName > 20 ? 5 / 5.5 : 1),
@@ -1107,33 +1181,43 @@ function drawSportsSharePoster(ctx, share, assets, geo) {
     : 0;
 
   const topPad = series ? Math.round(59 * scale) : 70;
-  const leaguePadY = series ? Math.round(18 * scale) : 21;
+  const leaguePadY = series ? Math.round(15 * scale) : 17;
   const leagueH = leagueSize * 1.15 + leaguePadY * 2;
-  const areaTop = topPad + leagueH;
-  const areaBottom = footerTop - 16;
+  // Bloque de equipos centrado entre la píldora y la fecha
+  // (Jonathan, 13 dic): el área va del borde inferior de la
+  // píldora al inicio del pie —cuya primera línea es la fecha en
+  // partido único; en serie, el pie discreto— con el mismo respiro
+  // (22px = 2cqw) arriba y abajo, así el centro del bloque es el
+  // punto medio exacto entre píldora y fecha.
+  const areaInset = Math.round(22 * scale);
+  const areaTop = topPad + leagueH + areaInset;
+  const areaBottom = footerTop - areaInset;
   const desiredCrest = series ? Math.round(259 * scale) : 486;
   const crestH = Math.max(
     120,
     Math.min(desiredCrest, areaBottom - areaTop - middleH - teamGap - namesH),
   );
   const blockH = crestH + teamGap + namesH;
-  // Los equipos quedan centrados entre la liga y el pie (o los
-  // juegos), como en la preview.
   const spare = Math.max(0, areaBottom - areaTop - blockH - middleH);
 
-  // Liga / temporada arriba, con el tracking de la preview.
-  ctx.font = `900 ${leagueSize}px ${SHARE_CARD_FONT_STACK}`;
-  ctx.letterSpacing = `${leagueSize * 0.14}px`;
-  const leagueText = String(share.league || 'Deportes').toUpperCase();
-  const leagueW = Math.min(
-    W * 0.94,
-    ctx.measureText(leagueText).width + (series ? 130 * scale : 140),
-  );
+  // Rayos sutiles desde el centro de los escudos/VS (patrón A),
+  // detrás de todo el contenido y bajo la píldora.
+  drawSportsSunburst(ctx, cx, areaTop + spare / 2 + crestH / 2, Math.max(W, H) * 0.75, {
+    x: 0,
+    y: topPad + leagueH,
+    w: W,
+    h: H - topPad - leagueH,
+  });
+
+  // Liga / temporada arriba, con el tracking de la preview, en una
+  // línea y sin comprimir el texto.
+  setLeagueFont();
+  const leagueW = Math.min(W * 0.94, ctx.measureText(leagueText).width + leaguePadX);
   ctx.fillStyle = '#f59e0b';
   roundRectPath(ctx, cx - leagueW / 2, topPad, leagueW, leagueH, leagueH / 2);
   ctx.fill();
   ctx.fillStyle = '#171106';
-  ctx.fillText(leagueText, cx, topPad + leagueH / 2 + 2, leagueW - leagueSize);
+  ctx.fillText(leagueText, cx, topPad + leagueH / 2 + 2);
   ctx.letterSpacing = '0px';
 
   const crestY = areaTop + spare / 2;
