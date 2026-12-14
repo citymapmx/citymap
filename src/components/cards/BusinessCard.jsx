@@ -201,7 +201,6 @@ export default memo(function BusinessCard({
   note,
   onEditNote,
   stayTimeStr,
-  rank,
   goWhatsApp,
   showStars = true,
   // reveal: fundido al entrar en pantalla (como tepicsonrie.mx,
@@ -511,7 +510,8 @@ export default memo(function BusinessCard({
     );
   }
 
-  // 4. FEATURED LAYOUT (Promotional dark style with social and rank overlays)
+  // 4. FEATURED LAYOUT (Promotional dark style with social overlays;
+  // sin medalla/podio de ranking, 14 dic 2026)
   if (variant === "featured") {
     const scheduleRow = renderScheduleRow(b, T, t, forceOpen);
     return wrapReveal(
@@ -555,16 +555,9 @@ export default memo(function BusinessCard({
           {/* Bottom dark gradient for text readability (focalized only on bottom text area) */}
           <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "48%", background: "linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.4) 45%, rgba(0,0,0,0) 100%)", pointerEvents: "none" }} />
           
-          {/* Podium Badge */}
-          {rank && (
-            <div style={{ position: "absolute", top: 12, left: 12, width: 36, height: 36, borderRadius: "50%", background: "rgba(0,0,0,0.4)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", border: "1px solid rgba(255,255,255,0.15)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10, boxShadow: "0 4px 12px rgba(0,0,0,0.3)" }}>
-              <span style={{ fontFamily: "var(--heading)", fontSize: 18, color: rank === 1 ? "#FDE047" : rank === 2 ? "#E5E7EB" : rank === 3 ? "#FDBA74" : "#FFFFFF" }}>{rank}</span>
-            </div>
-          )}
-
           {/* Premium Logo (Top Left) */}
           {b.logo_url && (["premium", "elite", "fideliza", "pro", "destacado"].includes(b.plan)) && (
-            <div style={{ position: "absolute", top: 12, left: rank ? 56 : 12, width: 76, height: 76, borderRadius: "50%", background: dark ? "rgba(15, 23, 42, 0.4)" : "rgba(255, 255, 255, 0.5)", border: "2px solid #FFFFFF", zIndex: 10, boxShadow: "0 4px 12px rgba(0,0,0,0.3)", boxSizing: "border-box", overflow: "hidden" }}>
+            <div style={{ position: "absolute", top: 12, left: 12, width: 76, height: 76, borderRadius: "50%", background: dark ? "rgba(15, 23, 42, 0.4)" : "rgba(255, 255, 255, 0.5)", border: "2px solid #FFFFFF", zIndex: 10, boxShadow: "0 4px 12px rgba(0,0,0,0.3)", boxSizing: "border-box", overflow: "hidden" }}>
               <OptimizedImage src={b.logo_url} widthRequest={200} heightRequest={200} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "50%", display: "block", backgroundColor: "transparent" }} alt="logo" />
             </div>
           )}

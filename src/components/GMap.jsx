@@ -19,6 +19,7 @@ import { navHiddenPins, isDestinationUtilityPin } from "../lib/navPins.js";
 import { smoothNavStep } from "../lib/navSmoothing.js";
 import { headingDelta } from "../lib/compass.js";
 import { GMAPS_KEY } from "../lib/supabase.js";
+import { buildMapStyles } from "../lib/mapStyles.js";
 
 // Solo el mapa vectorial (WebGL, con mapId) acepta giro por código
 // (30 nov 2026, mapa que gira en navegación): en raster `setHeading`
@@ -201,30 +202,6 @@ function navCameraTarget(mapInstance, containerEl, lat, lng) {
   }
   return dest;
 }
-
-// Estilos de respaldo en raster (N-M1, 3 dic 2026): sin mapId los
-// `styles` mandan; con mapId se ignoran y manda el estilo en la nube
-// del Map ID. Se extraen para poder aplicarlos también al cambiar de
-// tema sin recrear el mapa (el `setOptions` del efecto de tema).
-const buildMapStyles = (dark) => [
-  ...(dark ? [
-    { elementType: 'geometry', stylers: [{color:'#1D2C3D'}] },
-    { elementType: 'labels.text.fill', stylers: [{color:'#A8B6C7'}] },
-    { elementType: 'labels.text.stroke', stylers: [{color:'#1D2C3D'}] },
-  ] : []),
-  { featureType: "poi", stylers: [{ visibility: "off" }] },
-  { featureType: "poi.business", stylers: [{ visibility: "off" }] },
-  { featureType: "poi.park", elementType: "labels", stylers: [{ visibility: "off" }] },
-  { featureType: "transit", stylers: [{ visibility: "off" }] },
-  { featureType: "road", elementType: "labels.icon", stylers: [{ visibility: "off" }] },
-  { featureType: "administrative.neighborhood", elementType: "labels.text.fill", stylers: [{ color: dark ? "#9AA9BB" : "#9ca3af" }] },
-  { featureType: "road", elementType: "geometry", stylers: [{ color: dark ? "#354A60" : "#ffffff" }] },
-  { featureType: "road.arterial", elementType: "geometry", stylers: [{ color: dark ? "#40566D" : "#f3f4f6" }] },
-  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: dark ? "#576D82" : "#e5e7eb" }] },
-  { featureType: "water", elementType: "geometry", stylers: [{ color: dark ? "#102936" : "#bfdbfe" }] },
-  { featureType: "landscape", elementType: "geometry", stylers: [{ color: dark ? "#1D2C3D" : "#f9fafb" }] },
-  { featureType: "landscape.man_made", elementType: "geometry", stylers: [{ color: dark ? "#223448" : "#f3f4f6" }] },
-];
 
 const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin, userLocation, onRequestLocation, categories = [], radiusKm, showRoute = false, routeMode = 'DRIVING', routeAltIndex = 0, onRouteInfo, onRouteStatus, dark = false, camera, cityCenter, cityKey, pinCenterOffset = 0, navActive = false, navPosition = null, navHeading = null, navOrigin = null, navRecalcSeq = 0, bottomBarVisible = false }) {
   const ref = useRef(); 

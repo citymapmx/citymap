@@ -16,7 +16,9 @@
 // BusinessStore); sin menú, cada pestaña ofrece solo el perfil. Sin
 // foto o sin logo la tarjeta sale sin esa parte, nunca rota (la
 // plantilla y el canvas ya lo hacen así).
-import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import { lazyWithTimeout } from '../lib/lazyWithTimeout.js';
+import { ErrorBoundary } from './ErrorBoundary.jsx';
 import Icon from './ui/Icon.jsx';
 import { useTranslation } from '../hooks/useTranslation.js';
 import { useUIStore } from '../store/useUIStore.js';
@@ -39,7 +41,11 @@ import {
   qrCardFileName,
 } from '../lib/compartirNegocio.js';
 
-const ShareCardSheet = lazy(() => import('./ShareCardSheet.jsx'));
+// lazyWithTimeout y no React.lazy (14 dic 2026, auditoría: la #747
+// arregló la hoja del evento; la del centro del dueño quedó con
+// React.lazy sin boundary local y un chunk fallido tras un
+// despliegue tiraba al boundary global, sacando de Mi Perfil).
+const ShareCardSheet = lazyWithTimeout(() => import('./ShareCardSheet.jsx'));
 
 // Ancho de la vista previa de la tarjeta QR (la plantilla dibuja a
 // 1080 px y se escala, como la vista previa de ShareCardSheet).
@@ -61,6 +67,8 @@ export default function BizShareHub({
   const cities = useDataStore((s) => s.cities);
 
   const [tab, setTab] = useState(initialTab);
+  // Calentar la hoja Compartir al abrir el centro (14 dic 2026).
+  useEffect(() => { ShareCardSheet.preload(); }, []);
   const [sheet, setSheet] = useState(null); // null | 'perfil' | 'menu'
   const [downloading, setDownloading] = useState(null); // null | 'perfil' | 'menu'
   const [qrError, setQrError] = useState('');
@@ -444,20 +452,24 @@ export default function BizShareHub({
       )}
 
       {sheet === 'perfil' && (
-        <Suspense fallback={null}>
-          <ShareCardSheet biz={biz} onClose={() => setSheet(null)} onShareLink={() => shareLink('perfil')} />
-        </Suspense>
+        <ErrorBoundary autoRetry={false}>
+          <Suspense fallback={null}>
+            <ShareCardSheet biz={biz} onClose={() => setSheet(null)} onShareLink={() => shareLink('perfil')} />
+          </Suspense>
+        </ErrorBoundary>
       )}
       {sheet === 'menu' && (
-        <Suspense fallback={null}>
-          <ShareCardSheet
-            biz={biz}
-            menuOnly
-            menuItems={menuItems}
-            onClose={() => setSheet(null)}
-            onShareLink={() => shareLink('menu')}
-          />
-        </Suspense>
+        <ErrorBoundary autoRetry={false}>
+          <Suspense fallback={null}>
+            <ShareCardSheet
+              biz={biz}
+              menuOnly
+              menuItems={menuItems}
+              onClose={() => setSheet(null)}
+              onShareLink={() => shareLink('menu')}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
     </div>
   );

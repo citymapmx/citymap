@@ -990,7 +990,7 @@ function drawSportsSunburst(ctx, cx, cy, radius, clip) {
 // SportsEventPoster.jsx — la preview B (Jonathan, 13 dic 2026
 // 17:56): nombre de cada equipo debajo de su escudo, lado a lado
 // (2 líneas si hace falta), VS ámbar entre los logos y letras
-// chicas (nombre 5.5% del ancho, liga 3.9% con tracking, en una
+// chicas (nombre 5.5% del ancho, liga 3.2% con tracking, en una
 // línea: si la liga es larga la letra baja hasta que quepa).
 // Bloque de equipos centrado entre la píldora y el borde inferior.
 // Sin escudo cargado salen las iniciales, nunca un logo inventado.
@@ -1013,18 +1013,18 @@ function drawSportsPoster(ctx, poster, assets, x, y, w, h) {
   if (chipText) {
     // Píldora chica en una línea: la letra baja hasta que el texto
     // medido quepa con su padding dentro del 94% del ancho.
-    let size = Math.max(20, w * 0.039);
+    let size = Math.max(18, w * 0.032);
     const setChipFont = () => {
       ctx.font = `900 ${size}px ${SHARE_CARD_FONT_STACK}`;
       ctx.letterSpacing = `${size * 0.14}px`;
     };
     setChipFont();
-    while (size > 14 && ctx.measureText(chipText).width + w * 0.1 > w * 0.94) {
+    while (size > 14 && ctx.measureText(chipText).width + w * 0.084 > w * 0.94) {
       size -= 2;
       setChipFont();
     }
-    const chipW = Math.min(w * 0.94, ctx.measureText(chipText).width + w * 0.1);
-    const chipH = size * 1.15 + w * 0.032;
+    const chipW = Math.min(w * 0.94, ctx.measureText(chipText).width + w * 0.084);
+    const chipH = size * 1.15 + w * 0.026;
     ctx.fillStyle = '#f59e0b';
     roundRectPath(ctx, cx - chipW / 2, top, chipW, chipH, chipH / 2);
     ctx.fill();
@@ -1251,12 +1251,12 @@ function drawSportsSharePoster(ctx, share, assets, geo) {
             : 0.76;
   // Tamaños de la preview B en px de 1080 (cqw × 10.8); la serie
   // usa la misma composición achicada parejo. La píldora de liga va
-  // más chica (3.9cqw = 42px; serie 3.7cqw) y en una línea: si la
+  // más chica (3.2cqw = 35px; serie 3.0cqw = 33px; 14 dic 2026) y en una línea: si la
   // liga es larga, la letra baja hasta que el texto medido quepa
   // con su padding dentro del 94% del ancho, como en la vista previa.
   const leagueText = String(share.league || 'Deportes').toUpperCase();
-  const leaguePadX = series ? Math.round(97 * scale) : 108;
-  let leagueSize = series ? Math.round(40 * scale) : 42;
+  const leaguePadX = series ? Math.round(82 * scale) : 90;
+  let leagueSize = series ? Math.round(33 * scale) : 35;
   const setLeagueFont = () => {
     ctx.font = `900 ${leagueSize}px ${SHARE_CARD_FONT_STACK}`;
     ctx.letterSpacing = `${leagueSize * 0.14}px`;
@@ -1331,7 +1331,7 @@ function drawSportsSharePoster(ctx, share, assets, geo) {
     : 0;
 
   const topPad = series ? Math.round(59 * scale) : 70;
-  const leaguePadY = series ? Math.round(15 * scale) : 17;
+  const leaguePadY = series ? Math.round(12 * scale) : 14;
   const leagueH = leagueSize * 1.15 + leaguePadY * 2;
   // Bloque de equipos centrado entre la píldora y la fecha
   // (Jonathan, 13 dic): el área va del borde inferior de la

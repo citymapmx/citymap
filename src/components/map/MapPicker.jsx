@@ -1,6 +1,8 @@
 import { useRef, useEffect } from "react";
 import useGMaps from "./useGMaps.js";
 import { createOverlayMarker } from "../../lib/googleOverlayMarker.js";
+import { buildMapStyles } from "../../lib/mapStyles.js";
+import { useUIStore } from "../../store/useUIStore.js";
 
 // Pin rojo clásico de Google (gota), dibujado con OverlayView:
 // google.maps.Marker se eliminó de la API weekly (v3.66) y `new Marker`
@@ -16,11 +18,16 @@ export default function MapPicker({ onPick, onClose, initLat, initLng }) {
   const map = useRef(null);
   const marker = useRef(null);
   const ok = useGMaps();
+  // Tema como el mapa principal (14 dic 2026, auditoría: la #744
+  // dejó el mapa claro en modo claro, pero este selector nacía
+  // siempre claro, también de noche). Sin mapId mandan los styles
+  // de lib/mapStyles.js; colorScheme cubre el caso vectorial.
+  const dark = useUIStore((s) => s.dark);
   useEffect(() => {
     if (!ok || !ref.current || map.current) return;
     const lat = parseFloat(initLat) || 21.5042;
     const lng = parseFloat(initLng) || -104.8944;
-    map.current = new window.google.maps.Map(ref.current, { center: { lat, lng }, zoom: 15, disableDefaultUI: true, zoomControl: true, gestureHandling: "greedy" });
+    map.current = new window.google.maps.Map(ref.current, { center: { lat, lng }, zoom: 15, disableDefaultUI: true, zoomControl: true, gestureHandling: "greedy", colorScheme: dark ? 'DARK' : 'LIGHT', backgroundColor: dark ? "#060B14" : "#f9fafb", styles: buildMapStyles(dark) });
     if (initLat && initLng) marker.current = createOverlayMarker(window.google, { map: map.current, position: { lat, lng }, content: pinContent() });
     map.current.addListener("click", e => {
       const lt = e.latLng.lat();

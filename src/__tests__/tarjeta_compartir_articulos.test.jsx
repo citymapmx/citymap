@@ -941,7 +941,7 @@ describe('tarjeta para compartir el artículo: cableado', () => {
 
   it('el botón Compartir del detalle abre la hoja de la tarjeta', () => {
     expect(viewer).toContain(
-      "const ExperienceShareCardSheet = lazy(() => import('./ExperienceShareCardSheet.jsx'))",
+      "const ExperienceShareCardSheet = lazyWithTimeout(() => import('./ExperienceShareCardSheet.jsx'));",
     );
     expect(viewer).toContain('const [showShareSheet, setShowShareSheet] = useState(false)');
     expect(viewer).toContain('setShowShareSheet(true)');

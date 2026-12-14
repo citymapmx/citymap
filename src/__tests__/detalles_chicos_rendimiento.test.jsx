@@ -49,13 +49,14 @@ describe('detalles chicos: efectos visuales', () => {
     expect(global.split('<StoryStrip').length - 1).toBe(2);
   });
 
-  it('blur imperceptible fuera: agenda y logo premium; el badge sobre foto se queda', () => {
+  it('blur imperceptible fuera: agenda y logo premium; sin badge de ranking (14 dic 2026)', () => {
     expect(read('../components/ReservationsAgenda.jsx')).not.toContain('backdropFilter');
     const card = read('../components/cards/BusinessCard.jsx');
     // Logo premium: la imagen cubre el círculo, el blur no se percibía.
     expect(card).not.toContain('backdropFilter: "blur(8px)"');
-    // Badge de ranking sobre la foto: ese blur sí se percibe, se queda.
-    expect(card).toContain('backdropFilter: "blur(10px)"');
+    // Badge/podio de ranking: fuera por completo (14 dic 2026),
+    // tampoco queda su blur(10px).
+    expect(card).not.toContain('backdropFilter: "blur(10px)"');
     // Cristal de la barra inferior intacto (decisión de Jonathan).
     expect(read('../components/BottomNav.jsx')).toContain('backdropFilter');
   });

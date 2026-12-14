@@ -25,15 +25,20 @@ import { useTranslation } from "../hooks/useTranslation.js";
 import { localizedTitle, localizedDescription } from "../lib/i18nContent.js";
 import LottieAnim from './LottieAnim.jsx';
 import { RELOJ_DURACION_SRC } from '../lib/lottieAnimaciones.js';
+import { lazyWithTimeout } from '../lib/lazyWithTimeout.js';
+import { ErrorBoundary } from './ErrorBoundary.jsx';
 
 const Gallery = lazy(() => import('./Gallery').catch(() => {
   window.location.reload();
   return { default: () => null };
 }));
 
-// Hoja de la tarjeta para compartir (PR de artículos): carga perezosa
-// como la galería — solo se descarga cuando el usuario toca Compartir.
-const ExperienceShareCardSheet = lazy(() => import('./ExperienceShareCardSheet.jsx'));
+// Hoja de la tarjeta para compartir (PR de artículos).
+// lazyWithTimeout y no React.lazy (14 dic 2026, auditoría: la #747
+// arregló la hoja del evento; esta quedó con React.lazy sin boundary
+// local, así que un chunk fallido tras un despliegue tiraba al
+// boundary global y sacaba del artículo, igual que en el deportivo).
+const ExperienceShareCardSheet = lazyWithTimeout(() => import('./ExperienceShareCardSheet.jsx'));
 
 const renderInline = (lineContent, T) => {
   const tokenRegex = /(\*\*.*?\*\*|\[.*?\]\(.*?\))/g;
@@ -210,6 +215,19 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
   useEffect(() => {
     if (exp?.id) loadExperienceReviews(exp.id);
   }, [exp?.id, loadExperienceReviews]);
+
+  // Calentar el chunk de Compartir al abrir el artículo (14 dic
+  // 2026), en ocioso: al tocar Compartir la hoja ya está en memoria.
+  useEffect(() => {
+    if (!exp?.id) return undefined;
+    const idle = typeof requestIdleCallback === 'function'
+      ? requestIdleCallback(() => ExperienceShareCardSheet.preload(), { timeout: 2000 })
+      : setTimeout(() => ExperienceShareCardSheet.preload(), 600);
+    return () => {
+      if (typeof cancelIdleCallback === 'function' && typeof idle === 'number') cancelIdleCallback(idle);
+      clearTimeout(idle);
+    };
+  }, [exp?.id]);
   
   if (!exp) return null;
   // Título/descripción localizados (fase 2): en EN se muestra el campo
@@ -365,7 +383,7 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
               width: "100%", 
               height: "auto", 
               maxHeight: "75vh",
-              objectFit: "contain",
+              objectFit: "cover",
               display: "block",
               margin: "0 auto"
             }} 
@@ -908,13 +926,15 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
 
       {/* Hoja de la tarjeta para compartir el artículo */}
       {showShareSheet && (
-        <Suspense fallback={null}>
-          <ExperienceShareCardSheet
-            experience={exp}
-            onClose={() => setShowShareSheet(false)}
-            onShareLink={handleShareLink}
-          />
-        </Suspense>
+        <ErrorBoundary autoRetry={false}>
+          <Suspense fallback={null}>
+            <ExperienceShareCardSheet
+              experience={exp}
+              onClose={() => setShowShareSheet(false)}
+              onShareLink={handleShareLink}
+            />
+          </Suspense>
+        </ErrorBoundary>
       )}
     </m.div>, document.body
   );

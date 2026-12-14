@@ -96,8 +96,10 @@ describe('mapa ampliado', () => {
 
   it('MapView baja el botón minimizar con el safe-area solo en fullscreen', () => {
     const src = read('../views/MapView.jsx');
-    expect(src).toContain("import { safeAreaTop } from");
-    expect(src).toContain('top: mapFullScreen ? safeAreaTop(16) : 16');
+    // 14 dic 2026: safe-area por transform sobre top:16 fijo,
+    // misma posición final sin animar `top`.
+    expect(src).toContain('top: 16, right: 16, zIndex: 100001, transform: mapFullScreen ? `translateY(env(safe-area-inset-top, 0px))` : "translateY(0)"');
+    expect(src).not.toContain('top: mapFullScreen ? safeAreaTop(16) : 16');
   });
 
   it('el selector de ciudad conserva el safe-area de su variante de bienvenida', () => {

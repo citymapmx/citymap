@@ -7,8 +7,8 @@ import { getThumbSrcSet, getThumbUrl, photoCrossOrigin } from '../../lib/utils.j
 // mejor así» + «El VS entre los logos» + «Y el nombre abajo en 2
 // líneas si es necesario»). Tamaños exactos de la preview B del
 // Space propuestas-poster-deportivo-centrado:
-//   liga 3.9cqw con tracking .14em (achicada el 13 dic 18:12 para
-//   que no se parta en 2 líneas en la ficha, siempre una línea) ·
+//   liga 3.2cqw con tracking .14em (achicada el 13 dic 18:12 y
+//   otra vez el 14 dic: más chica, siempre una línea) ·
 //   escudo 45cqw de alto · nombre
 //   5.5cqw peso 800 DEBAJO de cada escudo (2 líneas si hace falta) ·
 //   VS 10.5cqw entre los logos, subido 6.5cqw · fecha 4.3cqw peso
@@ -125,8 +125,8 @@ export default function SportsSharePoster({ share, variant = 'share' }) {
             ficha angosta (64%) para no pisar atrás/corazón/
             compartir, y la letra se achica más si la liga es larga. */}
         <SportsLeaguePill
-          fontSize={series ? u(3.7) : '3.9cqw'}
-          padding={series ? `${u(1.4)} ${u(4.5)}` : '1.6cqw 5cqw'}
+          fontSize={series ? u(3) : '3.2cqw'}
+          padding={series ? `${u(1.15)} ${u(3.8)}` : '1.3cqw 4.2cqw'}
           maxWidth={detail ? '64%' : '94%'}
         >
           {share.league}

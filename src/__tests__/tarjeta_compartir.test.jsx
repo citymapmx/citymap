@@ -36,7 +36,7 @@ describe('tarjeta para compartir el negocio', () => {
   it('el botón Compartir de la ficha abre la hoja de la tarjeta', () => {
     // El botón ya existía junto al corazón; ahora abre la hoja en vez
     // de compartir solo el enlace (eso queda como opción dentro).
-    expect(detail).toContain("const ShareCardSheet = lazy(() => import('../components/ShareCardSheet.jsx'))");
+    expect(detail).toContain("const ShareCardSheet = lazyWithTimeout(() => import('../components/ShareCardSheet.jsx'));");
     expect(detail).toContain('const [showShareCard, setShowShareCard] = useState(false)');
     expect(detail).toContain('setShowShareCard(true)');
     expect(detail).toContain('<ShareCardSheet biz={business}');

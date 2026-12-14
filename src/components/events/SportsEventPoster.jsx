@@ -7,9 +7,10 @@ import { fitSportsLeaguePillFontSize } from '../../lib/sportsEvent.js';
 // propuestas-poster-deportivo-centrado, tal cual: nombre de cada
 // equipo DEBAJO de su escudo, lado a lado (partido en 2 líneas si
 // hace falta), el VS ámbar ENTRE los logos y tipografía chica y
-// discreta (nombre 5.5cqw, VS 10.5cqw, liga 3.9cqw con tracking;
-// la píldora se achicó el 13 dic 18:12 para que «CLAUSURA 2027»
-// no se parta en 2 líneas en la ficha, y el bloque de equipos va
+// discreta (nombre 5.5cqw, VS 10.5cqw, liga 3.2cqw con tracking;
+// la píldora se achicó el 13 dic 18:12 y otra vez el 14 dic
+// (Jonathan: más chica, que «CLAUSURA 2027» no se haga de 2
+// líneas en tarjeta, ficha, compartir ni serie), y el bloque de equipos va
 // centrado entre la píldora y la fecha/el pie).
 // La misma fila de equipos (SportsTeamsRow) se usa en listado,
 // carrusel, ficha y compartir 1080×1350 para que todo se vea igual.
@@ -182,10 +183,11 @@ export function SportsTeamsRow({
   );
 }
 
-// Píldora de liga más chica (3.9cqw, tracking .14em), siempre en
+// Píldora de liga más chica (3.2cqw, tracking .14em; 14 dic
+// 2026, Jonathan: más chica en todas las superficies), siempre en
 // una línea: nowrap + letra que se achica si la liga es larga para
 // el ancho permitido de cada superficie.
-export function SportsLeaguePill({ children, fontSize = '3.9cqw', padding = '1.6cqw 5cqw', maxWidth = '92%' }) {
+export function SportsLeaguePill({ children, fontSize = '3.2cqw', padding = '1.3cqw 4.2cqw', maxWidth = '92%' }) {
   const fitted = fitSportsLeaguePillFontSize(children, fontSize, padding, maxWidth);
   return (
     <span

@@ -204,6 +204,9 @@ describe('mapa y sus botones sin parpadeo (14 dic 2026)', () => {
     expect(gmap).not.toContain('transition: "bottom 0.3s ease"');
     expect(gmap).toContain('willChange: "transform"');
     expect(compass).toContain("willChange: 'transform', transition: 'transform 0.3s ease'");
-    expect(mapView).toContain('willChange: "transform", transition: "top 0.3s ease"');
+    // Botón ampliar del mapa: por transform en el envoltorio, no
+    // animando top (14 dic 2026, auditoría de parpadeos).
+    expect(mapView).not.toContain('transition: "top 0.3s ease"');
+    expect(mapView).toContain('transform: mapFullScreen ? `translateY(env(safe-area-inset-top, 0px))` : "translateY(0)"');
   });
 });

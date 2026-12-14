@@ -50,7 +50,12 @@ describe('auditoría 12 dic · tanda 2', () => {
     expect(shouldShowRating(displayRating({ rating: 4.5, review_count: 2 }, null))).toBe(true);
     expect(shouldShowRating({ rating: 5, count: 1, source: 'google' })).toBe(true);
     const detail = read('../views/DetailView.jsx');
-    expect(detail).toContain('business.review_count || reviews?.length');
+    // 14 dic 2026: ese literal vivía en el cálculo de la medalla
+    // de nivel junto al nombre, ya quitada; el rating de la ficha
+    // sigue saliendo de displayRating/shouldShowRating.
+    expect(detail).toContain('const disp = displayRating(business, googleRatings)');
+    expect(detail).toContain('shouldShowRating(disp)');
+    expect(detail).not.toContain('getBizTier');
     expect(detail).not.toContain('business.reviews_count');
     expect(detail).not.toContain('business.rating || 5');
     expect(read('../components/cards/BusinessCard.jsx')).toContain('shouldShowRating(disp)');

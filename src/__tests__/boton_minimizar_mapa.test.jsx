@@ -17,7 +17,13 @@ describe('botón de minimizar el mapa como estaba: 28 a la derecha (4 dic 2026)'
     // la tarjeta compacta de navegación, borderRadius 12, no un
     // botón).
     expect(mapSrc).not.toContain('width: 44, height: 44, borderRadius: "50%"');
-    expect(mapSrc).toContain('...glassCircleBtn, position: "absolute", top: mapFullScreen ? safeAreaTop(16) : 16, right: 16, zIndex: 100001');
+    // 14 dic 2026 (auditoría parpadeos): misma posición final
+    // (arriba a la derecha, safe-area solo en fullscreen), pero el
+    // desplazamiento va por transform en el envoltorio, sin animar
+    // `top` (eso repintaba el mapa en cada fotograma).
+    expect(mapSrc).toContain('position: "absolute", top: 16, right: 16, zIndex: 100001, transform: mapFullScreen ? `translateY(env(safe-area-inset-top, 0px))` : "translateY(0)"');
+    expect(mapSrc).toContain('style={{ ...glassCircleBtn }}');
+    expect(mapSrc).not.toContain('top: mapFullScreen ? safeAreaTop(16) : 16');
     // El icono vuelve a 14.
     expect(mapSrc).toContain('name={mapFullScreen ? "minimize-2" : "maximize-2"} size={14}');
     // Ya no va a la izquierda.

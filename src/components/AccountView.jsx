@@ -338,7 +338,14 @@ export default function AccountView({
   };
 
   return (
-    <div style={{ paddingBottom: 84, background: T.white, minHeight: "100vh", ...viewStyle }}>
+    // Aurora fija también en Mi Perfil (14 dic 2026, Jonathan): la
+    // raíz y el encabezado dejan de tapar con T.white opaco la
+    // aurora global de App (CosmicBackground, fija con
+    // animation-play-state: paused desde la #744, mismos colores/
+    // forma/blur que el inicio). Como HomeView: fondo transparente
+    // en claro y oscuro; las tarjetas y modales conservan su
+    // superficie T.white.
+    <div style={{ paddingBottom: 84, background: "transparent", minHeight: "100vh", ...viewStyle }}>
       {user ? (<>
 
         {/* ── EDIT PROFILE MODAL ── */}
@@ -434,7 +441,7 @@ export default function AccountView({
             avatar y botones quedaban pegados a la barra de estado del
             teléfono): en iOS baja por debajo de ella, en web queda en
             24 px como antes. */}
-        <div style={{ padding: `${safeAreaTop(24)} 20px 24px`, background: T.white, borderBottom: `1px solid ${T.border}` }}>
+        <div style={{ padding: `${safeAreaTop(24)} 20px 24px`, background: "transparent", borderBottom: `1px solid ${T.border}` }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             {/* Ajustes — botón redondo con engranaje (23 Nov 2026):
                 antes era el lápiz que abría directo «Editar perfil»;
