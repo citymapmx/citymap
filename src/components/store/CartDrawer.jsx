@@ -127,18 +127,25 @@ export default function CartDrawer({ business }) {
       return;
     }
 
-    // Con WhatsApp se abre de inmediato (un await antes haría que el
-    // navegador bloqueara la ventana) y el guardado al panel va en
-    // paralelo con keepalive. menu_order se cuenta cuando el cliente
-    // confirma que envió, no al abrir WhatsApp, como hoy. Si el
-    // guardado falla ya NO es silencioso (14 dic 2026: así se escondió
-    // que ningún pedido llegaba al panel): al volver de WhatsApp la
-    // confirmación avisa que el pedido va por WhatsApp pero no quedó
-    // guardado en el panel del negocio.
+    // Con WhatsApp el pedido se guarda ANTES de abrirlo (14 dic 2026,
+    // Barbarella: guardando en paralelo, Pedidos quedó en 0 y el modal
+    // «¿Ya enviaste tu pedido?» salió sin aviso). En iOS, al abrir
+    // WhatsApp la app pasa a segundo plano y el WebView se suspende:
+    // el fetch en paralelo puede no salir nunca, o rechazar ya que el
+    // cliente volvió y confirmó, cuando el aviso ya no se ve. Por eso
+    // se espera el guardado con un tope corto (4 s, dentro de la
+    // activación transitoria del toque, ~5 s, para que el navegador
+    // no bloquee window.open; en la app no hay bloqueo de ventanas) y
+    // el aviso de fallo queda fijado ANTES de salir: al volver, la
+    // confirmación ya lo trae si el panel no guardó. menu_order se
+    // cuenta cuando el cliente confirma que envió, no al abrir
+    // WhatsApp, como hoy.
     setPanelSaveFailed(false);
-    submitMenuOrder(sb, payload)
-      .then((result) => { if (!result.ok) setPanelSaveFailed(true); })
-      .catch(() => setPanelSaveFailed(true));
+    setSubmitting(true);
+    const panelResult = await submitMenuOrder(sb, payload, { timeoutMs: 4000 })
+      .catch(() => ({ ok: false }));
+    setSubmitting(false);
+    if (!panelResult.ok) setPanelSaveFailed(true);
     const finalAddress = references.trim() ? `${address.trim()} (Ref: ${references.trim()})` : address.trim();
     const message = buildWhatsAppMessage(items, business, customerName, orderType, finalAddress, generalNotes, paymentMethod, currency);
     const encoded = encodeURIComponent(message);
