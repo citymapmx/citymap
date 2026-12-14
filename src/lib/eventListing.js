@@ -35,23 +35,25 @@ export function eventsDateFilterOr(todayStr) {
   return `or=(end_date.gte.${todayStr},and(end_date.is.null,date.gte.${todayStr}))`;
 }
 
-// ¿Pinta pin este evento en el mapa? Hoy o hasta 4 días en el futuro,
-// O ya empezado y todavía en curso (MAPA-E1, tanda 1: un evento de
-// varios días —FIL, LUZIA, Navidalia— dejaba de pintar pin a mitad de
-// su duración porque solo se miraba ev.date; el pulso sí usa end_date).
-// El fetch ya trae los eventos en curso (eventsDateFilterOr), así que
-// aquí solo falta no tirarlos. Pura, para probarla sin mapa. `today` es
-// un Date a medianoche local (el bucle de pines pasa su todayObj).
+// ¿Pinta pin este evento en el mapa? SOLO el día del evento
+// (13 dic 2026, Jonathan: «los eventos en el mapa solo quiero que
+// salgan el día del evento para no saturar con eso»). Antes pintaba
+// hoy y hasta 4 días en el futuro, y Tepic amanecía con decenas de
+// pines de fiesta de eventos que aún no son. Un evento de varios
+// días (date/end_date) pinta cada día que está en curso, y un
+// recurrente semanal solo el día de su ocurrencia: es exactamente
+// eventCoversDay, la misma regla de la píldora «Hoy». La ficha y el
+// listado de Eventos no cambian: esto solo decide el pin.
+// `today` es el día 'YYYY-MM-DD' en la zona horaria de la ciudad del
+// evento (el bucle de pines lo calcula con eventCalendarDay +
+// eventCityTimeZone); por compatibilidad también acepta un Date
+// (se lee su día local) o null (hoy local del dispositivo).
 export function isEventPinVisible(ev, today = null) {
-  if (!ev?.lat || !ev?.lng || !ev?.date) return false;
-  const now = today ? new Date(today) : new Date();
-  now.setHours(0, 0, 0, 0);
-  const evDate = new Date(`${ev.date}T00:00:00`);
-  const diffDays = Math.ceil((evDate - now) / (1000 * 60 * 60 * 24));
-  if (diffDays > 4) return false;
-  if (diffDays >= 0) return true;
-  const evEnd = ev.end_date ? new Date(`${ev.end_date}T00:00:00`) : null;
-  return !!evEnd && evEnd >= now;
+  if (!ev?.lat || !ev?.lng || !dateOnly(ev?.date)) return false;
+  const todayStr = typeof today === 'string' && dateOnly(today)
+    ? today
+    : localTodayStr(today ? new Date(today) : new Date());
+  return eventCoversDay(ev, todayStr);
 }
 
 // True when the event already ended (its last day is before today).

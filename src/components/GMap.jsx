@@ -4,7 +4,8 @@ import MapCompass from "./map/MapCompass.jsx";
 import { MarkerClusterer } from "@googlemaps/markerclusterer";
 import { bizEmoji, getThumbUrl, getLocalIsoDate, isGpsNearActiveCity } from "../lib/utils.js";
 import { selectionZoom, shouldRecenterOnPinsArrival, routeFitPadding } from "../lib/mapCentering.js";
-import { isEventPinVisible } from "../lib/eventListing.js";
+import { isEventPinVisible, eventCalendarDay, eventCityTimeZone } from "../lib/eventListing.js";
+import { mapContainerHasSize, shouldRefreshMapTiles, tilesWatchdogShouldRetry, TILES_WATCHDOG_MS } from "../lib/mapTilesRecovery.js";
 import { createOverlayMarker } from "../lib/googleOverlayMarker.js";
 import { haversineMeters } from "../lib/placeIdMatch.js";
 import { isKnownGasBrand, isPemexGasBrand } from "../lib/gasBrands.js";
@@ -329,6 +330,62 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // en la nube roto), se marca el fallo y se pinta el aviso en el
   // área del mapa en vez de dejar el gris vacío sin decir nada.
   const [mapError, setMapError] = useState(false);
+  // Recuperación de teselas (13 dic 2026, Jonathan: mapa en negro con
+  // los pines flotando, Android Tepic; ver lib/mapTilesRecovery.js).
+  // containerSized despierta el efecto de creación si el contenedor
+  // nació sin tamaño (0×0) y luego creció; tilesLoadedRef y el
+  // watchdog vigilan que la primera carga de teselas sí llegue;
+  // createdWithDarkRef evita el setOptions de tema redundante justo
+  // tras crear el mapa (ya nació con ese colorScheme).
+  const [containerSized, setContainerSized] = useState(false);
+  const containerSizedRef = useRef(false);
+  const tilesLoadedRef = useRef(false);
+  const tilesWatchdogAttemptsRef = useRef(0);
+  const tilesWatchdogTimerRef = useRef(null);
+  const createdWithDarkRef = useRef(null);
+
+  // Recarga de mosaicos (2 dic 2026, Jonathan: huecos blancos tras
+  // tocar la brújula en navegación; 13 dic 2026: también al reanudar
+  // la app, al cambiar el tamaño del contenedor y si la primera
+  // carga no llega): si un mosaico falló sin conexión, llegó tarde o
+  // el canvas WebGL se quedó en negro al pasar a segundo plano, el
+  // renderizador no lo reintenta solo una vez la cámara converge. El
+  // 'resize' obliga al renderizador a re-evaluar el viewport y el
+  // micro-desplazamiento del centro (1e-6 grados, ~10 cm,
+  // imperceptible) fuerza la re-petición de los que faltan. En
+  // navegación el loop vuelve a centrar solo en el siguiente frame;
+  // fuera de navegación el mapa queda 10 cm desplazado, invisible.
+  // Sin mapa, en segundo plano o sin tamaño no se pide nada: al
+  // volver a verse, el listener de visibilidad lo dispara.
+  const refreshMapTiles = () => {
+    const m = map.current;
+    if (!shouldRefreshMapTiles({
+      hasMap: Boolean(m),
+      documentHidden: typeof document !== "undefined" && document.hidden,
+      width: ref.current?.clientWidth,
+      height: ref.current?.clientHeight,
+    })) return;
+    window.google?.maps?.event?.trigger(m, 'resize');
+    const center = m.getCenter?.();
+    if (center) {
+      m.setCenter({ lat: center.lat() + 0.000001, lng: center.lng() });
+    }
+  };
+
+  // Si el contexto WebGL se pierde (segundo plano en Android, presión
+  // de GPU con la aurora y el cristal encima), sin preventDefault el
+  // canvas queda en negro para siempre aunque los pines DOM sigan
+  // pintando: con él, el navegador puede restaurarlo y al volver se
+  // re-piden las teselas. El canvas lo crea Google dentro del
+  // contenedor y puede aparecer después de crear el mapa, así que se
+  // intenta enganchar al crear, al cargar teselas y en el watchdog.
+  const attachWebglRecovery = () => {
+    const canvas = ref.current?.querySelector?.('canvas');
+    if (!canvas || canvas.dataset?.cgWebglRecovery) return;
+    if (canvas.dataset) canvas.dataset.cgWebglRecovery = '1';
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); });
+    canvas.addEventListener('webglcontextrestored', () => { refreshMapTiles(); });
+  };
 
   // Limpieza al desmontar el mapa (N-M1, 3 dic 2026: antes este
   // efecto guardaba la cámara para el remontaje al cambiar de tema;
@@ -353,18 +410,38 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     walkingDotsRef.current = null;
     infoWin.current?.close();
     if(map.current) window.google?.maps?.event?.clearInstanceListeners(map.current);
+    if (tilesWatchdogTimerRef.current) clearTimeout(tilesWatchdogTimerRef.current);
+    tilesWatchdogTimerRef.current = null;
   },[]);
 
-  // Trigger Google Maps resize whenever the container changes size (e.g. flex animations)
+  // Al cambiar el tamaño del contenedor (pantalla completa, dvh al
+  // ocultarse la barra del navegador, rotación) se re-piden las
+  // teselas con refreshMapTiles, no solo 'resize' (13 dic 2026, mapa
+  // en negro / una esquina de teselas): el 'resize' solo re-evalúa
+  // el viewport, pero si el canvas nació con otro tamaño o una
+  // tesela falló, nada la vuelve a pedir. Un refresh por frame como
+  // mucho: el RO puede disparar en ráfaga durante el cambio.
+  // Si el contenedor nació sin tamaño y el mapa aún no se creó, el
+  // primer tamaño real despierta el efecto de creación
+  // (containerSized): crear con 0×0 dejaba el canvas en una esquina.
   useEffect(() => {
-    if (!ref.current) return;
-    const ro = new ResizeObserver(() => {
-      if (map.current) {
-        window.google?.maps?.event?.trigger(map.current, 'resize');
+    if (!ref.current || typeof ResizeObserver === "undefined") return;
+    let rafId = null;
+    const ro = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect;
+      const width = rect?.width ?? ref.current?.clientWidth;
+      const height = rect?.height ?? ref.current?.clientHeight;
+      if (!map.current && mapContainerHasSize(width, height) && !containerSizedRef.current) {
+        containerSizedRef.current = true;
+        setContainerSized(true);
+      }
+      if (map.current && rafId === null) {
+        rafId = requestAnimationFrame(() => { rafId = null; refreshMapTiles(); });
       }
     });
     ro.observe(ref.current);
-    return () => ro.disconnect();
+    return () => { ro.disconnect(); if (rafId !== null) cancelAnimationFrame(rafId); };
+    // refreshMapTiles solo lee refs: no hace falta re-suscribir.
   }, [ok, mapReady]);
 
   // ¿El mapa se está viendo? (13 dic 2026, bolitas a pie): si el
@@ -395,27 +472,6 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     }
   }, [navActive, navPosition]);
 
-  // Recarga de mosaicos tras un giro/cambio de zoom o al volver la
-  // conexión (2 dic 2026, Jonathan: huecos blancos tras tocar la
-  // brújula en navegación): si un mosaico falló sin conexión o llegó
-  // tarde, el renderizador no lo reintenta solo una vez la cámara
-  // converge — el setCenter por frame del loop deja de mover el
-  // mapa y nada vuelve a pedir esos mosaicos. El 'resize' obliga al
-  // renderizador a re-evaluar el viewport y el micro-desplazamiento
-  // del centro (1e-6 grados, ~10 cm, imperceptible) fuerza la
-  // re-petición de los que faltan. En navegación el loop vuelve a
-  // centrar solo en el siguiente frame; fuera de navegación el mapa
-  // queda 10 cm desplazado, invisible.
-  const refreshMapTiles = () => {
-    const m = map.current;
-    if (!m) return;
-    window.google?.maps?.event?.trigger(m, 'resize');
-    const center = m.getCenter?.();
-    if (center) {
-      m.setCenter({ lat: center.lat() + 0.000001, lng: center.lng() });
-    }
-  };
-
   // Al volver la conexión, recargar los mosaicos que fallaron sin
   // ella (2 dic 2026, Jonathan: huecos blancos que no se iban al
   // recuperar la señal): sin este refresh el mapa se queda con los
@@ -425,6 +481,31 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Al volver a primer plano, re-pedir las teselas (13 dic 2026,
+  // Jonathan: mapa en negro con los pines flotando). Desde que la app
+  // ya no se recarga al reanudar (13 dic, «que se quede la
+  // información»), la instancia del mapa sobrevive al segundo plano y
+  // Android puede soltar el canvas WebGL: los pines DOM siguen, las
+  // teselas no, y nada las re-pedía. Se espera un frame (layout ya
+  // asentado) y se repite a los 350 ms por si el WebView aún estaba
+  // restaurando el tamaño. pageshow cubre la vuelta desde bfcache.
+  useEffect(() => {
+    let timerId = null;
+    const onVisible = () => {
+      if (document.hidden || !map.current) return;
+      requestAnimationFrame(() => refreshMapTiles());
+      if (timerId) clearTimeout(timerId);
+      timerId = setTimeout(() => refreshMapTiles(), 350);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('pageshow', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', onVisible);
+      if (timerId) clearTimeout(timerId);
+    };
   }, []);
 
   // Servicios siempre prendidos, solo las 5 más cercanas de cada
@@ -1057,6 +1138,15 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   useEffect(() => {
     if (!ok || !ref.current) return;
 
+    // No crear el mapa con el contenedor sin tamaño (13 dic 2026,
+    // mapa en negro / una esquina de teselas): el canvas WebGL nace
+    // con ese tamaño y el resto queda en el fondo oscuro aunque el
+    // contenedor crezca después. El ResizeObserver despierta este
+    // efecto (containerSized) en cuanto haya tamaño real. Sin
+    // ResizeObserver no se guarda nada: se crea como siempre.
+    if (!map.current && typeof ResizeObserver !== "undefined"
+      && !mapContainerHasSize(ref.current.clientWidth, ref.current.clientHeight)) return;
+
     // Init map once
     if (!map.current) {
       // MAPA-R7: el constructor no tenía manejo de error — un Map ID
@@ -1090,8 +1180,42 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         styles: buildMapStyles(dark),
       });
       map.current._hasCentered = Boolean(camera?.current?.center);
+      createdWithDarkRef.current = dark;
       infoWin.current = new window.google.maps.InfoWindow();
       setMapReady(true);
+      attachWebglRecovery();
+
+      // Vigilancia de la primera carga de teselas (13 dic 2026, mapa
+      // en negro): si 'tilesloaded' no llega en el plazo, se
+      // re-piden con refreshMapTiles (tope de intentos en
+      // lib/mapTilesRecovery.js; sin conexión, el listener 'online'
+      // refresca al volver). Antes nadie comprobaba que las teselas
+      // hubieran llegado: si la primera carga fallaba, el fondo
+      // oscuro se quedaba con los pines flotando.
+      tilesLoadedRef.current = false;
+      tilesWatchdogAttemptsRef.current = 0;
+      window.google.maps.event.addListenerOnce(map.current, 'tilesloaded', () => {
+        tilesLoadedRef.current = true;
+        if (tilesWatchdogTimerRef.current) clearTimeout(tilesWatchdogTimerRef.current);
+        tilesWatchdogTimerRef.current = null;
+        attachWebglRecovery();
+      });
+      const armTilesWatchdog = () => {
+        if (tilesWatchdogTimerRef.current) clearTimeout(tilesWatchdogTimerRef.current);
+        tilesWatchdogTimerRef.current = setTimeout(() => {
+          tilesWatchdogTimerRef.current = null;
+          if (!tilesWatchdogShouldRetry({
+            tilesLoaded: tilesLoadedRef.current,
+            attempts: tilesWatchdogAttemptsRef.current,
+            documentHidden: typeof document !== "undefined" && document.hidden,
+          })) return;
+          tilesWatchdogAttemptsRef.current += 1;
+          attachWebglRecovery();
+          refreshMapTiles();
+          armTilesWatchdog();
+        }, TILES_WATCHDOG_MS);
+      };
+      armTilesWatchdog();
 
       window.google.maps.event.addListener(map.current, 'idle', () => {
         const center=map.current?.getCenter();
@@ -1335,12 +1459,25 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     // animaciones): el latido se queda, pero no en decenas de pines
     // a la vez repintando sombra cada frame.
     let partyPinsAnimando = 0;
-    // RENDER EVENTS (UP TO 3 DAYS IN ADVANCE)
-    const todayObj = new Date();
-    todayObj.setHours(0,0,0,0);
-    
+    // PINES DE EVENTOS: SOLO EL DÍA DEL EVENTO (13 dic 2026,
+    // Jonathan: «los eventos en el mapa solo quiero que salgan el día
+    // del evento para no saturar con eso»). Antes salían hoy y hasta
+    // 4 días antes. El «hoy» es el de la zona horaria de la ciudad
+    // del evento, no el del dispositivo; se cachea por zona para no
+    // formatear la fecha por cada evento. Un evento de varios días
+    // sale cada día en curso y un recurrente solo su día de
+    // ocurrencia (isEventPinVisible → eventCoversDay).
+    const todayByTimeZone = new Map();
+    const eventTodayStr = (ev) => {
+      const timeZone = eventCityTimeZone(ev, cities);
+      if (!todayByTimeZone.has(timeZone)) {
+        todayByTimeZone.set(timeZone, eventCalendarDay(Date.now(), timeZone));
+      }
+      return todayByTimeZone.get(timeZone);
+    };
+
     events.forEach(ev => {
-      if (!isEventPinVisible(ev, todayObj)) return;
+      if (!isEventPinVisible(ev, eventTodayStr(ev))) return;
       const cacheKey = "event_" + ev.id;
       let m = markerCache.current.get(cacheKey);
 
@@ -1508,7 +1645,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
       flyToLocation(map.current, dest.lat, dest.lng, selectionZoom(map.current.getZoom()), pinCenterOffset);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ok, businesses, events, selected, showRoute, pinCenterOffset]);
+  }, [ok, businesses, events, selected, showRoute, pinCenterOffset, containerSized]);
 
   // Pines ocultos en navegación (6 dic 2026, Jonathan: más rápido y
   // limpio al manejar): al iniciar la navegación se ocultan TODOS los
@@ -1567,11 +1704,23 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   // cámara, los marcadores y el clusterer quedan intactos.
   useEffect(() => {
     if (!ok || !map.current) return;
+    // Sin setOptions redundante al nacer (13 dic 2026, mapa en
+    // negro): el mapa ya se creó con este colorScheme; reaplicarlo
+    // en el mismo arranque invalida el estilo en la nube y obliga a
+    // re-pedir las teselas que acaban de pedirse. Solo se aplica
+    // cuando el tema cambia de verdad respecto al de creación (o al
+    // último aplicado).
+    if (createdWithDarkRef.current === dark) return;
+    createdWithDarkRef.current = dark;
     map.current.setOptions({
       colorScheme: dark ? 'DARK' : 'LIGHT',
       backgroundColor: dark ? "#060B14" : "#f9fafb",
       styles: buildMapStyles(dark),
     });
+    // El cambio de estilo re-pide teselas: si alguna se queda en el
+    // camino, el refresh las vuelve a pedir ya con el tema nuevo.
+    refreshMapTiles();
+    // refreshMapTiles solo lee refs.
   }, [ok, mapReady, dark]);
 
   // Centrado inicial en el usuario (30 nov 2026, análisis de la

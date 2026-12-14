@@ -147,7 +147,9 @@ describe('análisis del mapa: E6 cambiar de modo en navegación recalcula desde 
 
 describe('análisis del mapa: E7 pines de evento obsoletos', () => {
   it('events está en las dependencias del efecto de pines y en el comparador del memo', () => {
-    expect(gmapSrc).toContain('}, [ok, businesses, events, selected, showRoute, pinCenterOffset]);');
+    // 13 dic 2026: + containerSized (despierta la creación si el
+    // contenedor nació sin tamaño; mapa en negro).
+    expect(gmapSrc).toContain('}, [ok, businesses, events, selected, showRoute, pinCenterOffset, containerSized]);');
     expect(gmapSrc).toContain('prev.events === next.events &&');
   });
 
