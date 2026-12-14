@@ -13,13 +13,19 @@ export const EXPERIENCE_LOOKUP_COLUMNS =
   "id,title,title_en,slug,description,description_en,price,duration,people,meeting_point,languages,includes,not_includes,faq,gallery,city_slug,booking_config,activity_type,meeting_url,route_url,author_name,affiliate_products,created_at,biz_id,theme";
 
 // Columnas completas para el formulario de edición del Admin: las del
-// lookup más status, active y price_type (el formulario las lee y el
-// guardado las manda). La lista del Admin trae el select ligero
+// lookup más status y active. La lista del Admin trae el select ligero
 // (ADMIN_EXPERIENCES_LIST_SELECT en AdminPanel), así que al abrir el
 // formulario se pide la fila completa por id; abrirlo con la fila ligera
 // borraría descripción, FAQ e includes al guardar.
+// SIN price_type (13 dic 2026, Jonathan: en Admin > Experiencias, al
+// Editar salía «No se pudo cargar la ficha, inténtalo de nuevo»):
+// price_type es columna de events, no de experiences; pedirla hacía
+// que PostgREST respondiera 400 («column experiences.price_type does
+// not exist») y ninguna ficha abría. El formulario no la necesita de
+// la base: deriva «De pago»/«Gratis» del price y el guardado no la
+// manda.
 export const ADMIN_EXPERIENCE_FULL_COLUMNS =
-  `${EXPERIENCE_LOOKUP_COLUMNS},status,active,price_type`;
+  `${EXPERIENCE_LOOKUP_COLUMNS},status,active`;
 // El `or` es el mismo de antes (slug exacto o título parecido); ahora con
 // select recortado, status y limit.
 export function buildExperienceLookupQuery(routeSlug) {

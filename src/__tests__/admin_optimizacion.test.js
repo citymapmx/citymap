@@ -41,12 +41,16 @@ describe('Admin: experiencias con select ligero en la lista', () => {
     for (const col of ['description', 'faq', 'includes', 'not_includes', 'meeting_point', 'meeting_url', 'route_url', 'author_name', 'affiliate_products', 'biz_id', 'booking_config', 'languages']) {
       expect(ADMIN_EXPERIENCE_FULL_COLUMNS.split(',')).toContain(col);
     }
-    for (const col of ['status', 'active', 'price_type']) {
+    for (const col of ['status', 'active']) {
       expect(ADMIN_EXPERIENCE_FULL_COLUMNS.split(',')).toContain(col);
     }
-    // Es el lookup más los 3 del formulario.
+    // Regresión 13 dic 2026 (Jonathan): price_type es de events, no
+    // de experiences; pedirla daba 400 en PostgREST y Editar siempre
+    // salía con «No se pudo cargar la ficha, inténtalo de nuevo».
+    expect(ADMIN_EXPERIENCE_FULL_COLUMNS.split(',')).not.toContain('price_type');
+    // Es el lookup más status y active.
     expect(ADMIN_EXPERIENCE_FULL_COLUMNS.split(',').length)
-      .toBe(EXPERIENCE_LOOKUP_COLUMNS.split(',').length + 3);
+      .toBe(EXPERIENCE_LOOKUP_COLUMNS.split(',').length + 2);
   });
 
   it('al pulsar Editar se pide la fila completa por id antes de abrir el formulario', () => {
