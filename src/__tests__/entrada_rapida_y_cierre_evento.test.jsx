@@ -71,7 +71,10 @@ describe('Admin progresivo: cada pestaña espera solo sus tablas', () => {
     // 14 dic 2026: el esqueleto ya no depende del flag global de
     // carga (al cambiar de pestaña pintaba vacía un instante).
     expect(panel).toContain('const tabLoading = !isAdminTabReady(tab, loadedTables);');
-    expect(panel).toContain('{tabLoading &&');
+    // Actividad fusionada no se bloquea entera: las visitas de
+    // arriba entran sin esperar las tablas de negocios.
+    expect(panel).toContain('const showTabSkeleton = tabLoading && tab !== "activity";');
+    expect(panel).toContain('{showTabSkeleton &&');
     expect(panel).not.toContain('setData(Object.assign({}, ...patches));');
   });
 });

@@ -23,6 +23,14 @@
 // en Inicio cuesta cero consultas; cada pestaña pide las suyas al
 // abrirse, una vez por sesión del panel.
 
+// Pestañas eliminadas que redirigen a la que las absorbió (14 dic
+// 2026): «📈 Visitas» se fusionó en «📊 Actividad» (visitas arriba,
+// negocios abajo). Cualquier enlace interno viejo a "site-analytics"
+// sigue funcionando y cae en la sección fusionada.
+export function resolveAdminTab(tab) {
+  return tab === "site-analytics" ? "activity" : tab;
+}
+
 // Tablas que lee cada pestaña del Admin. Inicio (welcome) y Push no
 // leen datos de `data`: entran sin esperar la oleada.
 export const ADMIN_TAB_TABLES = {
@@ -40,10 +48,12 @@ export const ADMIN_TAB_TABLES = {
   cities: ["cities"],
   categories: ["categories", "cities", "city_categories"],
   reservations: ["reservations", "businesses"],
+  // Actividad fusionada (14 dic 2026): arriba la analítica propia
+  // (visitas/búsquedas/salidas, que pide sus filas al montarse y no
+  // espera estas tablas) y abajo la actividad de negocios, que lee
+  // businesses + analytics de `data`. Nada se descarga hasta entrar
+  // a la sección.
   activity: ["businesses", "analytics"],
-  // Analítica propia: la pestaña pide sus filas al abrirse (lazy),
-  // no descarga nada al entrar al Admin.
-  "site-analytics": [],
   analytics: ["businesses", "analytics", "reservations"],
   push: [],
 };
@@ -61,19 +71,20 @@ export const ADMIN_TAB_TABLES = {
 // era descargar la misma tabla dos veces, así que su hueco de
 // "analytics" se cubre con "analytics-all".
 export function missingAdminTables(tab, requestedTables) {
-  const needed = ADMIN_TAB_TABLES[tab];
+  const resolved = resolveAdminTab(tab);
+  const needed = ADMIN_TAB_TABLES[resolved];
   if (!needed || needed.length === 0) return [];
   const requested = requestedTables instanceof Set ? requestedTables : new Set(requestedTables || []);
   return needed
     .filter((t) => !requested.has(t))
-    .map((t) => (tab === "dashboard" && t === "analytics" ? "analytics-all" : t));
+    .map((t) => (resolved === "dashboard" && t === "analytics" ? "analytics-all" : t));
 }
 
 // ¿Ya llegaron todas las tablas que lee esta pestaña? `loadedTables`
 // es un Set (o arreglo) de nombres de tabla ya publicados. Una
 // pestaña desconocida no se bloquea: mejor pintar que esqueleto eterno.
 export function isAdminTabReady(tab, loadedTables) {
-  const needed = ADMIN_TAB_TABLES[tab];
+  const needed = ADMIN_TAB_TABLES[resolveAdminTab(tab)];
   if (!needed || needed.length === 0) return true;
   const loaded = loadedTables instanceof Set ? loadedTables : new Set(loadedTables || []);
   return needed.every((t) => loaded.has(t));

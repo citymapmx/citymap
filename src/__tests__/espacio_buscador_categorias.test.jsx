@@ -58,19 +58,19 @@ describe('espacio buscador → categorías del inicio', () => {
     // barra, 50 px) y el buscador queda en la misma posición absoluta;
     // sin barra sigue 76. En no-búsqueda sigue 16.
     expect(hero).toContain('marginTop: dissolvingPhoto ? 10 : search ? (glassTopBar ? 26 : 76) : 16');
-    expect(hero).toContain(': 228');
+    expect(hero).toContain('search ? 228 : undefined');
   });
 
-  it('el alto del hero no se recorta: minHeight sigue en 228', () => {
+  it('el alto del hero sin foto ya no se reserva (14 dic 2026, compacto); en búsqueda sigue 228', () => {
     const m = hero.match(/ref=\{heroRef\} style=\{\{([\s\S]*?)\}\}>/);
     expect(m, 'el div del hero (ref={heroRef}) debe existir').toBeTruthy();
-    expect(m[1]).toContain(': 228');
+    expect(m[1]).toContain('search ? 228 : undefined');
     // 11 dic 2026, barra superior sólida: con barra el padding superior
     // crece el alto de la barra; sin barra es el de siempre.
     expect(hero).toContain('padding: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT}px) 0 0` : glassTopBar ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT + 10}px) 20px 20px` : "calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px"');
   });
 
-  it('la foto se disuelve solo abajo (110 px); la máscara larga queda en búsqueda', () => {
+  it('la foto se disuelve solo abajo (84 px); la máscara larga queda en búsqueda', () => {
     expect(hero).toContain('calc(100% - ${HERO_PHOTO_DISSOLVE_HEIGHT}px)');
     expect(hero).toContain('"linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)"');
   });

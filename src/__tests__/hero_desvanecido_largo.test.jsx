@@ -17,8 +17,8 @@ import { readFileSync } from 'node:fs';
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 function maskStops(src, prop) {
-  // 11 dic 2026: la máscara larga es el fallback de búsqueda; la nueva
-  // disolución de 110 px va primero en el ternario.
+  // 11 dic 2026: la máscara larga es el fallback de búsqueda; la
+  // disolución corta (84 px desde el 14 dic 2026) va primero.
   const re = new RegExp(`${prop}: dissolvingPhoto \\? [^:]+ : "linear-gradient\\(180deg,([^"]+)\\)"`);
   const m = src.match(re);
   expect(m, `HomeHero debe tener ${prop} con el desvanecido largo`).toBeTruthy();
@@ -28,7 +28,7 @@ function maskStops(src, prop) {
   }));
 }
 
-describe('desvanecido de la foto del hero (110 px; largo solo en búsqueda)', () => {
+describe('desvanecido de la foto del hero (84 px; largo solo en búsqueda)', () => {
   const hero = read('../components/home/HomeHero.jsx');
 
   it('la capa de la foto lleva mask-image con el fundido largo (opaca hasta el 50%, transparente al 100%)', () => {
@@ -74,8 +74,8 @@ describe('desvanecido de la foto del hero (110 px; largo solo en búsqueda)', ()
     expect(hero).toContain('rgba(0,0,0,0.40) 0%, rgba(0,0,0,0.32) 45%, rgba(0,0,0,0.42) 100%');
   });
 
-  it('la foto sigue con cover y el marco 18% más alto del parallax', () => {
+  it('la foto sigue con cover y el marco 24% más alto del parallax (foto compacta de 210 px)', () => {
     expect(hero).toContain('objectFit: "cover"');
-    expect(hero).toContain('height: "118%"');
+    expect(hero).toContain('height: "124%"');
   });
 });

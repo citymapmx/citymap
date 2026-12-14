@@ -46,7 +46,9 @@ describe('Admin: Actividad/Visitas entran aunque el chunk tarde o falle', () => 
     expect(panel).not.toContain('<Suspense fallback={null}>');
     expect(panel).toContain('function AdminTabSkeleton()');
     expect(panel).toContain('<Suspense fallback={<AdminTabSkeleton />}>');
-    expect(panel).toContain('{tabLoading && <AdminTabSkeleton />}');
+    // Actividad fusionada: el esqueleto de tablas ya no bloquea
+    // toda la sección (visitas entra sin esperar negocios).
+    expect(panel).toContain('{showTabSkeleton && <AdminTabSkeleton />}');
   });
 
   it('un fallo de pestaña se queda en la pestaña, con Reintentar', () => {
@@ -60,7 +62,11 @@ describe('Admin: Actividad/Visitas entran aunque el chunk tarde o falle', () => 
 
   it('precarga al tocar: barra de pestañas y accesos de Inicio', () => {
     expect(panel).toContain('activity: AdminActivityTab');
-    expect(panel).toContain('"site-analytics": AdminSiteAnalyticsTab');
+    // Actividad fusionada: al tocar se precargan los dos chunks
+    // (visitas y negocios) y el id viejo de Visitas cae aquí.
+    expect(panel).toContain('AdminSiteAnalyticsTab.preload?.()');
+    expect(panel).toContain('AdminActivityTab.preload?.()');
+    expect(panel).toContain('resolveAdminTab(id) === "activity"');
     expect(panel).toContain('ADMIN_TAB_PRELOAD[id]?.preload?.()');
     expect(panel).toContain('onPreloadTab={preloadAdminTab}');
     const welcome = read('../components/admin/AdminWelcomeTab.jsx');

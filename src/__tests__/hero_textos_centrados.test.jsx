@@ -42,8 +42,8 @@ describe('hero: saludo, subtítulo y clima centrados', () => {
     expect(html).toContain('text-align:center');
     expect(html).not.toMatch(/padding-right:(20|10)px;text-align:left/);
     // Foto y disolución intactas.
-    expect(html).toContain('mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 110px), transparent 100%)');
-    expect(html).toContain('height:280px');
+    expect(html).toContain('mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 84px), transparent 100%)');
+    expect(html).toContain('height:210px');
   });
 
   it('con foto en oscuro: también centrado, textos claros legibles', () => {
@@ -53,18 +53,16 @@ describe('hero: saludo, subtítulo y clima centrados', () => {
     expect(html).toMatch(/background:rgba\(0,0,0,0\.55\).*color:#fff/);
   });
 
-  it('el clima se centra con align="center" y conserva su espacio reservado', () => {
+  it('el clima va dentro de la píldora centrada, sin línea aparte', () => {
     const hero = read('../components/home/HomeHero.jsx');
-    const widget = read('../components/home/WeatherWidget.jsx');
-    expect(hero).toContain('align="center"');
+    expect(hero).toContain('onCityClock={onCityClock} inline />');
     expect(hero).not.toContain('"left"');
-    expect(hero).toContain('minHeight: dissolvingPhoto ? 34 : undefined');
-    expect(widget).toContain('textAlign: align');
+    expect(hero).not.toContain('minHeight: dissolvingPhoto ? 34 : undefined');
   });
 
   it('sin foto no truena y los textos siguen centrados', () => {
     const html = render({ dark: false, cityImg: null });
-    expect(html).toContain('min-height:228px');
+    expect(html).not.toContain('min-height:228px');
     expect(html).toContain('text-align:center');
     expect(html).not.toMatch(/padding-right:(20|10)px;text-align:left/);
   });

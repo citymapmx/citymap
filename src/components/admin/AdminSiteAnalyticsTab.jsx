@@ -7,8 +7,9 @@ import {
 } from "../../lib/siteAnalytics.js";
 
 // Analítica propia (14 dic 2026): visitas por ciudad, búsquedas y
-// salidas, visible solo en Admin. Carga perezosa: esta pestaña se
-// monta al abrirla (lazy en AdminPanel) y pide solo sus filas de
+// salidas, visible solo en Admin, arriba de la sección Actividad
+// fusionada. Carga perezosa: este bloque se monta al entrar a la
+// sección (lazy en AdminPanel) y pide solo sus filas de
 // los últimos 30 días; los periodos hoy/7/30 se filtran en cliente.
 // Si la tabla falla, la pestaña muestra error con reintentar y el
 // resto del Admin sigue igual. Si la columna `meta` aún no existe

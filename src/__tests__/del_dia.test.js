@@ -353,15 +353,17 @@ describe('cableado «del día» en el inicio y el admin', () => {
     expect(src).not.toContain('top-searches-section');
   });
 
-  it('clima opción A (8 dic 2026): el hero monta el widget mínimo arriba del buscador; HomeView ya no lo monta', () => {
+  it('clima dentro de la píldora (14 dic 2026): el hero monta el widget en línea junto al subtítulo; HomeView no lo monta', () => {
     const view = read('../views/HomeView.jsx');
     expect(view).not.toContain('WeatherWidget');
     const hero = read('../components/home/HomeHero.jsx');
-    expect(hero).toContain('<WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} align="center" overPhoto={dissolvingPhoto ? false : undefined} />');
-    // Entre el subtítulo y el buscador: después del mensaje de contexto y
-    // antes de la fila del buscador.
+    expect(hero).toContain('<WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} inline />');
+    // Dentro de la píldora: después del mensaje de contexto y antes
+    // del cierre de la píldora y de la fila del buscador. Sin
+    // duplicarlo fuera: una sola mención del widget en el hero.
     expect(hero.indexOf('contextMessage')).toBeLessThan(hero.indexOf('<WeatherWidget'));
     expect(hero.indexOf('<WeatherWidget')).toBeLessThan(hero.indexOf('hero-search-magic-container'));
+    expect(hero.match(/<WeatherWidget/g)).toHaveLength(1);
   });
 
   it('el widget mínimo solo pinta emoji + grados, centrado, sin tarjeta ni línea de plan', () => {
