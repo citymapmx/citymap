@@ -116,9 +116,16 @@ const sb = {
     if (!range) return 0;
     return parseInt(range.split("/")[1], 10) || 0;
   },
-  async post(table, body) {
+  // `minimal`: no pedir las filas insertadas de vuelta (analítica en
+  // lote: la respuesta no se lee). `keepalive`: el envío sobrevive a
+  // que la página se oculte/cierre (equivalente a sendBeacon, pero
+  // con los encabezados apikey/Authorization que PostgREST exige y
+  // sendBeacon no puede poner).
+  async post(table, body, { minimal = false, keepalive = false } = {}) {
+    const headers = sb.restHeaders();
+    if (minimal) headers["Prefer"] = "return=minimal";
     const r = await fetchWithTimeout(`${_REST}/${table}`, {
-      method: "POST", headers: sb.restHeaders(), body: JSON.stringify(body),
+      method: "POST", headers, body: JSON.stringify(body), keepalive,
     });
     const d = await sb._json(r);
     if (!r.ok) throw new Error(d?.message || d?.hint || d?.error || `HTTP ${r.status}`);

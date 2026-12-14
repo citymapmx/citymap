@@ -41,6 +41,9 @@ export const ADMIN_TAB_TABLES = {
   categories: ["categories", "cities", "city_categories"],
   reservations: ["reservations", "businesses"],
   activity: ["businesses", "analytics"],
+  // Analítica propia: la pestaña pide sus filas al abrirse (lazy),
+  // no descarga nada al entrar al Admin.
+  "site-analytics": [],
   analytics: ["businesses", "analytics", "reservations"],
   push: [],
 };

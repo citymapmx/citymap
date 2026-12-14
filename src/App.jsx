@@ -1,5 +1,6 @@
 import CityArrivalSplash from './components/CityArrivalSplash.jsx';
 import { isAdminUser } from './lib/adminAccess.js';
+import { analyticsOptedOut, buildSiteEvent, createAnalyticsQueue, createSiteAnalyticsSender, exitKindFromUrl, normalizeSearchTerm, sectionFromPath } from './lib/siteAnalytics.js';
 import { computeReviewStats } from './lib/reviewStats.js';
 const AutoSliderEv = ({ children }) => <div className="scroll-fade-x" style={{display:"flex", overflowX:"auto", gap:10}}>{children}</div>;
 // setView es un no-op a propósito en el contexto (DetailView no cambia de
@@ -626,6 +627,94 @@ export default function CityGuide() {
     if (!ev?.id) return;
     try { await dbService.trackAnalyticsEvent(ev.biz_id || null, "view_event", ev.city_slug || activeCity, { event_id: ev.id }); } catch (e) { console.error(e); }
   }, [activeCity]);
+
+  // Analítica propia (14 dic 2026, «medir»): visitas por ciudad,
+  // búsquedas y salidas, sin datos personales (ver
+  // lib/siteAnalytics.js). Nada bloquea el arranque: la visita se
+  // anota en ocioso, los eventos van en lote con keepalive y todo
+  // fallo es silencioso. No se mide al admin ni a quien pidió no
+  // ser medido (DNT/GPC). El contexto vivo va en un ref para que
+  // los listeners se instalen una sola vez.
+  const siteAnalyticsRef = useRef(null);
+  const siteAnalyticsCtxRef = useRef({});
+  siteAnalyticsCtxRef.current = { city: activeCity, pathname: location.pathname, isAdmin: isAdminUser(user, profile) };
+  useEffect(() => {
+    if (typeof window === "undefined" || analyticsOptedOut(window.navigator)) return undefined;
+    const send = createSiteAnalyticsSender({
+      postAnalytics: (rows) => sb.post("analytics", rows, { minimal: true, keepalive: true }),
+      postSearchLog: (rows) => sb.post("search_logs", rows, { minimal: true, keepalive: true }),
+    });
+    const queue = createAnalyticsQueue({ send });
+    const enqueue = (type, extra = {}) => {
+      const ctx = siteAnalyticsCtxRef.current;
+      if (ctx.isAdmin) return;
+      queue.enqueue(buildSiteEvent(type, { city: ctx.city, section: sectionFromPath(ctx.pathname), ...extra }));
+    };
+    siteAnalyticsRef.current = { queue, enqueue };
+
+    // Una visita por sesión de pestaña (sin id de sesión).
+    const SESSION_KEY = "cg_analytics_session_v1";
+    const sessionCounted = () => { try { return sessionStorage.getItem(SESSION_KEY) === "1"; } catch { return false; } };
+    let idleId = null;
+    let idleTimer = null;
+    if (!sessionCounted()) {
+      const fire = () => {
+        if (sessionCounted() || siteAnalyticsCtxRef.current.isAdmin) return;
+        try { sessionStorage.setItem(SESSION_KEY, "1"); } catch { /* sin almacenamiento: cuenta igual */ }
+        enqueue("session_start");
+      };
+      if (typeof window.requestIdleCallback === "function") idleId = window.requestIdleCallback(fire, { timeout: 3000 });
+      else idleTimer = window.setTimeout(fire, 1500);
+    }
+
+    // Salidas: clic en un enlace que sale de citymap (boletos,
+    // WhatsApp, teléfono, mapas, redes…). Solo el tipo, nunca la
+    // URL. Los botones window.open ya se miden como leads legacy.
+    const onClick = (e) => {
+      const anchor = e.target?.closest?.("a[href]");
+      if (!anchor || anchor.closest("[data-cg-admin]")) return;
+      const kind = exitKindFromUrl(anchor.href, window.location.origin);
+      if (kind) enqueue("exit", { kind });
+    };
+    document.addEventListener("click", onClick, true);
+
+    // Última sección vista al salir; la cola se vacía al ocultarse
+    // la página para no perder el lote en el móvil.
+    let endSent = false;
+    const onVisibility = () => { if (document.visibilityState === "hidden") queue.flush(); };
+    const onPageHide = () => {
+      if (!endSent && sessionCounted()) { endSent = true; enqueue("session_end"); }
+      queue.flush();
+    };
+    const onPageShow = (e) => { if (e.persisted) endSent = false; };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
+      if (idleId !== null && typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idleId);
+      if (idleTimer !== null) window.clearTimeout(idleTimer);
+      siteAnalyticsRef.current = null;
+    };
+  }, []);
+
+  // Búsqueda principal: se anota cuando la persona deja de teclear
+  // (1,5 s), una vez por término y ciudad en esta sesión.
+  const lastSearchTrackedRef = useRef("");
+  useEffect(() => {
+    const term = normalizeSearchTerm(search);
+    if (!term) return undefined;
+    const key = `${activeCity}:${term}`;
+    if (key === lastSearchTrackedRef.current) return undefined;
+    const id = window.setTimeout(() => {
+      lastSearchTrackedRef.current = key;
+      siteAnalyticsRef.current?.enqueue("search", { term });
+    }, 1500);
+    return () => window.clearTimeout(id);
+  }, [search, activeCity]);
 
 useEffect(() => {
     (async () => {

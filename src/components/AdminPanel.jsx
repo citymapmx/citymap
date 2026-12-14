@@ -59,6 +59,7 @@ const AdminCitiesTab = lazy(() => import('./admin/AdminCitiesTab.jsx'));
 const AdminCategoriesTab = lazy(() => import('./admin/AdminCategoriesTab.jsx'));
 const AdminReservationsTab = lazy(() => import('./admin/AdminReservationsTab.jsx'));
 const AdminActivityTab = lazy(() => import('./admin/AdminActivityTab.jsx'));
+const AdminSiteAnalyticsTab = lazy(() => import('./admin/AdminSiteAnalyticsTab.jsx'));
 const AdminWelcomeTab = lazy(() => import('./admin/AdminWelcomeTab.jsx'));
 
 function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
@@ -295,7 +296,7 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
   const dashAn = dashCityFilter === "all" ? data.analytics : data.analytics.filter(a => a.city_slug === "all" || (a.city_slug && a.city_slug.split(",").includes(dashCityFilter)));
   const stats = { total: dashBiz.filter(b => b.status !== "pending" && b.status !== "needs_changes").length, approved: dashBiz.filter(b => b.status === "approved").length, pending: dashBiz.filter(b => b.status === "pending" || b.status === "needs_changes").length + dashEv.filter(ev => ev.status === "pending").length, views: dashAn.filter(a => a.event_type === "view").length, whatsapp: dashAn.filter(a => a.event_type === "whatsapp").length, phone: dashAn.filter(a => a.event_type === "phone").length, website: dashAn.filter(a => a.event_type === "website").length, maps: dashAn.filter(a => a.event_type === "maps").length };
 
-  const TABS = [["welcome", "🏠 Inicio"], ["dashboard", "Panel"], ["biz", "Negocios"], ["pending", "Pendientes"], ["media", "Multimedia"], ["events", "Eventos"], ["experiences", "Experiencias"], ["promos", "Promos"], ["coupons", "Cupones"], ["raffles", "Sorteos"], ["banners", "Banners"], ["cities", "Ciudades"], ["categories", "Categorías"], ["reservations", "Reservas"], ["activity", "📊 Actividad"], ["push", "Push"]];
+  const TABS = [["welcome", "🏠 Inicio"], ["dashboard", "Panel"], ["biz", "Negocios"], ["pending", "Pendientes"], ["media", "Multimedia"], ["events", "Eventos"], ["experiences", "Experiencias"], ["promos", "Promos"], ["coupons", "Cupones"], ["raffles", "Sorteos"], ["banners", "Banners"], ["cities", "Ciudades"], ["categories", "Categorías"], ["reservations", "Reservas"], ["activity", "📊 Actividad"], ["site-analytics", "📈 Visitas"], ["push", "Push"]];
 
 
 
@@ -353,7 +354,7 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
   // instante antes de que el efecto dispare la petición.
   const tabLoading = !isAdminTabReady(tab, loadedTables);
 
-  return <div style={{ position: "fixed", inset: 0, background: "#F7F8F6", zIndex: 9999, display: "flex", flexDirection: "column", fontFamily: "'DM Sans',system-ui,sans-serif", overflowY: "auto" }}>
+  return <div data-cg-admin="1" style={{ position: "fixed", inset: 0, background: "#F7F8F6", zIndex: 9999, display: "flex", flexDirection: "column", fontFamily: "'DM Sans',system-ui,sans-serif", overflowY: "auto" }}>
     <div style={{ background: "linear-gradient(135deg, #111827 0%, #000000 100%)", padding: "52px 16px 0", flexShrink: 0 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
         <div><div className="text-xs" style={{ color: "rgba(255, 255, 255, .55)", fontWeight: 700, textTransform: "uppercase", letterSpacing: 1.2 }}>Panel Total</div><h2 className="text-xl" style={{ fontWeight: 800, color: "#fff", marginTop: 2, display: "flex", alignItems: "center", gap: 8 }}><Icon name="db" size={18} color="#fff" /> Administración</h2></div>
@@ -616,6 +617,13 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
         {tab === "activity" && (
           <Suspense fallback={null}>
             <AdminActivityTab data={data} sb={sb} load={load} onToast={onToast} T={T} onOpenAnalytics={(id) => { openAnalytics(id, "activity"); setTab("analytics"); }} />
+          </Suspense>
+        )}
+
+        {/* ─ ANALÍTICA PROPIA ─ */}
+        {tab === "site-analytics" && (
+          <Suspense fallback={null}>
+            <AdminSiteAnalyticsTab sb={sb} />
           </Suspense>
         )}
 
