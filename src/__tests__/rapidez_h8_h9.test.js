@@ -48,7 +48,8 @@ function read(rel) {
 describe('H9: héroe por ciudad con URL fija por slug', () => {
   it('devuelve la URL del bucket para las ciudades con -v2', () => {
     expect(getCityHeroBgImage('guadalajara')).toBe(`${BASE}guadalajara-bg-v2.webp`);
-    expect(getCityHeroBgImage('tepic')).toBe(`${BASE}tepic-bg-v2.webp`);
+    // Tepic salió del snapshot el 14 dic 2026 (foto borrada en Admin).
+    expect(getCityHeroBgImage('tepic')).toBeNull();
     expect(getCityHeroBgImage('zapopan')).toBe(`${BASE}zapopan-bg-v2.webp`);
   });
 
@@ -66,9 +67,9 @@ describe('H9: héroe por ciudad con URL fija por slug', () => {
     expect(getCityHeroBgImage(123)).toBeNull();
   });
 
-  it('el mapa cubre las 38 ciudades activas con foto y cada archivo es <slug>-bg[-v2].webp', () => {
+  it('el mapa cubre las 37 ciudades activas con foto y cada archivo es <slug>-bg[-v2].webp', () => {
     const slugs = Object.keys(CITY_HERO_BG_FILE);
-    expect(slugs).toHaveLength(38);
+    expect(slugs).toHaveLength(37);
     for (const slug of slugs) {
       expect(CITY_HERO_BG_FILE[slug]).toMatch(new RegExp(`^${slug}-bg(-v2)?\\.webp$`));
     }
@@ -158,10 +159,10 @@ describe('H8 + H9: cableado', () => {
     expect(app).toContain("const AddBizModal = lazyWithTimeout(() => import('./components/AddBizModal.jsx'))");
   });
 
-  it('H9: App precarga el héroe con la URL fija si `cities` aún no trae bg_image', () => {
+  it('H9: App resuelve el héroe con resolveCityHeroImage (snapshot solo sin fila)', () => {
     const app = read('App.jsx');
-    expect(app).toContain("import { getCityHeroBgImage } from './lib/cityHeroImages.js'");
-    expect(app).toContain("cities.find(c => c.slug === activeCity)?.bg_image || getCityHeroBgImage(activeCity) || null");
+    expect(app).toContain("import { resolveCityHeroImage } from './lib/cityHeroImages.js'");
+    expect(app).toContain("const cityImg = resolveCityHeroImage(cities, activeCity);");
   });
 
   it('H9: App precarga la foto de la ficha y el póster del evento al resolver su dato', () => {

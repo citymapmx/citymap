@@ -10,7 +10,9 @@
 // la oleada, así que lo peor que pasa con un mapa viejo es una descarga
 // desperdiciada. Si se cambia la foto de fondo de una ciudad, regenerar
 // este mapa desde cities (slug, bg_image). Ciudades sin foto
-// (compostela, magdalena) no están en el mapa.
+// (compostela, magdalena) no están en el mapa. Tepic salió del mapa
+// el 14 dic 2026: Jonathan borró su foto en Admin y el snapshot la
+// resucitaba en el inicio (ver resolveCityHeroImage).
 
 const MEDIA_BG_BASE = 'https://dpkjxhjkzdlkvyotoeai.supabase.co/storage/v1/object/public/media/cityguide/';
 
@@ -48,7 +50,6 @@ export const CITY_HERO_BG_FILE = Object.freeze({
   'san-miguel-de-allende': 'san-miguel-de-allende-bg.webp',
   'san-pedro-garza-garcia': 'san-pedro-garza-garcia-bg.webp',
   sayulita: 'sayulita-bg.webp',
-  tepic: 'tepic-bg-v2.webp',
   tijuana: 'tijuana-bg.webp',
   tlaquepaque: 'tlaquepaque-bg.webp',
   tokio: 'tokio-bg.webp',
@@ -64,4 +65,19 @@ export function getCityHeroBgImage(slug) {
   if (!slug || typeof slug !== 'string') return null;
   const file = CITY_HERO_BG_FILE[slug];
   return file ? `${MEDIA_BG_BASE}${file}` : null;
+}
+
+// Foto del héroe que manda en el inicio (14 dic 2026, Jonathan borró
+// la foto de Tepic en Admin y seguía saliendo): si la fila de la
+// ciudad YA se conoce (cities cargó, de red o de caché), manda su
+// bg_image tal cual — incluido null: foto borrada es sin foto, y el
+// snapshot NO la resucita. El snapshot solo cubre el arranque en
+// frío, cuando aún no hay fila que consultar. Antes App hacía
+// `bg_image || snapshot`, así que borrar la foto (bg_image = null)
+// caía siempre al snapshot y la foto volvía para siempre, sin TTL
+// que lo arreglara.
+export function resolveCityHeroImage(cities, slug) {
+  const row = Array.isArray(cities) ? cities.find((c) => c?.slug === slug) : null;
+  if (row) return row.bg_image || null;
+  return getCityHeroBgImage(slug);
 }

@@ -137,7 +137,7 @@ const isEventsRoute = (pathname) => {
 import { categoryFromUrl, isDirectCategoryPath, isBusinessDetailPath } from './lib/categoryRouting.js';
 import { rankTopRated } from './lib/googleRatings.js';
 import { preloadCityHeroImage, preloadDetailHeroImage, preloadEventPosterImage } from './lib/heroPreload.js';
-import { getCityHeroBgImage } from './lib/cityHeroImages.js';
+import { resolveCityHeroImage } from './lib/cityHeroImages.js';
 import { shouldHoldSplashForSavedCity } from './lib/savedCityBoot.js';
 import { isBootFastPathReady } from './lib/bootGate.js';
 import { shouldSkipCityLoadOnRoot } from './lib/arranque.js';
@@ -565,7 +565,10 @@ export default function CityGuide() {
   // (antes el héroe se pedía a los 12,3 s y era el LCP). Si `cities` trae
   // otra URL (el fondo cambió en base), manda la de base y el enlace se
   // reemplaza solo.
-  const cityImg = cities.find(c => c.slug === activeCity)?.bg_image || getCityHeroBgImage(activeCity) || null;
+  // Si la fila de la ciudad ya se conoce manda su bg_image, incluido
+  // null (foto borrada en Admin = sin foto, 14 dic 2026); el snapshot
+  // de URL fija solo cubre el arranque sin fila todavía.
+  const cityImg = resolveCityHeroImage(cities, activeCity);
   // El encabezado de la ciudad tiene la foto de fondo. En el inicio la
   // barra superior se ve desde el primer momento: nació sólida el 11 dic
   // 2026 y desde el 13 dic 2026 lleva el mismo cristal que la barra

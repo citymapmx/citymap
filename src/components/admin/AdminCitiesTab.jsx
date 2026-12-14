@@ -14,6 +14,19 @@ export default function AdminCitiesTab({
   load,
   onToast
 }) {
+  // Foto de ciudad al instante en el inicio (14 dic 2026, Jonathan
+  // borró la foto de Tepic y seguía saliendo): subir/quitar solo
+  // recargaba la lista del Admin (load("cities")); el store que lee
+  // el inicio quedaba con la foto vieja hasta vencer la frescura de
+  // 5 min de refreshCities (y el snapshot del héroe la resucitaba).
+  // Ahora: actualización optimista del store (el inicio cambia en el
+  // mismo toque) + refreshCities(true) forzado para confirmar contra
+  // base, como ya hacía el formulario de editar ciudad.
+  const syncCityPhoto = async (city, bgImage) => {
+    const store = useDataStore.getState();
+    store.setCities((prev) => prev.map((c) => (c.id === city.id ? { ...c, bg_image: bgImage } : c)));
+    await store.refreshCities(true);
+  };
   const [cityForm, setCityForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [cityEditId, setCityEditId] = useState(null);
@@ -41,10 +54,10 @@ export default function AdminCitiesTab({
             </div>
           </div>
           {cityEditId === c.id && <div style={{ borderTop: "1px solid #EAF4F0", padding: "12px 14px", background: "#F8FFFE" }}>
-            <Uploader label="Subir imagen de fondo" onDone={async url => { await sb.patch("cities", c.id, { bg_image: url }); onToast("Imagen guardada"); await load("cities"); setCityEditId(null); }} />
+            <Uploader label="Subir imagen de fondo" onDone={async url => { await sb.patch("cities", c.id, { bg_image: url }); onToast("Imagen guardada"); await syncCityPhoto(c, url); await load("cities"); setCityEditId(null); }} />
             {c.bg_image && <div style={{ marginTop: 8, borderRadius: 8, overflow: "hidden", height: 64, position: "relative" }}>
               <OptimizedImage src={c.bg_image} widthRequest={800} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-              <button onClick={async () => { if (!window.confirm("¿Quitar la foto de esta ciudad?")) return; if (c.bg_image) await cloudDelete(c.bg_image); await sb.patch("cities", c.id, { bg_image: null }); onToast("Imagen eliminada"); await load("cities"); setCityEditId(null); }} style={{ position: "absolute", top: 6, right: 6, background: "#D94F3D", border: "none", borderRadius: 6, padding: "4px 8px", fontSize: 11, fontWeight: 700, color: "#fff", cursor: "pointer", fontFamily: "inherit" }}>Quitar</button>
+              <button onClick={async () => { if (!window.confirm("¿Quitar la foto de esta ciudad?")) return; if (c.bg_image) await cloudDelete(c.bg_image); await sb.patch("cities", c.id, { bg_image: null }); onToast("Imagen eliminada"); await syncCityPhoto(c, null); await load("cities"); setCityEditId(null); }} style={{ position: "absolute", top: 6, right: 6, background: "#D94F3D", border: "none", borderRadius: 6, padding: "4px 8px", fontSize: 11, fontWeight: 700, color: "#fff", cursor: "pointer", fontFamily: "inherit" }}>Quitar</button>
             </div>}
           </div>}
         </div>)}
