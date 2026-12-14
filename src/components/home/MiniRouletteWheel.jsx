@@ -1,7 +1,9 @@
 // Mini ruleta del botón «Sorpréndeme» (opción 2 de `propuestas-boton-ruleta`,
 // elegida por Jonathan el 6 dic 2026): la misma rueda del modal, en miniatura,
 // girando despacio junto al buscador. Solo cambia el botón; el modal y su
-// ruleta interior no se tocan.
+// ruleta interior no se tocan. Sin sombra (14 dic 2026, Jonathan: quitarle
+// la sombra a la ruleta del buscador): ya no lleva la sombra de la
+// maqueta; la rueda se ve plana junto al buscador.
 import { ROULETTE_COLORS } from '../../lib/rouletteWheel.js';
 import { useInViewport } from '../../hooks/useInViewport.js';
 
@@ -42,7 +44,7 @@ export default function MiniRouletteWheel() {
           .mini-roulette-wheel svg { animation: none; }
         }
       `}</style>
-      <span ref={viewportRef} className={inView ? 'mini-roulette-wheel' : 'mini-roulette-wheel mini-roulette-wheel-paused'} aria-hidden="true" style={{ display: 'flex', filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.35))' }}>
+      <span ref={viewportRef} className={inView ? 'mini-roulette-wheel' : 'mini-roulette-wheel mini-roulette-wheel-paused'} aria-hidden="true" style={{ display: 'flex' }}>
         <svg width={34} height={34} viewBox="0 0 100 100">
           {ROULETTE_COLORS.map((color, i) => (
             <path key={color} d={wedge(i)} fill={color} stroke="#fff" strokeWidth={2} />

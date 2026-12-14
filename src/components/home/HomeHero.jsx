@@ -307,20 +307,22 @@ export default memo(function HomeHero({
                   píldora negra para que resalte»; aceptó la variante
                   translúcida): fondo negro al 55% con ligero
                   desenfoque, texto blanco, centrada, en claro y
-                  oscuro. maxWidth 100% + boxSizing para que un
-                  subtítulo largo se parta dentro de la píldora y nunca
+                  oscuro. maxWidth 100% + boxSizing para que nunca
                   se salga de pantalla.
                   Clima dentro de la píldora (14 dic 2026, Jonathan):
                   emoji y grados junto al subtítulo, sin duplicarlo
                   fuera (la línea aparte y su espacio reservado de
                   34 px se quitaron; el héroe queda más compacto).
-                  La letra baja un punto y escala con el ancho
-                  (clamp) para que frase + clima quepan en una línea
-                  en pantallas chicas siempre que se pueda; si la
-                  frase es larga, se parte dentro de la píldora como
-                  antes. Sin coords o sin internet, el widget no
-                  pinta nada y la píldora queda solo con la frase. */}
-              <p style={{ margin: "8px auto 0 auto", alignSelf: "center", maxWidth: "100%", boxSizing: "border-box", padding: "6px 14px", borderRadius: 999, background: "rgba(0,0,0,0.55)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", boxShadow: "0 2px 10px rgba(0,0,0,0.25)", fontSize: dissolvingPhoto ? "clamp(13px, 3.6vw, 14.5px)" : "clamp(13px, 3.6vw, 14px)", fontWeight: 600, lineHeight: 1.3, color: "#fff", textAlign: "center" }}>
+                  Una sola línea (14 dic 2026, Jonathan: «Hora de
+                  comer bien · ☀️ 24°»): las frases se acortaron
+                  (máx. 24 caracteres en ES e inglés, ver
+                  heroSubtitle.js) y la píldora es nowrap con
+                  ellipsis de seguridad, para que frase + clima
+                  nunca se partan en dos líneas ni se salgan de
+                  pantalla, ni con la letra grande del sistema.
+                  Sin coords o sin internet, el widget no pinta
+                  nada y la píldora queda solo con la frase. */}
+              <p style={{ margin: "8px auto 0 auto", alignSelf: "center", maxWidth: "100%", boxSizing: "border-box", padding: "6px 14px", borderRadius: 999, background: "rgba(0,0,0,0.55)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", boxShadow: "0 2px 10px rgba(0,0,0,0.25)", fontSize: dissolvingPhoto ? "clamp(13px, 3.6vw, 14.5px)" : "clamp(13px, 3.6vw, 14px)", fontWeight: 600, lineHeight: 1.3, color: "#fff", textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {contextMessage}
                 <WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} inline />
               </p>
