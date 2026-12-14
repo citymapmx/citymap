@@ -14,6 +14,7 @@ import {
   groupCustomers,
   isMissingOrdersTableError,
   isValidCustomerPhone,
+  normalizeOrderRow,
   submitMenuOrder,
   summarizeDayOrders,
   updateOrderStatus,
@@ -70,7 +71,7 @@ describe('pedidos al panel: quién puede recibir y quién puede ver', () => {
 });
 
 describe('pedidos al panel: payload', () => {
-  it('guarda foto de renglones, total, cliente y canal panel_whatsapp', () => {
+  it('guarda foto de renglones, total y cliente, solo columnas reales de la base', () => {
     const payload = buildMenuOrderPayload({
       business: bizConWhatsApp, items, customerName: ' Daniel ',
       customerPhone: '+52 311 204 7441', orderType: 'delivery',
@@ -80,14 +81,20 @@ describe('pedidos al panel: payload', () => {
     expect(payload.biz_id).toBe('biz-1');
     expect(payload.customer_name).toBe('Daniel');
     expect(payload.customer_phone).toBe('523112047441');
-    // Domicilio nunca tarjeta, igual que el flujo de WhatsApp de hoy.
-    expect(payload.payment_method).toBe('efectivo');
     expect(payload.address).toBe('Calle 1 (Ref: Portón negro)');
     expect(payload.total).toBe(230);
-    expect(payload.subtotal).toBe(230);
-    expect(payload.status).toBe('nuevo');
-    expect(payload.channel).toBe('panel_whatsapp');
-    expect(payload.client_token).toBe('tok-1');
+    // Esquema real verificado en vivo (14 dic, Barbarella): status en
+    // inglés y SOLO columnas que existen; mandar city_slug, currency,
+    // channel, client_token, payment_method o subtotal da PGRST204 y
+    // el pedido no se guarda. Domicilio nunca tarjeta: el pago viaja
+    // en el marcador de notes ya normalizado a efectivo.
+    expect(payload.status).toBe('new');
+    expect(Object.keys(payload).sort()).toEqual([
+      'address', 'biz_id', 'customer_name', 'customer_phone', 'items',
+      'notes', 'order_type', 'status', 'total',
+    ]);
+    expect(payload.notes).toContain('[citymap pago=efectivo tipo=delivery moneda=MXN token=tok-1]');
+    expect(payload.notes).toContain('Tocar timbre');
     expect(payload.items[0]).toMatchObject({
       name: 'Taco al pastor', quantity: 2, unit_price: 95, line_total: 190,
       notes: 'Sin cebolla',
@@ -95,16 +102,40 @@ describe('pedidos al panel: payload', () => {
     expect(payload.items[0].options[0]).toMatchObject({ name: 'Salsa', labels: ['Verde'] });
   });
 
-  it('sin WhatsApp el canal es solo panel y recoger conserva tarjeta', () => {
+  it('recoger conserva tarjeta y moneda en el marcador; comer en el lugar no viola el check', () => {
     const payload = buildMenuOrderPayload({
       business: bizSinWhatsApp, items, customerName: 'Ana',
       customerPhone: '3312345678', orderType: 'pickup',
       paymentMethod: 'tarjeta', currency: 'USD',
     });
-    expect(payload.channel).toBe('panel');
-    expect(payload.payment_method).toBe('tarjeta');
-    expect(payload.currency).toBe('USD');
+    expect(payload.notes).toContain('pago=tarjeta');
+    expect(payload.notes).toContain('moneda=USD');
     expect(payload.address).toBeNull();
+    // La base solo acepta order_type pickup/delivery: dinein viaja
+    // como pickup + tipo=dinein en el marcador y el panel lo lee bien.
+    const dinein = buildMenuOrderPayload({
+      business: bizSinWhatsApp, items, customerName: 'Ana',
+      customerPhone: '3312345678', orderType: 'dinein',
+    });
+    expect(dinein.order_type).toBe('pickup');
+    expect(normalizeOrderRow(dinein).order_type).toBe('dinein');
+  });
+
+  it('fila real de la base se lee en español, sin marcador y con pago/moneda', () => {
+    const row = normalizeOrderRow({
+      id: 'o9', biz_id: 'biz-1', status: 'new', order_type: 'pickup',
+      total: 230, customer_name: 'Daniel', customer_phone: '3112047441',
+      notes: '[citymap pago=transferencia tipo=dinein moneda=USD token=tok-9]\nMesa para 4',
+      items: [], created_at: '2026-12-14T22:00:00Z',
+    });
+    expect(row).toMatchObject({
+      status: 'nuevo', order_type: 'dinein', payment_method: 'transferencia',
+      currency: 'USD', client_token: 'tok-9', notes: 'Mesa para 4',
+    });
+    expect(normalizeOrderRow({ status: 'preparing', notes: null }).status).toBe('en_preparacion');
+    expect(normalizeOrderRow({ status: 'delivered', notes: null }).status).toBe('entregado');
+    expect(normalizeOrderRow({ status: 'cancelled', notes: null }).status).toBe('cancelado');
+    expect(normalizeOrderRow({ status: 'confirmed', notes: null }).status).toBe('en_preparacion');
   });
 
   it('teléfono: válido 10 dígitos o con +52; clave últimos 10', () => {
@@ -160,13 +191,28 @@ describe('pedidos al panel: guardado y degradado sin tabla', () => {
     expect(isMissingOrdersTableError(new Error('relation "public.menu_orders" does not exist'))).toBe(true);
   });
 
-  it('el panel consulta por biz_id (contrato con el SQL de la PR #757)', async () => {
-    const db = { get: vi.fn(async () => []) };
-    await expect(fetchOwnerOrders(db, 'biz-9')).resolves.toEqual([]);
+  it('el panel consulta por biz_id, normaliza estados y deduplica por token', async () => {
+    const db = {
+      get: vi.fn(async () => [
+        { id: 'o2', status: 'new', notes: '[citymap pago=efectivo tipo=pickup moneda=MXN token=tok-1]', items: [] },
+        { id: 'o1', status: 'new', notes: '[citymap pago=efectivo tipo=pickup moneda=MXN token=tok-1]', items: [] },
+        { id: 'o3', status: 'delivered', notes: null, items: [] },
+      ]),
+    };
+    const rows = await fetchOwnerOrders(db, 'biz-9');
     expect(db.get).toHaveBeenCalledWith(
       'menu_orders',
       '?biz_id=eq.biz-9&order=created_at.desc&limit=300',
     );
+    expect(rows.map((r) => r.id)).toEqual(['o2', 'o3']);
+    expect(rows[0].status).toBe('nuevo');
+    expect(rows[1].status).toBe('entregado');
+  });
+
+  it('badge cuenta status=new (el de la base), no nuevo', async () => {
+    const db = { count: vi.fn(async () => 3) };
+    await expect(countNewOrders(db, 'biz-1')).resolves.toBe(3);
+    expect(db.count).toHaveBeenCalledWith('menu_orders', '?biz_id=eq.biz-1&status=eq.new&select=id');
   });
 
   it('conteo de nuevos sin tabla es 0 (badge apagado)', async () => {
@@ -190,9 +236,11 @@ describe('pedidos al panel: estados', () => {
     const order = { id: 'o1', status: 'nuevo' };
     const saved = await updateOrderStatus(db, order, 'en_preparacion', new Date('2026-12-14T18:00:00Z'));
     expect(saved.status).toBe('en_preparacion');
-    expect(db.patch).toHaveBeenCalledWith('menu_orders', 'o1', expect.objectContaining({
-      status: 'en_preparacion', status_updated_at: '2026-12-14T18:00:00.000Z',
-    }));
+    // Solo columnas reales: status en inglés, sin status_updated_at
+    // (no existe en base; mandarla daba PGRST204).
+    expect(db.patch).toHaveBeenCalledWith('menu_orders', 'o1', {
+      status: 'preparing', updated_at: '2026-12-14T18:00:00.000Z',
+    });
     await expect(updateOrderStatus(db, { id: 'o2', status: 'entregado' }, 'nuevo'))
       .rejects.toThrow();
     expect(db.patch).toHaveBeenCalledTimes(1);
@@ -252,6 +300,9 @@ describe('pedidos al panel: cableado en la app', () => {
     // El flujo de WhatsApp de hoy se conserva (abrir + confirmar).
     expect(cart).toContain('window.open(url');
     expect(cart).toContain('showSentConfirm');
+    // Fallo al guardar en el panel ya no es silencioso con WhatsApp.
+    expect(cart).toContain('setPanelSaveFailed(true)');
+    expect(cart).toContain("t('pedido_panel_no_guardado'");
     expect(cart).not.toContain('no tiene número de WhatsApp configurado');
   });
 
@@ -289,7 +340,7 @@ describe('pedidos al panel: cableado en la app', () => {
   it('textos nuevos en ES y EN', () => {
     const es = read('../lib/i18n.js');
     const en = read('../lib/i18n-en.js');
-    ['pedidos_titulo', 'pedidos_clientes', 'pedido_telefono', 'pedidos_estado_nuevo']
+    ['pedidos_titulo', 'pedidos_clientes', 'pedido_telefono', 'pedidos_estado_nuevo', 'pedido_panel_no_guardado']
       .forEach((key) => {
         expect(es).toContain(`"${key}"`);
         expect(en).toContain(`"${key}"`);

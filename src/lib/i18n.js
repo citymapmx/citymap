@@ -1639,6 +1639,7 @@ export const TRANSLATIONS = {
     "pedido_telefono_error": "Ingresa tu teléfono a 10 dígitos para que el negocio te contacte",
     "pedido_enviar_negocio": "Enviar al negocio",
     "pedido_enviando": "Enviando pedido…",
+    "pedido_panel_no_guardado": "Ojo: tu pedido va por WhatsApp, pero no se pudo guardar en el panel del negocio. Si el negocio no te confirma, vuelve a intentarlo.",
     "pedido_no_enviado": "No se pudo enviar tu pedido. Revisa tu conexión e inténtalo de nuevo; tu carrito sigue aquí.",
     "pedido_enviado_titulo": "¡Pedido enviado!",
     "pedido_enviado_desc": "El negocio ya recibió tu pedido. Si necesita algo, te contactará a tu teléfono.",

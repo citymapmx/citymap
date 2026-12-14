@@ -227,7 +227,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
               <div style={{ fontSize: 13, color: T.sub, marginTop: 2 }}>
                 {formatOrderDateTime(order.created_at, { lang, timeZone })}
                 {' · '}{orderTypeLabel(order.order_type)}
-                {' · '}{paymentLabel(order.payment_method)}
+                {order.payment_method ? <>{' · '}{paymentLabel(order.payment_method)}</> : null}
               </div>
               <div style={{ fontSize: 13, color: T.sub, marginTop: 2 }}>
                 {itemCount} {itemCount === 1 ? t('pedidos_articulo', 'artículo') : t('pedidos_articulos', 'artículos')}
