@@ -245,10 +245,14 @@ describe('ficha: islas intencionales que NO se tocan', () => {
     expect(src).toContain("color: '#FFFFFF'");
   });
 
-  it('JaguaresGames sigue con su isla azul marino y selects blancos', () => {
+  it('Próximos partidos usa el póster deportivo oscuro y el texto del tema', () => {
+    // 13 dic 2026: la isla de Jaguares se sustituyó por «Próximos
+    // partidos» con mini pósters; el título y la fecha van con los
+    // colores del tema (T.text/T.sub), el póster trae su fondo oscuro.
     const src = read('../components/detail/JaguaresGames.jsx');
-    expect(src).toContain("background: 'linear-gradient(135deg, #0B1731, #173969)'");
-    expect(src).toContain("color: '#0B1731', background: '#fff'");
+    expect(src).toContain('Próximos partidos');
+    expect(src).toContain('color: T.text');
+    expect(src).not.toContain('/api/jaguares-games');
   });
 
   it('PrivateEventChat sigue con su paleta WhatsApp y campo negro intencional', () => {

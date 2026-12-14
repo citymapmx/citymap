@@ -19,7 +19,8 @@ import VerifiedBadge from '../components/ui/VerifiedBadge.jsx';
 import ReviewAvatar from '../components/ReviewAvatar.jsx';
 import TikTokBlock from '../components/detail/TikTokBlock.jsx';
 import GalleryLayout from '../components/detail/GalleryLayout.jsx';
-import JaguaresGames from '../components/detail/JaguaresGames.jsx';
+import TeamUpcomingGames from '../components/detail/JaguaresGames.jsx';
+import { upcomingTeamGames } from '../lib/teamGames.js';
 import { sb } from '../lib/supabase.js';
 import { getPrefetchedLoyaltyEntries } from '../lib/loyaltyMemberships.js';
 
@@ -904,7 +905,10 @@ export default function DetailView() {
             );
           })()}
 
-          <JaguaresGames business={business} T={T} />
+          {/* Próximos partidos del equipo (13 dic 2026, Jonathan:
+              A · con pósters): solo si el negocio es un equipo del
+              registro con partidos de local futuros. */}
+          <TeamUpcomingGames business={business} T={T} events={events} onEventTap={handleEventTap} />
 
           {/* Fotos */}
           {business.photos?.length > 1 && (
@@ -1121,7 +1125,8 @@ export default function DetailView() {
 
           {/* Eventos del Negocio */}
           {(() => {
-            const bizEvents = events.filter(e => e.biz_id === business.id && e.status === "approved" && e.active !== false);
+            const teamGameIds = new Set(upcomingTeamGames(events, business).map(e => e.id));
+            const bizEvents = events.filter(e => e.biz_id === business.id && e.status === "approved" && e.active !== false && !teamGameIds.has(e.id));
             if (bizEvents.length === 0) return null;
             return <div style={{ paddingTop: 24 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, paddingLeft: 20, paddingRight: 20 }}>
