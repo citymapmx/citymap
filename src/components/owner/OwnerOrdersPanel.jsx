@@ -51,6 +51,14 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
   const [savingId, setSavingId] = useState(null);
   const aliveRef = useRef(true);
 
+  // «Clientes» de Mi Negocio abre directo en Clientes y «Pedidos» en
+  // Pedidos (14 dic 2026, Jonathan): si el panel ya estaba montado y
+  // cambia la pestaña pedida, se sigue; AccountView además lo remonta
+  // con key por negocio+pestaña.
+  useEffect(() => {
+    setTab(initialTab === 'clientes' ? 'clientes' : 'pedidos');
+  }, [initialTab]);
+
   const bizId = biz?.id;
   const currency = currencyForCity(biz?.city_slug, cities || []);
   const timeZone = CITY_TZ[biz?.city_slug] || null;
@@ -386,7 +394,11 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
           </button>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 22, fontWeight: 900, color: T.text, letterSpacing: '-0.5px' }}>
-              {t('pedidos_titulo', 'Pedidos')}
+              {/* El título sigue la pestaña: entrar por «Clientes» se
+                  ve como Clientes desde arriba, no como Pedidos. */}
+              {tab === 'clientes'
+                ? t('pedidos_clientes', 'Clientes')
+                : t('pedidos_titulo', 'Pedidos')}
             </div>
             <div style={{ fontSize: 14, color: T.sub, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {biz?.name}

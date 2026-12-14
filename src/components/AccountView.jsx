@@ -478,6 +478,10 @@ export default function AccountView({
         {ordersBiz && createPortal(
           <Suspense fallback={null}>
             <OwnerOrdersPanel
+              // Key por negocio+pestaña: «Clientes» remonta el panel
+              // ya en Clientes y «Pedidos» ya en Pedidos, sin heredar
+              // la pestaña de la apertura anterior.
+              key={`${ordersBiz.id}-${ordersTab}`}
               biz={ordersBiz}
               T={T}
               dark={dark}

@@ -152,14 +152,21 @@ export function buildMenuOrderPayload({
 
 // La tabla aún no existe (SQL sin correr) o PostgREST no la conoce:
 // se distingue de un fallo de red para degradar con el aviso correcto.
+// OJO (14 dic 2026, Barbarella): un error de COLUMNA no es tabla
+// faltante. La tabla se creó con `business_id` en vez de `biz_id` y
+// el panel decía «aún no están activados» cuando sí estaba creada,
+// solo que con otro esquema: «column menu_orders.biz_id does not
+// exist» (42703) y «Could not find the 'biz_id' column of
+// 'menu_orders' in the schema cache» (PGRST204) deben salir como
+// error de carga, nunca como falta de activación.
 export function isMissingOrdersTableError(err) {
   const msg = String(err?.message || err || '').toLowerCase();
-  return msg.includes('menu_orders')
-    && (msg.includes('does not exist')
-      || msg.includes('could not find')
-      || msg.includes('schema cache')
-      || msg.includes('pgrst205')
-      || msg.includes('42p01'));
+  if (!msg.includes('menu_orders') || msg.includes('column')) return false;
+  return msg.includes("could not find the table")
+    || msg.includes('relation "public.menu_orders" does not exist')
+    || msg.includes('relation "menu_orders" does not exist')
+    || msg.includes('pgrst205')
+    || msg.includes('42p01');
 }
 
 export function isDuplicateOrderError(err) {
