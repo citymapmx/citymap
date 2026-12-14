@@ -49,10 +49,11 @@ describe('hero y js: PageSpeed tras el PR #140', () => {
   });
 
   it('mapa: GMap y MapView se siguen montando (el lazy no los eliminó)', () => {
-    // MapView se monta en la ruta /mapa y GMap dentro de MapView, ambos
-    // con estado de carga (Suspense), no pantalla en blanco.
+    // MapView se monta keep-alive fuera de <Routes> (14 dic 2026,
+    // parpadeo del mapa y sus botones) y GMap dentro de MapView,
+    // ambos con estado de carga (Suspense), no pantalla en blanco.
     expect(appRouter).toContain('<Route path="/mapa"');
-    expect(appRouter).toContain('<MapView />');
+    expect(appRouter).toContain('<MapView isBackground={!isMapPath || showDetail} />');
     // 11 nov 2026 (Jonathan, mejora 6): el pedazo del mapa ya no abre
     // con la pantalla negra de marca; el fallback es null (la página de
     // atrás se queda visible mientras carga).

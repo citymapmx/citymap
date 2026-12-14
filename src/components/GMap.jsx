@@ -1377,6 +1377,17 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
             if (spinner.parentNode) spinner.parentNode.removeChild(spinner);
             img.style.opacity = "1";
           };
+          // Logo ya en caché del navegador (14 dic 2026, parpadeo del
+          // mapa): sin esto el pin nacía con spinner y logo invisible
+          // al menos un frame aunque la imagen ya estuviera en el
+          // teléfono; con decenas de pines premium se veía como un
+          // parpadeo de rueditas al entrar o al llegar la ciudad
+          // completa. En caché pinta directo, sin spinner.
+          if (img.complete && img.naturalWidth > 0) {
+            if (spinner.parentNode) spinner.parentNode.removeChild(spinner);
+            img.style.transition = "none";
+            img.style.opacity = "1";
+          }
           
           img.onerror = () => {
             if (spinner.parentNode) spinner.parentNode.removeChild(spinner);
@@ -2234,6 +2245,9 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         flexDirection: "column",
         gap: 10,
         zIndex: 10,
+        // Sube/baja deslizando cuando aparece la barra de ruta, no de
+        // golpe (14 dic 2026, parpadeo de botones del mapa).
+        transition: "bottom 0.3s ease",
       }}>
         {/* Mi Ubicación */}
         <button
@@ -2266,7 +2280,11 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            transition: "transform 0.2s"
+            transition: "transform 0.2s",
+            // Capa propia del compositor (14 dic 2026): el botón va
+            // sobre el canvas WebGL del mapa y sin capa su sombra se
+            // repintaba en cada frame del paneo (parpadeo).
+            willChange: "transform"
           }}
           title="Mi ubicación"
         >

@@ -49,7 +49,7 @@ describe('inicio sin recarga: keep-alive de HomeView', () => {
 
   it('cableado: AppRouter mantiene HomeView montada y oculta fuera del inicio', () => {
     const router = read('../router/AppRouter.jsx');
-    expect(router).toContain("import { homeKeepAliveState } from '../lib/homeKeepAlive.js';");
+    expect(router).toContain("import { homeKeepAliveState, keepAliveSettled } from '../lib/homeKeepAlive.js';");
     expect(router).toContain('const [homeMounted, setHomeMounted] = useState(');
     expect(router).toContain('homeKeepAlive.shouldMount');
     expect(router).toContain("display: homeKeepAlive.visible ? undefined : 'none'");

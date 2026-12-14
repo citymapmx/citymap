@@ -17,6 +17,19 @@ export default function EventPoster({ src, alt = '', dark = false }) {
   // previa. Sin soltarla, los pósters apaisados (~220 px de alto en
   // teléfono) dejaban una banda gris vacía debajo de la imagen.
   const [sized, setSized] = useState(false);
+  // Póster ya en caché (14 dic 2026, parpadeos en la ficha): si la
+  // previa o el detalle ya están completos al montar, la reserva se
+  // suelta antes del primer pintado y no hay caja gris ni animación
+  // de alto empujando el contenido.
+  const previewRef = (node) => {
+    if (node && node.complete && node.naturalWidth > 0) setSized(true);
+  };
+  const detailRef = (node) => {
+    if (node && node.complete && node.naturalWidth > 0) {
+      setLoadedSrc(detailSrc);
+      setSized(true);
+    }
+  };
   const imageStyle = {
     gridArea: '1 / 1', alignSelf: 'start', width: '100%', height: 'auto',
     display: 'block',
@@ -38,6 +51,7 @@ export default function EventPoster({ src, alt = '', dark = false }) {
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', width: '100%', overflow: 'hidden', minHeight: sized ? 0 : 360, transition: 'min-height 300ms ease', background: dark ? '#16233A' : '#E5E7EB' }}>
       {hasPreview && (
         <img
+          ref={previewRef}
           src={previewSrc}
           crossOrigin={photoCrossOrigin(previewSrc)}
           alt=""
@@ -49,6 +63,7 @@ export default function EventPoster({ src, alt = '', dark = false }) {
         />
       )}
       <img
+        ref={detailRef}
         src={detailSrc}
         crossOrigin={photoCrossOrigin(detailSrc)}
         alt={alt}
@@ -65,7 +80,7 @@ export default function EventPoster({ src, alt = '', dark = false }) {
         onError={() => {
           if (detailSrc !== src) setUseOriginal(true);
         }}
-        style={{ ...imageStyle, opacity: hasPreview && !ready ? 0 : 1 }}
+        style={{ ...imageStyle, opacity: hasPreview && !ready ? 0 : 1, transition: 'opacity 250ms ease' }}
       />
     </div>
   );

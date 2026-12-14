@@ -62,10 +62,15 @@ describe('text-focus-in aplicado solo al h1 del héroe', () => {
       }
     };
     caminar(srcDir);
+    // index.css también la apaga en secciones keep-alive asentadas
+    // (14 dic 2026, parpadeo al volver); homeKeepAlive.js y el test de
+    // parpadeos solo la nombran en comentarios/aserciones.
     expect(hallados.sort()).toEqual([
       '__tests__/animista_heroe.test.js',
+      '__tests__/parpadeos_secciones.test.jsx',
       'components/home/HomeHero.jsx',
       'index.css',
+      'lib/homeKeepAlive.js',
       'views/GlobalHomeView.jsx',
     ]);
   });

@@ -593,3 +593,28 @@ iframe[id^="credential_picker"] {
     animation: none;
   }
 }
+
+/* ── Sección keep-alive asentada (14 dic 2026, Jonathan: «¿Por qué hay
+   secciones que parpadean?») ──
+   Inicio/Eventos/Revista quedan montadas y se ocultan con display:none.
+   Un subárbol sin caja cancela sus animaciones CSS, así que al volver
+   cada animación finita de entrada arrancaba de cero: el título del
+   héroe se desenfocaba otra vez (text-focus-in), el nombre de la
+   ciudad recorría su degradado (animated-city) y el subtítulo de
+   Eventos/Revista subía fundiéndose (exp-subtitle-anim) con su
+   degradado (exp-city-anim). Pausar con .home-covered no lo evita:
+   display:none manda sobre animation-play-state.
+   Cuando la sección ya se ocultó una vez, el router la marca
+   .keepalive-settled (lib/homeKeepAlive.js) y aquí se apaga SOLO esa
+   entrada ya vista, en su estado final —que es el estado base de cada
+   elemento (opacidad 1, sin desenfoque, degradado en reposo)—, así
+   que no cambia el aspecto. La aurora, el cristal, el brillo de
+   tarjetas y los carruseles (animaciones vivas) y la cascada/lote
+   nuevo (clases transitorias que se quitan solas) quedan intactos. */
+.keepalive-settled .text-focus-in,
+.keepalive-settled .animated-city,
+.keepalive-settled .exp-city-anim,
+.keepalive-settled .exp-subtitle-anim {
+  -webkit-animation: none !important;
+  animation: none !important;
+}

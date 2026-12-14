@@ -37,7 +37,7 @@ describe('BusinessCard: las 4 variantes entran con el fundido', () => {
 
   it('importa Reveal y envuelve la raíz de cada variante con wrapReveal', () => {
     expect(src).toContain('import { Reveal } from "../ui/Reveal.jsx";');
-    expect(src).toContain('const wrapReveal = (node) => (reveal ? <Reveal fadeOnly>{node}</Reveal> : node);');
+    expect(src).toContain('const wrapReveal = (node) => (reveal ? <Reveal fadeOnly revealKey={`${variant}:${b.id}`} instant={revealInstant}>{node}</Reveal> : node);');
     expect(src.match(/return wrapReveal\(/g)).toHaveLength(4);
   });
 

@@ -39,7 +39,12 @@ const withRouteAlternative = (info, index) => {
   };
 };
 
-export default function MapView() {
+export default function MapView({ isBackground = false }) {
+  // Keep-alive (14 dic 2026): la vista queda montada al salir a otra
+  // sección para que el mapa y sus botones no se remonten ni
+  // parpadeen al volver. En fondo se pausan el watch GPS de
+  // navegación, la brújula y la voz (batería y no hablar desde otra
+  // sección); al volver se reanudan donde iban.
   const { t } = useTranslation();
   const ctx = useAppContext();
   
@@ -443,7 +448,7 @@ export default function MapView() {
   // recálculo solo desde la posición actual hasta el mismo destino y
   // modo. Llegada (menos de 25 m restantes): se sale de navegación.
   useEffect(() => {
-    if (!navActive) return;
+    if (!navActive || isBackground) return;
     if (!isGeolocationAvailable()) {
       toast$("Tu dispositivo no permite ubicación");
       setNavActive(false);
@@ -600,7 +605,7 @@ export default function MapView() {
     );
     return stopWatch;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [navActive, navLowAccuracy]);
+  }, [navActive, navLowAccuracy, isBackground]);
 
   // Orientación del teléfono solo en navegación (30 nov 2026,
   // Jonathan: quieto la flecha apuntaba al norte): el GPS no entrega
@@ -614,7 +619,7 @@ export default function MapView() {
   // (sin permiso en iOS, sin sensor) no hace nada y queda el rumbo de
   // la ruta o el último conocido.
   useEffect(() => {
-    if (!navActive) return;
+    if (!navActive || isBackground) return;
     return watchCompass((heading) => {
       if (heading == null) return;
       if (Date.now() - gpsHeadingAtRef.current < NAV_GPS_FRESH_MS) return;
@@ -629,7 +634,7 @@ export default function MapView() {
         lastHeading: last,
       }));
     }, () => {});
-  }, [navActive]);
+  }, [navActive, isBackground]);
 
   // Ruta nueva en navegación (recálculo tras desvío o cambio de modo):
   // el avance vuelve al primer paso. Solo cuando cambia la firma real
@@ -750,7 +755,7 @@ export default function MapView() {
     // Al salir de navegación o silenciar, la voz se calla y se olvida
     // lo leído en los dos modos, para que la próxima navegación lo lea
     // de nuevo aunque se cambie de modo entre medias.
-    if (!navActive || !navVoiceOn) {
+    if (!navActive || !navVoiceOn || isBackground) {
       stopNavVoice();
       autoSpeechTrackerRef.current.reset();
       transitSpeechTrackerRef.current.reset();
@@ -772,7 +777,7 @@ export default function MapView() {
     const toSpeak = autoSpeechTrackerRef.current.next(`${navProgress?.stepIndex ?? 0}:${navNextStep.text}`, text);
     if (toSpeak) speakManeuver(text);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [navActive, navVoiceOn, navNextStep?.text, navProgress?.stepIndex]);
+  }, [navActive, navVoiceOn, isBackground, navNextStep?.text, navProgress?.stepIndex]);
   // Voz en transporte (propuesta 1): lee el tramo al cambiar —
   // «Camina hasta Del Ladrillero», «Sube al C41-V1 dirección
   // Chulavista». Sin limpieza que cancele, como en Auto (ver arriba):
@@ -785,7 +790,7 @@ export default function MapView() {
   useEffect(() => {
     // Al salir de navegación o silenciar, la voz se calla y se olvida
     // lo leído en los dos modos (ver efecto de Auto arriba).
-    if (!navActive || !navVoiceOn) {
+    if (!navActive || !navVoiceOn || isBackground) {
       stopNavVoice();
       autoSpeechTrackerRef.current.reset();
       transitSpeechTrackerRef.current.reset();
@@ -797,15 +802,15 @@ export default function MapView() {
     const text = transitSpeechTrackerRef.current.next(transitDisplay?.speech);
     if (text) speakManeuver(text);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [navActive, navVoiceOn, routeMode, transitSegmentIndex, transitDisplay?.speech]);
+  }, [navActive, navVoiceOn, isBackground, routeMode, transitSegmentIndex, transitDisplay?.speech]);
   // Tick de la llegada (1 dic 2026): sin re-render la hora no se
   // mueve (ver comentario de navNowMs). Cada 20 s mientras navega.
   useEffect(() => {
-    if (!navActive) return;
+    if (!navActive || isBackground) return;
     setNavNowMs(Date.now());
     const id = setInterval(() => setNavNowMs(Date.now()), 20000);
     return () => clearInterval(id);
-  }, [navActive]);
+  }, [navActive, isBackground]);
   // Sección de la siguiente maniobra DENTRO de la tarjeta (1 dic 2026,
   // Jonathan: el panel oscuro suelto debajo de la tarjeta se veía como
   // dos elementos separados): la sección blanca del negocio/evento/
@@ -1537,7 +1542,7 @@ export default function MapView() {
                 por encima de ella (zIndex 100001) para que a pantalla
                 completa —con la tarjeta pegada hasta arriba— siga
                 visible y se pueda tocar. */}
-            <button onClick={() => setMapFullScreen(!mapFullScreen)} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: mapFullScreen ? safeAreaTop(16) : 16, right: 16, zIndex: 100001 }}>
+            <button onClick={() => setMapFullScreen(!mapFullScreen)} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: mapFullScreen ? safeAreaTop(16) : 16, right: 16, zIndex: 100001, willChange: "transform", transition: "top 0.3s ease" }}>
               <Icon name={mapFullScreen ? "minimize-2" : "maximize-2"} size={14} color={glassCircleIcon} />
             </button>
 

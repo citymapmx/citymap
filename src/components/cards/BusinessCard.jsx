@@ -207,7 +207,9 @@ export default memo(function BusinessCard({
   // reveal: fundido al entrar en pantalla (como tepicsonrie.mx,
   // 24 nov 2026). En false la tarjeta sale directa, sin fundido
   // (el slider automático, que ya desliza cada cambio).
-  reveal = true
+  reveal = true,
+  // revealInstant: ya entra en cascada; Reveal no suma otro fundido.
+  revealInstant = false
 }) {
   const thumb = b.photos?.[0] || (b.banner_url ? { url: b.banner_url } : null) || (b.logo_url ? { url: b.logo_url } : null);
   // Placeholder de color mientras carga la foto de la tarjeta
@@ -223,7 +225,9 @@ export default memo(function BusinessCard({
   // Fundido de entrada (Reveal fadeOnly): envuelve la raíz de cada
   // variante; solo opacity, así que no cambia el layout ni la altura
   // que Virtuoso mide. Con reveal={false} devuelve la tarjeta tal cual.
-  const wrapReveal = (node) => (reveal ? <Reveal fadeOnly>{node}</Reveal> : node);
+  // revealKey: la tarjeta ya vista no se desvanece de nuevo al
+  // remontarse (Virtuoso recicla filas; 14 dic 2026, parpadeos).
+  const wrapReveal = (node) => (reveal ? <Reveal fadeOnly revealKey={`${variant}:${b.id}`} instant={revealInstant}>{node}</Reveal> : node);
 
   const handleFav = (e) => {
     e.stopPropagation();

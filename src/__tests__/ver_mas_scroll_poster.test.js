@@ -44,7 +44,7 @@ describe('desplazamiento suave al expandir', () => {
   it('HomeTopGrids desliza hasta la primera tarjeta nueva al expandir, no al contraer', () => {
     const src = read('../components/home/HomeTopGrids.jsx');
     // La 6ª tarjeta (índice 5) es la primera nueva al pasar de 5 a 10.
-    expect(src).toContain('index === 5 ? firstNewFavRef');
+    expect(src).toContain('if (index === 5) firstNewFavRef.current = el;');
     expect(src).toContain('if (index === 5) firstNewRatedRef.current = el;');
     // Solo al pasar de contraído a expandido: al contraer no se desplaza.
     expect(src).toContain('if (showMoreTopFavs && !prevShowMoreTopFavs.current)');

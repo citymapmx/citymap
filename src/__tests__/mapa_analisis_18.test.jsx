@@ -169,7 +169,7 @@ describe('análisis del mapa: E8 error GPS distinguido, una sola vez, con fallba
     expect(mapSrc).toContain('setNavLowAccuracy(true)');
     expect(mapSrc).toContain('enableHighAccuracy: !navLowAccuracy');
     expect(mapSrc).toContain('timeout: navLowAccuracy ? 30000 : 15000');
-    expect(mapSrc).toContain('}, [navActive, navLowAccuracy]);');
+    expect(mapSrc).toContain('}, [navActive, navLowAccuracy, isBackground]);');
     expect(mapSrc).toContain('gpsErrorToastedRef');
     expect(mapSrc).toContain('if (code === 1) {');
     expect(mapSrc).toContain('if (code === 3) {');
