@@ -1244,6 +1244,13 @@ useEffect(() => {
         return;
       }
       if (shouldRefreshOnResume({ hiddenMs, navActive })) {
+        // La sesión también se renueva al reanudar (13 dic 2026):
+        // sin recarga (#715) el access_token (1 h) vencía con la app
+        // viva y el Admin pedía datos con el JWT vencido (401, «no
+        // cargaban los datos»); al cerrar y reabrir, el refresco
+        // concurrente podía cerrar la sesión. getUser() refresca
+        // solo si venció, de un solo vuelo y sin lanzar.
+        sb.getUser().catch(() => {});
         loadData();
       }
     };

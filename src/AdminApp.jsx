@@ -58,7 +58,10 @@ export default function AdminApp() {
         if (role === "admin") setStep("panel");
         else { sb._token = null; localStorage.removeItem("cg_t"); setStep("login"); }
       })
-      .catch(() => { sb._token = null; localStorage.removeItem("cg_t"); setStep("login"); });
+      // Un fallo transitorio (red colgada al reanudar en iOS) no
+      // borra la sesión guardada (13 dic 2026): solo se vuelve al
+      // login; cg_t/cg_r se quedan para el próximo intento.
+      .catch(() => { setStep("login"); });
   }, []);
 
   const handleLogin = async (e) => {

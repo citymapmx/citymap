@@ -161,6 +161,12 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
   const load = useCallback(async (table) => {
     setLoading(true);
     try {
+      // Token vigente antes de la oleada (13 dic 2026): con la app
+      // viva horas sin recargar (#715/#718/#732) el access_token
+      // vence y PostgREST responde 401 a todo el Promise.all: el
+      // Admin se quedaba en blanco sin datos. Si el refresco falla
+      // de forma transitoria se pide igual (y el catch avisa).
+      await sb.ensureFreshSession().catch(() => false);
       // Recarga por tabla (optimización Admin 24 nov 2026, PR #465): tras
       // editar solo se vuelve a pedir la tabla editada, no todo el Admin
       // (~1 MB por edición). Sin argumento (montaje) se pide todo como

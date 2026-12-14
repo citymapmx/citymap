@@ -21,6 +21,28 @@ const _AUTH = `${_SB_BASE}/auth/v1`;
 // Once a user logs in, their JWT is used as Bearer.
 const _KEY_IS_JWT = SUPABASE_ANON.startsWith("eyJ");
 
+
+// Claims de un JWT sin verificar firma (solo para leer exp/sub en
+// cliente, como ya hacía getUser). null si no parsea.
+function decodeJwtClaims(tok) {
+  try {
+    const part = String(tok || '').split('.')[1];
+    if (!part) return null;
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(b64.padEnd(Math.ceil(b64.length / 4) * 4, '=')));
+  } catch { return null; }
+}
+
+const userFromClaims = (p) => ({
+  id: p.sub,
+  email: p.email,
+  user_metadata: p.user_metadata || {},
+  app_metadata: p.app_metadata || {},
+});
+
+// Promesa compartida del refresco en curso (un solo vuelo).
+let refreshInFlight = null;
+
 const sb = {
   _token: null,   // set after signIn — always a real JWT
 
@@ -373,23 +395,72 @@ const sb = {
     }
     return false;
   },
+  // Refresco de sesión de UN SOLO VUELO (13 dic 2026, reporte de
+  // Jonathan: «cuando cierro la app iOS se está saliendo de la sesión»
+  // y el Admin no cargaba datos). El refresh_token de Supabase rota y
+  // es de un solo uso: si dos llamadas concurrentes (arranque +
+  // deep link/hardware-back, o Admin + app) refrescaban a la vez con
+  // el mismo token, la primera rotaba y la segunda recibía
+  // invalid_grant… y el código de antes borraba cg_t/cg_r ante
+  // CUALQUIER respuesta sin access_token (también un 429 o un 500),
+  // cerrando la sesión. Ahora las llamadas concurrentes comparten la
+  // misma promesa, y la sesión guardada solo se borra ante un rechazo
+  // definitivo del servidor (400/401 invalid_grant); un fallo de red,
+  // un timeout al reanudar en iOS o un 5xx conserva los tokens para
+  // reintentar en el próximo arranque/reanudación.
   async refresh() {
+    if (refreshInFlight) return refreshInFlight;
     const rt = localStorage.getItem("cg_r");
     if (!rt) return null;
-    try {
-      const r = await fetchWithTimeout(`${_AUTH}/token?grant_type=refresh_token`, {
-        method: "POST", headers: sb.authHeaders(), body: JSON.stringify({ refresh_token: rt }),
-      });
-      const d = await sb._json(r);
-      if (!d?.access_token) { localStorage.removeItem("cg_t"); localStorage.removeItem("cg_r"); return null; }
-      sb._token = d.access_token;
-      localStorage.setItem("cg_t", d.access_token);
-      if (d.refresh_token) localStorage.setItem("cg_r", d.refresh_token);
-      return d;
-    } catch (e) {
-      console.warn("Refresh failed (offline?):", e);
-      throw e;
+    refreshInFlight = (async () => {
+      try {
+        const r = await fetchWithTimeout(`${_AUTH}/token?grant_type=refresh_token`, {
+          method: "POST", headers: sb.authHeaders(), body: JSON.stringify({ refresh_token: rt }),
+        });
+        const d = await sb._json(r);
+        if (!d?.access_token) {
+          if (r.status === 400 || r.status === 401) {
+            localStorage.removeItem("cg_t");
+            localStorage.removeItem("cg_r");
+            sb._token = null;
+          } else {
+            console.warn("Refresh transient failure, session kept:", r.status);
+          }
+          return null;
+        }
+        sb._token = d.access_token;
+        localStorage.setItem("cg_t", d.access_token);
+        if (d.refresh_token) localStorage.setItem("cg_r", d.refresh_token);
+        return d;
+      } catch (e) {
+        // Red colgada al reanudar (iOS) u offline: no es un cierre de
+        // sesión. Se conservan cg_t/cg_r y quien llama decide con el
+        // usuario del JWT guardado (getUser nunca lanza).
+        console.warn("Refresh failed (offline?), session kept:", e);
+        return null;
+      } finally {
+        refreshInFlight = null;
+      }
+    })();
+    return refreshInFlight;
+  },
+  // Deja un access_token vigente antes de pedir datos que exigen
+  // sesión (Admin): desde el 13 dic 2026 la app ya no recarga al
+  // reanudar (#715) y las vistas keep-alive (#718/#732) mantienen
+  // viva la página horas, así que el token (1 h) vence con la app
+  // abierta y nada lo renovaba: el Admin pedía todo con el JWT
+  // vencido, PostgREST respondía 401 y «no cargaban los datos».
+  // Con margen de 60 s para no vencer a mitad de la oleada.
+  async ensureFreshSession() {
+    const tok = sb._token || localStorage.getItem("cg_t");
+    if (!tok) return false;
+    const claims = decodeJwtClaims(tok);
+    if (claims?.exp && claims.exp * 1000 > Date.now() + 60000) {
+      sb._token = tok;
+      return true;
     }
+    const d = await sb.refresh();
+    return Boolean(d?.access_token);
   },
   async updateUser(data) {
     const tok = sb._token || localStorage.getItem("cg_t");
@@ -402,36 +473,37 @@ const sb = {
     if (!r.ok) throw new Error(d?.message || d?.error_description || d?.error || "Error actualizando perfil");
     return d;
   },
+  // Nunca lanza: el arranque de App.jsx espera getUser() dentro de
+  // un Promise.all sin catch; cuando refresh() lanzaba por la red
+  // colgada al reanudar en iOS, todo el arranque moría (sin
+  // authChecked, sin usuario: «se salió de la sesión» y datos sin
+  // cargar). Si el token venció y el refresco falla de forma
+  // transitoria, se devuelve el usuario de los claims guardados y la
+  // sesión se reintenta al reanudar/abrir el Admin; solo un rechazo
+  // definitivo del refresh (que ya borró los tokens) devuelve null.
   async getUser() {
     const tok = sb._token || localStorage.getItem("cg_t");
     if (!tok) return null;
-
-    try {
-      const p = JSON.parse(atob(tok.split('.')[1]));
-      
-      if (p.exp * 1000 < Date.now()) {
-        const d = await sb.refresh();
-        return d?.user || null;
+    const claims = decodeJwtClaims(tok);
+    if (claims?.sub) {
+      if (claims.exp && claims.exp * 1000 < Date.now()) {
+        const d = await sb.refresh().catch(() => null);
+        if (d?.user) return d.user;
+        // Sin tokens guardados = rechazo definitivo: sesión fuera.
+        if (!localStorage.getItem("cg_r")) return null;
+        return userFromClaims(claims);
       }
-
       sb._token = tok;
-      
-      // Token is valid! Return the user instantly without a network request.
-      // This prevents the user from being "logged out" due to slow/no network on app start.
-      return {
-        id: p.sub,
-        email: p.email,
-        user_metadata: p.user_metadata || {},
-        app_metadata: p.app_metadata || {}
-      };
-    } catch (e) {
-      console.warn("JWT parse error, falling back to server", e);
+      // Token vigente: usuario al instante, sin red (como antes).
+      return userFromClaims(claims);
     }
-
     sb._token = tok;
     try {
       const r = await fetchWithTimeout(`${_AUTH}/user`, { headers: { "apikey": SUPABASE_ANON, "Authorization": `Bearer ${tok}` } });
-      if (r.status === 401) return await sb.refresh().then(d => d?.user || null);
+      if (r.status === 401) {
+        const d = await sb.refresh().catch(() => null);
+        return d?.user || null;
+      }
       if (!r.ok) return null;
       return sb._json(r);
     } catch { return null; }
