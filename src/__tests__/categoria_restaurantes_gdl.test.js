@@ -65,7 +65,7 @@ describe('categoría Restaurantes en Guadalajara: los 21 alcanzables', () => {
     expect(home).not.toContain('{selectedSubcat === "todas" ? biz.length : finalDisplayList.length}');
     expect(home).not.toContain('t("lugares", "lugares")');
     // El onClick también marca el lote nuevo para la animación
-    // scale-in-ver-top (PR #136); lo que importa es que siga cargando
+    // load-more-in; lo que importa es que siga cargando
     // la siguiente página con loadPaginatedBiz.
     expect(home).toContain('loadPaginatedBiz(false)');
     expect(home).toContain('t("ver_mas", "Ver más")');

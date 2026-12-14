@@ -79,15 +79,15 @@ describe('corazon al guardar + cascada del lote inicial', () => {
     expect(trips).toContain('cascadeDelayS(idx)');
   });
 
-  it('cascade: only the initial batch; the "Ver más" batch keeps scale-in-ver-top', () => {
-    // El ternario pone scale-in-ver-top primero: el lote nuevo nunca
+  it('cascade: only the initial batch; the "Ver más" batch uses load-more-in', () => {
+    // El ternario pone load-more-in primero: el lote nuevo nunca
     // entra en cascada.
-    expect(home).toContain("isNewBatch ? 'scale-in-ver-top' : isInitialBatch ? 'cascade-in' : undefined");
-    expect(home.split("isNewBatch ? 'scale-in-ver-top'").length - 1).toBe(2); // Virtuoso + búsqueda
-    expect(events).toContain("newBatchIds?.has(ev.id) ? 'scale-in-ver-top' : cascadeDelayById?.has(ev.id) ? 'cascade-in' : undefined");
-    expect(grids).toContain("freshFavs && index >= 5 ? 'scale-in-ver-top' : cascadeActive && index < 5 ? 'cascade-in' : undefined");
-    expect(grids).toContain("freshRated && index >= 5 ? 'scale-in-ver-top' : cascadeActive && index < 5 ? 'cascade-in' : undefined");
-    expect(trips).toContain("newBatchFrom !== null && idx >= newBatchFrom ? 'scale-in-ver-top' : cascadeActive && idx < 6 ? 'cascade-in' : undefined");
+    expect(home).toContain("isNewBatch ? 'load-more-in' : isInitialBatch ? 'cascade-in' : undefined");
+    expect(home.split("isNewBatch ? 'load-more-in'").length - 1).toBe(2); // Virtuoso + búsqueda
+    expect(events).toContain("newBatchIndexById.get(ev.id) < LOAD_MORE_ANIMATED_MAX ? 'load-more-in' : cascadeDelayById?.has(ev.id) ? 'cascade-in' : undefined");
+    expect(grids).toContain("freshFavs && index >= 5 ? 'load-more-in' : cascadeActive && index < 5 ? 'cascade-in' : undefined");
+    expect(grids).toContain("freshRated && index >= 5 ? 'load-more-in' : cascadeActive && index < 5 ? 'cascade-in' : undefined");
+    expect(trips).toContain("idx < newBatchFrom + LOAD_MORE_ANIMATED_MAX ? 'load-more-in' : cascadeActive && idx < 6 ? 'cascade-in' : undefined");
     // La cascada solo cubre el lote inicial de cada lista (20 / 20 / 5 / 6).
     expect(home).toContain('cascadeActive && index < 20');
     expect(events).toContain('renderedEvents.slice(0, PAGE_SIZE)');

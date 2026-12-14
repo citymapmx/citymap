@@ -27,7 +27,7 @@ import DestacadoCard from "../components/cards/DestacadoCard.jsx";
 import CompactCard from "../components/cards/CompactCard.jsx";
 import { Virtuoso } from "react-virtuoso";
 import { prefersReducedMotion } from "../lib/smoothScroll.js";
-import { cascadeDelayS, CASCADE_WINDOW_MS } from "../lib/cascade.js";
+import { cascadeDelayS, CASCADE_WINDOW_MS, loadMoreDelayS, LOAD_MORE_ANIMATED_MAX, LOAD_MORE_WINDOW_MS } from "../lib/cascade.js";
 import { Helmet } from "react-helmet-async";
 import CouponCard from "../components/ui/CouponCard.jsx";
 import HomeEvents from "../components/home/HomeEvents.jsx";
@@ -258,14 +258,15 @@ export default function HomeView({ isBackground }) {
   const categoryLoadMoreRef = React.useRef(null);
   const categoryListKey = JSON.stringify([activeCity, activeCat, selectedSubcat]);
   // "Ver más": índice del primer negocio del lote recién cargado. Solo
-  // ese lote entra con scale-in-ver-top (se desenrolla desde arriba); el
-  // resto de la lista no anima. Se limpia 600 ms después de que el lote
-  // llega (la animación dura 0.5 s) para que la clase no quede puesta.
+  // las primeras tarjetas de ese lote entran con load-more-in (fade +
+  // bajada escalonada desde donde estaba el botón); el resto no anima.
+  // Se limpia LOAD_MORE_WINDOW_MS después de que el lote llega para que
+  // la clase no quede puesta.
   const [newBatchFrom, setNewBatchFrom] = React.useState(null);
   // Cascada del lote inicial (demo #2 de "15 animaciones"): al entrar,
   // las primeras 20 tarjetas suben una tras otra (fade-in-bottom con
   // retraso escalonado, tope 0,6 s). Solo el lote inicial; lo que llega
-  // con "Ver más" sigue con scale-in-ver-top. La ventana se abre cuando
+  // con "Ver más" sigue con load-more-in. La ventana se abre cuando
   // aparecen los primeros negocios y se cierra 1,3 s después (retraso
   // máximo + duración), para que las filas de Virtuoso no re-animen al
   // remontarse al bajar y subir.
@@ -291,13 +292,13 @@ export default function HomeView({ isBackground }) {
       setNewBatchFrom(null);
     }
   }, [finalDisplayList.length, loadingMore, categoryListKey]);
-  // La marca del lote nuevo se limpia 600 ms después de que el lote llega
-  // (la animación dura 0.5 s). Cubre los dos botones "Ver más" (categoría
+  // La marca del lote nuevo se limpia LOAD_MORE_WINDOW_MS después de que
+  // el lote llega. Cubre los dos botones "Ver más" (categoría
   // con Virtuoso y resultados de búsqueda): ambos crecen displayList.
   React.useEffect(() => {
     if (newBatchFrom === null) return;
     if (displayList.length <= newBatchFrom) return;
-    const t = window.setTimeout(() => setNewBatchFrom(null), 600);
+    const t = window.setTimeout(() => setNewBatchFrom(null), LOAD_MORE_WINDOW_MS);
     return () => window.clearTimeout(t);
   }, [displayList.length, newBatchFrom]);
 
@@ -505,13 +506,13 @@ export default function HomeView({ isBackground }) {
                   {dbReady && businessListReady && showAllSearchResults && displayList.length > 0 && displayList.map((b, index) => {
                     const dist = userCoords ? getKm(userCoords.lat, userCoords.lng, parseFloat(b.lat), parseFloat(b.lng)) : null;
                     const distStr = dist !== null ? (dist < 1 ? `${Math.round(dist * 1000)}m` : `${dist.toFixed(1)}km`) : null;
-                    // Igual que la lista de categoría: lote nuevo de
-                    // "Ver más" con scale-in-ver-top; lote inicial (20
-                    // primeras) en cascada.
-                    const isNewBatch = newBatchFrom !== null && index >= newBatchFrom;
+                    // Igual que la lista de categoría: primeras tarjetas
+                    // del lote nuevo de "Ver más" con load-more-in
+                    // escalonado; lote inicial (20 primeras) en cascada.
+                    const isNewBatch = newBatchFrom !== null && index >= newBatchFrom && index < newBatchFrom + LOAD_MORE_ANIMATED_MAX;
                     const isInitialBatch = cascadeActive && index < 20;
-                    const batchClass = isNewBatch ? 'scale-in-ver-top' : isInitialBatch ? 'cascade-in' : undefined;
-                    const batchStyle = { paddingBottom: 14, ...(isInitialBatch ? { animationDelay: `${cascadeDelayS(index)}s` } : {}) };
+                    const batchClass = isNewBatch ? 'load-more-in' : isInitialBatch ? 'cascade-in' : undefined;
+                    const batchStyle = { paddingBottom: 14, ...(isNewBatch ? { animationDelay: `${loadMoreDelayS(index - newBatchFrom)}s` } : isInitialBatch ? { animationDelay: `${cascadeDelayS(index)}s` } : {}) };
                     if (["premium", "elite", "fideliza"].includes(b.plan)) {
                       return <div key={b.id} className={batchClass} style={batchStyle}><FeaturedCard b={b} T={T} dark={dark} isFav={favIds.includes(b.id)} toggleFav={toggleFav} onTap={handleCardTap} goWhatsApp={goWhatsApp} goDir={goDir} doShare={doShare} distStr={distStr} realFavs={globalFavCounts[b.id] || 0} /></div>;
                     } else if (["destacado", "pro"].includes(b.plan)) {
@@ -747,16 +748,17 @@ export default function HomeView({ isBackground }) {
                   itemContent={(index, b) => {
                     const dist = userCoords ? getKm(userCoords.lat, userCoords.lng, parseFloat(b.lat), parseFloat(b.lng)) : null;
                     const distStr = dist !== null ? (dist < 1 ? `${Math.round(dist * 1000)}m` : `${dist.toFixed(1)}km`) : null;
-                    // Lote nuevo de "Ver más": scale-in-ver-top. Lote
+                    // Lote nuevo de "Ver más": load-more-in escalonado
+                    // (solo las primeras LOAD_MORE_ANIMATED_MAX). Lote
                     // inicial (20 primeras, solo mientras la ventana de
                     // entrada está abierta): cascada. El transform no
                     // cambia la altura que Virtuoso mide (offsetHeight),
                     // así que no pelea con su medición ni con el scroll
                     // suave.
-                    const isNewBatch = newBatchFrom !== null && index >= newBatchFrom;
+                    const isNewBatch = newBatchFrom !== null && index >= newBatchFrom && index < newBatchFrom + LOAD_MORE_ANIMATED_MAX;
                     const isInitialBatch = cascadeActive && index < 20;
-                    const batchClass = isNewBatch ? 'scale-in-ver-top' : isInitialBatch ? 'cascade-in' : undefined;
-                    const batchStyle = { paddingBottom: 14, ...(isInitialBatch ? { animationDelay: `${cascadeDelayS(index)}s` } : {}) };
+                    const batchClass = isNewBatch ? 'load-more-in' : isInitialBatch ? 'cascade-in' : undefined;
+                    const batchStyle = { paddingBottom: 14, ...(isNewBatch ? { animationDelay: `${loadMoreDelayS(index - newBatchFrom)}s` } : isInitialBatch ? { animationDelay: `${cascadeDelayS(index)}s` } : {}) };
 
                     if (["premium", "elite", "fideliza"].includes(b.plan)) {
                       return <div className={batchClass} style={batchStyle}><FeaturedCard b={b} T={T} dark={dark} isFav={favIds.includes(b.id)} toggleFav={toggleFav} onTap={handleCardTap} goWhatsApp={goWhatsApp} goDir={goDir} doShare={doShare} distStr={distStr} realFavs={globalFavCounts[b.id] || 0} /></div>;

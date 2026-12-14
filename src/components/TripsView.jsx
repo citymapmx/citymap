@@ -20,7 +20,7 @@ import { tourDurationLabel, tourPriceLabel, hasTourBooking } from "../lib/tours.
 import { currencyForCity } from "../lib/domain.js";
 import { getThumbUrl, getThumbSrcSet, SRCSET_CARD, SRCSET_THUMB, METRO_ZONES, isNear } from "../lib/utils.js";
 import { shouldShowCityEmptyState } from "../lib/cityEmptyState.js";
-import { cascadeDelayS, CASCADE_WINDOW_MS } from "../lib/cascade.js";
+import { cascadeDelayS, CASCADE_WINDOW_MS, loadMoreDelayS, LOAD_MORE_ANIMATED_MAX, LOAD_MORE_WINDOW_MS } from "../lib/cascade.js";
 import CityEmptyState from "./CityEmptyState.jsx";
 import * as dbService from "../services/dbService.js";
 import { sb } from "../lib/supabase.js";
@@ -420,13 +420,13 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
   const [searchQ, setSearchQ] = useState("");
   const [visibleCount, setVisibleCount] = useState(6);
   // "Cargar más artículos": índice del primer artículo del lote recién
-  // cargado. Solo ese lote entra con scale-in-ver-top (se desenrolla desde
-  // arriba). Se limpia 600 ms después de que el lote llega (la animación
-  // dura 0.5 s) para que la clase no quede puesta.
+  // cargado. Solo las primeras tarjetas de ese lote entran con
+  // load-more-in (fade + bajada escalonada desde donde estaba el botón).
+  // Se limpia LOAD_MORE_WINDOW_MS después de que el lote llega.
   const [newBatchFrom, setNewBatchFrom] = useState(null);
   // Cascada del lote inicial (demo #2 de "15 animaciones"): al entrar,
   // los 6 primeros artículos suben uno tras otro. Solo el lote inicial;
-  // lo que llega con "Cargar más artículos" sigue con scale-in-ver-top.
+  // lo que llega con "Cargar más artículos" sigue con load-more-in.
   const [cascadeActive, setCascadeActive] = useState(false);
   const cascadeStartedRef = useRef(false);
   // El useEffect que abre la ventana vive DESPUÉS de filteredDiscover:
@@ -434,7 +434,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
   // antes de su const rompería la vista al montar (lección del PR #137).
   useEffect(() => {
     if (newBatchFrom === null) return;
-    const t = window.setTimeout(() => setNewBatchFrom(null), 600);
+    const t = window.setTimeout(() => setNewBatchFrom(null), LOAD_MORE_WINDOW_MS);
     return () => window.clearTimeout(t);
   }, [visibleCount, newBatchFrom]);
 
@@ -714,7 +714,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
               {filteredDiscover.slice(0, visibleCount).map((exp, idx) => {
                 const href = `/revista/${activeCity}/${createSlug(exp.title)}`;
                 return (
-                <div key={exp.id} id={`revista-card-${exp.id}`} className={newBatchFrom !== null && idx >= newBatchFrom ? 'scale-in-ver-top' : cascadeActive && idx < 6 ? 'cascade-in' : undefined} style={{ scrollMarginTop: "calc(50px + env(safe-area-inset-top, 0px) + 12px)", ...(cascadeActive && idx < 6 ? { animationDelay: `${cascadeDelayS(idx)}s` } : {}) }}>
+                <div key={exp.id} id={`revista-card-${exp.id}`} className={newBatchFrom !== null && idx >= newBatchFrom && idx < newBatchFrom + LOAD_MORE_ANIMATED_MAX ? 'load-more-in' : cascadeActive && idx < 6 ? 'cascade-in' : undefined} style={{ scrollMarginTop: "calc(50px + env(safe-area-inset-top, 0px) + 12px)", ...(newBatchFrom !== null && idx >= newBatchFrom && idx < newBatchFrom + LOAD_MORE_ANIMATED_MAX ? { animationDelay: `${loadMoreDelayS(idx - newBatchFrom)}s` } : cascadeActive && idx < 6 ? { animationDelay: `${cascadeDelayS(idx)}s` } : {}) }}>
                 <ExperienceCard
                   exp={exp}
                   href={href}
