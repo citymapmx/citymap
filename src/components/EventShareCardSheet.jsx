@@ -16,14 +16,16 @@
 // usar»): fuera los tres selectores sueltos (formato Historia/Post,
 // tema Oscura/Clara y estilo Historia Instagram/Póster libre) que se
 // pisaban entre sí. Ahora se desliza entre tarjetas completas ya
-// combinadas (EVENT_SHARE_CARD_OPTION_LIST: Historia/Post ×
-// Oscura/Clara + Póster libre), cada una con su vista previa real, y
+// combinadas (eventShareCardOptionsForEvent: Historia/Post ×
+// Oscura/Clara + Póster libre; en un deportivo sin foto Post queda
+// una sola, «Post para Instagram», porque clara y oscura mostraban
+// el mismo póster), cada una con su vista previa real, y
 // abajo va el nombre, el tamaño y la descripción de cómo se puede
 // usar (historia, post, WhatsApp…). La opción visible es la que se
 // comparte/exporta, con las mismas dimensiones de siempre
 // (1080×1920, 1080×1350 o el tamaño del póster). Además del swipe
 // hay botones anterior/siguiente y puntos tocables. Un partido sin
-// foto abre en Post · Oscura (el póster deportivo B/D), como antes
+// foto abre en «Post para Instagram» (el póster deportivo B/D), como antes
 // abría en Post. La foto se sigue pudiendo reposicionar arrastrándola
 // en vertical en la vista previa (11 nov 2026, Jonathan) en las
 // opciones con foto en cover; el gesto horizontal cambia de opción.
@@ -45,10 +47,10 @@ import {
   computeEventShareCardLayout,
   defaultEventShareCardOptionId,
   eventShareCardFileName,
+  eventShareCardOptionsForEvent,
   resolveEventShareCardStyle,
   exportEventShareCardPng,
   EVENT_SHARE_CARD_FORMAT_LIST,
-  EVENT_SHARE_CARD_OPTION_LIST,
 } from '../lib/eventShareCard.js';
 
 const PREVIEW_W = 190;
@@ -71,22 +73,37 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
   const dark = useUIStore((s) => s.dark);
   const toast$ = useUIStore((s) => s.toast$);
   const cities = useDataStore((s) => s.cities);
+  const [photoFailed, setPhotoFailed] = useState(false);
+  // Opciones de ESTE evento, sin duplicadas (13 dic 2026, Jonathan:
+  // «Estas muestran lo mismo borra una y ponle otro nombre a la
+  // tarjeta»): en un deportivo sin foto Post · Oscura y Post · Clara
+  // mostraban el mismo póster B/D, así que ahí queda una sola
+  // tarjeta Post, «Post para Instagram». Historia clara/oscura y
+  // los eventos normales sí se ven distintos y conservan las suyas
+  // (eventShareCardOptionsForEvent).
+  const options = eventShareCardOptionsForEvent(event, { photoFailed });
+  const optionCount = options.length;
   // Opción visible del carrusel (13 dic 2026): cada tarjeta ya trae
   // formato + tema + estilo combinados. Póster deportivo: un
-  // partido/serie sin foto abre directo en Post · Oscura 1080×1350,
-  // donde va el póster B/D completo con el nombre bajo cada escudo,
-  // el VS entre los logos y fecha/lugar discretos al pie
-  // (defaultEventShareCardOptionId). Con foto elegida (o evento
-  // normal) abre en Historia · Oscura, como siempre.
-  const [optionIndex, setOptionIndex] = useState(() =>
-    Math.max(
-      0,
-      EVENT_SHARE_CARD_OPTION_LIST.findIndex(
-        (o) => o.id === defaultEventShareCardOptionId(event),
-      ),
-    ),
+  // partido/serie sin foto abre directo en «Post para Instagram»
+  // 1080×1350, donde va el póster B/D completo con el nombre bajo
+  // cada escudo, el VS entre los logos y fecha/lugar discretos al
+  // pie (defaultEventShareCardOptionId). Con foto elegida (o evento
+  // normal) abre en Historia · Oscura, como siempre. La selección
+  // se guarda por id: si la foto falla y Post · Clara desaparece de
+  // la lista, la visible cae en «Post para Instagram» en vez de
+  // saltar a otra tarjeta por el cambio de índices.
+  const [selectedOptionId, setSelectedOptionId] = useState(() =>
+    defaultEventShareCardOptionId(event),
   );
-  const optionCount = EVENT_SHARE_CARD_OPTION_LIST.length;
+  const selectedIndex = options.findIndex((o) => o.id === selectedOptionId);
+  const optionIndex =
+    selectedIndex >= 0
+      ? selectedIndex
+      : Math.max(
+          0,
+          options.findIndex((o) => o.id === 'post-oscura'),
+        );
   // Posición en la pista con clones (mismo carrusel infinito de la
   // hoja de negocios, PR #158): 0 = clon de la última opción,
   // 1..n = opciones reales, n+1 = clon de la primera. Al dar › en la
@@ -114,7 +131,6 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
   const [photoAspect, setPhotoAspect] = useState(null);
   const [status, setStatus] = useState('idle'); // idle | generating | error
   const [error, setError] = useState('');
-  const [photoFailed, setPhotoFailed] = useState(false);
   // Desplazamiento de la foto dentro del marco (11 nov 2026, Jonathan:
   // se arrastra en la vista previa antes de guardar). { x, y } en
   // [-1, 1], 0 = centrada (comportamiento actual); solo vive en la
@@ -126,7 +142,7 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
 
   // La opción visible manda: su formato, tema y estilo son los de la
   // vista previa, la descripción de abajo y el PNG que se comparte.
-  const option = EVENT_SHARE_CARD_OPTION_LIST[optionIndex];
+  const option = options[optionIndex];
   const themeId = option.themeId;
   const format =
     EVENT_SHARE_CARD_FORMAT_LIST.find((f) => f.id === option.formatId) ||
@@ -233,9 +249,9 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
     return { option: o, format: oFormat, data: oData, layout, scale };
   };
   const trackSlides = [
-    slideFor(EVENT_SHARE_CARD_OPTION_LIST[optionCount - 1]),
-    ...EVENT_SHARE_CARD_OPTION_LIST.map(slideFor),
-    slideFor(EVENT_SHARE_CARD_OPTION_LIST[0]),
+    slideFor(options[optionCount - 1]),
+    ...options.map(slideFor),
+    slideFor(options[0]),
   ];
 
   // Cambiar de opción con los botones ‹ › (con envoltura y clones,
@@ -244,7 +260,7 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
   const goOption = (delta) => {
     if (trackPos === 0 || trackPos === optionCount + 1) return;
     const next = (optionIndex + delta + optionCount) % optionCount;
-    setOptionIndex(next);
+    setSelectedOptionId(options[next].id);
     if (reduceMotion) {
       setNoAnim(true);
       setTrackPos(next + 1);
@@ -257,10 +273,20 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
   const goToOption = (index) => {
     if (index === optionIndex) return;
     if (trackPos === 0 || trackPos === optionCount + 1) return;
-    setOptionIndex(index);
+    setSelectedOptionId(options[index].id);
     setNoAnim(reduceMotion);
     setTrackPos(index + 1);
   };
+  // Si la lista se acorta (la foto elegida falló y Post · Clara
+  // desapareció en un deportivo), la pista se reacomoda en silencio
+  // sobre la opción visible, sin animación ni salto a un clon.
+  const prevOptionCountRef = useRef(optionCount);
+  useLayoutEffect(() => {
+    if (prevOptionCountRef.current === optionCount) return;
+    prevOptionCountRef.current = optionCount;
+    setNoAnim(true);
+    setTrackPos(optionIndex + 1);
+  }, [optionCount, optionIndex]);
   // Reseteo silencioso del bucle: tras deslizar hasta un clon, la
   // pista salta a la posición real equivalente sin transición.
   useEffect(() => {
@@ -444,7 +470,8 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
 
         {/* Carrusel de opciones (13 dic 2026, Jonathan): se desliza
             entre tarjetas completas ya combinadas (Historia/Post ×
-            Oscura/Clara + Póster libre), cada una con su vista previa
+            Oscura/Clara + Póster libre; en deportivo sin foto, una
+            sola Post: «Post para Instagram»), cada una con su vista previa
             real. Abajo van el nombre, el tamaño y la descripción de
             cómo se puede usar la opción visible, que es la que se
             comparte. Además del swipe hay botones anterior/siguiente
@@ -592,7 +619,7 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
             marginTop: 10,
           }}
         >
-          {EVENT_SHARE_CARD_OPTION_LIST.map((o, n) => (
+          {options.map((o, n) => (
             <button
               key={o.id}
               aria-label={`Opción ${o.label}`}

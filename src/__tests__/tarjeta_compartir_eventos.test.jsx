@@ -617,7 +617,7 @@ describe('tarjeta para compartir el evento: cableado', () => {
     // Carrusel (13 dic 2026, Jonathan): fuera los selectores sueltos
     // de formato/tema/estilo; cada tarjeta ya combina Historia/Post,
     // Oscura/Clara y Póster libre, con descripción de uso abajo.
-    expect(sheet).toContain('EVENT_SHARE_CARD_OPTION_LIST');
+    expect(sheet).toContain('eventShareCardOptionsForEvent(event, { photoFailed })');
     expect(sheet).toContain('Desliza para ver las opciones');
     expect(sheet).toContain('{option.description}');
     expect(sheet).not.toContain('setFormatId');
@@ -758,7 +758,7 @@ describe('tarjeta para compartir el evento: Post de vuelta, sin descripción (11
 
   it('la hoja ofrece Post en el carrusel con sus medidas, y el archivo de Post lleva -post', () => {
     const sheet = read('../components/EventShareCardSheet.jsx');
-    expect(sheet).toContain('EVENT_SHARE_CARD_OPTION_LIST');
+    expect(sheet).toContain('eventShareCardOptionsForEvent(event, { photoFailed })');
     expect(sheet).toContain('{option.sizeLabel}');
     expect(sheet).toContain('EVENT_SHARE_CARD_FORMAT_LIST.find((f) => f.id === option.formatId)');
     expect(eventShareCardFileName(CONCIERTO)).toBe(
@@ -891,7 +891,7 @@ describe('tarjeta para compartir el evento: versión Clara', () => {
 
   it('la hoja ofrece Clara como tarjetas del carrusel junto a Oscura', () => {
     const sheet = read('../components/EventShareCardSheet.jsx');
-    expect(sheet).toContain('EVENT_SHARE_CARD_OPTION_LIST');
+    expect(sheet).toContain('eventShareCardOptionsForEvent(event, { photoFailed })');
     expect(sheet).toContain('theme: o.themeId');
     expect(sheet).toContain('theme: themeId');
     expect(sheet).not.toContain('setThemeId');
@@ -1719,7 +1719,7 @@ describe('tarjeta para compartir el evento: carrusel de opciones en la hoja (13 
   it('la hoja desliza entre opciones combinadas, sin selectores ni Automático', () => {
     // Jonathan (13 dic 2026): la selección era confusa; ahora es un
     // carrusel que se desliza, con la descripción de uso abajo.
-    expect(sheet).toContain('EVENT_SHARE_CARD_OPTION_LIST');
+    expect(sheet).toContain('eventShareCardOptionsForEvent(event, { photoFailed })');
     expect(sheet).toContain('Desliza para ver las opciones');
     expect(sheet).toContain('{option.description}');
     expect(sheet).not.toContain('setFormatId');
@@ -1763,7 +1763,7 @@ describe('tarjeta para compartir el evento: carrusel de opciones en la hoja (13 
 
   it('por defecto abre en Historia · Oscura; la opción visible manda', () => {
     expect(sheet).toContain('defaultEventShareCardOptionId(event)');
-    expect(sheet).toContain('const option = EVENT_SHARE_CARD_OPTION_LIST[optionIndex]');
+    expect(sheet).toContain('const option = options[optionIndex]');
     expect(sheet).toContain('resolveEventShareCardStyle(option.styleId)');
     expect(sheet).toContain('buildEventShareCardData(event, { cityName, style })');
     expect(sheet).toContain('exportData = { ...exportData, theme: themeId, photoOffset }');
