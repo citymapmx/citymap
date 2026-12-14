@@ -692,7 +692,18 @@ export function computeEventShareCardLayout(data, format) {
   // dos temas las barras son negras con logo y pie en blanco, para que
   // se lean sobre cualquier póster sin taparlo.
   if (style === 'libre') {
-    const photoAspect = resolveEventShareCardPhotoAspect(data?.photoAspect);
+    // Deportivo sin foto (13 dic 2026, Jonathan): el Póster libre
+    // también lleva la información completa como la ficha —fecha,
+    // hora, lugar y precio si hay; sin hora/precio no se pone
+    // nada—, no solo los escudos. El área del póster es el B/D
+    // completo (SportsSharePoster / drawSportsSharePoster) en su
+    // proporción 4:5, entre las mismas 2 barras negras. Con foto
+    // elegida manda la foto completa, como en la ficha; el
+    // deportivo genérico sin B/D se queda con su plantilla.
+    const libreSportsShare = !data?.photoUrl && data?.sportsShare ? data.sportsShare : null;
+    const photoAspect = libreSportsShare
+      ? 4 / 5
+      : resolveEventShareCardPhotoAspect(data?.photoAspect);
     const photoH = Math.round(W / photoAspect);
     const topBarH = L.logoH + EVENT_SHARE_CARD_LIBRE_BAR_PAD * 2;
     const bottomBarH = L.footSize + EVENT_SHARE_CARD_LIBRE_BAR_PAD * 2;
@@ -742,6 +753,7 @@ export function computeEventShareCardLayout(data, format) {
       footerRow,
       topBar,
       bottomBar,
+      sportsShare: libreSportsShare,
       // El logo siempre va en blanco sobre la barra negra, en los dos
       // temas. No hay degradados sobre el póster: nada lo tapa.
       logoWhite: true,
@@ -1512,6 +1524,19 @@ export function drawEventShareCardCanvas(data, format, assets, layout) {
     const p = geo.photo;
     if (assets?.photo) {
       drawContainImage(ctx, assets.photo, p.x, p.y, p.w, p.h);
+    } else if (geo.sportsShare) {
+      // Deportivo sin foto: el póster B/D completo (fecha, hora,
+      // lugar y precio si hay, como la ficha) entre las barras. Se
+      // dibuja en su lienzo 1080×1350 trasladado al área del póster;
+      // su logo al pie va en la misma posición que en Post.
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      const sportsLogoH = 38;
+      const sportsLogoW = Math.round(sportsLogoH * (400 / 120));
+      drawSportsSharePoster(ctx, geo.sportsShare, assets, {
+        logo: { x: Math.round((1080 - sportsLogoW) / 2), y: 1350 - 54 - sportsLogoH, w: sportsLogoW, h: sportsLogoH },
+      });
+      ctx.restore();
     } else if (data?.sports) {
       drawSportsPoster(ctx, data.sports, assets, p.x, p.y, p.w, p.h);
     } else {

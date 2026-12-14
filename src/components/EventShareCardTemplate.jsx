@@ -156,6 +156,12 @@ export default function EventShareCardTemplate({ data, format, onPhotoError, onP
                 display: 'block',
               }}
             />
+          ) : layout.sportsShare ? (
+            // Deportivo sin foto (13 dic 2026, Jonathan): el Póster
+            // libre lleva la información completa como la ficha
+            // (fecha, hora, lugar y precio si hay; sin hora/precio
+            // no se pone nada), no solo los escudos.
+            <SportsSharePoster share={layout.sportsShare} />
           ) : data?.sports ? (
             <SportsEventPoster poster={data.sports} variant="share" />
           ) : (
