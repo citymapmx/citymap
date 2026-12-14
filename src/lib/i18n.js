@@ -1682,6 +1682,11 @@ export const TRANSLATIONS = {
     "pedidos_estado_error": "No se pudo actualizar el pedido, inténtalo de nuevo",
     "volver": "Volver",
     "pedidos_leyenda_usd": "Los precios están en dólares (USD) y pueden variar por el tipo de cambio.",
+    "mis_pedidos": "Mis pedidos",
+    "mis_pedidos_negocio": "Negocio",
+    "mis_pedidos_vacio": "Todavía no tienes pedidos.",
+    "mis_pedidos_vacio_desc": "Cuando pidas desde el menú de un negocio con tu sesión iniciada, tu pedido y su estado aparecerán aquí.",
+    "mis_pedidos_error": "No se pudieron cargar tus pedidos. Revisa tu conexión e inténtalo de nuevo.",
   },
 };
 

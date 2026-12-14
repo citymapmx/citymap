@@ -85,15 +85,22 @@ export const UI_STATUS_BY_DB = {
 };
 
 // Marcador en notes con lo que la tabla real no tiene columna para
-// guardar (pago, «comer en el lugar», moneda, token anti-duplicado).
-// Va en la primera línea; el panel lo interpreta y no lo muestra.
+// guardar (pago, «comer en el lugar», moneda, token anti-duplicado y
+// el usuario del cliente cuando pidió con sesión iniciada). Va en la
+// primera línea; los paneles lo interpretan y no lo muestran. El
+// `cliente=<uid>` es lo que permite «Mis pedidos» en Mi actividad
+// (14 dic 2026, Jonathan): la tabla real no tiene customer_user_id y
+// la RLS no deja al cliente leer menu_orders, así que /api/mis-pedidos
+// valida el JWT y devuelve solo las filas con su marcador. Un pedido
+// de invitado no lleva marcador y no aparece en la cuenta de nadie.
 const ORDER_META_RE = /^\[citymap([^\]]*)\]\n?/;
-export function buildOrderMetaNote({ paymentMethod, orderType, currency, clientToken } = {}) {
+export function buildOrderMetaNote({ paymentMethod, orderType, currency, clientToken, customerUserId } = {}) {
   const parts = [];
   if (paymentMethod) parts.push(`pago=${paymentMethod}`);
   if (orderType) parts.push(`tipo=${orderType}`);
   if (currency) parts.push(`moneda=${currency}`);
   if (clientToken) parts.push(`token=${clientToken}`);
+  if (customerUserId) parts.push(`cliente=${customerUserId}`);
   return parts.length ? `[citymap ${parts.join(' ')}]` : '';
 }
 export function parseOrderMetaNote(notes) {
@@ -126,6 +133,7 @@ export function normalizeOrderRow(row) {
       || (['efectivo', 'transferencia', 'tarjeta'].includes(meta.pago) ? meta.pago : null),
     currency: row.currency || (meta.moneda === 'USD' || meta.moneda === 'MXN' ? meta.moneda : null),
     client_token: row.client_token || meta.token || null,
+    customer_user_id: row.customer_user_id || meta.cliente || null,
     notes,
   };
 }
@@ -213,6 +221,7 @@ export function buildMenuOrderPayload({
   paymentMethod = 'efectivo',
   currency = 'MXN',
   clientToken = null,
+  customerUserId = null,
 } = {}) {
   const snapshot = (items || []).map(orderItemSnapshot).filter((i) => i.name);
   const total = round2(snapshot.reduce((sum, i) => sum + i.line_total, 0));
@@ -225,6 +234,7 @@ export function buildMenuOrderPayload({
     orderType: safeOrderType,
     currency: currency === 'USD' ? 'USD' : 'MXN',
     clientToken: clientToken || null,
+    customerUserId: customerUserId || null,
   });
   const cleanNotes = cleanText(notes, 500);
   return {
@@ -307,19 +317,38 @@ export async function submitMenuOrder(db, payload, { timeoutMs = undefined } = {
 // filas se normalizan a la forma de la UI y se deduplican por token:
 // la tabla real no tiene índice único, así que un reintento del mismo
 // pedido no debe salir dos veces en Pedidos/Clientes.
-export async function fetchOwnerOrders(db, bizId, { limit = 300 } = {}) {
-  const rows = await db.get(
-    MENU_ORDERS_TABLE,
-    `?biz_id=eq.${bizId}&order=created_at.desc&limit=${limit}`,
-  );
-  if (!Array.isArray(rows)) return [];
+export function dedupeOrdersByToken(rows) {
   const seenTokens = new Set();
-  return rows.map(normalizeOrderRow).filter((row) => {
+  return (Array.isArray(rows) ? rows : []).map(normalizeOrderRow).filter((row) => {
     if (!row?.client_token) return true;
     if (seenTokens.has(row.client_token)) return false;
     seenTokens.add(row.client_token);
     return true;
   });
+}
+
+export async function fetchOwnerOrders(db, bizId, { limit = 300 } = {}) {
+  const rows = await db.get(
+    MENU_ORDERS_TABLE,
+    `?biz_id=eq.${bizId}&order=created_at.desc&limit=${limit}`,
+  );
+  return dedupeOrdersByToken(rows);
+}
+
+// «Mis pedidos» del cliente (14 dic 2026, Jonathan): la RLS de
+// menu_orders solo deja leer al dueño/admin, así que el cliente no
+// puede consultar la tabla directo. La ruta /api/mis-pedidos valida
+// su JWT en el servidor y devuelve solo los pedidos cuyo marcador
+// `cliente=<uid>` es el suyo (los que hizo con sesión iniciada),
+// con el estado actual que mueve el negocio en su panel.
+export async function fetchMyOrders({ token, fetchFn = fetch } = {}) {
+  if (!token) throw new Error('Debes iniciar sesión');
+  const res = await fetchFn('/api/mis-pedidos', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+  return dedupeOrdersByToken(data?.orders);
 }
 
 // Conteo de pedidos nuevos para el punto/badge de «Mi Negocio».
