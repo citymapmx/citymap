@@ -1,4 +1,5 @@
 import { SportsLeaguePill, SportsSunburst, SportsTeamsRow } from './SportsEventPoster.jsx';
+import { getThumbSrcSet, getThumbUrl, photoCrossOrigin } from '../../lib/utils.js';
 
 // Póster deportivo de la preview B (Jonathan, 13 dic 2026; corrección
 // 17:56 «Las letras de la preview se veían mejor porque estaban más
@@ -21,7 +22,8 @@ import { SportsLeaguePill, SportsSunburst, SportsTeamsRow } from './SportsEventP
 // Se usa en el compartir vertical 1080×1350 y en el encabezado de la
 // ficha (variant="detail", mismos tamaños: la ficha es 4:5 como la
 // preview). Misma identidad de siempre (colores de cada equipo,
-// franjas diagonales, VS ámbar, píldora de liga ámbar).
+// rayos sutiles —sin franjas diagonales desde el 13 dic 2026—,
+// VS ámbar, píldora de liga ámbar).
 // Sin hora o sin precio publicados NO se pone nada (ni «Hora por
 // confirmar» ni «Precio no publicado»): la línea no se pinta y el
 // resto se reacomoda (los equipos quedan centrados entre la liga y
@@ -37,8 +39,9 @@ import { SportsLeaguePill, SportsSunburst, SportsTeamsRow } from './SportsEventP
 // (drawSportsSharePoster en lib/eventShareCard.js).
 export default function SportsSharePoster({ share, variant = 'share' }) {
   if (!share) return null;
-  const homeColor = share.home?.color || '#123a6d';
-  const awayColor = share.away?.color || '#7a1020';
+  const single = share.kind === 'single-logo' ? share.single : null;
+  const homeColor = single?.color || share.home?.color || '#123a6d';
+  const awayColor = single ? '#1c1c22' : share.away?.color || '#7a1020';
   const series = share.kind === 'series';
   const detail = variant === 'detail';
   const manyGames = series && share.games.length > 3;
@@ -94,16 +97,6 @@ export default function SportsSharePoster({ share, variant = 'share' }) {
         background: `linear-gradient(100deg, ${homeColor} 0%, #0a1220 52%, ${awayColor} 100%)`,
       }}
     >
-      <div
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          inset: 0,
-          background:
-            'repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 14px, transparent 14px 28px)',
-          pointerEvents: 'none',
-        }}
-      />
       {/* Rayos sutiles desde el centro, detrás del VS (patrón A,
           apenas perceptible; en serie el centro sube con los
           escudos, que van sobre los juegos). */}
@@ -161,6 +154,52 @@ export default function SportsSharePoster({ share, variant = 'share' }) {
             boxSizing: 'border-box',
           }}
         >
+          {single ? (
+            // Un solo logo (Fórmula 1): logo oficial grande centrado
+            // y nombre del GP debajo; el pie discreto (fecha, hora si
+            // hay, circuito y ciudad) va igual que en partido único.
+            <div
+              data-sports-single-logo=""
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '6cqw',
+                width: '100%',
+              }}
+            >
+              <img
+                src={getThumbUrl(single.crestUrl, 400, 400, 'contain')}
+                srcSet={getThumbSrcSet(single.crestUrl, [200, 400], 400, 'contain')}
+                sizes="(max-width: 640px) 70vw, 380px"
+                crossOrigin={photoCrossOrigin(single.crestUrl)}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                style={{
+                  width: '76cqw',
+                  maxWidth: '100%',
+                  height: 'auto',
+                  objectFit: 'contain',
+                  display: 'block',
+                  filter: 'drop-shadow(0 2.4cqw 3.4cqw rgba(0,0,0,.55))',
+                }}
+              />
+              <div
+                style={{
+                  fontSize: '7cqw',
+                  fontWeight: 800,
+                  lineHeight: 1.14,
+                  textTransform: 'uppercase',
+                  textWrap: 'balance',
+                  overflowWrap: 'anywhere',
+                  textShadow: '0 2px 14px rgba(0,0,0,.6)',
+                }}
+              >
+                {share.title}
+              </div>
+            </div>
+          ) : (
           <SportsTeamsRow
             home={share.home}
             away={share.away}
@@ -171,6 +210,7 @@ export default function SportsSharePoster({ share, variant = 'share' }) {
             teamGap={teamGap}
             imgSizes={series ? '(max-width: 640px) 24vw, 110px' : '(max-width: 640px) 38vw, 175px'}
           />
+          )}
 
           {series ? (
             <>

@@ -251,6 +251,48 @@ export function parseSportsMatch(title) {
   };
 }
 
+// Variante de UN SOLO LOGO (13 dic 2026): la Fórmula 1 no es un
+// partido «Local vs Visitante», es un Gran Premio. El póster lleva el
+// logo oficial F1 grande centrado, el nombre del GP y, en compartir/
+// ficha, circuito y fecha/hora si hay (sin inventar). Asset propio
+// verificado visualmente sobre fondo oscuro y HEAD 200:
+// media/cityguide/escudos/formula-1.webp (500×125, tamaño exacto de
+// despliegue). Los logos por GP no se verificaron: todos los GP usan
+// el logo F1, nunca uno inventado.
+export const FORMULA_1_LOGO = {
+  name: 'Fórmula 1',
+  displayName: 'Fórmula 1',
+  slug: 'formula-1',
+  crestUrl: crest('formula-1'),
+  color: '#7a0d08',
+  initials: 'F1',
+  verified: true,
+};
+
+// «Gran Premio de México 2027 — Fórmula 1» (también «Formula 1»,
+// «F1» o «Grand Prix … — Formula 1»). Devuelve el nombre del GP sin
+// el sufijo de la liga, o null si no es un GP de F1.
+export function formula1GrandPrixName(title) {
+  const text = String(title || '').trim();
+  if (!text) return null;
+  const normalized = normalizeSportsText(text);
+  const isF1 =
+    normalized.includes('formula 1') ||
+    normalized.includes('formula one') ||
+    /(^| )f1( |$)/.test(normalized);
+  const isGP =
+    normalized.includes('gran premio') || normalized.includes('grand prix');
+  if (!isF1 || !isGP) return null;
+  const name = text
+    .replace(/\s*[—–-]\s*(fórmula 1|formula 1|formula one|f1)\s*$/i, '')
+    .trim();
+  return name || text;
+}
+
+export function isFormula1Event(event) {
+  return isSportsEvent(event) && Boolean(formula1GrandPrixName(event?.title));
+}
+
 // La plantilla póster solo entra sin foto: una foto elegida por Jonathan
 // en el picker (o subida por el organizador) siempre se respeta.
 export function sportsPosterForEvent(event) {
@@ -258,6 +300,18 @@ export function sportsPosterForEvent(event) {
   if (event?.img_url || event?.img) return null;
   const match = parseSportsMatch(event?.title);
   if (match) return { ...match, generic: false };
+  const gpName = formula1GrandPrixName(event?.title);
+  if (gpName) {
+    return {
+      home: null,
+      away: null,
+      single: FORMULA_1_LOGO,
+      kind: 'single-logo',
+      league: 'Fórmula 1',
+      title: gpName,
+      generic: false,
+    };
+  }
   return {
     home: null,
     away: null,
@@ -378,7 +432,32 @@ export function sportsSeriesCountdown(startValue, endValue, now = new Date()) {
 // del póster, no solo los escudos). Sin hora/precio, las líneas
 // quedan vacías ('') y no se pintan.
 export function buildSportsSharePoster(event, poster, { cityName = '', timeText = '', priceText = '', now } = {}) {
-  if (!poster || poster.generic || !poster.home || !poster.away) return null;
+  if (!poster || poster.generic) return null;
+  // Un solo logo (Fórmula 1): logo grande, nombre del GP, circuito
+  // (venue_name) y fecha/hora si hay; sin hora/precio no se pone
+  // nada, igual que en partido/serie.
+  if (poster.kind === 'single-logo' && poster.single) {
+    const venue = (event?.venue_name || '').trim();
+    const city = (cityName || '').trim();
+    return {
+      kind: 'single-logo',
+      league: poster.league || 'Fórmula 1',
+      single: poster.single,
+      home: null,
+      away: null,
+      title: poster.title,
+      placeLine: [venue, city].filter(Boolean).join(' · ') || 'Lugar por confirmar',
+      priceLine: priceText && priceText !== 'Precio no publicado' ? priceText : '',
+      // Fin de semana de GP (rango): «Vie 29 oct – Dom 31 oct»; un
+      // solo día: la fecha larga de siempre.
+      dateLine:
+        event?.end_date && event.end_date > event.date
+          ? `${sportsShareDateShort(event.date)} – ${sportsShareDateShort(event.end_date)}`
+          : sportsShareDateLong(event?.date) || 'Fecha por confirmar',
+      timeLine: timeText || '',
+    };
+  }
+  if (!poster.home || !poster.away) return null;
   const start = parseSportsDate(event?.date);
   const end = parseSportsDate(event?.end_date);
   const venue = (event?.venue_name || '').trim();

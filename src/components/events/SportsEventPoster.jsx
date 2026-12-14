@@ -204,8 +204,8 @@ export function SportsLeaguePill({ children, fontSize = '3.9cqw', padding = '1.6
 
 // Patrón A · Rayos desde el centro, sutiles (Jonathan, 13 dic
 // 2026): sunburst muy tenue detrás del VS, apenas perceptible
-// (blanco al 4,5% con desvanecido radial), sobre las franjas
-// diagonales y los colores de cada equipo, sin tocar la
+// (blanco al 4,5% con desvanecido radial), sobre los colores de
+// cada equipo, sin tocar la
 // legibilidad. centerY apunta al centro de los escudos/VS de cada
 // superficie.
 export function SportsSunburst({ centerY = '42%' }) {
@@ -228,8 +228,9 @@ export function SportsSunburst({ centerY = '42%' }) {
 
 export default function SportsEventPoster({ poster, variant = 'card', style }) {
   if (!poster) return null;
-  const homeColor = poster.home?.color || '#123a6d';
-  const awayColor = poster.away?.color || '#7a1020';
+  const single = poster.kind === 'single-logo' ? poster.single : null;
+  const homeColor = single?.color || poster.home?.color || '#123a6d';
+  const awayColor = single ? '#1c1c22' : poster.away?.color || '#7a1020';
   const detail = variant === 'detail';
   // En el hueco de foto de compartir (Historia/Póster libre) y en la
   // ficha genérica el alto es menor que en tarjeta/carrusel: el
@@ -262,18 +263,9 @@ export default function SportsEventPoster({ poster, variant = 'card', style }) {
         ...style,
       }}
     >
-      {/* Franjas diagonales del póster */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          inset: 0,
-          background:
-            'repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 14px, transparent 14px 28px)',
-          pointerEvents: 'none',
-        }}
-      />
-      {/* Rayos sutiles desde el centro, detrás del VS. */}
+      {/* Solo los rayos sutiles (opción A): las franjas diagonales
+          se quitaron el 13 dic 2026 (Jonathan: el fondo tenía 2
+          patrones). */}
       <SportsSunburst centerY={share ? '44%' : detail ? '46%' : '54%'} />
       <div
         style={{
@@ -316,7 +308,52 @@ export default function SportsEventPoster({ poster, variant = 'card', style }) {
             boxSizing: 'border-box',
           }}
         >
-          {poster.generic ? (
+          {single ? (
+            // Un solo logo (Fórmula 1, 13 dic 2026): logo oficial
+            // grande centrado y nombre del GP debajo, con los rayos
+            // sutiles detrás. Sin VS ni segundo equipo.
+            <div
+              data-sports-single-logo=""
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '5cqw',
+                width: '100%',
+              }}
+            >
+              <img
+                src={getThumbUrl(single.crestUrl, 400, 400, 'contain')}
+                srcSet={getThumbSrcSet(single.crestUrl, [200, 400], 400, 'contain')}
+                sizes="(max-width: 640px) 60vw, 320px"
+                crossOrigin={photoCrossOrigin(single.crestUrl)}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                style={{
+                  width: '72cqw',
+                  maxWidth: '100%',
+                  height: 'auto',
+                  objectFit: 'contain',
+                  display: 'block',
+                  filter: 'drop-shadow(0 2.4cqw 3.4cqw rgba(0,0,0,.55))',
+                }}
+              />
+              <div
+                style={{
+                  fontSize: '6.5cqw',
+                  fontWeight: 800,
+                  lineHeight: 1.14,
+                  textTransform: 'uppercase',
+                  textWrap: 'balance',
+                  overflowWrap: 'anywhere',
+                  textShadow: '0 2px 14px rgba(0,0,0,.6)',
+                }}
+              >
+                {poster.title}
+              </div>
+            </div>
+          ) : poster.generic ? (
             <div
               style={{
                 fontSize: '6.5cqw',

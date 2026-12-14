@@ -862,27 +862,16 @@ function drawSportsSunburst(ctx, cx, cy, radius, clip) {
 // Bloque de equipos centrado entre la píldora y el borde inferior.
 // Sin escudo cargado salen las iniciales, nunca un logo inventado.
 function drawSportsPoster(ctx, poster, assets, x, y, w, h) {
-  const homeColor = poster.home?.color || '#123a6d';
-  const awayColor = poster.away?.color || '#7a1020';
+  const single = poster.kind === 'single-logo' ? poster.single : null;
+  const homeColor = single?.color || poster.home?.color || '#123a6d';
+  const awayColor = single ? '#1c1c22' : poster.away?.color || '#7a1020';
   const grad = ctx.createLinearGradient(x, y, x + w, y + h * 0.25);
   grad.addColorStop(0, homeColor);
   grad.addColorStop(0.52, '#0a1220');
   grad.addColorStop(1, awayColor);
   ctx.fillStyle = grad;
   ctx.fillRect(x, y, w, h);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x, y, w, h);
-  ctx.clip();
-  ctx.strokeStyle = 'rgba(255,255,255,.05)';
-  ctx.lineWidth = Math.max(10, w * 0.014);
-  for (let sx = x - h; sx < x + w + h; sx += w * 0.055) {
-    ctx.beginPath();
-    ctx.moveTo(sx, y + h);
-    ctx.lineTo(sx + h * 0.55, y);
-    ctx.stroke();
-  }
-  ctx.restore();
+  // Solo rayos sutiles (opción A): sin franjas diagonales (13 dic 2026).
   const cx = x + w / 2;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -933,6 +922,45 @@ function drawSportsPoster(ctx, poster, assets, x, y, w, h) {
     lines.forEach((line, i) => {
       ctx.fillText(line, cx, centerY + (i - (lines.length - 1) / 2) * size * 1.14);
     });
+    return;
+  }
+  if (single) {
+    // Un solo logo (Fórmula 1): logo grande centrado y nombre del
+    // GP debajo, centrados entre la píldora y el borde inferior.
+    const areaTop = top;
+    const areaBottom = y + h * 0.94;
+    const logoW = w * 0.72;
+    const logoH = logoW * 0.25;
+    const size = Math.max(34, w * 0.065);
+    const lines = wrapShareCardName((poster.title || '').toUpperCase(), w * 0.88, {
+      nameSize: size,
+      nameMaxLines: 3,
+    });
+    const gap = w * 0.05;
+    const blockH = logoH + gap + lines.length * size * 1.14;
+    const blockY = areaTop + Math.max(0, (areaBottom - areaTop - blockH) / 2);
+    drawSportsSunburst(ctx, cx, blockY + logoH / 2, Math.max(w, h) * 0.75, {
+      x,
+      y: top,
+      w,
+      h: y + h - top,
+    });
+    if (assets?.homeCrest) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,.55)';
+      ctx.shadowBlur = w * 0.03;
+      ctx.shadowOffsetY = w * 0.015;
+      drawContainImage(ctx, assets.homeCrest, cx - logoW / 2, blockY, logoW, logoH);
+      ctx.restore();
+    }
+    ctx.font = `800 ${size}px ${SHARE_CARD_FONT_STACK}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.shadowColor = 'rgba(0,0,0,.6)';
+    ctx.shadowBlur = 8;
+    lines.forEach((line, i) => {
+      ctx.fillText(line, cx, blockY + logoH + gap + size * 0.57 + i * size * 1.14);
+    });
+    ctx.shadowBlur = 0;
     return;
   }
   // Fila de la preview B en el hueco de foto: columnas lado a lado,
@@ -1050,27 +1078,16 @@ function drawSportsSharePoster(ctx, share, assets, geo) {
   const W = 1080;
   const H = 1350;
   const series = share.kind === 'series';
-  const homeColor = share.home?.color || '#123a6d';
-  const awayColor = share.away?.color || '#7a1020';
+  const single = share.kind === 'single-logo' ? share.single : null;
+  const homeColor = single?.color || share.home?.color || '#123a6d';
+  const awayColor = single ? '#1c1c22' : share.away?.color || '#7a1020';
   const grad = ctx.createLinearGradient(0, 0, W, H * 0.25);
   grad.addColorStop(0, homeColor);
   grad.addColorStop(0.52, '#0a1220');
   grad.addColorStop(1, awayColor);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, W, H);
-  ctx.clip();
-  ctx.strokeStyle = 'rgba(255,255,255,.05)';
-  ctx.lineWidth = 15;
-  for (let sx = -H; sx < W + H; sx += 59) {
-    ctx.beginPath();
-    ctx.moveTo(sx, H);
-    ctx.lineTo(sx + H * 0.55, 0);
-    ctx.stroke();
-  }
-  ctx.restore();
+  // Solo rayos sutiles (opción A): sin franjas diagonales (13 dic 2026).
   const cx = W / 2;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -1221,6 +1238,30 @@ function drawSportsSharePoster(ctx, share, assets, geo) {
   ctx.letterSpacing = '0px';
 
   const crestY = areaTop + spare / 2;
+  if (single) {
+    // Un solo logo (Fórmula 1) en el 1080×1350: logo grande
+    // centrado en el área de equipos y nombre del GP debajo; el pie
+    // discreto de abajo (fecha, hora si hay, circuito) no cambia.
+    const logoW = W * 0.76;
+    const logoH = logoW * 0.25;
+    const titleSize = 76;
+    const titleLines = wrappedLines(String(share.title || '').toUpperCase(), titleSize, W * 0.88, 3);
+    const gap = 65;
+    const blockH = logoH + gap + titleLines.length * titleSize * 1.14;
+    const blockY = areaTop + Math.max(0, (areaBottom - areaTop - blockH) / 2);
+    if (assets?.homeCrest) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,.55)';
+      ctx.shadowBlur = 32;
+      ctx.shadowOffsetY = 16;
+      drawContainImage(ctx, assets.homeCrest, cx - logoW / 2, blockY, logoW, logoH);
+      ctx.restore();
+    }
+    ctx.shadowColor = 'rgba(0,0,0,.6)';
+    ctx.shadowBlur = 8;
+    drawLines(titleLines, blockY + logoH + gap, titleSize, '#FFFFFF', 800, cx, 1.14);
+    ctx.shadowBlur = 0;
+  }
   const drawTeam = (team, img, centerX) => {
     if (img) {
       ctx.save();
@@ -1243,9 +1284,13 @@ function drawSportsSharePoster(ctx, share, assets, geo) {
       ctx.fillText(team?.initials || '?', centerX, crestY + crestH / 2);
     }
   };
-  drawTeam(share.home, assets?.homeCrest, homeCx);
-  drawTeam(share.away, assets?.awayCrest, awayCx);
-  // VS entre los logos, subido a la altura de los escudos.
+  if (!single) {
+    drawTeam(share.home, assets?.homeCrest, homeCx);
+    drawTeam(share.away, assets?.awayCrest, awayCx);
+  }
+  // VS entre los logos, subido a la altura de los escudos (no en
+  // un solo logo: ahí no hay VS).
+  if (!single) {
   ctx.font = `900 italic ${vsSize}px ${SHARE_CARD_FONT_STACK}`;
   ctx.fillStyle = '#f59e0b';
   ctx.shadowColor = 'rgba(0,0,0,.55)';
@@ -1259,6 +1304,7 @@ function drawSportsSharePoster(ctx, share, assets, geo) {
   drawLines(homeNameLines, nameTop, nameSize, '#FFFFFF', 800, homeCx, 1.14);
   drawLines(awayNameLines, nameTop, nameSize, '#FFFFFF', 800, awayCx, 1.14);
   ctx.shadowBlur = 0;
+  }
   let y = crestY + blockH;
 
   if (series) {
@@ -1469,7 +1515,7 @@ export async function renderEventShareCardCanvas(data, format) {
     loadShareCardPhoto(data?.photoUrl),
     // Escudo del PNG al tamaño que se pinta (caja ~407×486 en el
     // 1080×1350): bucket 600, no el 1200 de una foto completa.
-    loadShareCardPhoto(data?.sports?.home?.crestUrl, 600),
+    loadShareCardPhoto(data?.sports?.home?.crestUrl || data?.sports?.single?.crestUrl, 600),
     loadShareCardPhoto(data?.sports?.away?.crestUrl, 600),
     loadShareCardLogoWhite(),
     loadShareCardLogoDark(),
