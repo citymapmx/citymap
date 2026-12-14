@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 
-export default function AdminWelcomeTab({ setTab, T }) {
+export default function AdminWelcomeTab({ setTab, onPreloadTab, T }) {
   // Vive sobre la cáscara clara fija del admin: paleta clara local en oscuro.
   const LT = T.dark ? { text: "#0F1A14", sub: "#5A6872", border: "#E5E7EB", white: "#FFFFFF", bg: "#FFFFFF" } : T;
   const [time, setTime] = useState(new Date());
@@ -58,8 +58,9 @@ export default function AdminWelcomeTab({ setTab, T }) {
         maxWidth: 400 
       }}>
         {gridItems.map((item, index) => (
-          <div 
+          <div
             key={item.id}
+            onPointerDown={() => onPreloadTab?.(item.id)}
             onClick={() => setTab(item.id)}
             className="press"
             style={{

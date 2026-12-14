@@ -32,7 +32,7 @@ export default function AccountView({
   setShowAuth, setAuthMode, setEditBizId, setAddBizForm,
   setShowAddBiz, setOwnerView, setSelected, navigate,
   doSignOut, toast$, viewStyle, setUser, authChecked,
-  setShowAdmin, setStoreAdminBiz
+  setShowAdmin, onPreloadAdmin, setStoreAdminBiz
 }) {
   const { t, lang } = useTranslation();
   const isOpen = isOpenNow;
@@ -482,7 +482,7 @@ export default function AccountView({
             <div style={{ fontWeight: 900, fontSize: 20, color: T.text, marginBottom: 2, textAlign: "center" }}>{user?.user_metadata?.name || profile?.name || user.email?.split("@")[0]}</div>
             <div style={{ fontSize: 13, color: T.sub, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "center" }}>{user.email}</div>
             {isAdmin && (
-              <button onClick={() => setShowAdmin(true)} style={{ marginTop: 12, background: T.bg, border: `1px solid ${T.border}`, borderRadius: 10, padding: "6px 10px", fontSize: 11, fontWeight: 800, color: T.text, cursor: "pointer", fontFamily: "inherit", display: "inline-flex", alignItems: "center", gap: 5 }}>
+              <button onPointerDown={() => onPreloadAdmin?.()} onClick={() => setShowAdmin(true)} style={{ marginTop: 12, background: T.bg, border: `1px solid ${T.border}`, borderRadius: 10, padding: "6px 10px", fontSize: 11, fontWeight: 800, color: T.text, cursor: "pointer", fontFamily: "inherit", display: "inline-flex", alignItems: "center", gap: 5 }}>
                 <Icon name="db" size={12} color={T.text} /> Admin
               </button>
             )}

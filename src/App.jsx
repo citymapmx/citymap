@@ -116,6 +116,13 @@ const preloadMainTab = id => {
   tabs[id]?.preload?.();
 };
 
+// Mismo patrón para entrar al Admin desde Mi Perfil o el botón
+// flotante (14 dic 2026, «Quise entrar a mi actividad y no entra»):
+// el chunk del panel empieza a bajar en el pointerdown y el toque
+// no espera un import() frío con la pantalla sin cambios
+// (Suspense fallback null mientras baja).
+const preloadAdminPanel = () => { AdminPanel.preload?.(); };
+
 
 import { PushNotifications } from '@capacitor/push-notifications';
 import { Capacitor } from '@capacitor/core';
@@ -2376,6 +2383,7 @@ useEffect(() => {
             claimedCoupons={claimedCoupons}
             myBizList={myBizList}
             setShowAdmin={setShowAdmin}
+            onPreloadAdmin={preloadAdminPanel}
             setShowPlans={setShowPlans}
             setShowAuth={setShowAuth}
             setAuthMode={setAuthMode}
@@ -2470,6 +2478,7 @@ useEffect(() => {
         {isAdmin && !showAdmin && !mapFullScreen && (
           <button
             aria-label="Abrir panel de administración"
+            onPointerDown={preloadAdminPanel}
             onClick={() => setShowAdmin(true)}
             style={{ 
               position: "fixed", bottom: location.pathname.endsWith('/menu') ? 20 : 90, right: 20, zIndex: 9999, 

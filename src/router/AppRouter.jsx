@@ -108,6 +108,7 @@ export default function AppRouter(props) {
     claimedCoupons,
     myBizList,
     setShowAdmin,
+    onPreloadAdmin,
     setShowAuth,
     setAuthMode,
     setEditBizId,
@@ -422,7 +423,7 @@ export default function AppRouter(props) {
               user={user} authChecked={authChecked} profile={profile} isAdmin={isAdmin} T={T} dark={dark} setDark={setDark}
               favIds={favIds} reviews={reviews} wallet={wallet} coupons={coupons} claimedCoupons={claimedCoupons}
               biz={mapPins} myBizList={myBizList}
-              setShowAdmin={setShowAdmin}
+              setShowAdmin={setShowAdmin} onPreloadAdmin={onPreloadAdmin}
               setShowAuth={setShowAuth} setAuthMode={setAuthMode}
               setEditBizId={setEditBizId} setAddBizForm={setAddBizForm}
               setShowAddBiz={setShowAddBiz} setOwnerView={setOwnerView}
