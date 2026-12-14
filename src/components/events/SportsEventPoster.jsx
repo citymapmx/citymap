@@ -236,6 +236,9 @@ export default function SportsEventPoster({ poster, variant = 'card', style }) {
   // escudo se achica un poco, pero el nombre y el VS quedan con las
   // letras de la preview B para que todo se vea coherente.
   const share = variant === 'share';
+  // Mini póster del calendario en el perfil del equipo: sin píldora
+  // de fecha encima, el bloque sube (padding chico como en share).
+  const mini = variant === 'mini';
   const crestSize = share ? '32cqw' : detail ? '28cqw' : '36cqw';
   const vsSize = share ? '9cqw' : detail ? '8.5cqw' : '10.5cqw';
   const vsShift = share ? '-5cqw' : detail ? '-4.5cqw' : '-6.5cqw';
@@ -283,7 +286,7 @@ export default function SportsEventPoster({ poster, variant = 'card', style }) {
           // En tarjeta/carrusel el padding de arriba deja libre la
           // fila de píldora de fecha + corazón que va sobre la foto;
           // en ficha, los botones flotantes de las esquinas.
-          padding: share ? '6cqw 4.5cqw' : detail ? '12cqw 4.5cqw 5cqw' : '22cqw 4.5cqw 7cqw',
+          padding: share || mini ? '6cqw 4.5cqw' : detail ? '12cqw 4.5cqw 5cqw' : '22cqw 4.5cqw 7cqw',
           textAlign: 'center',
         }}
       >

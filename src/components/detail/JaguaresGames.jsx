@@ -1,86 +1,185 @@
-import { useEffect, useState } from 'react';
-import { getThumbUrl, photoCrossOrigin } from '../../lib/utils.js';
+import { useEffect, useMemo, useState } from 'react';
+import SportsEventPoster from '../events/SportsEventPoster.jsx';
+import { sportsPosterForEvent } from '../../lib/sportsEvent.js';
+import {
+  teamForBusiness,
+  teamGameDateLabel,
+  teamGameTimeLabel,
+  upcomingTeamGames,
+} from '../../lib/teamGames.js';
+import { sb } from '../../lib/supabase.js';
 
-const CALENDAR_URL = 'https://jaguaresdenayarit.com/rol-de-juego/';
+// Próximos partidos en el perfil de un equipo (13 dic 2026, Jonathan:
+// A · Próximos partidos con pósters). Sustituye la sección vieja de
+// Jaguares que pedía un endpoint inexistente: ahora
+// el calendario sale de NUESTROS eventos de Deportes, con el mini
+// póster deportivo de cada partido/serie (escudos, preview B) y
+// enlace a la ficha del partido. Jaguares de Nayarit es el primero
+// (perfil Fideliza en Tepic); cualquier equipo del registro con
+// perfil lo muestra solo. Solo partidos de local futuros, ordenados
+// por fecha, sin inventar datos (sin hora no se pone hora).
+//
+// Los eventos del store van filtrados por la ciudad activa: si el
+// perfil se abre desde otra ciudad, faltarían. Por eso la sección
+// también consulta los suyos por PostgREST (biz_id o título con el
+// nombre del equipo) y los mezcla sin duplicar; el filtro fino
+// (local, futuro, orden) lo hace upcomingTeamGames en código, sin
+// tocar la base (los partidos traen biz_id NULL).
 
-export default function JaguaresGames({ business, T }) {
-  const slug = String(business?.slug || '').toLowerCase().replace(/^tepic-/, '');
-  const name = String(business?.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  if (slug !== 'jaguares-de-nayarit' && name !== 'jaguares de nayarit') return null;
+const JAGUARES_CALENDAR_URL = 'https://jaguaresdenayarit.com/rol-de-juego/';
 
-  return <JaguaresContent business={business} T={T} />;
-}
+export default function TeamUpcomingGames({ business, T, events = [], onEventTap }) {
+  const team = teamForBusiness(business);
+  const [fetched, setFetched] = useState([]);
+  const businessId = business?.id || null;
+  const teamName = team?.name || '';
 
-function JaguaresContent({ business, T }) {
-  const [sports, setSports] = useState(null);
   useEffect(() => {
-    const controller = new AbortController();
-    fetch('/api/jaguares-games', { signal: controller.signal })
-      .then(response => response.ok ? response.json() : null)
-      .then(data => { if (!controller.signal.aborted && data?.available && Array.isArray(data.games)) setSports(data); })
+    if (!teamName) return undefined;
+    let alive = true;
+    const today = new Date();
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const titleFilter = `title.ilike.*${encodeURIComponent(teamName)}*`;
+    const linkFilter = businessId ? `biz_id.eq.${businessId},${titleFilter}` : titleFilter;
+    const params =
+      `?select=id,title,slug,date,end_date,time,end_time,venue_name,city_slug,img_url,img,status,description,event_category,biz_id,price,price_type,currency,website,visibility,active` +
+      `&status=eq.approved&or=(${linkFilter})&or=(end_date.gte.${todayStr},date.gte.${todayStr})&order=date.asc&limit=50`;
+    sb.get('events', params)
+      .then((rows) => {
+        if (alive && Array.isArray(rows)) setFetched(rows);
+      })
       .catch(() => {});
-    return () => controller.abort();
-  }, []);
+    return () => {
+      alive = false;
+    };
+  }, [teamName, businessId]);
+
+  const games = useMemo(() => {
+    if (!team) return [];
+    const byId = new Map();
+    for (const ev of [...(events || []), ...fetched]) {
+      if (ev?.id && !byId.has(ev.id)) byId.set(ev.id, ev);
+    }
+    return upcomingTeamGames([...byId.values()], business);
+  }, [team, events, fetched, business]);
+
+  if (!team || games.length === 0) return null;
+
+  const isJaguares = team.slug === 'jaguares-de-nayarit';
+
   return (
-    <section aria-label="Juegos de Jaguares" style={{ padding: '20px 20px 0', textAlign: 'left' }}>
-      <h2 style={{ margin: '0 0 12px', color: T.text, fontFamily: 'inherit', fontSize: 16, fontWeight: 800 }}>Juegos de Jaguares</h2>
-      <div style={{ padding: 20, borderRadius: 18, background: 'linear-gradient(135deg, #0B1731, #173969)', color: '#fff' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-          {business.logo_url && <img src={getThumbUrl(business.logo_url, 200)} crossOrigin={photoCrossOrigin(business.logo_url)} alt="" width="46" height="46" style={{ width: 46, height: 46, borderRadius: '50%', objectFit: 'contain', background: '#fff' }} loading="lazy" decoding="async" />}
-          <div>
-            <p style={{ margin: '0 0 3px', color: '#B8CCE8', fontSize: 10, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase' }}>Calendario oficial</p>
-            <h3 style={{ margin: 0, fontFamily: 'inherit', fontSize: 19, fontWeight: 800 }}>Jaguares de Nayarit</h3>
-          </div>
-        </div>
-        {sports?.games?.length ? <JaguaresResults data={sports} /> : <>
-          <p style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 700 }}>Planea tu próximo juego</p>
-          <p style={{ margin: '0 0 18px', color: '#D5E1F2', fontSize: 13, lineHeight: 1.6 }}>Consulta rivales, fechas, horarios y sedes de los partidos en casa y de visita.</p>
-        </>}
-        <a href={CALENDAR_URL} target="_blank" rel="noopener noreferrer" aria-label="Ver calendario oficial de Jaguares de Nayarit (abre en otra pestaña)" style={{ display: 'inline-flex', alignItems: 'center', gap: 14, background: '#fff', color: '#0B1731', padding: '11px 16px', borderRadius: 12, textDecoration: 'none', fontSize: 13, fontWeight: 800 }}>
-          Ver calendario <span aria-hidden="true">↗</span>
-        </a>
+    <section aria-label="Próximos partidos" style={{ padding: '20px 0 0', textAlign: 'left' }}>
+      <h2
+        style={{
+          margin: '0 0 12px',
+          padding: '0 20px',
+          color: T.text,
+          fontFamily: 'inherit',
+          fontSize: 16,
+          fontWeight: 800,
+        }}
+      >
+        Próximos partidos
+      </h2>
+      <div
+        className="scroll-fade-x"
+        style={{
+          display: 'flex',
+          gap: 12,
+          overflowX: 'auto',
+          padding: '0 20px 10px',
+          scrollbarWidth: 'none',
+          WebkitOverflowScrolling: 'touch',
+          justifyContent: games.length === 1 ? 'center' : undefined,
+        }}
+      >
+        {games.map((ev) => {
+          // Mini póster con los escudos (preview B), aunque el evento
+          // tenga foto: en el calendario del equipo manda el póster
+          // deportivo, como pidió Jonathan (A · con pósters).
+          const poster = sportsPosterForEvent({ ...ev, img_url: null, img: null });
+          const dateLabel = teamGameDateLabel(ev);
+          const timeLabel = teamGameTimeLabel(ev);
+          return (
+            <button
+              key={ev.id}
+              type="button"
+              className="press"
+              onClick={() => onEventTap?.(ev)}
+              aria-label={`${ev.title}${dateLabel ? `, ${dateLabel}` : ''}`}
+              style={{
+                flexShrink: 0,
+                width: 150,
+                padding: 0,
+                border: 'none',
+                background: 'transparent',
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+                textAlign: 'left',
+              }}
+            >
+              <div
+                style={{
+                  width: 150,
+                  height: 188,
+                  borderRadius: 16,
+                  overflow: 'hidden',
+                  boxShadow: '0 8px 24px rgba(0,0,0,0.18)',
+                }}
+              >
+                {poster ? (
+                  <SportsEventPoster poster={poster} variant="mini" />
+                ) : (
+                  <div
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: '#0a1220',
+                      color: '#fff',
+                      fontSize: 13,
+                      fontWeight: 800,
+                      padding: 12,
+                      boxSizing: 'border-box',
+                      textAlign: 'center',
+                    }}
+                  >
+                    {ev.title}
+                  </div>
+                )}
+              </div>
+              <div style={{ marginTop: 8, fontSize: 13, fontWeight: 800, color: T.text, lineHeight: 1.3 }}>
+                {dateLabel}
+                {timeLabel ? ` · ${timeLabel}` : ''}
+              </div>
+              {ev.venue_name ? (
+                <div style={{ marginTop: 2, fontSize: 12, color: T.sub || T.text, lineHeight: 1.35 }}>
+                  {ev.venue_name}
+                </div>
+              ) : null}
+            </button>
+          );
+        })}
       </div>
-      <p style={{ margin: '8px 2px 0', color: T.sub || T.text, fontSize: 11 }}>Calendario: sitio oficial de Jaguares de Nayarit.</p>
+      {isJaguares ? (
+        <p style={{ margin: '2px 20px 0', fontSize: 12 }}>
+          <a
+            href={JAGUARES_CALENDAR_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Ver calendario oficial de Jaguares de Nayarit (abre en otra pestaña)"
+            style={{ color: T.sub || T.text, fontWeight: 700 }}
+          >
+            Calendario oficial de Jaguares de Nayarit ↗
+          </a>
+        </p>
+      ) : null}
     </section>
   );
 }
 
-
-function JaguaresResults({ data }) {
-  const [filter, setFilter] = useState('all');
-  const [month, setMonth] = useState('all');
-  const date = game => new Date(game.startsAt);
-  const day = game => date(game).toLocaleDateString('es-MX', { timeZone: 'America/Mazatlan', day: 'numeric', month: 'long' });
-  const time = game => date(game).toLocaleTimeString('es-MX', { timeZone: 'America/Mazatlan', hour: 'numeric', minute: '2-digit' });
-  const monthKey = game => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mazatlan', year: 'numeric', month: '2-digit' }).format(date(game));
-  const next = data.games.find(game => game.status === 'NS' && Date.parse(game.startsAt) >= Date.now());
-  const last = [...data.games].reverse().find(game => game.status === 'FT' && game.home.score !== null && game.away.score !== null);
-  const months = [...new Map(data.games.map(game => [monthKey(game), date(game).toLocaleDateString('es-MX', { timeZone: 'America/Mazatlan', month: 'long', year: 'numeric' })])).entries()];
-  const visible = data.games.filter(game => (month === 'all' || monthKey(game) === month) && (filter === 'all' || game.atHome === (filter === 'home')));
-  const status = game => game.status === 'FT' ? 'Final' : game.status === 'POST' ? 'Aplazado' : game.status === 'CANC' ? 'Cancelado' : game.status === 'NS' ? time(game) : game.status === 'INTR' ? 'Interrumpido' : game.status === 'ABD' ? 'Suspendido' : /^IN\d+$/.test(game.status) ? 'En juego' : 'Estado por confirmar';
-  const teams = game => <span>{game.away.name} <strong>{game.status === 'FT' && game.home.score !== null && game.away.score !== null ? `${game.away.score} – ${game.home.score}` : 'vs'}</strong> {game.home.name}</span>;
-  return <div style={{ marginBottom: 18 }}>
-    {next && <div style={{ borderRadius: 12, padding: 14, marginBottom: 12, background: 'rgba(255,255,255,.1)' }}>
-      <p style={{ margin: '0 0 10px', color: '#B8CCE8', fontSize: 11, textTransform: 'uppercase' }}>Próximo partido · {next.atHome ? 'En casa' : 'Visita'}</p>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-        {[next.away, next.home].map((team, i) => <div key={i} style={{ flex: 1, textAlign: 'center' }}>
-          {team.logo && <img src={team.logo} alt="" width="40" height="40" style={{ objectFit: 'contain' }} loading="lazy" />}
-          <p style={{ margin: '5px 0', fontSize: 13, fontWeight: 700 }}>{team.name}</p>
-        </div>)}
-      </div>
-      <p style={{ margin: '12px 0 0', textAlign: 'center', fontSize: 14 }}>{day(next)} · {time(next)}</p>
-      <p style={{ margin: '4px 0 0', textAlign: 'center', fontSize: 11, color: '#B8CCE8' }}>Hora de Tepic</p>
-    </div>}
-    {last && <div style={{ margin: '12px 0', fontSize: 13, lineHeight: 1.6 }}><p style={{ margin: '0 0 4px', color: '#B8CCE8' }}>Último resultado · {day(last)}</p>{teams(last)} <span>· Final</span></div>}
-    <details style={{ borderTop: '1px solid rgba(255,255,255,.2)', paddingTop: 12 }}>
-      <summary style={{ fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>Ver juegos de la temporada</summary>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '12px 0' }}>
-        <select aria-label="Filtrar juegos por mes" value={month} onChange={event => setMonth(event.target.value)} style={{ maxWidth: '100%', padding: 8, borderRadius: 8, color: '#0B1731', background: '#fff' }}><option value="all">Todos los meses</option>{months.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-        <select aria-label="Filtrar por local o visitante" value={filter} onChange={event => setFilter(event.target.value)} style={{ padding: 8, borderRadius: 8, color: '#0B1731', background: '#fff' }}><option value="all">Todos</option><option value="home">En casa</option><option value="away">Visita</option></select>
-      </div>
-      <ul style={{ listStyle: 'none', padding: 0, margin: 0, maxHeight: 360, overflowY: 'auto' }}>{visible.map(game => <li key={game.id} style={{ borderBottom: '1px solid rgba(255,255,255,.15)', padding: '12px 0', fontSize: 12, lineHeight: 1.7 }}><div style={{ color: '#B8CCE8' }}>{day(game)} · {game.atHome ? 'En casa' : 'Visita'}</div>{teams(game)}<div>{status(game)}</div></li>)}</ul>
-      {!visible.length && <p style={{ fontSize: 12 }}>No hay juegos con estos filtros.</p>}
-    </details>
-    <p style={{ margin: '12px 0 0', fontSize: 10, color: '#B8CCE8' }}>{data.stale ? 'Datos guardados · ' : ''}API-Sports · Actualizado {new Date(data.updatedAt).toLocaleString('es-MX', { timeZone: 'America/Mazatlan' })}</p>
-  </div>;
-}
+// Nombre anterior de la sección (solo Jaguares): se conserva como
+// alias para no romper imports viejos.
+export { TeamUpcomingGames as JaguaresGames };
