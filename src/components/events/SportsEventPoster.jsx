@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { getThumbSrcSet, getThumbUrl, photoCrossOrigin } from '../../lib/utils.js';
 
 // Póster deportivo (Jonathan, 13 dic 2026; corrección 17:56): la
 // composición y las letras de la preview B del Space
@@ -16,16 +17,29 @@ import { useState } from 'react';
 // pieza sirve en la tarjeta del listado (~170 px), el carrusel de
 // inicio (~110 px), la ficha (~460 px) y la vista previa de
 // compartir (1080 px).
-export function TeamCrest({ team, size = '36cqw' }) {
+export function TeamCrest({ team, size = '36cqw', imgSizes = '(max-width: 640px) 18vw, 110px' }) {
   const [failed, setFailed] = useState(false);
+  const [useOriginal, setUseOriginal] = useState(false);
   if (team?.crestUrl && !failed) {
+    // Escudo al tamaño real de despliegue (Jonathan, 13 dic 18:06):
+    // variante transformada de Supabase en caja 200/400 con contain
+    // (sin recortar ni deformar) y srcset para que el navegador
+    // elija según el ancho en pantalla y la densidad retina, sin
+    // pasarse. El original mide 238–800 px y 12–44 KB; en tarjeta
+    // se descargan ~5–10 KB y en ficha/compartir ~20–26 KB. Si la
+    // transformación fallara, se cae al original y solo después a
+    // las iniciales.
+    const src = useOriginal ? team.crestUrl : getThumbUrl(team.crestUrl, 200, 200, 'contain');
     return (
       <img
-        src={team.crestUrl}
+        src={src}
+        srcSet={useOriginal ? undefined : getThumbSrcSet(team.crestUrl, [200, 400], 400, 'contain')}
+        sizes={imgSizes}
+        crossOrigin={photoCrossOrigin(src)}
         alt=""
         loading="lazy"
         decoding="async"
-        onError={() => setFailed(true)}
+        onError={() => (useOriginal ? setFailed(true) : setUseOriginal(true))}
         style={{
           width: size,
           height: size,
@@ -63,7 +77,7 @@ export function TeamCrest({ team, size = '36cqw' }) {
   );
 }
 
-function TeamColumn({ team, side, crestSize, nameSize, teamGap }) {
+function TeamColumn({ team, side, crestSize, nameSize, teamGap, imgSizes }) {
   return (
     <div
       data-sports-team={side}
@@ -76,7 +90,7 @@ function TeamColumn({ team, side, crestSize, nameSize, teamGap }) {
         gap: teamGap,
       }}
     >
-      <TeamCrest team={team} size={crestSize} />
+      <TeamCrest team={team} size={crestSize} imgSizes={imgSizes} />
       {/* Nombre bajo su escudo, en 2 líneas si hace falta (preview B:
           5.5cqw, peso 800, balanceado). */}
       <div
@@ -111,6 +125,7 @@ export function SportsTeamsRow({
   vsSize = '10.5cqw',
   vsShift = '-6.5cqw',
   teamGap = '3.4cqw',
+  imgSizes,
 }) {
   // Nombre largo (Naranjeros de Hermosillo, Guaiqueríes de
   // Margarita): la letra baja un poco para que quepa en 2 líneas
@@ -131,7 +146,7 @@ export function SportsTeamsRow({
         flexShrink: 0,
       }}
     >
-      <TeamColumn team={home} side="home" crestSize={crestSize} nameSize={fittedNameSize} teamGap={teamGap} />
+      <TeamColumn team={home} side="home" crestSize={crestSize} nameSize={fittedNameSize} teamGap={teamGap} imgSizes={imgSizes} />
       <span
         data-sports-vs=""
         aria-hidden="true"
@@ -149,7 +164,7 @@ export function SportsTeamsRow({
       >
         VS
       </span>
-      <TeamColumn team={away} side="away" crestSize={crestSize} nameSize={fittedNameSize} teamGap={teamGap} />
+      <TeamColumn team={away} side="away" crestSize={crestSize} nameSize={fittedNameSize} teamGap={teamGap} imgSizes={imgSizes} />
     </div>
   );
 }
@@ -259,6 +274,13 @@ export default function SportsEventPoster({ poster, variant = 'card', style }) {
             crestSize={crestSize}
             vsSize={vsSize}
             vsShift={vsShift}
+            imgSizes={
+              share
+                ? '140px'
+                : detail
+                  ? '(max-width: 640px) 30vw, 140px'
+                  : '(max-width: 640px) 18vw, 110px'
+            }
           />
         )}
       </div>

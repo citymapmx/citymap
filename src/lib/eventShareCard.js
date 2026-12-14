@@ -1383,8 +1383,10 @@ export function drawEventShareCardCanvas(data, format, assets, layout) {
 export async function renderEventShareCardCanvas(data, format) {
   const [photo, homeCrest, awayCrest, logoWhite, logoDark, badges] = await Promise.all([
     loadShareCardPhoto(data?.photoUrl),
-    loadShareCardPhoto(data?.sports?.home?.crestUrl),
-    loadShareCardPhoto(data?.sports?.away?.crestUrl),
+    // Escudo del PNG al tamaño que se pinta (caja ~407×486 en el
+    // 1080×1350): bucket 600, no el 1200 de una foto completa.
+    loadShareCardPhoto(data?.sports?.home?.crestUrl, 600),
+    loadShareCardPhoto(data?.sports?.away?.crestUrl, 600),
     loadShareCardLogoWhite(),
     loadShareCardLogoDark(),
     // Pie (22 nov 2026): los badges de App Store y Google Play.

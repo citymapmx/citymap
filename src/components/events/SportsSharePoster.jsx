@@ -155,6 +155,7 @@ export default function SportsSharePoster({ share, variant = 'share' }) {
             vsSize={vsSize}
             vsShift={vsShift}
             teamGap={teamGap}
+            imgSizes={series ? '(max-width: 640px) 24vw, 110px' : '(max-width: 640px) 38vw, 175px'}
           />
 
           {series ? (

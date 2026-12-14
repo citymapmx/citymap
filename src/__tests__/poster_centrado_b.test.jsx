@@ -90,6 +90,16 @@ describe('póster preview B · nombre bajo cada escudo, VS entre logos (partido 
       html.indexOf('Domingo 20 de diciembre de 2026'),
     );
     expect(html).toContain('/logo-brand.png');
+    // Escudos al tamaño real de despliegue (13 dic 18:06): variante
+    // transformada contain 200/400 con srcset y sizes de ficha/
+    // compartir, no el original de 238–800 px.
+    expect(html).toContain('/render/image/public/media/cityguide/escudos/jaguares-de-nayarit-v2.webp');
+    expect(html).toContain('width=200');
+    expect(html).toContain('resize=contain');
+    expect(html).toContain('200w');
+    expect(html).toContain('400w');
+    expect(html).toContain('sizes="(max-width: 640px) 38vw, 175px"');
+    expect(html).not.toContain('/object/public/media/cityguide/escudos/');
   });
 
   it('ficha: misma preview B con los mismos tamaños que compartir', () => {
@@ -138,6 +148,9 @@ describe('póster preview B · nombre bajo cada escudo, VS entre logos (partido 
     const iAway = teams.indexOf('Charros de Jalisco');
     expect(iHome).toBeLessThan(iVs);
     expect(iVs).toBeLessThan(iAway);
+    // En tarjeta el escudo se pide chico (sizes de listado).
+    expect(html).toContain('sizes="(max-width: 640px) 18vw, 110px"');
+    expect(html).toContain('/render/image/public/media/cityguide/escudos/');
     // Las dos superficies usan este mismo componente.
     expect(read('../views/EventsView.jsx')).toContain('<SportsEventPoster poster={sportsPoster} />');
     expect(read('../components/home/EventPeekCarousel.jsx')).toContain('SportsEventPoster');
