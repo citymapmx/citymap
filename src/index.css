@@ -354,6 +354,7 @@ iframe[id^="credential_picker"] {
 @media (prefers-reduced-motion: reduce) {
   .scale-in-center { -webkit-animation: none; animation: none; }
   .scale-in-ver-top { -webkit-animation: none; animation: none; }
+  .load-more-in { -webkit-animation: none; animation: none; }
   .cascade-in { -webkit-animation: none; animation: none; }
   .reveal-fade { opacity: 1; transition: none; }
   .heart-pop-once { -webkit-animation: none; animation: none; }
@@ -383,17 +384,13 @@ iframe[id^="credential_picker"] {
   to { -webkit-transform: scale(1.08); transform: scale(1.08); }
 }
 
-/* ── scale-in-ver-top (Animista, entrada del lote nuevo de "Ver más") ──
-   Lo nuevo que carga un "Ver más" (negocios, eventos, artículos, "Ver 5
-   más", y la lista de estados al expandir un país en el selector) entra
-   desenrollándose desde arriba: scaleY 0 → 1 con origen arriba, 0.5 s
-   con easeOutQuad, sin desvanecimiento (opacity 1 todo el tiempo). Solo
-   transform: no mueve el layout ni cambia la altura que Virtuoso mide
-   (offsetHeight no lo afecta). Se aplica SOLO al lote recién cargado y
-   nunca sobre el elemento que FLIP anima (useFlipList escribe transform
-   inline ahí y la animación con fill both lo taparía para siempre):
-   en listas con FLIP la clase va en un envoltorio interior. Con
-   "reducir movimiento" no anima. */
+/* ── scale-in-ver-top (Animista) ──
+   Queda solo para la lista de estados al expandir un país en el selector
+   de ciudad: se desenrolla desde arriba (scaleY 0 → 1, origen arriba,
+   0.5 s easeOutQuad, sin desvanecimiento). El lote nuevo de "Ver más" ya
+   NO usa esto (ver load-more-in abajo): aplastar 20 tarjetas a la vez se
+   veía brusco. Solo transform: no mueve el layout. Con "reducir
+   movimiento" no anima. */
 .scale-in-ver-top {
   -webkit-animation: scale-in-ver-top 0.5s cubic-bezier(0.250, 0.460, 0.450, 0.940) both;
   animation: scale-in-ver-top 0.5s cubic-bezier(0.250, 0.460, 0.450, 0.940) both;
@@ -407,6 +404,33 @@ iframe[id^="credential_picker"] {
   100% { -webkit-transform: scaleY(1); transform: scaleY(1); -webkit-transform-origin: 100% 0%; transform-origin: 100% 0%; opacity: 1; }
 }
 
+/* ── load-more-in (entrada del lote nuevo de "Ver más") ──
+   13 dic 2026, Jonathan: al tocar "Ver más eventos" los nuevos aparecían
+   bruscamente; quiere que aparezcan exactamente desde ahí (donde estaba
+   el botón, que el lote nuevo ocupa) con transición suave hacia abajo.
+   Fade + translateY(-12px → 0): cada tarjeta baja a su sitio, con el
+   retraso escalonado por fila de lib/cascade.js (loadMoreDelayS) puesto
+   en línea. Solo animan las primeras del lote (LOAD_MORE_ANIMATED_MAX):
+   las de bajo el pliegue no gastan GPU en gama baja (moto g54). Solo
+   transform/opacity: no mueve el layout ni la altura que Virtuoso mide,
+   y el scroll suave al primer nuevo sigue como estaba. Nunca sobre el
+   elemento que FLIP anima (transform inline + fill both lo taparía):
+   en listas con FLIP va en un envoltorio interior. El estado base es
+   visible y con "reducir movimiento" no anima, así que nada queda
+   escondido si la clase se quita a mitad (keep-alive tapado). */
+.load-more-in {
+  -webkit-animation: load-more-in 0.42s cubic-bezier(0.220, 1.000, 0.360, 1.000) both;
+  animation: load-more-in 0.42s cubic-bezier(0.220, 1.000, 0.360, 1.000) both;
+}
+@-webkit-keyframes load-more-in {
+  0% { -webkit-transform: translateY(-12px); transform: translateY(-12px); opacity: 0; }
+  100% { -webkit-transform: translateY(0); transform: translateY(0); opacity: 1; }
+}
+@keyframes load-more-in {
+  0% { -webkit-transform: translateY(-12px); transform: translateY(-12px); opacity: 0; }
+  100% { -webkit-transform: translateY(0); transform: translateY(0); opacity: 1; }
+}
+
 /* ── cascade-in (Animista fade-in-bottom, entrada en cascada del lote
    inicial) ──
    Al abrir una pantalla, las tarjetas del lote inicial suben una tras
@@ -417,7 +441,7 @@ iframe[id^="credential_picker"] {
    de la demo que Jonathan eligió (22px, 0.55 s), más suaves para una
    lista. Solo transform/opacity: no mueve el layout ni cambia la altura
    que Virtuoso mide. Solo el lote inicial: lo que llega con "Ver más"
-   sigue con scale-in-ver-top, nunca con cascada. Con "reducir
+   sigue con load-more-in, nunca con cascada. Con "reducir
    movimiento" no anima (y como el estado base es visible, no esconde
    nada). */
 .cascade-in {

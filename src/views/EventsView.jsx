@@ -20,7 +20,7 @@ import { useFlipList } from "../lib/useFlipList.js";
 import SaveHeartButton from "../components/ui/SaveHeartButton.jsx";
 import EventMonthCalendar from "../components/events/EventMonthCalendar.jsx";
 import EstadoVacio from "../components/EstadoVacio.jsx";
-import { cascadeDelayS, CASCADE_WINDOW_MS } from "../lib/cascade.js";
+import { cascadeDelayS, CASCADE_WINDOW_MS, loadMoreDelayS, LOAD_MORE_ANIMATED_MAX, LOAD_MORE_WINDOW_MS } from "../lib/cascade.js";
 import useTimeStore from "../store/useTimeStore.js";
 import { useTranslation } from "../hooks/useTranslation.js";
 import { localizedTitle } from "../lib/i18nContent.js";
@@ -69,12 +69,14 @@ export default function EventsView({ isBackground } = {}) {
   const [sortBy, setSortBy] = useState("fecha");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   // "Ver más eventos": índice del primer evento del lote recién cargado.
-  // Solo ese lote entra con scale-in-ver-top (se desenrolla desde arriba).
-  // El lote se identifica por id (la lista se agrupa por mes y no hay un
-  // índice global en el render). Se limpia 600 ms después de que el lote
-  // llega (la animación dura 0.5 s) para que la clase no quede puesta.
+  // Solo las primeras tarjetas de ese lote entran con load-more-in (fade +
+  // bajada escalonada por fila desde donde estaba el botón; el resto ya
+  // está bajo el pliegue). El lote se identifica por id (la lista se
+  // agrupa por mes y no hay un índice global en el render). Se limpia
+  // LOAD_MORE_WINDOW_MS después de que el lote llega para que la clase no
+  // quede puesta (también si la vista queda tapada: keep-alive #732).
   const [newBatchFrom, setNewBatchFrom] = useState(null);
-  // (newBatchIds va DESPUÉS de filteredEvents: su useMemo lee filteredEvents
+  // (newBatchIndexById va DESPUÉS de filteredEvents: su useMemo lee filteredEvents
   // en el arreglo de dependencias, y leerlo antes de su const rompería la
   // vista al montar — eso tumbó /eventos en el PR #136.)
   // "Ver más eventos": tras cargar la tanda nueva, la vista se desliza
@@ -89,7 +91,7 @@ export default function EventsView({ isBackground } = {}) {
     pendingEventScrollRef.current = null;
     const el = eventListRef.current?.querySelector?.(`[data-event-id="${id}"]`);
     smoothScrollIntoView(el, 'nearest');
-    const t = window.setTimeout(() => setNewBatchFrom(null), 600);
+    const t = window.setTimeout(() => setNewBatchFrom(null), LOAD_MORE_WINDOW_MS);
     return () => window.clearTimeout(t);
   }, [visibleCount]);
   // Tarjeta de filtros: se edita en borrador y se aplica con "Mostrar eventos".
@@ -220,13 +222,15 @@ export default function EventsView({ isBackground } = {}) {
     return list;
   }, [visibleEvents, eventCategoryFilter, dateFilter, customDate, searchQuery, priceFilter, sortBy, todayLocal]);
 
-  // Lote recién cargado con "Ver más eventos", identificado por id (la lista
-  // se agrupa por mes y no hay un índice global en el render). SOLO puede
-  // vivir aquí, después de filteredEvents: el useMemo lee filteredEvents en
-  // su arreglo de dependencias, y antes de su const es zona muerta temporal
-  // (ReferenceError al montar → "Algo salió mal", PR #136).
-  const newBatchIds = useMemo(
-    () => (newBatchFrom === null ? null : new Set(filteredEvents.slice(newBatchFrom, visibleCount).map(ev => ev.id))),
+  // Lote recién cargado con "Ver más eventos": id → posición dentro del
+  // lote (la lista se agrupa por mes y no hay un índice global en el
+  // render; la posición da el retraso escalonado y el tope de tarjetas
+  // animadas). SOLO puede vivir aquí, después de filteredEvents: el
+  // useMemo lee filteredEvents en su arreglo de dependencias, y antes de
+  // su const es zona muerta temporal (ReferenceError al montar → "Algo
+  // salió mal", PR #136).
+  const newBatchIndexById = useMemo(
+    () => (newBatchFrom === null ? null : new Map(filteredEvents.slice(newBatchFrom, visibleCount).map((ev, i) => [ev.id, i]))),
     [newBatchFrom, filteredEvents, visibleCount]
   );
 
@@ -243,7 +247,7 @@ export default function EventsView({ isBackground } = {}) {
   // Cascada del lote inicial (demo #2 de "15 animaciones"): al entrar,
   // las primeras 20 tarjetas suben una tras otra (fade-in-bottom con
   // retraso escalonado, tope 0,6 s). Solo el lote inicial; lo que llega
-  // con "Ver más eventos" sigue con scale-in-ver-top. La ventana se abre
+  // con "Ver más eventos" sigue con load-more-in. La ventana se abre
   // cuando aparecen los primeros eventos y se cierra 1,3 s después
   // (retraso máximo + duración), para que la clase no quede puesta.
   const [cascadeActive, setCascadeActive] = useState(false);
@@ -666,7 +670,11 @@ export default function EventsView({ isBackground } = {}) {
               <div ref={eventListRef} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
                 {monthGroups.map((group, monthIndex) => (
                   <div key={group.key} id={`mes-${group.key}`} data-shine-group="" style={{ scrollMarginTop: "calc(50px + env(safe-area-inset-top, 0px) + 12px)" }}>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10 }}>
+                    {/* Si el lote nuevo abre un mes nuevo, su encabezado
+                        también es nuevo: entra con la misma bajada (con el
+                        retraso de su primer evento) en vez de aparecer de
+                        golpe empujando la primera fila. */}
+                    <div className={newBatchIndexById?.has(group.events[0]?.id) && newBatchIndexById.get(group.events[0].id) < LOAD_MORE_ANIMATED_MAX ? 'load-more-in' : undefined} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10, ...(newBatchIndexById?.has(group.events[0]?.id) && newBatchIndexById.get(group.events[0].id) < LOAD_MORE_ANIMATED_MAX ? { animationDelay: `${loadMoreDelayS(newBatchIndexById.get(group.events[0].id), 2)}s` } : {}) }}>
                       <div style={{ display: "flex", alignItems: "baseline", gap: 8, minWidth: 0 }}>
                         <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: T.text, fontFamily: "var(--heading)", letterSpacing: "-0.3px" }}>{group.label}</h3>
                         <span style={{ fontSize: 13, fontWeight: 600, color: T.sub }}>{monthTotal.get(group.key) ?? group.events.length} {(monthTotal.get(group.key) ?? group.events.length) === 1 ? t("eventos_evento", "evento") : t("eventos_eventos", "eventos")}</span>
@@ -714,16 +722,17 @@ export default function EventsView({ isBackground } = {}) {
 
                   return (
                     <article key={ev.id} data-event-id={ev.id} ref={registerFlip(ev.id)} style={{ minWidth: 0, position:'relative', borderRadius:18, overflow:'hidden' }}>
-                      {/* El lote recién cargado con "Ver más eventos" se
-                          desenrolla desde arriba (scale-in-ver-top) y el
-                          lote inicial entra en cascada (cascade-in). La
+                      {/* Las primeras tarjetas del lote recién cargado con
+                          "Ver más eventos" bajan a su sitio escalonadas por
+                          fila (load-more-in, rejilla de 2) y el lote inicial
+                          entra en cascada (cascade-in). La
                           clase va en este envoltorio interior, nunca en
                           el <article>: FLIP (registerFlip) escribe
                           transform inline en el artículo y la animación
                           con fill both lo taparía para siempre. El
                           corazón va dentro para que toda la tarjeta anime
                           como una sola pieza. */}
-                      <div className={newBatchIds?.has(ev.id) ? 'scale-in-ver-top' : cascadeDelayById?.has(ev.id) ? 'cascade-in' : undefined} style={{ position: 'relative', ...(cascadeDelayById?.has(ev.id) ? { animationDelay: `${cascadeDelayById.get(ev.id)}s` } : {}) }}>
+                      <div className={newBatchIndexById?.has(ev.id) && newBatchIndexById.get(ev.id) < LOAD_MORE_ANIMATED_MAX ? 'load-more-in' : cascadeDelayById?.has(ev.id) ? 'cascade-in' : undefined} style={{ position: 'relative', ...(newBatchIndexById?.has(ev.id) && newBatchIndexById.get(ev.id) < LOAD_MORE_ANIMATED_MAX ? { animationDelay: `${loadMoreDelayS(newBatchIndexById.get(ev.id), 2)}s` } : cascadeDelayById?.has(ev.id) ? { animationDelay: `${cascadeDelayById.get(ev.id)}s` } : {}) }}>
                       <button type="button" {...tapFor(ev.id, () => handleEventTap(ev))} aria-label={`${localizedTitle(ev, lang) || 'Evento'}. ${fmtCardDate(ev)}`} className={"event-list-card" + (!dark ? " card-shine" : "")} style={{ display:'block', width:'100%', textAlign:'left', border:0, padding:0, background:'transparent', color:T.text, cursor:'pointer', fontFamily:'inherit' }}>
                         <div style={{ aspectRatio:'5 / 7', position:'relative', overflow:'hidden', background:dark ? '#0C1424' : '#edf0f4' }}>
                           {/* La foto LLENA la tarjeta (cover, PR #153): sin
