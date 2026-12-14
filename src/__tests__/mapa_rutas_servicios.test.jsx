@@ -196,12 +196,12 @@ describe('mapa: rutas en vivo (M1)', () => {
     // Las tarjetas viven dentro del envoltorio del mapa (su ref ancla
     // la medición del alto de la tarjeta).
     expect(mapSrc).toContain('ref={mapWrapRef}');
-    // Póster libre (13 dic 2026, Jonathan, opción A): la imagen de
-    // evento y negocio va completa en proporción natural con tope
-    // de alto, sin las cajas fijas de antes (260 evento, 110
-    // negocio). El emoji sin foto conserva su caja de 110.
-    expect(mapSrc).toContain('maxHeight: "min(46vh, 380px)", objectFit: "contain"');
-    expect(mapSrc).toContain('maxHeight: "min(34vh, 240px)", objectFit: "contain"');
+    // Imagen que rellena (14 dic 2026, Jonathan): caja fija 4:3 /
+    // 16:10 con cover y los mismos topes de alto, sin las cajas de
+    // antes (260 evento, 110 negocio). El emoji sin foto conserva
+    // su caja de 110.
+    expect(mapSrc).toContain('maxHeight: "min(46vh, 380px)", objectFit: "cover"');
+    expect(mapSrc).toContain('maxHeight: "min(34vh, 240px)", objectFit: "cover"');
     expect(mapSrc).not.toContain('height: navActive ? 64 : 110');
     expect(mapSrc).not.toContain('height: 160');
     expect(mapSrc).not.toContain('height: navActive ? 64 : 260');

@@ -260,11 +260,11 @@ describe('MapView: el modo guiado existe en Transporte', () => {
     expect(mapSrc).toContain('whiteSpace: "nowrap", flexShrink: 0');
   });
 
-  it('al viajar, la tarjeta va compacta sin foto (póster libre fuera de navegación, 13 dic 2026)', () => {
+  it('al viajar, la tarjeta va compacta sin foto (foto que rellena fuera de navegación, 14 dic 2026)', () => {
     // navCompact = navActive esconde las tarjetas con foto al viajar;
     // la foto completa con tope de alto es solo sin navegar.
     expect(mapSrc).toContain('const navCompact = navActive;');
-    expect(mapSrc).toContain('maxHeight: "min(46vh, 380px)", objectFit: "contain"');
+    expect(mapSrc).toContain('maxHeight: "min(46vh, 380px)", objectFit: "cover"');
     expect(mapSrc).not.toContain('height: navActive ? 64 : 110');
     expect(mapSrc).not.toContain('height: navActive ? 64 : 260');
   });

@@ -3,7 +3,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState, useRef } from "rea
 import { m, AnimatePresence } from "framer-motion";
 import { FONT_BIZ } from "../lib/constants.js";
 
-import { getThumbUrl, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, categoryEmoji, bizEmoji } from "../lib/utils";
+import { getThumbUrl, getThumbSrcSet, photoCrossOrigin, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, categoryEmoji, bizEmoji } from "../lib/utils";
 import { ROUTE_MODES, getRouteMode, formatRouteDistance, formatRouteDuration, formatArrivalTime, formatTransfers, transitLineChip, transitVehicleIcon, groupTransitSegments, transitSegmentDisplay } from "../lib/route.js";
 import { updateNavigation, splitStepInstruction, bearingFromAnchor, routeStartBearing, resolveNavHeading, NAV_GPS_FRESH_MS, NAV_OFF_ROUTE_FIXES, NAV_BAD_FIX_ACCURACY_METERS, NAV_LOW_ACCURACY_RECOVER_FIXES, nextOffRouteStreak } from "../lib/navigation.js";
 import { speakManeuver, stopNavVoice, speechSupported, maneuverSpeechText, createSpokenTracker, primeNavVoices } from "../lib/navVoice.js";
@@ -1652,19 +1652,37 @@ export default function MapView({ isBackground = false }) {
               }}
             >
               <div className="scale-in-center" style={{ background: navT.white, borderRadius: 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${navT.border}`, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
-              {/* Póster libre (13 dic 2026, Jonathan, opción A): la
-                  imagen va completa, sin recortar y en su proporción
-                  natural, con tope de alto para no tapar el mapa de
-                  más; si el póster es muy vertical, el sobrante son
-                  barras negras laterales como en Póster libre. El
-                  título, la cuenta atrás y las píldoras van FUERA de
-                  la imagen, en el pie de la tarjeta. */}
+              {/* Imagen que rellena la tarjeta (14 dic 2026,
+                  Jonathan: «la imagen de la tarjeta del pin no
+                  rellena la tarjeta y tarda en cargar»): caja fija
+                  4:3 a todo el ancho y object-fit cover (rellena
+                  sin deformar; recorta el sobrante). Sustituye al
+                  póster libre con barras del 13 dic en ESTA tarjeta.
+                  Al tamaño real de despliegue: la tarjeta mide 280
+                  en incrustado y todo el ancho (~390) a pantalla
+                  completa, así que se pide recorte de servidor
+                  800×600 (2x) con srcset 400/800 y sizes: el
+                  teléfono 1x baja 400×300 y el retina 800×600, en
+                  vez del 800 proporcional de antes. Eager con
+                  prioridad alta (es lo primero que se ve al tocar
+                  el pin) y crossOrigin para que entre a la caché
+                  SW de 30 días. El título, la cuenta atrás y las
+                  píldoras siguen FUERA de la imagen, en el pie. */}
               <div style={{ width: "100%", background: "#111", position: "relative" }}>
                 <button onClick={(e) => { e.stopPropagation(); setMapPin(null); }} aria-label={t("cerrar", "Cerrar")} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
                   <Icon name="x" size={14} color={glassCircleIcon} />
                 </button>
-                {/* Sin alto: con alto el servicio recorta el póster a 3:4 en el servidor (resize=cover) y se pierde arriba/abajo; solo con ancho lo escala proporcional (resize=contain) y el póster sale completo. */}
-                <img src={getThumbUrl(mapPin.img_url || mapPin.img, 800)} alt="" style={{ display: "block", width: "100%", height: "auto", maxHeight: "min(46vh, 380px)", objectFit: "contain", background: "#111" }} />
+                <img
+                  src={getThumbUrl(mapPin.img_url || mapPin.img, 800, 600)}
+                  srcSet={getThumbSrcSet(mapPin.img_url || mapPin.img, [400, 800], 600)}
+                  sizes="(max-width: 640px) 100vw, 400px"
+                  crossOrigin={photoCrossOrigin(mapPin.img_url || mapPin.img)}
+                  alt=""
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
+                  style={{ display: "block", width: "100%", aspectRatio: "4 / 3", maxHeight: "min(46vh, 380px)", objectFit: "cover", background: "#111" }}
+                />
               </div>
               <div style={{ padding: "12px 14px 14px", display: "flex", flexDirection: "column", alignItems: "center", gap: 8, textAlign: "center" }}>
                 {(() => {
@@ -1745,19 +1763,32 @@ export default function MapView({ isBackground = false }) {
               }}
             >
               <div className="scale-in-center" style={{ background: navT.white, borderRadius: 24, boxShadow: "0 16px 40px rgba(0,0,0,0.3)", border: `1px solid ${navT.border}`, display: "flex", flexDirection: "column", width: "100%", overflow: "hidden" }}>
-              {/* Imagen estilo póster libre (13 dic 2026, Jonathan,
-                  opción A): foto completa sin recortar, proporción
-                  natural con tope de alto; el título y las píldoras
-                  ya van fuera, en el contenido de abajo. */}
+              {/* Imagen que rellena la tarjeta (14 dic 2026,
+                  Jonathan: no rellenaba y tardaba): caja fija 16:10
+                  a todo el ancho y object-fit cover sin deformar.
+                  La tarjeta mide 320 en incrustado y todo el ancho
+                  (~390) a pantalla completa: recorte de servidor
+                  800×500 (2x) con srcset 400/800 y sizes, eager con
+                  prioridad alta (antes lazy: el navegador la
+                  dejaba para después y se sentía lenta) y
+                  crossOrigin para la caché SW de 30 días. El
+                  título y las píldoras siguen debajo. */}
               <div style={{ width: "100%", background: navT.bg, position: "relative" }}>
                 <button onClick={() => setMapPin(null)} aria-label={t("cerrar", "Cerrar")} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: 12, left: 12, zIndex: 5 }}>
                   <Icon name="x" size={14} color={glassCircleIcon} />
                 </button>
-                {/* Solo ancho (800): con alto el servicio recorta a
-                    cover en el servidor; sin alto escala proporcional
-                    y la foto sale completa y nítida en DPR alto. */}
                 {(mapPin.photos?.[0]?.url || mapPin.logo_url || mapPin.banner_url)
-                  ? <img src={getThumbUrl(mapPin.photos?.[0]?.url || mapPin.logo_url || mapPin.banner_url, 800)} alt="" style={{ display: "block", width: "100%", height: "auto", maxHeight: "min(34vh, 240px)", objectFit: "contain", background: navT.bg }} loading="lazy" />
+                  ? <img
+                      src={getThumbUrl(mapPin.photos?.[0]?.url || mapPin.logo_url || mapPin.banner_url, 800, 500)}
+                      srcSet={getThumbSrcSet(mapPin.photos?.[0]?.url || mapPin.logo_url || mapPin.banner_url, [400, 800], 500)}
+                      sizes="(max-width: 640px) 100vw, 400px"
+                      crossOrigin={photoCrossOrigin(mapPin.photos?.[0]?.url || mapPin.logo_url || mapPin.banner_url)}
+                      alt=""
+                      loading="eager"
+                      fetchPriority="high"
+                      decoding="async"
+                      style={{ display: "block", width: "100%", aspectRatio: "16 / 10", maxHeight: "min(34vh, 240px)", objectFit: "cover", background: navT.bg }}
+                    />
                   : <div style={{ width: "100%", height: 110, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 48 }}>
                       {(() => {
                         // La categoría «Puntos de interés» (lugares) muestra

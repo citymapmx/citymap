@@ -93,6 +93,32 @@ export function nextWalkingDotsOffset(offsetPx) {
   return (offsetPx + 1.5) % WALKING_DOTS_REPEAT_PX;
 }
 
+// Geometría de las bolitas: la detallada de los pasos, NO el
+// overview_path (14 dic 2026, Jonathan: «la ruta a pie con bolitas
+// sale entre las casas, no sobre la calle»). El overview_path de
+// Directions es una polilínea SIMPLIFICADA para ver la ruta de
+// lejos: recorta esquinas y a zoom de calle las bolitas cruzaban
+// manzanas y casas. La geometría que sigue las calles es la de
+// cada paso (`leg.steps[].path`, la misma que pinta el
+// DirectionsRenderer en la línea sólida). Se concatenan los pasos
+// sin repetir el punto de unión; el overview solo queda de
+// respaldo si los pasos no traen geometría.
+export function walkingRoutePath(leg, overviewPath) {
+  const path = [];
+  for (const step of leg?.steps || []) {
+    for (const point of Array.isArray(step?.path) ? step.path : []) {
+      const prev = path[path.length - 1];
+      const same = prev && point
+        && (prev === point
+          || (typeof prev.lat === 'function' && typeof point.lat === 'function'
+            && prev.lat() === point.lat() && prev.lng() === point.lng()));
+      if (!same) path.push(point);
+    }
+  }
+  if (path.length > 1) return path;
+  return Array.isArray(overviewPath) ? overviewPath : [];
+}
+
 // Cuándo avanzan las bolitas (13 dic 2026: sin gastar batería cuando
 // no se ven). Se pausan con la pestaña/app oculta, con el mapa fuera
 // de pantalla, con prefers-reduced-motion (quedan fijas, como el
