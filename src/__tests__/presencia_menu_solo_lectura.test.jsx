@@ -140,11 +140,11 @@ describe('Presencia: menú de solo lectura', () => {
 
   it('VER MENÚ en pro abre DIRECTO en solo lectura, sin el modal de intención', () => {
     const detail = read('../views/DetailView.jsx');
-    expect(detail).toContain("if (business.plan === 'pro' || !businessHasWhatsApp(business))");
+    expect(detail).toContain("if (business.plan === 'pro') {");
     expect(detail).toContain('navigate(`${menuUrl}?intent=local`)');
     // El modal de «¿Cómo nos visitas hoy?» ya no es el camino para pro:
     // la rama de pro navega directo, sin tocar setShowIntentModal.
-    const clickBlock = detail.slice(detail.indexOf("if (business.plan === 'pro' || !businessHasWhatsApp(business))"));
+    const clickBlock = detail.slice(detail.indexOf("if (business.plan === 'pro') {"));
     const proBranch = clickBlock.slice(0, clickBlock.indexOf('} else if(isCatalog)'));
     expect(proBranch).toContain('?intent=local');
     expect(proBranch).not.toContain('setShowIntentModal');
@@ -163,7 +163,7 @@ describe('Presencia: menú de solo lectura', () => {
 
   it('BusinessStore fuerza local cuando el negocio es pro', () => {
     const store = read('../components/store/BusinessStore.jsx');
-    expect(store).toContain("forceLocal: business?.plan === 'pro' || !hasWhatsApp");
+    expect(store).toContain("forceLocal: business?.plan === 'pro'");
   });
 
   it('el menú de un negocio pro se ve como «Estoy en el local» aunque pida delivery', () => {

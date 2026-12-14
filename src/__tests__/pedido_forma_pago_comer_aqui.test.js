@@ -57,9 +57,13 @@ describe('CartDrawer: forma de pago, comer en el lugar y confirmación', () => {
     expect(drawerSrc).not.toContain('Vaciar el carrito y cerrar el modal tras enviar el pedido');
   });
 
-  it('no pide teléfono del cliente', () => {
-    // El pedido llega desde el WhatsApp del cliente: el negocio ya ve
-    // quién lo manda. No debe existir campo de teléfono en el pedido.
-    expect(drawerSrc).not.toMatch(/teléfono del cliente|Tu teléfono/i);
+  it('pide teléfono del cliente (panel y clientes, 14 dic 2026)', () => {
+    // Antes no se pedía porque el pedido llegaba desde el WhatsApp
+    // del cliente. Ahora el pedido también llega al panel y el
+    // negocio guarda su lista de clientes: el teléfono se pide, se
+    // valida y se recuerda en el dispositivo.
+    expect(drawerSrc).toContain("t('pedido_telefono', 'Tu teléfono')");
+    expect(drawerSrc).toContain('isValidCustomerPhone(customerPhone)');
+    expect(drawerSrc).toContain('phone: customerPhone');
   });
 });

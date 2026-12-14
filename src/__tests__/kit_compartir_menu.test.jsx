@@ -70,9 +70,9 @@ describe('kit compartir mi menú: quién lo ve', () => {
     expect(canShareMenuKit(QIN, { isAdmin: true })).toBe(true);
   });
 
-  it('sin WhatsApp no hay kit (el menú es visor, no promete pedidos)', () => {
-    expect(canShareMenuKit({ ...QIN, whatsapp: '' }, { isOwner: true })).toBe(false);
-    expect(canShareMenuKit({ ...QIN, whatsapp: null }, { isOwner: true })).toBe(false);
+  it('sin WhatsApp sí hay kit (el pedido llega al panel, 14 dic 2026)', () => {
+    expect(canShareMenuKit({ ...QIN, whatsapp: '' }, { isOwner: true })).toBe(true);
+    expect(canShareMenuKit({ ...QIN, whatsapp: null }, { isOwner: true })).toBe(true);
   });
 
   it('sin plan de menú, sin aprobar o sin platillos no hay kit', () => {
@@ -133,9 +133,9 @@ describe('kit compartir mi menú: la hoja', () => {
     expect(html).toContain('aún no está activo');
   });
 
-  it('sin WhatsApp no ofrece acciones', () => {
+  it('sin WhatsApp ofrece las acciones de compartir el menú', () => {
     const html = renderKit({ biz: { ...QIN, whatsapp: '' } });
-    expect(html).not.toContain('wa.me');
+    expect(html).toContain('wa.me');
   });
 
   it('el botón vive en Mi Negocio junto a Compartir mi negocio, solo elegible', () => {

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import Icon from './ui/Icon.jsx';
@@ -19,6 +19,11 @@ import MenuStyleDesigner from './store/MenuStyleDesigner.jsx';
 import BizShareHub from './BizShareHub.jsx';
 import MenuShareKitSheet from './MenuShareKitSheet.jsx';
 import { canShareMenuKit } from '../lib/menuShareKit.js';
+import { canReceivePanelOrders, countNewOrders } from '../lib/menuOrders.js';
+
+// Panel de pedidos/clientes del negocio (14 dic 2026): chunk lazy,
+// solo se descarga cuando el dueño lo abre; no pesa en el arranque.
+const OwnerOrdersPanel = lazy(() => import('./owner/OwnerOrdersPanel.jsx'));
 import ProfileLoyaltyCarousel from './loyalty/ProfileLoyaltyCarousel.jsx';
 import { useTranslation } from '../hooks/useTranslation.js';
 import { privateEventUrl, isPrivateEventHost, deletePrivateEvent, PRIVATE_EVENT_DELETED_EVENT } from '../lib/privateEvents.js';
@@ -89,6 +94,28 @@ export default function AccountView({
   const [showCheck, setShowCheck] = useState(false);
   const [shareHubBiz, setShareHubBiz] = useState(null);
   const [menuKitBiz, setMenuKitBiz] = useState(null);
+  const [ordersBiz, setOrdersBiz] = useState(null);
+  const [ordersTab, setOrdersTab] = useState('pedidos');
+  // Pedidos nuevos por negocio para el badge de «Pedidos» en Mi
+  // Negocio (como el punto rojo de AdminNotifs). Sin tabla o sin
+  // permiso el conteo es 0 y el badge simplemente no sale.
+  const [newOrdersByBiz, setNewOrdersByBiz] = useState({});
+  const orderBizIdsKey = myBizList
+    .filter(b => b.status === 'approved' && canReceivePanelOrders(b))
+    .map(b => b.id).join(',');
+  useEffect(() => {
+    if (!user || !orderBizIdsKey) return undefined;
+    let alive = true;
+    const refresh = async () => {
+      const ids = orderBizIdsKey.split(',');
+      const counts = await Promise.all(ids.map(id => countNewOrders(sb, id)));
+      if (!alive) return;
+      setNewOrdersByBiz(Object.fromEntries(ids.map((id, i) => [id, counts[i]])));
+    };
+    refresh();
+    const timer = setInterval(refresh, 60000);
+    return () => { alive = false; clearInterval(timer); };
+  }, [user, orderBizIdsKey]);
   const [loyaltyDesignerBiz, setLoyaltyDesignerBiz] = useState(null);
   const [menuDesignerBiz, setMenuDesignerBiz] = useState(null);
 
@@ -244,11 +271,21 @@ export default function AccountView({
               { label: t("cuenta_estadisticas", "Estadísticas"), icon: "trending", act: `owner_stats_${b.id}` },
               { label: t("compartir_mi_negocio", "Compartir mi negocio"), icon: "share", act: `owner_share_${b.id}` }
             );
-            // Kit «Compartir mi menú» (opción A, 11 dic 2026): solo
-            // con plan de menú y WhatsApp; sin WhatsApp el menú es
-            // visor y no se promete pedido.
+            // Kit «Compartir mi menú» (opción A, 11 dic 2026): con
+            // plan de menú; desde el 14 dic el pedido llega al panel
+            // aunque no haya WhatsApp, así que ya no exige número.
             if (canShareMenuKit(b, { isOwner: true, isAdmin })) {
               items.push({ label: t("kit_menu_titulo", "Compartir mi menú"), icon: "list", act: `owner_menu_kit_${b.id}` });
+            }
+            // Pedidos y clientes del menú (14 dic 2026, Jonathan):
+            // solo plan que recibe pedidos; esta lista ya es solo de
+            // negocios propios aprobados, y la RLS limita la lectura
+            // al dueño. «Pedidos» lleva badge con los nuevos.
+            if (canReceivePanelOrders(b)) {
+              items.push(
+                { label: t("pedidos_titulo", "Pedidos"), icon: "shopping-bag", act: `owner_orders_${b.id}`, badge: newOrdersByBiz[b.id] || 0 },
+                { label: t("pedidos_clientes", "Clientes"), icon: "user", act: `owner_customers_${b.id}` }
+              );
             }
           }
           // Reservaciones y tarjetas de lealtad son de Fideliza (15 nov
@@ -300,6 +337,14 @@ export default function AccountView({
     else if (act.startsWith("owner_menu_style_")) {
       const b = myBizList.find(x => x.id === act.replace("owner_menu_style_", ""));
       if (b) { setMenuDesignerBiz(b); }
+    }
+    else if (act.startsWith("owner_orders_")) {
+      const b = myBizList.find(x => x.id === act.replace("owner_orders_", ""));
+      if (b) { setOrdersTab('pedidos'); setOrdersBiz(b); }
+    }
+    else if (act.startsWith("owner_customers_")) {
+      const b = myBizList.find(x => x.id === act.replace("owner_customers_", ""));
+      if (b) { setOrdersTab('clientes'); setOrdersBiz(b); }
     }
     else if (act.startsWith("owner_menu_kit_")) {
       const b = myBizList.find(x => x.id === act.replace("owner_menu_kit_", ""));
@@ -429,6 +474,27 @@ export default function AccountView({
           </div>
         , document.body)}
 
+        {/* ── PEDIDOS Y CLIENTES DEL NEGOCIO ── */}
+        {ordersBiz && createPortal(
+          <Suspense fallback={null}>
+            <OwnerOrdersPanel
+              biz={ordersBiz}
+              T={T}
+              dark={dark}
+              toast$={toast$}
+              initialTab={ordersTab}
+              onClose={() => {
+                setOrdersBiz(null);
+                // Al cerrar, el badge refleja los estados que el
+                // dueño acaba de mover sin esperar al refresco.
+                countNewOrders(sb, ordersBiz.id).then(n => {
+                  setNewOrdersByBiz(prev => ({ ...prev, [ordersBiz.id]: n }));
+                }).catch(() => {});
+              }}
+            />
+          </Suspense>
+        , document.body)}
+
         {/* ── HEADER USER INFO ── */}
         {/* Propuesta C (12 Nov 2026, elegida por Jonathan): avatar centrado
             con nombre y correo centrados y alineados a él; en la misma
@@ -542,13 +608,16 @@ export default function AccountView({
             <div key={group.title} style={{ marginBottom: 24 }}>
               <div style={{ fontSize: 20, fontWeight: 800, color: T.text, marginBottom: 16, marginLeft: 8, letterSpacing: "-0.5px", textAlign: "left" }}>{group.title}</div>
               <div style={{ background: "transparent", borderRadius: 16, overflow: "hidden" }}>
-                {group.items.map(({ label, icon, act }, i, arr) => {
+                {group.items.map(({ label, icon, act, badge }, i, arr) => {
                   return (
                     <div key={label} onClick={() => handleMenuAction(act)} style={{ display: "flex", alignItems: "center", gap: 14, padding: "16px 16px", borderBottom: i < arr.length - 1 ? `1px solid ${dark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)"}` : "none", cursor: "pointer", background: "transparent", transition: "background .15s" }}
                       onMouseEnter={e => e.currentTarget.style.background = dark ? "rgba(255,255,255,0.02)" : "rgba(0,0,0,0.02)"}
                       onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
                       <Icon name={icon} size={20} color={T.sub} sw={1.5} />
                       <span style={{ fontSize: 15, fontWeight: 500, color: T.text, flex: 1 }}>{label}</span>
+                      {badge > 0 && (
+                        <span role="status" aria-label={`${badge} pedidos nuevos`} style={{ minWidth: 20, height: 20, padding: "0 6px", borderRadius: 999, background: "#FF3B30", color: "#fff", fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{badgeText(badge)}</span>
+                      )}
                       {act === "user_notifs" && unreadNotifCount > 0 && (
                         <span style={{ minWidth: 20, height: 20, padding: "0 6px", borderRadius: 999, background: "#FF3B30", color: "#fff", fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{badgeText(unreadNotifCount)}</span>
                       )}

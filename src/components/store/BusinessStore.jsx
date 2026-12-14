@@ -26,7 +26,7 @@ import { getProductDisplayPrice, formatMenuAmount } from '../../lib/menuPricing.
 import { buildCartByProduct } from '../../lib/menuCartIndex.js';
 import { isCategoryVisibleNow, categoryHasSchedule, categoryScheduleLabel12h, offHoursMessage, menuTimeKey } from '../../lib/menuCategoryHours.js';
 import { resolveMenuTheme, menuHexAlpha, textOnMenuSurface } from '../../lib/menuColorStyles.js';
-import { resolveMenuIntent, readSavedMenuIntent, businessHasWhatsApp } from '../../lib/menuIntent.js';
+import { resolveMenuIntent, readSavedMenuIntent } from '../../lib/menuIntent.js';
 import MenuLoadingScreen, { MenuSectionSkeleton } from './MenuLoadingScreen.jsx';
 import { safeAreaTop } from '../../lib/safeArea.js';
 import { useTouchTapList } from '../../lib/touchTap.js';
@@ -309,16 +309,15 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
   // local: menú de solo lectura, como «Estoy en el local», sin
   // carrito ni pedido — ni ?intent=delivery ni lo guardado lo cambian,
   // así que entrar directo por la URL del menú de un negocio pro
-  // también abre en local. Sin WhatsApp también abre directo como
-  // visor (11 dic 2026, Jonathan): el pedido sale por WhatsApp, así
-  // que sin número no se ofrece hacer pedido. Botones +, carrito,
+  // también abre en local. Sin WhatsApp ya NO es visor (14 dic 2026,
+  // Jonathan): el pedido llega al panel del negocio y WhatsApp es
+  // solo un canal adicional cuando hay número. Botones +, carrito,
   // saludo y promos reaccionan a menuIntent.
-  const hasWhatsApp = businessHasWhatsApp(business);
   const [menuIntent, setMenuIntent] = useState(() => resolveMenuIntent({
     isCatalog,
     initialIntent,
     saved: readSavedMenuIntent(business?.id),
-    forceLocal: business?.plan === 'pro' || !hasWhatsApp,
+    forceLocal: business?.plan === 'pro',
   }));
   const appDark = useUIStore(s => s.dark);
   const cities = useDataStore(s => s.cities);
@@ -386,7 +385,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
   const cartByProduct = useMemo(() => buildCartByProduct(items), [items]);
   const cartTotal = items.reduce((acc, item) => acc + (item.quantity * item.unitTotal), 0);
   const cartCount = items.reduce((acc, item) => acc + item.quantity, 0);
-  // En visor (local: pro o sin WhatsApp) un carrito viejo guardado no
+  // En visor (local: Presencia pro) un carrito viejo guardado no
   // debe reaparecer como franja, botón flotante ni espacio reservado.
   const visibleCartCount = menuIntent === 'local' ? 0 : cartCount;
   // El carrito solo se monta tras abrirlo una vez (hallazgo #6): con el

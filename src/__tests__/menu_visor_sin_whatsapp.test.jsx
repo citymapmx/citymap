@@ -54,12 +54,10 @@ import CartStrip from '../components/store/CartStrip.jsx';
 import { businessHasWhatsApp, saveMenuIntent } from '../lib/menuIntent.js';
 import { formatMenuPriceWithCurrency, menuBusinessesForCity } from '../lib/menuCarousel.js';
 
-// Menú visor sin WhatsApp (11 dic 2026, Jonathan): «Si no tiene
-// WhatsApp oculta esa vista de hacer pedido y que abra directo el
-// menú como visor». El pedido sale por WhatsApp; sin número usable
-// se ven categorías, platillos y precios, pero no botones de
-// agregar, carrito, drawer ni el modal previo de intención. Con
-// WhatsApp, el pedido completo queda exactamente como hoy.
+// Menú sin WhatsApp (decisión 14 dic 2026, Jonathan, que revierte la
+// del 11 dic): el pedido llega al panel del negocio y WhatsApp es
+// canal adicional, así que sin número SÍ hay botones de agregar,
+// carrito y pedido. Solo Presencia (pro) sigue siendo visor.
 
 // Caso real extranjero sin WhatsApp: Katz's Delicatessen (Nueva
 // York), menú en USD cargado el 11 dic, teléfono fijo y whatsapp
@@ -140,7 +138,7 @@ const localStorageStub = {
   clear: () => saved.clear(),
 };
 
-describe('Menú visor sin WhatsApp', () => {
+describe('Menú sin WhatsApp: pedido al panel', () => {
   beforeEach(() => {
     saved.clear();
     cartState.items = [];
@@ -164,9 +162,8 @@ describe('Menú visor sin WhatsApp', () => {
     expect(businessHasWhatsApp({ whatsapp: '+52 33 3650 9223' })).toBe(true);
   });
 
-  it('Katz sin WhatsApp abre como visor aunque pida delivery o lo tenga guardado', () => {
+  it('Katz sin WhatsApp puede pedir al panel (botones +, carrito, promos)', () => {
     saveMenuIntent(katz.id, 'delivery');
-    // Carrito viejo guardado: tampoco debe reaparecer en el visor.
     cartState.businessId = katz.id;
     cartState.items = [{ id: 'i1', quantity: 2, unitTotal: 30.95, product: { id: 'kp1', name: 'Pastrami Sandwich' } }];
 
@@ -177,33 +174,33 @@ describe('Menú visor sin WhatsApp', () => {
     expect(html).toContain('Pastrami Sandwich');
     expect(html).toContain('$30.95'); // precio exacto, sin redondear (auditoría 12 dic)
     expect(html).toContain('Los precios están en dólares (USD) y pueden variar por el tipo de cambio.');
-    // Sin UI de pedido.
-    expect(html).not.toContain(PLUS_SVG);
-    expect(html).not.toContain('Agregar promoción');
-    expect(html).toContain('Ver promoción');
-    expect(html).not.toContain('Ver carrito');
-    expect(html).not.toContain('Tienes productos en tu carrito');
+    // Con UI de pedido completa: el pedido llega a su panel.
+    expect(html).toContain(PLUS_SVG);
+    expect(html).toContain('Agregar promoción');
+    expect(html).toContain('Ver carrito');
   });
 
-  it('sin WhatsApp, la franja del carrito en la ficha no se pinta ni con carrito viejo', () => {
+  it('sin WhatsApp, la franja del carrito en la ficha sí se pinta (pedido al panel)', () => {
     cartState.businessId = katz.id;
     cartState.items = [{ id: 'i1', quantity: 1, unitTotal: 30.95, product: { id: 'kp1', name: 'Pastrami Sandwich' } }];
-    expect(renderToStaticMarkup(<CartStrip business={katz} T={T} />)).toBe('');
+    expect(renderToStaticMarkup(<CartStrip business={katz} T={T} />)).toContain('Tienes productos en tu carrito');
+    // Presencia (pro) sigue visor: ni franja con carrito viejo.
+    expect(renderToStaticMarkup(<CartStrip business={{ ...katz, plan: 'pro' }} T={T} />)).toBe('');
     // Control: con WhatsApp la franja sigue como hoy.
     cartState.businessId = campomar.id;
     const html = renderToStaticMarkup(<CartStrip business={campomar} T={T} />);
     expect(html).toContain('Tienes productos en tu carrito');
   });
 
-  it('la ficha entra directo al visor sin el modal de intención si no hay WhatsApp', () => {
+  it('la ficha solo entra directo al visor en Presencia (pro), no por falta de WhatsApp', () => {
     const detail = read('../views/DetailView.jsx');
-    expect(detail).toContain("import { businessHasWhatsApp } from \"../lib/menuIntent.js\"");
-    expect(detail).toContain("if (business.plan === 'pro' || !businessHasWhatsApp(business))");
-    const clickBlock = detail.slice(detail.indexOf("if (business.plan === 'pro' || !businessHasWhatsApp(business))"));
+    expect(detail).not.toContain('businessHasWhatsApp');
+    expect(detail).toContain("if (business.plan === 'pro') {");
+    const clickBlock = detail.slice(detail.indexOf("if (business.plan === 'pro') {"));
     const viewerBranch = clickBlock.slice(0, clickBlock.indexOf('} else if(isCatalog)'));
     expect(viewerBranch).toContain('?intent=local');
     expect(viewerBranch).not.toContain('setShowIntentModal');
-    // Con WhatsApp y sin ser pro/catálogo, el modal sigue existiendo.
+    // Sin ser pro/catálogo (con o sin WhatsApp), el modal sigue existiendo.
     expect(detail).toContain('else setShowIntentModal(true)');
     // La fila parcial de destacados trae whatsapp: la ficha no debe
     // mandar al visor a un negocio con número por dato ausente.
@@ -211,10 +208,10 @@ describe('Menú visor sin WhatsApp', () => {
     expect(dataStore).toContain('schedule,phone,whatsapp,tagline,subcategory,price');
   });
 
-  it('BusinessStore fuerza el visor sin WhatsApp y oculta drawer/toast de pedido', () => {
+  it('BusinessStore solo fuerza visor en Presencia (pro)', () => {
     const store = read('../components/store/BusinessStore.jsx');
-    expect(store).toContain('const hasWhatsApp = businessHasWhatsApp(business)');
-    expect(store).toContain("forceLocal: business?.plan === 'pro' || !hasWhatsApp");
+    expect(store).not.toContain('businessHasWhatsApp');
+    expect(store).toContain("forceLocal: business?.plan === 'pro'");
     expect(store).toContain('const visibleCartCount = menuIntent === \'local\' ? 0 : cartCount');
     expect(store).toContain("{cartMounted && menuIntent !== 'local' && (");
     expect(store).toContain("{showToast && menuIntent !== 'local' && (");

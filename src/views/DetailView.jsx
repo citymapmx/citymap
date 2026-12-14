@@ -12,7 +12,6 @@ import { FONT_BIZ } from "../lib/constants.js";
 import { isPaidPlanKey } from "../lib/crearNegocio.js";
 import { isBookingPath, bookingModalApplies } from "../lib/bookingLink.js";
 import { buildMenuPath } from "../lib/menuRoute.js";
-import { businessHasWhatsApp } from "../lib/menuIntent.js";
 import GoogleReviewItem from '../components/detail/GoogleReviewItem.jsx';
 import BusinessMapPreview from '../components/detail/BusinessMapPreview.jsx';
 import VerifiedBadge from '../components/ui/VerifiedBadge.jsx';
@@ -788,13 +787,14 @@ export default function DetailView() {
                 <m.button whileTap={{ scale: 0.95 }} className="press" onClick={() => {
                     const cleanSlug=ctx.cleanCityPrefix?ctx.cleanCityPrefix(business.slug||business.id,business.city_slug||activeCity):(business.slug||business.id);
                     const menuUrl=buildMenuPath(business.city_slug||activeCity, cleanSlug, cities);
-                    if (business.plan === 'pro' || !businessHasWhatsApp(business)) {
-                      // Presencia y negocios sin WhatsApp: el menú abre
-                      // DIRECTO en solo lectura/visor, como «Estoy en el
-                      // local» — sin preguntar «Estoy en el local» o
-                      // «Para llevar / Domicilio» y sin ofrecer el pedido
-                      // (sin WhatsApp no hay a dónde enviarlo). El modo
-                      // local también queda guardado para este negocio.
+                    if (business.plan === 'pro') {
+                      // Presencia: el menú abre DIRECTO en solo
+                      // lectura/visor, como «Estoy en el local» — sin
+                      // preguntar «Estoy en el local» o «Para llevar /
+                      // Domicilio» y sin ofrecer el pedido. Sin WhatsApp
+                      // ya no es visor (14 dic 2026): el pedido llega al
+                      // panel del negocio. El modo local también queda
+                      // guardado para este negocio.
                       localStorage.setItem(`intent_${business.id}`, 'local');
                       navigate(`${menuUrl}?intent=local`);
                     } else if(isCatalog) {

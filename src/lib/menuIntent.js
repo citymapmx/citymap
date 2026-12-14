@@ -16,12 +16,12 @@ export function menuIntentKey(businessId) {
   return `intent_${businessId}`;
 }
 
-// El pedido del menú sale por WhatsApp (regla de Jonathan, 11 dic
-// 2026): un negocio sin número usable no puede recibirlo, así que su
-// menú abre directo como visor (modo local), sin botones de agregar,
-// carrito ni envío. El campo puede venir nulo, vacío o solo con
-// espacios/formato sin dígitos; cualquiera de esos casos es «sin
-// WhatsApp». Con número, el flujo de pedido queda como hoy.
+// El pedido del menú llega al panel del negocio y, si hay número,
+// también por WhatsApp (14 dic 2026, Jonathan). Sin WhatsApp el menú
+// ya no es visor: se puede agregar al carrito y pedir al panel. El
+// campo puede venir nulo, vacío o solo con espacios/formato sin
+// dígitos; cualquiera de esos casos es «sin WhatsApp» (canal
+// adicional apagado, pedido al panel encendido).
 export function businessHasWhatsApp(business) {
   const whatsapp = business?.whatsapp;
   return typeof whatsapp === 'string' && /\d/.test(whatsapp);
@@ -32,8 +32,8 @@ function isValidMenuIntent(value) {
 }
 
 // Resuelve el modo inicial del menú. Precedencia: solo lectura
-// forzado (Presencia pro, o negocio sin WhatsApp para recibir el
-// pedido) siempre es local —como «Estoy en el local»— y ni la
+// forzado (Presencia pro) siempre es local —como «Estoy en el
+// local»— y ni la
 // intención explícita (?intent=delivery) ni la guardada en este
 // dispositivo lo cambian: entrar directo por la URL del menú también
 // abre en local. Catálogo siempre delivery (no tiene modos), salvo

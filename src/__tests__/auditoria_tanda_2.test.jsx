@@ -92,7 +92,10 @@ describe('auditoría 12 dic · tanda 2', () => {
   it('checkout: menu_order al confirmar, vaciar visible, datos recordados, inglés', () => {
     const cart = read('../components/store/CartDrawer.jsx');
     const confirmIdx = cart.indexOf('Sí, ya lo envié');
-    expect(cart.indexOf('event_type: "menu_order"')).toBeGreaterThan(cart.indexOf('showSentConfirm &&'));
+    // Con WhatsApp, menu_order sigue contándose en la confirmación
+    // (el primer menu_order es el del pedido solo-panel, 14 dic 2026).
+    expect(cart.indexOf('event_type: "menu_order"', cart.indexOf('showSentConfirm &&')))
+      .toBeGreaterThan(cart.indexOf('showSentConfirm &&'));
     expect(confirmIdx).toBeGreaterThan(0);
     expect(cart).toContain('orderCountedRef');
     expect(cart).toContain("color: '#B91C1C'");
