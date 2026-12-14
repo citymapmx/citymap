@@ -8,6 +8,7 @@ import {
   walkingDotsIcons,
   nextWalkingDotsOffset,
   shouldAnimateWalkingDots,
+  walkingRoutePath,
 } from '../lib/route.js';
 
 const gmapSrc = readFileSync(new URL('../components/GMap.jsx', import.meta.url), 'utf8');
@@ -75,7 +76,11 @@ describe('ruta a pie con bolitas animadas y azul más claro', () => {
   });
 
   it('las bolitas se dibujan sobre la geometría real de la ruta activa', () => {
-    expect(gmapSrc).toContain('result.routes?.[0]?.overview_path');
+    // Geometría detallada de los pasos, NO el overview_path
+    // simplificado (14 dic 2026: con el overview las bolitas
+    // cruzaban entre las casas a zoom de calle).
+    expect(gmapSrc).toContain('walkingRoutePath(leg, result.routes?.[0]?.overview_path)');
+    expect(gmapSrc).toContain('geodesic: false,');
     expect(gmapSrc).toContain('new maps.Polyline({');
     expect(gmapSrc).toContain('icons: walkingDotsIcons(0, maps.SymbolPath.CIRCLE)');
     expect(gmapSrc).toContain('startWalkingDots(dotsLine, maps.SymbolPath.CIRCLE)');
@@ -111,5 +116,17 @@ describe('ruta a pie con bolitas animadas y azul más claro', () => {
     expect(gmapSrc).toContain('window.matchMedia?.("(prefers-reduced-motion: reduce)")');
     expect(gmapSrc).toContain('haversineMeters(prev.lat, prev.lng, navPosition.lat, navPosition.lng) > 3');
     expect(gmapSrc).toContain('dots.line.set("icons", walkingDotsIcons(dots.offsetPx, dots.circlePath))');
+  });
+  it('la geometría sale de los pasos (calles), no del overview simplificado', () => {
+    const pt = (lat, lng) => ({ lat: () => lat, lng: () => lng });
+    const a = pt(20.6, -103.3); const b = pt(20.6005, -103.3);
+    const c = pt(20.6005, -103.2995); const d = pt(20.601, -103.2995);
+    const leg = { steps: [{ path: [a, b, c] }, { path: [c, d] }] };
+    const overview = [a, d]; // el atajo que cruzaba las casas
+    expect(walkingRoutePath(leg, overview)).toEqual([a, b, c, d]);
+    // Sin geometría en los pasos, el overview es el respaldo.
+    expect(walkingRoutePath({ steps: [] }, overview)).toEqual(overview);
+    expect(walkingRoutePath(null, null)).toEqual([]);
+    expect(walkingRoutePath({ steps: [{}, { path: 'x' }] }, undefined)).toEqual([]);
   });
 });

@@ -13,7 +13,7 @@ import { isKnownGasBrand, isPemexGasBrand } from "../lib/gasBrands.js";
 import { isBankAtm } from "../lib/atmBanks.js";
 import { useDataStore } from "../store/useDataStore.js";
 import { getCountryCode } from "../lib/domain.js";
-import { parseRouteSteps, parseTransitLeg, routePolylineOptions, walkingDotsIcons, nextWalkingDotsOffset, shouldAnimateWalkingDots } from "../lib/route.js";
+import { parseRouteSteps, parseTransitLeg, routePolylineOptions, walkingDotsIcons, nextWalkingDotsOffset, shouldAnimateWalkingDots, walkingRoutePath } from "../lib/route.js";
 import { smoothMapHeading, pinOffsetForHeading, navArrowOffsetPx, NAV_MAP_HEADING_DEAD_ZONE_DEG, camMoved } from "../lib/navigation.js";
 import { navHiddenPins, isDestinationUtilityPin } from "../lib/navPins.js";
 import { smoothNavStep } from "../lib/navSmoothing.js";
@@ -1970,14 +1970,17 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
             // azul claro vuelve (nunca ruta invisible).
             clearWalkingDots();
             if (walkingDots) {
-              const overview = result.routes?.[0]?.overview_path;
-              const path = Array.isArray(overview) && overview.length > 1
-                ? overview
-                : (leg.steps || []).flatMap((s) => (Array.isArray(s.path) ? s.path : []));
+              // Geometría detallada de los pasos, no el
+              // overview_path simplificado (14 dic 2026: con el
+              // overview las bolitas cruzaban entre las casas).
+              const path = walkingRoutePath(leg, result.routes?.[0]?.overview_path);
               if (path.length > 1) {
                 const dotsLine = new maps.Polyline({
                   path,
-                  geodesic: true,
+                  // Segmentos rectos entre puntos densos de calle,
+                  // como la línea del DirectionsRenderer; geodesic
+                  // curvaría cada tramo fuera de la calle.
+                  geodesic: false,
                   clickable: false,
                   strokeOpacity: 0,
                   icons: walkingDotsIcons(0, maps.SymbolPath.CIRCLE),

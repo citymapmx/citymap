@@ -41,23 +41,22 @@ describe('imagen del negocio al abrirlo (popup del mapa)', () => {
     expect(getThumbUrl(FOTO_EDUARDO, 400, 300)).toContain('width=400');
   });
 
-  it('MapView: el popup del negocio pide la imagen a 800 de ancho, completa (póster libre, 13 dic 2026)', () => {
+  it('MapView: el popup del negocio pide recorte 800×500 que rellena (cover, 14 dic 2026)', () => {
     const src = read('../views/MapView.jsx');
-    // Sin alto: el servidor escala proporcional (contain) y la foto
-    // sale completa y nítida, como la del evento; el 800×400 con
-    // cover recortaba arriba/abajo.
-    expect(src).toContain('mapPin.photos?.[0]?.url || mapPin.logo_url || mapPin.banner_url, 800)');
+    // Caja 16:10 a todo el ancho con cover: el servidor recorta a
+    // 800×500 (2x del despliegue) y el srcset deja bajar 400 en 1x.
+    expect(src).toContain('mapPin.photos?.[0]?.url || mapPin.logo_url || mapPin.banner_url, 800, 500)');
     expect(src).not.toContain('mapPin.photos?.[0]?.url || mapPin.logo_url || mapPin.banner_url, 800, 400');
     expect(src).not.toContain('mapPin.photos?.[0]?.url || mapPin.logo_url || mapPin.banner_url, 400, 300');
   });
 
-  it('MapView: el popup del evento sigue pidiendo 800 de ancho (sin tocar)', () => {
+  it('MapView: el popup del evento pide recorte 800×600 que rellena (cover, 14 dic 2026)', () => {
     const src = read('../views/MapView.jsx');
-    expect(src).toContain('getThumbUrl(mapPin.img_url || mapPin.img, 800)');
-    // El evento se ve nítido porque sirve 800×1000 para 280×373 CSS.
-    const url = getThumbUrl(POSTER_CHARRO, 800);
+    expect(src).toContain('getThumbUrl(mapPin.img_url || mapPin.img, 800, 600)');
+    const url = getThumbUrl(POSTER_CHARRO, 800, 600);
     expect(url).toContain('width=800');
-    expect(url).toContain('resize=contain');
+    expect(url).toContain('height=600');
+    expect(url).toContain('resize=cover');
   });
 
   it('DetailView: la ficha sigue pidiendo su banner a 1200×900 de fallback, con srcset 400/800/1200 (ficha lenta S3)', () => {
