@@ -138,7 +138,7 @@ describe('4. hora de llegada en vivo', () => {
 
   it('un tick cada 20 s mueve el reloj mientras navega, aunque no lleguen fixes de GPS', () => {
     expect(mapViewSrc).toContain('setInterval(() => setNavNowMs(Date.now()), 20000)');
-    expect(mapViewSrc).toContain('}, [navActive])');
+    expect(mapViewSrc).toContain('}, [navActive, isBackground])');
   });
 
   it('al cambiar de modo o recalcular, el progreso se recalcula en el acto (no espera al siguiente fix)', () => {

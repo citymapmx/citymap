@@ -10,7 +10,7 @@ import { parseRevistaPath } from '../lib/revistaRoute.js';
 import { isDirectCategorySegments } from '../lib/categoryRouting.js';
 import { isBookingPath } from '../lib/bookingLink.js';
 import { isMenuPath } from '../lib/menuRoute.js';
-import { homeKeepAliveState } from '../lib/homeKeepAlive.js';
+import { homeKeepAliveState, keepAliveSettled } from '../lib/homeKeepAlive.js';
 import { parseEventsPath, eventsKeepAliveState } from '../lib/eventsKeepAlive.js';
 
 // La carga de las rutas NO es la pantalla negra de marca (BrandSplash):
@@ -173,6 +173,11 @@ export default function AppRouter(props) {
   const isRevistaPath = Boolean(revistaRoute);
   const [revistaMounted, setRevistaMounted] = useState(isRevistaPath);
   useEffect(() => { if (isRevistaPath && !revistaMounted) setRevistaMounted(true); }, [isRevistaPath, revistaMounted]);
+  // Asentada tras ocultarse una vez (14 dic 2026): display:none cancela
+  // las animaciones CSS del subárbol y al volver la entrada se repetía
+  // (parpadeo). .keepalive-settled apaga solo la entrada finita ya vista.
+  const [revistaSettled, setRevistaSettled] = useState(false);
+  useEffect(() => { setRevistaSettled((prev) => keepAliveSettled(prev, { mounted: revistaMounted, visible: isRevistaPath })); }, [revistaMounted, isRevistaPath]);
 
   // ── INICIO (keep-alive) ───────────────────────────────────────────
   // HomeView se mantiene montada una vez visitada: al salir a otra
@@ -183,6 +188,8 @@ export default function AppRouter(props) {
   const [homeMounted, setHomeMounted] = useState(() => homeKeepAliveState({ showHomeView, isGlobalHome }).visible);
   const homeKeepAlive = homeKeepAliveState({ showHomeView, isGlobalHome, showDetail, homeMounted });
   useEffect(() => { if (homeKeepAlive.visible && !homeMounted) setHomeMounted(true); }, [homeKeepAlive.visible, homeMounted]);
+  const [homeSettled, setHomeSettled] = useState(false);
+  useEffect(() => { setHomeSettled((prev) => keepAliveSettled(prev, { mounted: homeMounted, visible: homeKeepAlive.visible })); }, [homeMounted, homeKeepAlive.visible]);
 
   // ── EVENTOS (keep-alive) ──────────────────────────────────────────
   // EventsView se mantiene montada una vez visitada, como el inicio
@@ -196,6 +203,28 @@ export default function AppRouter(props) {
   const [eventsMounted, setEventsMounted] = useState(isEventsPath);
   const eventsKeepAlive = eventsKeepAliveState({ isEventsPath, showDetail, eventsMounted });
   useEffect(() => { if (eventsKeepAlive.visible && !eventsMounted) setEventsMounted(true); }, [eventsKeepAlive.visible, eventsMounted]);
+  const [eventsSettled, setEventsSettled] = useState(false);
+  useEffect(() => { setEventsSettled((prev) => keepAliveSettled(prev, { mounted: eventsMounted, visible: eventsKeepAlive.visible })); }, [eventsMounted, eventsKeepAlive.visible]);
+
+  // ── MAPA (keep-alive) ─────────────────────────────────────────────
+  // MapView se mantiene montada una vez visitada (14 dic 2026,
+  // Jonathan: «El mapa y sus botones es algo que está teniendo
+  // parpadeo»): era la única sección de pestaña que se remontaba en
+  // cada entrada — el mapa de Google se recreaba, las teselas
+  // volvían a cargar sobre el gris, los pines premium enseñaban su
+  // spinner, el encabezado repetía su entrada y los botones
+  // (ampliar, brújula, mi ubicación) nacían de nuevo sobre un mapa
+  // a medio pintar. Montada y oculta con display:none, volver pinta
+  // el mapa tal como quedó. El GPS de navegación, la brújula y la
+  // voz se pausan en fondo (isBackground en MapView) y se reanudan
+  // al volver; el ResizeObserver de GMap re-pide teselas al
+  // reaparecer el contenedor. En enlace frío sin pasar por el mapa
+  // no se monta.
+  const isMapPath = contentLocation.pathname === '/mapa' || contentLocation.pathname.startsWith('/mapa/');
+  const [mapMounted, setMapMounted] = useState(isMapPath);
+  useEffect(() => { if (isMapPath && !mapMounted) setMapMounted(true); }, [isMapPath, mapMounted]);
+  const [mapSettled, setMapSettled] = useState(false);
+  useEffect(() => { setMapSettled((prev) => keepAliveSettled(prev, { mounted: mapMounted, visible: isMapPath })); }, [mapMounted, isMapPath]);
 
   // Posición de Eventos al abrir la ficha: con la vista montada la
   // página no se acorta y el scroll no debería moverse, pero el
@@ -238,7 +267,7 @@ export default function AppRouter(props) {
             chunk (47 KB) en vano.
         ──────────────────────────────────────────────────────────────── */}
         {homeKeepAlive.shouldMount && (
-          <div style={{ display: homeKeepAlive.visible ? undefined : 'none' }} inert={homeKeepAlive.visible && showDetail ? true : undefined}>
+          <div className={homeSettled ? 'keepalive-settled' : undefined} style={{ display: homeKeepAlive.visible ? undefined : 'none' }} inert={homeKeepAlive.visible && showDetail ? true : undefined}>
             <Suspense fallback={<LoaderFallback/>}>
               <HomeView isBackground={homeKeepAlive.background} />
             </Suspense>
@@ -260,7 +289,7 @@ export default function AppRouter(props) {
             una ficha sin pasar por Eventos no se monta detrás.
         ──────────────────────────────────────────────────────────────── */}
         {eventsKeepAlive.shouldMount && (
-          <div style={{ display: eventsKeepAlive.visible ? undefined : 'none' }} inert={eventsKeepAlive.visible && showDetail ? true : undefined}>
+          <div className={eventsSettled ? 'keepalive-settled' : undefined} style={{ display: eventsKeepAlive.visible ? undefined : 'none' }} inert={eventsKeepAlive.visible && showDetail ? true : undefined}>
             <Suspense fallback={<LoaderFallback/>}>
               <EventsView isBackground={eventsKeepAlive.background} />
             </Suspense>
@@ -275,9 +304,24 @@ export default function AppRouter(props) {
             Eventos. Tapada u oculta, .home-covered pausa su CSS.
         ──────────────────────────────────────────────────────────────── */}
         {revistaMounted && (
-          <div className={!isRevistaPath || showDetail ? 'home-covered' : undefined} style={{ display: isRevistaPath ? undefined : 'none' }} inert={isRevistaPath && showDetail ? true : undefined}>
+          <div className={[!isRevistaPath || showDetail ? 'home-covered' : null, revistaSettled ? 'keepalive-settled' : null].filter(Boolean).join(' ') || undefined} style={{ display: isRevistaPath ? undefined : 'none' }} inert={isRevistaPath && showDetail ? true : undefined}>
             <Suspense fallback={<LoaderFallback/>}>
               <TripsView T={T} dark={dark} navigate={navigate} mapPins={mapPins} activeCity={activeCity} cities={cities} user={user} userCoords={userCoords} profile={profile} routeCity={revistaRoute?.city || undefined} routeSlug={revistaRoute?.slug || undefined} initialPlanId={initialPlanParam?.current} initialJoinToken={initialJoinParam?.current} onInitialPlanOpened={() => { if(initialPlanParam) initialPlanParam.current = null; if(initialJoinParam) initialJoinParam.current = null; }} />
+            </Suspense>
+          </div>
+        )}
+
+        {/* ── MAPA (keep-alive) ────────────────────────────────────────
+            Montado una vez visitado y oculto al salir, en su propio
+            Suspense: volver al mapa pinta teselas, pines y botones tal
+            como quedaron, sin recrear el mapa de Google (14 dic 2026,
+            Jonathan). Oculto o tapado por una ficha, .home-covered
+            pausa su CSS y MapView pausa GPS/brújula/voz.
+        ──────────────────────────────────────────────────────────────── */}
+        {mapMounted && (
+          <div className={[!isMapPath || showDetail ? 'home-covered' : null, mapSettled ? 'keepalive-settled' : null].filter(Boolean).join(' ') || undefined} style={{ display: isMapPath ? undefined : 'none' }} inert={isMapPath && showDetail ? true : undefined}>
+            <Suspense fallback={<LoaderFallback/>}>
+              <MapView isBackground={!isMapPath || showDetail} />
             </Suspense>
           </div>
         )}
@@ -339,8 +383,10 @@ export default function AppRouter(props) {
             <Route path="/:city/:slug/menu" element={<MenuView T={T} dark={dark} navigate={navigate} />} />
             <Route path="/:country/:city/:slug/menu" element={<MenuView T={T} dark={dark} navigate={navigate} />} />
             
-            <Route path="/mapa" element={<MapView />} />
-            <Route path="/mapa/:city" element={<MapView />} />
+            {/* El mapa vive fuera de <Routes> (keep-alive); estas rutas
+                solo evitan que el "*" de abajo redirija a "/". */}
+            <Route path="/mapa" element={null} />
+            <Route path="/mapa/:city" element={null} />
             {/* Eventos vive fuera de <Routes> (keep-alive); estas rutas
                 solo evitan que el "*" de abajo redirija a "/". */}
             <Route path="/eventos" element={null} />

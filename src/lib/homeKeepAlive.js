@@ -25,3 +25,25 @@ export function homeKeepAliveState({ showHomeView = false, isGlobalHome = false,
     background: Boolean(showDetail || !visible),
   };
 }
+
+// Parpadeo al regresar a una sección (14 dic 2026, Jonathan: «¿Por
+// qué hay secciones que parpadean?»). La sección keep-alive se oculta
+// con display:none, y un subárbol sin caja CANCELA sus animaciones
+// CSS: al volver a mostrarse, cada animación finita de entrada
+// arranca de cero — el título del héroe se desenfoca otra vez
+// (text-focus-in, 1 s), el nombre de la ciudad recorre su degradado
+// (8 s) y en Eventos/Revista el subtítulo sube fundiéndose
+// (expFadeUp). La pausa de .home-covered no lo evita: display:none
+// manda sobre animation-play-state. La aurora y el cristal no son la
+// causa: viven fuera del keep-alive y solo pausan.
+//
+// Una vez que la sección ya se ocultó una vez, su entrada ya se vio:
+// queda «asentada» (settled) y el CSS de index.css apaga solo esas
+// animaciones finitas de entrada dentro de .keepalive-settled, en su
+// estado final (que es el estado base: opacidad 1, sin desenfoque).
+// Las animaciones vivas (aurora, brillo de tarjetas, carruseles) y
+// las transitorias de lote (cascade-in/load-more-in, cuya clase se
+// quita sola al vencer su ventana) no se tocan.
+export function keepAliveSettled(prev, { mounted = false, visible = false } = {}) {
+  return Boolean(prev || (mounted && !visible));
+}

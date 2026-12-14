@@ -94,12 +94,15 @@ describe('eventos sin recarga: keep-alive de EventsView', () => {
 
   it('animaciones: EventsView y Revista ponen .home-covered en fondo', () => {
     expect(read('../views/EventsView.jsx')).toContain('className={isBackground ? "home-covered" : undefined}');
-    expect(read('../router/AppRouter.jsx')).toContain("className={!isRevistaPath || showDetail ? 'home-covered' : undefined}");
+    expect(read('../router/AppRouter.jsx')).toContain("!isRevistaPath || showDetail ? 'home-covered' : null");
   });
 
-  it('Mapa y Perfil no se hacen keep-alive en esta tanda (GPS/navegación y sesión)', () => {
+  it('Perfil no se hace keep-alive (sesión); el Mapa sí, desde el 14 dic (parpadeo)', () => {
     const router = read('../router/AppRouter.jsx');
-    expect(router).toContain('<Route path="/mapa/:city" element={<MapView />} />');
+    // El mapa quedó montado una vez visitado: remontarlo recreaba el
+    // mapa de Google y hacía parpadear teselas, pines y botones.
+    expect(router).toContain('<Route path="/mapa/:city" element={null} />');
+    expect(router).toContain('<MapView isBackground={!isMapPath || showDetail} />');
     expect(router).toContain('<Route path="/cuenta" element={<AccountView');
   });
 });

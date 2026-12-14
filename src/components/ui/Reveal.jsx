@@ -19,11 +19,40 @@ import { prefersReducedMotion } from "../../hooks/useCountUp.js";
 // primer render el elemento ya sale oculto, así que no hay flash del
 // texto visible antes de animar. Con prefers-reduced-motion —o sin
 // IntersectionObserver— empieza visible, sin animar.
-export function Reveal({ children, delay = 0, fadeOnly = false }) {
+//
+// Tarjeta ya vista no se desvanece de nuevo (14 dic 2026, parpadeos):
+// la lista de categoría es Virtuoso y desmonta las filas lejanas; al
+// volver a subir, la tarjeta se remontaba y Reveal arrancaba otra vez
+// en opacidad 0 con su fundido de 0,8 s — la sección parpadeaba al
+// hacer scroll. Con revealKey (id de la tarjeta) se recuerda qué ya
+// se reveló en esta sesión y el remontaje pinta directo en opaco. La
+// primera vez el fundido es el de siempre. El registro se topa para
+// no crecer sin fin en sesiones largas.
+const revealedKeys = new Set();
+const REVEALED_KEYS_MAX = 600;
+
+function rememberRevealed(key) {
+  if (!key) return;
+  revealedKeys.add(key);
+  if (revealedKeys.size > REVEALED_KEYS_MAX) {
+    revealedKeys.delete(revealedKeys.values().next().value);
+  }
+}
+
+// instant: la tarjeta ya entra con otra animación (la cascada del
+// lote inicial); Reveal no suma su fundido encima. Doble animación =
+// parpadeo al entrar a la categoría (14 dic 2026, captura de
+// Restaurantes en Tepic; la misma lección de parpadeo_categoria).
+export function Reveal({ children, delay = 0, fadeOnly = false, revealKey = null, instant = false }) {
   const ref = useRef(null);
-  const [revealed, setRevealed] = useState(() => prefersReducedMotion());
+  const [revealed, setRevealed] = useState(
+    () => instant || prefersReducedMotion() || Boolean(revealKey && revealedKeys.has(revealKey)),
+  );
   useEffect(() => {
-    if (revealed) return;
+    if (revealed) {
+      rememberRevealed(revealKey);
+      return;
+    }
     const el = ref.current;
     if (!el) return;
     if (typeof IntersectionObserver === "undefined") {
@@ -38,7 +67,7 @@ export function Reveal({ children, delay = 0, fadeOnly = false }) {
     }, { threshold: 0.15 });
     io.observe(el);
     return () => io.disconnect();
-  }, [revealed]);
+  }, [revealed, revealKey]);
   const className = `reveal${fadeOnly ? " reveal-fade" : ""}${revealed ? " is-visible" : ""}`;
   const style = delay ? { transitionDelay: `${delay}ms` } : undefined;
   return (

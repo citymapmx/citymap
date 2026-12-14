@@ -598,7 +598,7 @@ export default function EventDetailModal() {
                   </>
                 ) : (
                   /* --- Datos del evento: en los pasados ya no se muestran (fecha, lugar y precio vencidos) --- */
-                  !isPast && <EventInformation event={evLocalized} associatedBiz={associatedBiz} T={T} hideTickets={isPast} hidePriceRow={Boolean(topPriceLabel)} unified={Boolean(musicQuery && musicTracks)} />
+                  !isPast && <EventInformation event={evLocalized} associatedBiz={associatedBiz} T={T} hideTickets={isPast} hidePriceRow={Boolean(topPriceLabel)} unified={Boolean(musicQuery)} />
                 )}
 
                 {/* --- MÚSICA DEL ARTISTA (adelantos de iTunes; si la búsqueda
@@ -612,7 +612,7 @@ export default function EventDetailModal() {
                     línea en la junta con la parte oscura. El rojo
                     (#FA2D48) y todo el contenido no cambian. */}
                 {musicQuery && musicTracks && (
-                  <div style={{ margin: '0 0 24px 0', background: APPLE_MUSIC_RED, borderRadius: '0 0 20px 20px', padding: 16, boxShadow: T.shadow }}>
+                  <m.div initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3, ease: 'easeOut' }} style={{ margin: '0 0 24px 0', background: APPLE_MUSIC_RED, borderRadius: '0 0 20px 20px', padding: 16, boxShadow: T.shadow }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 4 }}>
                       <div style={{ fontSize: 18, fontWeight: 800, color: '#FFFFFF' }}>{t("eventos_musica_artista", "Música del artista")}</div>
                       {/* Distintivo oficial de Apple Music: logo blanco sobre negro. */}
@@ -639,7 +639,7 @@ export default function EventDetailModal() {
                       </>
                     )}
                     <a href={`https://music.apple.com/mx/search?term=${encodeURIComponent(musicQuery)}`} target="_blank" rel="noreferrer" style={{ display: 'block', marginTop: 10, fontSize: 13, fontWeight: 700, color: '#FFFFFF', textAlign: 'center', textDecoration: 'none' }}>{t("eventos_ver_mas_apple_music", "Ver más en Apple Music ↗")}</a>
-                  </div>
+                  </m.div>
                 )}
 
                 {/* --- ASOCIADO CON --- */}

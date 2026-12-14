@@ -1041,8 +1041,13 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
         const offHours = isCatOffHours(cat);
 
         return (
-          <m.div 
-            initial={{ opacity: 0, y: 20 }}
+          <m.div
+            // En la página del menú (inline) la sección pinta directa:
+            // al pasar de esqueleto a lista se remontaba y este fundido
+            // + subida se repetía sobre lo ya visto (14 dic 2026,
+            // parpadeo en el menú de El Tentempié). En el modal de la
+            // ficha la entrada se queda como estaba.
+            initial={inline ? false : { opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-10px" }}
             transition={{ duration: 0.35, ease: "easeOut" }}

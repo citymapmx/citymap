@@ -17,6 +17,7 @@ import { shouldShowCityEmptyState, shouldShowCategoryEmptyState } from "../lib/c
 import { getAvailableSubcats } from "../lib/businessSubcats.js";
 import { getTimeSlot, spotForSlot, isFoodSpot, seededRand, shuffleBySeed } from "../lib/timeBasedLists.js";
 import { deriveAntojos } from "../lib/antojos.js";
+import { stabilizeByIds, stabilizeAntojoGroups, snapshotAntojoGroups } from "../lib/stableSectionList.js";
 import AntojosSection from "../components/home/AntojosSection.jsx";
 import Icon from "../components/ui/Icon.jsx";
 import Footer from "../components/Footer.jsx";
@@ -315,6 +316,15 @@ export default function HomeView({ isBackground }) {
     return list;
   }, [allNearby, nearbyRadius, nearbyFilter, activeCat, isOpen]);
 
+  // Lo ya pintado se queda (14 dic 2026, parpadeos): la lista por
+  // horario y antojos pintan primero con el pool de respaldo (20
+  // pines) y al llegar la ciudad completa la membresía del corte
+  // cambiaba y las tarjetas se intercambiaban. Se recuerda lo pintado
+  // por ciudad+franja (y por ciudad en antojos) y la oleada nueva solo
+  // rellena huecos; ver lib/stableSectionList.js.
+  const stableTimeRef = React.useRef({ key: null, ids: [] });
+  const stableAntojosRef = React.useRef({ key: null, value: null });
+
   const timeBasedListsMemo = React.useMemo(() => {
     // La franja sale de la hora (nowHour) y el «abierto ahora» de la
     // firma de estados (openSig): se re-evalúan al cambiar la hora o
@@ -338,8 +348,14 @@ export default function HomeView({ isBackground }) {
     }
 
     // Sin plan: todos los negocios compiten en igualdad; orden aleatorio
-    // con la semilla de esta carga y solo 8 en pantalla.
-    timeList = shuffleBySeed(timeList, timeListSeedRef.current).slice(0, 8);
+    // con la semilla de esta carga y solo 8 en pantalla. Lo ya pintado
+    // en esta ciudad+franja se queda aunque el pool crezca (parpadeos).
+    const stableKey = `${activeCity}|${slotKey}`;
+    timeList = stabilizeByIds(
+      stableTimeRef.current.key === stableKey ? stableTimeRef.current.ids : [],
+      shuffleBySeed(timeList, timeListSeedRef.current),
+      8,
+    );
 
     const sportsList = mapPins.filter(b => isNear(b, userCoords, activeCity) && (b.category === "fitness" || b.category === "unidad deportiva")).sort((a, b) => {
       const planDiff = (b.plan || 0) - (a.plan || 0);
@@ -359,9 +375,28 @@ export default function HomeView({ isBackground }) {
   // con foto; si no queda ninguno, la sección no se monta.
   const antojosGroups = React.useMemo(() => {
     const pool = timeBasedBiz.length > 0 ? timeBasedBiz : mapPins;
-    return deriveAntojos(pool.filter(b => isNear(b, userCoords, activeCity)), isOpen);
+    const groups = deriveAntojos(pool.filter(b => isNear(b, userCoords, activeCity)), isOpen);
+    return stabilizeAntojoGroups(
+      stableAntojosRef.current.key === activeCity ? stableAntojosRef.current.value : null,
+      groups,
+    );
   // eslint-disable-next-line react-hooks/exhaustive-deps -- openSig es el disparador, igual que en las listas por horario
   }, [mapPins, timeBasedBiz, activeCity, isOpen, openSig, userCoords]);
+
+  // Registrar lo pintado para que la siguiente oleada no lo intercambie.
+  React.useEffect(() => {
+    if (timeBasedListsMemo.timeList.length > 0) {
+      stableTimeRef.current = {
+        key: `${activeCity}|${timeBasedListsMemo.slotKey}`,
+        ids: timeBasedListsMemo.timeList.map((b) => b.id),
+      };
+    }
+  }, [timeBasedListsMemo, activeCity]);
+  React.useEffect(() => {
+    if (antojosGroups.length > 0) {
+      stableAntojosRef.current = { key: activeCity, value: snapshotAntojoGroups(antojosGroups) };
+    }
+  }, [antojosGroups, activeCity]);
 
   const activeBannersMemo = React.useMemo(() => {
     const today = todayUtc;
@@ -514,11 +549,11 @@ export default function HomeView({ isBackground }) {
                     const batchClass = isNewBatch ? 'load-more-in' : isInitialBatch ? 'cascade-in' : undefined;
                     const batchStyle = { paddingBottom: 14, ...(isNewBatch ? { animationDelay: `${loadMoreDelayS(index - newBatchFrom)}s` } : isInitialBatch ? { animationDelay: `${cascadeDelayS(index)}s` } : {}) };
                     if (["premium", "elite", "fideliza"].includes(b.plan)) {
-                      return <div key={b.id} className={batchClass} style={batchStyle}><FeaturedCard b={b} T={T} dark={dark} isFav={favIds.includes(b.id)} toggleFav={toggleFav} onTap={handleCardTap} goWhatsApp={goWhatsApp} goDir={goDir} doShare={doShare} distStr={distStr} realFavs={globalFavCounts[b.id] || 0} /></div>;
+                      return <div key={b.id} className={batchClass} style={batchStyle}><FeaturedCard b={b} T={T} dark={dark} isFav={favIds.includes(b.id)} toggleFav={toggleFav} onTap={handleCardTap} goWhatsApp={goWhatsApp} goDir={goDir} doShare={doShare} distStr={distStr} realFavs={globalFavCounts[b.id] || 0} revealInstant={isInitialBatch} /></div>;
                     } else if (["destacado", "pro"].includes(b.plan)) {
-                      return <div key={b.id} className={batchClass} style={batchStyle}><DestacadoCard b={b} T={T} dark={dark} isFav={favIds.includes(b.id)} toggleFav={toggleFav} onTap={handleCardTap} distStr={distStr} realFavs={globalFavCounts[b.id] || 0} /></div>;
+                      return <div key={b.id} className={batchClass} style={batchStyle}><DestacadoCard b={b} T={T} dark={dark} isFav={favIds.includes(b.id)} toggleFav={toggleFav} onTap={handleCardTap} distStr={distStr} realFavs={globalFavCounts[b.id] || 0} revealInstant={isInitialBatch} /></div>;
                     } else {
-                      return <div key={b.id} className={batchClass} style={batchStyle}><CompactCard b={b} T={T} dark={dark} isFav={favIds.includes(b.id)} toggleFav={toggleFav} onTap={handleCardTap} distStr={distStr} realFavs={globalFavCounts[b.id] || 0} /></div>;
+                      return <div key={b.id} className={batchClass} style={batchStyle}><CompactCard b={b} T={T} dark={dark} isFav={favIds.includes(b.id)} toggleFav={toggleFav} onTap={handleCardTap} distStr={distStr} realFavs={globalFavCounts[b.id] || 0} revealInstant={isInitialBatch} /></div>;
                     }
                   })}
                   {dbReady && businessListReady && showAllSearchResults && hasMore && (
@@ -761,11 +796,11 @@ export default function HomeView({ isBackground }) {
                     const batchStyle = { paddingBottom: 14, ...(isNewBatch ? { animationDelay: `${loadMoreDelayS(index - newBatchFrom)}s` } : isInitialBatch ? { animationDelay: `${cascadeDelayS(index)}s` } : {}) };
 
                     if (["premium", "elite", "fideliza"].includes(b.plan)) {
-                      return <div className={batchClass} style={batchStyle}><FeaturedCard b={b} T={T} dark={dark} isFav={favIds.includes(b.id)} toggleFav={toggleFav} onTap={handleCardTap} goWhatsApp={goWhatsApp} goDir={goDir} doShare={doShare} distStr={distStr} realFavs={globalFavCounts[b.id] || 0} /></div>;
+                      return <div className={batchClass} style={batchStyle}><FeaturedCard b={b} T={T} dark={dark} isFav={favIds.includes(b.id)} toggleFav={toggleFav} onTap={handleCardTap} goWhatsApp={goWhatsApp} goDir={goDir} doShare={doShare} distStr={distStr} realFavs={globalFavCounts[b.id] || 0} revealInstant={isInitialBatch} /></div>;
                     } else if (["destacado", "pro"].includes(b.plan)) {
-                      return <div className={batchClass} style={batchStyle}><DestacadoCard b={b} T={T} dark={dark} isFav={favIds.includes(b.id)} toggleFav={toggleFav} onTap={handleCardTap} distStr={distStr} realFavs={globalFavCounts[b.id] || 0} /></div>;
+                      return <div className={batchClass} style={batchStyle}><DestacadoCard b={b} T={T} dark={dark} isFav={favIds.includes(b.id)} toggleFav={toggleFav} onTap={handleCardTap} distStr={distStr} realFavs={globalFavCounts[b.id] || 0} revealInstant={isInitialBatch} /></div>;
                     } else {
-                      return <div className={batchClass} style={batchStyle}><CompactCard b={b} T={T} dark={dark} isFav={favIds.includes(b.id)} toggleFav={toggleFav} onTap={handleCardTap} distStr={distStr} realFavs={globalFavCounts[b.id] || 0} /></div>;
+                      return <div className={batchClass} style={batchStyle}><CompactCard b={b} T={T} dark={dark} isFav={favIds.includes(b.id)} toggleFav={toggleFav} onTap={handleCardTap} distStr={distStr} realFavs={globalFavCounts[b.id] || 0} revealInstant={isInitialBatch} /></div>;
                     }
                   }}
                   components={{

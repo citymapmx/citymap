@@ -47,6 +47,13 @@ const OptimizedImage = memo(({
     return getThumbSrcSet(src, srcSetWidths, hForMax);
   }, [src, srcSetWidths, heightRequest, widthRequest]);
   const [loadedSrc, setLoadedSrc] = React.useState(null);
+  // Foto ya en la caché del navegador (14 dic 2026, parpadeos): al
+  // remontarse (Virtuoso recicla filas, la sección vuelve del
+  // keep-alive, la misma foto en otra sección) el <img> arrancaba en
+  // opacidad 0 aunque la imagen ya estuviera descargada, y aparecía
+  // de golpe al dispararse onLoad. Si al montar ya está completa, se
+  // pinta directa en opaco, sin fundido ni parpadeo.
+  const [instantSrc, setInstantSrc] = React.useState(null);
   const [retrySrc, setRetrySrc] = React.useState(null);
   const [failedSrc, setFailedSrc] = React.useState(null);
   // Fotos con CORS (13 dic 2026, opción A): crossOrigin="anonymous"
@@ -59,13 +66,21 @@ const OptimizedImage = memo(({
   const [noCorsSrc, setNoCorsSrc] = React.useState(null);
   const displaySrc = retrySrc === optimizedSrc ? src : optimizedSrc;
   const crossOrigin = noCorsSrc === optimizedSrc ? undefined : photoCrossOrigin(displaySrc);
-  const loaded = loadedSrc === optimizedSrc || globalLoadedImages.has(optimizedSrc);
+  const instant = instantSrc === optimizedSrc;
+  const loaded = instant || loadedSrc === optimizedSrc || globalLoadedImages.has(optimizedSrc);
+  const imgRef = React.useCallback((node) => {
+    if (node && node.complete && node.naturalWidth > 0) {
+      globalLoadedImages.add(optimizedSrc);
+      setInstantSrc(optimizedSrc);
+    }
+  }, [optimizedSrc]);
   const fallback = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400"><rect width="600" height="400" fill="#e8ecf0"/><path d="M240 240l44-52 34 35 24-26 32 43z" fill="#a4afbb"/><circle cx="335" cy="164" r="15" fill="#a4afbb"/></svg>');
   
   if (!src) return null;
 
   return (
     <img
+      ref={imgRef}
       src={failedSrc === optimizedSrc ? fallback : displaySrc}
       alt={alt}
       crossOrigin={crossOrigin}
@@ -77,7 +92,7 @@ const OptimizedImage = memo(({
       className={className}
       style={{
         opacity: priority ? 1 : (loaded ? 1 : 0),
-        transition: (priority || loaded) ? "none" : "opacity 0.2s ease-out",
+        transition: (priority || instant) ? "none" : "opacity 0.2s ease-out",
         backgroundColor: "transparent",
         transform: "translateZ(0)",
         // will-change solo mientras carga (11 dic 2026, auditoría de

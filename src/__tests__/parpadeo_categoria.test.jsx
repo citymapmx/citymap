@@ -33,7 +33,7 @@ describe('parpadeo al entrar a una categoría', () => {
     const card = read('../components/cards/BusinessCard.jsx');
     // reveal sigue en true por defecto y envuelve la tarjeta en Reveal fadeOnly.
     expect(card).toContain('reveal = true');
-    expect(card).toContain('<Reveal fadeOnly>');
+    expect(card).toContain('<Reveal fadeOnly revealKey=');
     // La lista de categoría no desactiva el fundido por tarjeta.
     const home = read('../views/HomeView.jsx');
     expect(home).not.toContain('reveal={false}');
