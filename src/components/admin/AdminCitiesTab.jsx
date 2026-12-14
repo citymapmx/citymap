@@ -6,6 +6,7 @@ import FI from './FI';
 import Uploader from '../Uploader';
 import OptimizedImage from '../ui/OptimizedImage';
 import { cloudDelete } from '../../lib/supabase.js';
+import { syncCityPhotoInLocalCaches } from '../../lib/cityHeroImages.js';
 import { COUNTRY_NAMES, COUNTRY_FLAGS } from '../../lib/domain.js';
 
 export default function AdminCitiesTab({
@@ -25,6 +26,10 @@ export default function AdminCitiesTab({
   const syncCityPhoto = async (city, bgImage) => {
     const store = useDataStore.getState();
     store.setCities((prev) => prev.map((c) => (c.id === city.id ? { ...c, bg_image: bgImage } : c)));
+    // Y la caché local cg_data_* (`ci`): al reabrir la app el inicio
+    // pinta desde ahí antes de revalidar, así que sin esto la foto
+    // borrada reaparecía al reabrir (14 dic 2026, Tepic).
+    try { syncCityPhotoInLocalCaches(localStorage, city.id, bgImage); } catch { /* sin storage, revalida la red */ }
     await store.refreshCities(true);
   };
   const [cityForm, setCityForm] = useState(null);

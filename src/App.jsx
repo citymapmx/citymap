@@ -559,15 +559,13 @@ export default function CityGuide() {
   // getT(dark) construye un objeto nuevo en cada llamada: sin memo, T
   // invalidaría el appContextValue memoizado en cada render.
   const T = useMemo(() => getT(dark), [dark]);
-  // Rapidez H9 (10 dic 2026): el héroe por ciudad tiene URL fija por slug
-  // (cityHeroImages.js, foto de cities.bg_image): en frío ya se conoce
-  // al resolver la ciudad de la URL, sin esperar a la oleada de `cities`
-  // (antes el héroe se pedía a los 12,3 s y era el LCP). Si `cities` trae
-  // otra URL (el fondo cambió en base), manda la de base y el enlace se
-  // reemplaza solo.
-  // Si la fila de la ciudad ya se conoce manda su bg_image, incluido
-  // null (foto borrada en Admin = sin foto, 14 dic 2026); el snapshot
-  // de URL fija solo cubre el arranque sin fila todavía.
+  // Héroe sin foto de respaldo (14 dic 2026, Jonathan borró la foto
+  // de Tepic en Admin y salía otra de la catedral): manda solo el
+  // bg_image de la fila de la ciudad activa; sin fila o con
+  // bg_image null/vacío no hay foto. El snapshot fijo por slug de
+  // la rapidez H9 se quitó entero: resucitaba fotos borradas en
+  // frío y si la oleada de `cities` fallaba. La precarga de abajo
+  // se dispara en cuanto `cities` llega (red o caché local).
   const cityImg = resolveCityHeroImage(cities, activeCity);
   // El encabezado de la ciudad tiene la foto de fondo. En el inicio la
   // barra superior se ve desde el primer momento: nació sólida el 11 dic
