@@ -54,7 +54,6 @@ export default function CityArrivalSplash({
 
   useEffect(() => {
     if (phase !== "enter" || !enabled) return;
-    let exitTimer;
     let closing = false;
     const inspect = () => {
       const elapsed = Date.now() - startedAt.current;
@@ -68,15 +67,23 @@ export default function CityArrivalSplash({
       setIssue(Boolean(error));
       if (!closing && shouldExitSplash({ready, error, visual, elapsedMs: elapsed})) {
         closing = true;
-        exitTimer = setTimeout(() => setPhase("exit"), 100);
+        // Sin timer de salida (14 dic 2026, cambio de ciudad
+        // pesado): antes la salida esperaba 100 ms extra tras
+        // cumplir el gate y el sondeo cada 300 ms añadía hasta
+        // otros 300 ms de pantalla negra con todo ya listo. El
+        // mínimo de 600 ms y el tope de 3 s no se tocan: el splash
+        // sigue saliendo solo con la ciudad presentable.
+        setPhase("exit");
       }
     };
     inspect();
-    if (error) return () => clearTimeout(exitTimer);
-    const interval = setInterval(inspect, 300);
+    if (error) return undefined;
+    // Sondeo fino solo mientras el splash está puesto (máx. el
+    // tope de 3 s en el caso normal): la salida cae pegada al
+    // mínimo o a la última foto visible, no al siguiente tick.
+    const interval = setInterval(inspect, 100);
     return () => {
       clearInterval(interval);
-      clearTimeout(exitTimer);
     };
   }, [phase, ready, error, enabled, citySlug]);
 

@@ -17,6 +17,11 @@
 // frena Panel/Actividad. La paginación de actividad además pide las
 // páginas en paralelo especulativo, como ya hacen los precios del
 // carrusel de menús (lib/menuCarousel.js).
+//
+// Y desde el 14 dic 2026 ni siquiera se descargan las tablas que
+// ninguna pestaña abierta lee (missingAdminTables): abrir el Admin
+// en Inicio cuesta cero consultas; cada pestaña pide las suyas al
+// abrirse, una vez por sesión del panel.
 
 // Tablas que lee cada pestaña del Admin. Inicio (welcome) y Push no
 // leen datos de `data`: entran sin esperar la oleada.
@@ -39,6 +44,27 @@ export const ADMIN_TAB_TABLES = {
   analytics: ["businesses", "analytics", "reservations"],
   push: [],
 };
+
+// Tablas que faltan por pedir para una pestaña (14 dic 2026,
+// rendimiento general): el Admin ya pintaba progresivo (#739),
+// pero al abrir seguía DESCARGANDO las 13 tablas (277 KB en el
+// cable / 1,66 MB de JSON medidos el 13 dic, más la actividad
+// paginada) aunque Inicio no lee ninguna. En gama baja esa oleada
+// competía con todo lo demás y dejaba el teléfono pesado un buen
+// rato tras cerrar el Admin. Ahora cada pestaña pide solo las
+// suyas al abrirse, una vez por sesión del panel; las ya pedidas
+// no se repiten al volver a la pestaña. Panel (dashboard) lee la
+// actividad COMPLETA (analytics-all): pedir además los 90 días
+// era descargar la misma tabla dos veces, así que su hueco de
+// "analytics" se cubre con "analytics-all".
+export function missingAdminTables(tab, requestedTables) {
+  const needed = ADMIN_TAB_TABLES[tab];
+  if (!needed || needed.length === 0) return [];
+  const requested = requestedTables instanceof Set ? requestedTables : new Set(requestedTables || []);
+  return needed
+    .filter((t) => !requested.has(t))
+    .map((t) => (tab === "dashboard" && t === "analytics" ? "analytics-all" : t));
+}
 
 // ¿Ya llegaron todas las tablas que lee esta pestaña? `loadedTables`
 // es un Set (o arreglo) de nombres de tabla ya publicados. Una

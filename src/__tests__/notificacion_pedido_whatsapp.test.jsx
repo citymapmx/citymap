@@ -84,10 +84,12 @@ describe('notificación «Pedido por WhatsApp» en Notificaciones de Admin', () 
     expect(lib).toContain('sb.get("analytics"');
     expect(lib).toContain('event_type=eq.menu_order');
     expect(lib).toContain('buildAdminNotifItems');
-    // Si la lectura de pedidos falla, la lista sigue con lo demás.
-    expect(lib).toMatch(/event_type=eq\.menu_order[^)]*\)\.catch\(\(\) => \[\]\)/);
+    // Si la lectura de pedidos falla, la lista sigue con lo demás
+    // (readSource captura por fuente; 14 dic 2026).
+    expect(lib).toContain("readSource('orders', sb.get(\"analytics\"");
+    expect(lib).toContain('businesses(name,city_slug)');
     const src = read('../components/AdminNotifs.jsx');
-    expect(src).toContain('loadAdminNotifItems(sb)');
+    expect(src).toContain('loadAdminNotifItems(sb, {');
   });
 
   it('menu_order se cuenta al confirmar el envío, una sola vez, y su fallo no bloquea', () => {
