@@ -1812,9 +1812,10 @@ useEffect(() => {
        IntersectionObserver). El look no cambia: al volver a verse, el
        barrido sigue igual; solo no gasta composición fuera de vista. */
     .card-shine-paused .card-shine::after, .card-shine.card-shine-paused::after { animation-play-state: paused; }
-    /* Inicio tapado por la ficha (13 dic 2026): HomeView pone
-       .home-covered y toda animación CSS de adentro se congela;
-       los autoplay JS pausan por useInViewport + animationPause. */
+    /* Vista keep-alive tapada o en fondo (13 dic 2026): Inicio,
+       Eventos y Revista ponen .home-covered y toda animación CSS de
+       adentro se congela; los autoplay JS pausan por useInViewport +
+       animationPause. */
     .home-covered *, .home-covered *::before, .home-covered *::after { animation-play-state: paused !important; }
     @media (prefers-reduced-motion: reduce) { .card-shine::after { animation: none; display: none; } }
   `;

@@ -1,4 +1,4 @@
-import { Suspense, useState, useEffect } from 'react';
+import { Suspense, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { lazyWithTimeout } from '../lib/lazyWithTimeout.js';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
@@ -11,6 +11,7 @@ import { isDirectCategorySegments } from '../lib/categoryRouting.js';
 import { isBookingPath } from '../lib/bookingLink.js';
 import { isMenuPath } from '../lib/menuRoute.js';
 import { homeKeepAliveState } from '../lib/homeKeepAlive.js';
+import { parseEventsPath, eventsKeepAliveState } from '../lib/eventsKeepAlive.js';
 
 // La carga de las rutas NO es la pantalla negra de marca (BrandSplash):
 // al navegar se ven los tres puntos sobre el fondo de la página, sin
@@ -183,6 +184,43 @@ export default function AppRouter(props) {
   const homeKeepAlive = homeKeepAliveState({ showHomeView, isGlobalHome, showDetail, homeMounted });
   useEffect(() => { if (homeKeepAlive.visible && !homeMounted) setHomeMounted(true); }, [homeKeepAlive.visible, homeMounted]);
 
+  // ── EVENTOS (keep-alive) ──────────────────────────────────────────
+  // EventsView se mantiene montada una vez visitada, como el inicio
+  // (#718): al regresar de la ficha de un evento no salen los tres
+  // puntos ni se pierde la posición, y salir a otra sección y volver
+  // no remonta la lista (13 dic 2026, Jonathan). La ruta se lee de
+  // contentLocation: bajo la ficha abierta desde Eventos, el fondo
+  // sigue siendo Eventos y la vista queda visible e inert detrás.
+  // En enlace frío a una ficha sin pasar por Eventos no se monta.
+  const isEventsPath = Boolean(parseEventsPath(contentLocation.pathname));
+  const [eventsMounted, setEventsMounted] = useState(isEventsPath);
+  const eventsKeepAlive = eventsKeepAliveState({ isEventsPath, showDetail, eventsMounted });
+  useEffect(() => { if (eventsKeepAlive.visible && !eventsMounted) setEventsMounted(true); }, [eventsKeepAlive.visible, eventsMounted]);
+
+  // Posición de Eventos al abrir la ficha: con la vista montada la
+  // página no se acorta y el scroll no debería moverse, pero el
+  // modal bloquea el scroll del body y algún navegador lo recorta al
+  // cerrar; se guarda al abrir y se repone al cerrar, antes de
+  // pintar, para regresar exactamente donde estaba la tarjeta
+  // aunque estuviera muy abajo. Salir a otra sección sin ficha lo
+  // olvida: volver por la pestaña entra arriba, como el inicio.
+  const eventsScrollYRef = useRef(null);
+  useLayoutEffect(() => {
+    if (eventsKeepAlive.visible && showDetail) {
+      if (eventsScrollYRef.current === null && typeof window !== 'undefined') {
+        eventsScrollYRef.current = window.scrollY;
+      }
+    } else if (eventsKeepAlive.visible && !showDetail) {
+      const savedY = eventsScrollYRef.current;
+      eventsScrollYRef.current = null;
+      if (savedY !== null && typeof window !== 'undefined' && Math.abs(window.scrollY - savedY) > 1) {
+        window.scrollTo(0, savedY);
+      }
+    } else if (!eventsKeepAlive.visible && !showDetail) {
+      eventsScrollYRef.current = null;
+    }
+  }, [eventsKeepAlive.visible, showDetail]);
+
   // Show detail overlay on top of HomeView
   return (
     <ErrorBoundary resetKey={pathname} hasCachedContent={homeCacheAvailable}>
@@ -212,19 +250,47 @@ export default function AppRouter(props) {
           </Suspense>
         )}
 
-      <Suspense fallback={<LoaderFallback/>}>
-
-        {/* ── REVISTA (keep-alive) ────────────────────────────────────
-            Montada una vez visitada y oculta al salir, para que las fotos
-            queden en caché y no parpadeen al volver a la sección.
+        {/* ── EVENTOS (keep-alive) ────────────────────────────────────
+            Montada una vez visitada y oculta al salir, en su propio
+            Suspense fuera del de las demás rutas: regresar de la
+            ficha de un evento pinta la lista que ya hay, en la misma
+            posición y sin tres puntos (13 dic 2026, Jonathan). Antes
+            vivía en <Routes> bajo el Suspense compartido y la carga
+            del overlay de detalle la desmontaba. En enlace frío a
+            una ficha sin pasar por Eventos no se monta detrás.
         ──────────────────────────────────────────────────────────────── */}
-        {revistaMounted && (
-          <div style={{ display: isRevistaPath ? undefined : 'none' }} inert={isRevistaPath && showDetail ? true : undefined}>
-            <TripsView T={T} dark={dark} navigate={navigate} mapPins={mapPins} activeCity={activeCity} cities={cities} user={user} userCoords={userCoords} profile={profile} routeCity={revistaRoute?.city || undefined} routeSlug={revistaRoute?.slug || undefined} initialPlanId={initialPlanParam?.current} initialJoinToken={initialJoinParam?.current} onInitialPlanOpened={() => { if(initialPlanParam) initialPlanParam.current = null; if(initialJoinParam) initialJoinParam.current = null; }} />
+        {eventsKeepAlive.shouldMount && (
+          <div style={{ display: eventsKeepAlive.visible ? undefined : 'none' }} inert={eventsKeepAlive.visible && showDetail ? true : undefined}>
+            <Suspense fallback={<LoaderFallback/>}>
+              <EventsView isBackground={eventsKeepAlive.background} />
+            </Suspense>
           </div>
         )}
 
-        {/* ── DETAIL OVERLAY ────────────────────────────────────────── */}
+        {/* ── REVISTA (keep-alive) ────────────────────────────────────
+            Montada una vez visitada y oculta al salir, para que las fotos
+            queden en caché y no parpadeen al volver a la sección. En
+            su propio Suspense (13 dic 2026): dentro del compartido,
+            la carga del overlay de detalle la desmontaba igual que a
+            Eventos. Tapada u oculta, .home-covered pausa su CSS.
+        ──────────────────────────────────────────────────────────────── */}
+        {revistaMounted && (
+          <div className={!isRevistaPath || showDetail ? 'home-covered' : undefined} style={{ display: isRevistaPath ? undefined : 'none' }} inert={isRevistaPath && showDetail ? true : undefined}>
+            <Suspense fallback={<LoaderFallback/>}>
+              <TripsView T={T} dark={dark} navigate={navigate} mapPins={mapPins} activeCity={activeCity} cities={cities} user={user} userCoords={userCoords} profile={profile} routeCity={revistaRoute?.city || undefined} routeSlug={revistaRoute?.slug || undefined} initialPlanId={initialPlanParam?.current} initialJoinToken={initialJoinParam?.current} onInitialPlanOpened={() => { if(initialPlanParam) initialPlanParam.current = null; if(initialJoinParam) initialJoinParam.current = null; }} />
+            </Suspense>
+          </div>
+        )}
+
+        {/* ── DETAIL OVERLAY ──────────────────────────────────────────
+            En su propio Suspense (13 dic 2026): compartido con las
+            demás rutas, la primera carga de DetailView sustituía
+            todo el subárbol por los tres puntos y desmontaba la
+            sección de fondo (Eventos/Revista/Perfil), perdiendo su
+            estado y el scroll. Aislado, el cargador queda bajo la
+            sección ya pintada y la ficha aparece encima al llegar.
+        ──────────────────────────────────────────────────────────────── */}
+        <Suspense fallback={<LoaderFallback/>}>
         <AnimatePresence>
           {showDetail && (
             <Routes location={location} key="detail-overlay">
@@ -244,6 +310,9 @@ export default function AppRouter(props) {
             </Routes>
           )}
         </AnimatePresence>
+        </Suspense>
+
+      <Suspense fallback={<LoaderFallback/>}>
 
         {/* ── ALL OTHER ROUTES (non-home, non-detail) ───────────────── */}
         {!showHomeView && (!showDetail || background) && (
@@ -262,11 +331,13 @@ export default function AppRouter(props) {
             
             <Route path="/mapa" element={<MapView />} />
             <Route path="/mapa/:city" element={<MapView />} />
-            <Route path="/eventos" element={<EventsView />} />
-            <Route path="/eventos/:city" element={<EventsView />} />
+            {/* Eventos vive fuera de <Routes> (keep-alive); estas rutas
+                solo evitan que el "*" de abajo redirija a "/". */}
+            <Route path="/eventos" element={null} />
+            <Route path="/eventos/:city" element={null} />
             <Route path="/tours" element={<ToursView T={T} dark={dark} navigate={navigate} cities={cities} />} />
-            <Route path="/explorar" element={<EventsView />} />
-            <Route path="/explorar/:city" element={<EventsView />} />
+            <Route path="/explorar" element={null} />
+            <Route path="/explorar/:city" element={null} />
             {/* The legacy "Planes" section was removed: these URLs must answer 404 (no redirect). */}
             <Route path="/planes" element={<NotFoundView />} />
             <Route path="/planes/*" element={<NotFoundView />} />
