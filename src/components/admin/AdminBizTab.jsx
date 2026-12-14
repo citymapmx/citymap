@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import Icon from '../ui/Icon';
 import Uploader from '../Uploader';
 import OptimizedImage from '../ui/OptimizedImage';
@@ -13,11 +13,16 @@ import { normalizeSchedule } from '../../lib/scheduleFormat.js';
 import { useGMaps } from "../GMap.jsx";
 import CheckConfirmacion from '../CheckConfirmacion.jsx';
 import { canReceivePanelOrders } from '../../lib/menuOrders.js';
+import { lazyWithTimeout } from '../../lib/lazyWithTimeout.js';
+import ErrorBoundary from '../ErrorBoundary.jsx';
 
 // Pedidos/clientes del negocio para admin (14 dic 2026): el mismo
 // panel del dueño, lazy. Sirve para negocios aún sin dueño reclamado:
 // sus pedidos al panel solo los ve admin hasta que se reclamen.
-const OwnerOrdersPanel = lazy(() => import('../owner/OwnerOrdersPanel.jsx'));
+// lazyWithTimeout como en AccountView: React.lazy pelado guardaba
+// para siempre el fallo si el chunk viejo ya no existía tras un
+// despliegue y el panel no abría nunca (14 dic 2026 noche).
+const OwnerOrdersPanel = lazyWithTimeout(() => import('../owner/OwnerOrdersPanel.jsx'));
 
 export default function AdminBizTab({
   data,
@@ -548,9 +553,11 @@ export default function AdminBizTab({
       </div>
     </div>}
     {ordersBiz && (
-      <Suspense fallback={null}>
-        <OwnerOrdersPanel biz={ordersBiz} T={T} toast$={onToast} onClose={() => setOrdersBiz(null)} />
-      </Suspense>
+      <ErrorBoundary autoRetry={false}>
+        <Suspense fallback={null}>
+          <OwnerOrdersPanel biz={ordersBiz} T={T} toast$={onToast} onClose={() => setOrdersBiz(null)} />
+        </Suspense>
+      </ErrorBoundary>
     )}
     </>
   );
