@@ -15,7 +15,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { readFileSync } from 'node:fs';
 import HomeHero from '../components/home/HomeHero.jsx';
 import MiniRouletteWheel from '../components/home/MiniRouletteWheel.jsx';
-import { HERO_SUBTITLE_POOLS, WEATHER_SUBTITLE_POOLS } from '../lib/heroSubtitle.js';
+import { CITY_SUBTITLE_POOLS, HERO_SUBTITLE_POOLS, WEATHER_SUBTITLE_POOLS } from '../lib/heroSubtitle.js';
 import { TRANSLATIONS } from '../lib/i18n.js';
 import { EN_TRANSLATIONS } from '../lib/i18n-en.js';
 import { getT } from '../lib/constants.js';
@@ -29,11 +29,13 @@ const wheel = read('../components/home/MiniRouletteWheel.jsx');
 const todas = [
   ...Object.values(HERO_SUBTITLE_POOLS).flatMap((p) => [...p.weekend, ...p.weekday]),
   ...Object.values(WEATHER_SUBTITLE_POOLS).flat(),
+  // Frases por ciudad (14 dic 2026): mismo límite de una línea.
+  ...Object.values(CITY_SUBTITLE_POOLS).flatMap((p) => Object.values(p).flat()),
 ];
 
 describe('frases cortas: frase + clima caben en una línea', () => {
-  it('las 85 frases miden máximo 24 caracteres en ES e inglés', () => {
-    expect(todas).toHaveLength(85);
+  it('las 85 genéricas y las de ciudad miden máximo 24 caracteres en ES e inglés', () => {
+    expect(todas.length).toBeGreaterThan(85);
     for (const { key, es } of todas) {
       expect(es.length, `${key} ES: ${es}`).toBeLessThanOrEqual(24);
       expect(TRANSLATIONS.es[key], key).toBe(es);

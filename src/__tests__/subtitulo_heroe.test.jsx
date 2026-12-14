@@ -243,7 +243,9 @@ describe('subtítulo en inglés cuando el idioma activo es inglés', () => {
     // Tanda 3 (hallazgo 8): el hero se suscribe al texto resultante;
     // el selector captura t/clima/zona vigentes, así el diccionario
     // diferido entra en cuanto llega, sin repintar cada minuto.
-    expect(src).toContain('getHeroSubtitle(t, s.now, { ...opts, weather })');
+    // Desde el 14 dic 2026 también pasa la ciudad (frases con
+    // identidad local, ver frases_pildora_por_ciudad.test.jsx).
+    expect(src).toContain('getHeroSubtitle(t, s.now, { ...opts, weather, citySlug: activeCity, cityName })');
     expect(src).not.toContain('useMemo(() => getHeroSubtitle(t)');
   });
 
