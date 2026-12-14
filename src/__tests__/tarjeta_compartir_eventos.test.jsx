@@ -613,18 +613,17 @@ describe('tarjeta para compartir el evento: cableado', () => {
     expect(modal).toContain('eventUrl(ev, window.location.origin)');
   });
 
-  it('la hoja es la misma centrada de los negocios, con Historia y Post y selector de tema', () => {
-    // El Post volvió el 11 nov 2026: la hoja lista los dos formatos
-    // (Historia/Post) y los dos temas (Oscura/Clara) como botones.
-    expect(sheet).toContain('EVENT_SHARE_CARD_FORMAT_LIST');
-    expect(sheet).toContain('Post IG');
-    expect(sheet).toContain('formatId');
-    expect(sheet).toContain('EVENT_SHARE_CARD_THEME_LIST.map');
-    expect(sheet).toContain('Oscura');
-    expect(sheet).toContain('Clara');
-    expect(sheet).toContain('Fondo oscuro');
-    expect(sheet).toContain('Fondo claro');
-    expect(sheet).toContain('EVENT_SHARE_CARD_FORMAT_LIST.find((f) => f.id === formatId)');
+  it('la hoja es la misma centrada de los negocios, con el carrusel de opciones', () => {
+    // Carrusel (13 dic 2026, Jonathan): fuera los selectores sueltos
+    // de formato/tema/estilo; cada tarjeta ya combina Historia/Post,
+    // Oscura/Clara y Póster libre, con descripción de uso abajo.
+    expect(sheet).toContain('EVENT_SHARE_CARD_OPTION_LIST');
+    expect(sheet).toContain('Desliza para ver las opciones');
+    expect(sheet).toContain('{option.description}');
+    expect(sheet).not.toContain('setFormatId');
+    expect(sheet).not.toContain('setThemeId');
+    expect(sheet).not.toContain('setStyleId');
+    expect(sheet).toContain('EVENT_SHARE_CARD_FORMAT_LIST.find((f) => f.id === option.formatId)');
     expect(sheet).toContain('Compartir imagen');
     expect(sheet).toContain('Compartir enlace');
     expect(sheet).toContain("e?.name === 'AbortError'");
@@ -757,13 +756,11 @@ describe('tarjeta para compartir el evento: Post de vuelta, sin descripción (11
     expect(storyHtml).not.toContain('Exposición de tatuajes');
   });
 
-  it('la hoja ofrece Post: Historia y Post con sus medidas, y el archivo de Post lleva -post', () => {
+  it('la hoja ofrece Post en el carrusel con sus medidas, y el archivo de Post lleva -post', () => {
     const sheet = read('../components/EventShareCardSheet.jsx');
-    expect(sheet).toContain('EVENT_SHARE_CARD_FORMAT_LIST');
-    expect(sheet).toContain('Post IG');
-    expect(sheet).toContain('{f.width} × {f.height}');
-    expect(sheet).toContain('formatId');
-    expect(sheet).toContain('EVENT_SHARE_CARD_FORMAT_LIST.find((f) => f.id === formatId)');
+    expect(sheet).toContain('EVENT_SHARE_CARD_OPTION_LIST');
+    expect(sheet).toContain('{option.sizeLabel}');
+    expect(sheet).toContain('EVENT_SHARE_CARD_FORMAT_LIST.find((f) => f.id === option.formatId)');
     expect(eventShareCardFileName(CONCIERTO)).toBe(
       'citymap-evento-carlos-rivera-fiestas-de-octubre.png',
     );
@@ -892,14 +889,12 @@ describe('tarjeta para compartir el evento: versión Clara', () => {
     expect(html).toContain('/badges/google-play.svg');
   });
 
-  it('la hoja ofrece Clara como opción junto a Oscura', () => {
+  it('la hoja ofrece Clara como tarjetas del carrusel junto a Oscura', () => {
     const sheet = read('../components/EventShareCardSheet.jsx');
-    expect(sheet).toContain('EVENT_SHARE_CARD_THEME_LIST.map');
-    expect(sheet).toContain("useState('oscura')");
-    expect(sheet).toContain('{t.label}');
-    expect(sheet).toContain('Fondo oscuro');
-    expect(sheet).toContain('Fondo claro');
+    expect(sheet).toContain('EVENT_SHARE_CARD_OPTION_LIST');
+    expect(sheet).toContain('theme: o.themeId');
     expect(sheet).toContain('theme: themeId');
+    expect(sheet).not.toContain('setThemeId');
   });
 });
 
@@ -1068,9 +1063,9 @@ describe('tarjeta para compartir el evento: foto reposicionable (11 nov 2026)', 
     expect(sheet).toContain('onPointerDown');
     expect(sheet).toContain('onPointerMove');
     expect(sheet).toContain('onPointerUp');
-    expect(sheet).toContain("touchAction: canDragPhoto ? 'none' : 'auto'");
+    expect(sheet).toContain("touchAction: 'none'");
     expect(sheet).toContain('setPointerCapture');
-    expect(sheet).toContain('Arrastra la foto para ajustar su posición');
+    expect(sheet).toContain('Arrastra la foto hacia arriba o abajo para ajustar su posición');
     expect(sheet).toContain('Centrar foto');
     expect(sheet).toContain('setPhotoOffset({ x: 0, y: 0 })');
     expect(sheet).toContain('clampPhotoOffset');
@@ -1718,52 +1713,36 @@ describe('tarjeta para compartir el evento: Póster libre (10 dic 2026)', () => 
   });
 });
 
-describe('tarjeta para compartir el evento: selector de estilo en la hoja (10 dic 2026)', () => {
+describe('tarjeta para compartir el evento: carrusel de opciones en la hoja (13 dic 2026)', () => {
   const sheet = read('../components/EventShareCardSheet.jsx');
 
-  it('la hoja ofrece «Estilo» solo con los 2 estilos en chips con scroll, sin Automático', () => {
-    expect(sheet).toContain('Estilo');
-    expect(sheet).toContain('EVENT_SHARE_CARD_STYLE_LIST');
-    expect(sheet).toContain("useState('festival')");
-    expect(sheet).toContain('setStyleId');
-    expect(sheet).toContain("overflowX: 'auto'");
-    // Los 2 estilos salen de la lista, no hardcodeados uno por uno.
-    expect(sheet).toContain('EVENT_SHARE_CARD_STYLE_LIST.map');
-    // Sin chip «Automático» (borrado el 10 dic 2026, Jonathan): ni el
-    // chip, ni el estado 'auto', ni el sufijo viejo.
+  it('la hoja desliza entre opciones combinadas, sin selectores ni Automático', () => {
+    // Jonathan (13 dic 2026): la selección era confusa; ahora es un
+    // carrusel que se desliza, con la descripción de uso abajo.
+    expect(sheet).toContain('EVENT_SHARE_CARD_OPTION_LIST');
+    expect(sheet).toContain('Desliza para ver las opciones');
+    expect(sheet).toContain('{option.description}');
+    expect(sheet).not.toContain('setFormatId');
+    expect(sheet).not.toContain('setThemeId');
+    expect(sheet).not.toContain('setStyleId');
     expect(sheet).not.toContain('Automático');
     expect(sheet).not.toContain("useState('auto')");
     expect(sheet).not.toContain('key="auto"');
-    expect(sheet).not.toContain('Automático ·');
-    expect(sheet).not.toContain('EVENT_SHARE_CARD_STYLE_LIST.find((s) => s.id === autoStyle)');
   });
 
   it('la vista previa de Póster libre crece con la proporción real del póster (sin recorte)', () => {
-    // Causa raíz del recorte (captura de Jonathan, 10 dic 2026): la
-    // hoja calculaba el alto de la vista previa con el 4:5 por
-    // defecto y la plantilla crecía a la proporción real al cargar la
-    // foto, así el hueco con overflow oculto cortaba el pie por abajo.
-    // La plantilla sube la proporción medida a la hoja (onPhotoAspect)
-    // y el dato la lleva para que el hueco use el alto real.
     expect(sheet).toContain('onPhotoAspect');
     expect(sheet).toContain('const [photoAspect, setPhotoAspect] = useState(null)');
     expect(sheet).toContain('onPhotoAspect={setPhotoAspect}');
     expect(sheet).toContain('if (isLibre && photoAspect) exportData = { ...exportData, photoAspect }');
+    // También en su tarjeta del carrusel aunque no sea la visible.
+    expect(sheet).toContain("o.styleId === 'libre' && photoAspect");
     const template = read('../components/EventShareCardTemplate.jsx');
     expect(template).toContain('onPhotoAspect');
     expect(template).toContain('onLoad={(e) => measurePhoto(e.currentTarget)}');
   });
 
   it('la proporción se mide precargando la foto en la hoja (también si ya está en caché), no solo con el onLoad de la plantilla', () => {
-    // Causa raíz de las franjas vacías (captura de Jonathan, 10 dic
-    // 2026): el póster horizontal del Cascanueces (900×600) se quedaba
-    // en el 4:5 por defecto porque la única medición era el onLoad
-    // del <img> de la plantilla, que se pierde cuando la imagen ya
-    // está en caché: la hoja se abre desde la ficha, donde el póster
-    // ya se mostró, y el <img> monta completo sin disparar load. La
-    // hoja precarga la misma miniatura que dibuja la plantilla y mide
-    // también si ya está completa (img.complete), en useLayoutEffect
-    // para que el hueco nazca con el alto real, sin salto.
     expect(sheet).toContain('useLayoutEffect');
     expect(sheet).toContain('new Image()');
     expect(sheet).toContain('img.complete');
@@ -1771,48 +1750,39 @@ describe('tarjeta para compartir el evento: selector de estilo en la hoja (10 di
     expect(sheet).toContain('img.naturalWidth');
     expect(sheet).toContain('img.naturalHeight');
     expect(sheet).toContain("setPhotoAspect(img.naturalWidth / img.naturalHeight)");
-    // Ya no hay un efecto que solo olvide la proporción sin medir la
-    // nueva al cambiar la foto.
     expect(sheet).not.toContain(
       "useEffect(() => {\n    setPhotoAspect(null);\n  }, [data.photoUrl]);",
     );
     const template = read('../components/EventShareCardTemplate.jsx');
-    // La plantilla también mide si la imagen ya está completa al
-    // montar (ref), no solo con onLoad.
     expect(template).toContain('el.complete');
     expect(template).toContain('el.naturalWidth');
     expect(template).toContain('el.naturalHeight');
     expect(template).toContain('onPhotoAspect?.(a)');
-    // El onLoad sigue como respaldo para la carga en red, midiendo con
-    // la misma función que el ref.
     expect(template).toContain('onLoad={(e) => measurePhoto(e.currentTarget)}');
   });
 
-  it('por defecto el estilo es Festival; al elegir uno, ese manda', () => {
-    expect(sheet).toContain("useState('festival')");
-    expect(sheet).toContain('resolveEventShareCardStyle(styleId)');
-    expect(sheet).not.toContain("styleId === 'auto'");
-    expect(sheet).not.toContain('eventShareCardStyle(event)');
+  it('por defecto abre en Historia · Oscura; la opción visible manda', () => {
+    expect(sheet).toContain('defaultEventShareCardOptionId(event)');
+    expect(sheet).toContain('const option = EVENT_SHARE_CARD_OPTION_LIST[optionIndex]');
+    expect(sheet).toContain('resolveEventShareCardStyle(option.styleId)');
     expect(sheet).toContain('buildEventShareCardData(event, { cityName, style })');
     expect(sheet).toContain('exportData = { ...exportData, theme: themeId, photoOffset }');
   });
 
-  it('el arrastre solo se ofrece en los estilos con foto en cover', () => {
+  it('el arrastre de la foto solo se ofrece en los estilos con foto en cover', () => {
     expect(sheet).toContain('previewLayout.draggable');
     expect(sheet).toContain('const canDragPhoto =');
     expect(sheet).toContain('!photoFailed && previewLayout.draggable');
   });
 
-  it('en Póster libre el formato se deshabilita: no aplica y la vista previa usa las medidas del layout', () => {
+  it('en Póster libre no hay formato que deshabilitar: su tarjeta usa el tamaño del póster', () => {
     expect(sheet).toContain("const isLibre = style === 'libre'");
-    expect(sheet).toContain('disabled={isLibre}');
-    expect(sheet).toContain('Póster libre usa el tamaño del póster, sin formato fijo.');
-    // La vista previa usa las medidas del layout (que en Libre son
-    // las del póster), no las del formato.
-    expect(sheet).toContain('const previewScale = PREVIEW_W / previewLayout.width');
-    expect(sheet).toContain('const previewH = Math.round(previewLayout.height * previewScale)');
-    expect(sheet).toContain('width: previewLayout.width');
-    expect(sheet).toContain('height: previewLayout.height');
+    expect(sheet).not.toContain('disabled={isLibre}');
+    // Cada tarjeta se escala con las medidas de su layout (en Libre,
+    // las del póster), no con las del formato.
+    expect(sheet).toContain('const layout = computeEventShareCardLayout(oData, oFormat)');
+    expect(sheet).toContain('width: slide.layout.width');
+    expect(sheet).toContain('height: slide.layout.height');
     // El archivo de Póster libre lleva su propio sufijo.
     expect(sheet).toContain('eventShareCardFileName(event, format, style)');
   });

@@ -163,8 +163,12 @@ describe('póster deportivo Instagram 1080×1350', () => {
     expect(read('../lib/eventShareCard.js')).toContain('drawSportsSharePoster');
     expect(read('../components/EventShareCardTemplate.jsx')).toContain('<SportsSharePoster');
     const sheet = read('../components/EventShareCardSheet.jsx');
-    expect(sheet).toContain('sportsPosterForEvent(event)');
-    expect(sheet).toContain("? 'post' : 'story'");
+    // Carrusel (13 dic 2026): el partido sin foto abre en la tarjeta
+    // Post · Oscura, donde va el póster B/D.
+    expect(sheet).toContain('defaultEventShareCardOptionId(event)');
+    expect(read('../lib/eventShareCard.js')).toContain(
+      "poster && !poster.generic ? 'post-oscura' : 'historia-oscura'",
+    );
   });
 
   it('escudo de Jaguares de Nayarit v2: logotipo oficial blanco con nombre nuevo', () => {

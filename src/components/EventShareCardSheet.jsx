@@ -2,26 +2,38 @@
 // centrada de la tarjeta de negocios (PR #147) — tarjeta con las 4
 // esquinas redondeadas, entrada con scale-in-center, vista previa
 // chica y botones en flujo normal al final — pero con la tarjeta del
-// evento (2 estilos a elegir: Festival —«Historia Instagram»— y
-// Póster libre; por defecto Festival) en vez de la del negocio. Al presionar Compartir se genera un PNG con
-// el póster y los datos del evento, listo para Instagram/Facebook. El
-// «Compartir enlace» de abajo conserva el comportamiento anterior
-// (compartir la liga del evento). En web NO se puede publicar directo
-// a Instagram: la hoja comparte la imagen con el menú del sistema o la
-// descarga, nunca promete publicarla. Sin foto la tarjeta sale con el
-// bloque de la inicial, nunca rota. Dos formatos: Historia IG 1080×1920
-// y Post IG 1080×1350 (el Post volvió el 11 nov 2026, sin descripción
-// y sin categoría) y dos temas: Oscura (la de siempre) y Clara (fondo
-// blanco, texto oscuro). Póster libre no usa formato: su tamaño es el
-// del póster. La foto se puede reposicionar arrastrándola en la vista
-// previa (11 nov 2026, Jonathan) en Festival; en Póster libre el
-// póster va en contain y no hay nada que reposicionar.
-import React, { useLayoutEffect, useRef, useState } from 'react';
+// evento en vez de la del negocio. Al presionar Compartir se genera
+// un PNG con el póster y los datos del evento, listo para
+// Instagram/Facebook. El «Compartir enlace» de abajo conserva el
+// comportamiento anterior (compartir la liga del evento). En web NO
+// se puede publicar directo a Instagram: la hoja comparte la imagen
+// con el menú del sistema o la descarga, nunca promete publicarla.
+// Sin foto la tarjeta sale con el bloque de la inicial, nunca rota.
+//
+// Carrusel de opciones (13 dic 2026, Jonathan: «es un poco confuso la
+// selección y es mejor que sea como un carrusel donde lo deslices
+// para ver las opciones y abajo la descripción de cómo lo puedes
+// usar»): fuera los tres selectores sueltos (formato Historia/Post,
+// tema Oscura/Clara y estilo Historia Instagram/Póster libre) que se
+// pisaban entre sí. Ahora se desliza entre tarjetas completas ya
+// combinadas (EVENT_SHARE_CARD_OPTION_LIST: Historia/Post ×
+// Oscura/Clara + Póster libre), cada una con su vista previa real, y
+// abajo va el nombre, el tamaño y la descripción de cómo se puede
+// usar (historia, post, WhatsApp…). La opción visible es la que se
+// comparte/exporta, con las mismas dimensiones de siempre
+// (1080×1920, 1080×1350 o el tamaño del póster). Además del swipe
+// hay botones anterior/siguiente y puntos tocables. Un partido sin
+// foto abre en Post · Oscura (el póster deportivo B/D), como antes
+// abría en Post. La foto se sigue pudiendo reposicionar arrastrándola
+// en vertical en la vista previa (11 nov 2026, Jonathan) en las
+// opciones con foto en cover; el gesto horizontal cambia de opción.
+// En Póster libre el póster va en contain y no hay nada que
+// reposicionar.
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useDataStore } from '../store/useDataStore.js';
 import { useUIStore } from '../store/useUIStore.js';
 import { getThumbUrl } from '../lib/utils.js';
 import EventShareCardTemplate from './EventShareCardTemplate.jsx';
-import { sportsPosterForEvent } from '../lib/sportsEvent.js';
 import {
   canShareImageFiles,
   clampPhotoOffset,
@@ -31,15 +43,22 @@ import {
 import {
   buildEventShareCardData,
   computeEventShareCardLayout,
+  defaultEventShareCardOptionId,
   eventShareCardFileName,
   resolveEventShareCardStyle,
   exportEventShareCardPng,
   EVENT_SHARE_CARD_FORMAT_LIST,
-  EVENT_SHARE_CARD_STYLE_LIST,
-  EVENT_SHARE_CARD_THEME_LIST,
+  EVENT_SHARE_CARD_OPTION_LIST,
 } from '../lib/eventShareCard.js';
 
-const PREVIEW_W = 200;
+const PREVIEW_W = 190;
+// Alto fijo del carrusel: el de Historia a ese ancho. Post y Póster
+// libre se centran en el mismo hueco, así la hoja no salta de alto al
+// deslizar y la descripción y los botones no se mueven.
+const CAROUSEL_H = Math.round((1920 * PREVIEW_W) / 1080);
+// Deslizamiento mínimo del dedo para cambiar de opción: mismo umbral
+// que el carrusel de estilos de negocios (PR #160).
+const SWIPE_MIN_PX = 50;
 
 // La tarjeta es compacta a propósito (igual que la de negocios, PR
 // #144): vista previa chica y espacios apretados para que en cualquier
@@ -52,22 +71,39 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
   const dark = useUIStore((s) => s.dark);
   const toast$ = useUIStore((s) => s.toast$);
   const cities = useDataStore((s) => s.cities);
-  const [themeId, setThemeId] = useState('oscura');
-  // Póster deportivo (13 dic 2026): un partido/serie sin foto abre
-  // directo en Post 1080×1350, donde va el póster B/D completo con
-  // el nombre bajo cada escudo, el VS entre los logos y
-  // fecha/lugar discretos al pie. Con foto
-  // elegida (o evento normal) abre en Historia como siempre; el
-  // usuario puede cambiar de formato.
-  const [formatId, setFormatId] = useState(() => {
-    const poster = sportsPosterForEvent(event);
-    return poster && !poster.generic ? 'post' : 'story';
-  });
-  // Estilo de la tarjeta (10 dic 2026, Jonathan): solo los 2 estilos
-  // del selector; por defecto Festival. Ya no hay chip automático:
-  // un valor guardado viejo ('automatico', 'auto') o desconocido
-  // resuelve a Festival (resolveEventShareCardStyle).
-  const [styleId, setStyleId] = useState('festival');
+  // Opción visible del carrusel (13 dic 2026): cada tarjeta ya trae
+  // formato + tema + estilo combinados. Póster deportivo: un
+  // partido/serie sin foto abre directo en Post · Oscura 1080×1350,
+  // donde va el póster B/D completo con el nombre bajo cada escudo,
+  // el VS entre los logos y fecha/lugar discretos al pie
+  // (defaultEventShareCardOptionId). Con foto elegida (o evento
+  // normal) abre en Historia · Oscura, como siempre.
+  const [optionIndex, setOptionIndex] = useState(() =>
+    Math.max(
+      0,
+      EVENT_SHARE_CARD_OPTION_LIST.findIndex(
+        (o) => o.id === defaultEventShareCardOptionId(event),
+      ),
+    ),
+  );
+  const optionCount = EVENT_SHARE_CARD_OPTION_LIST.length;
+  // Posición en la pista con clones (mismo carrusel infinito de la
+  // hoja de negocios, PR #158): 0 = clon de la última opción,
+  // 1..n = opciones reales, n+1 = clon de la primera. Al dar › en la
+  // última la pista sigue hacia adelante hasta el clon y se resetea
+  // en silencio, en vez de regresarse barriendo todas las opciones.
+  const [trackPos, setTrackPos] = useState(() => optionIndex + 1);
+  const [noAnim, setNoAnim] = useState(false);
+  // Arrastre horizontal en curso (null = sin arrastre): la pista
+  // sigue al dedo y al soltar cambia de opción si el gesto supera
+  // SWIPE_MIN_PX.
+  const [dragX, setDragX] = useState(null);
+  // Con «reducir movimiento» la pista no desliza: cambia al instante.
+  const [reduceMotion] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
+  );
   // Proporción real del póster (ancho / alto), medida al cargar la
   // foto: Póster libre adapta su tamaño a ella. Sin ella, la vista
   // previa calculaba el alto con el 4:5 por defecto y un póster más
@@ -88,20 +124,21 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
   const [isDragging, setIsDragging] = useState(false);
   const dragRef = useRef(null);
 
-  // Dos formatos (el Post volvió el 11 nov 2026): Historia IG
-  // 1080×1920 y Post IG 1080×1080, sin descripción en Post.
+  // La opción visible manda: su formato, tema y estilo son los de la
+  // vista previa, la descripción de abajo y el PNG que se comparte.
+  const option = EVENT_SHARE_CARD_OPTION_LIST[optionIndex];
+  const themeId = option.themeId;
   const format =
-    EVENT_SHARE_CARD_FORMAT_LIST.find((f) => f.id === formatId) ||
+    EVENT_SHARE_CARD_FORMAT_LIST.find((f) => f.id === option.formatId) ||
     EVENT_SHARE_CARD_FORMAT_LIST[0];
   const evCitySlug = String(event?.city_slug || '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean)[0] || '';
   const cityName = cities.find((c) => c.slug === evCitySlug)?.name || '';
-  // Estilo efectivo: el elegido en el selector; un valor viejo o
-  // desconocido resuelve a Festival (compatibilidad hacia atrás con
-  // el automático borrado el 10 dic 2026).
-  const style = resolveEventShareCardStyle(styleId) || 'festival';
+  // Estilo efectivo: el de la opción visible (Festival en
+  // Historia/Post, Libre en Póster libre).
+  const style = resolveEventShareCardStyle(option.styleId) || 'festival';
   // Póster libre no usa formato: su tamaño es el del póster.
   const isLibre = style === 'libre';
   const data = buildEventShareCardData(event, { cityName, style });
@@ -154,55 +191,147 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
   // tarjeta se recortaba por abajo con el pie a medias.
   if (isLibre && photoAspect) exportData = { ...exportData, photoAspect };
 
-  // Arrastre de la foto (11 nov 2026, Jonathan): arrastrar la vista
-  // previa mueve la foto dentro del marco. Eventos de puntero (ratón
-  // y táctil en uno solo, con captura para no perder el gesto) y
-  // touchAction 'none' en el marco para que el dedo mueva la foto y
-  // no haga scroll del panel. El desplazamiento sigue al dedo: al
-  // arrastrar a la derecha se ve más de la izquierda de la foto (el
-  // offset baja), igual que al mover una foto dentro de un marco. El
-  // gesto se mide en píxeles de tarjeta (dividido por previewScale) y
-  // se convierte a offset: arrastrar medio marco en un eje equivale a
-  // un offset de 1 en ese eje (de un borde al otro). Se fija al
-  // [-1, 1] con clampPhotoOffset: la ventana de origen nunca se sale
-  // de la foto, así que el arrastre se detiene en el borde.
+  // Vista previa de la opción visible: usa las medidas del layout, no
+  // las del formato (Póster libre no tiene medidas fijas y su alto es
+  // el del póster).
   const previewLayout = computeEventShareCardLayout(exportData, format);
-  // La vista previa usa las medidas del layout, no las del formato:
-  // Póster libre no tiene medidas fijas y su alto es el del póster.
   const previewScale = PREVIEW_W / previewLayout.width;
-  const previewH = Math.round(previewLayout.height * previewScale);
-  const photoFrameW = previewLayout.photo.w;
   const photoFrameH = previewLayout.photo.h;
-  // El arrastre solo existe en los estilos con la foto en cover
-  // (layout.draggable): en Póster libre el póster va en contain y no
-  // hay nada que reposicionar.
+  // El arrastre de la foto solo existe en los estilos con la foto en
+  // cover (layout.draggable): en Póster libre el póster va en contain
+  // y no hay nada que reposicionar.
   const canDragPhoto =
     Boolean(exportData.photoUrl) && !photoFailed && previewLayout.draggable;
   const photoMoved = photoOffset.x !== 0 || photoOffset.y !== 0;
 
-  const onPhotoPointerDown = (e) => {
-    if (!canDragPhoto || status === 'generating') return;
+  // Datos y geometría de cada tarjeta del carrusel (con los clones de
+  // los extremos): cada opción se pinta con su formato, tema y estilo
+  // reales, así al deslizar se ve la vista previa de verdad, no una
+  // maqueta. La proporción del póster viaja también en la tarjeta de
+  // Póster libre aunque no sea la visible, para que nazca con su alto
+  // real y no se recorte al llegar a ella.
+  const slideFor = (o) => {
+    const oFormat =
+      EVENT_SHARE_CARD_FORMAT_LIST.find((f) => f.id === o.formatId) ||
+      EVENT_SHARE_CARD_FORMAT_LIST[0];
+    let oData = buildEventShareCardData(event, {
+      cityName,
+      style: o.styleId,
+    });
+    if (photoFailed) oData = { ...oData, photoUrl: null };
+    oData = { ...oData, theme: o.themeId, photoOffset };
+    if (o.styleId === 'libre' && photoAspect) {
+      oData = { ...oData, photoAspect };
+    }
+    const layout = computeEventShareCardLayout(oData, oFormat);
+    // Escala para caber en el hueco del carrusel sin deformar: un
+    // póster libre muy alto se achica de ancho en vez de desbordar.
+    const scale = Math.min(
+      PREVIEW_W / layout.width,
+      CAROUSEL_H / layout.height,
+    );
+    return { option: o, format: oFormat, data: oData, layout, scale };
+  };
+  const trackSlides = [
+    slideFor(EVENT_SHARE_CARD_OPTION_LIST[optionCount - 1]),
+    ...EVENT_SHARE_CARD_OPTION_LIST.map(slideFor),
+    slideFor(EVENT_SHARE_CARD_OPTION_LIST[0]),
+  ];
+
+  // Cambiar de opción con los botones ‹ › (con envoltura y clones,
+  // como la hoja de negocios): si la pista está en un clon (reseteo
+  // pendiente) se ignora el toque para no salirse del rango.
+  const goOption = (delta) => {
+    if (trackPos === 0 || trackPos === optionCount + 1) return;
+    const next = (optionIndex + delta + optionCount) % optionCount;
+    setOptionIndex(next);
+    if (reduceMotion) {
+      setNoAnim(true);
+      setTrackPos(next + 1);
+      return;
+    }
+    setNoAnim(false);
+    setTrackPos((p) => p + delta);
+  };
+  // Tocar un punto salta a esa opción real, nunca a un clon.
+  const goToOption = (index) => {
+    if (index === optionIndex) return;
+    if (trackPos === 0 || trackPos === optionCount + 1) return;
+    setOptionIndex(index);
+    setNoAnim(reduceMotion);
+    setTrackPos(index + 1);
+  };
+  // Reseteo silencioso del bucle: tras deslizar hasta un clon, la
+  // pista salta a la posición real equivalente sin transición.
+  useEffect(() => {
+    if (reduceMotion) return undefined;
+    if (trackPos !== 0 && trackPos !== optionCount + 1) return undefined;
+    const t = setTimeout(() => {
+      setNoAnim(true);
+      setTrackPos(trackPos === 0 ? optionCount : 1);
+    }, 500);
+    return () => clearTimeout(t);
+  }, [trackPos, optionCount, reduceMotion]);
+  const trackTransition =
+    reduceMotion || noAnim || dragX !== null
+      ? 'none'
+      : 'transform 0.5s cubic-bezier(0.32, 0.72, 0, 1)';
+
+  // Gestos sobre el carrusel (13 dic 2026): el gesto HORIZONTAL
+  // desliza entre opciones (la pista sigue al dedo y al soltar
+  // cambia si supera SWIPE_MIN_PX); el gesto VERTICAL reposiciona la
+  // foto dentro del marco, como antes (11 nov 2026, Jonathan), en las
+  // opciones con foto en cover. Eventos de puntero (ratón y táctil en
+  // uno solo, con captura para no perder el gesto). El desplazamiento
+  // de la foto sigue al dedo: al arrastrar hacia abajo se ve más de
+  // arriba de la foto (el offset baja), igual que al mover una foto
+  // dentro de un marco; se fija a [-1, 1] con clampPhotoOffset para
+  // que la ventana de origen nunca se salga de la foto.
+  const onCarouselPointerDown = (e) => {
+    if (status === 'generating') return;
+    if (trackPos === 0 || trackPos === optionCount + 1) return;
     e.preventDefault();
     dragRef.current = {
       x: e.clientX,
       y: e.clientY,
-      offsetX: photoOffset.x,
       offsetY: photoOffset.y,
+      mode: null,
+      dx: 0,
     };
     setIsDragging(true);
     e.currentTarget.setPointerCapture(e.pointerId);
   };
-  const onPhotoPointerMove = (e) => {
+  const onCarouselPointerMove = (e) => {
     const start = dragRef.current;
     if (!start) return;
-    const dx = (e.clientX - start.x) / previewScale;
-    const dy = (e.clientY - start.y) / previewScale;
-    setPhotoOffset({
-      x: clampPhotoOffset(start.offsetX - (2 * dx) / photoFrameW),
-      y: clampPhotoOffset(start.offsetY - (2 * dy) / photoFrameH),
-    });
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (!start.mode) {
+      if (Math.abs(dx) > 10 && Math.abs(dx) >= Math.abs(dy)) {
+        start.mode = 'swipe';
+      } else if (Math.abs(dy) > 10) {
+        start.mode = 'photo';
+      } else {
+        return;
+      }
+    }
+    if (start.mode === 'swipe') {
+      start.dx = dx;
+      if (!reduceMotion) setDragX(dx);
+    } else if (canDragPhoto) {
+      const dyCard = dy / previewScale;
+      setPhotoOffset((prev) => ({
+        ...prev,
+        y: clampPhotoOffset(start.offsetY - (2 * dyCard) / photoFrameH),
+      }));
+    }
   };
-  const onPhotoPointerEnd = () => {
+  const onCarouselPointerEnd = () => {
+    const start = dragRef.current;
+    if (start?.mode === 'swipe' && Math.abs(start.dx) > SWIPE_MIN_PX) {
+      goOption(start.dx < 0 ? 1 : -1);
+    }
+    setDragX(null);
     dragRef.current = null;
     setIsDragging(false);
   };
@@ -313,190 +442,223 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
           </button>
         </div>
 
-        {/* Selector de formato (Historia/Post), igual que la hoja de
-            artículos: el cambio es instantáneo, la vista previa y el
-            PNG usan el formato elegido. En Post no va la descripción.
-            En Póster libre el formato no aplica (el tamaño es el del
-            póster) y los botones se deshabilitan. */}
-        <div style={{ display: 'flex', gap: 8, marginBottom: 8, marginTop: 10 }}>
-          {EVENT_SHARE_CARD_FORMAT_LIST.map((f) => (
-            <button
-              key={f.id}
-              onClick={() => setFormatId(f.id)}
-              disabled={isLibre}
-              className="press"
-              style={{
-                flex: 1,
-                padding: '8px',
-                borderRadius: 14,
-                border: `1.5px solid ${formatId === f.id ? '#000000' : dark ? '#22314D' : '#E4E4E7'}`,
-                background: formatId === f.id ? '#000000' : 'transparent',
-                color: formatId === f.id ? '#FFFFFF' : dark ? '#FAFAFA' : '#18181B',
-                cursor: isLibre ? 'not-allowed' : 'pointer',
-                opacity: isLibre ? 0.45 : 1,
-                fontFamily: 'inherit',
-              }}
-            >
-              <div style={{ fontSize: 14, fontWeight: 800 }}>{f.label}</div>
-              <div
-                style={{
-                  fontSize: 11,
-                  fontWeight: 600,
-                  color: formatId === f.id ? 'rgba(255,255,255,0.7)' : dark ? '#A1A1AA' : '#71717A',
-                  marginTop: 2,
-                }}
-              >
-                {f.width} × {f.height}
-              </div>
-            </button>
-          ))}
-        </div>
-        {isLibre ? (
-          <p
-            style={{
-              margin: '0 0 8px 0',
-              fontSize: 12,
-              color: dark ? '#A1A1AA' : '#71717A',
-              textAlign: 'center',
-            }}
-          >
-            Póster libre usa el tamaño del póster, sin formato fijo.
-          </p>
-        ) : null}
-
-        {/* Selector de tema (Oscura/Clara): aquí solo cambia el fondo. */}
-        <div style={{ display: 'flex', gap: 8, marginBottom: 8, marginTop: 10 }}>
-          {EVENT_SHARE_CARD_THEME_LIST.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setThemeId(t.id)}
-              className="press"
-              style={{
-                flex: 1,
-                padding: '8px',
-                borderRadius: 14,
-                border: `1.5px solid ${themeId === t.id ? '#000000' : dark ? '#22314D' : '#E4E4E7'}`,
-                background: themeId === t.id ? '#000000' : 'transparent',
-                color: themeId === t.id ? '#FFFFFF' : dark ? '#FAFAFA' : '#18181B',
-                cursor: 'pointer',
-                fontFamily: 'inherit',
-              }}
-            >
-              <div style={{ fontSize: 14, fontWeight: 800 }}>{t.label}</div>
-              <div
-                style={{
-                  fontSize: 11,
-                  fontWeight: 600,
-                  color: themeId === t.id ? 'rgba(255,255,255,0.7)' : dark ? '#A1A1AA' : '#71717A',
-                  marginTop: 2,
-                }}
-              >
-                {t.id === 'oscura' ? 'Fondo oscuro' : 'Fondo claro'}
-              </div>
-            </button>
-          ))}
-        </div>
-
-        {/* Selector de estilo (10 dic 2026, Jonathan): Festival
-            («Historia Instagram») y Póster libre, en chips con scroll
-            horizontal. Sin chip automático (borrado el mismo día):
-            el estilo por defecto es Festival. Al elegir uno, ese
-            queda fijo para la vista previa y el PNG. */}
-        <div style={{ marginTop: 10, marginBottom: 8 }}>
-          <div
-            style={{
-              fontSize: 12,
-              fontWeight: 800,
-              color: dark ? '#A1A1AA' : '#71717A',
-              marginBottom: 6,
-            }}
-          >
-            Estilo
-          </div>
-          <div
-            style={{
-              display: 'flex',
-              gap: 8,
-              overflowX: 'auto',
-              paddingBottom: 4,
-              WebkitOverflowScrolling: 'touch',
-            }}
-          >
-            {EVENT_SHARE_CARD_STYLE_LIST.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => setStyleId(s.id)}
-                className="press"
-                style={{
-                  flexShrink: 0,
-                  padding: '8px 12px',
-                  borderRadius: 999,
-                  border: `1.5px solid ${styleId === s.id ? '#000000' : dark ? '#22314D' : '#E4E4E7'}`,
-                  background: styleId === s.id ? '#000000' : 'transparent',
-                  color: styleId === s.id ? '#FFFFFF' : dark ? '#FAFAFA' : '#18181B',
-                  cursor: 'pointer',
-                  fontFamily: 'inherit',
-                  fontSize: 13,
-                  fontWeight: 800,
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Vista previa: se puede arrastrar la foto dentro del marco
-            (11 nov 2026, Jonathan) para ajustar su posición antes de
-            guardar. touchAction 'none': el dedo mueve la foto, no hace
-            scroll del panel. Sin foto no hay nada que arrastrar. En
-            Póster libre el póster va en contain y el arrastre se
-            oculta (no hay nada que reposicionar). */}
-        <div
-          onPointerDown={onPhotoPointerDown}
-          onPointerMove={onPhotoPointerMove}
-          onPointerUp={onPhotoPointerEnd}
-          onPointerCancel={onPhotoPointerEnd}
+        {/* Carrusel de opciones (13 dic 2026, Jonathan): se desliza
+            entre tarjetas completas ya combinadas (Historia/Post ×
+            Oscura/Clara + Póster libre), cada una con su vista previa
+            real. Abajo van el nombre, el tamaño y la descripción de
+            cómo se puede usar la opción visible, que es la que se
+            comparte. Además del swipe hay botones anterior/siguiente
+            y puntos tocables. */}
+        <p
           style={{
-            width: PREVIEW_W,
-            height: previewH,
-            margin: '0 auto 8px',
-            borderRadius: 20,
-            overflow: 'hidden',
-            boxShadow: '0 10px 30px rgba(0,0,0,0.25)',
-            background: '#0B0B0B',
-            touchAction: canDragPhoto ? 'none' : 'auto',
-            cursor: canDragPhoto ? (isDragging ? 'grabbing' : 'grab') : 'default',
+            margin: '8px 0 6px 0',
+            fontSize: 12,
+            fontWeight: 700,
+            color: dark ? '#A1A1AA' : '#71717A',
+            textAlign: 'center',
           }}
         >
-          <div
+          Desliza para ver las opciones
+        </p>
+        <div
+          role="region"
+          aria-roledescription="carrusel"
+          aria-label="Opciones para compartir"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+          }}
+        >
+          <button
+            aria-label="Opción anterior"
+            onClick={() => goOption(-1)}
+            className="press"
             style={{
-              width: previewLayout.width,
-              height: previewLayout.height,
-              transform: `scale(${previewScale})`,
-              transformOrigin: 'top left',
+              background: 'transparent',
+              border: 'none',
+              cursor: 'pointer',
+              fontSize: 26,
+              lineHeight: 1,
+              color: dark ? '#A1A1AA' : '#71717A',
+              padding: '8px 6px',
+              fontFamily: 'inherit',
+              flexShrink: 0,
             }}
           >
-            <EventShareCardTemplate
-              data={exportData}
-              format={format}
-              onPhotoError={() => setPhotoFailed(true)}
-              onPhotoAspect={setPhotoAspect}
-            />
+            ‹
+          </button>
+          <div
+            onPointerDown={onCarouselPointerDown}
+            onPointerMove={onCarouselPointerMove}
+            onPointerUp={onCarouselPointerEnd}
+            onPointerCancel={onCarouselPointerEnd}
+            style={{
+              width: PREVIEW_W,
+              height: CAROUSEL_H,
+              borderRadius: 20,
+              overflow: 'hidden',
+              flexShrink: 0,
+              // El gesto horizontal desliza el carrusel y el vertical
+              // reposiciona la foto: ninguno hace scroll del panel
+              // desde la vista previa (el panel se desplaza desde el
+              // resto de la hoja).
+              touchAction: 'none',
+              cursor: isDragging ? 'grabbing' : 'grab',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                height: CAROUSEL_H,
+                transform: `translateX(${-trackPos * PREVIEW_W + (dragX ?? 0)}px)`,
+                transition: trackTransition,
+              }}
+            >
+              {trackSlides.map((slide, i) => (
+                <div
+                  key={`${slide.option.id}-${i}`}
+                  aria-hidden={i !== trackPos}
+                  style={{
+                    width: PREVIEW_W,
+                    height: CAROUSEL_H,
+                    flexShrink: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: Math.round(slide.layout.width * slide.scale),
+                      height: Math.round(slide.layout.height * slide.scale),
+                      borderRadius: 20,
+                      overflow: 'hidden',
+                      boxShadow: '0 10px 30px rgba(0,0,0,0.25)',
+                      background: '#0B0B0B',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: slide.layout.width,
+                        height: slide.layout.height,
+                        transform: `scale(${slide.scale})`,
+                        transformOrigin: 'top left',
+                      }}
+                    >
+                      <EventShareCardTemplate
+                        data={slide.data}
+                        format={slide.format}
+                        onPhotoError={() => setPhotoFailed(true)}
+                        onPhotoAspect={setPhotoAspect}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
+          <button
+            aria-label="Opción siguiente"
+            onClick={() => goOption(1)}
+            className="press"
+            style={{
+              background: 'transparent',
+              border: 'none',
+              cursor: 'pointer',
+              fontSize: 26,
+              lineHeight: 1,
+              color: dark ? '#A1A1AA' : '#71717A',
+              padding: '8px 6px',
+              fontFamily: 'inherit',
+              flexShrink: 0,
+            }}
+          >
+            ›
+          </button>
+        </div>
+
+        {/* Puntos del carrusel: indican cuántas opciones hay y cuál
+            se ve; tocar uno salta a esa opción. Mismo lenguaje que
+            la hoja de negocios: 6 px, inactivo opacidad 0.25, activo
+            píldora de 16 px, sin transición. */}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            gap: 6,
+            marginTop: 10,
+          }}
+        >
+          {EVENT_SHARE_CARD_OPTION_LIST.map((o, n) => (
+            <button
+              key={o.id}
+              aria-label={`Opción ${o.label}`}
+              aria-current={n === optionIndex ? 'true' : undefined}
+              onClick={() => goToOption(n)}
+              style={{
+                width: n === optionIndex ? 16 : 6,
+                height: 6,
+                borderRadius: 3,
+                border: 'none',
+                padding: 0,
+                background: dark ? '#FAFAFA' : '#18181B',
+                opacity: n === optionIndex ? 1 : 0.25,
+                cursor: 'pointer',
+              }}
+            />
+          ))}
+        </div>
+
+        {/* Nombre, tamaño y descripción de uso de la opción visible
+            (13 dic 2026, Jonathan: «abajo la descripción de cómo lo
+            puedes usar»). aria-live: al deslizar, el lector de
+            pantalla anuncia la opción nueva. */}
+        <div aria-live="polite" style={{ textAlign: 'center', marginTop: 8 }}>
+          <div
+            style={{
+              fontSize: 15,
+              fontWeight: 800,
+              color: dark ? '#FAFAFA' : '#18181B',
+            }}
+          >
+            {option.label}
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                color: dark ? '#A1A1AA' : '#71717A',
+              }}
+            >
+              {' · '}
+              {option.sizeLabel}
+            </span>
+          </div>
+          <p
+            style={{
+              margin: '4px auto 0',
+              fontSize: 13,
+              lineHeight: 1.45,
+              color: dark ? '#A1A1AA' : '#52525B',
+              maxWidth: 340,
+            }}
+          >
+            {option.description}
+          </p>
         </div>
 
         {canDragPhoto ? (
           <p
             style={{
-              margin: '0 0 8px 0',
+              margin: '8px 0 0 0',
               fontSize: 12,
               color: dark ? '#A1A1AA' : '#71717A',
               textAlign: 'center',
             }}
           >
-            Arrastra la foto para ajustar su posición
+            Arrastra la foto hacia arriba o abajo para ajustar su posición
             {photoMoved ? (
               <>
                 {' · '}

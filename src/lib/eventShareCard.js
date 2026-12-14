@@ -176,6 +176,91 @@ export function resolveEventShareCardTheme(value) {
   return EVENT_SHARE_CARD_THEMES[id] || EVENT_SHARE_CARD_THEMES.oscura;
 }
 
+// Opciones combinadas del carrusel de compartir (13 dic 2026,
+// Jonathan: «es un poco confuso la selección y es mejor que sea como
+// un carrusel donde lo deslices para ver las opciones y abajo la
+// descripción de cómo lo puedes usar»). Antes la hoja tenía tres
+// selectores sueltos (formato Historia/Post, tema Oscura/Clara y
+// estilo Historia Instagram/Póster libre) que se pisaban entre sí.
+// Ahora cada tarjeta del carrusel es UNA opción completa (formato +
+// tema + estilo ya combinados), con su vista previa real y abajo la
+// descripción de cómo se puede usar. La opción visible es la que se
+// comparte/exporta, con las mismas dimensiones de siempre. Póster
+// libre no lleva tema: sus barras son negras y el tamaño es el del
+// póster, así que una sola tarjeta basta (antes el tema no le hacía
+// nada visible y el formato salía deshabilitado).
+export const EVENT_SHARE_CARD_OPTION_LIST = [
+  {
+    id: 'historia-oscura',
+    label: 'Historia · Oscura',
+    sizeLabel: '1080 × 1920',
+    formatId: 'story',
+    themeId: 'oscura',
+    styleId: 'festival',
+    description:
+      'Pantalla completa para historias de Instagram y Facebook o estados de WhatsApp. Fondo oscuro, la de siempre.',
+  },
+  {
+    id: 'historia-clara',
+    label: 'Historia · Clara',
+    sizeLabel: '1080 × 1920',
+    formatId: 'story',
+    themeId: 'clara',
+    styleId: 'festival',
+    description:
+      'Pantalla completa para historias de Instagram y Facebook o estados de WhatsApp, con fondo claro.',
+  },
+  {
+    id: 'post-oscura',
+    label: 'Post · Oscura',
+    sizeLabel: '1080 × 1350',
+    formatId: 'post',
+    themeId: 'oscura',
+    styleId: 'festival',
+    description:
+      'Para publicar en el feed de Instagram o Facebook y para compartir por WhatsApp sin que se recorte. Fondo oscuro.',
+  },
+  {
+    id: 'post-clara',
+    label: 'Post · Clara',
+    sizeLabel: '1080 × 1350',
+    formatId: 'post',
+    themeId: 'clara',
+    styleId: 'festival',
+    description:
+      'Para publicar en el feed de Instagram o Facebook y para compartir por WhatsApp sin que se recorte, con fondo claro.',
+  },
+  {
+    id: 'poster-libre',
+    label: 'Póster libre',
+    sizeLabel: 'Tamaño del póster',
+    formatId: 'story',
+    themeId: 'oscura',
+    styleId: 'libre',
+    description:
+      'El póster completo, sin recortar y sin formato fijo: usa el tamaño del póster. Ideal para WhatsApp o para guardar la imagen tal cual.',
+  },
+];
+
+// Opción del carrusel por id; un id desconocido cae en la primera
+// (Historia · Oscura, la de siempre).
+export function resolveEventShareCardOption(value) {
+  const id = String(value || '').trim().toLowerCase();
+  return (
+    EVENT_SHARE_CARD_OPTION_LIST.find((o) => o.id === id) ||
+    EVENT_SHARE_CARD_OPTION_LIST[0]
+  );
+}
+
+// Opción con la que abre el carrusel: un partido/serie sin foto abre
+// en Post · Oscura, donde va el póster deportivo B/D completo (13 dic
+// 2026, como antes abría en Post); con foto elegida o evento normal
+// abre en Historia · Oscura, como siempre.
+export function defaultEventShareCardOptionId(event) {
+  const poster = sportsPosterForEvent(event);
+  return poster && !poster.generic ? 'post-oscura' : 'historia-oscura';
+}
+
 // Geometría de la tarjeta de evento, por formato. Reutiliza las medidas
 // La geometría de la tarjeta de evento: su propia base (pad, logo,
 // foto mínima, radio, categoría, píldoras y pie) y las medidas propias
