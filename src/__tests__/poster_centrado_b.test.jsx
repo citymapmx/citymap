@@ -17,9 +17,10 @@ import {
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-// Opción B · Dos líneas centradas (Jonathan, 13 dic 2026): equipos
-// grandes y centrados como protagonistas, fecha pequeña y lugar
-// debajo, discretos al pie. Sin hora/precio no se pone nada.
+// Preview B (Jonathan, 13 dic 2026 17:56): las letras chicas de la
+// preview — nombre 5.5cqw debajo de cada escudo (2 líneas si hace
+// falta), VS 10.5cqw entre los logos, fecha 4.3cqw con tracking y
+// lugar 3.9cqw discreto al pie. Sin hora/precio no se pone nada.
 const partido = {
   title: 'Jaguares de Nayarit vs Charros de Jalisco — LMP 2026-27',
   event_category: 'Deportes',
@@ -50,29 +51,40 @@ const serieJaguaresCharros = {
   city_slug: 'tepic',
 };
 
-describe('póster B · Dos líneas centradas (partido único)', () => {
-  it('compartir 1080×1350: equipos protagonistas centrados y fecha/lugar discretos al pie', () => {
+describe('póster preview B · nombre bajo cada escudo, VS entre logos (partido único)', () => {
+  it('compartir 1080×1350: letras de la preview, nombre bajo cada escudo y VS entre logos', () => {
     const data = buildEventShareCardData(partido, { cityName: 'Tepic' });
     const html = renderToStaticMarkup(<SportsSharePoster share={data.sportsShare} />);
-    expect(html).toContain('data-sports-layout="centrado-b"');
-    expect(html).toContain('data-sports-team-lines=""');
+    expect(html).toContain('data-sports-layout="preview-b"');
+    expect(html).toContain('data-sports-teams=""');
     expect(html).toContain('data-sports-footer="discreto"');
-    // Escudos grandes (30cqw) y nombres grandes en dos líneas (7.6cqw),
-    // local, VS, visitante, en ese orden.
-    expect(html).toContain('30cqw');
-    expect(html).toContain('font-size:7.6cqw');
-    const lines = html.slice(html.indexOf('data-sports-team-lines'));
-    const iHome = lines.indexOf('Jaguares de Nayarit');
-    const iVs = lines.indexOf('>VS<');
-    const iAway = lines.indexOf('Charros de Jalisco');
-    expect(iHome).toBeGreaterThan(-1);
+    // Tamaños exactos de la preview B: escudo 45cqw de alto, nombre
+    // 5.5cqw peso 800 bajo su escudo, VS 10.5cqw entre los logos
+    // (local, VS, visitante en ese orden) y liga 4.4cqw.
+    expect(html).toContain('45cqw');
+    expect(html).toContain('font-size:5.5cqw');
+    expect(html).toContain('font-size:10.5cqw');
+    expect(html).toContain('font-size:4.4cqw');
+    expect(html).toContain('letter-spacing:0.14em');
+    expect(html).toContain('transform:translateY(-6.5cqw)');
+    const teams = html.slice(html.indexOf('data-sports-teams'));
+    const iHomeCrest = teams.indexOf('jaguares-de-nayarit-v2.webp');
+    const iHome = teams.indexOf('Jaguares de Nayarit');
+    const iVs = teams.indexOf('>VS<');
+    const iAwayCrest = teams.indexOf('charros-de-jalisco.webp');
+    const iAway = teams.indexOf('Charros de Jalisco');
+    // Cada nombre va debajo de SU escudo y el VS entre los logos.
+    expect(iHomeCrest).toBeGreaterThan(-1);
+    expect(iHomeCrest).toBeLessThan(iHome);
     expect(iHome).toBeLessThan(iVs);
-    expect(iVs).toBeLessThan(iAway);
-    // Fecha pequeña (4.7cqw) y lugar discreto (4.2cqw) debajo de los
-    // equipos; hora y precio en una línea pequeña al pie.
-    expect(html).toContain('font-size:4.7cqw');
-    expect(html).toContain('font-size:4.2cqw');
-    expect(html.indexOf('Domingo 20 de diciembre de 2026')).toBeGreaterThan(html.indexOf('data-sports-team-lines') + iAway);
+    expect(iVs).toBeLessThan(iAwayCrest);
+    expect(iAwayCrest).toBeLessThan(iAway);
+    // Fecha pequeña con tracking (4.3cqw) y lugar discreto (3.9cqw)
+    // debajo de los equipos; hora y precio en una línea chica al pie.
+    expect(html).toContain('font-size:4.3cqw');
+    expect(html).toContain('letter-spacing:0.1em');
+    expect(html).toContain('font-size:3.9cqw');
+    expect(html.indexOf('Domingo 20 de diciembre de 2026')).toBeGreaterThan(html.indexOf('data-sports-teams') + iAway);
     expect(html).toContain('6:00 p. m. · Boletos desde $119');
     expect(html.indexOf('Estadio Coloso del Pacífico · Tepic')).toBeGreaterThan(
       html.indexOf('Domingo 20 de diciembre de 2026'),
@@ -80,17 +92,19 @@ describe('póster B · Dos líneas centradas (partido único)', () => {
     expect(html).toContain('/logo-brand.png');
   });
 
-  it('ficha: misma B centrada, con la fecha pequeña al pie', () => {
+  it('ficha: misma preview B con los mismos tamaños que compartir', () => {
     const share = buildSportsSharePoster(partido, sportsPosterForEvent(partido), {
       cityName: 'Tepic',
       timeText: '6:00 p. m.',
       priceText: 'Boletos desde $119 MXN',
     });
     const html = renderToStaticMarkup(<SportsSharePoster share={share} variant="detail" />);
-    expect(html).toContain('data-sports-layout="centrado-b"');
-    expect(html).toContain('27cqw');
-    expect(html).toContain('font-size:7cqw');
-    expect(html).toContain('font-size:4.4cqw');
+    expect(html).toContain('data-sports-layout="preview-b"');
+    // La ficha es 4:5 como la preview: mismos tamaños exactos.
+    expect(html).toContain('45cqw');
+    expect(html).toContain('font-size:5.5cqw');
+    expect(html).toContain('font-size:10.5cqw');
+    expect(html).toContain('font-size:4.3cqw');
     expect(html).toContain('Domingo 20 de diciembre de 2026');
     expect(html).toContain('Estadio Coloso del Pacífico · Tepic');
   });
@@ -108,18 +122,20 @@ describe('póster B · Dos líneas centradas (partido único)', () => {
     expect(html).toContain('Estadio Coloso del Pacífico · Tepic');
   });
 
-  it('listado y carrusel coherentes: dos líneas centradas con VS entre ellas', () => {
+  it('listado y carrusel coherentes: nombre bajo cada escudo, VS entre logos, letras chicas', () => {
     const html = renderToStaticMarkup(
       <SportsEventPoster poster={sportsPosterForEvent(partido)} />,
     );
-    expect(html).toContain('data-sports-layout="centrado-b"');
-    expect(html).toContain('data-sports-team-lines=""');
-    expect(html).toContain('34cqw');
-    expect(html).toContain('font-size:7cqw');
-    const lines = html.slice(html.indexOf('data-sports-team-lines'));
-    const iHome = lines.indexOf('Jaguares de Nayarit');
-    const iVs = lines.indexOf('>VS<');
-    const iAway = lines.indexOf('Charros de Jalisco');
+    expect(html).toContain('data-sports-layout="preview-b"');
+    expect(html).toContain('data-sports-teams=""');
+    expect(html).toContain('36cqw');
+    // Las letras chicas de la preview también en listado/carrusel.
+    expect(html).toContain('font-size:5.5cqw');
+    expect(html).toContain('font-size:10.5cqw');
+    const teams = html.slice(html.indexOf('data-sports-teams'));
+    const iHome = teams.indexOf('Jaguares de Nayarit');
+    const iVs = teams.indexOf('>VS<');
+    const iAway = teams.indexOf('Charros de Jalisco');
     expect(iHome).toBeLessThan(iVs);
     expect(iVs).toBeLessThan(iAway);
     // Las dos superficies usan este mismo componente.
@@ -127,19 +143,20 @@ describe('póster B · Dos líneas centradas (partido único)', () => {
     expect(read('../components/home/EventPeekCarousel.jsx')).toContain('SportsEventPoster');
   });
 
-  it('hueco de foto de compartir: variante compacta para que las dos líneas quepan', () => {
+  it('hueco de foto de compartir: escudo compacto, letras de la preview', () => {
     const html = renderToStaticMarkup(
       <SportsEventPoster poster={sportsPosterForEvent(partido)} variant="share" />,
     );
-    expect(html).toContain('26cqw');
-    expect(html).toContain('font-size:6cqw');
+    expect(html).toContain('32cqw');
+    expect(html).toContain('font-size:5.5cqw');
+    expect(html).toContain('font-size:9cqw');
     expect(read('../components/EventShareCardTemplate.jsx')).toContain(
       '<SportsEventPoster poster={data.sports} variant="share" />',
     );
   });
 });
 
-describe('serie D con equipos centrados y pie discreto, sin recorte en ficha', () => {
+describe('serie D con la composición de la preview B achicada y pie discreto, sin recorte en ficha', () => {
   it('ficha de la serie Jaguares vs Charros: juegos, estadio y logo completos', () => {
     const share = buildSportsSharePoster(
       serieJaguaresCharros,
@@ -153,15 +170,17 @@ describe('serie D con equipos centrados y pie discreto, sin recorte en ficha', (
     );
     expect(share.kind).toBe('series');
     const html = renderToStaticMarkup(<SportsSharePoster share={share} variant="detail" />);
-    expect(html).toContain('data-sports-layout="centrado-b"');
-    // Equipos centrados en dos líneas, compactos en ficha para que
-    // el pie no se corte (escudos 16.5cqw, nombres 5cqw).
-    expect(html).toContain('16.50cqw');
-    expect(html).toContain('font-size:5.00cqw');
-    const lines = html.slice(html.indexOf('data-sports-team-lines'));
-    const iHome = lines.indexOf('Jaguares de Nayarit');
-    const iVs = lines.indexOf('>VS<');
-    const iAway = lines.indexOf('Charros de Jalisco');
+    expect(html).toContain('data-sports-layout="preview-b"');
+    // Misma composición de la preview achicada parejo en ficha para
+    // que el pie no se corte (escudos 23cqw, nombres 4.4cqw bajo
+    // cada escudo, VS 7cqw entre los logos).
+    expect(html).toContain('23.00cqw');
+    expect(html).toContain('font-size:4.4cqw');
+    expect(html).toContain('font-size:7.00cqw');
+    const teams = html.slice(html.indexOf('data-sports-teams'));
+    const iHome = teams.indexOf('Jaguares de Nayarit');
+    const iVs = teams.indexOf('>VS<');
+    const iAway = teams.indexOf('Charros de Jalisco');
     expect(iHome).toBeLessThan(iVs);
     expect(iVs).toBeLessThan(iAway);
     // Conserva sus juegos con fecha y hora.
@@ -184,12 +203,13 @@ describe('serie D con equipos centrados y pie discreto, sin recorte en ficha', (
     expect(modal).toContain("sportsShare.kind === 'series' ? '4 / 5.15' : '4 / 5'");
   });
 
-  it('compartir serie: juegos conservados, equipos centrados y pie discreto', () => {
+  it('compartir serie: juegos conservados, preview B achicada y pie discreto', () => {
     const data = buildEventShareCardData(serieJaguaresCharros, { cityName: 'Tepic' });
     expect(data.sportsShare.kind).toBe('series');
     const html = renderToStaticMarkup(<SportsSharePoster share={data.sportsShare} />);
-    expect(html).toContain('19.00cqw');
-    expect(html).toContain('font-size:5.60cqw');
+    expect(html).toContain('24.00cqw');
+    expect(html).toContain('font-size:4.6cqw');
+    expect(html).toContain('font-size:7.50cqw');
     expect(html).toContain('Juego 2');
     expect(html).toContain('Estadio Coloso del Pacífico · Tepic');
     expect(html).toContain('/logo-brand.png');
@@ -210,7 +230,7 @@ describe('serie D con equipos centrados y pie discreto, sin recorte en ficha', (
   });
 });
 
-describe('canvas PNG 1080×1350 con la misma B', () => {
+describe('canvas PNG 1080×1350 con la misma preview B', () => {
   function drawPoster(event, format = EVENT_SHARE_CARD_FORMATS.post) {
     const calls = [];
     let font = '';
@@ -267,7 +287,7 @@ describe('canvas PNG 1080×1350 con la misma B', () => {
     }
   }
 
-  it('partido único: nombres grandes centrados, VS entre ellos y pie pequeño', () => {
+  it('partido único: nombre chico bajo cada escudo, VS entre logos y pie pequeño', () => {
     const { out, texts } = drawPoster(partido);
     expect(out.width).toBe(1080);
     expect(out.height).toBe(1350);
@@ -281,15 +301,23 @@ describe('canvas PNG 1080×1350 con la misma B', () => {
     expect(away).toBeDefined();
     expect(fecha).toBeDefined();
     expect(lugar).toBeDefined();
-    // Centrados en el ancho y en orden local, VS, visitante.
-    for (const t of [home, vs, away, fecha, lugar]) expect(t.x).toBe(540);
-    expect(home.y).toBeLessThan(vs.y);
-    expect(vs.y).toBeLessThan(away.y);
-    // Equipos protagonistas (82px) y fecha/lugar discretos al pie.
-    expect(home.size).toBe(82);
-    expect(away.size).toBe(82);
-    expect(fecha.size).toBe(51);
-    expect(lugar.size).toBe(45);
+    // Cada nombre en su columna (local a la izquierda, visitante a
+    // la derecha), el VS entre los logos al centro y arriba de los
+    // nombres; fecha y lugar centrados al pie.
+    expect(home.x).toBeLessThan(540);
+    expect(away.x).toBeGreaterThan(540);
+    expect(vs.x).toBe(540);
+    expect(fecha.x).toBe(540);
+    expect(lugar.x).toBe(540);
+    expect(vs.y).toBeLessThan(home.y);
+    expect(home.y).toBe(away.y);
+    // Letras chicas de la preview en px de 1080: nombre 59, VS 113,
+    // fecha 46 y lugar 42.
+    expect(home.size).toBe(59);
+    expect(away.size).toBe(59);
+    expect(vs.size).toBe(113);
+    expect(fecha.size).toBe(46);
+    expect(lugar.size).toBe(42);
     expect(fecha.y).toBeGreaterThan(away.y);
     expect(lugar.y).toBeGreaterThan(fecha.y);
     expect(lugar.y).toBeLessThan(1240);
@@ -307,10 +335,11 @@ describe('canvas PNG 1080×1350 con la misma B', () => {
     const home = texts.find((t) => t.text.includes('JAGUARES'));
     const away = texts.find((t) => t.text.includes('CHARROS'));
     const lugar = texts.find((t) => t.text.includes('Estadio Coloso'));
-    expect(home.x).toBe(540);
-    expect(away.x).toBe(540);
-    expect(home.size).toBe(60);
-    expect(lugar.size).toBe(45);
+    // Nombre bajo cada escudo también en serie, VS entre logos.
+    expect(home.x).toBeLessThan(540);
+    expect(away.x).toBeGreaterThan(540);
+    expect(home.size).toBe(50);
+    expect(lugar.size).toBe(42);
     expect(lugar.y).toBeLessThan(1240);
     // El logo va debajo del estadio y dentro del 1080×1350.
     const logo = calls.filter((c) => c.kind === 'drawImage').at(-1);
@@ -318,6 +347,32 @@ describe('canvas PNG 1080×1350 con la misma B', () => {
     expect(logo.args[2]).toBeGreaterThan(lugar.y);
     expect(logo.args[2] + logo.args[4]).toBeLessThanOrEqual(1350);
     for (const t of texts) expect(t.y).toBeLessThan(1350);
+  });
+
+  it('nombre largo: se parte en 2 líneas bajo su escudo, sin salirse de su columna', () => {
+    const largo = {
+      ...partido,
+      title: 'Charros de Jalisco vs Naranjeros de Hermosillo — LMP 2026-27',
+    };
+    const { texts } = drawPoster(largo);
+    // La letra baja de 59 a 54px para que el nombre largo quepa
+    // completo en 2 líneas, sin «…».
+    const awayLines = texts.filter(
+      (t) => t.size === 54 && t.x > 540,
+    );
+    expect(texts.some((t) => t.text.includes('…'))).toBe(false);
+    // «NARANJEROS» / «DE HERMOSILLO»: 2 líneas en la columna derecha.
+    expect(awayLines.length).toBe(2);
+    expect(awayLines.map((t) => t.text).join(' ')).toContain('NARANJEROS');
+    expect(awayLines.map((t) => t.text).join(' ')).toContain('HERMOSILLO');
+    expect(awayLines[1].y).toBeGreaterThan(awayLines[0].y);
+    expect(awayLines[1].y).toBeLessThan(1100);
+    // En DOM el nombre va balanceado en su columna (2 líneas).
+    const data = buildEventShareCardData(largo, { cityName: 'Zapopan' });
+    const html = renderToStaticMarkup(<SportsSharePoster share={data.sportsShare} />);
+    expect(html).toContain('text-wrap:balance');
+    expect(html).toContain('font-size:5cqw');
+    expect(html).toContain('Naranjeros de Hermosillo');
   });
 
   it('sin hora/precio el PNG no lleva esos textos', () => {

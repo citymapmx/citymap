@@ -48,8 +48,8 @@ const EventShareCardSheet = lazy(() => import('../EventShareCardSheet.jsx'));
 
 // Datos del póster B/D del encabezado de la ficha deportiva sin foto
 // (Jonathan, 13 dic 2026): el diseño completo del compartir — liga,
-// escudos grandes y centrados, equipos en dos líneas centradas con
-// VS entre ellas, fecha pequeña y lugar discretos al pie, hora y
+// nombre bajo cada escudo con el VS entre los logos y las letras
+// chicas de la preview B, fecha pequeña y lugar discretos al pie, hora y
 // precio desde solo si hay, y logo citymap. Sin hora/precio las
 // líneas no van. La foto elegida en el picker manda (sportsPoster
 // ya es null con foto) y el deportivo genérico sin «vs» se queda
