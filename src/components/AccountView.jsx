@@ -24,6 +24,9 @@ import { canReceivePanelOrders, countNewOrders } from '../lib/menuOrders.js';
 // Panel de pedidos/clientes del negocio (14 dic 2026): chunk lazy,
 // solo se descarga cuando el dueño lo abre; no pesa en el arranque.
 const OwnerOrdersPanel = lazy(() => import('./owner/OwnerOrdersPanel.jsx'));
+// «Mis pedidos» del cliente (14 dic 2026): chunk lazy igual, solo se
+// descarga cuando el cliente lo abre desde Mi actividad.
+const MyOrdersPanel = lazy(() => import('./MyOrdersPanel.jsx'));
 import ProfileLoyaltyCarousel from './loyalty/ProfileLoyaltyCarousel.jsx';
 import { useTranslation } from '../hooks/useTranslation.js';
 import { privateEventUrl, isPrivateEventHost, deletePrivateEvent, PRIVATE_EVENT_DELETED_EVENT } from '../lib/privateEvents.js';
@@ -96,6 +99,7 @@ export default function AccountView({
   const [menuKitBiz, setMenuKitBiz] = useState(null);
   const [ordersBiz, setOrdersBiz] = useState(null);
   const [ordersTab, setOrdersTab] = useState('pedidos');
+  const [showMyOrders, setShowMyOrders] = useState(false);
   // Pedidos nuevos por negocio para el badge de «Pedidos» en Mi
   // Negocio (como el punto rojo de AdminNotifs). Sin tabla o sin
   // permiso el conteo es 0 y el badge simplemente no sale.
@@ -247,26 +251,50 @@ export default function AccountView({
   };
 
   // Orden (12 Nov 2026, propuesta C elegida por Jonathan): «Mi actividad»
-  // vuelve arriba, pero recortada a solo Notificaciones y Mis Favoritos
-  // (el modo oscuro y la edición de perfil se mudaron al encabezado,
-  // con botones grandes). «Mi Negocio» queda después, tal cual.
+  // vuelve arriba, recortada (el modo oscuro y la edición de perfil se
+  // mudaron al encabezado, con botones grandes). El 14 dic 2026 se suma
+  // «Mis pedidos» del cliente, primero, con el estado de cada pedido.
+  // «Mi Negocio» queda después: primero Pedidos, después Clientes,
+  // después Reservaciones (14 dic 2026, Jonathan) y el resto como antes.
   const menuGroups = [
     {
       title: t("cuenta_mi_actividad", "Mi actividad"),
       items: [
+        { label: t("mis_pedidos", "Mis pedidos"), icon: "shopping-bag", act: "my_orders" },
         { label: t("mis_favoritos", "Mis Favoritos"), icon: "heart", act: "favs" },
         { label: t("notificaciones", "Notificaciones"), icon: "bell", act: "user_notifs" },
         ...(isAdmin ? [{ label: t("cuenta_notif_admin", "Notificaciones de Admin"), icon: "shield", act: "admin_notifs" }] : [])
       ]
     },
     {
-      title: myBizList.filter(b => b.status === "approved").length === 1 
-        ? `${t("mi_negocio", "Mi Negocio")} (${myBizList.filter(b => b.status === "approved")[0].name})` 
+      title: myBizList.filter(b => b.status === "approved").length === 1
+        ? `${t("mi_negocio", "Mi Negocio")} (${myBizList.filter(b => b.status === "approved")[0].name})`
         : t("mi_negocio", "Mi Negocio"),
       items: [
         ...myBizList.filter(b => b.status === "approved").flatMap(b => {
           const items = [];
-          if (b.plan && b.plan !== "free" && b.plan !== "gratis") {
+          const isPaidPlan = b.plan && b.plan !== "free" && b.plan !== "gratis";
+          // Reservaciones y tarjetas de lealtad son de Fideliza (15 nov
+          // 2026): los valores viejos ('premium') y el del webhook
+          // ('elite') cuentan igual que 'fideliza'. Las reservas de los
+          // 14 Destacado eran solo enlaces externos (0 reservas reales),
+          // así que nadie pierde nada con el cambio.
+          const isFidelizaTier = ["premium", "elite", "fideliza"].includes(b.plan);
+          // Primero Pedidos, después Clientes, después Reservaciones
+          // (14 dic 2026, Jonathan): lo del día a día arriba. Pedidos y
+          // clientes solo con plan que recibe pedidos; esta lista ya es
+          // solo de negocios propios aprobados, y la RLS limita la
+          // lectura al dueño. «Pedidos» lleva badge con los nuevos.
+          if (canReceivePanelOrders(b)) {
+            items.push(
+              { label: t("pedidos_titulo", "Pedidos"), icon: "shopping-bag", act: `owner_orders_${b.id}`, badge: newOrdersByBiz[b.id] || 0 },
+              { label: t("pedidos_clientes", "Clientes"), icon: "user", act: `owner_customers_${b.id}` }
+            );
+          }
+          if (isFidelizaTier) {
+            items.push({ label: t("reservaciones", "Reservaciones"), icon: "calendar", act: `owner_res_${b.id}` });
+          }
+          if (isPaidPlan) {
             items.push(
               { label: t("cuenta_estadisticas", "Estadísticas"), icon: "trending", act: `owner_stats_${b.id}` },
               { label: t("compartir_mi_negocio", "Compartir mi negocio"), icon: "share", act: `owner_share_${b.id}` }
@@ -277,30 +305,12 @@ export default function AccountView({
             if (canShareMenuKit(b, { isOwner: true, isAdmin })) {
               items.push({ label: t("kit_menu_titulo", "Compartir mi menú"), icon: "list", act: `owner_menu_kit_${b.id}` });
             }
-            // Pedidos y clientes del menú (14 dic 2026, Jonathan):
-            // solo plan que recibe pedidos; esta lista ya es solo de
-            // negocios propios aprobados, y la RLS limita la lectura
-            // al dueño. «Pedidos» lleva badge con los nuevos.
-            if (canReceivePanelOrders(b)) {
-              items.push(
-                { label: t("pedidos_titulo", "Pedidos"), icon: "shopping-bag", act: `owner_orders_${b.id}`, badge: newOrdersByBiz[b.id] || 0 },
-                { label: t("pedidos_clientes", "Clientes"), icon: "user", act: `owner_customers_${b.id}` }
-              );
-            }
           }
-          // Reservaciones y tarjetas de lealtad son de Fideliza (15 nov
-          // 2026): los valores viejos ('premium') y el del webhook
-          // ('elite') cuentan igual que 'fideliza'. Las reservas de los
-          // 14 Destacado eran solo enlaces externos (0 reservas reales),
-          // así que nadie pierde nada con el cambio.
-          if (["premium", "elite", "fideliza"].includes(b.plan)) {
+          if (isFidelizaTier) {
             items.push(
-              { label: t("reservaciones", "Reservaciones"), icon: "calendar", act: `owner_res_${b.id}` },
               { label: t("cuenta_tarjetas_lealtad", "Tarjetas de Lealtad (Wallet)"), icon: "award", act: `owner_loyalty_${b.id}` },
+              { label: t("editar_menu_cat", "Editar menú o catálogo"), icon: "list", act: `owner_menu_${b.id}` }
             );
-          }
-          if (["premium", "elite", "fideliza"].includes(b.plan)) {
-            items.push({ label: t("editar_menu_cat", "Editar menú o catálogo"), icon: "list", act: `owner_menu_${b.id}` });
           }
           items.push(
             { label: t("diseno_menu", "Diseño de mi menú"), icon: "sliders", act: `owner_menu_style_${b.id}` },
@@ -323,6 +333,7 @@ export default function AccountView({
       if (installPromptEvent) { installPromptEvent.prompt(); installPromptEvent.userChoice.then(r => { if (r.outcome === 'accepted') setInstallPromptEvent(null); }); }
       else if (isIOS) toast$(t("instruccion_ios", "Toca 'Compartir' ⬆ y luego 'Agregar a Inicio' 📱"));
     } else if (act === "edit_profile") startEditProfile();
+    else if (act === "my_orders") setShowMyOrders(true);
     else if (act === "favs") navigate("favs");
     else if (act === "itineraries") navigate("itineraries");
     else if (act === "business_plans") navigate("/negocios"); // «Ver planes» lleva a /negocios, la página de planes
@@ -472,6 +483,13 @@ export default function AccountView({
               <MenuShareKitSheet biz={menuKitBiz} T={T} toast$={toast$} isAdmin={isAdmin} onClose={() => setMenuKitBiz(null)} />
             </div>
           </div>
+        , document.body)}
+
+        {/* ── MIS PEDIDOS DEL CLIENTE ── */}
+        {showMyOrders && createPortal(
+          <Suspense fallback={null}>
+            <MyOrdersPanel T={T} dark={dark} onClose={() => setShowMyOrders(false)} />
+          </Suspense>
         , document.body)}
 
         {/* ── PEDIDOS Y CLIENTES DEL NEGOCIO ── */}

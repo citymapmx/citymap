@@ -1688,4 +1688,9 @@ export const EN_TRANSLATIONS = {
     "pedidos_estado_error": "The order could not be updated, try again",
     "volver": "Back",
     "pedidos_leyenda_usd": "Prices are in US dollars (USD) and may vary with the exchange rate.",
+    "mis_pedidos": "My orders",
+    "mis_pedidos_negocio": "Business",
+    "mis_pedidos_vacio": "You have no orders yet.",
+    "mis_pedidos_vacio_desc": "When you order from a business menu while signed in, your order and its status will show up here.",
+    "mis_pedidos_error": "Your orders could not be loaded. Check your connection and try again.",
 };

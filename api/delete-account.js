@@ -1,4 +1,5 @@
 import { authenticatePushRequest, pushCors } from '../server/pushTokenAuth.js';
+import { handleMyOrders } from '../server/myOrders.js';
 
 // Eliminar cuenta (Guideline 2.1 de Apple: la app debe ofrecer borrar la
 // cuenta). Borra los datos personales del usuario y, SOLO si la limpieza
@@ -11,6 +12,11 @@ async function restDelete(auth, path) {
 }
 
 export default async function handler(req, res) {
+  // «Mis pedidos» del cliente (14 dic 2026): rama GET consolidada en
+  // esta función por el límite de 12 serverless de Hobby (ver
+  // server/myOrders.js). Va antes de pushCors, que solo acepta POST
+  // para el borrado de cuenta.
+  if (req.query?.action === 'mis-pedidos') return handleMyOrders(req, res);
   if (pushCors(req, res)) return;
   const auth = await authenticatePushRequest(req);
   if (auth.error) return res.status(auth.status).json({ error: auth.error });

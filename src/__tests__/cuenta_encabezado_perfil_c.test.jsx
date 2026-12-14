@@ -169,15 +169,17 @@ describe('Cuenta: encabezado propuesta C (botones redondos de 44 px, nombre cent
     expect(src).toContain("setThemeMode('auto')");
   });
 
-  it('«Mi actividad» vuelve arriba, recortada a solo Mis Favoritos y Notificaciones', () => {
+  it('«Mi actividad» vuelve arriba, con Mis pedidos primero, Mis Favoritos y Notificaciones', () => {
     const html = renderAccount();
     const cuentaPos = html.indexOf('>Mi actividad<');
     const negocioPos = html.indexOf('Mi Negocio (Carrito La Paz Tostadas de Atún)');
     expect(cuentaPos).toBeGreaterThan(0);
     expect(negocioPos).toBeGreaterThan(0);
     expect(cuentaPos).toBeLessThan(negocioPos);
-    // Solo esos dos elementos en el grupo «Mi actividad».
+    // «Mis pedidos» del cliente primero (14 dic 2026, Jonathan).
     const cuentaHtml = html.slice(cuentaPos, negocioPos);
+    expect(cuentaHtml).toContain('Mis pedidos');
+    expect(cuentaHtml.indexOf('Mis pedidos')).toBeLessThan(cuentaHtml.indexOf('Mis Favoritos'));
     expect(cuentaHtml).toContain('Mis Favoritos');
     expect(cuentaHtml).toContain('Notificaciones');
     expect(cuentaHtml).not.toContain('Modo oscuro');
@@ -205,6 +207,20 @@ describe('Cuenta: encabezado propuesta C (botones redondos de 44 px, nombre cent
     for (const label of ['Reservaciones', 'Estadísticas', 'Tarjetas de Lealtad (Wallet)', 'Compartir mi negocio', 'Editar menú o catálogo', 'Editar negocio', 'Ver planes']) {
       expect(html).toContain(label);
     }
+  });
+
+  it('en Mi Negocio primero Pedidos, después Clientes, después Reservaciones', () => {
+    const html = renderAccount();
+    const negocioHtml = html.slice(html.indexOf('Mi Negocio (Carrito La Paz Tostadas de Atún)'));
+    const pedidos = negocioHtml.indexOf('>Pedidos<');
+    const clientes = negocioHtml.indexOf('>Clientes<');
+    const reservaciones = negocioHtml.indexOf('>Reservaciones<');
+    const estadisticas = negocioHtml.indexOf('>Estadísticas<');
+    expect(pedidos).toBeGreaterThan(-1);
+    expect(clientes).toBeGreaterThan(pedidos);
+    expect(reservaciones).toBeGreaterThan(clientes);
+    // El resto va después de esos tres, sin perderse.
+    expect(estadisticas).toBeGreaterThan(reservaciones);
   });
 
   it('la sección SEGURIDAD ya no existe: «Cerrar sesión» vive en la hoja de Ajustes', () => {
