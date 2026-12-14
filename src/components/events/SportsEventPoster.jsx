@@ -228,8 +228,9 @@ export function SportsSunburst({ centerY = '42%' }) {
 
 export default function SportsEventPoster({ poster, variant = 'card', style }) {
   if (!poster) return null;
-  const homeColor = poster.home?.color || '#123a6d';
-  const awayColor = poster.away?.color || '#7a1020';
+  const single = poster.kind === 'single-logo' ? poster.single : null;
+  const homeColor = single?.color || poster.home?.color || '#123a6d';
+  const awayColor = single ? '#1c1c22' : poster.away?.color || '#7a1020';
   const detail = variant === 'detail';
   // En el hueco de foto de compartir (Historia/Póster libre) y en la
   // ficha genérica el alto es menor que en tarjeta/carrusel: el
@@ -313,7 +314,52 @@ export default function SportsEventPoster({ poster, variant = 'card', style }) {
             boxSizing: 'border-box',
           }}
         >
-          {poster.generic ? (
+          {single ? (
+            // Un solo logo (Fórmula 1, 13 dic 2026): logo oficial
+            // grande centrado y nombre del GP debajo, con los rayos
+            // sutiles detrás. Sin VS ni segundo equipo.
+            <div
+              data-sports-single-logo=""
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '5cqw',
+                width: '100%',
+              }}
+            >
+              <img
+                src={getThumbUrl(single.crestUrl, 400, 400, 'contain')}
+                srcSet={getThumbSrcSet(single.crestUrl, [200, 400], 400, 'contain')}
+                sizes="(max-width: 640px) 60vw, 320px"
+                crossOrigin={photoCrossOrigin(single.crestUrl)}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                style={{
+                  width: '72cqw',
+                  maxWidth: '100%',
+                  height: 'auto',
+                  objectFit: 'contain',
+                  display: 'block',
+                  filter: 'drop-shadow(0 2.4cqw 3.4cqw rgba(0,0,0,.55))',
+                }}
+              />
+              <div
+                style={{
+                  fontSize: '6.5cqw',
+                  fontWeight: 800,
+                  lineHeight: 1.14,
+                  textTransform: 'uppercase',
+                  textWrap: 'balance',
+                  overflowWrap: 'anywhere',
+                  textShadow: '0 2px 14px rgba(0,0,0,.6)',
+                }}
+              >
+                {poster.title}
+              </div>
+            </div>
+          ) : poster.generic ? (
             <div
               style={{
                 fontSize: '6.5cqw',
