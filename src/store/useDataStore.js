@@ -13,6 +13,7 @@ import { sameRows } from '../lib/rowsFingerprint.js';
 import { isCacheFresh, isSavedAtFresh, GOOGLE_RATINGS_CACHE_TTL_MS } from '../lib/cacheTtl.js';
 import { hasCityPinsCache, readCityPinsCache, writeCityPinsCache, isCityPinsCacheFresh, cityPinsZoneCovers } from '../lib/cityPinsCache.js';
 import { readCachedGoogleRatings, writeCachedGoogleRatings } from '../lib/googleRatings.js';
+import { writeCitiesToLocalCaches } from '../lib/cityHeroImages.js';
 
 const getCityFilterEq = (city) => {
   const zone = METRO_ZONES[city];
@@ -351,6 +352,12 @@ export const useDataStore = create((set, get) => ({
         if(!Array.isArray(rows)) throw new Error('Invalid cities response');
         const cities=rows.filter(Boolean);
         citiesLoadedAt = Date.now();
+        // Foto de ciudad borrada que repintaba al reabrir (14 dic
+        // 2026, Tepic): la caché local cg_data_* guarda `ci` con el
+        // bg_image viejo y loadData pinta desde ahí antes de
+        // revalidar. Con la lista fresca de base se deja el `ci` de
+        // cada caché como vino, sin alargar su TTL.
+        if (typeof localStorage !== 'undefined') writeCitiesToLocalCaches(localStorage, cities);
         // Rapidez H11: si son las mismas no se publica un arreglo
         // nuevo (re-renderizaba selector, detección GPS y home).
         if (!sameRows(get().cities, cities)) set({cities});

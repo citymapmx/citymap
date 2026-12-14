@@ -1,83 +1,79 @@
-// Foto de fondo (héroe) de cada ciudad, con URL fija por slug.
+// Foto de fondo (héroe) de la ciudad en el inicio.
 //
-// Foto instantánea de cities.bg_image (10 dic 2026, 40 ciudades activas):
-// el fondo por ciudad es estable — Jonathan lo sube a mano y casi no
-// cambia — así que App puede precargar el héroe en cuanto resuelve la
-// ciudad de la URL, sin esperar a la oleada de `cities` (rapidez H9,
-// 10 dic 2026: en frío el héroe se pedía a los 12,3 s porque su URL solo
-// salía de la respuesta de cities). Si el fondo cambia en base, el valor
-// de `cities` manda: preloadCityHeroImage reemplaza el enlace al resolver
-// la oleada, así que lo peor que pasa con un mapa viejo es una descarga
-// desperdiciada. Si se cambia la foto de fondo de una ciudad, regenerar
-// este mapa desde cities (slug, bg_image). Ciudades sin foto
-// (compostela, magdalena) no están en el mapa. Tepic salió del mapa
-// el 14 dic 2026: Jonathan borró su foto en Admin y el snapshot la
-// resucitaba en el inicio (ver resolveCityHeroImage).
+// Sin foto de respaldo (14 dic 2026, Jonathan borró la foto de Tepic
+// en Admin y en el inicio salía otra foto de la catedral): el héroe
+// SOLO puede salir de `cities.bg_image` de la propia ciudad. Antes
+// había un snapshot fijo slug → archivo (<slug>-bg[-v2].webp, rapidez
+// H9 del 10 dic) que cubría el arranque sin fila y, combinado con
+// `bg_image || snapshot`, resucitaba para siempre la foto borrada.
+// La #745 quitó Tepic del snapshot y resolvió bg_image null con la
+// fila conocida, pero el snapshot seguía vivo para las demás
+// ciudades: en frío (sin fila todavía, caché limpia o cities caído)
+// una foto borrada en Admin volvía a salir hasta que llegaba la
+// oleada, y si la oleada fallaba se quedaba. Ahora no hay snapshot:
+// sin fila o con bg_image null/vacío no hay foto, y nunca se toma la
+// de la ciudad agrupada (Tepic/Xalisco) ni ninguna otra. La precarga
+// del héroe sigue existiendo (heroPreload.js): se dispara en cuanto
+// `cities` llega de red o de la caché local, que es el mismo momento
+// en que el héroe puede pintar con dato real.
 
-const MEDIA_BG_BASE = 'https://dpkjxhjkzdlkvyotoeai.supabase.co/storage/v1/object/public/media/cityguide/';
-
-// Solo el nombre del archivo: todas las fotos viven en el mismo bucket y
-// se llaman <slug>-bg.webp, salvo 8 que llevan -v2.
-export const CITY_HERO_BG_FILE = Object.freeze({
-  'bahia-de-banderas': 'bahia-de-banderas-bg.webp',
-  barcelona: 'barcelona-bg.webp',
-  bogota: 'bogota-bg.webp',
-  'buenos-aires': 'buenos-aires-bg.webp',
-  cancun: 'cancun-bg.webp',
-  'ciudad-de-mexico': 'ciudad-de-mexico-bg-v2.webp',
-  colima: 'colima-bg.webp',
-  guadalajara: 'guadalajara-bg-v2.webp',
-  kioto: 'kioto-bg.webp',
-  londres: 'londres-bg.webp',
-  'los-angeles': 'los-angeles-bg.webp',
-  'los-cabos': 'los-cabos-bg.webp',
-  madrid: 'madrid-bg-v2.webp',
-  manzanillo: 'manzanillo-bg.webp',
-  mazatlan: 'mazatlan-bg.webp',
-  medellin: 'medellin-bg.webp',
-  merida: 'merida-bg.webp',
-  monterrey: 'monterrey-bg.webp',
-  'new-york': 'new-york-bg-v2.webp',
-  'nuevo-vallarta': 'nuevo-vallarta-bg.webp',
-  paris: 'paris-bg-v2.webp',
-  'playa-del-carmen': 'playa-del-carmen-bg.webp',
-  puebla: 'puebla-bg.webp',
-  'puerto-vallarta': 'puerto-vallarta-bg-v2.webp',
-  queretaro: 'queretaro-bg.webp',
-  'riviera-nayarit': 'riviera-nayarit-bg.webp',
-  'san-antonio': 'san-antonio-bg.webp',
-  'san-diego': 'san-diego-bg.webp',
-  'san-miguel-de-allende': 'san-miguel-de-allende-bg.webp',
-  'san-pedro-garza-garcia': 'san-pedro-garza-garcia-bg.webp',
-  sayulita: 'sayulita-bg.webp',
-  tijuana: 'tijuana-bg.webp',
-  tlaquepaque: 'tlaquepaque-bg.webp',
-  tokio: 'tokio-bg.webp',
-  vancouver: 'vancouver-bg.webp',
-  xalisco: 'xalisco-bg.webp',
-  zapopan: 'zapopan-bg-v2.webp',
-});
-
-// URL del héroe de una ciudad sin consultar la base. null si la ciudad no
-// tiene foto de fondo o el slug no está en el mapa (entonces la precarga
-// espera al valor de `cities`, como antes).
-export function getCityHeroBgImage(slug) {
-  if (!slug || typeof slug !== 'string') return null;
-  const file = CITY_HERO_BG_FILE[slug];
-  return file ? `${MEDIA_BG_BASE}${file}` : null;
+// Foto del héroe que manda en el inicio: la de la fila de la ciudad
+// activa, tal cual. null si la fila aún no se conoce o si su
+// bg_image es null/vacío (foto borrada en Admin = sin foto).
+export function resolveCityHeroImage(cities, slug) {
+  if (!slug || typeof slug !== 'string' || !Array.isArray(cities)) return null;
+  const row = cities.find((c) => c?.slug === slug);
+  const bg = row?.bg_image;
+  return typeof bg === 'string' && bg.trim() ? bg : null;
 }
 
-// Foto del héroe que manda en el inicio (14 dic 2026, Jonathan borró
-// la foto de Tepic en Admin y seguía saliendo): si la fila de la
-// ciudad YA se conoce (cities cargó, de red o de caché), manda su
-// bg_image tal cual — incluido null: foto borrada es sin foto, y el
-// snapshot NO la resucita. El snapshot solo cubre el arranque en
-// frío, cuando aún no hay fila que consultar. Antes App hacía
-// `bg_image || snapshot`, así que borrar la foto (bg_image = null)
-// caía siempre al snapshot y la foto volvía para siempre, sin TTL
-// que lo arreglara.
-export function resolveCityHeroImage(cities, slug) {
-  const row = Array.isArray(cities) ? cities.find((c) => c?.slug === slug) : null;
-  if (row) return row.bg_image || null;
-  return getCityHeroBgImage(slug);
+// Sincroniza la foto de una ciudad en las cachés locales de ciudad
+// (cg_data_<slug>_v5, campo `ci` = lista de ciudades guardada). Al
+// abrir la app, loadData restaura `ci` y pinta el inicio desde ahí
+// antes de revalidar: si Admin borra/sube una foto y la caché local
+// no se toca, al reabrir la foto vieja reaparece hasta que llega la
+// oleada (y se queda si la red falla). Se actualizan todas las
+// cachés de ciudad que traigan `ci`, sin tocar su sello savedAt
+// (no se les alarga el TTL de 72 h). Devuelve cuántas cachés cambió.
+export function syncCityPhotoInLocalCaches(storage, cityId, bgImage) {
+  if (!storage || !cityId) return 0;
+  let changed = 0;
+  try {
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (!key || !/^cg_data_.+_v5$/.test(key)) continue;
+      let cache;
+      try { cache = JSON.parse(storage.getItem(key) || 'null'); } catch { continue; }
+      if (!cache || !Array.isArray(cache.ci)) continue;
+      if (!cache.ci.some((c) => c?.id === cityId && c.bg_image !== bgImage)) continue;
+      cache.ci = cache.ci.map((c) => (c?.id === cityId ? { ...c, bg_image: bgImage } : c));
+      storage.setItem(key, JSON.stringify(cache));
+      changed++;
+    }
+  } catch { /* Storage opcional: la red revalida igual al abrir. */ }
+  return changed;
+}
+
+// Igual que arriba pero con la lista fresca completa de ciudades
+// (refreshCities): deja el `ci` de cada caché local como vino de
+// base, para que una foto borrada desde otro dispositivo tampoco
+// repinte al reabrir si la revalidación tarda o falla. No toca
+// savedAt. Devuelve cuántas cachés cambió.
+export function writeCitiesToLocalCaches(storage, cities) {
+  if (!storage || !Array.isArray(cities) || cities.length === 0) return 0;
+  let changed = 0;
+  try {
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (!key || !/^cg_data_.+_v5$/.test(key)) continue;
+      let cache;
+      try { cache = JSON.parse(storage.getItem(key) || 'null'); } catch { continue; }
+      if (!cache || !Array.isArray(cache.ci)) continue;
+      if (JSON.stringify(cache.ci) === JSON.stringify(cities)) continue;
+      cache.ci = cities;
+      storage.setItem(key, JSON.stringify(cache));
+      changed++;
+    }
+  } catch { /* Storage opcional: la red revalida igual al abrir. */ }
+  return changed;
 }
