@@ -16,9 +16,13 @@ const TODAY = new Date('2026-12-06T00:00:00');
 const ev = (over = {}) => ({ id: 'e1', lat: 20.67, lng: -103.35, date: '2026-12-06', ...over });
 
 describe('MAPA-E1: eventos en curso de varios días pintan pin', () => {
-  it('el evento de hoy y hasta 4 días después pinta', () => {
+  // 13 dic 2026 (Jonathan): el pin sale SOLO el día del evento, ya no
+  // hoy y hasta 4 días antes. La cobertura completa (mañana, ayer,
+  // recurrente, zona horaria) vive en mapa_eventos_dia_y_negro.
+  it('el evento de hoy pinta; el de mañana y el de dentro de 4 días ya no', () => {
     expect(isEventPinVisible(ev(), TODAY)).toBe(true);
-    expect(isEventPinVisible(ev({ date: '2026-12-10' }), TODAY)).toBe(true);
+    expect(isEventPinVisible(ev({ date: '2026-12-07' }), TODAY)).toBe(false);
+    expect(isEventPinVisible(ev({ date: '2026-12-10' }), TODAY)).toBe(false);
   });
 
   it('el evento que empieza en 5+ días no pinta', () => {
@@ -42,7 +46,7 @@ describe('MAPA-E1: eventos en curso de varios días pintan pin', () => {
 
   it('el bucle de pines de GMap usa el helper (no el filtro viejo por date)', () => {
     const src = read('../components/GMap.jsx');
-    expect(src).toContain('if (!isEventPinVisible(ev, todayObj)) return;');
+    expect(src).toContain('if (!isEventPinVisible(ev, eventTodayStr(ev))) return;');
     expect(src).not.toContain('if (diffDays < 0 || diffDays > 4) return;');
   });
 });

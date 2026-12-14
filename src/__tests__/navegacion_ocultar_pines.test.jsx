@@ -64,7 +64,7 @@ describe('GMap: el pin del destino se marca al seleccionar', () => {
   it('el bucle de negocios marca selectedPinRef cuando sel', () => {
     const start = gmapSrc.indexOf('businesses.forEach(biz => {');
     expect(start).toBeGreaterThan(-1);
-    const end = gmapSrc.indexOf('// RENDER EVENTS', start);
+    const end = gmapSrc.indexOf('// PINES DE EVENTOS', start);
     expect(end).toBeGreaterThan(start);
     const loop = gmapSrc.slice(start, end);
     expect(loop).toContain('if (sel) selectedPinRef.current = m;');

@@ -97,7 +97,10 @@ describe('navegación: sin huecos blancos al recentrar ni al volver la conexión
 
   it('el ResizeObserver del contenedor sigue existiendo', () => {
     expect(gmapSrc).toContain('new ResizeObserver');
-    expect(gmapSrc).toContain("window.google?.maps?.event?.trigger(map.current, 'resize')");
+    // 13 dic 2026 (mapa en negro): al cambiar el tamaño ya no basta
+    // el 'resize' suelto; se re-piden las teselas enteras con
+    // refreshMapTiles (resize + micro-desplazamiento).
+    expect(gmapSrc).toContain('rafId = requestAnimationFrame(() => { rafId = null; refreshMapTiles(); });');
   });
 });
 
