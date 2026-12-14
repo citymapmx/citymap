@@ -871,19 +871,7 @@ function drawSportsPoster(ctx, poster, assets, x, y, w, h) {
   grad.addColorStop(1, awayColor);
   ctx.fillStyle = grad;
   ctx.fillRect(x, y, w, h);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x, y, w, h);
-  ctx.clip();
-  ctx.strokeStyle = 'rgba(255,255,255,.05)';
-  ctx.lineWidth = Math.max(10, w * 0.014);
-  for (let sx = x - h; sx < x + w + h; sx += w * 0.055) {
-    ctx.beginPath();
-    ctx.moveTo(sx, y + h);
-    ctx.lineTo(sx + h * 0.55, y);
-    ctx.stroke();
-  }
-  ctx.restore();
+  // Solo rayos sutiles (opción A): sin franjas diagonales (13 dic 2026).
   const cx = x + w / 2;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -1099,19 +1087,7 @@ function drawSportsSharePoster(ctx, share, assets, geo) {
   grad.addColorStop(1, awayColor);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, W, H);
-  ctx.clip();
-  ctx.strokeStyle = 'rgba(255,255,255,.05)';
-  ctx.lineWidth = 15;
-  for (let sx = -H; sx < W + H; sx += 59) {
-    ctx.beginPath();
-    ctx.moveTo(sx, H);
-    ctx.lineTo(sx + H * 0.55, 0);
-    ctx.stroke();
-  }
-  ctx.restore();
+  // Solo rayos sutiles (opción A): sin franjas diagonales (13 dic 2026).
   const cx = W / 2;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';

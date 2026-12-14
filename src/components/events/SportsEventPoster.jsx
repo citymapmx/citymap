@@ -204,8 +204,8 @@ export function SportsLeaguePill({ children, fontSize = '3.9cqw', padding = '1.6
 
 // Patrón A · Rayos desde el centro, sutiles (Jonathan, 13 dic
 // 2026): sunburst muy tenue detrás del VS, apenas perceptible
-// (blanco al 4,5% con desvanecido radial), sobre las franjas
-// diagonales y los colores de cada equipo, sin tocar la
+// (blanco al 4,5% con desvanecido radial), sobre los colores de
+// cada equipo, sin tocar la
 // legibilidad. centerY apunta al centro de los escudos/VS de cada
 // superficie.
 export function SportsSunburst({ centerY = '42%' }) {
@@ -260,18 +260,9 @@ export default function SportsEventPoster({ poster, variant = 'card', style }) {
         ...style,
       }}
     >
-      {/* Franjas diagonales del póster */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          inset: 0,
-          background:
-            'repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 14px, transparent 14px 28px)',
-          pointerEvents: 'none',
-        }}
-      />
-      {/* Rayos sutiles desde el centro, detrás del VS. */}
+      {/* Solo los rayos sutiles (opción A): las franjas diagonales
+          se quitaron el 13 dic 2026 (Jonathan: el fondo tenía 2
+          patrones). */}
       <SportsSunburst centerY={share ? '44%' : detail ? '46%' : '54%'} />
       <div
         style={{

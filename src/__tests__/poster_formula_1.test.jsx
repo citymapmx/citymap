@@ -143,6 +143,23 @@ describe('Fórmula 1: compartir/ficha 1080×1350', () => {
     expect(html).not.toContain('data-sports-vs');
   });
 
+  it('el fondo lleva solo los rayos sutiles, sin franjas diagonales, en todas las superficies', () => {
+    // Corrección de Jonathan (13 dic 2026, captura serie LMB): el
+    // fondo tenía 2 patrones; quedan solo los rayos (opción A).
+    for (const rel of [
+      '../components/events/SportsEventPoster.jsx',
+      '../components/events/SportsSharePoster.jsx',
+      '../lib/eventShareCard.js',
+    ]) {
+      const src = read(rel);
+      expect(src, rel).not.toContain('repeating-linear-gradient(115deg');
+      expect(src, rel).not.toContain("strokeStyle = 'rgba(255,255,255,.05)'");
+    }
+    expect(read('../components/events/SportsEventPoster.jsx')).toContain('SportsSunburst');
+    expect(read('../components/events/SportsSharePoster.jsx')).toContain('SportsSunburst');
+    expect(read('../lib/eventShareCard.js')).toContain('drawSportsSunburst');
+  });
+
   it('el canvas dibuja la misma variante y carga el logo único', () => {
     const lib = read('../lib/eventShareCard.js');
     expect(lib).toContain("poster.kind === 'single-logo'");

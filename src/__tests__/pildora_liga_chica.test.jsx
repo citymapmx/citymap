@@ -327,8 +327,9 @@ describe('patrón A · rayos sutiles desde el centro detrás del VS', () => {
       expect(html.indexOf('data-sports-sunburst')).toBeLessThan(
         html.indexOf('data-sports-league-pill'),
       );
-      // Las franjas diagonales y los colores se mantienen.
-      expect(html).toContain('repeating-linear-gradient(115deg');
+      // Solo los rayos sutiles (opción A): las franjas diagonales se
+      // quitaron el 13 dic 2026 (Jonathan: el fondo tenía 2 patrones).
+      expect(html).not.toContain('repeating-linear-gradient(115deg');
     }
     // El centro de los rayos apunta a los escudos/VS de cada superficie.
     expect(surfaces[0]).toContain('at 50% 40%');

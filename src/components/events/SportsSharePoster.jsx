@@ -22,7 +22,8 @@ import { getThumbSrcSet, getThumbUrl, photoCrossOrigin } from '../../lib/utils.j
 // Se usa en el compartir vertical 1080×1350 y en el encabezado de la
 // ficha (variant="detail", mismos tamaños: la ficha es 4:5 como la
 // preview). Misma identidad de siempre (colores de cada equipo,
-// franjas diagonales, VS ámbar, píldora de liga ámbar).
+// rayos sutiles —sin franjas diagonales desde el 13 dic 2026—,
+// VS ámbar, píldora de liga ámbar).
 // Sin hora o sin precio publicados NO se pone nada (ni «Hora por
 // confirmar» ni «Precio no publicado»): la línea no se pinta y el
 // resto se reacomoda (los equipos quedan centrados entre la liga y
@@ -96,16 +97,6 @@ export default function SportsSharePoster({ share, variant = 'share' }) {
         background: `linear-gradient(100deg, ${homeColor} 0%, #0a1220 52%, ${awayColor} 100%)`,
       }}
     >
-      <div
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          inset: 0,
-          background:
-            'repeating-linear-gradient(115deg, rgba(255,255,255,.05) 0 14px, transparent 14px 28px)',
-          pointerEvents: 'none',
-        }}
-      />
       {/* Rayos sutiles desde el centro, detrás del VS (patrón A,
           apenas perceptible; en serie el centro sube con los
           escudos, que van sobre los juegos). */}
