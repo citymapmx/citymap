@@ -16,8 +16,25 @@
 // gracia: con WhatsApp el pedido sale como hoy; sin WhatsApp se
 // avisa al cliente que no se pudo enviar y el carrito se conserva;
 // el panel del dueño avisa que falta activar los pedidos.
+//
+// ESQUEMA REAL en base (verificado en vivo 14 dic 2026, Barbarella,
+// tras #757/#758): la tabla que quedó creada NO es la del diseño
+// #757. Columnas reales: id, biz_id, customer_name, customer_phone,
+// items, total, order_type, address, notes, status, created_at,
+// updated_at. No existen city_slug, currency, channel, client_token,
+// customer_user_id, customer_phone_key, payment_method, subtotal ni
+// status_updated_at: mandarlas da PGRST204 y el pedido no se guarda
+// (eso pasó: WhatsApp abría y Pedidos quedaba en 0). Además los
+// checks reales son en inglés: status in ('new','confirmed',
+// 'preparing','ready','delivered','cancelled') — 'nuevo' viola
+// menu_orders_status_check — y order_type solo acepta 'pickup' /
+// 'delivery' ('dinein' viola menu_orders_order_type_check). Por eso
+// el CÓDIGO se adapta a la base (sin correr otro SQL): traduce
+// estados en la frontera, manda solo columnas reales y guarda pago,
+// tipo «comer en el lugar», moneda y token en un marcador al inicio
+// de notes que el panel interpreta y no muestra. La moneda, si el
+// marcador no la trae, se deriva de la ciudad al leer.
 
-import { businessHasWhatsApp } from './menuIntent.js';
 import { normalizePaymentMethod } from './storeUtils.js';
 import { isBizOwner } from './bizForm.js';
 
@@ -41,6 +58,76 @@ export const ORDER_TRANSITIONS = {
 
 export function canTransitionOrder(from, to) {
   return (ORDER_TRANSITIONS[from] || []).includes(to);
+}
+
+// Estados de la UI (español) ↔ estados reales de la base (inglés,
+// check menu_orders_status_check verificado en vivo). 'confirmed' y
+// 'ready' no los produce la app, pero si aparecen en base se leen
+// como «en preparación» en vez de romper el panel.
+export const DB_STATUS_BY_UI = {
+  nuevo: 'new',
+  en_preparacion: 'preparing',
+  entregado: 'delivered',
+  cancelado: 'cancelled',
+};
+export const UI_STATUS_BY_DB = {
+  new: 'nuevo',
+  confirmed: 'en_preparacion',
+  preparing: 'en_preparacion',
+  ready: 'en_preparacion',
+  delivered: 'entregado',
+  cancelled: 'cancelado',
+  // Por si algún día la base sí trae el diseño #757, se lee igual.
+  nuevo: 'nuevo',
+  en_preparacion: 'en_preparacion',
+  entregado: 'entregado',
+  cancelado: 'cancelado',
+};
+
+// Marcador en notes con lo que la tabla real no tiene columna para
+// guardar (pago, «comer en el lugar», moneda, token anti-duplicado).
+// Va en la primera línea; el panel lo interpreta y no lo muestra.
+const ORDER_META_RE = /^\[citymap([^\]]*)\]\n?/;
+export function buildOrderMetaNote({ paymentMethod, orderType, currency, clientToken } = {}) {
+  const parts = [];
+  if (paymentMethod) parts.push(`pago=${paymentMethod}`);
+  if (orderType) parts.push(`tipo=${orderType}`);
+  if (currency) parts.push(`moneda=${currency}`);
+  if (clientToken) parts.push(`token=${clientToken}`);
+  return parts.length ? `[citymap ${parts.join(' ')}]` : '';
+}
+export function parseOrderMetaNote(notes) {
+  const text = String(notes || '');
+  const match = text.match(ORDER_META_RE);
+  if (!match) return { meta: {}, notes: text || null };
+  const meta = {};
+  match[1].trim().split(/\s+/).forEach((pair) => {
+    const eq = pair.indexOf('=');
+    if (eq > 0) meta[pair.slice(0, eq)] = pair.slice(eq + 1);
+  });
+  const rest = text.slice(match[0].length).trim();
+  return { meta, notes: rest || null };
+}
+
+// Fila de la base → forma que usa la UI: estado en español, pago /
+// tipo / moneda / token desde el marcador (o de columnas si algún
+// día existen) y notas sin el marcador.
+export function normalizeOrderRow(row) {
+  if (!row || typeof row !== 'object') return row;
+  const { meta, notes } = parseOrderMetaNote(row.notes);
+  const orderType = ['pickup', 'delivery', 'dinein'].includes(meta.tipo)
+    ? meta.tipo
+    : (row.order_type || 'pickup');
+  return {
+    ...row,
+    status: UI_STATUS_BY_DB[row.status] || row.status,
+    order_type: orderType,
+    payment_method: row.payment_method
+      || (['efectivo', 'transferencia', 'tarjeta'].includes(meta.pago) ? meta.pago : null),
+    currency: row.currency || (meta.moneda === 'USD' || meta.moneda === 'MXN' ? meta.moneda : null),
+    client_token: row.client_token || meta.token || null,
+    notes,
+  };
 }
 
 // ¿Este negocio puede recibir pedidos al panel? Plan con menú de
@@ -108,15 +195,17 @@ export function orderItemSnapshot(item) {
   };
 }
 
-// Fila lista para insertar en menu_orders. El total sale de los
-// renglones (no de un campo suelto) y el pago se normaliza: en
-// domicilio nunca tarjeta, igual que el flujo de WhatsApp de hoy.
+// Fila lista para insertar en menu_orders TAL COMO ESTÁ EN BASE:
+// solo columnas reales (mandar una inexistente da PGRST204 y el
+// pedido no se guarda), status 'new' (el check real es en inglés) y
+// order_type solo 'pickup'/'delivery' («comer en el lugar» viaja en
+// el marcador de notes). El total sale de los renglones y el pago se
+// normaliza: en domicilio nunca tarjeta, igual que WhatsApp hoy.
 export function buildMenuOrderPayload({
   business,
   items = [],
   customerName = '',
   customerPhone = '',
-  customerUserId = null,
   orderType = 'pickup',
   address = '',
   references = '',
@@ -127,26 +216,27 @@ export function buildMenuOrderPayload({
 } = {}) {
   const snapshot = (items || []).map(orderItemSnapshot).filter((i) => i.name);
   const total = round2(snapshot.reduce((sum, i) => sum + i.line_total, 0));
-  const finalAddress = orderType === 'delivery'
+  const safeOrderType = ['pickup', 'delivery', 'dinein'].includes(orderType) ? orderType : 'pickup';
+  const finalAddress = safeOrderType === 'delivery'
     ? cleanText(references.trim() ? `${address.trim()} (Ref: ${references.trim()})` : address, 500) || null
     : null;
+  const meta = buildOrderMetaNote({
+    paymentMethod: normalizePaymentMethod(safeOrderType, paymentMethod),
+    orderType: safeOrderType,
+    currency: currency === 'USD' ? 'USD' : 'MXN',
+    clientToken: clientToken || null,
+  });
+  const cleanNotes = cleanText(notes, 500);
   return {
     biz_id: business?.id || null,
-    city_slug: business?.city_slug || null,
     customer_name: cleanText(customerName, 120),
     customer_phone: normalizeCustomerPhone(customerPhone),
-    customer_user_id: customerUserId || null,
-    order_type: ['pickup', 'delivery', 'dinein'].includes(orderType) ? orderType : 'pickup',
-    payment_method: normalizePaymentMethod(orderType, paymentMethod),
+    order_type: safeOrderType === 'delivery' ? 'delivery' : 'pickup',
     address: finalAddress,
-    notes: cleanText(notes, 500) || null,
+    notes: cleanNotes ? `${meta}\n${cleanNotes}` : meta,
     items: snapshot,
-    subtotal: total,
     total,
-    currency: currency === 'USD' ? 'USD' : 'MXN',
-    status: 'nuevo',
-    channel: businessHasWhatsApp(business) ? 'panel_whatsapp' : 'panel',
-    client_token: clientToken || null,
+    status: DB_STATUS_BY_UI.nuevo,
   };
 }
 
@@ -195,13 +285,23 @@ export async function submitMenuOrder(db, payload) {
 }
 
 // Pedidos del negocio para su panel (la RLS ya limita al dueño/admin;
-// el filtro por biz_id es para traer solo los de este negocio).
+// el filtro por biz_id es para traer solo los de este negocio). Las
+// filas se normalizan a la forma de la UI y se deduplican por token:
+// la tabla real no tiene índice único, así que un reintento del mismo
+// pedido no debe salir dos veces en Pedidos/Clientes.
 export async function fetchOwnerOrders(db, bizId, { limit = 300 } = {}) {
   const rows = await db.get(
     MENU_ORDERS_TABLE,
     `?biz_id=eq.${bizId}&order=created_at.desc&limit=${limit}`,
   );
-  return Array.isArray(rows) ? rows : [];
+  if (!Array.isArray(rows)) return [];
+  const seenTokens = new Set();
+  return rows.map(normalizeOrderRow).filter((row) => {
+    if (!row?.client_token) return true;
+    if (seenTokens.has(row.client_token)) return false;
+    seenTokens.add(row.client_token);
+    return true;
+  });
 }
 
 // Conteo de pedidos nuevos para el punto/badge de «Mi Negocio».
@@ -209,9 +309,9 @@ export async function fetchOwnerOrders(db, bizId, { limit = 300 } = {}) {
 export async function countNewOrders(db, bizId) {
   try {
     if (typeof db?.count === 'function') {
-      return await db.count(MENU_ORDERS_TABLE, `?biz_id=eq.${bizId}&status=eq.nuevo&select=id`);
+      return await db.count(MENU_ORDERS_TABLE, `?biz_id=eq.${bizId}&status=eq.new&select=id`);
     }
-    const rows = await db.get(MENU_ORDERS_TABLE, `?biz_id=eq.${bizId}&status=eq.nuevo&select=id&limit=100`);
+    const rows = await db.get(MENU_ORDERS_TABLE, `?biz_id=eq.${bizId}&status=eq.new&select=id&limit=100`);
     return Array.isArray(rows) ? rows.length : 0;
   } catch {
     return 0;
@@ -225,13 +325,19 @@ export async function updateOrderStatus(db, order, nextStatus, now = new Date())
     throw new Error('Transición de pedido no válida');
   }
   const stamp = now.toISOString();
+  // Solo columnas reales: status en inglés de la base y updated_at
+  // (status_updated_at no existe: mandarla daba PGRST204).
   const rows = await db.patch(MENU_ORDERS_TABLE, order.id, {
-    status: nextStatus,
-    status_updated_at: stamp,
+    status: DB_STATUS_BY_UI[nextStatus] || nextStatus,
     updated_at: stamp,
   });
   const saved = Array.isArray(rows) ? rows[0] : rows;
-  return { ...order, ...(saved || {}), status: nextStatus, status_updated_at: stamp, updated_at: stamp };
+  return {
+    ...order,
+    ...(saved ? normalizeOrderRow(saved) : {}),
+    status: nextStatus,
+    updated_at: stamp,
+  };
 }
 
 // Fecha local (YYYY-MM-DD) de un instante en una zona horaria: el
@@ -299,7 +405,9 @@ export function groupCustomers(orders = []) {
         orderCount: 0,
         totalSpent: 0,
         lastOrderAt: order.created_at || null,
-        currency: order.currency === 'USD' ? 'USD' : 'MXN',
+        // Sin moneda en la fila, null: el panel deriva de la ciudad
+        // (antes caía a MXN y un negocio USD se veía en pesos).
+        currency: order.currency === 'USD' || order.currency === 'MXN' ? order.currency : null,
       });
     }
     const customer = byKey.get(key);

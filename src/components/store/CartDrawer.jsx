@@ -34,6 +34,7 @@ export default function CartDrawer({ business }) {
   const [paymentMethod, setPaymentMethod] = useState('efectivo'); // 'efectivo' | 'transferencia' | 'tarjeta'
   const [showSentConfirm, setShowSentConfirm] = useState(false); // ¿Ya se envió por WhatsApp?
   const [showPanelSent, setShowPanelSent] = useState(false); // Pedido guardado en el panel (sin WhatsApp)
+  const [panelSaveFailed, setPanelSaveFailed] = useState(false); // WhatsApp salió pero el panel no guardó
   const [submitting, setSubmitting] = useState(false);
   const [address, setAddress] = useState(savedCheckout.address || '');
   const [references, setReferences] = useState(savedCheckout.references || '');
@@ -129,8 +130,15 @@ export default function CartDrawer({ business }) {
     // Con WhatsApp se abre de inmediato (un await antes haría que el
     // navegador bloqueara la ventana) y el guardado al panel va en
     // paralelo con keepalive. menu_order se cuenta cuando el cliente
-    // confirma que envió, no al abrir WhatsApp, como hoy.
-    submitMenuOrder(sb, payload).catch(() => {});
+    // confirma que envió, no al abrir WhatsApp, como hoy. Si el
+    // guardado falla ya NO es silencioso (14 dic 2026: así se escondió
+    // que ningún pedido llegaba al panel): al volver de WhatsApp la
+    // confirmación avisa que el pedido va por WhatsApp pero no quedó
+    // guardado en el panel del negocio.
+    setPanelSaveFailed(false);
+    submitMenuOrder(sb, payload)
+      .then((result) => { if (!result.ok) setPanelSaveFailed(true); })
+      .catch(() => setPanelSaveFailed(true));
     const finalAddress = references.trim() ? `${address.trim()} (Ref: ${references.trim()})` : address.trim();
     const message = buildWhatsAppMessage(items, business, customerName, orderType, finalAddress, generalNotes, paymentMethod, currency);
     const encoded = encodeURIComponent(message);
@@ -434,6 +442,11 @@ export default function CartDrawer({ business }) {
           <div style={{ width: '100%', maxWidth: 380, background: '#FFFFFF', borderRadius: 20, padding: 24, textAlign: 'center', boxShadow: '0 16px 48px rgba(0,0,0,0.3)' }}>
             <div style={{ fontSize: 18, fontWeight: 800, color: '#18181B', marginBottom: 8 }}>{t('pedido_ya_enviaste', '¿Ya enviaste tu pedido?')}</div>
             <div style={{ fontSize: 14, color: '#71717A', lineHeight: 1.5, marginBottom: 20 }}>{t('pedido_ya_enviaste_desc', 'Se abrió WhatsApp con tu pedido. Si ya lo enviaste, puedes vaciar el carrito.')}</div>
+            {panelSaveFailed && (
+              <p role="alert" style={{ fontSize: 13, lineHeight: 1.5, color: '#B91C1C', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 12, padding: '10px 12px', margin: '0 0 16px', textAlign: 'left' }}>
+                {t('pedido_panel_no_guardado', 'Ojo: tu pedido va por WhatsApp, pero no se pudo guardar en el panel del negocio. Si el negocio no te confirma, vuelve a intentarlo.')}
+              </p>
+            )}
             <button onClick={() => { if (!orderCountedRef.current) { orderCountedRef.current = true; sb.post("analytics", { biz_id: business.id, event_type: "menu_order", city_slug: business.city_slug || 'all' }).catch(() => {}); } clearCart(); clientTokenRef.current = newClientOrderToken(); orderCountedRef.current = false; setShowSentConfirm(false); setIsOpen(false); }} style={{ width: '100%', background: '#18181B', color: '#FFFFFF', border: 'none', borderRadius: 14, padding: '14px 20px', fontSize: 16, fontWeight: 800, cursor: 'pointer', marginBottom: 10 }}>{t('pedido_si_enviado', 'Sí, ya lo envié')}</button>
             <button onClick={() => setShowSentConfirm(false)} style={{ width: '100%', background: 'transparent', border: `1px solid #E4E4E7`, color: '#18181B', borderRadius: 14, padding: '14px 20px', fontSize: 16, fontWeight: 800, cursor: 'pointer' }}>{t('pedido_no_volver', 'No, volver al carrito')}</button>
           </div>

@@ -1645,6 +1645,7 @@ export const EN_TRANSLATIONS = {
     "pedido_telefono_error": "Enter your phone number so the business can contact you",
     "pedido_enviar_negocio": "Send to the business",
     "pedido_enviando": "Sending order…",
+    "pedido_panel_no_guardado": "Heads up: your order goes through WhatsApp, but it could not be saved to the business panel. If the business does not confirm, please try again.",
     "pedido_no_enviado": "Your order could not be sent. Check your connection and try again; your cart is still here.",
     "pedido_enviado_titulo": "Order sent!",
     "pedido_enviado_desc": "The business already received your order. If they need anything, they will contact you by phone.",
