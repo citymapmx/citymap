@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import Icon from './ui/Icon.jsx';
@@ -20,13 +20,25 @@ import BizShareHub from './BizShareHub.jsx';
 import MenuShareKitSheet from './MenuShareKitSheet.jsx';
 import { canShareMenuKit } from '../lib/menuShareKit.js';
 import { canReceivePanelOrders, countNewOrders } from '../lib/menuOrders.js';
+import { lazyWithTimeout } from '../lib/lazyWithTimeout.js';
+import ErrorBoundary from './ErrorBoundary.jsx';
+import ThreeDots from './ui/ThreeDots.jsx';
 
 // Panel de pedidos/clientes del negocio (14 dic 2026): chunk lazy,
 // solo se descarga cuando el dueño lo abre; no pesa en el arranque.
-const OwnerOrdersPanel = lazy(() => import('./owner/OwnerOrdersPanel.jsx'));
+// lazyWithTimeout y NO React.lazy pelado (14 dic 2026 noche, Jonathan:
+// «si le presiono ya no abre, solo se actualiza ahí»): tras los
+// despliegues de ese día su app seguía con el JS anterior en memoria
+// y el chunk viejo del panel ya no existía en el servidor (404); el
+// import() rechazaba, React.lazy guardaba la promesa rechazada para
+// siempre y el error subía al boundary de la ruta, que remontaba/
+// recargaba Mi Perfil sin abrir nunca el panel. lazyWithTimeout pone
+// tope y reintentos y no guarda el fallo (el siguiente tap reintenta
+// de verdad), igual que el resto de vistas de la app.
+const OwnerOrdersPanel = lazyWithTimeout(() => import('./owner/OwnerOrdersPanel.jsx'));
 // «Mis pedidos» del cliente (14 dic 2026): chunk lazy igual, solo se
 // descarga cuando el cliente lo abre desde Mi actividad.
-const MyOrdersPanel = lazy(() => import('./MyOrdersPanel.jsx'));
+const MyOrdersPanel = lazyWithTimeout(() => import('./MyOrdersPanel.jsx'));
 import ProfileLoyaltyCarousel from './loyalty/ProfileLoyaltyCarousel.jsx';
 import { useTranslation } from '../hooks/useTranslation.js';
 import { privateEventUrl, isPrivateEventHost, deletePrivateEvent, PRIVATE_EVENT_DELETED_EVENT } from '../lib/privateEvents.js';
@@ -393,6 +405,23 @@ export default function AccountView({
     }
   };
 
+  // Precarga del chunk del panel al tocar la fila (pointerdown, antes
+  // de que el click abra): en 4G el panel ya va bajando y al abrir no
+  // se queda la pantalla igual como si el tap no hubiera hecho nada.
+  const preloadPanelForAct = (act) => {
+    if (act === "my_orders") MyOrdersPanel.preload?.();
+    else if (act.startsWith("owner_orders_") || act.startsWith("owner_customers_")) OwnerOrdersPanel.preload?.();
+  };
+
+  // Mientras baja el chunk del panel se ve esto (antes fallback null:
+  // el tap no mostraba nada y parecía que «no abre»). Mismo zIndex que
+  // los paneles (9500) para que no parpadee el fondo al llegar.
+  const panelLoadingFallback = (
+    <div role="status" aria-label={t("cargando", "Cargando...")} style={{ position: "fixed", inset: 0, zIndex: 9500, background: T.white, display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <ThreeDots size={9} gap={8} color={T.sub} />
+    </div>
+  );
+
   return (
     // Aurora fija también en Mi Perfil (14 dic 2026, Jonathan): la
     // raíz y el encabezado dejan de tapar con T.white opaco la
@@ -486,15 +515,23 @@ export default function AccountView({
         , document.body)}
 
         {/* ── MIS PEDIDOS DEL CLIENTE ── */}
+        {/* Boundary de modal (autoRetry false): si el chunk falla, el
+            aviso con Reintentar queda en el panel y NO remonta ni
+            recarga Mi Perfil (el «solo se actualiza ahí» del 14 dic).
+            Solo un chunk obsoleto evidente tras despliegue recarga
+            una vez limpiando cachés, como el resto de la app. */}
         {showMyOrders && createPortal(
-          <Suspense fallback={null}>
-            <MyOrdersPanel T={T} dark={dark} onClose={() => setShowMyOrders(false)} />
-          </Suspense>
+          <ErrorBoundary autoRetry={false}>
+            <Suspense fallback={panelLoadingFallback}>
+              <MyOrdersPanel T={T} dark={dark} onClose={() => setShowMyOrders(false)} />
+            </Suspense>
+          </ErrorBoundary>
         , document.body)}
 
         {/* ── PEDIDOS Y CLIENTES DEL NEGOCIO ── */}
         {ordersBiz && createPortal(
-          <Suspense fallback={null}>
+          <ErrorBoundary autoRetry={false}>
+          <Suspense fallback={panelLoadingFallback}>
             <OwnerOrdersPanel
               // Key por negocio+pestaña: «Clientes» remonta el panel
               // ya en Clientes y «Pedidos» ya en Pedidos, sin heredar
@@ -515,6 +552,7 @@ export default function AccountView({
               }}
             />
           </Suspense>
+          </ErrorBoundary>
         , document.body)}
 
         {/* ── HEADER USER INFO ── */}
@@ -632,7 +670,7 @@ export default function AccountView({
               <div style={{ background: "transparent", borderRadius: 16, overflow: "hidden" }}>
                 {group.items.map(({ label, icon, act, badge }, i, arr) => {
                   return (
-                    <div key={label} onClick={() => handleMenuAction(act)} style={{ display: "flex", alignItems: "center", gap: 14, padding: "16px 16px", borderBottom: i < arr.length - 1 ? `1px solid ${dark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)"}` : "none", cursor: "pointer", background: "transparent", transition: "background .15s" }}
+                    <div key={label} onPointerDown={() => preloadPanelForAct(act)} onClick={() => handleMenuAction(act)} style={{ display: "flex", alignItems: "center", gap: 14, padding: "16px 16px", borderBottom: i < arr.length - 1 ? `1px solid ${dark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)"}` : "none", cursor: "pointer", background: "transparent", transition: "background .15s" }}
                       onMouseEnter={e => e.currentTarget.style.background = dark ? "rgba(255,255,255,0.02)" : "rgba(0,0,0,0.02)"}
                       onMouseLeave={e => e.currentTarget.style.background = "transparent"}>
                       <Icon name={icon} size={20} color={T.sub} sw={1.5} />

@@ -149,7 +149,7 @@ describe('mis pedidos: cableado en Mi Perfil', () => {
     const account = read('../components/AccountView.jsx');
     expect(account).toContain('act: "my_orders"');
     expect(account).toContain('t("mis_pedidos", "Mis pedidos")');
-    expect(account).toContain("lazy(() => import('./MyOrdersPanel.jsx'))");
+    expect(account).toContain("lazyWithTimeout(() => import('./MyOrdersPanel.jsx'))");
     expect(account).toContain('else if (act === "my_orders") setShowMyOrders(true)');
     // Mi pedidos va antes que Mis Favoritos en Mi actividad.
     expect(account.indexOf('act: "my_orders"')).toBeLessThan(account.indexOf('act: "favs"'));

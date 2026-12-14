@@ -363,7 +363,7 @@ describe('pedidos al panel: cableado en la app', () => {
     const account = read('../components/AccountView.jsx');
     expect(account).toContain('owner_orders_');
     expect(account).toContain('owner_customers_');
-    expect(account).toContain("lazy(() => import('./owner/OwnerOrdersPanel.jsx'))");
+    expect(account).toContain("lazyWithTimeout(() => import('./owner/OwnerOrdersPanel.jsx'))");
     expect(account).toContain('countNewOrders(sb, id)');
     const panel = read('../components/owner/OwnerOrdersPanel.jsx');
     expect(panel).toContain('summarizeDayOrders');
