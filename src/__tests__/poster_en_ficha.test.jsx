@@ -3,9 +3,9 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
-  buildSportsSharePoster,
   sportsPosterForEvent,
 } from '../lib/sportsEvent.js';
+import { buildSportsSharePoster } from '../lib/sportsShare.js';
 import SportsSharePoster from '../components/events/SportsSharePoster.jsx';
 import EventInformation from '../components/detail/EventInformation.jsx';
 import {

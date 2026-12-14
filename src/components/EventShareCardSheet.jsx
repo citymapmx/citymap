@@ -566,21 +566,34 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
                       background: '#0B0B0B',
                     }}
                   >
-                    <div
-                      style={{
-                        width: slide.layout.width,
-                        height: slide.layout.height,
-                        transform: `scale(${slide.scale})`,
-                        transformOrigin: 'top left',
-                      }}
-                    >
-                      <EventShareCardTemplate
-                        data={slide.data}
-                        format={slide.format}
-                        onPhotoError={() => setPhotoFailed(true)}
-                        onPhotoAspect={setPhotoAspect}
-                      />
-                    </div>
+                    {/* Solo se pinta la tarjeta visible y sus vecinas
+                        (rendimiento, 13 dic 2026): las demás quedan
+                        como hueco del mismo tamaño. Antes se montaban
+                        las 5 opciones + 2 clones (7 plantillas de
+                        1080 px escaladas, ~175 nodos y 28 <img> en un
+                        partido); al deslizar solo se ve la visible y
+                        un pedazo de la vecina, así que pintar el resto
+                        era trabajo de DOM/pintura en vano en gama
+                        baja. El hueco conserva medidas y fondo: la
+                        pista no salta y al llegar a una opción su
+                        vecina ya está pintada. */}
+                    {Math.abs(i - trackPos) <= 1 ? (
+                      <div
+                        style={{
+                          width: slide.layout.width,
+                          height: slide.layout.height,
+                          transform: `scale(${slide.scale})`,
+                          transformOrigin: 'top left',
+                        }}
+                      >
+                        <EventShareCardTemplate
+                          data={slide.data}
+                          format={slide.format}
+                          onPhotoError={() => setPhotoFailed(true)}
+                          onPhotoAspect={setPhotoAspect}
+                        />
+                      </div>
+                    ) : null}
                   </div>
                 </div>
               ))}

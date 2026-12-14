@@ -5,12 +5,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import SportsEventPoster from '../components/events/SportsEventPoster.jsx';
 import SportsSharePoster from '../components/events/SportsSharePoster.jsx';
 import {
-  buildSportsSharePoster,
   formula1GrandPrixName,
   isFormula1Event,
   sportsPosterForEvent,
   FORMULA_1_LOGO,
 } from '../lib/sportsEvent.js';
+import { buildSportsSharePoster } from '../lib/sportsShare.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 

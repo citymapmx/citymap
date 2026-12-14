@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { sportsPosterForEvent } from '../lib/sportsEvent.js';
 import {
   buildSportsSharePoster,
-  sportsPosterForEvent,
   sportsSeriesCountdown,
   sportsSeriesGameTimes,
-} from '../lib/sportsEvent.js';
+} from '../lib/sportsShare.js';
 import SportsSharePoster from '../components/events/SportsSharePoster.jsx';
 import {
   buildEventShareCardData,

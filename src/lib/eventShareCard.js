@@ -44,7 +44,8 @@
 // detalle: /evento/:ciudad/:slug-corto.
 import { createSlug } from './utils.js';
 import { getEventPrice, getEventPriceAmount } from './eventDetails.js';
-import { sportsPosterForEvent, buildSportsSharePoster, isSportsEvent } from './sportsEvent.js';
+import { sportsPosterForEvent, isSportsEvent } from './sportsEvent.js';
+import { buildSportsSharePoster } from './sportsShare.js';
 import { eventUrl, eventShortSlug } from './eventUrls.js';
 import {
   SHARE_CARD_FORMATS,
