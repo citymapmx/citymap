@@ -158,7 +158,6 @@ export default function ExperienceShareCardSheet({ experience, onClose, onShareL
         inset: 0,
         zIndex: 100000,
         background: 'rgba(0,0,0,0.6)',
-        WebkitBackdropFilter: 'blur(8px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
