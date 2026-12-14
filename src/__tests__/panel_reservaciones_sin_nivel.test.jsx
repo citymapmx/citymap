@@ -46,12 +46,13 @@ describe('panel de Reservaciones del dueño: sin Nivel del Negocio, lista primer
     // El cálculo (calculateTierProgress, getBizTier) sigue en el lib.
     // El widget (GamificationWidget.jsx) se borró el 11 dic 2026 en la
     // limpieza de huérfanos tanda 1; si se retoma, se reconstruye desde
-    // el lib. La ficha pública conserva su iconito de nivel.
+    // el lib. La ficha pública ya NO pinta el iconito de nivel
+    // (14 dic 2026, Jonathan: medalla fuera de la ficha también).
     expect(existsSync(join(here, '../lib/gamification.js'))).toBe(true);
     const gamification = read('../lib/gamification.js');
     expect(gamification).toContain('calculateTierProgress');
     expect(gamification).toContain('getBizTier');
     const detail = read('../views/DetailView.jsx');
-    expect(detail).toContain('getBizTier');
+    expect(detail).not.toContain('getBizTier');
   });
 });

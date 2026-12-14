@@ -259,7 +259,7 @@ export default function ProductModal({ product, businessId, onClose, T, menuInte
                 src={product.image_url} 
                 widthRequest={240} 
                 heightRequest={240} 
-                style={{ width: '100%', height: '100%', objectFit: 'contain' }} 
+                style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
                 alt={product.name} 
               />
             </div>

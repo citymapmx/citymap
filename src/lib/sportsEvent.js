@@ -372,7 +372,7 @@ function leaguePillTextEm(text) {
 // padding por lado (contenido = 91cqw), y hay que restar el
 // padding horizontal de la propia píldora.
 export function fitSportsLeaguePillFontSize(text, fontSize, padding, maxWidth) {
-  const base = parseFloat(fontSize) || 3.9;
+  const base = parseFloat(fontSize) || 3.2;
   const parts = String(padding || '').trim().split(/\s+/).map((p) => parseFloat(p) || 0);
   const padX = parts.length > 1 ? parts[1] : parts[0] || 0;
   const maxPct = parseFloat(maxWidth);

@@ -1542,9 +1542,17 @@ export default function MapView({ isBackground = false }) {
                 por encima de ella (zIndex 100001) para que a pantalla
                 completa —con la tarjeta pegada hasta arriba— siga
                 visible y se pueda tocar. */}
-            <button onClick={() => setMapFullScreen(!mapFullScreen)} className="press glass-touch" style={{ ...glassCircleBtn, position: "absolute", top: mapFullScreen ? safeAreaTop(16) : 16, right: 16, zIndex: 100001, willChange: "transform", transition: "top 0.3s ease" }}>
-              <Icon name={mapFullScreen ? "minimize-2" : "maximize-2"} size={14} color={glassCircleIcon} />
-            </button>
+            {/* Deslizamiento por transform en el envoltorio (14 dic
+                2026, auditoría de parpadeos: animaba `top`, layout +
+                sombra por frame sobre el canvas, el mismo patrón que
+                la #744 quitó de los botones blancos; el botón conserva
+                su .press dentro). A pantalla completa baja el
+                safe-area de iOS; incrustado, translateY(0). */}
+            <div style={{ position: "absolute", top: 16, right: 16, zIndex: 100001, transform: mapFullScreen ? `translateY(env(safe-area-inset-top, 0px))` : "translateY(0)", transition: "transform 0.3s ease", willChange: "transform" }}>
+              <button onClick={() => setMapFullScreen(!mapFullScreen)} className="press glass-touch" style={{ ...glassCircleBtn }}>
+                <Icon name={mapFullScreen ? "minimize-2" : "maximize-2"} size={14} color={glassCircleIcon} />
+              </button>
+            </div>
 
             <Suspense fallback={null}><GMap events={mapEvents} businesses={displayedPins} selected={mapPin} onPin={b => {
               // R6 (3 dic 2026): tocar otro pin en plena navegación

@@ -70,8 +70,9 @@ describe('cristal leve: cabeceras y bandas permanentes', () => {
     expect(wall).not.toContain('blur(24px)');
   });
 
-  it('el badge de ranking sobre foto conserva su blur', () => {
+  it('sin badge de ranking sobre foto (14 dic 2026: medalla fuera)', () => {
     const card = read('../components/cards/BusinessCard.jsx');
-    expect(card).toContain('backdropFilter: "blur(10px)"');
+    expect(card).not.toContain('Podium Badge');
+    expect(card).not.toContain('backdropFilter: "blur(10px)"');
   });
 });

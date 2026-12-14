@@ -82,7 +82,9 @@ describe('fluidez 3: tema del mapa claro/oscuro (14 dic 2026)', () => {
   it('la instancia nace con el colorScheme y estilos del modo', () => {
     expect(gmap).toContain("colorScheme: dark ? 'DARK' : 'LIGHT',");
     expect(gmap).toContain('styles: buildMapStyles(dark)');
-    expect(gmap).toContain('const buildMapStyles = (dark) => [');
+    // buildMapStyles vive en lib/mapStyles.js desde el 14 dic 2026
+    // (lo comparte MapPicker); GMap lo importa.
+    expect(gmap).toContain('import { buildMapStyles } from "../lib/mapStyles.js";');
   });
 });
 

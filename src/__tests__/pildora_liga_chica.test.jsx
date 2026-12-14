@@ -15,7 +15,9 @@ import {
 } from '../lib/eventShareCard.js';
 
 // Jonathan, 13 dic 2026 18:12 (capturas Atlas vs León): «Haz más
-// chica la píldora de clausura para que no se haga de 2 líneas» +
+// chica la píldora de clausura para que no se haga de 2 líneas»
+// (y el 14 dic otra vez: más chica en tarjeta, ficha, compartir
+// y serie: 3.2cqw / serie 3.0cqw; canvas 35px / serie 33px) +
 // «la posición de los logos quede centrada entre la píldora y la
 // fecha». En la ficha la píldora va angosta (64%, para no pisar
 // atrás/corazón/compartir) y a 4.4cqw «CLAUSURA 2027» se partía;
@@ -60,16 +62,16 @@ function teamsAreaStyle(html) {
 }
 
 describe('píldora de liga más chica, siempre en una línea', () => {
-  it('el ajuste de letra: Clausura cabe a 3.9cqw en el 64% de la ficha y una liga larga baja', () => {
-    expect(fitSportsLeaguePillFontSize('Clausura 2027', '3.9cqw', '1.6cqw 5cqw', '64%')).toBe(3.9);
-    expect(fitSportsLeaguePillFontSize('Clausura 2027', '3.9cqw', '1.6cqw 5cqw', '94%')).toBe(3.9);
+  it('el ajuste de letra: Clausura cabe a 3.2cqw en el 64% de la ficha y una liga larga baja', () => {
+    expect(fitSportsLeaguePillFontSize('Clausura 2027', '3.2cqw', '1.3cqw 4.2cqw', '64%')).toBe(3.2);
+    expect(fitSportsLeaguePillFontSize('Clausura 2027', '3.2cqw', '1.3cqw 4.2cqw', '94%')).toBe(3.2);
     const larga = fitSportsLeaguePillFontSize(
       'Liga Mexicana del Pacífico 2026-27',
-      '3.9cqw',
-      '1.6cqw 5cqw',
+      '3.2cqw',
+      '1.3cqw 4.2cqw',
       '64%',
     );
-    expect(larga).toBeLessThan(3.9);
+    expect(larga).toBeLessThan(3.2);
     expect(larga).toBeGreaterThan(1.5);
   });
 
@@ -79,8 +81,8 @@ describe('píldora de liga más chica, siempre en una línea', () => {
     });
     const html = renderToStaticMarkup(<SportsSharePoster share={share} variant="detail" />);
     const pill = pillStyle(html);
-    expect(pill).toContain('font-size:3.9cqw');
-    expect(pill).toContain('padding:1.6cqw 5cqw');
+    expect(pill).toContain('font-size:3.2cqw');
+    expect(pill).toContain('padding:1.3cqw 4.2cqw');
     expect(pill).toContain('white-space:nowrap');
     // Angosta en ficha para no meterse debajo de los botones.
     expect(pill).toContain('max-width:64%');
@@ -108,7 +110,7 @@ describe('píldora de liga más chica, siempre en una línea', () => {
     const data = buildEventShareCardData(atlasLeon, { cityName: 'Guadalajara' });
     const html = renderToStaticMarkup(<SportsSharePoster share={data.sportsShare} />);
     const pill = pillStyle(html);
-    expect(pill).toContain('font-size:3.9cqw');
+    expect(pill).toContain('font-size:3.2cqw');
     expect(pill).toContain('white-space:nowrap');
     expect(pill).toContain('max-width:94%');
     const area = teamsAreaStyle(html);
@@ -121,7 +123,7 @@ describe('píldora de liga más chica, siempre en una línea', () => {
   it('listado/carrusel y hueco de foto de compartir: píldora en una línea y equipos centrados bajo ella', () => {
     const poster = sportsPosterForEvent(atlasLeon);
     const card = renderToStaticMarkup(<SportsEventPoster poster={poster} />);
-    expect(pillStyle(card)).toContain('font-size:3.9cqw');
+    expect(pillStyle(card)).toContain('font-size:3.2cqw');
     expect(pillStyle(card)).toContain('white-space:nowrap');
     expect(teamsAreaStyle(card)).toContain('flex:1 1 auto');
     expect(teamsAreaStyle(card)).toContain('justify-content:center');
@@ -152,7 +154,7 @@ describe('píldora de liga más chica, siempre en una línea', () => {
     const pill = pillStyle(ficha);
     expect(pill).toContain('white-space:nowrap');
     const size = Number((pill.match(/font-size:([\d.]+)cqw/) || [])[1]);
-    expect(size).toBeLessThan(3.9);
+    expect(size).toBeLessThan(3.2);
     expect(ficha).toContain('Liga Mexicana del Pacífico 2026-27');
   });
 
@@ -166,7 +168,9 @@ describe('píldora de liga más chica, siempre en una línea', () => {
     for (const variant of ['detail', 'share']) {
       const html = renderToStaticMarkup(<SportsSharePoster share={share} variant={variant} />);
       const pill = pillStyle(html);
-      expect(pill).toContain('font-size:3.7cqw');
+      // Serie más chica (3.0cqw base; en ficha el ajuste por ancho
+      // puede bajarla un poco más, nunca subirla).
+      expect(Number((pill.match(/font-size:([\d.]+)cqw/) || [])[1])).toBeLessThanOrEqual(3);
       expect(pill).toContain('white-space:nowrap');
       expect(pill).toContain(variant === 'detail' ? 'max-width:64%' : 'max-width:94%');
       const area = teamsAreaStyle(html);
@@ -240,13 +244,13 @@ describe('canvas PNG: píldora chica en una línea y logos centrados entre píld
     }
   }
 
-  it('partido único: liga a 42px en una línea sin comprimir y bloque centrado entre píldora y fecha', () => {
+  it('partido único: liga a 35px en una línea sin comprimir y bloque centrado entre píldora y fecha', () => {
     const { out, texts, calls } = drawPoster(atlasLeon);
     expect(out.width).toBe(1080);
     expect(out.height).toBe(1350);
     const liga = texts.find((t) => t.text === 'CLAUSURA 2027');
     expect(liga).toBeDefined();
-    expect(liga.size).toBe(42);
+    expect(liga.size).toBe(35);
     // Sin maxWidth en fillText: el texto no se comprime ni se parte.
     expect(liga.argc).toBe(3);
     const fecha = texts.find((t) => t.text.includes('16 DE ENERO'));
@@ -262,7 +266,7 @@ describe('canvas PNG: píldora chica en una línea y logos centrados entre píld
     const crestBoxTop = crestDraw.args[2] - (486 - crestDraw.args[4]) / 2;
     const blockBottom = nombre.y + nombre.size * (1.14 / 2);
     const blockCenter = (crestBoxTop + blockBottom) / 2;
-    const pillBottom = liga.y - 2 + (42 * 1.15 + 34) / 2;
+    const pillBottom = liga.y - 2 + (35 * 1.15 + 28) / 2;
     const fechaTop = fecha.y - fecha.size * 0.6;
     expect(Math.abs(blockCenter - (pillBottom + fechaTop) / 2)).toBeLessThan(2);
     // Rayos sutiles en canvas: 30 cuñas desde el centro del VS.
@@ -274,19 +278,19 @@ describe('canvas PNG: píldora chica en una línea y logos centrados entre píld
   });
 
   it('liga larga en canvas: la letra baja y el texto va completo en una línea', () => {
-    const larga = { ...atlasLeon, title: 'Atlas vs León — Liga Mexicana del Pacífico Temporada 2026-27' };
+    const larga = { ...atlasLeon, title: 'Atlas vs León — Liga Mexicana del Pacífico Temporada Regular 2026-27' };
     const { texts } = drawPoster(larga);
-    const liga = texts.find((t) => t.text === 'LIGA MEXICANA DEL PACÍFICO TEMPORADA 2026-27');
+    const liga = texts.find((t) => t.text === 'LIGA MEXICANA DEL PACÍFICO TEMPORADA REGULAR 2026-27');
     expect(liga).toBeDefined();
-    expect(liga.size).toBeLessThan(42);
+    expect(liga.size).toBeLessThan(35);
     expect(liga.argc).toBe(3);
   });
 
-  it('serie D en canvas: píldora a 40px en una línea, juegos y pie completos', () => {
+  it('serie D en canvas: píldora a 33px en una línea, juegos y pie completos', () => {
     const { texts } = drawPoster(serie);
     const liga = texts.find((t) => t.text === 'LMP 2026-27');
     expect(liga).toBeDefined();
-    expect(liga.size).toBe(40);
+    expect(liga.size).toBe(33);
     expect(liga.argc).toBe(3);
     const joined = texts.map((t) => t.text).join(' ');
     expect(joined).toContain('JUEGO 1');

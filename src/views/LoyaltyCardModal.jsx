@@ -205,8 +205,11 @@ export default function LoyaltyCardModal({ open, onClose, member, card, biz, use
             exit={{ opacity: 0 }}
             onClick={onClose}
             style={{
+              // Sin blur de pantalla completa (14 dic 2026, auditoría:
+              // mismo patrón que las hojas Compartir de la #747 y los
+              // paneles fluidos del 11 dic; fondo oscuro sólido).
               position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
-              backdropFilter: 'blur(10px)', zIndex: 100000
+              zIndex: 100000
             }}
           />
 

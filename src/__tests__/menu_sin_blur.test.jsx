@@ -73,8 +73,9 @@ describe('Menú sin blur en el encabezado fijo (hallazgo #4)', () => {
     expect(toastBlurs.length).toBe(2);
   });
 
-  it('el modal de intención de la ficha conserva su blur(8px)', () => {
+  it('el modal de intención de la ficha ya no lleva blur de pantalla completa (14 dic 2026)', () => {
     const detail = read('../views/DetailView.jsx');
-    expect(detail).toContain("backdropFilter: 'blur(8px)'");
+    expect(detail).not.toContain("backdropFilter: 'blur(8px)'");
+    expect(detail).not.toContain('WebkitBackdropFilter');
   });
 });

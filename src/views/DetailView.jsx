@@ -27,7 +27,6 @@ import { getPrefetchedLoyaltyEntries } from '../lib/loyaltyMemberships.js';
 import { useNavigate, useNavigationType, useLocation } from "react-router-dom";
 
 import { m, AnimatePresence } from "framer-motion";
-import { getBizTier } from '../lib/gamification';
 import { displayRating, businessShowsGoogleRating, formatReviewCount, shouldShowRating } from '../lib/googleRatings.js';
 import { useAppContext } from "../context/AppContext";
 import { useUIStore } from "../store/useUIStore.js";
@@ -51,12 +50,18 @@ const MapPicker = lazy(() => import('../components/map/MapPicker.jsx'));
 const Gallery = lazy(() => import('../components/Gallery.jsx'));
 const BookingModal = lazy(() => import('../components/BookingModal.jsx'));
 const LoyaltyCardModal = lazy(() => import('../views/LoyaltyCardModal.jsx'));
-const ShareCardSheet = lazy(() => import('../components/ShareCardSheet.jsx'));
+// lazyWithTimeout y no React.lazy (14 dic 2026, auditoría de lo de
+// hoy: la #747 arregló la hoja del evento deportivo y esta, la del
+// negocio, quedó con React.lazy, que guarda para siempre la promesa
+// rechazada de un chunk fallido tras un despliegue). Mismo patrón
+// que EventDetailModal: boundary local + preload al abrir la ficha.
+const ShareCardSheet = lazyWithTimeout(() => import('../components/ShareCardSheet.jsx'));
 import CartStrip from '../components/store/CartStrip.jsx';
 import MercadoLibreShowcase from '../components/MercadoLibreShowcase.jsx';
 import { Helmet } from 'react-helmet-async';
 import { readBizCacheEntry, readCachedHasMenuEntry, mergeCachedBusiness } from '../lib/offlineCache.js';
 import { BIZ_DETAIL_CACHE_TTL_MS } from '../lib/cacheTtl.js';
+import { lazyWithTimeout } from '../lib/lazyWithTimeout.js';
 
 // staleTime de las consultas de la ficha (2 dic 2026, ficha lenta
 // S4.3): el default global ya es 5 min (main.jsx); estos dos se
@@ -347,6 +352,9 @@ export default function DetailView() {
   useEffect(() => {
     import('../components/BookingModal.jsx').catch(() => {});
     import('../views/LoyaltyCardModal.jsx').catch(() => {});
+    // Hoja Compartir caliente al abrir la ficha (14 dic 2026): al
+    // tocar Compartir no hay suspensión ni «Cargando…» sobre la ficha.
+    ShareCardSheet.preload();
   }, []);
 
   // El menú se precarga al abrir la ficha (hallazgo #5, nov 2026): la ruta
@@ -604,13 +612,10 @@ export default function DetailView() {
                 <div style={{ flex: 1, textAlign: "left" }}>
                   <h1 className="text-2xl" style={{ fontFamily: FONT_BIZ, color: dText, lineHeight: 1.15, fontWeight: 800, margin: "0", display: "flex", alignItems: "center" }}>
                     {business.name}
-                    {(() => {
-                      const tier = getBizTier(business.review_count || reviews?.length || 0, Number(business.rating) || 0);
-                      if (tier) {
-                        return <span title={`Nivel ${tier.name}`} style={{ marginLeft: 6, fontSize: 18, filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))' }}>{tier.icon}</span>;
-                      }
-                      return null;
-                    })()}
+                    {/* Sin medalla de nivel/ranking junto al nombre
+                        (14 dic 2026, Jonathan: la medalla de plata de Denny's en la
+                        ficha; la #744 ya la quitó de las listas Top).
+                        El verificado y el rating quedan intactos. */}
 
                     {(["destacado", "premium", "elite", "fideliza", "pro"].includes(business.plan)) && (
                       <VerifiedBadge size={22} label={t('detalle_verificado', 'Verificado')} style={{ marginLeft: 6 }} />
@@ -1438,7 +1443,7 @@ export default function DetailView() {
         )}
         
         {showIntentModal && (
-          <div onClick={(e) => { e.stopPropagation(); setShowIntentModal(false); }} style={{ position: 'fixed', inset: 0, zIndex: 100000, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div onClick={(e) => { e.stopPropagation(); setShowIntentModal(false); }} style={{ position: 'fixed', inset: 0, zIndex: 100000, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
             <m.div 
               onClick={(e) => e.stopPropagation()}
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
