@@ -195,7 +195,7 @@ export default memo(function HomeHero({
   // el saludo o la frase cambian de verdad.
   const heroText = useTimeStore(s => {
     const opts = { timezone: cityTimezone, utcOffsetSeconds: cityClock.utcOffsetSeconds };
-    return getHeroGreeting(t, s.now, opts) + '\n' + getHeroSubtitle(t, s.now, { ...opts, weather });
+    return getHeroGreeting(t, s.now, opts) + '\n' + getHeroSubtitle(t, s.now, { ...opts, weather, citySlug: activeCity, cityName });
   });
   const [greeting, contextMessage] = heroText.split('\n');
 
@@ -316,7 +316,10 @@ export default memo(function HomeHero({
                   Una sola línea (14 dic 2026, Jonathan: «Hora de
                   comer bien · ☀️ 24°»): las frases se acortaron
                   (máx. 24 caracteres en ES e inglés, ver
-                  heroSubtitle.js) y la píldora es nowrap con
+                  heroSubtitle.js) y desde ese día dependen de la
+                  ciudad (identidad local por franja y clima; las
+                  genéricas «Algo X hoy» no le gustaron). La
+                  píldora es nowrap con
                   ellipsis de seguridad, para que frase + clima
                   nunca se partan en dos líneas ni se salgan de
                   pantalla, ni con la letra grande del sistema.
