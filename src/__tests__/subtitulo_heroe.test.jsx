@@ -95,7 +95,7 @@ describe('de noche nunca se habla de desayuno ni de empezar el día', () => {
   });
 
   it('la frase "antes de que caiga la noche" solo sale desde las 19:00 (8 dic 2026, reporte de Jonathan)', () => {
-    const NIGHT_MSG = 'Descubre algo nuevo antes de que caiga la noche';
+    const NIGHT_MSG = 'Algo nuevo esta noche';
     // En el pool de noche, no en el de tarde.
     const nocheKeys = HERO_SUBTITLE_POOLS.noche.weekday.map((e) => e.key);
     const tardeKeys = [
@@ -222,8 +222,8 @@ describe('subtítulo en inglés cuando el idioma activo es inglés', () => {
     // Mar 8 dic 2026, 20:56 (la captura de Jonathan): noche, día
     // laborable → home_hero_msg_70.
     const frase = getHeroSubtitle(tEn, new Date(2026, 11, 8, 20, 56));
-    expect(frase).toBe('A relaxed dinner to end the day');
-    expect(frase).not.toBe('Una cena tranquila para terminar el día');
+    expect(frase).toBe('A relaxed dinner');
+    expect(frase).not.toBe('Cena tranquila hoy');
   });
 
   it('en todas las franjas y tipos de día, la versión en inglés difiere de la española', () => {
@@ -268,8 +268,8 @@ describe('saludo y subtítulo con la hora local de la ciudad (8 dic 2026)', () =
     expect(noche).toContain(gdl);
     expect(bcn).not.toBe(gdl);
     // El bug: con la hora del teléfono, Barcelona decía «Una cena
-    // tranquila para terminar el día» (msg_70, pool de noche).
-    expect(bcn).not.toBe('Una cena tranquila para terminar el día');
+    // tranquila hoy» (msg_70, pool de noche).
+    expect(bcn).not.toBe('Cena tranquila hoy');
   });
 
   it('el saludo también es por ciudad: mismo instante, saludo distinto', () => {

@@ -40,10 +40,11 @@ describe('botón «Sorpréndeme»: mini ruleta que gira despacio (opción 2)', (
     expect(wheelSrc).toContain('const RADIUS = 47');
     expect(wheelSrc).toContain('i * 45');
     expect(wheelSrc).toContain('stroke="#fff" strokeWidth={2}');
-    // Centro blanco r=14.5 con punto azul #1D7FE3 r=4.6 y sombra de la maqueta.
+    // Centro blanco r=14.5 con punto azul #1D7FE3 r=4.6. Sin sombra
+    // desde el 14 dic 2026 (Jonathan): la ruleta del buscador va plana.
     expect(wheelSrc).toContain('r={14.5}');
     expect(wheelSrc).toContain('r={4.6} fill="#1D7FE3"');
-    expect(wheelSrc).toContain('drop-shadow(0 1px 3px rgba(0,0,0,0.35))');
+    expect(wheelSrc).not.toContain('drop-shadow');
     // Sin puntero ni texto: solo los 8 segmentos y el centro.
     expect(wheelSrc).not.toContain('pointer');
     expect(wheelSrc).not.toContain('<text');
