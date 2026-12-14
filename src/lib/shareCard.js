@@ -2693,8 +2693,16 @@ async function loadShareCardQr(qrDataUrl) {
 // fondo cubre toda la tarjeta, así que un dibujo correcto es opaco.
 export function assertCanvasNotBlank(canvas) {
   const ctx = canvas.getContext('2d');
-  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  for (let i = 3; i < data.length; i += 4000) {
+  // Muestra chica, no el lienzo entero (14 dic 2026, iOS): leer
+  // 1080×1920 con getImageData copia ~8 MB y en WKWebView suma
+  // presión de memoria justo al compartir, con el canvas, el PNG y
+  // la hoja del sistema vivos a la vez. El fondo degradado cubre
+  // toda la tarjeta, así que una franja central basta para saber
+  // si se dibujó algo.
+  const sampleH = Math.min(canvas.height, 64);
+  const y = Math.max(0, Math.floor((canvas.height - sampleH) / 2));
+  const { data } = ctx.getImageData(0, y, canvas.width, sampleH);
+  for (let i = 3; i < data.length; i += 400) {
     if (data[i] > 10) return;
   }
   throw new Error('blank-canvas');

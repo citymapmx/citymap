@@ -597,7 +597,7 @@ describe('tarjeta para compartir el evento: cableado', () => {
 
   it('el botón Compartir del detalle abre la hoja de la tarjeta', () => {
     expect(modal).toContain(
-      "const EventShareCardSheet = lazy(() => import('../EventShareCardSheet.jsx'))",
+      "const EventShareCardSheet = lazyWithTimeout(() => import('../EventShareCardSheet.jsx'))",
     );
     expect(modal).toContain('const [showShareCard, setShowShareCard] = useState(false)');
     // Los botones de compartir abren la hoja en vez de compartir solo

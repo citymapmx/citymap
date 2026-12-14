@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useCallback, useState, lazy, Suspense } from 'react';
+import { useEffect, useLayoutEffect, useRef, useCallback, useState, Suspense } from 'react';
+import { lazyWithTimeout } from '../../lib/lazyWithTimeout.js';
+import { ErrorBoundary } from '../ErrorBoundary.jsx';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { m, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useUIStore } from '../../store/useUIStore';
@@ -45,7 +47,14 @@ import { useDataStore } from '../../store/useDataStore';
 
 // Tarjeta para compartir el evento como imagen (PR #152): la misma hoja
 // centrada de los negocios, con los 5 estilos según el tipo de evento.
-const EventShareCardSheet = lazy(() => import('../EventShareCardSheet.jsx'));
+// lazyWithTimeout y no React.lazy (14 dic 2026, iOS: compartir un
+// deportivo sacaba pantallas de carga y salía del evento): React.lazy
+// guarda para siempre la promesa rechazada, así que un chunk que
+// fallaba tras un despliegue tiraba el error al boundary GLOBAL, que
+// reintentaba con pantallas de carga y recargaba la app entera,
+// perdiendo el evento. Con lazyWithTimeout el fallo se limpia y el
+// boundary local de abajo reintenta en el lugar, sin salir del evento.
+const EventShareCardSheet = lazyWithTimeout(() => import('../EventShareCardSheet.jsx'));
 
 // Datos del póster B/D del encabezado de la ficha deportiva sin foto
 // (Jonathan, 13 dic 2026): el diseño completo del compartir — liga,
@@ -96,6 +105,20 @@ export default function EventDetailModal() {
   const [upcoming, setUpcoming] = useState([]);
   // Hoja para compartir el evento como imagen (PR #152).
   const [showShareCard, setShowShareCard] = useState(false);
+  // Calentar el chunk de la hoja al abrir la ficha (14 dic 2026,
+  // iOS): al tocar Compartir la hoja ya está en memoria y no hay
+  // suspensión ni pantalla de carga sobre el evento. En ocioso,
+  // para no competir con el primer pintado de la ficha.
+  useEffect(() => {
+    if (!selectedEvent?.id) return undefined;
+    const idle = typeof requestIdleCallback === 'function'
+      ? requestIdleCallback(() => EventShareCardSheet.preload(), { timeout: 2000 })
+      : setTimeout(() => EventShareCardSheet.preload(), 600);
+    return () => {
+      if (typeof cancelIdleCallback === 'function' && typeof idle === 'number') cancelIdleCallback(idle);
+      clearTimeout(idle);
+    };
+  }, [selectedEvent?.id]);
   // Pestañas del evento privado: chat (default), detalles, invitados.
   const [privateTab, setPrivateTab] = useState('chat');
   const [chatCount, setChatCount] = useState(0);
@@ -735,9 +758,17 @@ export default function EventDetailModal() {
                 descripción en el idioma activo). El «Compartir enlace»
                 de antes queda dentro de la hoja. */}
             {showShareCard && (
-              <Suspense fallback={null}>
-                <EventShareCardSheet event={evLocalized} onClose={() => setShowShareCard(false)} onShareLink={() => shareEvent()} />
-              </Suspense>
+              // Boundary local (14 dic 2026, iOS): si el chunk o el
+              // pintado de la hoja falla, el fallo se queda en la
+              // hoja con Reintentar en el lugar; nunca llega al
+              // boundary global, que recargaba la app y sacaba del
+              // evento. Mismo patrón que la hoja de negocios en
+              // DetailView.
+              <ErrorBoundary autoRetry={false}>
+                <Suspense fallback={null}>
+                  <EventShareCardSheet event={evLocalized} onClose={() => setShowShareCard(false)} onShareLink={() => shareEvent()} />
+                </Suspense>
+              </ErrorBoundary>
             )}
           </m.div>
         );

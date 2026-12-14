@@ -408,8 +408,14 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
         position: 'fixed',
         inset: 0,
         zIndex: 100000,
+        // Sin blur de pantalla completa (14 dic 2026, iOS: compartir
+        // un deportivo sacaba pantallas de carga y salía del evento):
+        // el 11 dic se quitó la propiedad estándar pero quedó la
+        // variante -webkit-, así que el blur seguía SOLO en
+        // Safari/WKWebView, sobre el modal + mapa/inicio keep-alive
+        // y 3 plantillas de 1080 px del carrusel. Fondo oscuro
+        // sólido, como el resto de paneles fluidos.
         background: 'rgba(0,0,0,0.6)',
-        WebkitBackdropFilter: 'blur(8px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
