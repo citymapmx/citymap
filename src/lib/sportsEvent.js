@@ -177,6 +177,30 @@ const TEAMS = [
   { slug: 'tokyo-verdy', name: 'Tokyo Verdy', color: '#14532d', aliases: ['tokyo verdy'] },
   { slug: 'gamba-osaka', name: 'Gamba Osaka', color: '#123a6d', aliases: ['gamba osaka'] },
   { slug: 'vissel-kobe', name: 'Vissel Kobe', color: '#7a1020', aliases: ['vissel kobe'] },
+  // Cuarta lista: Premier League (19, escudos oficiales verificados
+  // visualmente sobre fondo oscuro, HEAD 200, 14 dic 2026). Sin alias
+  // genéricos «city»/«united» (ambiguos) ni «spurs» (ya es de San
+  // Antonio Spurs). Tottenham va en blanco monocromo: su azul marino
+  // oficial es invisible sobre el fondo oscuro del póster.
+  { slug: 'arsenal', name: 'Arsenal', color: '#7a1020', aliases: ['arsenal', 'arsenal fc'] },
+  { slug: 'manchester-city', name: 'Manchester City', color: '#123a6d', aliases: ['manchester city', 'man city'] },
+  { slug: 'liverpool', name: 'Liverpool', color: '#7a1020', aliases: ['liverpool', 'liverpool fc'] },
+  { slug: 'manchester-united', name: 'Manchester United', color: '#7a1020', aliases: ['manchester united', 'man united', 'man utd'] },
+  { slug: 'tottenham-hotspur', name: 'Tottenham Hotspur', color: '#102a52', aliases: ['tottenham hotspur', 'tottenham', 'tottenham hotspur fc'] },
+  { slug: 'chelsea', name: 'Chelsea', color: '#102a52', aliases: ['chelsea', 'chelsea fc'] },
+  { slug: 'ipswich-town', name: 'Ipswich Town', color: '#123a6d', aliases: ['ipswich town', 'ipswich'] },
+  { slug: 'brentford', name: 'Brentford', color: '#7a1020', aliases: ['brentford', 'brentford fc'] },
+  { slug: 'newcastle-united', name: 'Newcastle United', color: '#1c1c22', aliases: ['newcastle united', 'newcastle'] },
+  { slug: 'hull-city', name: 'Hull City', color: '#7a2d00', aliases: ['hull city', 'hull'] },
+  { slug: 'nottingham-forest', name: 'Nottingham Forest', color: '#1c1c22', aliases: ['nottingham forest', 'forest', 'nffc'] },
+  { slug: 'coventry-city', name: 'Coventry City', color: '#123a6d', aliases: ['coventry city', 'coventry'] },
+  { slug: 'crystal-palace', name: 'Crystal Palace', color: '#102a52', aliases: ['crystal palace', 'palace'] },
+  { slug: 'everton', name: 'Everton', color: '#123a6d', aliases: ['everton', 'everton fc'] },
+  { slug: 'sunderland', name: 'Sunderland', color: '#7a1020', aliases: ['sunderland', 'sunderland afc'] },
+  { slug: 'afc-bournemouth', name: 'AFC Bournemouth', color: '#7a1020', aliases: ['afc bournemouth', 'bournemouth'] },
+  { slug: 'brighton-hove-albion', name: 'Brighton & Hove Albion', color: '#123a6d', aliases: ['brighton hove albion', 'brighton and hove albion', 'brighton'] },
+  { slug: 'leeds-united', name: 'Leeds United', color: '#102a52', aliases: ['leeds united', 'leeds'] },
+  { slug: 'aston-villa', name: 'Aston Villa', color: '#6d1220', aliases: ['aston villa', 'villa'] },
 ];
 
 export const SPORTS_TEAMS = TEAMS.map((team) => ({ ...team, crestUrl: crest(team.crestFile || team.slug) }));
