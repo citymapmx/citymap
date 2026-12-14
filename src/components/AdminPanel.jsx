@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
+import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { sb, cloudDeleteBatch, cloudListAllFiles } from "../lib/supabase.js";
 import { buildEditBizDeepLink, businessNotificationImage, changeRequestTitle, changeRequestBody, eventNotificationImage, isDuplicateChangeRequest } from "../lib/notifications.js";
 import { PLAN_META } from "../lib/constants.js";
@@ -8,6 +8,8 @@ import Uploader from "./Uploader.jsx";
 import { useGMaps } from "./GMap.jsx";
 import { ANALYTICS_PERIODS, activityByBiz, analyticsBuckets, analyticsInPeriod, analyticsPeriodRange, countAnalyticsByType } from "../lib/businessAnalytics.js";
 import { isAdminTabReady, missingAdminTables, fetchAnalyticsPages } from "../lib/adminLoad.js";
+import { lazyWithTimeout } from "../lib/lazyWithTimeout.js";
+import ErrorBoundary from "./ErrorBoundary.jsx";
 
 // Select ligero para la lista de experiencias del Admin (optimización
 // Admin 24 nov 2026, PR #465): solo lo que lee la lista (título, galería,
@@ -47,20 +49,59 @@ function MetricCard({ label, value, icon, color, T }) {
 // ─────────────────────────────────────────────────────────────────────────────
 //  ADMIN PANEL — TOTAL
 // ─────────────────────────────────────────────────────────────────────────────
-const AdminDashboardTab = lazy(() => import('./admin/AdminDashboardTab.jsx'));
-const AdminBizTab = lazy(() => import('./admin/AdminBizTab.jsx'));
-const AdminEventsTab = lazy(() => import('./admin/AdminEventsTab.jsx'));
-const AdminExperiencesTab = lazy(() => import('./admin/AdminExperiencesTab.jsx'));
-const AdminPromosTab = lazy(() => import('./admin/AdminPromosTab.jsx'));
-const AdminCouponsTab = lazy(() => import('./admin/AdminCouponsTab.jsx'));
-const AdminRafflesTab = lazy(() => import('./admin/AdminRafflesTab.jsx'));
-const AdminBannersTab = lazy(() => import('./admin/AdminBannersTab.jsx'));
-const AdminCitiesTab = lazy(() => import('./admin/AdminCitiesTab.jsx'));
-const AdminCategoriesTab = lazy(() => import('./admin/AdminCategoriesTab.jsx'));
-const AdminReservationsTab = lazy(() => import('./admin/AdminReservationsTab.jsx'));
-const AdminActivityTab = lazy(() => import('./admin/AdminActivityTab.jsx'));
-const AdminSiteAnalyticsTab = lazy(() => import('./admin/AdminSiteAnalyticsTab.jsx'));
-const AdminWelcomeTab = lazy(() => import('./admin/AdminWelcomeTab.jsx'));
+// Pestañas con lazyWithTimeout, como el resto de la app (14 dic 2026,
+// Jonathan: «Quise entrar a mi actividad y no entra»): eran el único
+// lazy() pelado de las secciones. Un import() colgado al reanudar iOS
+// dejaba la pestaña en blanco para siempre (Suspense fallback null) y
+// uno fallido tras un despliegue quedaba rechazado para siempre en
+// React.lazy, así que cada toque a Actividad/Visitas volvía a tirar
+// el mismo error y el boundary global remontaba toda la app. Con
+// timeout + reintentos el fallo se limpia y el boundary local de
+// abajo muestra Reintentar sin tumbar el panel.
+const AdminDashboardTab = lazyWithTimeout(() => import('./admin/AdminDashboardTab.jsx'));
+const AdminBizTab = lazyWithTimeout(() => import('./admin/AdminBizTab.jsx'));
+const AdminEventsTab = lazyWithTimeout(() => import('./admin/AdminEventsTab.jsx'));
+const AdminExperiencesTab = lazyWithTimeout(() => import('./admin/AdminExperiencesTab.jsx'));
+const AdminPromosTab = lazyWithTimeout(() => import('./admin/AdminPromosTab.jsx'));
+const AdminCouponsTab = lazyWithTimeout(() => import('./admin/AdminCouponsTab.jsx'));
+const AdminRafflesTab = lazyWithTimeout(() => import('./admin/AdminRafflesTab.jsx'));
+const AdminBannersTab = lazyWithTimeout(() => import('./admin/AdminBannersTab.jsx'));
+const AdminCitiesTab = lazyWithTimeout(() => import('./admin/AdminCitiesTab.jsx'));
+const AdminCategoriesTab = lazyWithTimeout(() => import('./admin/AdminCategoriesTab.jsx'));
+const AdminReservationsTab = lazyWithTimeout(() => import('./admin/AdminReservationsTab.jsx'));
+const AdminActivityTab = lazyWithTimeout(() => import('./admin/AdminActivityTab.jsx'));
+const AdminSiteAnalyticsTab = lazyWithTimeout(() => import('./admin/AdminSiteAnalyticsTab.jsx'));
+const AdminWelcomeTab = lazyWithTimeout(() => import('./admin/AdminWelcomeTab.jsx'));
+
+// Precarga al tocar (pointerdown), antes del click, igual que la
+// barra inferior con las secciones principales: el chunk de la
+// pestaña empieza a bajar con el dedo puesto y el toque ya no
+// depende de un import() frío. Pendientes/Multimedia/Push viven en
+// este archivo y no necesitan precarga.
+const ADMIN_TAB_PRELOAD = {
+  welcome: AdminWelcomeTab,
+  dashboard: AdminDashboardTab,
+  biz: AdminBizTab,
+  events: AdminEventsTab,
+  experiences: AdminExperiencesTab,
+  promos: AdminPromosTab,
+  coupons: AdminCouponsTab,
+  raffles: AdminRafflesTab,
+  banners: AdminBannersTab,
+  cities: AdminCitiesTab,
+  categories: AdminCategoriesTab,
+  reservations: AdminReservationsTab,
+  activity: AdminActivityTab,
+  "site-analytics": AdminSiteAnalyticsTab,
+};
+const preloadAdminTab = (id) => { ADMIN_TAB_PRELOAD[id]?.preload?.(); };
+
+// Esqueleto visible mientras baja el chunk de la pestaña (antes
+// fallback null: el toque a Actividad/Visitas dejaba el cuerpo en
+// blanco y parecía que no entraba). El mismo de la carga de tablas.
+function AdminTabSkeleton() {
+  return <div style={{ display: "flex", flexDirection: "column", gap: 12 }} aria-label="Cargando pestaña">{[1, 2, 3].map(i => <div key={i} style={{ background: "#fff", borderRadius: 12, height: 70, boxShadow: "0 2px 8px rgba(0,0,0,.05)" }} />)}</div>;
+}
 
 function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
   // Cáscara clara fija (#F7F8F6): en oscuro esta sección se queda en paleta clara
@@ -362,31 +403,31 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
       </div>
       {/* Scrollable tab bar */}
       <div style={{ display: "flex", gap: 0, overflowX: "auto", paddingBottom: 0 }}>
-        {TABS.map(([id, lbl]) => <button key={id} onClick={() => { setTab(id); setMediaTarget(null); }} style={{ padding: "10px 14px", border: "none", cursor: "pointer", fontWeight: 700, fontSize: 12, background: "transparent", color: tab === id ? "#fff" : "rgba(255,255,255,.5)", borderBottom: `2px solid ${tab === id ? "#fff" : "transparent"}`, whiteSpace: "nowrap", fontFamily: "inherit", flexShrink: 0 }}>{lbl}</button>)}
+        {TABS.map(([id, lbl]) => <button key={id} onPointerDown={() => preloadAdminTab(id)} onClick={() => { setTab(id); setMediaTarget(null); }} style={{ padding: "10px 14px", border: "none", cursor: "pointer", fontWeight: 700, fontSize: 12, background: "transparent", color: tab === id ? "#fff" : "rgba(255,255,255,.5)", borderBottom: `2px solid ${tab === id ? "#fff" : "transparent"}`, whiteSpace: "nowrap", fontFamily: "inherit", flexShrink: 0 }}>{lbl}</button>)}
       </div>
     </div>
 
     <div style={{ flex: 1, overflowY: "auto", padding: "20px 16px 80px" }}>
-      {tabLoading && <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>{[1, 2, 3].map(i => <div key={i} style={{ background: "#fff", borderRadius: 12, height: 70, boxShadow: "0 2px 8px rgba(0,0,0,.05)" }} />)}</div>}
-      {!tabLoading && <>
+      {tabLoading && <AdminTabSkeleton />}
+      {!tabLoading && <ErrorBoundary resetKey={tab} autoRetry={false}>
 
         {/* ─ WELCOME ─ */}
         {tab === "welcome" && (
-          <Suspense fallback={null}>
-            <AdminWelcomeTab setTab={setTab} T={T} />
+          <Suspense fallback={<AdminTabSkeleton />}>
+            <AdminWelcomeTab setTab={setTab} onPreloadTab={preloadAdminTab} T={T} />
           </Suspense>
         )}
 
         {/* ─ DASHBOARD ─ */}
         {tab === "dashboard" && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<AdminTabSkeleton />}>
             <AdminDashboardTab data={data} dashCityFilter={dashCityFilter} setDashCityFilter={setDashCityFilter} dashAnalyticsPeriod={dashAnalyticsPeriod} setDashAnalyticsPeriod={setDashAnalyticsPeriod} T={T} onToast={onToast} cloudListAllFiles={cloudListAllFiles} cloudDeleteBatch={cloudDeleteBatch} sb={sb} />
           </Suspense>
         )}
 
         {/* ─ NEGOCIOS ─ */}
         {tab === "biz" && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<AdminTabSkeleton />}>
             <AdminBizTab
               data={data}
               setAnalyticsTarget={openAnalytics}
@@ -542,7 +583,7 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
 
         {/* ─ EVENTS ─ */}
         {tab === "events" && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<AdminTabSkeleton />}>
             <AdminEventsTab
               data={data}
               sb={sb}
@@ -554,7 +595,7 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
 
         {/* ─ EXPERIENCES ─ */}
         {tab === "experiences" && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<AdminTabSkeleton />}>
             <AdminExperiencesTab
               data={data}
               sb={sb}
@@ -566,63 +607,63 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
 
         {/* ─ PROMOS ─ */}
         {tab === "promos" && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<AdminTabSkeleton />}>
             <AdminPromosTab data={data} sb={sb} load={load} onToast={onToast} />
           </Suspense>
         )}
 
         {/* ─ COUPONS ─ */}
         {tab === "coupons" && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<AdminTabSkeleton />}>
             <AdminCouponsTab data={data} sb={sb} load={load} onToast={onToast} />
           </Suspense>
         )}
 
         {/* ─ RAFFLES ─ */}
         {tab === "raffles" && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<AdminTabSkeleton />}>
             <AdminRafflesTab data={data} sb={sb} load={load} onToast={onToast} />
           </Suspense>
         )}
 
         {/* ─ BANNERS ─ */}
         {tab === "banners" && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<AdminTabSkeleton />}>
             <AdminBannersTab data={data} sb={sb} load={load} onToast={onToast} Uploader={Uploader} />
           </Suspense>
         )}
 
         {/* ─ CITIES ─ */}
         {tab === "cities" && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<AdminTabSkeleton />}>
             <AdminCitiesTab data={data} sb={sb} load={load} onToast={onToast} />
           </Suspense>
         )}
 
         {/* ─ CATEGORIES ─ */}
         {tab === "categories" && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<AdminTabSkeleton />}>
             <AdminCategoriesTab data={data} sb={sb} load={load} onToast={onToast} />
           </Suspense>
         )}
 
         {/* ─ RESERVATIONS ─ */}
         {tab === "reservations" && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<AdminTabSkeleton />}>
             <AdminReservationsTab data={data} sb={sb} load={load} onToast={onToast} />
           </Suspense>
         )}
 
         {/* ─ ACTIVITY ─ */}
         {tab === "activity" && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<AdminTabSkeleton />}>
             <AdminActivityTab data={data} sb={sb} load={load} onToast={onToast} T={T} onOpenAnalytics={(id) => { openAnalytics(id, "activity"); setTab("analytics"); }} />
           </Suspense>
         )}
 
         {/* ─ ANALÍTICA PROPIA ─ */}
         {tab === "site-analytics" && (
-          <Suspense fallback={null}>
+          <Suspense fallback={<AdminTabSkeleton />}>
             <AdminSiteAnalyticsTab sb={sb} />
           </Suspense>
         )}
@@ -741,7 +782,7 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
           </div>;
         })()}
 
-      </>}
+      </ErrorBoundary>}
     </div>
   </div>;
 }

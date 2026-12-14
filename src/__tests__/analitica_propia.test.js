@@ -235,7 +235,7 @@ describe('analítica propia: cableado', () => {
     expect(missingAdminTables('site-analytics', new Set())).toEqual([]);
     expect(isAdminTabReady('site-analytics', new Set())).toBe(true);
     const panel = read('../components/AdminPanel.jsx');
-    expect(panel).toContain("lazy(() => import('./admin/AdminSiteAnalyticsTab.jsx'))");
+    expect(panel).toContain("lazyWithTimeout(() => import('./admin/AdminSiteAnalyticsTab.jsx'))");
     expect(panel).toContain('["site-analytics", "📈 Visitas"]');
     const tab = read('../components/admin/AdminSiteAnalyticsTab.jsx');
     expect(tab).toContain('aggregateSiteAnalytics');
