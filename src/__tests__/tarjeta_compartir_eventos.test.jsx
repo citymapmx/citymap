@@ -1163,7 +1163,7 @@ describe('tarjeta para compartir el evento: el canvas dibuja cada estilo (sin DO
       {},
       {
         get(_t, prop) {
-          if (prop === 'createLinearGradient') return () => gradient;
+          if (prop === 'createLinearGradient' || prop === 'createRadialGradient') return () => gradient;
           if (prop === 'measureText') return () => ({ width: 100 });
           if (typeof prop === 'string') {
             return (...args) => {

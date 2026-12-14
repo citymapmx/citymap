@@ -300,3 +300,43 @@ export function buildSportsSharePoster(event, poster, { cityName = '', timeText 
     timeLine: timeText || '',
   };
 }
+
+// Ancho estimado del texto de la píldora en em (mayúsculas peso
+// 900 de system-ui + tracking .14em), con un margen de seguridad.
+// Sirve para achicar la letra hasta que la liga quepa en UNA línea
+// dentro de su maxWidth, sin partirse nunca (Jonathan, 13 dic
+// 18:12: «Haz más chica la píldora de clausura para que no se haga
+// de 2 líneas»; en la ficha el maxWidth es 64% para no meterse
+// debajo de atrás/corazón/compartir y a 4.4cqw «CLAUSURA 2027»
+// se partía, mientras en compartir, con 94%, sí cabía).
+function leaguePillTextEm(text) {
+  let em = 0;
+  for (const ch of String(text || '').toUpperCase()) {
+    if (ch === ' ') em += 0.32;
+    else if (ch >= '0' && ch <= '9') em += 0.64;
+    else if (ch === 'I' || ch === 'Í' || ch === '|' || ch === '.') em += 0.34;
+    else if (ch === 'J') em += 0.5;
+    else if (ch === 'M') em += 0.92;
+    else if (ch === 'W') em += 1;
+    else if (ch === '-') em += 0.42;
+    else em += 0.76;
+    em += 0.14; // tracking
+  }
+  return em * 1.04;
+}
+
+// Tamaño de letra (cqw) con el que la liga cabe en una línea: el
+// base, o menos si el texto es largo para el maxWidth dado. El
+// maxWidth es % del contenido del póster, que lleva 4.5cqw de
+// padding por lado (contenido = 91cqw), y hay que restar el
+// padding horizontal de la propia píldora.
+export function fitSportsLeaguePillFontSize(text, fontSize, padding, maxWidth) {
+  const base = parseFloat(fontSize) || 3.9;
+  const parts = String(padding || '').trim().split(/\s+/).map((p) => parseFloat(p) || 0);
+  const padX = parts.length > 1 ? parts[1] : parts[0] || 0;
+  const maxPct = parseFloat(maxWidth);
+  const available = (Number.isFinite(maxPct) ? maxPct * 0.91 : 91) - padX * 2;
+  const em = leaguePillTextEm(text);
+  if (!em || available <= 0) return base;
+  return Math.min(base, Math.floor((available / em) * 100) / 100);
+}

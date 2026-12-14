@@ -1,12 +1,16 @@
 import { useState } from 'react';
 import { getThumbSrcSet, getThumbUrl, photoCrossOrigin } from '../../lib/utils.js';
+import { fitSportsLeaguePillFontSize } from '../../lib/sportsEvent.js';
 
 // Póster deportivo (Jonathan, 13 dic 2026; corrección 17:56): la
 // composición y las letras de la preview B del Space
 // propuestas-poster-deportivo-centrado, tal cual: nombre de cada
 // equipo DEBAJO de su escudo, lado a lado (partido en 2 líneas si
 // hace falta), el VS ámbar ENTRE los logos y tipografía chica y
-// discreta (nombre 5.5cqw, VS 10.5cqw, liga 4.4cqw con tracking).
+// discreta (nombre 5.5cqw, VS 10.5cqw, liga 3.9cqw con tracking;
+// la píldora se achicó el 13 dic 18:12 para que «CLAUSURA 2027»
+// no se parta en 2 líneas en la ficha, y el bloque de equipos va
+// centrado entre la píldora y la fecha/el pie).
 // La misma fila de equipos (SportsTeamsRow) se usa en listado,
 // carrusel, ficha y compartir 1080×1350 para que todo se vea igual.
 // Sin fotos. Si un escudo no está verificado (o falla al cargar)
@@ -169,20 +173,25 @@ export function SportsTeamsRow({
   );
 }
 
-// Píldora de liga de la preview B (4.4cqw, tracking .14em).
-export function SportsLeaguePill({ children, fontSize = '4.4cqw', padding = '1.9cqw 6.5cqw', maxWidth = '92%' }) {
+// Píldora de liga más chica (3.9cqw, tracking .14em), siempre en
+// una línea: nowrap + letra que se achica si la liga es larga para
+// el ancho permitido de cada superficie.
+export function SportsLeaguePill({ children, fontSize = '3.9cqw', padding = '1.6cqw 5cqw', maxWidth = '92%' }) {
+  const fitted = fitSportsLeaguePillFontSize(children, fontSize, padding, maxWidth);
   return (
     <span
+      data-sports-league-pill=""
       style={{
         background: '#f59e0b',
         color: '#171106',
         borderRadius: 999,
         padding,
-        fontSize,
+        fontSize: `${fitted}cqw`,
         fontWeight: 900,
         letterSpacing: '0.14em',
         textTransform: 'uppercase',
         lineHeight: 1.15,
+        whiteSpace: 'nowrap',
         maxWidth,
         boxSizing: 'border-box',
         flexShrink: 0,
@@ -190,6 +199,30 @@ export function SportsLeaguePill({ children, fontSize = '4.4cqw', padding = '1.9
     >
       {children}
     </span>
+  );
+}
+
+// Patrón A · Rayos desde el centro, sutiles (Jonathan, 13 dic
+// 2026): sunburst muy tenue detrás del VS, apenas perceptible
+// (blanco al 4,5% con desvanecido radial), sobre las franjas
+// diagonales y los colores de cada equipo, sin tocar la
+// legibilidad. centerY apunta al centro de los escudos/VS de cada
+// superficie.
+export function SportsSunburst({ centerY = '42%' }) {
+  const mask = `radial-gradient(circle at 50% ${centerY}, black 0%, transparent 68%)`;
+  return (
+    <div
+      aria-hidden="true"
+      data-sports-sunburst=""
+      style={{
+        position: 'absolute',
+        inset: 0,
+        background: `repeating-conic-gradient(from -90deg at 50% ${centerY}, rgba(255,255,255,.045) 0deg 6deg, transparent 6deg 12deg)`,
+        WebkitMaskImage: mask,
+        maskImage: mask,
+        pointerEvents: 'none',
+      }}
+    />
   );
 }
 
@@ -237,6 +270,8 @@ export default function SportsEventPoster({ poster, variant = 'card', style }) {
           pointerEvents: 'none',
         }}
       />
+      {/* Rayos sutiles desde el centro, detrás del VS. */}
+      <SportsSunburst centerY={share ? '44%' : detail ? '46%' : '54%'} />
       <div
         style={{
           position: 'relative',
@@ -245,16 +280,40 @@ export default function SportsEventPoster({ poster, variant = 'card', style }) {
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          justifyContent: 'center',
-          gap: '4cqw',
-          padding: share ? '6cqw 4.5cqw' : detail ? '12cqw 4.5cqw 5cqw' : '18cqw 4.5cqw 7cqw',
+          // En tarjeta/carrusel el padding de arriba deja libre la
+          // fila de píldora de fecha + corazón que va sobre la foto;
+          // en ficha, los botones flotantes de las esquinas.
+          padding: share ? '6cqw 4.5cqw' : detail ? '12cqw 4.5cqw 5cqw' : '22cqw 4.5cqw 7cqw',
           textAlign: 'center',
         }}
       >
-        {poster.league ? <SportsLeaguePill>{poster.league}</SportsLeaguePill> : null}
-        {poster.generic ? (
-          <>
-            <SportsLeaguePill>Deportes</SportsLeaguePill>
+        {/* Píldora de liga arriba, en una línea; en ficha angosta
+            (64%) para no meterse debajo de atrás/corazón/compartir. */}
+        {poster.league || poster.generic ? (
+          <SportsLeaguePill maxWidth={detail ? '64%' : '92%'}>
+            {poster.league || 'Deportes'}
+          </SportsLeaguePill>
+        ) : null}
+        {/* Bloque de equipos centrado verticalmente en el espacio
+            que queda bajo la píldora (Jonathan, 13 dic: «la
+            posición de los logos quede centrada entre la píldora y
+            la fecha»; aquí no hay fecha en el póster, así que entre
+            la píldora y el borde inferior, con respiro simétrico). */}
+        <div
+          data-sports-teams-area=""
+          style={{
+            flex: '1 1 auto',
+            minHeight: 0,
+            width: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '2cqw 0',
+            boxSizing: 'border-box',
+          }}
+        >
+          {poster.generic ? (
             <div
               style={{
                 fontSize: '6.5cqw',
@@ -266,23 +325,23 @@ export default function SportsEventPoster({ poster, variant = 'card', style }) {
             >
               {poster.title}
             </div>
-          </>
-        ) : (
-          <SportsTeamsRow
-            home={poster.home}
-            away={poster.away}
-            crestSize={crestSize}
-            vsSize={vsSize}
-            vsShift={vsShift}
-            imgSizes={
-              share
-                ? '140px'
-                : detail
-                  ? '(max-width: 640px) 30vw, 140px'
-                  : '(max-width: 640px) 18vw, 110px'
-            }
-          />
-        )}
+          ) : (
+            <SportsTeamsRow
+              home={poster.home}
+              away={poster.away}
+              crestSize={crestSize}
+              vsSize={vsSize}
+              vsShift={vsShift}
+              imgSizes={
+                share
+                  ? '140px'
+                  : detail
+                    ? '(max-width: 640px) 30vw, 140px'
+                    : '(max-width: 640px) 18vw, 110px'
+              }
+            />
+          )}
+        </div>
       </div>
     </div>
   );

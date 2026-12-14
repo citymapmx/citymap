@@ -227,7 +227,7 @@ describe('canvas del póster B/D: sin textos ausentes y sin encimar', () => {
       {},
       {
         get(_t, prop) {
-          if (prop === 'createLinearGradient') return () => gradient;
+          if (prop === 'createLinearGradient' || prop === 'createRadialGradient') return () => gradient;
           if (prop === 'measureText') {
             return (text) => {
               const size = Number((font.match(/(\d+(?:\.\d+)?)px/) || [])[1] || 16);
