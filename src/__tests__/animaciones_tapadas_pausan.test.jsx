@@ -28,6 +28,11 @@ describe('animaciones tapadas pausan', () => {
     expect(home).toContain('className={isBackground ? "home-covered" : undefined}');
   });
 
+  it('Eventos y Revista congelan su CSS tapadas o en fondo (keep-alive)', () => {
+    expect(read('../views/EventsView.jsx')).toContain('className={isBackground ? "home-covered" : undefined}');
+    expect(read('../router/AppRouter.jsx')).toContain("className={!isRevistaPath || showDetail ? 'home-covered' : undefined}");
+  });
+
   it('useInViewport pausa con pestaña oculta y vista opaca encima', () => {
     const hook = read('../hooks/useInViewport.js');
     expect(hook).toContain('useAnimationsCovered()');

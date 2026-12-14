@@ -41,7 +41,7 @@ const PRICE_FILTERS = [
   { key: "pago", labelKey: "eventos_filtro_pago", label: "De pago" },
 ];
 
-export default function EventsView() {
+export default function EventsView({ isBackground } = {}) {
   const { t, lang } = useTranslation();
   const ctx = useAppContext();
   const { dark, activeCity } = useUIStore(useShallow(s => ({ dark: s.dark, activeCity: s.activeCity })));
@@ -475,7 +475,10 @@ export default function EventsView() {
   );
 
   return (
-    <div style={{ paddingBottom: 88, ...viewStyle, minHeight: "100vh", display: "flex", flexDirection: "column", overflowAnchor: "none" }}>
+    // Keep-alive (13 dic 2026): tapada por la ficha u oculta en otra
+    // sección, .home-covered congela las animaciones CSS de adentro,
+    // igual que el inicio en fondo (#718).
+    <div className={isBackground ? "home-covered" : undefined} style={{ paddingBottom: 88, ...viewStyle, minHeight: "100vh", display: "flex", flexDirection: "column", overflowAnchor: "none" }}>
       {/* ── ENCABEZADO DE MARCA (29 nov 2026, Jonathan: «Fíjate
           primero como funciona el inicio, así está perfecto») ──
           En Inicio el hero completo se desplaza con la página y NADA

@@ -61,12 +61,15 @@ describe('inicio sin recarga: keep-alive de HomeView', () => {
   it('cableado: HomeView vive en su propio Suspense, fuera del de las demás rutas', () => {
     const router = read('../router/AppRouter.jsx');
     const homeAt = router.indexOf('<HomeView isBackground={homeKeepAlive.background} />');
-    const routesSuspenseAt = router.indexOf('<Suspense fallback={<LoaderFallback/>}>', homeAt);
+    const eventsAt = router.indexOf('EVENTOS (keep-alive)', homeAt);
     const revistaAt = router.indexOf('REVISTA (keep-alive)', homeAt);
+    const otherRoutesAt = router.indexOf('ALL OTHER ROUTES', homeAt);
     expect(homeAt).toBeGreaterThan(-1);
-    // El Suspense de rutas abre DESPUÉS del inicio: cargar otra
-    // sección no tapa ni desmonta el inicio ya pintado.
-    expect(routesSuspenseAt).toBeGreaterThan(homeAt);
-    expect(revistaAt).toBeGreaterThan(routesSuspenseAt);
+    // Eventos y Revista (keep-alive, Suspense propio cada una) y el
+    // resto de rutas van DESPUÉS del inicio: cargar otra sección no
+    // tapa ni desmonta el inicio ya pintado.
+    expect(eventsAt).toBeGreaterThan(homeAt);
+    expect(revistaAt).toBeGreaterThan(eventsAt);
+    expect(otherRoutesAt).toBeGreaterThan(revistaAt);
   });
 });
