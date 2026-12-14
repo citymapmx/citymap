@@ -126,3 +126,38 @@ describe('rendimiento teléfono: el inglés no entra en el bundle inicial', () =
     await expect(ensureEnglishTranslations()).resolves.toBe(TRANSLATIONS.en);
   });
 });
+
+describe('rendimiento novedades deportivas (13 dic 2026)', () => {
+  // Jonathan: «Con estas novedades no volvemos más lenta la app?»
+  // Medido antes/después (#720 → #732): JS total +45.367 B
+  // (+14.720 gzip, +1,6%) pero el arranque casi igual (+330 B gzip
+  // en los assets del index); el chunk deportivo nuevo (20.444 B,
+  // 6.464 gzip) es perezoso. Arreglos sin cambio visual:
+  it('el constructor del póster B/D no viaja en el chunk del inicio/listado', () => {
+    const sportsEvent = read('../lib/sportsEvent.js');
+    expect(sportsEvent).not.toContain('buildSportsSharePoster');
+    const peek = read('../components/home/EventPeekCarousel.jsx');
+    const events = read('../views/EventsView.jsx');
+    expect(peek).not.toContain('sportsShare');
+    expect(events).not.toContain('sportsShare');
+    // Solo lo importan la ficha y la hoja de compartir (perezosos).
+    expect(read('../components/modals/EventDetailModal.jsx'))
+      .toContain("from '../../lib/sportsShare.js'");
+    expect(read('../lib/eventShareCard.js'))
+      .toContain("from './sportsShare.js'");
+  });
+
+  it('el carrusel de compartir solo pinta la tarjeta visible y sus vecinas', () => {
+    const sheet = read('../components/EventShareCardSheet.jsx');
+    expect(sheet).toContain('Math.abs(i - trackPos) <= 1');
+    // La pista conserva clones y geometría: el hueco no salta.
+    expect(sheet).toContain('trackSlides');
+    expect(sheet).toContain('width: PREVIEW_W');
+  });
+
+  it('el carrusel de inicio parsea el póster deportivo una sola vez', () => {
+    const peek = read('../components/home/EventPeekCarousel.jsx');
+    expect(peek.match(/sportsPosterForEvent\(/g)).toHaveLength(1);
+    expect(peek).toContain('<SportsEventPoster poster={sportsPoster} />');
+  });
+});

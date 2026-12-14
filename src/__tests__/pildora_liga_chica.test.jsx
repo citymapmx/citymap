@@ -2,10 +2,10 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
-  buildSportsSharePoster,
   fitSportsLeaguePillFontSize,
   sportsPosterForEvent,
 } from '../lib/sportsEvent.js';
+import { buildSportsSharePoster } from '../lib/sportsShare.js';
 import SportsEventPoster from '../components/events/SportsEventPoster.jsx';
 import SportsSharePoster from '../components/events/SportsSharePoster.jsx';
 import {
