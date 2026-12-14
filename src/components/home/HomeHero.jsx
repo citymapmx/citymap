@@ -45,8 +45,8 @@ const categoryIcon = (id) => CATEGORY_ICONS[(id || '').trim().toLowerCase()] || 
 // tramo final se funde con el fondo real de la página. Compacta
 // (14 dic 2026, Jonathan: la imagen que inicie abajo de la barra
 // superior, héroe más compacto): 210 px en vez de 280 y disolución
-// de 84 px (misma proporción, ~40% del alto), con el clima ya dentro
-// de la píldora del subtítulo en vez de su línea aparte de 34 px.
+// de 84 px (misma proporción, ~40% del alto), sin la línea aparte de
+// clima de 34 px (el clima va junto al buscador desde el 14 dic 2026).
 export const HERO_PHOTO_HEIGHT = 210;
 export const HERO_PHOTO_DISSOLVE_HEIGHT = 84;
 
@@ -232,8 +232,8 @@ export default memo(function HomeHero({
             <OptimizedImage src={cityImg} alt="" widthRequest={800} priority srcSetWidths={SRCSET_CARD} sizes="100vw" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
           </div>
           {/* Sin velo en el diseño nuevo: la foto se ve tal cual y el
-              saludo lleva sombra; la píldora del subtítulo (con el
-              clima dentro) queda sobre la zona ya disuelta. El velo
+              saludo lleva sombra; la píldora del subtítulo queda
+              sobre la zona ya disuelta. El velo
               anterior solo se conserva en búsqueda o fuera de la
               condición de barra de cristal. */}
           {!dissolvingPhoto && (
@@ -251,9 +251,9 @@ export default memo(function HomeHero({
           // Textos centrados (11 dic 2026, Jonathan con captura de
           // Guadalajara de noche: «Quiero que esos textos estén
           // centrados»): saludo y píldora del subtítulo heredan este
-          // textAlign; el clima va dentro de la píldora (14 dic
-          // 2026). Aplica igual con foto que se disuelve, sin foto
-          // y en claro/oscuro; buscador intacto.
+          // textAlign. Aplica igual con foto que se disuelve, sin
+          // foto y en claro/oscuro; el clima va junto al buscador
+          // (14 dic 2026), fuera de la píldora.
           return (
             <div style={{ display: "flex", flexDirection: "column", justifyContent: dissolvingPhoto ? "flex-end" : "center", minHeight: dissolvingPhoto ? HERO_PHOTO_HEIGHT : undefined, boxSizing: "border-box", marginBottom: 0, paddingTop: 0, paddingBottom: dissolvingPhoto ? 12 : 0, paddingLeft: dissolvingPhoto ? 20 : 10, paddingRight: dissolvingPhoto ? 20 : 10, textAlign: "center", position: "relative", zIndex: 10 }}>
               {/* Con barra de cristal el logo vive en la barra;
@@ -295,9 +295,8 @@ export default memo(function HomeHero({
                   panel): saludo blanco con sombra oscura fuerte y
                   subtítulo blanco seminegrita con sombra, en claro y
                   oscuro. Antes el subtítulo iba oscuro en claro y se
-                  perdía sobre la foto. El clima va blanco dentro de
-                  la píldora. Buscador y categorías intactos; sin
-                  foto no aplica la sombra. */}
+                  perdía sobre la foto. Buscador y categorías
+                  intactos; sin foto no aplica la sombra. */}
               <h1 className="text-focus-in" style={{ fontFamily: "'Montserrat', sans-serif", fontSize: dissolvingPhoto ? "clamp(26px, 7vw, 30px)" : "clamp(22px, 5.5vw, 28px)", fontWeight: 800, lineHeight: dissolvingPhoto ? 1.08 : 1.1, margin: 0, letterSpacing: "-0.5px", color: (dark || hasBg) ? "#fff" : T.text, textShadow: dissolvingPhoto ? "0 2px 14px rgba(0,0,0,0.75), 0 1px 3px rgba(0,0,0,0.8)" : undefined }}>
                 {greeting} <span className={hasBg ? undefined : "animated-city"}>{cityName}</span>
 
@@ -309,25 +308,19 @@ export default memo(function HomeHero({
                   desenfoque, texto blanco, centrada, en claro y
                   oscuro. maxWidth 100% + boxSizing para que nunca
                   se salga de pantalla.
-                  Clima dentro de la píldora (14 dic 2026, Jonathan):
-                  emoji y grados junto al subtítulo, sin duplicarlo
-                  fuera (la línea aparte y su espacio reservado de
-                  34 px se quitaron; el héroe queda más compacto).
-                  Una sola línea (14 dic 2026, Jonathan: «Hora de
-                  comer bien · ☀️ 24°»): las frases se acortaron
-                  (máx. 24 caracteres en ES e inglés, ver
-                  heroSubtitle.js) y desde ese día dependen de la
-                  ciudad (identidad local por franja y clima; las
-                  genéricas «Algo X hoy» no le gustaron). La
-                  píldora es nowrap con
-                  ellipsis de seguridad, para que frase + clima
-                  nunca se partan en dos líneas ni se salgan de
-                  pantalla, ni con la letra grande del sistema.
-                  Sin coords o sin internet, el widget no pinta
-                  nada y la píldora queda solo con la frase. */}
+                  Clima fuera de la píldora (14 dic 2026, Jonathan):
+                  entró a la píldora ese día y salió el mismo día a
+                  la derecha del buscador (ver Fila 3), para que la
+                  frase pueda ser más larga. Las frases dependen de
+                  la ciudad (identidad local por franja y clima; las
+                  genéricas «Algo X hoy» no le gustaron) y miden
+                  máximo 34 caracteres en ES e inglés (ver
+                  heroSubtitle.js). La píldora es nowrap con
+                  ellipsis de seguridad, para que la frase nunca se
+                  parta en dos líneas ni se salga de pantalla, ni con
+                  la letra grande del sistema. */}
               <p style={{ margin: "8px auto 0 auto", alignSelf: "center", maxWidth: "100%", boxSizing: "border-box", padding: "6px 14px", borderRadius: 999, background: "rgba(0,0,0,0.55)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", boxShadow: "0 2px 10px rgba(0,0,0,0.25)", fontSize: dissolvingPhoto ? "clamp(13px, 3.6vw, 14.5px)" : "clamp(13px, 3.6vw, 14px)", fontWeight: 600, lineHeight: 1.3, color: "#fff", textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                 {contextMessage}
-                <WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} inline />
               </p>
             </div>
           );
@@ -358,9 +351,10 @@ export default memo(function HomeHero({
             pasa de 26 px a 39 px (el contenido del hero ya supera el
             `minHeight: 228`, que no se toca, y el desvanecido tampoco).
             Medido en el render real a 390 px, claro y oscuro.
-            14 dic 2026: el clima entró a la píldora del subtítulo y
-            la foto compacta mide 210 px; los márgenes del buscador
-            no cambian (10 con foto que se disuelve, 16 sin ella). */}
+            14 dic 2026: la foto compacta mide 210 px y el clima va a
+            la derecha del buscador, fuera de la píldora del
+            subtítulo; los márgenes del buscador no cambian (10 con
+            foto que se disuelve, 16 sin ella). */}
         {/* En búsqueda con barra el margen baja de 76 a 26: el padding
             superior del hero ya creció el alto de la barra (50 px), así
             el buscador queda en la misma posición absoluta de siempre. */}
@@ -434,10 +428,29 @@ export default memo(function HomeHero({
             <DebouncedSearchBar initialValue={search} onSearch={setSearch} dark={dark} />
         </div>
 
+        {/* Clima a la derecha del buscador (14 dic 2026, Jonathan:
+            fuera de la píldora del subtítulo, para que su frase sea
+            más larga). Va entre el buscador y la mini ruleta, solo
+            sin búsqueda (como la ruleta y como iba en la píldora:
+            en búsqueda el widget no se monta y el estado de clima y
+            hora local ya guardado se conserva). El hueco de 52 px se
+            reserva desde el primer pintado para que el buscador no
+            se encoja cuando el clima llega; sin coords o sin
+            internet queda vacío. overPhoto solo cuando el héroe va
+            sobre la foto sin disolver: con la foto que se disuelve
+            la fila queda sobre el fondo de la página y manda el
+            color del tema. Sigue alimentando la frase según el
+            clima y la hora local (onWeather/onCityClock). */}
+        {!search && (
+          <div style={{ width: 52, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} besideSearch overPhoto={!dissolvingPhoto && hasBg} />
+          </div>
+        )}
+
         {/* Botón «Sorpréndeme»: mini ruleta que gira despacio (opción 2 de
             `propuestas-boton-ruleta`, elegida por Jonathan el 6 dic 2026).
             El botón es el mismo de siempre (40×40, transparente, sin borde,
-            radio 12, a la derecha del buscador con gap 6, solo sin búsqueda);
+            radio 12, a la derecha del clima con gap 6, solo sin búsqueda);
             solo el dado se cambió por la rueda (`MiniRouletteWheel`, los
             8 colores del modal, 34×34, una vuelta cada 16 s, quieta con
             «Reducir movimiento»). Al tocar abre el mismo modal; la ruleta

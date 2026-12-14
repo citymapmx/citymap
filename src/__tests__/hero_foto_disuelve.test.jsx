@@ -1,8 +1,8 @@
 // Foto de ciudad que se disuelve (11 dic 2026, preview aprobada por
 // Jonathan): empieza completa debajo de la barra superior, sin velo
 // que la lave, y solo el tramo final se funde con el fondo real.
-// Compacta desde el 14 dic 2026 (210 px, disolución 84 px, clima
-// dentro de la píldora). Sin foto no se reserva el alto de la foto.
+// Compacta desde el 14 dic 2026 (210 px, disolución 84 px; el clima
+// va junto al buscador). Sin foto no se reserva el alto de la foto.
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -72,10 +72,10 @@ describe('hero con foto que se disuelve abajo', () => {
     expect(html).toContain('backdrop-filter:blur(6px)');
   });
 
-  it('el clima va dentro de la píldora, sin línea aparte ni espacio reservado', () => {
+  it('el clima va a la derecha del buscador, fuera de la píldora', () => {
     const hero = read('../components/home/HomeHero.jsx');
     const widget = read('../components/home/WeatherWidget.jsx');
-    expect(hero).toContain('onCityClock={onCityClock} inline />');
+    expect(hero).toContain('onCityClock={onCityClock} besideSearch');
     expect(hero).not.toContain('minHeight: dissolvingPhoto ? 34 : undefined');
     expect(widget).toContain('whiteSpace: "nowrap"');
     expect(widget).toContain('data-testid="weather-widget"');

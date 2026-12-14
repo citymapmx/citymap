@@ -1,7 +1,8 @@
 // Textos del hero centrados (11 dic 2026, Jonathan con captura de
 // Guadalajara de noche sobre la foto que se disuelve: «Quiero que
-// esos textos estén centrados»): saludo, subtítulo y clima van al
-// centro en claro y oscuro, sin tocar foto, disolución ni buscador.
+// esos textos estén centrados»): saludo y subtítulo van al centro en
+// claro y oscuro, sin tocar foto ni disolución (el clima va junto al
+// buscador desde el 14 dic 2026, fuera de la píldora centrada).
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -36,7 +37,7 @@ function render(props = {}) {
   );
 }
 
-describe('hero: saludo, subtítulo y clima centrados', () => {
+describe('hero: saludo y subtítulo centrados', () => {
   it('con foto en claro: bloque de textos centrado, sin rastro de izquierda', () => {
     const html = render({ dark: false });
     expect(html).toContain('text-align:center');
@@ -53,9 +54,10 @@ describe('hero: saludo, subtítulo y clima centrados', () => {
     expect(html).toMatch(/background:rgba\(0,0,0,0\.55\).*color:#fff/);
   });
 
-  it('el clima va dentro de la píldora centrada, sin línea aparte', () => {
+  it('el clima va fuera de la píldora centrada, junto al buscador', () => {
     const hero = read('../components/home/HomeHero.jsx');
-    expect(hero).toContain('onCityClock={onCityClock} inline />');
+    expect(hero).toContain('onCityClock={onCityClock} besideSearch');
+    expect(hero.indexOf('DebouncedSearchBar initialValue')).toBeLessThan(hero.indexOf('<WeatherWidget'));
     expect(hero).not.toContain('"left"');
     expect(hero).not.toContain('minHeight: dissolvingPhoto ? 34 : undefined');
   });

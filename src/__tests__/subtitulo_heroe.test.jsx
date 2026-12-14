@@ -95,7 +95,7 @@ describe('de noche nunca se habla de desayuno ni de empezar el día', () => {
   });
 
   it('la frase "antes de que caiga la noche" solo sale desde las 19:00 (8 dic 2026, reporte de Jonathan)', () => {
-    const NIGHT_MSG = 'Algo nuevo esta noche';
+    const NIGHT_MSG = 'Un rincón nuevo esta noche';
     // En el pool de noche, no en el de tarde.
     const nocheKeys = HERO_SUBTITLE_POOLS.noche.weekday.map((e) => e.key);
     const tardeKeys = [

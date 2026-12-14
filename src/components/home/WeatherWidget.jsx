@@ -12,9 +12,10 @@
 // emoji y los grados. Sin tarjeta, sin la condición («Despejado») y
 // sin la línea de plan. La condición solo vive en el `aria-label`,
 // para el lector de pantalla. La tarjeta grande bajo las categorías
-// se quitó (misma fecha). Desde el 14 dic 2026 va DENTRO de la
-// píldora del subtítulo (`inline`), junto a la frase y con su
-// separador: ya no hay línea de clima aparte debajo de la píldora.
+// se quitó (misma fecha). El 14 dic 2026 entró a la píldora del
+// subtítulo y ese mismo día Jonathan lo sacó de ahí: va a la derecha
+// del buscador del inicio (`besideSearch`), fuera de la píldora y sin
+// separador, para que la frase de la píldora pueda ser más larga.
 //
 // El widget además alimenta el saludo y el subtítulo del héroe (8 dic
 // 2026): `onWeather({ temp, code })` para la recomendación según el
@@ -38,7 +39,7 @@ import {
   WEATHER_CACHE_TTL_MS,
 } from '../../lib/delDia.js';
 
-export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWeather, onCityClock, align = "center", overPhoto: overPhotoProp, inline = false }) {
+export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWeather, onCityClock, align = "center", overPhoto: overPhotoProp, besideSearch = false }) {
   const city = React.useMemo(
     () => (Array.isArray(cities) ? cities.find((c) => c.slug === activeCity) : undefined),
     [cities, activeCity],
@@ -179,20 +180,38 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWe
     typeof weather.temp === 'number' ? `${Math.round(weather.temp)}°` : null;
   if (temp === null) return null;
 
-  // Dentro de la píldora del subtítulo (14 dic 2026): en línea con la
-  // frase, blanco sobre el negro translúcido, mismo tamaño que el
-  // subtítulo y sin partirse (emoji + grados siempre juntos). El
-  // separador va aquí dentro para que sin clima no quede un «·»
-  // colgando al final de la frase.
-  if (inline) {
+  // A la derecha del buscador del inicio (14 dic 2026, Jonathan: fuera
+  // de la píldora del subtítulo): emoji y grados en una línea, sin
+  // separador ni fondo propio, a la altura del buscador y de la mini
+  // ruleta (40 px). El color sigue al tema (oscuro en claro, blanco en
+  // oscuro) porque la fila del buscador va sobre el fondo de la página;
+  // si el héroe va sobre la foto sin disolver, HomeHero pasa overPhoto
+  // y va blanco con sombra, como el saludo. Sin clima no pinta nada y
+  // el hueco reservado en HomeHero queda vacío, sin que el buscador se
+  // mueva cuando el clima llega.
+  if (besideSearch) {
+    const onPhoto = Boolean(overPhotoProp);
     return (
       <span
         data-testid="weather-widget"
         role="status"
         aria-label={`${temp}, ${condition.label}`}
-        style={{ whiteSpace: "nowrap", fontWeight: 800, color: "#fff" }}
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 3,
+          height: 40,
+          whiteSpace: "nowrap",
+          fontSize: 16,
+          fontWeight: 800,
+          lineHeight: 1,
+          letterSpacing: "-0.3px",
+          color: onPhoto || dark ? "#fff" : T.text,
+          textShadow: onPhoto ? "0 1px 10px rgba(0,0,0,0.45)" : "none",
+        }}
       >
-        <span aria-hidden="true"> · {condition.icon}</span> {temp}
+        <span aria-hidden="true">{condition.icon}</span> {temp}
       </span>
     );
   }
