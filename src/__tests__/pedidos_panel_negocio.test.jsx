@@ -8,6 +8,7 @@ import {
   countNewOrders,
   countOrdersByStatus,
   customerPhoneKey,
+  fetchOwnerOrders,
   formatOrderMoney,
   formatOrderTime,
   groupCustomers,
@@ -143,6 +144,31 @@ describe('pedidos al panel: guardado y degradado sin tabla', () => {
     await expect(submitMenuOrder(db, payload)).resolves.toMatchObject({ ok: true, duplicate: true });
   });
 
+  it('error de columna NO es tabla faltante (Barbarella, 14 dic: business_id vs biz_id)', async () => {
+    // La tabla existía creada con `business_id`; el panel consultaba
+    // `biz_id` y el detector lo leía como «aún no están activados».
+    const colSelect = new Error('column menu_orders.biz_id does not exist');
+    const colInsert = new Error("Could not find the 'biz_id' column of 'menu_orders' in the schema cache");
+    expect(isMissingOrdersTableError(colSelect)).toBe(false);
+    expect(isMissingOrdersTableError(colInsert)).toBe(false);
+    const db = { post: vi.fn(async () => { throw colInsert; }) };
+    const payload = buildMenuOrderPayload({
+      business: bizConWhatsApp, items, customerName: 'Ana', customerPhone: '3312345678',
+    });
+    await expect(submitMenuOrder(db, payload)).resolves.toMatchObject({ ok: false, missingTable: false });
+    // Y la tabla de verdad ausente sí se sigue reconociendo.
+    expect(isMissingOrdersTableError(new Error('relation "public.menu_orders" does not exist'))).toBe(true);
+  });
+
+  it('el panel consulta por biz_id (contrato con el SQL de la PR #757)', async () => {
+    const db = { get: vi.fn(async () => []) };
+    await expect(fetchOwnerOrders(db, 'biz-9')).resolves.toEqual([]);
+    expect(db.get).toHaveBeenCalledWith(
+      'menu_orders',
+      '?biz_id=eq.biz-9&order=created_at.desc&limit=300',
+    );
+  });
+
   it('conteo de nuevos sin tabla es 0 (badge apagado)', async () => {
     const db = { count: vi.fn(async () => { throw new Error('relation "public.menu_orders" does not exist'); }) };
     await expect(countNewOrders(db, 'biz-1')).resolves.toBe(0);
@@ -243,6 +269,21 @@ describe('pedidos al panel: cableado en la app', () => {
     const adminBiz = read('../components/admin/AdminBizTab.jsx');
     expect(adminBiz).toContain('canReceivePanelOrders(b)');
     expect(adminBiz).toContain('<OwnerOrdersPanel');
+  });
+
+  it('«Clientes» abre directo en Clientes y «Pedidos» en Pedidos', () => {
+    const account = read('../components/AccountView.jsx');
+    expect(account).toContain("setOrdersTab('clientes'); setOrdersBiz(b)");
+    expect(account).toContain("setOrdersTab('pedidos'); setOrdersBiz(b)");
+    expect(account).toContain('initialTab={ordersTab}');
+    // Remonta por negocio+pestaña: no hereda la apertura anterior.
+    expect(account).toContain('key={`${ordersBiz.id}-${ordersTab}`}');
+    const panel = read('../components/owner/OwnerOrdersPanel.jsx');
+    expect(panel).toContain("useState(initialTab === 'clientes' ? 'clientes' : 'pedidos')");
+    expect(panel).toContain("setTab(initialTab === 'clientes' ? 'clientes' : 'pedidos')");
+    // El encabezado dice Clientes al entrar por Clientes.
+    expect(panel).toContain("tab === 'clientes'");
+    expect(panel).toContain("t('pedidos_clientes', 'Clientes')");
   });
 
   it('textos nuevos en ES y EN', () => {
