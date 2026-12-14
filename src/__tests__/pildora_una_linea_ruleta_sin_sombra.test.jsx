@@ -1,9 +1,11 @@
 // Píldora del inicio en una sola línea + ruleta sin sombra
-// (14 dic 2026, Jonathan): la píldora va en una sola línea con
-// frases cortas y el clima («Hora de comer bien · ☀️ 24°»), y la
-// mini ruleta junto al buscador pierde su sombra.
-// - Todas las frases (franja y clima, ES e inglés) miden máximo 24
-//   caracteres, para que frase + «· ☀️ 24°» quepan en una línea.
+// (14 dic 2026, Jonathan): la píldora va en una sola línea; el clima
+// salió de ella a la derecha del buscador y las frases se alargaron
+// («¿Torta ahogada con birote salado?»). La mini ruleta junto al
+// buscador pierde su sombra.
+// - Todas las frases (franja y clima, ES e inglés) miden máximo 34
+//   caracteres y las de ciudad pasan de los 24 de antes, para caber
+//   en una línea sin el «· ☀️ 24°» dentro.
 // - La píldora es nowrap con ellipsis de seguridad: nunca se parte
 //   en dos líneas ni se sale de pantalla.
 // - La mini ruleta ya no lleva sombra (ni filter alguno); el botón
@@ -33,15 +35,23 @@ const todas = [
   ...Object.values(CITY_SUBTITLE_POOLS).flatMap((p) => Object.values(p).flat()),
 ];
 
-describe('frases cortas: frase + clima caben en una línea', () => {
-  it('las 85 genéricas y las de ciudad miden máximo 24 caracteres en ES e inglés', () => {
+describe('frases largas: caben en una línea sin el clima dentro', () => {
+  it('las 85 genéricas y las de ciudad miden máximo 34 caracteres en ES e inglés', () => {
     expect(todas.length).toBeGreaterThan(85);
     for (const { key, es } of todas) {
-      expect(es.length, `${key} ES: ${es}`).toBeLessThanOrEqual(24);
+      expect(es.length, `${key} ES: ${es}`).toBeLessThanOrEqual(34);
       expect(TRANSLATIONS.es[key], key).toBe(es);
       const en = EN_TRANSLATIONS[key];
       expect(en, key).toBeTruthy();
-      expect(en.length, `${key} EN: ${en}`).toBeLessThanOrEqual(24);
+      expect(en.length, `${key} EN: ${en}`).toBeLessThanOrEqual(34);
+    }
+  });
+
+  it('las frases de ciudad aprovechan el espacio: todas pasan de 24', () => {
+    const deCiudad = Object.values(CITY_SUBTITLE_POOLS).flatMap((p) => Object.values(p).flat());
+    expect(deCiudad.length).toBe(9 * 21);
+    for (const { key, es } of deCiudad) {
+      expect(es.length, `${key} ES: ${es}`).toBeGreaterThan(24);
     }
   });
 
@@ -57,8 +67,10 @@ describe('píldora en una sola línea', () => {
     expect(hero).toContain('overflow: "hidden"');
     expect(hero).toContain('textOverflow: "ellipsis"');
     expect(hero).toContain('maxWidth: "100%"');
-    // El clima sigue dentro de la píldora, en línea tras la frase.
-    expect(hero).toContain('onCityClock={onCityClock} inline />');
+    // El clima va fuera de la píldora, a la derecha del buscador.
+    expect(hero).toContain('onCityClock={onCityClock} besideSearch');
+    expect(hero.indexOf('DebouncedSearchBar initialValue')).toBeLessThan(hero.indexOf('<WeatherWidget'));
+    expect(hero.indexOf('<WeatherWidget')).toBeLessThan(hero.indexOf('<MiniRouletteWheel />'));
   });
 
   it('se pinta en una línea en claro y oscuro, con y sin foto', () => {

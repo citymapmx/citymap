@@ -1,11 +1,9 @@
-// Extras del 14 dic 2026 (Jonathan, misma PR que la fusión de
-// Actividad):
-// 1. El clima va DENTRO de la píldora del subtítulo, junto a la
-//    frase, sin duplicarlo fuera (antes: línea aparte debajo, con
-//    34 px reservados). La píldora conserva su aspecto: negra
-//    translúcida al 55%, blur ligero, texto blanco; la letra escala
-//    con el ancho para que frase + clima quepan en una línea en
-//    pantallas chicas siempre que se pueda.
+// Extras del 14 dic 2026 (Jonathan):
+// 1. El clima va a la DERECHA del buscador, fuera de la píldora del
+//    subtítulo (entró a la píldora ese día y salió el mismo día para
+//    que la frase sea más larga), entre el buscador y la mini ruleta,
+//    con su hueco de 52 px reservado. La píldora conserva su aspecto:
+//    negra translúcida al 55%, blur ligero, texto blanco, una línea.
 // 2. La imagen del héroe inicia DEBAJO de la barra superior y el
 //    héroe es más compacto: foto de 210 px (eran 280) que se
 //    disuelve en los últimos 84 px. Sin foto (Tepic) no se reserva
@@ -91,16 +89,22 @@ describe('hero compacto: la foto inicia debajo de la barra superior', () => {
   });
 });
 
-describe('clima dentro de la píldora del subtítulo', () => {
-  it('el widget se monta una sola vez, dentro de la píldora y en línea', () => {
+describe('clima a la derecha del buscador, fuera de la píldora', () => {
+  it('el widget se monta una sola vez, entre el buscador y la ruleta', () => {
     expect(hero.match(/<WeatherWidget/g)).toHaveLength(1);
-    expect(hero).toContain('onCityClock={onCityClock} inline />');
+    expect(hero).toContain('onCityClock={onCityClock} besideSearch overPhoto={!dissolvingPhoto && hasBg} />');
     const pillStart = hero.indexOf('background: "rgba(0,0,0,0.55)"');
-    const widgetAt = hero.indexOf('<WeatherWidget');
     const pillEnd = hero.indexOf('</p>', pillStart);
+    const widgetAt = hero.indexOf('<WeatherWidget');
     expect(pillStart).toBeGreaterThan(-1);
-    expect(widgetAt).toBeGreaterThan(pillStart);
-    expect(widgetAt).toBeLessThan(pillEnd);
+    // Fuera de la píldora: no está entre su fondo y su cierre.
+    expect(widgetAt).toBeGreaterThan(pillEnd);
+    // A la derecha del buscador y a la izquierda de la mini ruleta.
+    expect(hero.indexOf('DebouncedSearchBar initialValue')).toBeLessThan(widgetAt);
+    expect(widgetAt).toBeLessThan(hero.indexOf('<MiniRouletteWheel />'));
+    // Hueco reservado desde el primer pintado y solo sin búsqueda.
+    expect(hero).toContain("width: 52, flexShrink: 0");
+    expect(hero).toContain('{!search && (');
     // Ya no hay línea de clima aparte ni su espacio reservado.
     expect(hero).not.toContain('minHeight: dissolvingPhoto ? 34 : undefined');
   });
@@ -118,15 +122,18 @@ describe('clima dentro de la píldora del subtítulo', () => {
     expect(hero).toContain('boxSizing: "border-box"');
   });
 
-  it('en línea: separador, emoji y grados juntos, blanco, sin partirse', () => {
-    expect(widget).toContain('if (inline) {');
+  it('junto al buscador: emoji y grados sin separador, sin partirse', () => {
+    expect(widget).toContain('if (besideSearch) {');
     expect(widget).toContain('whiteSpace: "nowrap"');
-    expect(widget).toContain('color: "#fff"');
-    expect(widget).toContain('· {condition.icon}');
+    expect(widget).toContain('height: 40');
+    // Sin el separador «·» de cuando iba en la píldora.
+    expect(widget).not.toContain('· {condition.icon}');
     expect(widget).toContain('data-testid="weather-widget"');
     expect(widget).toContain('aria-label={`${temp}, ${condition.label}`}');
-    // Sin clima (sin coords o sin internet) no pinta nada: la
-    // píldora queda solo con la frase, sin separador colgando.
+    // Color del tema sobre el fondo; blanco con sombra sobre foto.
+    expect(widget).toContain('color: onPhoto || dark ? "#fff" : T.text');
+    // Sin clima (sin coords o sin internet) no pinta nada: el hueco
+    // reservado junto al buscador queda vacío.
     expect(widget).toContain('if (!coords || !weather) return null;');
     expect(widget).toContain('if (temp === null) return null;');
   });

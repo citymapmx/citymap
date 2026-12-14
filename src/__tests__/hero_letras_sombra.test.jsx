@@ -64,12 +64,15 @@ describe('hero: letras con sombra fuerte (opción A)', () => {
     expect(html).not.toContain('color:rgba(255,255,255,0.9)');
   });
 
-  it('el clima va blanco dentro de la píldora, sin línea aparte', () => {
+  it('el clima va junto al buscador: color del tema, blanco sobre foto', () => {
     const hero = read('../components/home/HomeHero.jsx');
     const widget = read('../components/home/WeatherWidget.jsx');
-    expect(hero).toContain('onCityClock={onCityClock} inline />');
+    expect(hero).toContain('onCityClock={onCityClock} besideSearch overPhoto={!dissolvingPhoto && hasBg}');
     expect(hero).not.toContain('minHeight: dissolvingPhoto ? 34 : undefined');
-    expect(widget).toContain('color: "#fff"');
+    // Sobre el fondo de la página manda el tema; sobre la foto sin
+    // disolver, blanco con sombra como el saludo.
+    expect(widget).toContain('color: onPhoto || dark ? "#fff" : T.text');
+    expect(widget).toContain('textShadow: onPhoto ? "0 1px 10px rgba(0,0,0,0.45)" : "none"');
   });
 
   it('sin foto no truena ni lleva la sombra fuerte: hero como estaba', () => {
