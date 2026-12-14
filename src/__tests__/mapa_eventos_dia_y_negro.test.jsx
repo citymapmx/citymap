@@ -138,7 +138,7 @@ describe('mapa en negro: cableado en GMap', () => {
   it('no se crea el mapa con el contenedor sin tamaño; el RO despierta la creación', () => {
     expect(gmapSrc).toContain('!mapContainerHasSize(ref.current.clientWidth, ref.current.clientHeight)) return;');
     expect(gmapSrc).toContain('setContainerSized(true);');
-    expect(gmapSrc).toContain('pinCenterOffset, containerSized]);');
+    expect(gmapSrc).toContain('selected, containerSized]);');
   });
 
   it('al reanudar (visibilitychange/pageshow) se re-piden las teselas', () => {
@@ -162,14 +162,10 @@ describe('mapa en negro: cableado en GMap', () => {
     expect(gmapSrc).toContain('if (tilesWatchdogTimerRef.current) clearTimeout(tilesWatchdogTimerRef.current);');
   });
 
-  it('el tema no reaplica el colorScheme recién creado; al cambiar sí y refresca', () => {
-    expect(gmapSrc).toContain('createdWithDarkRef.current = dark;');
-    expect(gmapSrc).toContain('if (createdWithDarkRef.current === dark) return;');
-    const start = gmapSrc.indexOf('Sin setOptions redundante al nacer');
-    const end = gmapSrc.indexOf('Centrado inicial en el usuario', start);
-    const themeEffect = gmapSrc.slice(start, end);
-    expect(themeEffect).toContain('map.current.setOptions({');
-    expect(themeEffect).toContain('refreshMapTiles();');
+  it('el tema remonta la instancia (colorScheme es init-only en Google, 14 dic 2026)', () => {
+    expect(gmapSrc).not.toContain('createdWithDarkRef');
+    expect(gmapSrc).toContain("return <GMap key={dark?'dark':'light'} {...props} dark={dark} camera={camera}/>;");
+    expect(gmapSrc).toContain("colorScheme: dark ? 'DARK' : 'LIGHT',");
   });
 
   it('refreshMapTiles sigue siendo resize + micro-desplazamiento, con guardas', () => {
@@ -184,7 +180,7 @@ describe('mapa en negro: cableado en GMap', () => {
     // GMap no apaga la aurora ni quita cristal: eso vive en App/MapView
     // y este arreglo no los toca. El easing de los pines (transición
     // del marcador al salir del grupo) sigue intacto.
-    expect(gmapSrc).toContain('this.div.style.transition = "transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)";');
+    expect(gmapSrc).toContain('div.style.transition = "transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)";');
     expect(gmapSrc).not.toContain('CosmicBackground');
   });
 });

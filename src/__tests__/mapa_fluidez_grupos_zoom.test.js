@@ -17,7 +17,7 @@ import { describe, expect, it } from 'vitest';
 const readSource = (rel) =>
   fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
 
-describe('fluidez del mapa: grupos cacheados y zoom por pasos de 2', () => {
+describe('fluidez del mapa: grupos cacheados y vuelo continuo', () => {
   it('el renderer reutiliza el div del grupo por posición y conteo', () => {
     const gmap = readSource('../components/GMap.jsx');
     expect(gmap).toContain('clusterContentCache');
@@ -38,11 +38,13 @@ describe('fluidez del mapa: grupos cacheados y zoom por pasos de 2', () => {
     expect(rendererBlock.indexOf('lastClusterPosition')).toBeLessThan(rendererBlock.indexOf('clusterContentCache.current.get'));
   });
 
-  it('el zoom suave avanza de 2 en 2 con clamp al objetivo', () => {
+  it('el zoom del vuelo es continuo, sin pasos de setZoom (14 dic 2026, parpadeo al pin)', () => {
     const gmap = readSource('../components/GMap.jsx');
-    expect(gmap).toContain('Math.min(currentZ + 2, targetZ)');
-    expect(gmap).toContain('Math.max(currentZ - 2, targetZ)');
+    // Antes setZoom de 2 en 2 cada 80 ms: salto de escala ×4 en un
+    // frame e 'idle' por paso (re-agrupado repetido = parpadeo).
+    expect(gmap).not.toContain('Math.min(currentZ + 2, targetZ)');
     expect(gmap).not.toContain('const step = currentZ < targetZ ? 1 : -1;');
+    expect(gmap).toContain('interpolateFlyCamera({');
   });
 
   it('el caché de grupos está acotado en memoria', () => {

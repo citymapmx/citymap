@@ -198,9 +198,12 @@ describe('mapa y sus botones sin parpadeo (14 dic 2026)', () => {
 
   it('logo premium en caché pinta sin spinner; botones con capa propia y deslizamiento', () => {
     expect(gmap).toContain('if (img.complete && img.naturalWidth > 0) {');
-    expect(gmap).toContain('transition: "bottom 0.3s ease"');
+    // 14 dic 2026 (parpadeo al pin): el deslizamiento va por
+    // transform, no animando bottom (layout + sombra por frame).
+    expect(gmap).toContain('transition: "transform 0.3s ease"');
+    expect(gmap).not.toContain('transition: "bottom 0.3s ease"');
     expect(gmap).toContain('willChange: "transform"');
-    expect(compass).toContain("willChange: 'transform', transition: 'bottom 0.3s ease'");
+    expect(compass).toContain("willChange: 'transform', transition: 'transform 0.3s ease'");
     expect(mapView).toContain('willChange: "transform", transition: "top 0.3s ease"');
   });
 });

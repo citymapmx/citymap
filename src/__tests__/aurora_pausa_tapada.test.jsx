@@ -40,21 +40,22 @@ describe('aurora que pausa tapada', () => {
     expect([...lightHtml.matchAll(/animation-play-state:paused/g)].length).toBe(5);
   });
 
-  it('visible: animación intacta, corriendo, mismo blur y mismos colores', () => {
+  it('visible: FIJA en el mismo fotograma, mismo blur y mismos colores (14 dic 2026)', () => {
+    // Jonathan pidió medir si fija mejora la fluidez: las 5 manchas
+    // (1,15 pantallas con blur 36) obligaban al cristal con
+    // backdrop-filter de encima a re-desenfocar cada frame, incluso
+    // en reposo. Fija = mismo aspecto, cero frames en reposo.
     const html = renderToStaticMarkup(<CosmicBackground />);
-    expect([...html.matchAll(/animation-play-state:running/g)].length).toBe(5);
-    expect(html).not.toContain('animation-play-state:paused');
+    expect([...html.matchAll(/animation-play-state:paused/g)].length).toBe(5);
+    expect(html).not.toContain('animation-play-state:running');
     expect(html).toContain('blur(36px)');
     expect(html).toContain('rgba(52,211,153,0.30)');
     const src = read('../components/ui/CosmicBackground.jsx');
+    // Keyframes, duraciones y delays negativos intactos: cada
+    // mancha queda en la fase que tenía al cargar.
     expect([...src.matchAll(/auroraDrift(?:Alt)? \d+s ease-in-out infinite/g)].length).toBe(5);
-  });
-
-  it('en segundo plano pausa sola y reanuda al volver (visibilitychange)', () => {
-    const src = read('../components/ui/CosmicBackground.jsx');
-    expect(src).toContain('visibilitychange');
-    expect(src).toContain('document.hidden');
-    expect(src).toContain('paused || hidden');
+    expect(src).toContain('const animationPlayState = "paused";');
+    expect(src).not.toContain('visibilitychange');
   });
 
   it('App pasa paused solo a la montura principal; onboarding sigue visible', () => {
