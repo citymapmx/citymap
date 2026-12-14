@@ -1,0 +1,359 @@
+// Pedidos del menú interactivo al panel del negocio (14 dic 2026,
+// Jonathan): el pedido se guarda SIEMPRE en `menu_orders` y aparece
+// solo en el panel de su dueño (Mi Perfil → Mi Negocio → Pedidos /
+// Clientes); WhatsApp es adicional cuando el negocio tiene número.
+// Sin WhatsApp el menú ya no es solo visor: el pedido llega al panel.
+// Presencia (pro) sigue siendo menú de solo lectura, como hoy.
+//
+// Estructura copiada de WEED DEM BOYZ (pedido guardado, estados
+// nuevo → en preparación → entregado, historial, resumen del día y
+// clientes derivados de los pedidos), adaptada a muchos negocios:
+// cada fila lleva biz_id y la RLS de la tabla solo deja leerla al
+// dueño (owner_id/user_id) o al admin. La lista de clientes no es
+// una tabla aparte: se agrupa de los pedidos por teléfono.
+//
+// Si la tabla aún no existe (SQL sin correr), todo degrada con
+// gracia: con WhatsApp el pedido sale como hoy; sin WhatsApp se
+// avisa al cliente que no se pudo enviar y el carrito se conserva;
+// el panel del dueño avisa que falta activar los pedidos.
+
+import { businessHasWhatsApp } from './menuIntent.js';
+import { normalizePaymentMethod } from './storeUtils.js';
+import { isBizOwner } from './bizForm.js';
+
+export const MENU_ORDERS_TABLE = 'menu_orders';
+
+// Planes con menú que pueden recibir pedidos (los mismos que hoy
+// piden por WhatsApp: Ventas/Fideliza y claves viejas). Presencia
+// (pro) es visor y queda fuera, igual que hoy.
+export const ORDER_PLANS = ['elite', 'fideliza', 'premium', 'destacado'];
+
+export const ORDER_STATUSES = ['nuevo', 'en_preparacion', 'entregado', 'cancelado'];
+
+// Transiciones válidas: un pedido entregado o cancelado ya no se
+// mueve (historial). Cancelar se puede desde nuevo/en preparación.
+export const ORDER_TRANSITIONS = {
+  nuevo: ['en_preparacion', 'entregado', 'cancelado'],
+  en_preparacion: ['entregado', 'cancelado'],
+  entregado: [],
+  cancelado: [],
+};
+
+export function canTransitionOrder(from, to) {
+  return (ORDER_TRANSITIONS[from] || []).includes(to);
+}
+
+// ¿Este negocio puede recibir pedidos al panel? Plan con menú de
+// pedido y aprobado (sin status en la fila se asume publicado, como
+// en canShareMenuKit). No exige WhatsApp: el panel es el destino
+// principal y WhatsApp solo un canal adicional.
+export function canReceivePanelOrders(biz) {
+  if (!biz) return false;
+  if (biz.status && biz.status !== 'approved') return false;
+  return ORDER_PLANS.includes(biz.plan);
+}
+
+// ¿Se le ofrece el panel de pedidos/clientes a quien mira? Solo al
+// dueño reclamado (owner_id o user_id) o al admin, y solo con plan
+// que recibe pedidos. Un visitante nunca ve datos de clientes.
+export function canShowOrdersPanel(biz, { userId = null, isAdmin = false } = {}) {
+  if (!canReceivePanelOrders(biz)) return false;
+  return isAdmin || isBizOwner(biz, userId);
+}
+
+// Teléfono del cliente: se guardan solo dígitos (con prefijo de país
+// si lo escribió). La clave de cliente son los últimos 10 dígitos,
+// para que «311 204 7441» y «+52 311 204 7441» sean el mismo cliente.
+export function normalizeCustomerPhone(value) {
+  return String(value || '').replace(/\D/g, '');
+}
+
+export function customerPhoneKey(value) {
+  const digits = normalizeCustomerPhone(value);
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
+// 7–15 dígitos: cubre fijos/móviles de México (10, o 12 con +52) y
+// formatos extranjeros sin rechazar pedidos legítimos.
+export function isValidCustomerPhone(value) {
+  const digits = normalizeCustomerPhone(value);
+  return digits.length >= 7 && digits.length <= 15;
+}
+
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+const cleanText = (value, max) => String(value || '').trim().slice(0, max);
+
+// Foto del renglón tal como se pidió (nombre, opciones, precios):
+// si mañana cambia el menú, el historial sigue diciendo la verdad.
+export function orderItemSnapshot(item) {
+  const unitPrice = round2(item?.unitTotal ?? item?.product?.price ?? 0);
+  const quantity = Math.max(1, Math.trunc(Number(item?.quantity) || 1));
+  const options = (item?.selectedOptions || []).map((opt) => {
+    const values = Array.isArray(opt.value) ? opt.value : [opt.value];
+    return {
+      name: cleanText(opt.name, 120),
+      labels: values.map((v) => cleanText(v?.label, 120)).filter(Boolean),
+      extra_price: round2(values.reduce((sum, v) => sum + (Number(v?.extra_price) || 0), 0)),
+    };
+  }).filter((opt) => opt.name || opt.labels.length > 0);
+  return {
+    product_id: item?.product?.id || null,
+    name: cleanText(item?.product?.name, 200),
+    cat_name: cleanText(item?.product?.cat_name, 120) || null,
+    quantity,
+    unit_price: unitPrice,
+    line_total: round2(unitPrice * quantity),
+    options,
+    notes: cleanText(item?.specialInstructions, 300) || null,
+  };
+}
+
+// Fila lista para insertar en menu_orders. El total sale de los
+// renglones (no de un campo suelto) y el pago se normaliza: en
+// domicilio nunca tarjeta, igual que el flujo de WhatsApp de hoy.
+export function buildMenuOrderPayload({
+  business,
+  items = [],
+  customerName = '',
+  customerPhone = '',
+  customerUserId = null,
+  orderType = 'pickup',
+  address = '',
+  references = '',
+  notes = '',
+  paymentMethod = 'efectivo',
+  currency = 'MXN',
+  clientToken = null,
+} = {}) {
+  const snapshot = (items || []).map(orderItemSnapshot).filter((i) => i.name);
+  const total = round2(snapshot.reduce((sum, i) => sum + i.line_total, 0));
+  const finalAddress = orderType === 'delivery'
+    ? cleanText(references.trim() ? `${address.trim()} (Ref: ${references.trim()})` : address, 500) || null
+    : null;
+  return {
+    biz_id: business?.id || null,
+    city_slug: business?.city_slug || null,
+    customer_name: cleanText(customerName, 120),
+    customer_phone: normalizeCustomerPhone(customerPhone),
+    customer_user_id: customerUserId || null,
+    order_type: ['pickup', 'delivery', 'dinein'].includes(orderType) ? orderType : 'pickup',
+    payment_method: normalizePaymentMethod(orderType, paymentMethod),
+    address: finalAddress,
+    notes: cleanText(notes, 500) || null,
+    items: snapshot,
+    subtotal: total,
+    total,
+    currency: currency === 'USD' ? 'USD' : 'MXN',
+    status: 'nuevo',
+    channel: businessHasWhatsApp(business) ? 'panel_whatsapp' : 'panel',
+    client_token: clientToken || null,
+  };
+}
+
+// La tabla aún no existe (SQL sin correr) o PostgREST no la conoce:
+// se distingue de un fallo de red para degradar con el aviso correcto.
+export function isMissingOrdersTableError(err) {
+  const msg = String(err?.message || err || '').toLowerCase();
+  return msg.includes('menu_orders')
+    && (msg.includes('does not exist')
+      || msg.includes('could not find')
+      || msg.includes('schema cache')
+      || msg.includes('pgrst205')
+      || msg.includes('42p01'));
+}
+
+export function isDuplicateOrderError(err) {
+  const msg = String(err?.message || err || '').toLowerCase();
+  return msg.includes('duplicate') || msg.includes('23505') || msg.includes('client_token');
+}
+
+// Guarda el pedido. Nunca lanza: devuelve { ok } o { ok:false,
+// missingTable } para que el checkout decida (con WhatsApp sigue
+// como hoy; sin WhatsApp avisa y conserva el carrito). Un duplicado
+// por client_token cuenta como guardado: es el mismo pedido tocado
+// dos veces, no uno nuevo. `minimal` evita pedir la fila de vuelta:
+// anon puede insertar pero no leer, y return=representation exigiría
+// lectura.
+export async function submitMenuOrder(db, payload) {
+  if (!db?.post || !payload?.biz_id || !payload.items?.length) {
+    return { ok: false, missingTable: false };
+  }
+  try {
+    await db.post(MENU_ORDERS_TABLE, payload, { minimal: true, keepalive: true });
+    return { ok: true, missingTable: false };
+  } catch (err) {
+    if (isDuplicateOrderError(err)) return { ok: true, missingTable: false, duplicate: true };
+    return { ok: false, missingTable: isMissingOrdersTableError(err), error: err };
+  }
+}
+
+// Pedidos del negocio para su panel (la RLS ya limita al dueño/admin;
+// el filtro por biz_id es para traer solo los de este negocio).
+export async function fetchOwnerOrders(db, bizId, { limit = 300 } = {}) {
+  const rows = await db.get(
+    MENU_ORDERS_TABLE,
+    `?biz_id=eq.${bizId}&order=created_at.desc&limit=${limit}`,
+  );
+  return Array.isArray(rows) ? rows : [];
+}
+
+// Conteo de pedidos nuevos para el punto/badge de «Mi Negocio».
+// Sin tabla (o sin permiso) devuelve 0: el aviso simplemente no sale.
+export async function countNewOrders(db, bizId) {
+  try {
+    if (typeof db?.count === 'function') {
+      return await db.count(MENU_ORDERS_TABLE, `?biz_id=eq.${bizId}&status=eq.nuevo&select=id`);
+    }
+    const rows = await db.get(MENU_ORDERS_TABLE, `?biz_id=eq.${bizId}&status=eq.nuevo&select=id&limit=100`);
+    return Array.isArray(rows) ? rows.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
+// Cambia el estado validando la transición antes de tocar la base;
+// sb.patch ya lanza si la RLS no guardó nada (200 con []).
+export async function updateOrderStatus(db, order, nextStatus, now = new Date()) {
+  if (!order?.id || !canTransitionOrder(order.status, nextStatus)) {
+    throw new Error('Transición de pedido no válida');
+  }
+  const stamp = now.toISOString();
+  const rows = await db.patch(MENU_ORDERS_TABLE, order.id, {
+    status: nextStatus,
+    status_updated_at: stamp,
+    updated_at: stamp,
+  });
+  const saved = Array.isArray(rows) ? rows[0] : rows;
+  return { ...order, ...(saved || {}), status: nextStatus, status_updated_at: stamp, updated_at: stamp };
+}
+
+// Fecha local (YYYY-MM-DD) de un instante en una zona horaria: el
+// «día» del resumen es el día del negocio, no el del servidor UTC.
+export function localDateKey(date, timeZone) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timeZone || undefined,
+      year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(date);
+    const get = (type) => parts.find((p) => p.type === type)?.value || '';
+    return `${get('year')}-${get('month')}-${get('day')}`;
+  } catch {
+    const d = date instanceof Date ? date : new Date(date);
+    return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+  }
+}
+
+// Resumen del día (como WEED DEM BOYZ): pedidos, ventas y ticket
+// promedio de hoy, sin contar cancelados. `now`/`timeZone` se pueden
+// inyectar en tests; en la app la zona es la de la ciudad del negocio.
+export function summarizeDayOrders(orders = [], { now = new Date(), timeZone = null } = {}) {
+  const todayKey = localDateKey(now, timeZone);
+  const today = (orders || []).filter((o) => o?.created_at
+    && localDateKey(new Date(o.created_at), timeZone) === todayKey
+    && o.status !== 'cancelado');
+  const sales = round2(today.reduce((sum, o) => sum + (Number(o.total) || 0), 0));
+  return {
+    dateKey: todayKey,
+    orders: today.length,
+    sales,
+    averageTicket: today.length ? round2(sales / today.length) : 0,
+    newOrders: (orders || []).filter((o) => o?.status === 'nuevo').length,
+  };
+}
+
+export function countOrdersByStatus(orders = []) {
+  const counts = { nuevo: 0, en_preparacion: 0, entregado: 0, cancelado: 0, total: 0 };
+  (orders || []).forEach((o) => {
+    counts.total += 1;
+    if (Object.prototype.hasOwnProperty.call(counts, o?.status)) counts[o.status] += 1;
+  });
+  return counts;
+}
+
+// Lista de clientes del negocio, derivada de sus pedidos: nombre,
+// teléfono, # pedidos, total comprado (sin cancelados), último
+// pedido e historial completo al tocar. Solo la ve el dueño porque
+// solo él puede leer los pedidos (RLS).
+export function groupCustomers(orders = []) {
+  const byKey = new Map();
+  const sorted = [...(orders || [])].sort(
+    (a, b) => new Date(b?.created_at || 0) - new Date(a?.created_at || 0),
+  );
+  sorted.forEach((order) => {
+    const phone = normalizeCustomerPhone(order?.customer_phone);
+    const key = customerPhoneKey(phone) || `nombre:${cleanText(order?.customer_name, 120).toLowerCase()}`;
+    if (!key || key === 'nombre:') return;
+    if (!byKey.has(key)) {
+      byKey.set(key, {
+        key,
+        name: cleanText(order.customer_name, 120),
+        phone,
+        orders: [],
+        orderCount: 0,
+        totalSpent: 0,
+        lastOrderAt: order.created_at || null,
+        currency: order.currency === 'USD' ? 'USD' : 'MXN',
+      });
+    }
+    const customer = byKey.get(key);
+    customer.orders.push(order);
+    customer.orderCount += 1;
+    if (order.status !== 'cancelado') {
+      customer.totalSpent = round2(customer.totalSpent + (Number(order.total) || 0));
+    }
+    if (!customer.name && order.customer_name) customer.name = cleanText(order.customer_name, 120);
+  });
+  return [...byKey.values()].sort(
+    (a, b) => new Date(b.lastOrderAt || 0) - new Date(a.lastOrderAt || 0),
+  );
+}
+
+// Hora en formato 12 h (regla de la casa) en la zona del negocio.
+export function formatOrderTime(iso, { lang = 'es', timeZone = null } = {}) {
+  const date = new Date(iso || '');
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'es-MX', {
+      timeZone: timeZone || undefined,
+      hour: 'numeric', minute: '2-digit', hour12: true,
+    }).format(date);
+  } catch {
+    return date.toLocaleTimeString(lang === 'en' ? 'en-US' : 'es-MX', {
+      hour: 'numeric', minute: '2-digit', hour12: true,
+    });
+  }
+}
+
+export function formatOrderDateTime(iso, { lang = 'es', timeZone = null } = {}) {
+  const date = new Date(iso || '');
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    const day = new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'es-MX', {
+      timeZone: timeZone || undefined,
+      day: 'numeric', month: 'short',
+    }).format(date);
+    return `${day} · ${formatOrderTime(iso, { lang, timeZone })}`;
+  } catch {
+    return formatOrderTime(iso, { lang, timeZone });
+  }
+}
+
+// Monto con código de moneda: «$260 MXN» / «$12.50 USD», como el
+// carrusel de menús (el código evita confundir pesos con dólares).
+export function formatOrderMoney(amount, currency = 'MXN') {
+  const n = Number(amount) || 0;
+  const text = n % 1 === 0 ? n.toFixed(0) : n.toFixed(2);
+  return `$${text} ${currency === 'USD' ? 'USD' : 'MXN'}`;
+}
+
+// Token de idempotencia por intento de pedido: si el cliente toca
+// dos veces o vuelve del WhatsApp y reintenta, la base rechaza el
+// duplicado en vez de crear dos pedidos iguales en el panel.
+export function newClientOrderToken() {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch { /* sigue al respaldo */ }
+  return null;
+}

@@ -2,15 +2,16 @@
 // botón del dueño que abre una hoja con WhatsApp, Instagram, copiar
 // enlace y QR, todo apuntando al enlace directo del menú.
 //
-// Solo negocios con menú activo y WhatsApp: sin WhatsApp el menú es
-// visor y el kit no debe prometer pedidos (regla del 11 dic). El plan
+// Solo negocios con menú activo que pueden recibir pedidos: desde
+// el 14 dic 2026 el pedido llega al panel del negocio aunque no
+// tenga WhatsApp (WhatsApp es canal adicional), así que el kit ya
+// no exige número. El plan
 // debe permitir menú (bizCanHaveMenu, el mismo portón de la ficha) y
 // el negocio estar aprobado. Que tenga platillos con precio lo sabe
 // la hoja al cargar (loadMenuItems); aquí hasMenuItems es opcional:
 // si se conoce y es falso, no hay kit.
 import { bizCanHaveMenu } from './antojos.js';
 import { buildCityUrl } from './domain.js';
-import { businessHasWhatsApp } from './menuIntent.js';
 import { cleanCityPrefix } from './utils.js';
 
 export const MENU_KIT_ACTIONS = ['whatsapp', 'instagram', 'copiar', 'qr'];
@@ -22,7 +23,6 @@ export function canShareMenuKit(biz, { isOwner = false, isAdmin = false, hasMenu
   if (!biz || (!isOwner && !isAdmin)) return false;
   if (biz.status && biz.status !== 'approved') return false;
   if (!bizCanHaveMenu(biz)) return false;
-  if (!businessHasWhatsApp(biz)) return false;
   if (hasMenuItems === false) return false;
   return true;
 }
@@ -45,8 +45,8 @@ export function buildMenuKitWhatsAppMessage(biz, url) {
   if (!url) return '';
   const name = String(biz?.name || '').trim();
   return name
-    ? `¡Hola! Ya puedes ver nuestro menú y pedir por WhatsApp en ${name}: ${url}`
-    : `¡Hola! Ya puedes ver nuestro menú y pedir por WhatsApp: ${url}`;
+    ? `¡Hola! Ya puedes ver nuestro menú y pedir en línea en ${name}: ${url}`
+    : `¡Hola! Ya puedes ver nuestro menú y pedir en línea: ${url}`;
 }
 
 export function buildMenuKitWhatsAppUrl(biz, url) {

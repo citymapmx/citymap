@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import Icon from '../ui/Icon';
 import Uploader from '../Uploader';
 import OptimizedImage from '../ui/OptimizedImage';
@@ -12,6 +12,12 @@ import { createSlug } from "../../lib/utils";
 import { normalizeSchedule } from '../../lib/scheduleFormat.js';
 import { useGMaps } from "../GMap.jsx";
 import CheckConfirmacion from '../CheckConfirmacion.jsx';
+import { canReceivePanelOrders } from '../../lib/menuOrders.js';
+
+// Pedidos/clientes del negocio para admin (14 dic 2026): el mismo
+// panel del dueño, lazy. Sirve para negocios aún sin dueño reclamado:
+// sus pedidos al panel solo los ve admin hasta que se reclamen.
+const OwnerOrdersPanel = lazy(() => import('../owner/OwnerOrdersPanel.jsx'));
 
 export default function AdminBizTab({
   data,
@@ -23,6 +29,7 @@ export default function AdminBizTab({
   T
 }) {
   const [bizForm, setBizForm] = useState(null);
+  const [ordersBiz, setOrdersBiz] = useState(null);
   const [bizSearch, setBizSearch] = useState("");
   const [bizTypeFilter, setBizTypeFilter] = useState("all");
   const [bizCityFilter, setBizCityFilter] = useState("all");
@@ -226,6 +233,9 @@ export default function AdminBizTab({
                 <button onClick={() => { setAnalyticsTarget(b.id); setTab("analytics"); }} style={{ background: "#FEF3C7", border: "none", borderRadius: 8, padding: "7px 9px", cursor: "pointer", display: "flex", alignItems: "center" }}><Icon name="eye" size={13} color="#D97706" /></button>
                 <button onClick={() => { setMediaTarget(b.id); setTab("media"); }} style={{ background: "#EEF2FF", border: "none", borderRadius: 8, padding: "7px 9px", cursor: "pointer" }}><Icon name="image" size={13} color="#4F46E5" /></button>
                 <button onClick={() => onOpenStoreAdmin?.(b)} style={{ background: "#DCFCE7", border: "none", borderRadius: 8, padding: "7px 9px", cursor: "pointer" }}><Icon name="store" size={13} color="#16A34A" /></button>
+                {canReceivePanelOrders(b) && (
+                  <button aria-label={`Pedidos de ${b.name}`} title="Pedidos y clientes" onClick={() => setOrdersBiz(b)} style={{ background: "#FEF3C7", border: "none", borderRadius: 8, padding: "7px 9px", cursor: "pointer" }}><Icon name="shopping-bag" size={13} color="#92400E" /></button>
+                )}
                 <button onClick={() => delBiz(b.id)} style={{ background: "#FFF5F5", border: "none", borderRadius: 8, padding: "7px 9px", cursor: "pointer" }}><Icon name="trash" size={13} color="#D94F3D" /></button>
               </div>
             </div>;
@@ -537,6 +547,11 @@ export default function AdminBizTab({
         </>)}
       </div>
     </div>}
+    {ordersBiz && (
+      <Suspense fallback={null}>
+        <OwnerOrdersPanel biz={ordersBiz} T={T} toast$={onToast} onClose={() => setOrdersBiz(null)} />
+      </Suspense>
+    )}
     </>
   );
 }

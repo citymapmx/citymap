@@ -95,7 +95,10 @@ describe('notificación «Pedido por WhatsApp» en Notificaciones de Admin', () 
   it('menu_order se cuenta al confirmar el envío, una sola vez, y su fallo no bloquea', () => {
     const src = read('../components/store/CartDrawer.jsx');
     const openIdx = src.indexOf("window.open(url, '_blank')");
-    const trackIdx = src.indexOf('event_type: "menu_order"');
+    // Con WhatsApp el registro sigue en la confirmación (el primer
+    // menu_order del archivo es el del pedido solo-panel, que ya se
+    // guardó en la base y se cuenta al instante).
+    const trackIdx = src.indexOf('event_type: "menu_order"', src.indexOf('showSentConfirm &&'));
     expect(openIdx).toBeGreaterThan(-1);
     // El registro vive en la confirmación «Sí, ya lo envié», no al abrir.
     expect(trackIdx).toBeGreaterThan(src.indexOf('showSentConfirm &&'));

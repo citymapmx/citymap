@@ -9,6 +9,11 @@ import { useDataStore } from '../../store/useDataStore.js';
 import { safeAreaTop } from '../../lib/safeArea.js';
 import { sb } from '../../lib/supabase.js';
 import { useTranslation } from '../../hooks/useTranslation.js';
+import { useAuthStore } from '../../store/useAuthStore.js';
+import { businessHasWhatsApp } from '../../lib/menuIntent.js';
+import {
+  buildMenuOrderPayload, isValidCustomerPhone, newClientOrderToken, submitMenuOrder,
+} from '../../lib/menuOrders.js';
 
 export default function CartDrawer({ business }) {
   const { t } = useTranslation();
@@ -20,18 +25,29 @@ export default function CartDrawer({ business }) {
   // en cada pedido.
   const savedCheckout = (() => { try { return JSON.parse(localStorage.getItem('cg_checkout_datos') || '{}'); } catch { return {}; } })();
   const [customerName, setCustomerName] = useState(savedCheckout.name || '');
+  // Teléfono del cliente: con él el negocio lo reconoce en su lista
+  // de clientes y puede llamarle por su pedido. Se recuerda igual
+  // que el nombre y la dirección.
+  const [customerPhone, setCustomerPhone] = useState(savedCheckout.phone || '');
+  const customerUserId = useAuthStore((s) => s.user?.id || null);
   const [orderType, setOrderType] = useState('pickup'); // 'pickup' | 'delivery' | 'dinein'
   const [paymentMethod, setPaymentMethod] = useState('efectivo'); // 'efectivo' | 'transferencia' | 'tarjeta'
   const [showSentConfirm, setShowSentConfirm] = useState(false); // ¿Ya se envió por WhatsApp?
+  const [showPanelSent, setShowPanelSent] = useState(false); // Pedido guardado en el panel (sin WhatsApp)
+  const [submitting, setSubmitting] = useState(false);
   const [address, setAddress] = useState(savedCheckout.address || '');
   const [references, setReferences] = useState(savedCheckout.references || '');
   const [generalNotes, setGeneralNotes] = useState('');
   const [errors, setErrors] = useState({});
   const nameRef = useRef(null);
   const orderCountedRef = useRef(false);
+  // Token por intento: reintentar el mismo pedido no crea dos filas
+  // en el panel del negocio (índice único en la base).
+  const clientTokenRef = useRef(null);
+  if (!clientTokenRef.current) clientTokenRef.current = newClientOrderToken();
   useEffect(() => {
-    try { localStorage.setItem('cg_checkout_datos', JSON.stringify({ name: customerName, address, references })); } catch { /* sin almacenamiento */ }
-  }, [customerName, address, references]);
+    try { localStorage.setItem('cg_checkout_datos', JSON.stringify({ name: customerName, phone: customerPhone, address, references })); } catch { /* sin almacenamiento */ }
+  }, [customerName, customerPhone, address, references]);
 
   const handleOrderTypeChange = (nextOrderType) => {
     setOrderType(nextOrderType);
@@ -45,7 +61,8 @@ export default function CartDrawer({ business }) {
   const total = getCartTotal();
   const itemCount = items.reduce((acc, item) => acc + item.quantity, 0);
 
-  const handleCheckout = () => {
+  const handleCheckout = async () => {
+    if (submitting) return;
     const newErrors = {};
     if(items.some(item=>!isCartPromotionValid(item.product))) {
       setErrors({promotion:'Una promoción de tu pedido ya terminó. Elimínala y revisa las ofertas actuales antes de continuar.'});
@@ -53,6 +70,9 @@ export default function CartDrawer({ business }) {
     }
     if (!customerName.trim()) {
       newErrors.name = t('pedido_nombre_error', 'Por favor ingresa tu nombre para continuar');
+    }
+    if (!isValidCustomerPhone(customerPhone)) {
+      newErrors.phone = t('pedido_telefono_error', 'Ingresa tu teléfono a 10 dígitos para que el negocio te contacte');
     }
     if (orderType === 'delivery' && !address.trim()) {
       newErrors.address = t('pedido_direccion_error', 'Por favor ingresa la dirección de envío');
@@ -67,26 +87,59 @@ export default function CartDrawer({ business }) {
       return;
     }
     setErrors({});
-    
-    if (!business?.whatsapp) {
-      alert("Este negocio no tiene número de WhatsApp configurado.");
+
+    // Pedido al panel del negocio (14 dic 2026, Jonathan): se guarda
+    // SIEMPRE y WhatsApp es adicional si hay número. Sin WhatsApp el
+    // pedido ya no se pierde: llega al panel del dueño. Si la tabla
+    // aún no existe, con WhatsApp todo sigue como hoy (degradado) y
+    // sin WhatsApp se avisa sin vaciar el carrito.
+    const hasWhatsApp = businessHasWhatsApp(business);
+    const currency = currencyForCity(business?.city_slug, cities || []);
+    const payload = buildMenuOrderPayload({
+      business,
+      items,
+      customerName,
+      customerPhone,
+      customerUserId,
+      orderType,
+      address,
+      references,
+      notes: generalNotes,
+      paymentMethod,
+      currency,
+      clientToken: clientTokenRef.current,
+    });
+
+    if (!hasWhatsApp) {
+      setSubmitting(true);
+      const result = await submitMenuOrder(sb, payload);
+      setSubmitting(false);
+      if (!result.ok) {
+        setErrors({ submit: t('pedido_no_enviado', 'No se pudo enviar tu pedido. Revisa tu conexión e inténtalo de nuevo; tu carrito sigue aquí.') });
+        return;
+      }
+      if (!orderCountedRef.current) {
+        orderCountedRef.current = true;
+        sb.post("analytics", { biz_id: business.id, event_type: "menu_order", city_slug: business.city_slug || 'all' }).catch(() => {});
+      }
+      setShowPanelSent(true);
       return;
     }
 
+    // Con WhatsApp se abre de inmediato (un await antes haría que el
+    // navegador bloqueara la ventana) y el guardado al panel va en
+    // paralelo con keepalive. menu_order se cuenta cuando el cliente
+    // confirma que envió, no al abrir WhatsApp, como hoy.
+    submitMenuOrder(sb, payload).catch(() => {});
     const finalAddress = references.trim() ? `${address.trim()} (Ref: ${references.trim()})` : address.trim();
-    const currency = currencyForCity(business?.city_slug, cities || []);
     const message = buildWhatsAppMessage(items, business, customerName, orderType, finalAddress, generalNotes, paymentMethod, currency);
     const encoded = encodeURIComponent(message);
     const waNumber = whatsappNumberForCountry(business.whatsapp, getCountryCode(business?.city_slug, cities || []));
-
     const url = `https://wa.me/${waNumber}?text=${encoded}`;
     window.open(url, '_blank');
-    // menu_order se cuenta cuando el cliente confirma que envió, no al
-    // abrir WhatsApp (doble toque / no enviar inflaba la cifra).
 
     // No se vacía el carrito todavía: al volver de WhatsApp se pregunta
-    // si ya se envió el pedido; solo entonces se vacía (antes se vaciaba
-    // al abrir WhatsApp, aunque no se hubiera enviado nada).
+    // si ya se envió el pedido; solo entonces se vacía.
     setShowSentConfirm(true);
   };
 
@@ -283,6 +336,21 @@ export default function CartDrawer({ business }) {
               {errors.name && <div style={{ color: '#EF4444', fontSize: 12, marginTop: 6, fontWeight: 700 }}>{errors.name}</div>}
             </div>
 
+            <div style={{ marginBottom: 24 }}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: '#232326', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.5 }}>{t('pedido_telefono', 'Tu teléfono')} *</div>
+              <input
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={customerPhone}
+                onChange={e => { setCustomerPhone(e.target.value); if (errors.phone) setErrors({...errors, phone: null}); }}
+                placeholder={t('pedido_telefono_ej', 'Ej. 3312345678')}
+                style={{ ...inputStyle, border: errors.phone ? '1.5px solid #EF4444' : inputStyle.border }}
+              />
+              {errors.phone && <div style={{ color: '#EF4444', fontSize: 12, marginTop: 6, fontWeight: 700 }}>{errors.phone}</div>}
+              <div style={{ fontSize: 12, color: '#71717A', marginTop: 6, fontWeight: 500 }}>{t('pedido_telefono_nota', 'Solo lo ve el negocio, para contactarte por tu pedido.')}</div>
+            </div>
+
             {orderType === 'delivery' && (
               <div style={{ marginBottom: 24, animation: 'slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1)' }}>
                 <div style={{ padding: 16, background: '#FFFFFF', borderRadius: 16, border: `1px solid #E4E4E7`, boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}>
@@ -338,14 +406,15 @@ export default function CartDrawer({ business }) {
       {items.length > 0 && (
         <div style={{ flexShrink: 0, padding: '12px 20px', background: '#FFFFFF', borderTop: `1px solid #F4F4F5`, paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
           {errors.promotion&&<p role="alert" style={{fontSize:13,lineHeight:1.5,color:'#B91C1C',margin:'0 0 10px'}}>{errors.promotion}</p>}
-          <button onClick={handleCheckout} style={{ width: '100%', background: '#18181B', color: '#FFFFFF', border: 'none', borderRadius: 16, padding: '14px 20px', fontSize: 16, fontWeight: 800, cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 8px 32px rgba(24, 24, 27, 0.4)' }}>
+          {errors.submit&&<p role="alert" style={{fontSize:13,lineHeight:1.5,color:'#B91C1C',margin:'0 0 10px'}}>{errors.submit}</p>}
+          <button onClick={handleCheckout} disabled={submitting} style={{ width: '100%', background: '#18181B', color: '#FFFFFF', border: 'none', borderRadius: 16, padding: '14px 20px', fontSize: 16, fontWeight: 800, cursor: submitting ? 'wait' : 'pointer', opacity: submitting ? 0.7 : 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 8px 32px rgba(24, 24, 27, 0.4)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div style={{ width: 44, height: 44, borderRadius: '50%', background: '#25D366', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="whatsapp" size={24} color="#FFFFFF" />
+                <Icon name={businessHasWhatsApp(business) ? "whatsapp" : "send"} size={24} color="#FFFFFF" />
               </div>
               <div style={{ textAlign: 'left' }}>
-                <div style={{ fontSize: 18, fontWeight: 800, color: '#fff', marginBottom: 2 }}>{t('pedido_hacer', 'Hacer pedido')}</div>
-                <div style={{ fontSize: 12, color: '#A1A1AA', fontWeight: 500 }}>{t('pedido_enviar_whatsapp', 'Enviar por WhatsApp')}</div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: '#fff', marginBottom: 2 }}>{submitting ? t('pedido_enviando', 'Enviando pedido…') : t('pedido_hacer', 'Hacer pedido')}</div>
+                <div style={{ fontSize: 12, color: '#A1A1AA', fontWeight: 500 }}>{businessHasWhatsApp(business) ? t('pedido_enviar_whatsapp', 'Enviar por WhatsApp') : t('pedido_enviar_negocio', 'Enviar al negocio')}</div>
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -365,8 +434,23 @@ export default function CartDrawer({ business }) {
           <div style={{ width: '100%', maxWidth: 380, background: '#FFFFFF', borderRadius: 20, padding: 24, textAlign: 'center', boxShadow: '0 16px 48px rgba(0,0,0,0.3)' }}>
             <div style={{ fontSize: 18, fontWeight: 800, color: '#18181B', marginBottom: 8 }}>{t('pedido_ya_enviaste', '¿Ya enviaste tu pedido?')}</div>
             <div style={{ fontSize: 14, color: '#71717A', lineHeight: 1.5, marginBottom: 20 }}>{t('pedido_ya_enviaste_desc', 'Se abrió WhatsApp con tu pedido. Si ya lo enviaste, puedes vaciar el carrito.')}</div>
-            <button onClick={() => { if (!orderCountedRef.current) { orderCountedRef.current = true; sb.post("analytics", { biz_id: business.id, event_type: "menu_order", city_slug: business.city_slug || 'all' }).catch(() => {}); } clearCart(); setShowSentConfirm(false); setIsOpen(false); }} style={{ width: '100%', background: '#18181B', color: '#FFFFFF', border: 'none', borderRadius: 14, padding: '14px 20px', fontSize: 16, fontWeight: 800, cursor: 'pointer', marginBottom: 10 }}>{t('pedido_si_enviado', 'Sí, ya lo envié')}</button>
+            <button onClick={() => { if (!orderCountedRef.current) { orderCountedRef.current = true; sb.post("analytics", { biz_id: business.id, event_type: "menu_order", city_slug: business.city_slug || 'all' }).catch(() => {}); } clearCart(); clientTokenRef.current = newClientOrderToken(); orderCountedRef.current = false; setShowSentConfirm(false); setIsOpen(false); }} style={{ width: '100%', background: '#18181B', color: '#FFFFFF', border: 'none', borderRadius: 14, padding: '14px 20px', fontSize: 16, fontWeight: 800, cursor: 'pointer', marginBottom: 10 }}>{t('pedido_si_enviado', 'Sí, ya lo envié')}</button>
             <button onClick={() => setShowSentConfirm(false)} style={{ width: '100%', background: 'transparent', border: `1px solid #E4E4E7`, color: '#18181B', borderRadius: 14, padding: '14px 20px', fontSize: 16, fontWeight: 800, cursor: 'pointer' }}>{t('pedido_no_volver', 'No, volver al carrito')}</button>
+          </div>
+        </div>
+      )}
+
+      {/* Pedido guardado en el panel (negocio sin WhatsApp): ya llegó
+          al dueño; se vacía el carrito al cerrar. */}
+      {showPanelSent && (
+        <div style={{ position: 'absolute', inset: 0, zIndex: 20, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div style={{ width: '100%', maxWidth: 380, background: '#FFFFFF', borderRadius: 20, padding: 24, textAlign: 'center', boxShadow: '0 16px 48px rgba(0,0,0,0.3)' }}>
+            <div style={{ width: 56, height: 56, borderRadius: '50%', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px' }}>
+              <Icon name="check" size={30} color="#16A34A" />
+            </div>
+            <div style={{ fontSize: 18, fontWeight: 800, color: '#18181B', marginBottom: 8 }}>{t('pedido_enviado_titulo', '¡Pedido enviado!')}</div>
+            <div style={{ fontSize: 14, color: '#71717A', lineHeight: 1.5, marginBottom: 20 }}>{t('pedido_enviado_desc', 'El negocio ya recibió tu pedido. Si necesita algo, te contactará a tu teléfono.')}</div>
+            <button onClick={() => { clearCart(); clientTokenRef.current = newClientOrderToken(); orderCountedRef.current = false; setShowPanelSent(false); setIsOpen(false); }} style={{ width: '100%', background: '#18181B', color: '#FFFFFF', border: 'none', borderRadius: 14, padding: '14px 20px', fontSize: 16, fontWeight: 800, cursor: 'pointer' }}>{t('pedido_listo', 'Listo')}</button>
           </div>
         </div>
       )}

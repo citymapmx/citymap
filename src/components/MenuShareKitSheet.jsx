@@ -5,9 +5,10 @@
 // (BizShareHub) en Mi Perfil; no lo duplica: aquel es tarjetas para
 // redes/imprimir, este es el enlace directo del menú para pedir.
 //
-// Solo con menú activo y WhatsApp (canShareMenuKit): sin platillos con
-// precio la hoja lo dice y no ofrece nada; sin WhatsApp ni se abre el
-// botón. Sin blur de pantalla completa (el fondo lo pone AccountView).
+// Solo con menú activo que puede recibir pedidos (canShareMenuKit):
+// sin platillos con precio la hoja lo dice y no ofrece nada. Sin
+// WhatsApp también se ofrece: el pedido llega al panel del negocio.
+// Sin blur de pantalla completa (el fondo lo pone AccountView).
 import React, { useEffect, useMemo, useState } from 'react';
 import Icon from './ui/Icon.jsx';
 import { useTranslation } from '../hooks/useTranslation.js';
