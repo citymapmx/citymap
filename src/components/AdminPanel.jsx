@@ -95,6 +95,15 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
   // pestaña pide solo las suyas al abrirse y no se repiten al
   // volver. Abrir el Admin en Inicio ya no descarga las 13 tablas.
   const requestedTablesRef = useRef(new Set());
+  // Tablas con descarga en vuelo (14 dic 2026, auditoría): Panel
+  // disparaba analytics-all dos veces a la vez (el efecto por
+  // pestaña vía missingAdminTables y el efecto de dashboard), y
+  // analyticsFullRef solo se marca al TERMINAR, así que la historia
+  // completa de actividad se descargaba duplicada. load() marca en
+  // vuelo de forma síncrona, antes de esperar el token, y una tabla
+  // en vuelo no se vuelve a pedir; la recarga tras editar sigue
+  // funcionando porque al terminar se libera.
+  const inFlightTablesRef = useRef(new Map()); // tabla -> promesa en vuelo
 
   // Actividad paginada por offset de PostgREST, 1000 por página, en
   // paralelo especulativo (13 dic 2026): en serie eran 4+ rondas
@@ -160,6 +169,28 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
   };
 
   const load = useCallback(async (table) => {
+    // Dedupe en vuelo, síncrono antes de cualquier await: dos
+    // efectos que piden la misma tabla en el mismo tick (Panel:
+    // missingAdminTables + efecto dashboard, ambos analytics-all)
+    // comparten una sola descarga.
+    const requestedNow = table
+      ? (Array.isArray(table) ? table : [table])
+      : ["businesses", "events", "experiences", "promos", "coupons",
+        "banners", "cities", "categories", "city_categories",
+        "analytics", "reservations", "business_claims", "raffles"];
+    const tablesToLoad = requestedNow.filter((t) => !inFlightTablesRef.current.has(t));
+    if (tablesToLoad.length === 0) {
+      // Ya viene en vuelo: esperar esa misma descarga en vez de
+      // duplicarla (una recarga tras editar no se queda sin datos).
+      await Promise.all(requestedNow.map((t) => inFlightTablesRef.current.get(t)));
+      return;
+    }
+    const releaseInFlight = [];
+    tablesToLoad.forEach((t) => {
+      let resolveInFlight;
+      inFlightTablesRef.current.set(t, new Promise((resolve) => { resolveInFlight = resolve; }));
+      releaseInFlight.push(() => { inFlightTablesRef.current.delete(t); resolveInFlight(); });
+    });
     try {
       // Token vigente antes de la oleada (13 dic 2026): con la app
       // viva horas sin recargar (#715/#718/#732) el access_token
@@ -186,14 +217,19 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
         setLoadedTables(prev => (prev.has(loadedKey) ? prev : new Set(prev).add(loadedKey)));
       };
       if (table) {
-        const tables = Array.isArray(table) ? table : [table];
         // Un fallo en una tabla marca esa tabla cargada (su pestaña
         // pinta con lo que haya) y avisa una vez; las demás siguen.
+        // Pero NO queda como pedida (14 dic 2026): antes un fallo
+        // transitorio dejaba la pestaña vacía toda la sesión del
+        // panel, porque missingAdminTables ya no la volvía a pedir.
+        // Al salir y volver a la pestaña se reintenta sola.
         let toasted = false;
-        await Promise.all(tables.map(async (t) => {
+        await Promise.all(tablesToLoad.map(async (t) => {
           try {
             await publishTable(t);
           } catch (e) {
+            requestedTablesRef.current.delete(t);
+            requestedTablesRef.current.delete(t === "analytics-all" ? "analytics" : t);
             const loadedKey = t === "analytics-all" ? "analytics" : t;
             setLoadedTables(prev => (prev.has(loadedKey) ? prev : new Set(prev).add(loadedKey)));
             if (!toasted) { toasted = true; onToast("Error cargando datos"); }
@@ -207,20 +243,19 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
       // esa tabla se marca cargada (su pestaña pinta con lo que haya,
       // como antes pintaba todo vacío) y el resto sigue llegando.
       let toasted = false;
-      await Promise.all([
-        "businesses", "events", "experiences", "promos", "coupons",
-        "banners", "cities", "categories", "city_categories",
-        "analytics", "reservations", "business_claims", "raffles",
-      ].map(async (t) => {
+      await Promise.all(tablesToLoad.map(async (t) => {
         try {
           await publishTable(t);
         } catch (e) {
+          requestedTablesRef.current.delete(t);
           setLoadedTables(prev => (prev.has(t) ? prev : new Set(prev).add(t)));
           if (!toasted) { toasted = true; onToast("Error cargando datos"); }
         }
       }));
     } catch (e) {
       onToast("Error cargando datos");
+    } finally {
+      releaseInFlight.forEach((release) => release());
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

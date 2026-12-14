@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { getThumbSrcSet, getThumbUrl, photoCrossOrigin } from '../../lib/utils.js';
 import { fitSportsLeaguePillFontSize } from '../../lib/sportsEvent.js';
 
@@ -21,7 +21,7 @@ import { fitSportsLeaguePillFontSize } from '../../lib/sportsEvent.js';
 // pieza sirve en la tarjeta del listado (~170 px), el carrusel de
 // inicio (~110 px), la ficha (~460 px) y la vista previa de
 // compartir (1080 px).
-export function TeamCrest({ team, size = '36cqw', imgSizes = '(max-width: 640px) 18vw, 110px' }) {
+export function TeamCrest({ team, size = '36cqw', imgSizes = '(max-width: 640px) 18vw, 110px', glow = true }) {
   const [failed, setFailed] = useState(false);
   const [useOriginal, setUseOriginal] = useState(false);
   if (team?.crestUrl && !failed) {
@@ -52,7 +52,15 @@ export function TeamCrest({ team, size = '36cqw', imgSizes = '(max-width: 640px)
           maxWidth: '100%',
           objectFit: 'contain',
           display: 'block',
-          filter: 'drop-shadow(0 2.4cqw 3.4cqw rgba(0,0,0,.55)) drop-shadow(0 0 3cqw rgba(255,255,255,.28))',
+          // En tarjeta/mini (escudo ~60 px) un solo drop-shadow
+          // (14 dic 2026, auditoría): el segundo (halo blanco) apenas
+          // se distingue a ese tamaño y cada filter obliga a pintar
+          // el escudo fuera de pantalla en cada fotograma de scroll;
+          // con 20 tarjetas por lote eran 80 filtros. Ficha y
+          // compartir conservan el doble, como la preview elegida.
+          filter: glow
+            ? 'drop-shadow(0 2.4cqw 3.4cqw rgba(0,0,0,.55)) drop-shadow(0 0 3cqw rgba(255,255,255,.28))'
+            : 'drop-shadow(0 2.4cqw 3.4cqw rgba(0,0,0,.55))',
         }}
       />
     );
@@ -81,7 +89,7 @@ export function TeamCrest({ team, size = '36cqw', imgSizes = '(max-width: 640px)
   );
 }
 
-function TeamColumn({ team, side, crestSize, nameSize, teamGap, imgSizes }) {
+function TeamColumn({ team, side, crestSize, nameSize, teamGap, imgSizes, glow }) {
   return (
     <div
       data-sports-team={side}
@@ -94,7 +102,7 @@ function TeamColumn({ team, side, crestSize, nameSize, teamGap, imgSizes }) {
         gap: teamGap,
       }}
     >
-      <TeamCrest team={team} size={crestSize} imgSizes={imgSizes} />
+      <TeamCrest team={team} size={crestSize} imgSizes={imgSizes} glow={glow} />
       {/* Nombre bajo su escudo, en 2 líneas si hace falta (preview B:
           5.5cqw, peso 800, balanceado). */}
       <div
@@ -130,6 +138,7 @@ export function SportsTeamsRow({
   vsShift = '-6.5cqw',
   teamGap = '3.4cqw',
   imgSizes,
+  glow = true,
 }) {
   // Nombre largo (Naranjeros de Hermosillo, Guaiqueríes de
   // Margarita): la letra baja un poco para que quepa en 2 líneas
@@ -150,7 +159,7 @@ export function SportsTeamsRow({
         flexShrink: 0,
       }}
     >
-      <TeamColumn team={home} side="home" crestSize={crestSize} nameSize={fittedNameSize} teamGap={teamGap} imgSizes={imgSizes} />
+      <TeamColumn team={home} side="home" crestSize={crestSize} nameSize={fittedNameSize} teamGap={teamGap} imgSizes={imgSizes} glow={glow} />
       <span
         data-sports-vs=""
         aria-hidden="true"
@@ -168,7 +177,7 @@ export function SportsTeamsRow({
       >
         VS
       </span>
-      <TeamColumn team={away} side="away" crestSize={crestSize} nameSize={fittedNameSize} teamGap={teamGap} imgSizes={imgSizes} />
+      <TeamColumn team={away} side="away" crestSize={crestSize} nameSize={fittedNameSize} teamGap={teamGap} imgSizes={imgSizes} glow={glow} />
     </div>
   );
 }
@@ -226,7 +235,10 @@ export function SportsSunburst({ centerY = '42%' }) {
   );
 }
 
-export default function SportsEventPoster({ poster, variant = 'card', style }) {
+// Memoizado (14 dic 2026): con el póster cacheado por título en
+// lib/sportsEvent.js, un re-render del listado ya no repinta los
+// pósters que no cambiaron.
+const SportsEventPoster = memo(function SportsEventPoster({ poster, variant = 'card', style }) {
   if (!poster) return null;
   const single = poster.kind === 'single-logo' ? poster.single : null;
   const homeColor = single?.color || poster.home?.color || '#123a6d';
@@ -369,6 +381,7 @@ export default function SportsEventPoster({ poster, variant = 'card', style }) {
             <SportsTeamsRow
               home={poster.home}
               away={poster.away}
+              glow={detail || share}
               crestSize={crestSize}
               vsSize={vsSize}
               vsShift={vsShift}
@@ -385,4 +398,6 @@ export default function SportsEventPoster({ poster, variant = 'card', style }) {
       </div>
     </div>
   );
-}
+});
+
+export default SportsEventPoster;

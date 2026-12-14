@@ -144,6 +144,26 @@ const cityWaveLoadedAt = new Map();
 const homeHighlightsByCity = new Map();
 const isFreshAt = (loadedAt, ttlMs) => loadedAt > 0 && Date.now() - loadedAt < ttlMs;
 
+// ¿Falló DE VERDAD el núcleo de datos? (14 dic 2026, Jonathan:
+// «me apareció un mensaje que no pudo encontrar los datos y me iba
+// mostrar lo guardado» en uso normal). Antes cualquier tabla core
+// que fallara (banners O categories O city_categories) marcaba
+// dbError y App enseñaba «Problema de conexión o base de datos.
+// Mostrando info guardada.». La regresión que lo disparó siempre:
+// #741 recortó el select de categories a columnas supuestas e
+// incluyó `emoji`, que NO existe en categories (verificado en vivo:
+// 400 42703 «column categories.emoji does not exist» en cada
+// arranque/cambio de ciudad). Eso además dejaba las categorías sin
+// refrescar y cityWaveLoadedAt sin marcar, así que la oleada de
+// ciudad se repetía entera: el mensaje y parte de la lentitud eran
+// el mismo bug. Regla nueva: dbError (y su aviso) solo si TODAS las
+// fuentes core fallaron —sin red o base caída, mostrando lo
+// guardado es la verdad—; si una tabla falla y las demás llegan, esa
+// sección se queda con su caché en silencio.
+export function isCoreDataFailure(results) {
+  return Array.isArray(results) && results.length > 0 && results.every(rows => !Array.isArray(rows));
+}
+
 const updateCityCache = (key, updates) => {
   try {
     const existing = JSON.parse(localStorage.getItem(key) || "{}");
@@ -1255,50 +1275,34 @@ export const useDataStore = create((set, get) => ({
           // arrancara), así que el filtro ya es ancho y no necesita el
           // refetch de la #166. Se dispara en paralelo con
           // rifas/promos/cupones para no sumar otra ronda.
-          const pExperiences = sb.get("experiences", `?select=${EXPERIENCES_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(targetCity)})`).catch(() => null);
-          const [r, p, c] = await Promise.all([
-            sb.get("raffles", `?select=*,businesses!inner(city_slug)&businesses.city_slug=eq.${targetCity}`).catch(() => null),
-            sb.get("promos", `?select=*,businesses!inner(city_slug)&businesses.city_slug=eq.${targetCity}`).catch(() => null),
-            sb.get("coupons", `?select=*,businesses!inner(city_slug)&businesses.city_slug=eq.${targetCity}`).catch(() => null)
-          ]);
-
-          const ex = await pExperiences;
-          // Rapidez H11 (10 dic 2026): como en la fase 1, solo se publica
-          // lo que cambió; si todo es idéntico no hay set() ni reescritura
-          // de caché y las secciones bajo el pliegue quedan quietas.
-          if (Array.isArray(ex)) {
-            if (!sameRows(get().experiences, ex)) {
-              updates.experiences = ex;
-              cacheUpdates.ex = ex;
-            }
-          }
-
-          if (Array.isArray(r)) {
-            if (!sameRows(get().raffles, r)) {
-              updates.raffles = r;
-              cacheUpdates.r = r;
-            }
-          }
-          if (Array.isArray(p)) {
-            if (!sameRows(get().promos, p)) {
-              updates.promos = p;
-              cacheUpdates.p = p;
-            }
-          }
-          if (Array.isArray(c)) {
-            if (!sameRows(get().coupons, c)) {
-              updates.coupons = c;
-              cacheUpdates.c = c;
-            }
-          }
+          // Cada fuente de la fase 2 publica al llegar (14 dic 2026,
+          // auditoría): antes experiences esperaba a rifas/promos/
+          // cupones (3 consultas que hoy devuelven 0 filas, ~0,8 s
+          // cada una en vivo, y hasta 15 s si una se cuelga) aunque ya
+          // hubiera llegado. Ahora la que llega pinta; las demás
+          // actualizan cuando resuelvan, sin bloquearse entre sí.
+          const publishSecondary = (key, cacheKey2, rows) => {
+            if (!Array.isArray(rows) || get().mapPinsCity !== targetCity) return;
+            if (sameRows(get()[key], rows)) return;
+            set({ [key]: rows });
+            updateCityCache(cacheKey, { [cacheKey2]: rows });
+          };
+          const pExperiences = sb.get("experiences", `?select=${EXPERIENCES_SELECT}&status=eq.approved&or=(city_slug.eq.all,${getCityFilterOr(targetCity)})`)
+            .then(rows => { publishSecondary('experiences', 'ex', rows); return rows; })
+            .catch(() => null);
+          const pRaffles = sb.get("raffles", `?select=*,businesses!inner(city_slug)&businesses.city_slug=eq.${targetCity}`)
+            .then(rows => { publishSecondary('raffles', 'r', rows); return rows; })
+            .catch(() => null);
+          const pPromos = sb.get("promos", `?select=*,businesses!inner(city_slug)&businesses.city_slug=eq.${targetCity}`)
+            .then(rows => { publishSecondary('promos', 'p', rows); return rows; })
+            .catch(() => null);
+          const pCoupons = sb.get("coupons", `?select=*,businesses!inner(city_slug)&businesses.city_slug=eq.${targetCity}`)
+            .then(rows => { publishSecondary('coupons', 'c', rows); return rows; })
+            .catch(() => null);
+          const [ex, r, p, c] = await Promise.all([pExperiences, pRaffles, pPromos, pCoupons]);
 
           if(get().mapPinsCity !== targetCity)return;
-          updates.homeSecondaryCity=targetCity;
-          updates.homeSecondaryError=[e,ex,r,p,c].some(rows=>!Array.isArray(rows));
-          set(updates);
-          if (Object.keys(cacheUpdates).length > 0) {
-            updateCityCache(cacheKey, cacheUpdates);
-          }
+          set({ homeSecondaryCity: targetCity, homeSecondaryError: [e, ex, r, p, c].some(rows => !Array.isArray(rows)) });
         } catch(err) {
           if(get().mapPinsCity===targetCity)set({homeSecondaryCity:targetCity,homeSecondaryError:true});
           console.warn("Secondary fetch failed", err);
@@ -1308,12 +1312,11 @@ export const useDataStore = create((set, get) => ({
       // Fire non-blocking fetch
       fetchSecondary();
 
-      let coreError=false;
       const bannerCities = ["all", ...(METRO_ZONES[targetCity] || [targetCity])];
       // Un fetch fallido devuelve null, no []: con [] el estado y la caché
       // guardada se borraban con vacíos (nov 2026, sin internet). Solo se
       // aplican los fetches que tuvieron éxito (Array).
-      const pBanners = sb.get("banners", `?active=eq.true&city_slug=in.(${bannerCities.join(',')})`).catch(() => {coreError=true;return null;});
+      const pBanners = sb.get("banners", `?active=eq.true&city_slug=in.(${bannerCities.join(',')})`).catch(() => null);
       // Tablas globales frescas en sesión (14 dic 2026): categories,
       // city_categories y favoritos globales no dependen de la
       // ciudad; re-descargarlos en cada cambio eran 3 rondas más
@@ -1326,14 +1329,14 @@ export const useDataStore = create((set, get) => ({
       const reuseGlobals = Boolean(cityOverride);
       const pCats = (reuseGlobals && categoriesRaw && isFreshAt(categoriesLoadedAt, GLOBAL_TABLES_FRESH_MS))
         ? Promise.resolve(categoriesRaw)
-        : sb.get("categories", "?select=slug,name,icon,emoji,img_url,subtitle,sort_order&active=eq.true&order=sort_order.asc")
+        : sb.get("categories", "?select=slug,name,icon,img_url,subtitle,sort_order&active=eq.true&order=sort_order.asc")
             .then(rows => { if (Array.isArray(rows)) { categoriesRaw = rows; categoriesLoadedAt = Date.now(); } return rows; })
-            .catch(() => {coreError=true;return null;});
+            .catch(() => null);
       const pCityCats = (reuseGlobals && cityCategoriesRaw && isFreshAt(cityCategoriesLoadedAt, GLOBAL_TABLES_FRESH_MS))
         ? Promise.resolve(cityCategoriesRaw)
         : sb.get("city_categories", "?select=city_slug,category_slug")
             .then(rows => { if (Array.isArray(rows)) { cityCategoriesRaw = rows; cityCategoriesLoadedAt = Date.now(); } return rows; })
-            .catch(() => {coreError=true;return null;});
+            .catch(() => null);
       const pCities = currentCities && currentCities.length > 0 ? Promise.resolve(currentCities) : sb.get("cities", `?select=${CITIES_SELECT}&order=name.asc`).catch(() => null);
       // Favoritos globales: conteos para tarjetas; dentro de 5 min
       // en sesión se queda el mapa ya publicado (null = no tocar).
@@ -1343,11 +1346,32 @@ export const useDataStore = create((set, get) => ({
             .then(rows => { if (Array.isArray(rows)) globalFavsLoadedAt = Date.now(); return rows; })
             .catch(() => null);
 
-      // Solo lo que necesita la primera pantalla: banners, categorías,
-      // ciudades, favoritos y los primeros 20 negocios. El resto (la lista
-      // de 200 para las secciones por horario, rifas, promos y cupones)
-      // llega después, sin frenar el muro.
-      const [bn, ca, cc, ci, globalFavs] = await Promise.all([pBanners, pCats, pCityCats, pCities, pFavs, pPins]);
+      // Solo lo que necesita la primera pantalla: banners, categorías
+      // y ciudades. Los favoritos globales (conteos de tarjeta) y los
+      // primeros 20 negocios NO se esperan aquí (14 dic 2026,
+      // auditoría de regresiones): loadMapPins publica sus pines por
+      // su cuenta y el gate del splash ya espera initialBizCount, así
+      // que esperarlos en este Promise.all solo retenía banners/
+      // categorías/ciudades tras la consulta más lenta (medido en
+      // vivo: cada consulta 0,7–1,2 s; pines 3,7 KB y favoritos con
+      // fallback a la tabla entera si el RPC falla). Los favoritos se
+      // publican cuando lleguen, sin frenar el núcleo.
+      void pPins;
+      const [bn, ca, cc, ci] = await Promise.all([pBanners, pCats, pCityCats, pCities]);
+      const coreError = isCoreDataFailure([bn, ca, cc, ci]);
+      pFavs.then(globalFavs => {
+        if (!Array.isArray(globalFavs) || get().mapPinsCity !== targetCity) return;
+        const counts = {};
+        if (globalFavs.length > 0 && globalFavs[0].fav_count !== undefined) {
+          globalFavs.forEach(f => { counts[f.biz_id] = parseInt(f.fav_count, 10); });
+        } else {
+          globalFavs.forEach(f => { if (f.biz_id) counts[f.biz_id] = (counts[f.biz_id] || 0) + 1; });
+        }
+        if (JSON.stringify(counts) !== JSON.stringify(get().globalFavCounts)) {
+          set({ globalFavCounts: counts });
+        }
+        updateCityCache(cacheKey, { globalFavs });
+      }).catch(() => {});
       
       if (ci && Array.isArray(ci)) {
         updateMetroZones(ci);
@@ -1379,17 +1403,6 @@ export const useDataStore = create((set, get) => ({
         const cats = filteredCa.map(c => ({ id: c.slug, label: c.name.trim(), icon: c.icon || "pin", slug: c.slug, emoji: c.emoji, img_url: c.img_url || null, subtitle: c.subtitle || null }));
         if (!sameRows(get().cats, cats)) stateUpdates.cats = cats;
       }
-      if (Array.isArray(globalFavs)) {
-        const counts = {};
-        if (globalFavs.length > 0 && globalFavs[0].fav_count !== undefined) {
-          globalFavs.forEach(f => { counts[f.biz_id] = parseInt(f.fav_count, 10); });
-        } else {
-          globalFavs.forEach(f => { if (f.biz_id) counts[f.biz_id] = (counts[f.biz_id] || 0) + 1; });
-        }
-        // Mapa de conteos, no filas: JSON directo (pocas claves).
-        if (JSON.stringify(counts) !== JSON.stringify(get().globalFavCounts)) stateUpdates.globalFavCounts = counts;
-      }
-
       if (Array.isArray(ci)) {
         if (!sameRows(get().cities, ci)) stateUpdates.cities = ci;
         updateMetroZones(ci);
@@ -1412,7 +1425,6 @@ export const useDataStore = create((set, get) => ({
       if (Array.isArray(ca)) cacheUpdates.ca = ca;
       if (Array.isArray(cc)) cacheUpdates.cc = cc;
       if (Array.isArray(ci)) cacheUpdates.ci = ci;
-      if (Array.isArray(globalFavs)) cacheUpdates.globalFavs = globalFavs;
       if (Object.keys(cacheUpdates).length > 0) {
         try {
           updateCityCache(cacheKey, cacheUpdates);
