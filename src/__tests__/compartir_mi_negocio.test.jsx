@@ -198,13 +198,14 @@ describe('Compartir mi negocio: el centro renderiza por pestaña', () => {
   });
 });
 
-describe('Compartir mi negocio: cableado en Mi Perfil y en el panel', () => {
-  it('la entrada de Mi Perfil ya se llama «Compartir mi negocio» y abre el centro', () => {
+describe('Compartir mi negocio: sin fila en Mi Negocio, centro intacto', () => {
+  it('la fila «Compartir mi negocio» ya no va en Mi Negocio (14 dic 2026); el centro no se borra', () => {
     const account = read('../components/AccountView.jsx');
-    expect(account).toContain('compartir_mi_negocio');
-    expect(account).toContain('Compartir mi negocio');
-    expect(account).toContain('<BizShareHub');
-    expect(account).toContain('owner_share_');
+    expect(account).not.toContain('owner_share_');
+    expect(account).not.toContain('owner_menu_kit_');
+    expect(account).not.toContain('<BizShareHub');
+    const hub = read('../components/BizShareHub.jsx');
+    expect(hub).toContain('Compartir mi negocio');
     expect(account).not.toContain('descargar_qr');
     expect(account).not.toContain('owner_qr_');
     expect(account).not.toContain('qrModalBiz');
@@ -215,7 +216,7 @@ describe('Compartir mi negocio: cableado en Mi Perfil y en el panel', () => {
     expect(account).not.toContain('QR_Perfil_');
   });
 
-  it('el panel del negocio YA NO usa el centro (14 nov 2026: compartir vive solo en Mi Perfil)', () => {
+  it('el panel del negocio tampoco usa el centro (14 nov 2026)', () => {
     const panel = read('../components/store/StoreAdminPanel.jsx');
     expect(panel).not.toContain('<BizShareHub');
     expect(panel).not.toContain('Compartir mi negocio');

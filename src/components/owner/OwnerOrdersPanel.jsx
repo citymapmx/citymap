@@ -9,6 +9,7 @@ import { safeAreaTop } from '../../lib/safeArea.js';
 import { whatsappNumberForCountry } from '../../lib/storeUtils.js';
 import {
   canTransitionOrder,
+  countNewOrders,
   countOrdersByStatus,
   fetchOwnerOrders,
   formatOrderDateTime,
@@ -18,6 +19,10 @@ import {
   summarizeDayOrders,
   updateOrderStatus,
 } from '../../lib/menuOrders.js';
+import {
+  findNewOrders, orderIdSet, playNewOrderSound, unlockNewOrderSound,
+} from '../../lib/newOrderAlert.js';
+import { searchMatches } from '../../lib/utils.js';
 
 // Panel de pedidos y clientes del negocio (14 dic 2026, Jonathan):
 // vive en Mi Perfil → Mi Negocio y solo lo abre el dueño (o admin).
@@ -28,8 +33,18 @@ import {
 // clientes (nombre/teléfono) nunca salen de aquí.
 //
 // Se carga lazy desde AccountView: no pesa en el arranque. Mientras
-// está abierto refresca cada 30 s (sin blur ni animaciones caras:
-// gama baja). Si la tabla aún no existe, avisa que falta activar.
+// está abierto revisa pedidos nuevos cada 15 s con un conteo ligero
+// y refresca la lista cada 30 s (sin blur ni animaciones caras:
+// gama baja); al entrar un pedido nuevo suena un aviso corto (tras
+// la primera interacción, como exige el navegador) y sale un aviso
+// visual con botón a Pedidos. Si la tabla aún no existe, avisa que
+// falta activar.
+//
+// Pestaña «Menú» (14 dic 2026, Jonathan): marcar agotados y
+// reactivar sin salir de Pedidos/Clientes. Usa el MISMO campo y la
+// MISMA escritura que «Editar menú o catálogo» (StoreProductsTab):
+// store_products.is_available con sb.patch; el menú público ya
+// oculta los productos con is_available=false. Sin esquema nuevo.
 const STATUS_STYLE = {
   nuevo: { bg: '#FEF3C7', color: '#92400E', border: '#FDE68A' },
   en_preparacion: { bg: '#DBEAFE', color: '#1E40AF', border: '#BFDBFE' },
@@ -40,7 +55,9 @@ const STATUS_STYLE = {
 export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initialTab = 'pedidos', onClose }) {
   const { t, lang } = useTranslation();
   const cities = useDataStore((s) => s.cities);
-  const [tab, setTab] = useState(initialTab === 'clientes' ? 'clientes' : 'pedidos');
+  const [tab, setTab] = useState(
+    initialTab === 'clientes' ? 'clientes' : initialTab === 'menu' ? 'menu' : 'pedidos',
+  );
   const [filter, setFilter] = useState('todos');
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -49,14 +66,25 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
   const [expandedOrderId, setExpandedOrderId] = useState(null);
   const [expandedCustomerKey, setExpandedCustomerKey] = useState(null);
   const [savingId, setSavingId] = useState(null);
+  // Aviso de pedido nuevo: cuántos entraron desde la última lectura.
+  const [newOrderAlert, setNewOrderAlert] = useState(0);
+  // Pestaña Menú: categorías con sus productos (solo lo necesario
+  // para agotar/reactivar; sin opciones ni fotos, ligero).
+  const [menuCats, setMenuCats] = useState(null);
+  const [menuLoading, setMenuLoading] = useState(false);
+  const [menuError, setMenuError] = useState(false);
+  const [menuSearch, setMenuSearch] = useState('');
+  const [togglingId, setTogglingId] = useState(null);
   const aliveRef = useRef(true);
+  const knownOrderIdsRef = useRef(null);
+  const newCountRef = useRef(0);
 
   // «Clientes» de Mi Negocio abre directo en Clientes y «Pedidos» en
   // Pedidos (14 dic 2026, Jonathan): si el panel ya estaba montado y
   // cambia la pestaña pedida, se sigue; AccountView además lo remonta
   // con key por negocio+pestaña.
   useEffect(() => {
-    setTab(initialTab === 'clientes' ? 'clientes' : 'pedidos');
+    setTab(initialTab === 'clientes' ? 'clientes' : initialTab === 'menu' ? 'menu' : 'pedidos');
   }, [initialTab]);
 
   const bizId = biz?.id;
@@ -70,6 +98,18 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     try {
       const rows = await fetchOwnerOrders(sb, bizId);
       if (!aliveRef.current) return;
+      // Aviso/sonido al entrar un pedido nuevo (14 dic 2026): la
+      // primera lectura solo registra los que ya estaban; en las
+      // siguientes, un id nuevo en estado «nuevo» avisa. El sonido
+      // solo suena si el dueño ya tocó la pantalla (el navegador
+      // exige interacción previa); el aviso visual sale siempre.
+      const fresh = findNewOrders(knownOrderIdsRef.current, rows);
+      knownOrderIdsRef.current = orderIdSet(rows);
+      newCountRef.current = rows.filter((o) => o.status === 'nuevo').length;
+      if (fresh.length > 0) {
+        setNewOrderAlert((prev) => prev + fresh.length);
+        playNewOrderSound();
+      }
       setOrders(rows);
       setMissingTable(false);
       setLoadError(false);
@@ -85,9 +125,82 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
   useEffect(() => {
     aliveRef.current = true;
     load();
-    const id = setInterval(() => load({ silent: true }), 30000);
+    // Cada 15 s un conteo ligero de nuevos (HEAD, sin traer filas):
+    // si subió, se refresca la lista y load() avisa con sonido. Cada
+    // 30 s refresco completo igual que antes (estados que movió otro
+    // dispositivo, resumen del día).
+    let tick = 0;
+    const id = setInterval(async () => {
+      tick += 1;
+      if (tick % 2 === 0) { load({ silent: true }); return; }
+      if (!bizId || knownOrderIdsRef.current === null) return;
+      const n = await countNewOrders(sb, bizId);
+      if (aliveRef.current && n > newCountRef.current) load({ silent: true });
+    }, 15000);
     return () => { aliveRef.current = false; clearInterval(id); };
-  }, [load]);
+  }, [load, bizId]);
+
+  // Menú para agotar/reactivar: se pide solo al abrir la pestaña
+  // (no pesa si el dueño solo viene a ver pedidos) y con un select
+  // ligero, sin opciones ni fotos.
+  const loadMenu = useCallback(async () => {
+    if (!bizId) return;
+    setMenuLoading(true);
+    setMenuError(false);
+    try {
+      const rows = await sb.get(
+        'store_categories',
+        `?business_id=eq.${bizId}&select=id,name,sort_order,store_products(id,name,description,price,is_available,sort_order)&order=sort_order.asc`,
+      );
+      if (!aliveRef.current) return;
+      const cats = (Array.isArray(rows) ? rows : []).map((cat) => ({
+        ...cat,
+        store_products: [...(cat.store_products || [])]
+          .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)),
+      }));
+      setMenuCats(cats);
+    } catch {
+      if (aliveRef.current) setMenuError(true);
+    } finally {
+      if (aliveRef.current) setMenuLoading(false);
+    }
+  }, [bizId]);
+
+  useEffect(() => {
+    if (tab === 'menu' && menuCats === null && !menuLoading && !menuError) loadMenu();
+  }, [tab, menuCats, menuLoading, menuError, loadMenu]);
+
+  // Agotar/reactivar: misma escritura que Editar menú
+  // (StoreProductsTab.toggleAvailable): patch de is_available. Se
+  // pinta al instante y, si la base no guarda (RLS/red), se revierte
+  // y se avisa: nunca queda marcado algo que no se guardó.
+  const toggleProductAvailable = async (product) => {
+    if (togglingId) return;
+    const next = !product.is_available;
+    setTogglingId(product.id);
+    setMenuCats((prev) => (prev || []).map((cat) => ({
+      ...cat,
+      store_products: (cat.store_products || []).map((p) => (
+        p.id === product.id ? { ...p, is_available: next } : p
+      )),
+    })));
+    try {
+      await sb.patch('store_products', product.id, { is_available: next });
+      toast$?.(next
+        ? t('pedidos_menu_disponible_guardado', 'Producto disponible de nuevo')
+        : t('pedidos_menu_agotado_guardado', 'Producto marcado como agotado'));
+    } catch {
+      setMenuCats((prev) => (prev || []).map((cat) => ({
+        ...cat,
+        store_products: (cat.store_products || []).map((p) => (
+          p.id === product.id ? { ...p, is_available: product.is_available } : p
+        )),
+      })));
+      toast$?.(t('pedidos_menu_error', 'No se pudo guardar, inténtalo de nuevo'));
+    } finally {
+      setTogglingId(null);
+    }
+  };
 
   const summary = useMemo(
     () => summarizeDayOrders(orders, { timeZone }),
@@ -99,6 +212,39 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     () => (filter === 'todos' ? orders : orders.filter((o) => o.status === filter)),
     [orders, filter],
   );
+  const soldOutCount = useMemo(
+    () => (menuCats || []).reduce(
+      (sum, cat) => sum + (cat.store_products || []).filter((p) => !p.is_available).length,
+      0,
+    ),
+    [menuCats],
+  );
+  const visibleMenuCats = useMemo(() => {
+    const q = menuSearch.trim();
+    return (menuCats || [])
+      .map((cat) => ({
+        ...cat,
+        store_products: q
+          ? (cat.store_products || []).filter((p) => searchMatches(q, p.name, p.description))
+          : (cat.store_products || []),
+      }))
+      .filter((cat) => cat.store_products.length > 0);
+  }, [menuCats, menuSearch]);
+  // Menús grandes (600+ productos): se pintan las primeras 150 filas
+  // y el buscador encuentra el resto, para no trabar gama baja.
+  const { renderedMenuCats, hiddenMenuCount } = useMemo(() => {
+    let budget = 150;
+    let hidden = 0;
+    const rendered = [];
+    visibleMenuCats.forEach((cat) => {
+      if (budget <= 0) { hidden += cat.store_products.length; return; }
+      const slice = cat.store_products.slice(0, budget);
+      hidden += cat.store_products.length - slice.length;
+      budget -= slice.length;
+      if (slice.length) rendered.push({ ...cat, store_products: slice });
+    });
+    return { renderedMenuCats: rendered, hiddenMenuCount: hidden };
+  }, [visibleMenuCats]);
 
   const statusLabel = (status) => t(`pedidos_estado_${status}`, {
     nuevo: 'Nuevo',
@@ -369,11 +515,82 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     );
   };
 
+  // Fila de producto de la pestaña Menú: nombre, precio e
+  // interruptor Agotado/Disponible (mismo gesto que Editar menú).
+  const renderMenuProduct = (product) => {
+    const available = !!product.is_available;
+    const saving = togglingId === product.id;
+    return (
+      <div
+        key={product.id}
+        style={{
+          display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0',
+          borderTop: `1px solid ${T.border}`, opacity: available ? 1 : 0.65,
+        }}
+      >
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{
+            fontSize: 15, fontWeight: 700, color: T.text,
+            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+          }}
+          >
+            {product.name}
+          </div>
+          <div style={{ fontSize: 13, color: T.sub, marginTop: 2 }}>
+            {Number(product.price) > 0 ? formatOrderMoney(product.price, currency) : ''}
+            {!available && (
+              <span style={{ color: '#DC2626', fontWeight: 800 }}>
+                {Number(product.price) > 0 ? ' · ' : ''}{t('pedidos_menu_agotado', 'Agotado')}
+              </span>
+            )}
+          </div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={available}
+          aria-label={`${product.name}: ${available
+            ? t('pedidos_menu_disponible', 'Disponible')
+            : t('pedidos_menu_agotado', 'Agotado')}`}
+          disabled={saving}
+          onClick={() => toggleProductAvailable(product)}
+          style={{
+            display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0,
+            background: 'transparent', border: 'none', cursor: saving ? 'wait' : 'pointer',
+            fontFamily: 'inherit', padding: '6px 0', opacity: saving ? 0.6 : 1,
+          }}
+        >
+          <span style={{ fontSize: 12, fontWeight: 800, color: available ? '#16A34A' : '#DC2626' }}>
+            {available
+              ? t('pedidos_menu_disponible', 'Disponible')
+              : t('pedidos_menu_agotado', 'Agotado')}
+          </span>
+          <span style={{
+            width: 44, height: 26, borderRadius: 999, position: 'relative', flexShrink: 0,
+            background: available ? '#16A34A' : (dark ? '#3F3F46' : '#D4D4D8'),
+          }}
+          >
+            <span style={{
+              width: 20, height: 20, borderRadius: '50%', background: '#fff',
+              position: 'absolute', top: 3, left: available ? 21 : 3,
+              boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
+            }}
+            />
+          </span>
+        </button>
+      </div>
+    );
+  };
+
   return (
-    <div style={{
-      position: 'fixed', inset: 0, zIndex: 9500, overflowY: 'auto',
-      background: dark ? '#18181B' : '#F4F4F5',
-    }}
+    <div
+      // El primer toque desbloquea el audio del aviso de pedido
+      // nuevo (el navegador exige interacción previa para sonar).
+      onPointerDown={() => unlockNewOrderSound()}
+      style={{
+        position: 'fixed', inset: 0, zIndex: 9500, overflowY: 'auto',
+        background: dark ? '#18181B' : '#F4F4F5',
+      }}
     >
       <div style={{ maxWidth: 640, margin: '0 auto', paddingBottom: 40 }}>
         <div style={{
@@ -398,7 +615,9 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                   ve como Clientes desde arriba, no como Pedidos. */}
               {tab === 'clientes'
                 ? t('pedidos_clientes', 'Clientes')
-                : t('pedidos_titulo', 'Pedidos')}
+                : tab === 'menu'
+                  ? t('pedidos_menu', 'Menú')
+                  : t('pedidos_titulo', 'Pedidos')}
             </div>
             <div style={{ fontSize: 14, color: T.sub, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {biz?.name}
@@ -417,7 +636,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
           <button
             type="button"
             aria-label={t('pedidos_actualizar', 'Actualizar')}
-            onClick={() => load()}
+            onClick={() => { load(); if (tab === 'menu') loadMenu(); }}
             style={{
               width: 40, height: 40, borderRadius: '50%', background: T.white,
               border: `1px solid ${T.border}`, cursor: 'pointer',
@@ -443,17 +662,63 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
             ))}
           </div>
 
-          {/* Pedidos / Clientes */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
+          {/* Aviso de pedido nuevo: sale aunque el dueño esté en
+              Clientes o Menú; el badge de arriba y la píldora
+              Pedidos ya traen el conteo de nuevos. */}
+          {newOrderAlert > 0 && (
+            <div
+              role="alert"
+              style={{
+                display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16,
+                background: '#FEF3C7', border: '1.5px solid #F59E0B', borderRadius: 16,
+                padding: '14px 16px',
+              }}
+            >
+              <Icon name="bell" size={22} color="#92400E" />
+              <div style={{ flex: 1, fontSize: 15, fontWeight: 800, color: '#92400E', lineHeight: 1.35 }}>
+                {newOrderAlert === 1
+                  ? t('pedidos_nuevo_aviso', '¡Entró un pedido nuevo!')
+                  : t('pedidos_nuevos_aviso', '¡Entraron ${n} pedidos nuevos!', { n: newOrderAlert })}
+              </div>
+              <button
+                type="button"
+                onClick={() => { setNewOrderAlert(0); setTab('pedidos'); setFilter('nuevo'); }}
+                style={{
+                  padding: '10px 14px', borderRadius: 12, border: 'none', cursor: 'pointer',
+                  background: '#92400E', color: '#fff', fontSize: 14, fontWeight: 800,
+                  fontFamily: 'inherit', flexShrink: 0,
+                }}
+              >
+                {t('pedidos_ver_nuevos', 'Ver pedidos')}
+              </button>
+              <button
+                type="button"
+                aria-label={t('cerrar', 'Cerrar')}
+                onClick={() => setNewOrderAlert(0)}
+                style={{
+                  background: 'transparent', border: 'none', cursor: 'pointer',
+                  padding: 6, display: 'flex', flexShrink: 0,
+                }}
+              >
+                <Icon name="x" size={18} color="#92400E" />
+              </button>
+            </div>
+          )}
+
+          {/* Pedidos / Clientes / Menú */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginBottom: 16 }}>
             <button type="button" onClick={() => setTab('pedidos')} style={chipStyle(tab === 'pedidos')}>
               {t('pedidos_titulo', 'Pedidos')}{counts.nuevo > 0 ? ` (${counts.nuevo})` : ''}
             </button>
             <button type="button" onClick={() => setTab('clientes')} style={chipStyle(tab === 'clientes')}>
               {t('pedidos_clientes', 'Clientes')}{customers.length ? ` (${customers.length})` : ''}
             </button>
+            <button type="button" onClick={() => setTab('menu')} style={chipStyle(tab === 'menu')}>
+              {t('pedidos_menu', 'Menú')}{soldOutCount > 0 ? ` (${soldOutCount})` : ''}
+            </button>
           </div>
 
-          {missingTable && (
+          {missingTable && tab !== 'menu' && (
             <div style={{
               ...cardStyle, background: '#FFFBEB', border: '1px solid #FDE68A', color: '#92400E',
               fontSize: 14, lineHeight: 1.5, fontWeight: 600,
@@ -463,7 +728,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
             </div>
           )}
 
-          {loadError && !missingTable && (
+          {loadError && !missingTable && tab !== 'menu' && (
             <div style={{ ...cardStyle, fontSize: 14, lineHeight: 1.5, color: T.text }}>
               {t('pedidos_error_cargar', 'No se pudieron cargar los pedidos. Revisa tu conexión e inténtalo de nuevo.')}
               <button type="button" onClick={() => load()} style={{ ...actionBtn(true), width: '100%', marginTop: 12 }}>
@@ -472,7 +737,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
             </div>
           )}
 
-          {loading && orders.length === 0 && !missingTable && (
+          {loading && orders.length === 0 && !missingTable && tab !== 'menu' && (
             <div style={{ textAlign: 'center', padding: 32, color: T.sub, fontSize: 15, fontWeight: 600 }}>
               {t('pedidos_cargando', 'Cargando pedidos…')}
             </div>
@@ -515,6 +780,83 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                 </div>
               </div>
             ) : customers.map(renderCustomer)
+          )}
+
+          {/* Menú: agotar/reactivar. No depende de la tabla de
+              pedidos: funciona aunque pedidos aún no esté activado. */}
+          {tab === 'menu' && (
+            <>
+              <div style={{ fontSize: 14, color: T.sub, lineHeight: 1.5, marginBottom: 14 }}>
+                {t('pedidos_menu_desc', 'Marca un producto como agotado y dejará de salir en tu menú hasta que lo reactives.')}
+                {soldOutCount > 0 && (
+                  <> {soldOutCount === 1
+                    ? t('pedidos_menu_agotados_uno', 'Tienes 1 producto agotado.')
+                    : t('pedidos_menu_agotados', 'Tienes ${n} productos agotados.', { n: soldOutCount })}</>
+                )}
+              </div>
+              <div style={{ position: 'relative', marginBottom: 14 }}>
+                <span style={{
+                  position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)',
+                  display: 'flex',
+                }}
+                >
+                  <Icon name="search" size={16} color={T.sub} />
+                </span>
+                <input
+                  type="search"
+                  aria-label={t('pedidos_menu_buscar', 'Buscar en tu menú')}
+                  value={menuSearch}
+                  onChange={(e) => setMenuSearch(e.target.value)}
+                  placeholder={t('pedidos_menu_buscar', 'Buscar en tu menú')}
+                  style={{
+                    width: '100%', boxSizing: 'border-box', padding: '12px 16px 12px 40px',
+                    borderRadius: 14, border: `1px solid ${T.border}`, background: T.white,
+                    color: T.text, fontSize: 16, fontFamily: 'inherit', outline: 'none',
+                  }}
+                />
+              </div>
+              {menuLoading && menuCats === null && (
+                <div style={{ textAlign: 'center', padding: 32, color: T.sub, fontSize: 15, fontWeight: 600 }}>
+                  {t('pedidos_menu_cargando', 'Cargando tu menú…')}
+                </div>
+              )}
+              {menuError && (
+                <div style={{ ...cardStyle, fontSize: 14, lineHeight: 1.5, color: T.text }}>
+                  {t('pedidos_menu_error_cargar', 'No se pudo cargar tu menú. Revisa tu conexión e inténtalo de nuevo.')}
+                  <button type="button" onClick={() => loadMenu()} style={{ ...actionBtn(true), width: '100%', marginTop: 12 }}>
+                    {t('pedidos_reintentar', 'Reintentar')}
+                  </button>
+                </div>
+              )}
+              {!menuLoading && !menuError && menuCats !== null && visibleMenuCats.length === 0 && (
+                <div style={{ ...cardStyle, textAlign: 'center', padding: 32 }}>
+                  <Icon name="list" size={40} color={T.border} />
+                  <div style={{ marginTop: 12, fontSize: 15, fontWeight: 700, color: T.sub }}>
+                    {menuSearch.trim()
+                      ? t('pedidos_menu_sin_resultados', 'No se encontraron productos para esa búsqueda.')
+                      : t('pedidos_menu_vacio', 'Tu menú todavía no tiene productos. Agrégalos en «Editar menú o catálogo».')}
+                  </div>
+                </div>
+              )}
+              {renderedMenuCats.map((cat) => (
+                <div key={cat.id} style={cardStyle}>
+                  <div style={{
+                    fontSize: 13, fontWeight: 900, color: T.sub,
+                    textTransform: 'uppercase', letterSpacing: 0.5,
+                  }}
+                  >
+                    {cat.name}
+                  </div>
+                  {(cat.store_products || []).map(renderMenuProduct)}
+                </div>
+              ))}
+            </>
+          )}
+
+          {tab === 'menu' && hiddenMenuCount > 0 && (
+            <div style={{ fontSize: 13, color: T.sub, textAlign: 'center', marginTop: 4, lineHeight: 1.5 }}>
+              {t('pedidos_menu_mas', 'Y ${n} productos más: usa el buscador para encontrarlos.', { n: hiddenMenuCount })}
+            </div>
           )}
 
           {currency === 'USD' && (

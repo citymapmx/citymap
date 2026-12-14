@@ -26,7 +26,10 @@ describe('menú con textos 2 pt más grandes', () => {
     expect(src).toContain("fontSize: 18, fontWeight: 500, fontFamily: 'inherit', boxSizing: 'border-box', outline: 'none'");
     expect(src).toContain("padding: '6px 14px',\n                      borderRadius: 16,\n                      fontSize: 15,");
     expect(src).toContain("<h3 style={{ fontSize: 21, fontWeight: 800,");
-    expect(src).toContain("fontSize: 13, fontWeight: 700, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#71717A'), whiteSpace: 'nowrap' }}>\n                  Fuera de servicio");
+    // Etiqueta de sección fuera de servicio / cerrado ahora (14 dic
+    // 2026: el texto cambia según el bloqueo, el tamaño 13 se queda).
+    expect(src).toContain("fontSize: 13, fontWeight: 700, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#71717A'), whiteSpace: 'nowrap' }}>");
+    expect(src).toContain('`Fuera de servicio · ${categoryScheduleLabel12h(cat)}`');
     expect(src).toContain('No se encontraron productos para "{debouncedSearch}"</p>');
     expect(src).toContain("<p style={{ marginTop: 12, fontSize: 17, color: menuT.sub, fontWeight: 600 }}>");
   });

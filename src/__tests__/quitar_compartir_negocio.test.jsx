@@ -45,16 +45,16 @@ describe('Quitar Compartir mi negocio: panel de Reservaciones', () => {
   });
 });
 
-describe('Quitar Compartir mi negocio: Mi Perfil no se toca', () => {
-  it('AccountView sigue usando el centro (entrada + modal)', () => {
+describe('Quitar Compartir mi negocio: también fuera de Mi Negocio (14 dic 2026)', () => {
+  it('AccountView ya no muestra las filas de compartir', () => {
     const account = read('../components/AccountView.jsx');
-    expect(account).toContain('compartir_mi_negocio');
-    expect(account).toContain('Compartir mi negocio');
-    expect(account).toContain('<BizShareHub');
-    expect(account).toContain('owner_share_');
+    expect(account).not.toContain('owner_share_');
+    expect(account).not.toContain('owner_menu_kit_');
+    expect(account).not.toContain('<BizShareHub');
+    expect(account).not.toContain('<MenuShareKitSheet');
   });
 
-  it('el componente y su lógica siguen existiendo para el perfil', () => {
+  it('el componente y su lógica siguen existiendo (no se borra el kit)', () => {
     const hub = read('../components/BizShareHub.jsx');
     expect(hub).toContain('Compartir mi negocio');
     expect(hub).toContain('Tarjeta del perfil');

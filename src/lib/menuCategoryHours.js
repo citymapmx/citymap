@@ -9,6 +9,7 @@
 // menuPromotions.js.
 
 import { isOpenNow, getSmartScheduleInfo } from './utils.js';
+import { orderingStatus } from './orderSchedule.js';
 
 export function timeToMinutes(value) {
   if (typeof value !== 'string') return null;
@@ -48,12 +49,20 @@ export function menuTimeKey({ business, categories, now, timeZone }) {
   const cats = (categories || []).map((c) => (
     categoryHasSchedule(c) && !isCategoryVisibleNow(c, { now, timeZone }) ? '1' : '0'
   )).join('');
-  const open = isOpenNow(business || {}, business?.timezone, now) ? '1' : '0';
-  const info = getSmartScheduleInfo(business || {}, business?.timezone, now);
+  // La zona que manda es la de la ciudad del negocio (la que pasa
+  // BusinessStore): business.timezone casi nunca viene en la fila y
+  // sin zona el formateador caía a America/Mexico_City, así que en
+  // Tepic el menú no cambiaba solo al cerrar. El bloqueo de pedidos
+  // por horario también entra en la firma: al cerrar/abrir, el menú
+  // se repinta sin recargar.
+  const tz = business?.timezone || timeZone;
+  const open = isOpenNow(business || {}, tz, now) ? '1' : '0';
+  const blocked = orderingStatus(business || {}, { timeZone: tz, now }).blocked ? '1' : '0';
+  const info = getSmartScheduleInfo(business || {}, tz, now);
   const text = Array.isArray(info?.text)
     ? info.text.filter((t) => typeof t === 'string').join('')
     : String(info?.text ?? '');
-  return `${cats}|${open}|${text}`;
+  return `${cats}|${open}|${blocked}|${text}`;
 }
 
 export function formatMinutes12h(minutes) {

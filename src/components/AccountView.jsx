@@ -16,10 +16,8 @@ import { useAppContext } from '../context/AppContext';
 import Footer from './Footer.jsx';
 import LoyaltyDesigner from './loyalty/LoyaltyDesigner.jsx';
 import MenuStyleDesigner from './store/MenuStyleDesigner.jsx';
-import BizShareHub from './BizShareHub.jsx';
-import MenuShareKitSheet from './MenuShareKitSheet.jsx';
-import { canShareMenuKit } from '../lib/menuShareKit.js';
 import { canReceivePanelOrders, countNewOrders } from '../lib/menuOrders.js';
+import { playNewOrderSound, unlockNewOrderSound } from '../lib/newOrderAlert.js';
 import { lazyWithTimeout } from '../lib/lazyWithTimeout.js';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import ThreeDots from './ui/ThreeDots.jsx';
@@ -107,8 +105,6 @@ export default function AccountView({
   // Check de confirmación: al guardar el perfil se reproduce una sola
   // vez en el modal y luego se cierra.
   const [showCheck, setShowCheck] = useState(false);
-  const [shareHubBiz, setShareHubBiz] = useState(null);
-  const [menuKitBiz, setMenuKitBiz] = useState(null);
   const [ordersBiz, setOrdersBiz] = useState(null);
   const [ordersTab, setOrdersTab] = useState('pedidos');
   const [showMyOrders, setShowMyOrders] = useState(false);
@@ -119,18 +115,47 @@ export default function AccountView({
   const orderBizIdsKey = myBizList
     .filter(b => b.status === 'approved' && canReceivePanelOrders(b))
     .map(b => b.id).join(',');
+  // Aviso/sonido de pedido nuevo también en Mi Negocio (14 dic 2026,
+  // Jonathan): si el conteo de nuevos sube entre lecturas, suena un
+  // aviso corto y sale un toast; el badge ya marca el número. La
+  // primera lectura no avisa (esos pedidos ya estaban). El sonido
+  // exige interacción previa: el primer toque en Mi Perfil lo
+  // desbloquea; sin toque, solo badge + toast.
+  const prevNewCountsRef = useRef(null);
+  const toastRef = useRef(toast$);
+  toastRef.current = toast$;
+  const tRef = useRef(t);
+  tRef.current = t;
   useEffect(() => {
     if (!user || !orderBizIdsKey) return undefined;
     let alive = true;
+    const unlock = () => unlockNewOrderSound();
+    window.addEventListener('pointerdown', unlock);
     const refresh = async () => {
       const ids = orderBizIdsKey.split(',');
       const counts = await Promise.all(ids.map(id => countNewOrders(sb, id)));
       if (!alive) return;
-      setNewOrdersByBiz(Object.fromEntries(ids.map((id, i) => [id, counts[i]])));
+      const next = Object.fromEntries(ids.map((id, i) => [id, counts[i]]));
+      const prev = prevNewCountsRef.current;
+      if (prev) {
+        const fresh = ids.reduce((sum, id) => sum + Math.max(0, (next[id] || 0) - (prev[id] || 0)), 0);
+        if (fresh > 0) {
+          playNewOrderSound();
+          toastRef.current?.(fresh === 1
+            ? tRef.current('pedidos_nuevo_aviso', '¡Entró un pedido nuevo!')
+            : tRef.current('pedidos_nuevos_aviso', '¡Entraron ${n} pedidos nuevos!', { n: fresh }));
+        }
+      }
+      prevNewCountsRef.current = next;
+      setNewOrdersByBiz(next);
     };
     refresh();
-    const timer = setInterval(refresh, 60000);
-    return () => { alive = false; clearInterval(timer); };
+    const timer = setInterval(refresh, 30000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      window.removeEventListener('pointerdown', unlock);
+    };
   }, [user, orderBizIdsKey]);
   const [loyaltyDesignerBiz, setLoyaltyDesignerBiz] = useState(null);
   const [menuDesignerBiz, setMenuDesignerBiz] = useState(null);
@@ -306,17 +331,14 @@ export default function AccountView({
           if (isFidelizaTier) {
             items.push({ label: t("reservaciones", "Reservaciones"), icon: "calendar", act: `owner_res_${b.id}` });
           }
+          // «Compartir mi negocio» y «Compartir mi menú» ya no van en
+          // Mi Negocio (14 dic 2026, Jonathan): solo se quitan esas
+          // filas; el kit/centro de compartir no se borra. Orden:
+          // Pedidos, Clientes, Reservaciones primero.
           if (isPaidPlan) {
             items.push(
-              { label: t("cuenta_estadisticas", "Estadísticas"), icon: "trending", act: `owner_stats_${b.id}` },
-              { label: t("compartir_mi_negocio", "Compartir mi negocio"), icon: "share", act: `owner_share_${b.id}` }
+              { label: t("cuenta_estadisticas", "Estadísticas"), icon: "trending", act: `owner_stats_${b.id}` }
             );
-            // Kit «Compartir mi menú» (opción A, 11 dic 2026): con
-            // plan de menú; desde el 14 dic el pedido llega al panel
-            // aunque no haya WhatsApp, así que ya no exige número.
-            if (canShareMenuKit(b, { isOwner: true, isAdmin })) {
-              items.push({ label: t("kit_menu_titulo", "Compartir mi menú"), icon: "list", act: `owner_menu_kit_${b.id}` });
-            }
           }
           if (isFidelizaTier) {
             items.push(
@@ -369,10 +391,6 @@ export default function AccountView({
       const b = myBizList.find(x => x.id === act.replace("owner_customers_", ""));
       if (b) { setOrdersTab('clientes'); setOrdersBiz(b); }
     }
-    else if (act.startsWith("owner_menu_kit_")) {
-      const b = myBizList.find(x => x.id === act.replace("owner_menu_kit_", ""));
-      if (b) setMenuKitBiz(b);
-    }
     else if (act.startsWith("owner_menu_")) {
       const b = myBizList.find(x => x.id === act.replace("owner_menu_", ""));
       if (b) { setStoreAdminBiz(b); }
@@ -398,10 +416,6 @@ export default function AccountView({
         setOwnerView(b);
         navigate("/stats/" + (b.slug || b.id));
       }
-    }
-    else if (act.startsWith("owner_share_")) {
-      const b = myBizList.find(x => x.id === act.replace("owner_share_", ""));
-      if (b) setShareHubBiz(b);
     }
   };
 
@@ -493,27 +507,6 @@ export default function AccountView({
           </div>
         , document.body)}
 
-        {/* ── COMPARTIR MI NEGOCIO ── */}
-        {/* Antes (PR #240): el modal solo descargaba los 2 QR pelados.
-            Ahora es el centro BizShareHub (Redes / Para imprimir /
-            QR suelto), el mismo que usa el panel del negocio. */}
-        {shareHubBiz && createPortal(
-          <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 9000, display: "flex", alignItems: "center", justifyContent: "center", padding: "20px" }} onClick={() => setShareHubBiz(null)}>
-            <div style={{ width: "100%", maxWidth: 420, maxHeight: "92dvh", overflowY: "auto", background: T.white, borderRadius: 24, padding: "32px 24px", animation: "scaleFadeIn .25s cubic-bezier(.34,1.1,.64,1) both", boxShadow: "0 20px 40px rgba(0,0,0,0.2)" }} onClick={e => e.stopPropagation()}>
-              <BizShareHub biz={shareHubBiz} T={T} toast$={toast$} onClose={() => setShareHubBiz(null)} />
-            </div>
-          </div>
-        , document.body)}
-
-        {/* ── KIT COMPARTIR MI MENÚ ── */}
-        {menuKitBiz && createPortal(
-          <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 9000, display: "flex", alignItems: "center", justifyContent: "center", padding: "20px" }} onClick={() => setMenuKitBiz(null)}>
-            <div style={{ width: "100%", maxWidth: 420, maxHeight: "92dvh", overflowY: "auto", background: T.white, borderRadius: 24, padding: "32px 24px", animation: "scaleFadeIn .25s cubic-bezier(.34,1.1,.64,1) both", boxShadow: "0 20px 40px rgba(0,0,0,0.2)" }} onClick={e => e.stopPropagation()}>
-              <MenuShareKitSheet biz={menuKitBiz} T={T} toast$={toast$} isAdmin={isAdmin} onClose={() => setMenuKitBiz(null)} />
-            </div>
-          </div>
-        , document.body)}
-
         {/* ── MIS PEDIDOS DEL CLIENTE ── */}
         {/* Boundary de modal (autoRetry false): si el chunk falla, el
             aviso con Reintentar queda en el panel y NO remonta ni
@@ -547,6 +540,9 @@ export default function AccountView({
                 // Al cerrar, el badge refleja los estados que el
                 // dueño acaba de mover sin esperar al refresco.
                 countNewOrders(sb, ordersBiz.id).then(n => {
+                  if (prevNewCountsRef.current) {
+                    prevNewCountsRef.current = { ...prevNewCountsRef.current, [ordersBiz.id]: n };
+                  }
                   setNewOrdersByBiz(prev => ({ ...prev, [ordersBiz.id]: n }));
                 }).catch(() => {});
               }}

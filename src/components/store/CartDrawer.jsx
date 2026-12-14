@@ -1,5 +1,5 @@
 import {isCartPromotionValid} from '../../lib/menuPromotions.js';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import Icon from '../ui/Icon.jsx';
 import OptimizedImage from '../ui/OptimizedImage.jsx';
 import { useCart } from '../../hooks/useCart.js';
@@ -14,6 +14,8 @@ import { businessHasWhatsApp } from '../../lib/menuIntent.js';
 import {
   buildMenuOrderPayload, isValidCustomerPhone, newClientOrderToken, submitMenuOrder,
 } from '../../lib/menuOrders.js';
+import { orderingStatus } from '../../lib/orderSchedule.js';
+import { CITY_TZ } from '../../lib/constants.js';
 
 export default function CartDrawer({ business }) {
   const { t } = useTranslation();
@@ -50,6 +52,37 @@ export default function CartDrawer({ business }) {
     try { localStorage.setItem('cg_checkout_datos', JSON.stringify({ name: customerName, phone: customerPhone, address, references })); } catch { /* sin almacenamiento */ }
   }, [customerName, customerPhone, address, references]);
 
+  // Horario de pedidos (14 dic 2026, Jonathan): con horario
+  // publicado y cerrado ahora no se confirma el pedido (ni panel ni
+  // WhatsApp); el carrito se conserva para cuando abra. Sin horario
+  // publicado no bloquea. Se re-evalúa cada 30 s con el carrito
+  // abierto y otra vez, con hora fresca, al confirmar.
+  const [nowTick, setNowTick] = useState(() => new Date());
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    setNowTick(new Date());
+    const id = setInterval(() => setNowTick(new Date()), 30000);
+    return () => clearInterval(id);
+  }, [isOpen]);
+  const orderTimeZone = business?.timezone
+    || CITY_TZ[business?.city_slug]
+    || (cities || []).find((c) => c.slug === business?.city_slug)?.timezone
+    || 'America/Mexico_City';
+  const orderStatus = useMemo(
+    () => orderingStatus(business, { timeZone: orderTimeZone, now: nowTick }),
+    [business, orderTimeZone, nowTick],
+  );
+  const orderingBlocked = orderStatus.blocked;
+  const closedMessage = () => {
+    const status = orderingStatus(business, { timeZone: orderTimeZone, now: new Date() });
+    if (!status.blocked) return null;
+    const detail = status.statusText ? t(status.statusText) : '';
+    const today = status.todayLabel && status.todayLabel !== 'Abierto 24/7'
+      ? ` ${t('pedido_horario_hoy', 'Horario de hoy')}: ${status.todayLabel}.`
+      : '';
+    return `${t('pedido_cerrado_titulo', 'Cerrado ahora, no se pueden hacer pedidos')}.${detail ? ` ${detail}.` : ''}${today} ${t('pedido_cerrado_carrito', 'Tu carrito se conserva para cuando abra.')}`;
+  };
+
   const handleOrderTypeChange = (nextOrderType) => {
     setOrderType(nextOrderType);
     // Domicilio no acepta tarjeta: si estaba elegida, vuelve a efectivo
@@ -64,6 +97,11 @@ export default function CartDrawer({ business }) {
 
   const handleCheckout = async () => {
     if (submitting) return;
+    const closed = closedMessage();
+    if (closed) {
+      setErrors({ closed });
+      return;
+    }
     const newErrors = {};
     if(items.some(item=>!isCartPromotionValid(item.product))) {
       setErrors({promotion:'Una promoción de tu pedido ya terminó. Elimínala y revisa las ofertas actuales antes de continuar.'});
@@ -186,6 +224,19 @@ export default function CartDrawer({ business }) {
           </div>
         ) : (
           <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 20 }}>
+          {orderingBlocked && (
+            <div role="alert" style={{ margin: '4px 20px 16px', background: '#FFFBEB', border: '1.5px solid #FDE68A', borderRadius: 16, padding: '14px 16px', display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+              <Icon name="clock" size={22} color="#92400E" />
+              <div style={{ fontSize: 14, fontWeight: 700, color: '#92400E', lineHeight: 1.5 }}>
+                {t('pedido_cerrado_titulo', 'Cerrado ahora, no se pueden hacer pedidos')}.
+                {orderStatus.statusText ? ` ${t(orderStatus.statusText)}.` : ''}
+                {orderStatus.todayLabel && orderStatus.todayLabel !== 'Abierto 24/7'
+                  ? ` ${t('pedido_horario_hoy', 'Horario de hoy')}: ${orderStatus.todayLabel}.`
+                  : ''}
+                {' '}{t('pedido_cerrado_carrito', 'Tu carrito se conserva para cuando abra.')}
+              </div>
+            </div>
+          )}
           {/* Item Count Badge */}
           <div style={{ padding: '4px 20px 16px', display: 'flex', alignItems: 'center' }}>
             <div style={{ background: '#F4F4F5', borderRadius: 20, padding: '8px 16px', fontSize: 14, fontWeight: 800, color: '#18181B', display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -422,14 +473,15 @@ export default function CartDrawer({ business }) {
         <div style={{ flexShrink: 0, padding: '12px 20px', background: '#FFFFFF', borderTop: `1px solid #F4F4F5`, paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
           {errors.promotion&&<p role="alert" style={{fontSize:13,lineHeight:1.5,color:'#B91C1C',margin:'0 0 10px'}}>{errors.promotion}</p>}
           {errors.submit&&<p role="alert" style={{fontSize:13,lineHeight:1.5,color:'#B91C1C',margin:'0 0 10px'}}>{errors.submit}</p>}
-          <button onClick={handleCheckout} disabled={submitting} style={{ width: '100%', background: '#18181B', color: '#FFFFFF', border: 'none', borderRadius: 16, padding: '14px 20px', fontSize: 16, fontWeight: 800, cursor: submitting ? 'wait' : 'pointer', opacity: submitting ? 0.7 : 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 8px 32px rgba(24, 24, 27, 0.4)' }}>
+          {errors.closed&&<p role="alert" style={{fontSize:13,lineHeight:1.5,color:'#92400E',margin:'0 0 10px',fontWeight:700}}>{errors.closed}</p>}
+          <button onClick={handleCheckout} disabled={submitting || orderingBlocked} aria-disabled={orderingBlocked || undefined} style={{ width: '100%', background: orderingBlocked ? '#A1A1AA' : '#18181B', color: '#FFFFFF', border: 'none', borderRadius: 16, padding: '14px 20px', fontSize: 16, fontWeight: 800, cursor: submitting ? 'wait' : orderingBlocked ? 'not-allowed' : 'pointer', opacity: submitting ? 0.7 : 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxShadow: '0 8px 32px rgba(24, 24, 27, 0.4)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div style={{ width: 44, height: 44, borderRadius: '50%', background: '#25D366', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name={businessHasWhatsApp(business) ? "whatsapp" : "send"} size={24} color="#FFFFFF" />
               </div>
               <div style={{ textAlign: 'left' }}>
-                <div style={{ fontSize: 18, fontWeight: 800, color: '#fff', marginBottom: 2 }}>{submitting ? t('pedido_enviando', 'Enviando pedido…') : t('pedido_hacer', 'Hacer pedido')}</div>
-                <div style={{ fontSize: 12, color: '#A1A1AA', fontWeight: 500 }}>{businessHasWhatsApp(business) ? t('pedido_enviar_whatsapp', 'Enviar por WhatsApp') : t('pedido_enviar_negocio', 'Enviar al negocio')}</div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: '#fff', marginBottom: 2 }}>{orderingBlocked ? t('pedido_cerrado_corto', 'Cerrado ahora') : submitting ? t('pedido_enviando', 'Enviando pedido…') : t('pedido_hacer', 'Hacer pedido')}</div>
+                <div style={{ fontSize: 12, color: '#A1A1AA', fontWeight: 500 }}>{orderingBlocked ? t('pedido_fuera_horario', 'Fuera de horario de pedidos') : businessHasWhatsApp(business) ? t('pedido_enviar_whatsapp', 'Enviar por WhatsApp') : t('pedido_enviar_negocio', 'Enviar al negocio')}</div>
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
