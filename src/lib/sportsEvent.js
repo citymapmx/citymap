@@ -155,6 +155,28 @@ const TEAMS = [
   { slug: 'toros-del-estado-de-mexico', name: 'Toros del Estado de México', color: '#123a6d', aliases: ['toros del estado de mexico', 'toros edo mexico', 'toros estado de mexico'] },
   { slug: 'makos-cancun', name: 'Makos Cancún', color: '#0b2a52', aliases: ['makos cancun', 'makos', 'makos de cancun'] },
   { slug: 'panteras-cdmx', name: 'Panteras CDMX', color: '#1c1c22', aliases: ['panteras cdmx', 'panteras', 'panteras de la ciudad de mexico'] },
+  // Tercera lista extranjera (21): España, Turquía, Austria, Italia, Francia y Japón (escudos oficiales verificados visualmente sobre fondo oscuro, HEAD 200, 13 dic 2026).
+  { slug: 'atletico-de-madrid', name: 'Atlético de Madrid', color: '#7a1020', aliases: ['atletico de madrid', 'atletico madrid', 'atleti'] },
+  { slug: 'real-madrid', name: 'Real Madrid', color: '#102a52', aliases: ['real madrid', 'real madrid cf'] },
+  { slug: 'fc-barcelona', name: 'FC Barcelona', color: '#7a1020', aliases: ['fc barcelona', 'barcelona', 'barca'] },
+  { slug: 'fenerbahce', name: 'Fenerbahçe', color: '#102a52', aliases: ['fenerbahce', 'fenerbahce sk', 'fenerbahce istanbul'] },
+  { slug: 'getafe', name: 'Getafe', color: '#123a6d', aliases: ['getafe', 'getafe cf'] },
+  { slug: 'lask', name: 'LASK', color: '#1c1c22', aliases: ['lask', 'lask linz'] },
+  { slug: 'real-sociedad', name: 'Real Sociedad', color: '#123a6d', aliases: ['real sociedad'] },
+  { slug: 'como-1907', name: 'Como 1907', color: '#123a6d', aliases: ['como 1907', 'como'] },
+  { slug: 'psg', name: 'PSG', color: '#102a52', aliases: ['psg', 'paris saint germain', 'paris sg'] },
+  { slug: 'aj-auxerre', name: 'AJ Auxerre', color: '#123a6d', aliases: ['aj auxerre', 'auxerre'] },
+  { slug: 'galatasaray', name: 'Galatasaray', color: '#7a1020', aliases: ['galatasaray', 'galatasaray sk'] },
+  { slug: 'fc-tokyo', name: 'FC Tokyo', color: '#102a52', aliases: ['fc tokyo'] },
+  { slug: 'v-varen-nagasaki', name: 'V-Varen Nagasaki', color: '#7a2d00', aliases: ['v varen nagasaki'] },
+  { slug: 'cerezo-osaka', name: 'Cerezo Osaka', color: '#7a1020', aliases: ['cerezo osaka'] },
+  { slug: 'avispa-fukuoka', name: 'Avispa Fukuoka', color: '#102a52', aliases: ['avispa fukuoka'] },
+  { slug: 'fagiano-okayama', name: 'Fagiano Okayama', color: '#7a1020', aliases: ['fagiano okayama'] },
+  { slug: 'yokohama-f-marinos', name: 'Yokohama F. Marinos', color: '#123a6d', aliases: ['yokohama f marinos', 'yokohama marinos'] },
+  { slug: 'shimizu-s-pulse', name: 'Shimizu S-Pulse', color: '#7a2d00', aliases: ['shimizu s pulse', 'shimizu spulse'] },
+  { slug: 'tokyo-verdy', name: 'Tokyo Verdy', color: '#14532d', aliases: ['tokyo verdy'] },
+  { slug: 'gamba-osaka', name: 'Gamba Osaka', color: '#123a6d', aliases: ['gamba osaka'] },
+  { slug: 'vissel-kobe', name: 'Vissel Kobe', color: '#7a1020', aliases: ['vissel kobe'] },
 ];
 
 export const SPORTS_TEAMS = TEAMS.map((team) => ({ ...team, crestUrl: crest(team.crestFile || team.slug) }));
