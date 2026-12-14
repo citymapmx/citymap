@@ -271,16 +271,34 @@ export function isDuplicateOrderError(err) {
 // dos veces, no uno nuevo. `minimal` evita pedir la fila de vuelta:
 // anon puede insertar pero no leer, y return=representation exigiría
 // lectura.
-export async function submitMenuOrder(db, payload) {
+//
+// Reintento como anon (14 dic 2026, Barbarella: pedidos de prueba con
+// sesión iniciada no llegaron al panel y Pedidos quedó en 0): la
+// inserción pública verificada en vivo es la de anon (201 con el
+// payload exacto); con el JWT del usuario la base puede rechazar el
+// insert (política/grant solo para anon, o sesión vencida) y ese
+// rechazo no debe perder el pedido. Si el primer intento falla se
+// reintenta UNA vez sin JWT; si el primero sí había entrado y solo
+// se perdió la respuesta, el segundo crea otra fila con el MISMO
+// token y el panel la deduplica al leer (fetchOwnerOrders). No hay
+// límite por cliente: cada pedido confirmado renueva el token.
+export async function submitMenuOrder(db, payload, { timeoutMs = undefined } = {}) {
   if (!db?.post || !payload?.biz_id || !payload.items?.length) {
     return { ok: false, missingTable: false };
   }
+  const options = timeoutMs ? { minimal: true, keepalive: true, timeoutMs } : { minimal: true, keepalive: true };
   try {
-    await db.post(MENU_ORDERS_TABLE, payload, { minimal: true, keepalive: true });
+    await db.post(MENU_ORDERS_TABLE, payload, options);
     return { ok: true, missingTable: false };
   } catch (err) {
     if (isDuplicateOrderError(err)) return { ok: true, missingTable: false, duplicate: true };
-    return { ok: false, missingTable: isMissingOrdersTableError(err), error: err };
+    try {
+      await db.post(MENU_ORDERS_TABLE, payload, { ...options, anon: true });
+      return { ok: true, missingTable: false, retriedAnon: true };
+    } catch (errAnon) {
+      if (isDuplicateOrderError(errAnon)) return { ok: true, missingTable: false, duplicate: true };
+      return { ok: false, missingTable: isMissingOrdersTableError(errAnon), error: errAnon };
+    }
   }
 }
 

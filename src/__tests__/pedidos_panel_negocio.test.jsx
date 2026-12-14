@@ -167,6 +167,47 @@ describe('pedidos al panel: guardado y degradado sin tabla', () => {
     await expect(submitMenuOrder(db, payload)).resolves.toMatchObject({ ok: false, missingTable: true });
   });
 
+  it('si el insert con sesión es rechazado, reintenta como anon (Barbarella, 14 dic)', async () => {
+    // La inserción pública verificada en vivo es la de anon (201 con
+    // el payload exacto); con JWT del usuario la base puede rechazar
+    // (política/grant solo anon o sesión vencida) y el pedido no debe
+    // perderse: segundo intento sin JWT, mismo payload y token.
+    const calls = [];
+    const db = {
+      post: vi.fn(async (table, body, opts) => {
+        calls.push(opts);
+        if (!opts.anon) throw new Error('new row violates row-level security policy for table "menu_orders"');
+        return [];
+      }),
+    };
+    const payload = buildMenuOrderPayload({
+      business: bizConWhatsApp, items, customerName: 'Jonathan García',
+      customerPhone: '3312345678', clientToken: 'tok-reintento',
+    });
+    await expect(submitMenuOrder(db, payload)).resolves.toMatchObject({ ok: true, retriedAnon: true });
+    expect(calls).toEqual([
+      { minimal: true, keepalive: true },
+      { minimal: true, keepalive: true, anon: true },
+    ]);
+  });
+
+  it('con tope de espera, el timeout viaja al insert y al reintento', async () => {
+    const calls = [];
+    const db = {
+      post: vi.fn(async (table, body, opts) => {
+        calls.push(opts);
+        if (!opts.anon) throw new Error('AbortError');
+        return [];
+      }),
+    };
+    const payload = buildMenuOrderPayload({
+      business: bizConWhatsApp, items, customerName: 'Ana', customerPhone: '3312345678',
+    });
+    await expect(submitMenuOrder(db, payload, { timeoutMs: 4000 })).resolves.toMatchObject({ ok: true });
+    expect(calls[0]).toMatchObject({ timeoutMs: 4000 });
+    expect(calls[1]).toMatchObject({ timeoutMs: 4000, anon: true });
+  });
+
   it('duplicado por client_token cuenta como guardado', async () => {
     const db = { post: vi.fn(async () => { throw new Error('duplicate key value violates unique constraint menu_orders_client_token_key'); }) };
     const payload = buildMenuOrderPayload({
@@ -303,6 +344,18 @@ describe('pedidos al panel: cableado en la app', () => {
     // Fallo al guardar en el panel ya no es silencioso con WhatsApp.
     expect(cart).toContain('setPanelSaveFailed(true)');
     expect(cart).toContain("t('pedido_panel_no_guardado'");
+    // El guardado se espera ANTES de abrir WhatsApp (Barbarella, 14
+    // dic: en paralelo, iOS suspende el WebView al salir a WhatsApp,
+    // el fetch puede no salir y el aviso llegaba tarde o nunca).
+    const saveIdx = cart.indexOf('await submitMenuOrder(sb, payload, { timeoutMs: 4000 })');
+    const openIdx = cart.indexOf('window.open(url');
+    expect(saveIdx).toBeGreaterThan(-1);
+    expect(openIdx).toBeGreaterThan(saveIdx);
+    expect(cart).not.toContain('.then((result) => { if (!result.ok) setPanelSaveFailed(true); })');
+    // sb.post sabe insertar como anon y con tope de espera propio.
+    const supa = read('../lib/supabase.js');
+    expect(supa).toContain('publicHeaders()');
+    expect(supa).toContain('anon ? sb.publicHeaders() : sb.restHeaders()');
     expect(cart).not.toContain('no tiene número de WhatsApp configurado');
   });
 

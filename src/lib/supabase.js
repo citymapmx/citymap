@@ -95,13 +95,22 @@ const sb = {
       offset += 1000;
     }
   },
-  // Public get — sends only apikey without user JWT (for reading shared/private plans via link)
-  async getPublic(table, params = "") {
+  // Encabezados públicos: solo apikey/anon, sin el JWT del usuario.
+  // Para operaciones que la base permite a anon pero puede rechazar
+  // con sesión (p. ej. insertar un pedido en menu_orders: la política
+  // pública verificada en vivo es la de anon; con JWT de cliente o
+  // dueño el insert puede dar 42501 y el pedido no llegaba al panel).
+  publicHeaders() {
     const headers = {
       "apikey": SUPABASE_ANON,
       "Content-Type": "application/json",
     };
     if (_KEY_IS_JWT) headers["Authorization"] = `Bearer ${SUPABASE_ANON}`;
+    return headers;
+  },
+  // Public get — sends only apikey without user JWT (for reading shared/private plans via link)
+  async getPublic(table, params = "") {
+    const headers = sb.publicHeaders();
     const r = await fetchWithTimeout(`${_REST}/${table}${params}`, { headers });
     const d = await sb._json(r);
     if (!r.ok) throw new Error(d?.message || d?.hint || d?.error || `HTTP ${r.status}`);
@@ -120,13 +129,16 @@ const sb = {
   // lote: la respuesta no se lee). `keepalive`: el envío sobrevive a
   // que la página se oculte/cierre (equivalente a sendBeacon, pero
   // con los encabezados apikey/Authorization que PostgREST exige y
-  // sendBeacon no puede poner).
-  async post(table, body, { minimal = false, keepalive = false } = {}) {
-    const headers = sb.restHeaders();
+  // sendBeacon no puede poner). `anon`: sin JWT del usuario (ver
+  // publicHeaders). `timeoutMs`: tope propio cuando quien llama no
+  // puede esperar los 15 s de siempre (guardar el pedido antes de
+  // abrir WhatsApp debe caber en la activación del toque).
+  async post(table, body, { minimal = false, keepalive = false, anon = false, timeoutMs = undefined } = {}) {
+    const headers = anon ? sb.publicHeaders() : sb.restHeaders();
     if (minimal) headers["Prefer"] = "return=minimal";
     const r = await fetchWithTimeout(`${_REST}/${table}`, {
       method: "POST", headers, body: JSON.stringify(body), keepalive,
-    });
+    }, timeoutMs);
     const d = await sb._json(r);
     if (!r.ok) throw new Error(d?.message || d?.hint || d?.error || `HTTP ${r.status}`);
     return d ?? [];
