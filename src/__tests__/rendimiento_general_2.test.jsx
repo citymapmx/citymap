@@ -170,7 +170,7 @@ describe('cambio de ciudad: frescura en sesión', () => {
     expect(store).toContain('fastPathTaken && cityOverride && prevCity && prevCity !== rawTarget && isFreshAt(cityWaveLoadedAt.get(rawTarget)');
     expect(store).toContain('const reuseGlobals = Boolean(cityOverride);');
     // Selects recortados de las globales (antes select=*).
-    expect(store).toContain('categories", "?select=slug,name,icon,emoji,img_url,subtitle,sort_order');
+    expect(store).toContain('categories", "?select=slug,name,icon,img_url,subtitle,sort_order'); // sin emoji: no existe en categories (400 en vivo, 14 dic)
     expect(store).toContain('city_categories", "?select=city_slug,category_slug"');
   });
 

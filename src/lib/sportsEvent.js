@@ -295,9 +295,30 @@ export function isFormula1Event(event) {
 
 // La plantilla póster solo entra sin foto: una foto elegida por Jonathan
 // en el picker (o subida por el organizador) siempre se respeta.
+//
+// Caché por título (14 dic 2026, auditoría de regresiones): el
+// listado llama esto en cada render de cada tarjeta y devolvía un
+// objeto nuevo siempre, así que el póster (memoizado) se
+// re-renderizaba entero —rayos con máscara, escudos con
+// drop-shadow— aunque nada hubiera cambiado. El póster solo depende
+// de título/categoría/foto: mismo título (los partidos de una serie
+// y las jornadas comparten «Local vs Visitante — Liga») devuelve el
+// MISMO objeto y React salta la tarjeta. Tope chico: si crece, se
+// vacía y se reconstruye (es barato, ~4 µs medidos).
+const sportsPosterCache = new Map();
 export function sportsPosterForEvent(event) {
   if (!isSportsEvent(event)) return null;
   if (event?.img_url || event?.img) return null;
+  const cacheKey = `${event?.event_category || event?.category || ''}|${event?.title || ''}`;
+  const cachedPoster = sportsPosterCache.get(cacheKey);
+  if (cachedPoster) return cachedPoster;
+  const poster = buildSportsPoster(event);
+  if (sportsPosterCache.size > 400) sportsPosterCache.clear();
+  sportsPosterCache.set(cacheKey, poster);
+  return poster;
+}
+
+function buildSportsPoster(event) {
   const match = parseSportsMatch(event?.title);
   if (match) return { ...match, generic: false };
   const gpName = formula1GrandPrixName(event?.title);

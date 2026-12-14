@@ -129,10 +129,13 @@ describe('H11: la revalidación solo publica lo que cambió', () => {
     expect(store).toContain('sameRows(get().mapPins, initialPins)');
     expect(store).toContain('sameRows(get().cityPins, pins)');
     expect(store).toContain('sameRows(get().events, validEvents)');
-    expect(store).toContain('sameRows(get().experiences, ex)');
-    expect(store).toContain('sameRows(get().raffles, r)');
-    expect(store).toContain('sameRows(get().promos, p)');
-    expect(store).toContain('sameRows(get().coupons, c)');
+    // Fase 2 publica por fuente al llegar (14 dic 2026): el mismo
+    // sameRows, dentro de publishSecondary para las cuatro tablas.
+    expect(store).toContain('if (sameRows(get()[key], rows)) return;');
+    expect(store).toContain("publishSecondary('experiences', 'ex', rows)");
+    expect(store).toContain("publishSecondary('raffles', 'r', rows)");
+    expect(store).toContain("publishSecondary('promos', 'p', rows)");
+    expect(store).toContain("publishSecondary('coupons', 'c', rows)");
     expect(store).toContain('sameRows(get().banners, banners)');
     expect(store).toContain('sameRows(get().cityCats, cc)');
     expect(store).toContain('sameRows(get().cats, cats)');
