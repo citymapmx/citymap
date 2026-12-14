@@ -252,10 +252,45 @@ export function resolveEventShareCardOption(value) {
   );
 }
 
+// Opciones del carrusel para ESTE evento, sin duplicadas (13 dic
+// 2026, Jonathan: «Estas muestran lo mismo borra una y ponle otro
+// nombre a la tarjeta», capturas de Post · Clara y Post · Oscura en
+// un partido). En un deportivo sin foto con póster B/D
+// (partido/serie/Fórmula 1) la tarjeta Post completa ES el póster
+// deportivo, que ya trae su propio fondo: el tema no pinta nada y
+// Post · Oscura y Post · Clara se veían idénticas. Ahí queda UNA
+// sola tarjeta Post, renombrada «Post para Instagram» (el id interno
+// sigue siendo 'post-oscura'), sin mencionar fondo oscuro ni claro.
+// Historia · Oscura/Clara SÍ se ven distintas en deportivos (el
+// fondo y el texto de la tarjeta cambian, el póster va en el hueco
+// de la foto) y en eventos normales clara/oscura también se
+// distinguen en Historia y en Post, así que fuera de ese caso se
+// quedan las 5 opciones de siempre. Si la foto elegida falla al
+// cargar (photoFailed), la tarjeta se genera sin foto y entra el
+// póster deportivo: la duplicada se quita igual.
+export function eventShareCardOptionsForEvent(event, { photoFailed = false } = {}) {
+  const hasPhoto = Boolean(event?.img_url || event?.img) && !photoFailed;
+  if (hasPhoto) return EVENT_SHARE_CARD_OPTION_LIST;
+  const poster = sportsPosterForEvent({ ...event, img_url: null, img: null });
+  if (!poster || poster.generic) return EVENT_SHARE_CARD_OPTION_LIST;
+  return EVENT_SHARE_CARD_OPTION_LIST.filter((o) => o.id !== 'post-clara').map(
+    (o) =>
+      o.id === 'post-oscura'
+        ? {
+            ...o,
+            label: 'Post para Instagram',
+            description:
+              'El póster deportivo completo, para publicar en el feed de Instagram o Facebook y compartir por WhatsApp sin que se recorte.',
+          }
+        : o,
+  );
+}
+
 // Opción con la que abre el carrusel: un partido/serie sin foto abre
-// en Post · Oscura, donde va el póster deportivo B/D completo (13 dic
-// 2026, como antes abría en Post); con foto elegida o evento normal
-// abre en Historia · Oscura, como siempre.
+// en «Post para Instagram» (id 'post-oscura'), donde va el póster
+// deportivo B/D completo (13 dic 2026, como antes abría en Post);
+// con foto elegida o evento normal abre en Historia · Oscura, como
+// siempre.
 export function defaultEventShareCardOptionId(event) {
   const poster = sportsPosterForEvent(event);
   return poster && !poster.generic ? 'post-oscura' : 'historia-oscura';

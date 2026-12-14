@@ -5,6 +5,7 @@ import {
   computeEventShareCardLayout,
   defaultEventShareCardOptionId,
   eventShareCardFileName,
+  eventShareCardOptionsForEvent,
   resolveEventShareCardOption,
   EVENT_SHARE_CARD_FORMAT_LIST,
   EVENT_SHARE_CARD_OPTION_LIST,
@@ -138,7 +139,7 @@ describe('compartir en carrusel: opción inicial', () => {
     expect(defaultEventShareCardOptionId(null)).toBe('historia-oscura');
   });
 
-  it('partido sin foto abre en Post · Oscura (el póster deportivo B/D)', () => {
+  it('partido sin foto abre en «Post para Instagram» (el póster deportivo B/D)', () => {
     expect(defaultEventShareCardOptionId(PARTIDO)).toBe('post-oscura');
   });
 
@@ -161,6 +162,116 @@ describe('compartir en carrusel: opción inicial', () => {
   });
 });
 
+describe('compartir en carrusel: sin tarjetas duplicadas', () => {
+  // 13 dic 2026, Jonathan (capturas): «Estas muestran lo mismo borra
+  // una y ponle otro nombre a la tarjeta». En un deportivo sin foto
+  // Post · Clara y Post · Oscura mostraban el mismo póster B/D.
+  it('deportivo sin foto: 4 opciones, una sola Post renombrada', () => {
+    const options = eventShareCardOptionsForEvent(PARTIDO);
+    expect(options.map((o) => o.id)).toEqual([
+      'historia-oscura',
+      'historia-clara',
+      'post-oscura',
+      'poster-libre',
+    ]);
+    expect(options.map((o) => o.label)).toEqual([
+      'Historia · Oscura',
+      'Historia · Clara',
+      'Post para Instagram',
+      'Póster libre',
+    ]);
+    const post = options.find((o) => o.id === 'post-oscura');
+    expect(post.formatId).toBe('post');
+    expect(post.sizeLabel).toBe('1080 × 1350');
+    expect(post.description).toContain('póster deportivo completo');
+    expect(post.description).toContain('feed de Instagram');
+    expect(post.description).not.toContain('Fondo oscuro');
+    expect(post.description).not.toContain('fondo claro');
+    // La lista base no se muta: el evento normal sigue con sus 5.
+    expect(EVENT_SHARE_CARD_OPTION_LIST).toHaveLength(5);
+    expect(resolveEventShareCardOption('post-oscura').label).toBe('Post · Oscura');
+  });
+
+  it('serie y Fórmula 1 sin foto también quedan con una sola Post', () => {
+    const serie = {
+      ...PARTIDO,
+      title: 'Charros de Jalisco vs Naranjeros de Hermosillo — LMP 2026-27',
+      date: '2026-12-18',
+      end_date: '2026-12-20',
+    };
+    const gp = {
+      ...PARTIDO,
+      title: 'Gran Premio de México 2027 — Fórmula 1',
+    };
+    for (const ev of [serie, gp]) {
+      const labels = eventShareCardOptionsForEvent(ev).map((o) => o.label);
+      expect(labels).toContain('Post para Instagram');
+      expect(labels).not.toContain('Post · Clara');
+      expect(labels).toHaveLength(4);
+    }
+  });
+
+  it('evento normal, deportivo con foto y genérico conservan las 5', () => {
+    const conFoto = { ...PARTIDO, img_url: 'https://example.com/foto.jpg' };
+    const generico = { ...PARTIDO, title: 'Maratón de Guadalajara 2027' };
+    const normalSinFoto = { ...CONCIERTO, img_url: null };
+    for (const ev of [CONCIERTO, normalSinFoto, conFoto, generico, null]) {
+      expect(eventShareCardOptionsForEvent(ev)).toBe(EVENT_SHARE_CARD_OPTION_LIST);
+    }
+  });
+
+  it('si la foto elegida falla, la duplicada se quita igual', () => {
+    const conFoto = { ...PARTIDO, img_url: 'https://example.com/foto.jpg' };
+    const labels = eventShareCardOptionsForEvent(conFoto, {
+      photoFailed: true,
+    }).map((o) => o.label);
+    expect(labels).toContain('Post para Instagram');
+    expect(labels).not.toContain('Post · Clara');
+  });
+
+  it('Historia clara/oscura sí se distinguen en deportivos y normales', () => {
+    // El fondo (y el texto) de la tarjeta cambia con el tema: solo
+    // Post deportivo ignoraba el tema, porque la tarjeta completa
+    // es el póster B/D con su propio fondo.
+    const story = EVENT_SHARE_CARD_FORMAT_LIST.find((f) => f.id === 'story');
+    const post = EVENT_SHARE_CARD_FORMAT_LIST.find((f) => f.id === 'post');
+    for (const ev of [PARTIDO, CONCIERTO]) {
+      const data = buildEventShareCardData(ev, { cityName: 'Zapopan' });
+      const oscura = computeEventShareCardLayout(
+        { ...data, theme: 'oscura' },
+        story,
+      );
+      const clara = computeEventShareCardLayout(
+        { ...data, theme: 'clara' },
+        story,
+      );
+      expect(clara.palette.bg).not.toEqual(oscura.palette.bg);
+      expect(clara.palette.text).not.toBe(oscura.palette.text);
+    }
+    // En Post normal clara/oscura también difieren; en Post
+    // deportivo sin foto el layout es el póster completo y el tema
+    // no pinta nada (por eso esa tarjeta era la duplicada).
+    const normal = buildEventShareCardData(CONCIERTO, { cityName: 'Zapopan' });
+    expect(
+      computeEventShareCardLayout({ ...normal, theme: 'clara' }, post).palette.bg,
+    ).not.toEqual(
+      computeEventShareCardLayout({ ...normal, theme: 'oscura' }, post).palette.bg,
+    );
+    const partido = buildEventShareCardData(PARTIDO, { cityName: 'Zapopan' });
+    const postOscura = computeEventShareCardLayout(
+      { ...partido, theme: 'oscura' },
+      post,
+    );
+    const postClara = computeEventShareCardLayout(
+      { ...partido, theme: 'clara' },
+      post,
+    );
+    expect(postOscura.sportsShare).toBeTruthy();
+    expect(postClara.sportsShare).toEqual(postOscura.sportsShare);
+    expect(postClara.logoWhite).toBe(postOscura.logoWhite);
+  });
+});
+
 describe('compartir en carrusel: cableado de la hoja', () => {
   const sheet = read('../components/EventShareCardSheet.jsx');
 
@@ -175,7 +286,7 @@ describe('compartir en carrusel: cableado de la hoja', () => {
   });
 
   it('el carrusel desliza, sigue al dedo y da la vuelta con clones', () => {
-    expect(sheet).toContain('EVENT_SHARE_CARD_OPTION_LIST');
+    expect(sheet).toContain('eventShareCardOptionsForEvent(event, { photoFailed })');
     expect(sheet).toContain('Desliza para ver las opciones');
     expect(sheet).toContain('onCarouselPointerDown');
     expect(sheet).toContain('onCarouselPointerMove');
@@ -184,6 +295,13 @@ describe('compartir en carrusel: cableado de la hoja', () => {
     expect(sheet).toContain('goOption(start.dx < 0 ? 1 : -1)');
     // Pista con clones en los extremos (bucle sin barrer hacia atrás).
     expect(sheet).toContain('trackSlides');
+    expect(sheet).toContain('...options.map(slideFor)');
+    expect(sheet).toContain('{options.map((o, n) => (');
+    expect(sheet).not.toContain('EVENT_SHARE_CARD_OPTION_LIST');
+    // Selección por id: si Post · Clara desaparece (foto fallida),
+    // la visible cae en «Post para Instagram», sin saltar de tarjeta.
+    expect(sheet).toContain('selectedOptionId');
+    expect(sheet).toContain("options.findIndex((o) => o.id === 'post-oscura')");
     expect(sheet).toContain('translateX(${-trackPos * PREVIEW_W');
     expect(sheet).toContain('aria-roledescription="carrusel"');
   });
@@ -217,7 +335,7 @@ describe('compartir en carrusel: cableado de la hoja', () => {
   });
 
   it('la opción visible es la que se comparte; imagen y enlace se quedan', () => {
-    expect(sheet).toContain('const option = EVENT_SHARE_CARD_OPTION_LIST[optionIndex]');
+    expect(sheet).toContain('const option = options[optionIndex]');
     expect(sheet).toContain('defaultEventShareCardOptionId(event)');
     expect(sheet).toContain('exportEventShareCardPng(dataToExport, format)');
     expect(sheet).toContain('eventShareCardFileName(event, format, style)');
