@@ -51,7 +51,7 @@ export default function Footer() {
       paddingBottom: 'calc(57px + env(safe-area-inset-bottom, 8px) + 16px)',
       borderTop: `1px solid ${dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'}`,
       marginTop: 32,
-      background: dark ? T.white : '#F9FAFB',
+      background: T.white,
       textAlign: 'center'
     }}>
       <div style={{ maxWidth: 800, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 24, marginBottom: 28, alignItems: 'center' }}>
@@ -72,7 +72,7 @@ export default function Footer() {
                 aria-label={s.name}
                 style={{
                   width: 32, height: 32, borderRadius: '50%',
-                  background: dark ? 'rgba(255,255,255,0.1)' : '#E5E7EB',
+                  background: dark ? 'rgba(255,255,255,0.1)' : '#E4E4E7',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   color: T.text,
                   transition: 'all .2s',
@@ -140,7 +140,7 @@ export default function Footer() {
         borderTop: `1px solid ${dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'}`,
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8
       }}>
-        <div style={{ fontSize: 12, color: dark ? 'rgba(255,255,255,0.4)' : '#6B7280', fontWeight: 500 }}>
+        <div style={{ fontSize: 12, color: dark ? 'rgba(255,255,255,0.4)' : '#71717A', fontWeight: 500 }}>
           © {new Date().getFullYear()} CityMap. {t("derechos_reservados", "Todos los derechos reservados.")}
         </div>
       </div>

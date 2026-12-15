@@ -14,10 +14,10 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 // Revista/Tours llevaban saturate extra. Todo eso pasa al cristal
 // exacto de abajo, sin tocar geometría del hero ni prefijo de país.
 describe('barra de arriba de cristal como la de abajo', () => {
-  it('el fondo superior es idéntico al de BottomNav en claro y oscuro', () => {
+  it('la barra inferior lleva el 0.94 de la preview B y la superior el cristal 0.82 que deja ver la aurora', () => {
     const nav = read('../components/BottomNav.jsx');
-    expect(nav).toContain('background: dark ? "rgba(6,11,20,0.82)" : "rgba(255,255,255,0.82)"');
-    expect(glassTopBarBackground(true)).toBe('rgba(6,11,20,0.82)');
+    expect(nav).toContain('background: dark ? "rgba(24,24,27,0.94)" : "rgba(255,255,255,0.94)"');
+    expect(glassTopBarBackground(true)).toBe('rgba(24,24,27,0.82)');
     expect(glassTopBarBackground(false)).toBe('rgba(255,255,255,0.82)');
     // T.glassBg (encabezados de sección) es el mismo fondo.
     expect(getT(true).glassBg).toBe(glassTopBarBackground(true));

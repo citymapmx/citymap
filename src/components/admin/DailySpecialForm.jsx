@@ -101,10 +101,10 @@ export default function DailySpecialForm({ data, onToast }) {
   const inputStyle = {
     width: '100%',
     padding: '11px 12px',
-    border: '1.5px solid #E4E8E4',
+    border: '1.5px solid #E4E4E7',
     borderRadius: 10,
     fontSize: 13,
-    color: '#0F1A14',
+    color: '#18181B',
     background: '#fff',
     fontFamily: 'inherit',
   };
@@ -119,10 +119,10 @@ export default function DailySpecialForm({ data, onToast }) {
         boxShadow: '0 2px 8px rgba(0,0,0,.05)',
       }}
     >
-      <div className="text-base" style={{ fontWeight: 800, color: '#0F1A14', marginBottom: 4 }}>
+      <div className="text-base" style={{ fontWeight: 800, color: '#18181B', marginBottom: 4 }}>
         Menú del día — hoy {today}
       </div>
-      <p className="text-sm" style={{ color: '#5A6872', margin: '0 0 12px 0' }}>
+      <p className="text-sm" style={{ color: '#71717A', margin: '0 0 12px 0' }}>
         El especial aparece en el inicio de la ciudad del negocio. Solo negocios con plan de
         pago.
       </p>
@@ -148,7 +148,7 @@ export default function DailySpecialForm({ data, onToast }) {
             className="text-xs"
             style={{
               fontWeight: 700,
-              color: '#5A6872',
+              color: '#71717A',
               textTransform: 'uppercase',
               letterSpacing: 0.8,
               display: 'block',
@@ -181,7 +181,7 @@ export default function DailySpecialForm({ data, onToast }) {
             className="text-xs"
             style={{
               fontWeight: 700,
-              color: '#5A6872',
+              color: '#71717A',
               textTransform: 'uppercase',
               letterSpacing: 0.8,
               display: 'block',
@@ -202,7 +202,7 @@ export default function DailySpecialForm({ data, onToast }) {
             className="text-xs"
             style={{
               fontWeight: 700,
-              color: '#5A6872',
+              color: '#71717A',
               textTransform: 'uppercase',
               letterSpacing: 0.8,
               display: 'block',
@@ -223,7 +223,7 @@ export default function DailySpecialForm({ data, onToast }) {
             className="text-xs"
             style={{
               fontWeight: 700,
-              color: '#5A6872',
+              color: '#71717A',
               textTransform: 'uppercase',
               letterSpacing: 0.8,
               display: 'block',
@@ -245,7 +245,7 @@ export default function DailySpecialForm({ data, onToast }) {
             disabled={saving}
             style={{
               padding: '10px 20px',
-              background: '#1A7A5E',
+              background: '#18181B',
               color: '#fff',
               border: 'none',
               borderRadius: 10,
@@ -262,7 +262,7 @@ export default function DailySpecialForm({ data, onToast }) {
       </div>
       {todays && todays.length > 0 && (
         <div style={{ marginTop: 14 }}>
-          <div className="text-sm" style={{ fontWeight: 800, color: '#0F1A14', marginBottom: 6 }}>
+          <div className="text-sm" style={{ fontWeight: 800, color: '#18181B', marginBottom: 6 }}>
             Especiales de hoy ({todays.length})
           </div>
           {todays.map((s) => (
@@ -274,8 +274,8 @@ export default function DailySpecialForm({ data, onToast }) {
                 alignItems: 'center',
                 gap: 8,
                 padding: '8px 0',
-                borderTop: '1px solid #F3F4F6',
-                color: '#0F1A14',
+                borderTop: '1px solid #E4E4E7',
+                color: '#18181B',
               }}
             >
               <span style={{ flex: 1, minWidth: 0 }}>

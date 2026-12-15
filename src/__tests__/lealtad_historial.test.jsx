@@ -36,7 +36,7 @@ import LoyaltyConfirmSheet from '../components/loyalty/LoyaltyConfirmSheet.jsx';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-const T = { bg: '#fff', text: '#111', sub: '#666', border: '#e5e7eb', surface: '#fff' };
+const T = { bg: '#fff', text: '#111', sub: '#666', border: '#E4E4E7', surface: '#fff' };
 
 describe('lealtad: fecha y hora exactas del historial', () => {
   it('formatea fecha y hora en español', () => {

@@ -92,7 +92,7 @@ export default function WalletView({ T, dark, user, setShowAuth }) {
 
   useEffect(() => { load(); }, [load]);
 
-  const bg = dark ? '#0f172a' : '#ffffff';
+  const bg = dark ? '#18181B' : '#ffffff';
   const text = T?.text || '#111';
   const sub = T?.sub || '#888';
   const cardBg = T?.bg || '#fff';
@@ -146,7 +146,7 @@ export default function WalletView({ T, dark, user, setShowAuth }) {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {suggestions.map(({ card, biz }) => (
-                <div key={card.id} onClick={() => navigate(`/lealtad/${biz.id}`)} style={{ background: cardBg, borderRadius: 16, padding: 16, display: 'flex', alignItems: 'center', gap: 16, boxShadow: '0 2px 12px rgba(0,0,0,0.04)', border: `1px solid ${dark ? '#333' : '#E2E8F0'}`, cursor: 'pointer' }}>
+                <div key={card.id} onClick={() => navigate(`/lealtad/${biz.id}`)} style={{ background: cardBg, borderRadius: 16, padding: 16, display: 'flex', alignItems: 'center', gap: 16, boxShadow: '0 2px 12px rgba(0,0,0,0.04)', border: `1px solid ${dark ? '#333' : '#E4E4E7'}`, cursor: 'pointer' }}>
                   <div style={{ width: 56, height: 56, borderRadius: '50%', background: card.bg_color, padding: 2, flexShrink: 0, overflow: 'hidden' }}>
                     {card.logo_url ? <img src={card.logo_url} style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: 'rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon name="award" size={20} color={card.text_color} /></div>}
                   </div>

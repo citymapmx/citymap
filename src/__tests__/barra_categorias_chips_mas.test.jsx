@@ -23,21 +23,21 @@ describe('barra de categorías: chips con Más (variante 12)', () => {
     expect(hero).toContain('gap: 8');
   });
 
-  it('los chips llevan los tokens exactos de la maqueta', () => {
+  it('los chips llevan los tokens neutros B (superficie, borde y texto de la preview)', () => {
     expect(hero).toContain('minHeight: 36');
     expect(hero).toContain('padding: "0 14px"');
     expect(hero).toContain('gap: 7');
     expect(hero).toContain('borderRadius: 999');
-    expect(hero).toContain('"#dadce0"');
-    expect(hero).toContain('"#1f1f1f"');
+    expect(hero).toContain('border: `1px solid ${isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#3F3F46" : "#E4E4E7")}`');
+    expect(hero).toContain('(dark ? "#FAFAFA" : "#18181B")');
     expect(hero).toContain('<Icon name={categoryIcon(c.id)} size={16} />');
     // Sin color propio en el icono: hereda el de la categoría.
     expect(hero).not.toMatch(/<Icon name=\{categoryIcon\(c\.id\)\} size=\{16\} color=/);
   });
 
-  it('la activa se invierte a negro #111 con texto blanco y peso 700', () => {
-    expect(hero).toContain('background: isActive ? (dark ? "#FFFFFF" : "#111111")');
-    expect(hero).toContain('color: isActive ? (dark ? "#111111" : "#FFFFFF")');
+  it('la activa invierte texto/fondo de la preview B y lleva peso 700', () => {
+    expect(hero).toContain('background: isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#27272A" : "#FFFFFF")');
+    expect(hero).toContain('color: isActive ? (dark ? "#18181B" : "#F4F4F5") : (dark ? "#FAFAFA" : "#18181B")');
     expect(hero).toContain('fontWeight: isActive ? 700 : 600');
     // Sin subrayado ni opacidad al 60%: la activa es la píldora negra.
     expect(hero).not.toContain('borderBottom');

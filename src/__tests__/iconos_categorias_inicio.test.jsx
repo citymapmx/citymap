@@ -73,8 +73,8 @@ describe('categorías del inicio: iconos de línea variante A', () => {
     // con la 12: la activa es una píldora negra #111 con texto blanco;
     // en oscuro se invierte (blanca con texto #111).
     expect(hero).not.toContain('borderBottom');
-    expect(hero).toContain('background: isActive ? (dark ? "#FFFFFF" : "#111111")');
-    expect(hero).toContain('color: isActive ? (dark ? "#111111" : "#FFFFFF")');
+    expect(hero).toContain('background: isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#27272A" : "#FFFFFF")');
+    expect(hero).toContain('color: isActive ? (dark ? "#18181B" : "#F4F4F5") : (dark ? "#FAFAFA" : "#18181B")');
     expect(hero).toContain('overflowX: "auto"');
     expect(hero).toContain('aria-current={isActive ? "page" : undefined}');
   });

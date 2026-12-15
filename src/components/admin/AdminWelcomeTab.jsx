@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 
 export default function AdminWelcomeTab({ setTab, onPreloadTab, T }) {
   // Vive sobre la cáscara clara fija del admin: paleta clara local en oscuro.
-  const LT = T.dark ? { text: "#0F1A14", sub: "#5A6872", border: "#E5E7EB", white: "#FFFFFF", bg: "#FFFFFF" } : T;
+  const LT = T.dark ? { text: "#18181B", sub: "#71717A", border: "#E4E4E7", white: "#FFFFFF", bg: "#FFFFFF" } : { ...T, bg: "#FFFFFF" };
   const [time, setTime] = useState(new Date());
 
   useEffect(() => {

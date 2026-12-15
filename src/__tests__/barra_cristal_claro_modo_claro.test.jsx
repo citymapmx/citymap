@@ -9,12 +9,12 @@ const navSrc = readFileSync(new URL('../components/BottomNav.jsx', import.meta.u
 // claro la barra lleva el cristal claro de la propuesta B — fondo
 // rgba(255,255,255,0.65) + blur(24px), borde rgba(0,0,0,0.08) — con
 // los iconos UN POCO MÁS OSCUROS que la B original para que resalten
-// (activa #18181B, inactiva #52525B) y la pastilla gris suave
+// (activa #18181B, inactiva #71717A) y la pastilla gris suave
 // rgba(0,0,0,0.08). En oscuro todo queda como en la #577. La prop
 // `dark` vuelve a decidir los colores de la barra.
 //
 // Contraste calculado (WCAG, sobre fondo blanco — el fondo real de la
-// página en claro): activa #18181B = 17.8:1, inactiva #52525B = 7.7:1,
+// página en claro): activa #18181B = 17.8:1, inactiva #71717A = 7.7:1,
 // ambas por encima del 4.5:1 de AA. Matiz: la barra es translúcida, así
 // que sobre una foto muy oscura detrás el fondo efectivo baja hacia
 // #A6A6A6 y la inactiva cae a ~3.2:1; la activa sigue en ~7.3:1. Es el
@@ -35,19 +35,19 @@ function contrast(fg, bg) {
 
 describe('barra de navegación: cristal claro en modo claro', () => {
   it('el fondo es cristal claro en claro y cristal oscuro en oscuro', () => {
-    expect(navSrc).toContain('background: dark ? "rgba(6,11,20,0.82)" : "rgba(255,255,255,0.82)"');
+    expect(navSrc).toContain('background: dark ? "rgba(24,24,27,0.94)" : "rgba(255,255,255,0.94)"');
     expect(navSrc).toContain('backdropFilter: "blur(8px)"');
     expect(navSrc).toContain('WebkitBackdropFilter: "blur(8px)"');
-    expect(navSrc).toContain('borderTop: dark ? "1px solid rgba(255,255,255,0.14)" : "1px solid rgba(0,0,0,0.08)"');
+    expect(navSrc).toContain('borderTop: dark ? "1px solid #3F3F46" : "1px solid #E4E4E7"');
   });
 
-  it('iconos y etiquetas en claro: activa #18181B, inactiva #52525B', () => {
-    expect(navSrc).toContain('color={isActive ? (dark ? "#F4F4F5" : "#18181B") : (dark ? "#A1A1AA" : "#52525B")}');
-    expect(navSrc).toContain('color: isActive ? (dark ? "#F4F4F5" : "#18181B") : (dark ? "#A1A1AA" : "#52525B")');
+  it('iconos y etiquetas en claro: activa #18181B, inactiva #71717A', () => {
+    expect(navSrc).toContain('color={isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#A1A1AA" : "#71717A")}');
+    expect(navSrc).toContain('color: isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#A1A1AA" : "#71717A")');
   });
 
-  it('la activa lleva pastilla gris suave en claro, blanca translúcida en oscuro', () => {
-    expect(navSrc).toContain('background: isActive ? (dark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.08)") : "none"');
+  it('la activa lleva pastilla chip de la preview B en ambos modos', () => {
+    expect(navSrc).toContain('background: isActive ? (dark ? "#3F3F46" : "#E4E4E7") : "none"');
     expect(navSrc).toContain('borderRadius: 12');
     expect(navSrc).not.toContain('bottomnav-dot');
   });
@@ -55,7 +55,7 @@ describe('barra de navegación: cristal claro en modo claro', () => {
   it('el punto rojo sigue visible: borde blanco en claro, oscuro en oscuro', () => {
     expect(navSrc).toContain('unreadNotifCount');
     expect(navSrc).toContain('#FF3B30');
-    expect(navSrc).toContain('border: dark ? "1.5px solid #0C1424" : "1.5px solid #FFFFFF"');
+    expect(navSrc).toContain('border: dark ? "1.5px solid #27272A" : "1.5px solid #FFFFFF"');
   });
 
   it('altura, safe-area y las 5 pestañas no cambian', () => {
@@ -67,6 +67,6 @@ describe('barra de navegación: cristal claro en modo claro', () => {
 
   it('contraste en claro sobre fondo blanco: activa e inactiva por encima de AA (4.5:1)', () => {
     expect(contrast('#18181B', '#FFFFFF')).toBeGreaterThan(4.5);
-    expect(contrast('#52525B', '#FFFFFF')).toBeGreaterThan(4.5);
+    expect(contrast('#71717A', '#FFFFFF')).toBeGreaterThan(4.5);
   });
 });

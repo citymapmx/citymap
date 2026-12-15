@@ -154,7 +154,7 @@ export default function PrivateEventRsvp({ event, T, dark, luma, toast$, onCount
                   flex: 1, padding: '10px 0', borderRadius: 10, fontSize: 13, fontWeight: 700,
                   // Rediseño Luma en claro: la opción elegida va en negro
                   // (botón principal), las demás en gris muy claro.
-                  border: luma ? (status === opt.value ? '1.5px solid #000000' : '1.5px solid #E5E7EB') : `1.5px solid ${status === opt.value ? T.green : T.border}`,
+                  border: luma ? (status === opt.value ? '1.5px solid #000000' : '1.5px solid #E4E4E7') : `1.5px solid ${status === opt.value ? T.green : T.border}`,
                   background: luma ? (status === opt.value ? '#000000' : '#F8FAF9') : (status === opt.value ? T.greenL : T.white),
                   color: luma ? (status === opt.value ? '#FFFFFF' : T.sub) : (status === opt.value ? T.green : T.sub),
                   cursor: 'pointer', fontFamily: 'inherit',
@@ -203,7 +203,7 @@ export default function PrivateEventRsvp({ event, T, dark, luma, toast$, onCount
             </div>
             <span style={{
               fontSize: 11, fontWeight: 800, padding: '3px 10px', borderRadius: 9999,
-              background: row.status === 'voy' ? T.greenL : row.status === 'quizas' ? '#FEF3C7' : (dark ? 'rgba(255,255,255,0.06)' : '#F1F5F9'),
+              background: row.status === 'voy' ? T.greenL : row.status === 'quizas' ? '#FEF3C7' : (dark ? 'rgba(255,255,255,0.06)' : '#E4E4E7'),
               color: row.status === 'voy' ? T.green : row.status === 'quizas' ? '#92400E' : T.sub,
             }}>
               {pillLabel(row)}

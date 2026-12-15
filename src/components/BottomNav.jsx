@@ -8,17 +8,14 @@ import { useShallow } from 'zustand/react/shallow';
 
 export default function BottomNav({ dark, navigate, onPreloadTab }) {
   const location = useLocation();
-  // Propuesta A elegida por Jonathan (3 dic 2026): cristal oscuro en
-  // modo oscuro, con los mismos valores del buscador del hero (PR #559):
-  // fondo rgba(6,11,20,0.82) + blur(8px) (cristal leve; tono del recuadro de Eventos en todas las secciones, 13 dic 2026),
-  // borde rgba(255,255,255,0.14),
-  // texto #F4F4F5 e inactivo #A1A1AA (PR #577). Corrección de Jonathan
-  // 3 dic 22:08: en modo CLARO la barra era oscura; ahí lleva el
-  // cristal claro de la propuesta B (fondo rgba(255,255,255,0.82) +
-  // blur 8 px, borde rgba(0,0,0,0.08)) con los iconos UN POCO MÁS
-  // OSCUROS que la B para que resalten (activa #18181B, inactiva
-  // #52525B) y la pastilla gris suave rgba(0,0,0,0.08). La prop `dark`
-  // vuelve a decidir los colores de la barra.
+  // Opción B neutra «Gris suave / Grafito» (15 dic 2026, elección de
+  // Jonathan en la preview de colores): barra con los valores
+  // exactos de la preview — fondo rgba(24,24,27,0.94) en oscuro y
+  // rgba(255,255,255,0.94) en claro, borde #3F3F46 / #E4E4E7,
+  // pastilla activa chip #3F3F46 / #E4E4E7, activa #FAFAFA /
+  // #18181B e inactiva muted #A1A1AA / #71717A. El blur se queda en
+  // 8 px (la preview usa 14): mismo cristal leve de siempre para no
+  // encarecer el repintado en teléfonos modestos.
   const { t } = useTranslation();
   const { mapFullScreen, unreadNotifCount, unreadAdminNotifCount } = useUIStore(useShallow(s => ({ mapFullScreen: s.mapFullScreen, unreadNotifCount: s.unreadNotifCount, unreadAdminNotifCount: s.unreadAdminNotifCount })));
   const { user, setShowAuth } = useAuthStore(useShallow(s => ({ user: s.user, setShowAuth: s.setShowAuth })));
@@ -29,7 +26,7 @@ export default function BottomNav({ dark, navigate, onPreloadTab }) {
   const p = location.pathname;
 
   return (
-    <nav style={{ position: "fixed", bottom: 0, left: 0, right: 0, width: "100%", height: "calc(57px + env(safe-area-inset-bottom, 8px))", boxSizing: "border-box", background: dark ? "rgba(6,11,20,0.82)" : "rgba(255,255,255,0.82)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", borderTop: dark ? "1px solid rgba(255,255,255,0.14)" : "1px solid rgba(0,0,0,0.08)", display: "flex", alignItems: "center", justifyContent: "space-around", padding: "4px 12px", paddingBottom: "calc(4px + env(safe-area-inset-bottom, 8px))", zIndex: 50, boxShadow: "0 -4px 20px rgba(0,0,0,0.15)" }}>
+    <nav style={{ position: "fixed", bottom: 0, left: 0, right: 0, width: "100%", height: "calc(57px + env(safe-area-inset-bottom, 8px))", boxSizing: "border-box", background: dark ? "rgba(24,24,27,0.94)" : "rgba(255,255,255,0.94)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", borderTop: dark ? "1px solid #3F3F46" : "1px solid #E4E4E7", display: "flex", alignItems: "center", justifyContent: "space-around", padding: "4px 12px", paddingBottom: "calc(4px + env(safe-area-inset-bottom, 8px))", zIndex: 50, boxShadow: "0 -4px 20px rgba(0,0,0,0.15)" }}>
       {[{ id: "home", icon: "home", label: t("inicio", "Inicio") }, { id: "mis-planes", icon: "newspaper", label: t("menu_revista", "Revista") }, { id: "map", icon: "map_svg", label: t("mapa", "Mapa") }, { id: "eventos", icon: "ticket", label: t("eventos", "Eventos") }, { id: "account", icon: "user", label: t("mi_perfil", "Mi Perfil") }].map(n => {
         let isActive = false;
         // INICIO-R11 (4 dic 2026): «Inicio» quedaba activo en /negocios,
@@ -44,17 +41,17 @@ export default function BottomNav({ dark, navigate, onPreloadTab }) {
         else if (n.id === "mis-planes") isActive = p.startsWith("/revista") || p.startsWith("/mis-planes") || p.startsWith("/experiencias");
         else if (n.id === "account") isActive = p.startsWith("/cuenta");
         
-        return <m.button whileTap={{ scale: 0.96 }} key={n.id} aria-label={n.label} aria-current={isActive ? 'page' : undefined} onPointerDown={() => onPreloadTab?.(n.id)} onClick={() => { if (n.id === "account" && !user) { setShowAuth(true); return; } navigate(n.id); }} style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 2, padding: "4px 10px", background: isActive ? (dark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.08)") : "none", borderRadius: 12, border: "none", cursor: "pointer", fontFamily: "inherit", minWidth: 48, minHeight: 48 }}>
+        return <m.button whileTap={{ scale: 0.96 }} key={n.id} aria-label={n.label} aria-current={isActive ? 'page' : undefined} onPointerDown={() => onPreloadTab?.(n.id)} onClick={() => { if (n.id === "account" && !user) { setShowAuth(true); return; } navigate(n.id); }} style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 2, padding: "4px 10px", background: isActive ? (dark ? "#3F3F46" : "#E4E4E7") : "none", borderRadius: 12, border: "none", cursor: "pointer", fontFamily: "inherit", minWidth: 48, minHeight: 48 }}>
           <div style={{ position: "relative", zIndex: 1, transform: isActive ? "scale(1.2)" : "scale(1)", transition: "transform .2s ease-out", display: 'flex', alignItems: 'center', justifyContent: 'center', height: 24 }}>
-            <Icon name={n.icon} size={20} color={isActive ? (dark ? "#F4F4F5" : "#18181B") : (dark ? "#A1A1AA" : "#52525B")} sw={isActive ? 2.2 : 1.8} />
+            <Icon name={n.icon} size={20} color={isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#A1A1AA" : "#71717A")} sw={isActive ? 2.2 : 1.8} />
             {/* Punto rojo: notificaciones personales sin leer o, para
                 el admin, actividad de «Notificaciones de Admin» sin
                 ver desde la última apertura (11 dic 2026). */}
             {n.id === "account" && user && (unreadNotifCount > 0 || unreadAdminNotifCount > 0) && (
-              <span role="status" aria-label={unreadAdminNotifCount > 0 && unreadNotifCount === 0 ? `${unreadAdminNotifCount} notificaciones de admin sin ver` : `${unreadNotifCount} notificaciones sin leer`} style={{ position: "absolute", top: -2, right: -6, width: 8, height: 8, borderRadius: "50%", background: "#FF3B30", border: dark ? "1.5px solid #0C1424" : "1.5px solid #FFFFFF", zIndex: 2 }} />
+              <span role="status" aria-label={unreadAdminNotifCount > 0 && unreadNotifCount === 0 ? `${unreadAdminNotifCount} notificaciones de admin sin ver` : `${unreadNotifCount} notificaciones sin leer`} style={{ position: "absolute", top: -2, right: -6, width: 8, height: 8, borderRadius: "50%", background: "#FF3B30", border: dark ? "1.5px solid #27272A" : "1.5px solid #FFFFFF", zIndex: 2 }} />
             )}
           </div>
-          <span className="text-micro" style={{ position: "relative", zIndex: 1, fontWeight: isActive ? 800 : 600, color: isActive ? (dark ? "#F4F4F5" : "#18181B") : (dark ? "#A1A1AA" : "#52525B"), whiteSpace: "nowrap", transition: "color .2s" }}>{n.label}</span>
+          <span className="text-micro" style={{ position: "relative", zIndex: 1, fontWeight: isActive ? 800 : 600, color: isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#A1A1AA" : "#71717A"), whiteSpace: "nowrap", transition: "color .2s" }}>{n.label}</span>
         </m.button>;
       })}
     </nav>

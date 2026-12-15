@@ -172,7 +172,7 @@ export default function ScanView({ user, T, dark, setShowAuth }) {
     setStamping(false);
   };
 
-  const bg = dark ? '#0f172a' : '#f4f7f9';
+  const bg = dark ? '#18181B' : '#f4f7f9';
   const text = T?.text || '#111';
 
   if (!user) {
@@ -234,14 +234,14 @@ export default function ScanView({ user, T, dark, setShowAuth }) {
             isla clara fija; el ámbar #D97706 de «Premio Alcanzado» (12 px)
             quedaba a 2.86:1. En oscuro la caja usa el tema y el ámbar
             pasa a #FBBF24 (9.39:1 sobre #232326); en claro igual que antes. */}
-        <div style={{ margin: "32px 0", padding: "20px", background: dark ? (T?.surface || T?.card) : (isCompleted ? "#FEF3C7" : "#F8FAFC"), borderRadius: 16, border: dark ? `1px solid ${T?.border}` : `1px solid ${isCompleted ? "#FDE68A" : "#E2E8F0"}` }}>
-          <div style={{ fontSize: 12, color: isCompleted ? (dark ? "#FBBF24" : "#D97706") : (dark ? T?.sub : "#64748B"), fontWeight: 800, textTransform: "uppercase", letterSpacing: 1 }}>
+        <div style={{ margin: "32px 0", padding: "20px", background: dark ? (T?.surface || T?.card) : (isCompleted ? "#FEF3C7" : "#F4F4F5"), borderRadius: 16, border: dark ? `1px solid ${T?.border}` : `1px solid ${isCompleted ? "#FDE68A" : "#E4E4E7"}` }}>
+          <div style={{ fontSize: 12, color: isCompleted ? (dark ? "#FBBF24" : "#D97706") : (dark ? T?.sub : "#71717A"), fontWeight: 800, textTransform: "uppercase", letterSpacing: 1 }}>
             {isCompleted ? "Premio Alcanzado" : "Progreso actual"}
           </div>
-          <div style={{ fontSize: 40, fontWeight: 900, color: isCompleted ? (dark ? "#FBBF24" : "#D97706") : (dark ? T?.text : "#0F172A"), margin: "8px 0" }}>
+          <div style={{ fontSize: 40, fontWeight: 900, color: isCompleted ? (dark ? "#FBBF24" : "#D97706") : (dark ? T?.text : "#18181B"), margin: "8px 0" }}>
             {member.stamps} / {stampsRequired}
           </div>
-          <div style={{ fontSize: 14, color: isCompleted ? (dark ? "#FBBF24" : "#D97706") : (dark ? T?.sub : "#64748B"), fontWeight: 600 }}>
+          <div style={{ fontSize: 14, color: isCompleted ? (dark ? "#FBBF24" : "#D97706") : (dark ? T?.sub : "#71717A"), fontWeight: 600 }}>
             {isCompleted ? "El cliente tiene derecho a canjear su premio." : "Faltan " + (stampsRequired - member.stamps) + " sellos para el premio."}
           </div>
         </div>

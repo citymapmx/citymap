@@ -427,7 +427,7 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
         className="scale-in-center"
         onClick={(e) => e.stopPropagation()}
         style={{
-          background: dark ? '#16233A' : '#FFFFFF',
+          background: dark ? '#27272A' : '#FFFFFF',
           width: 'calc(100vw - 32px)',
           maxWidth: 460,
           borderRadius: 24,
@@ -748,7 +748,7 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
           style={{
             marginTop: 6,
             paddingTop: 10,
-            borderTop: `1px solid ${dark ? '#22314D' : '#E4E4E7'}`,
+            borderTop: `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}`,
           }}
         >
           <button

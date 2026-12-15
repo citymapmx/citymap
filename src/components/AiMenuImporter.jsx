@@ -171,7 +171,7 @@ export default function AiMenuImporter({ onImport, bizType }) {
 
   if (step === 'preview' && editedResult) {
     return (
-      <div style={{ background: '#fff', borderRadius: 12, border: '1.5px solid #E4E8E4', overflow: 'hidden' }}>
+      <div style={{ background: '#fff', borderRadius: 12, border: '1.5px solid #E4E4E7', overflow: 'hidden' }}>
         {/* Header */}
         <div style={{ background: 'linear-gradient(135deg, #7C3AED, #4F46E5)', padding: '14px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
@@ -187,33 +187,33 @@ export default function AiMenuImporter({ onImport, bizType }) {
         <div style={{ maxHeight: 420, overflowY: 'auto', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 16 }}>
           {editedResult.categories.map((cat, catIdx) => (
             <div key={catIdx}>
-              <div style={{ fontSize: 11, fontWeight: 800, color: '#7C3AED', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 8, borderBottom: '1px solid #F3F4F6', paddingBottom: 6 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: '#7C3AED', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 8, borderBottom: '1px solid #E4E4E7', paddingBottom: 6 }}>
                 📂 {cat.name} ({cat.items.length} items)
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {cat.items.map((item, itemIdx) => (
-                  <div key={itemIdx} style={{ display: 'flex', gap: 8, alignItems: 'center', background: '#F9FAFB', borderRadius: 8, padding: '8px 10px', border: '1px solid #E4E8E4' }}>
+                  <div key={itemIdx} style={{ display: 'flex', gap: 8, alignItems: 'center', background: '#F4F4F5', borderRadius: 8, padding: '8px 10px', border: '1px solid #E4E4E7' }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <input
                         value={item.name}
                         onChange={e => updateItemName(catIdx, itemIdx, e.target.value)}
-                        style={{ width: '100%', border: 'none', background: 'transparent', fontWeight: 700, fontSize: 12, color: '#0F1A14', outline: 'none', padding: 0 }}
+                        style={{ width: '100%', border: 'none', background: 'transparent', fontWeight: 700, fontSize: 12, color: '#18181B', outline: 'none', padding: 0 }}
                         placeholder="Nombre del producto"
                       />
                       <input
                         value={item.description || ''}
                         onChange={e => updateItemDesc(catIdx, itemIdx, e.target.value)}
-                        style={{ width: '100%', border: 'none', background: 'transparent', fontSize: 11, color: '#5A6872', outline: 'none', padding: 0, marginTop: 2 }}
+                        style={{ width: '100%', border: 'none', background: 'transparent', fontSize: 11, color: '#71717A', outline: 'none', padding: 0, marginTop: 2 }}
                         placeholder="Descripción (opcional)"
                       />
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
-                      <span style={{ fontSize: 12, color: '#5A6872' }}>$</span>
+                      <span style={{ fontSize: 12, color: '#71717A' }}>$</span>
                       <input
                         type="number"
                         value={item.price ?? ''}
                         onChange={e => updateItemPrice(catIdx, itemIdx, e.target.value)}
-                        style={{ width: 60, border: '1px solid #E4E8E4', borderRadius: 6, padding: '4px 6px', fontSize: 12, fontWeight: 700, color: '#0F1A14', background: '#fff', textAlign: 'right', outline: 'none' }}
+                        style={{ width: 60, border: '1px solid #E4E4E7', borderRadius: 6, padding: '4px 6px', fontSize: 12, fontWeight: 700, color: '#18181B', background: '#fff', textAlign: 'right', outline: 'none' }}
                         placeholder="Precio"
                       />
                     </div>
@@ -228,8 +228,8 @@ export default function AiMenuImporter({ onImport, bizType }) {
         </div>
 
         {/* Confirm */}
-        <div style={{ padding: '12px 14px', borderTop: '1px solid #E4E8E4', background: '#F9FAFB', display: 'flex', gap: 8 }}>
-          <button onClick={handleReset} style={{ flex: 1, background: 'transparent', border: '1px solid #E4E8E4', borderRadius: 10, padding: '10px', fontSize: 13, fontWeight: 700, color: '#5A6872', cursor: 'pointer' }}>
+        <div style={{ padding: '12px 14px', borderTop: '1px solid #E4E4E7', background: '#F4F4F5', display: 'flex', gap: 8 }}>
+          <button onClick={handleReset} style={{ flex: 1, background: 'transparent', border: '1px solid #E4E4E7', borderRadius: 10, padding: '10px', fontSize: 13, fontWeight: 700, color: '#71717A', cursor: 'pointer' }}>
             Descartar
           </button>
           <button onClick={handleConfirm} style={{ flex: 2, background: 'linear-gradient(135deg, #7C3AED, #4F46E5)', border: 'none', borderRadius: 10, padding: '10px', fontSize: 13, fontWeight: 800, color: '#fff', cursor: 'pointer', boxShadow: '0 4px 12px rgba(124,58,237,0.3)' }}>
@@ -258,7 +258,7 @@ export default function AiMenuImporter({ onImport, bizType }) {
           width: '100%',
           padding: '16px',
           background: '#FFFFFF',
-          border: '1px solid #E2E8F0',
+          border: '1px solid #E4E4E7',
           borderRadius: 12,
           cursor: 'pointer',
           display: 'flex',
@@ -270,13 +270,13 @@ export default function AiMenuImporter({ onImport, bizType }) {
       >
         <div style={{ fontSize: 24, flexShrink: 0 }}>🤖</div>
         <div>
-          <div style={{ fontWeight: 700, fontSize: 14, color: '#0F172A' }}>Importar con IA</div>
-          <div style={{ fontSize: 13, color: '#64748B', marginTop: 2, lineHeight: 1.4 }}>
+          <div style={{ fontWeight: 700, fontSize: 14, color: '#18181B' }}>Importar con IA</div>
+          <div style={{ fontSize: 13, color: '#71717A', marginTop: 2, lineHeight: 1.4 }}>
             Sube una foto o PDF de tu menú/catálogo y la IA lo digitalizará automáticamente.
           </div>
         </div>
         <div style={{ marginLeft: 'auto', flexShrink: 0 }}>
-          <Icon name="image" size={18} color="#94A3B8" />
+          <Icon name="image" size={18} color="#A1A1AA" />
         </div>
       </button>
 

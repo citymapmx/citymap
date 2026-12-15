@@ -7,7 +7,7 @@
 // contenedor sin tamaño final, si el contexto WebGL se pierde al
 // pasar la app a segundo plano (desde el 13 dic ya no hay recarga al
 // reanudar: la instancia sobrevive) o si una tesela falla, el fondo
-// queda en el backgroundColor oscuro (#060B14) con los pines
+// queda en el backgroundColor oscuro (#18181B) con los pines
 // flotando, y nada volvía a pedir las teselas: no había listener de
 // visibilitychange, ni de webglcontextlost, ni vigilancia de
 // 'tilesloaded', y el ResizeObserver solo disparaba 'resize' sin el

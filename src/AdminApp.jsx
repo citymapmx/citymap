@@ -5,11 +5,11 @@ const AdminPanel = lazy(() => import("./components/AdminPanel.jsx"));
 const StoreAdminPanel = lazy(() => import("./components/store/StoreAdminPanel.jsx"));
 
 const T = {
-  bg: "#F8FAFC",
+  bg: "#F4F4F5",
   white: "#FFFFFF",
-  text: "#0F172A",
-  sub: "#64748B",
-  border: "#E2E8F0",
+  text: "#18181B",
+  sub: "#71717A",
+  border: "#E4E4E7",
   green: "#10B981",
   greenL: "#D1FAE5",
    
@@ -18,7 +18,7 @@ const T = {
 };
 
 const LoaderFallback = () => (
-  <div style={{ position: "fixed", inset: 0, background: "#0F172A", display: "flex", alignItems: "center", justifyContent: "center" }}>
+  <div style={{ position: "fixed", inset: 0, background: "#18181B", display: "flex", alignItems: "center", justifyContent: "center" }}>
     <div style={{ width: 32, height: 32, border: "3px solid rgba(255,255,255,0.1)", borderTop: "3px solid #10B981", borderRadius: "50%", animation: "spin .8s linear infinite" }} />
   </div>
 );
@@ -28,7 +28,7 @@ function toast$(msg) {
   el.textContent = msg;
   Object.assign(el.style, {
     position: "fixed", bottom: "24px", left: "50%", transform: "translateX(-50%)",
-    background: "#0F172A", color: "#fff", padding: "10px 20px", borderRadius: "12px",
+    background: "#18181B", color: "#fff", padding: "10px 20px", borderRadius: "12px",
     fontSize: "14px", fontWeight: "700", zIndex: "999999", whiteSpace: "nowrap",
     boxShadow: "0 4px 20px rgba(0,0,0,0.2)",
   });
@@ -132,7 +132,7 @@ export default function AdminApp() {
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap');
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: 'Outfit', sans-serif; background: #0F172A; }
+        body { font-family: 'Outfit', sans-serif; background: #18181B; }
         @keyframes spin { to { transform: rotate(360deg); } }
         @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
         .adm-input { width: 100%; padding: 13px 16px; border-radius: 14px; background: rgba(255,255,255,0.06); border: 1.5px solid rgba(255,255,255,0.12); color: #fff; font-size: 15px; font-family: inherit; font-weight: 500; transition: all .2s; }
@@ -146,7 +146,7 @@ export default function AdminApp() {
 
       <div style={{
         minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center",
-        background: "linear-gradient(135deg, #0F172A 0%, #1E293B 60%, #0F172A 100%)",
+        background: "linear-gradient(135deg, #18181B 0%, #27272A 60%, #18181B 100%)",
         padding: "24px",
       }}>
         {/* Glow blobs */}

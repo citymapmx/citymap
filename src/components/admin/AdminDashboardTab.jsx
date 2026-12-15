@@ -5,7 +5,7 @@ import { ANALYTICS_PERIODS, DASHBOARD_ANALYTICS_PERIODS, analyticsInPeriod, anal
 
 function MetricCard({ label, value, icon, color, T, sub }) {
   // Vive sobre la cáscara clara fija del admin: paleta clara local en oscuro.
-  const LT = T.dark ? { white: "#FFFFFF", sub: "#6B7280", text: "#0F1A14", shadow: "0 2px 16px rgba(0,0,0,.07)" } : T;
+  const LT = T.dark ? { white: "#FFFFFF", sub: "#71717A", text: "#18181B", shadow: "0 2px 16px rgba(0,0,0,.07)" } : T;
   return (
     <div style={{ background: LT.white, borderRadius: 14, padding: "14px 16px", boxShadow: LT.shadow, flex: 1, minWidth: 0 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
@@ -157,8 +157,8 @@ export default function AdminDashboardTab({ data, dashCityFilter, setDashCityFil
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-        <p className="text-xl" style={{ fontFamily: "var(--heading)", color: "#0F1A14", margin: 0 }}>Resumen general</p>
-        <select value={dashCityFilter} onChange={e => setDashCityFilter(e.target.value)} style={{ padding: "8px 12px", border: "1.5px solid #E4E8E4", borderRadius: 10, fontSize: 13, color: "#0F1A14", background: "#fff", fontFamily: "inherit", cursor: "pointer" }}>
+        <p className="text-xl" style={{ fontFamily: "var(--heading)", color: "#18181B", margin: 0 }}>Resumen general</p>
+        <select value={dashCityFilter} onChange={e => setDashCityFilter(e.target.value)} style={{ padding: "8px 12px", border: "1.5px solid #E4E4E7", borderRadius: 10, fontSize: 13, color: "#18181B", background: "#fff", fontFamily: "inherit", cursor: "pointer" }}>
           <option value="all">Todas las ciudades</option>
           {data.cities.map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
         </select>
@@ -166,32 +166,32 @@ export default function AdminDashboardTab({ data, dashCityFilter, setDashCityFil
       {/* Periodo de vistas y leads: por defecto todo el tiempo. */}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
         {ANALYTICS_PERIODS.filter((p) => DASHBOARD_ANALYTICS_PERIODS.includes(p.id)).map((p) => (
-          <button key={p.id} onClick={() => setDashAnalyticsPeriod(p.id)} style={{ padding: "7px 12px", borderRadius: 999, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 700, background: dashAnalyticsPeriod === p.id ? "#0F1A14" : "#F3F4F6", color: dashAnalyticsPeriod === p.id ? "#FFFFFF" : "#5A6872" }}>{p.short}</button>
+          <button key={p.id} onClick={() => setDashAnalyticsPeriod(p.id)} style={{ padding: "7px 12px", borderRadius: 999, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 700, background: dashAnalyticsPeriod === p.id ? "#18181B" : "#E4E4E7", color: dashAnalyticsPeriod === p.id ? "#FFFFFF" : "#71717A" }}>{p.short}</button>
         ))}
       </div>
-      <p className="text-xs" style={{ color: "#5A6872", margin: "0 0 12px 0", fontWeight: 600 }}>Vistas a negocios y leads · {periodLabel}</p>
+      <p className="text-xs" style={{ color: "#71717A", margin: "0 0 12px 0", fontWeight: 600 }}>Vistas a negocios y leads · {periodLabel}</p>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
-        <MetricCard label="Total negocios" value={stats.total} icon="store" color="#1A7A5E" T={T} />
+        <MetricCard label="Total negocios" value={stats.total} icon="store" color="#18181B" T={T} />
         <MetricCard label="Aprobados" value={stats.approved} icon="check_sq" color="#16A34A" T={T} />
         <MetricCard label="Pendientes" value={stats.pending} icon="calendar" color="#F59E0B" T={T} />
         <MetricCard label="Vistas a negocios" value={stats.views} icon="eye" color="#3B82F6" T={T} />
         <MetricCard label="Vistas a eventos" value={stats.eventViews} icon="eye" color="#8B5CF6" sub={`Últimas 24 horas: ${stats.eventViews24h}`} T={T} />
       </div>
-      <p className="text-lg" style={{ fontFamily: "var(--heading)", color: "#0F1A14", marginBottom: 12 }}>Analíticas de leads</p>
+      <p className="text-lg" style={{ fontFamily: "var(--heading)", color: "#18181B", marginBottom: 12 }}>Analíticas de leads</p>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 20 }}>
         <MetricCard label="WhatsApp" value={stats.whatsapp} icon="whatsapp" color="#25D366" T={T} />
         <MetricCard label="Teléfono" value={stats.phone} icon="phone" color="#3B82F6" T={T} />
         <MetricCard label="Sitio web" value={stats.website} icon="globe" color="#8B5CF6" T={T} />
         <MetricCard label="Google Maps" value={stats.maps} icon="map" color="#EA4335" T={T} />
       </div>
-      <p className="text-lg" style={{ fontFamily: "var(--heading)", color: "#0F1A14", marginBottom: 12 }}>Por plan</p>
+      <p className="text-lg" style={{ fontFamily: "var(--heading)", color: "#18181B", marginBottom: 12 }}>Por plan</p>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {Object.entries(PLAN_META).map(([k, m]) => { 
           const count = dashBiz.filter(b => b.plan === k).length; 
           return (
             <div key={k} style={{ background: "#fff", borderRadius: 12, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12, boxShadow: "0 2px 8px rgba(0,0,0,.05)" }}>
               <div style={{ width: 10, height: 10, borderRadius: "50%", background: m.color, flexShrink: 0 }} />
-              <span className="text-sm" style={{ fontWeight: 600, color: "#0F1A14", flex: 1 }}>{m.label}</span>
+              <span className="text-sm" style={{ fontWeight: 600, color: "#18181B", flex: 1 }}>{m.label}</span>
               <span className="text-xl" style={{ fontWeight: 800, color: m.color }}>{count}</span>
             </div>
           ); 
@@ -207,7 +207,7 @@ export default function AdminDashboardTab({ data, dashCityFilter, setDashCityFil
         </button>
       </div>
 
-      <div style={{ marginTop: 16, padding: 16, background: "#F3F4F6", borderRadius: 12, border: "1px solid #E5E7EB", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div style={{ marginTop: 16, padding: 16, background: "#E4E4E7", borderRadius: 12, border: "1px solid #E4E4E7", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div>
           <p className="text-sm" style={{ fontWeight: 800, color: "#1F2937", margin: "0 0 4px 0" }}>Sincronizar Calificaciones</p>
           <p className="text-xs" style={{ color: "#4B5563", margin: 0 }}>Recalcula el promedio de estrellas de todos los negocios en base a sus reseñas.</p>

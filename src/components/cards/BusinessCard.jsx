@@ -107,17 +107,17 @@ const renderRatingRow = (b, realFavs, hideReviews, hideFavs, T, starStyle = {}, 
           botón de guardar (corazón arriba a la derecha) no se toca. */}
           {priceLabel && (
             <>
-              <span style={{ fontSize: 10, color: T.dark ? "#71717A" : T.border, margin: "0 2px" }}>·</span>
+              <span style={{ fontSize: 10, color: T.dark ? "#A1A1AA" : T.border, margin: "0 2px" }}>·</span>
               <span style={{ fontSize: 12, fontWeight: 700, color: T.text, ...textStyle }}>{priceLabel}</span>
             </>
           )}
         </div>
       ) : (
         <div style={{ display: "flex", alignItems: "center", gap: 1 }}>
-          {[1,2,3,4,5].map(i => <Icon key={i} name="star" size={11} color={T.dark ? "#71717A" : T.border} />)}
+          {[1,2,3,4,5].map(i => <Icon key={i} name="star" size={11} color={T.dark ? "#A1A1AA" : T.border} />)}
           {priceLabel && (
             <>
-              <span style={{ fontSize: 10, color: T.dark ? "#71717A" : T.border, margin: "0 2px" }}>·</span>
+              <span style={{ fontSize: 10, color: T.dark ? "#A1A1AA" : T.border, margin: "0 2px" }}>·</span>
               <span style={{ fontSize: 12, fontWeight: 700, color: T.text, ...textStyle }}>{priceLabel}</span>
             </>
           )}
@@ -217,7 +217,7 @@ export default memo(function BusinessCard({
   // placeholder y la foto aparece con fundido.
   const thumbPlaceholder = dark
     ? 'linear-gradient(135deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0.03) 100%)'
-    : 'linear-gradient(135deg, #EDEFF2 0%, #E2E6EB 100%)';
+    : 'linear-gradient(135deg, #F4F4F5 0%, #E4E4E7 100%)';
   const [showPlus, setShowPlus] = useState(false);
   const { t } = useTranslation();
   const googleRatings = useDataStore(s => s.googleRatings);
@@ -350,7 +350,7 @@ export default memo(function BusinessCard({
           display: "flex", 
           flexDirection: "column", 
           position: "relative", 
-          border: `1px solid ${dark ? "#52525B" : T.border}`, 
+          border: `1px solid ${T.border}`, 
           minHeight: 100, 
           cursor: onTap ? "pointer" : "default",
           // Sin content-visibility: la lista ya virtualiza con Virtuoso
@@ -377,7 +377,7 @@ export default memo(function BusinessCard({
                   alt={b.name} 
                   style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block" }} 
                 />
-              : <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 32, background: dark ? "rgba(255,255,255,0.05)" : "#F3F4F6" }}>{bizEmoji(b) || "🏪"}</div>
+              : <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 32, background: dark ? "rgba(255,255,255,0.05)" : "#E4E4E7" }}>{bizEmoji(b) || "🏪"}</div>
             }
           </div>
 
@@ -401,7 +401,7 @@ export default memo(function BusinessCard({
               {renderRatingRow(b, 0, hideReviews, hideFavs, T, {}, { fontSize: 11 }, googleRatings)}
               {!hideSchedule && !schedHidden && (
                 <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  {!hideReviews && <span style={{ fontSize: 10, color: dark ? "#71717A" : T.border, margin: "0 2px", flexShrink: 0 }}>·</span>}
+                  {!hideReviews && <span style={{ fontSize: 10, color: dark ? "#A1A1AA" : T.border, margin: "0 2px", flexShrink: 0 }}>·</span>}
                   {renderScheduleRow(b, T, t, forceOpen)}
                 </div>
               )}
@@ -499,7 +499,7 @@ export default memo(function BusinessCard({
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               {renderRatingRow(b, realFavs, hideReviews, hideFavs, T, { width: 16, height: 16 }, { fontSize: 13 }, googleRatings)}
               
-              <span style={{ fontSize: 10, color: dark ? "#71717A" : T.border }}>·</span>
+              <span style={{ fontSize: 10, color: dark ? "#A1A1AA" : T.border }}>·</span>
               {renderScheduleRow(b, T, t, forceOpen)}
             </div>
             
@@ -550,14 +550,14 @@ export default memo(function BusinessCard({
                 alt={b.name} 
                 style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block" }} 
               />
-            : <div style={{ height: "100%", background: dark ? "rgba(255,255,255,0.05)" : "#F3F4F6", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 44 }}>{bizEmoji(b) || "🏪"}</div>
+            : <div style={{ height: "100%", background: dark ? "rgba(255,255,255,0.05)" : "#E4E4E7", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 44 }}>{bizEmoji(b) || "🏪"}</div>
           }
           {/* Bottom dark gradient for text readability (focalized only on bottom text area) */}
           <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "48%", background: "linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.4) 45%, rgba(0,0,0,0) 100%)", pointerEvents: "none" }} />
           
           {/* Premium Logo (Top Left) */}
           {b.logo_url && (["premium", "elite", "fideliza", "pro", "destacado"].includes(b.plan)) && (
-            <div style={{ position: "absolute", top: 12, left: 12, width: 76, height: 76, borderRadius: "50%", background: dark ? "rgba(15, 23, 42, 0.4)" : "rgba(255, 255, 255, 0.5)", border: "2px solid #FFFFFF", zIndex: 10, boxShadow: "0 4px 12px rgba(0,0,0,0.3)", boxSizing: "border-box", overflow: "hidden" }}>
+            <div style={{ position: "absolute", top: 12, left: 12, width: 76, height: 76, borderRadius: "50%", background: dark ? "rgba(24, 24, 27, 0.4)" : "rgba(255, 255, 255, 0.5)", border: "2px solid #FFFFFF", zIndex: 10, boxShadow: "0 4px 12px rgba(0,0,0,0.3)", boxSizing: "border-box", overflow: "hidden" }}>
               <OptimizedImage src={b.logo_url} widthRequest={200} heightRequest={200} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "50%", display: "block", backgroundColor: "transparent" }} alt="logo" />
             </div>
           )}

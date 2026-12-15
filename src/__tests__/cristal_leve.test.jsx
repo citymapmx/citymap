@@ -12,9 +12,9 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 // alturas y comportamiento intactos; el badge de ranking sobre foto
 // y los blurs chicos/fijos se quedan como estaban.
 describe('cristal leve: barra inferior', () => {
-  it('fondo 82 % y blur 8 en claro y oscuro, misma altura y pestañas', () => {
+  it('fondo 94 % de la preview B y blur 8 en claro y oscuro, misma altura y pestañas', () => {
     const nav = read('../components/BottomNav.jsx');
-    expect(nav).toContain('background: dark ? "rgba(6,11,20,0.82)" : "rgba(255,255,255,0.82)"');
+    expect(nav).toContain('background: dark ? "rgba(24,24,27,0.94)" : "rgba(255,255,255,0.94)"');
     expect(nav).toContain('backdropFilter: "blur(8px)"');
     expect(nav).toContain('WebkitBackdropFilter: "blur(8px)"');
     expect(nav).not.toContain('blur(24px)');
@@ -44,27 +44,28 @@ describe('cristal leve: cabeceras y bandas permanentes', () => {
   it('el glassBg claro sube a 82 % y el oscuro lleva el tono del recuadro', () => {
     const constants = read('../lib/constants.js');
     expect(constants).toContain('glassBg:  "rgba(255,255,255,0.82)"');
-    expect(constants).toContain('glassBg:  "rgba(6,11,20,0.82)"');
+    expect(constants).toContain('glassBg:  "rgba(24,24,27,0.82)"');
   });
 
-  it('barra superior: mismo cristal que la inferior al bajar y en el inicio', () => {
+  it('barra superior: cristal 0.82 al bajar y en el inicio (deja ver la aurora)', () => {
     const app = read('../App.jsx');
     expect(app).toContain('background: (onCityHero || scrolled) ? glassTopBarBackground(dark) : "transparent"');
     expect(app).toContain('backdropFilter: (onCityHero || scrolled) ? "blur(8px)" : "none"');
     expect(app).not.toContain('blur(16px) saturate(1.3)');
   });
 
-  it('píldora buscador: hero oscuro más sólido con blur 8, claro intacto', () => {
+  it('píldora buscador del hero: superficie neutra B sólida, sin cristal tintado', () => {
     const hero = read('../components/home/HomeHero.jsx');
-    expect(hero).toContain("'linear-gradient(115deg, rgba(56,150,255,0.45), rgba(6,11,20,0.72) 55%, rgba(150,90,255,0.40))'");
-    expect(hero).toContain("backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'};");
-    expect(hero).toContain("-webkit-backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'};");
+    expect(hero).toContain("background: ${dark ? '#27272A' : '#FFFFFF'};");
+    expect(hero).not.toContain('rgba(56,150,255');
+    expect(hero).toContain('backdrop-filter: none;');
+    expect(hero).toContain('-webkit-backdrop-filter: none;');
     expect(hero).not.toContain('blur(24px)');
   });
 
   it('píldora del muro global: 82 % y blur 8 en los dos modos', () => {
     const wall = read('../views/GlobalHomeView.jsx');
-    expect(wall).toContain("background: ${dark ? 'rgba(6,11,20,0.82)' : 'rgba(255,255,255,0.82)'};");
+    expect(wall).toContain("background: ${dark ? 'rgba(24,24,27,0.82)' : 'rgba(255,255,255,0.82)'};");
     expect(wall).toContain('backdrop-filter: blur(8px);');
     expect(wall).toContain('-webkit-backdrop-filter: blur(8px);');
     expect(wall).not.toContain('blur(24px)');

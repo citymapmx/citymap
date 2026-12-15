@@ -39,7 +39,7 @@ export default function PrivateEventChat({ event, T, dark, toast$, onCountChange
     text: '#F5F5F5', sub: '#AEBAC1', border: '#303D45', dateSep: '#37434A',
   } : {
     chatBg: '#F7F7F5', ownBubble: '#DCF8C6', otherBubble: '#FFFFFF',
-    text: '#111111', sub: '#667085', border: '#E5E7EB', dateSep: '#E9EDEF',
+    text: '#111111', sub: '#667085', border: '#E4E4E7', dateSep: '#E9EDEF',
   };
   // Campo para escribir y botón de envío: negros con icono blanco, en
   // ambos modos; placeholder del campo en gris.

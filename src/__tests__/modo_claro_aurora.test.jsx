@@ -68,8 +68,8 @@ describe('modo claro: aurora pastel con el mismo movimiento que la oscura', () =
     expect(lightHtml).not.toContain('#060B14');
     expect(lightHtml).not.toContain('#0F172A');
     const darkHtml = renderToStaticMarkup(<CosmicBackground />);
-    expect(darkHtml).toContain('#060B14');
-    expect(darkHtml).toContain('#060B14');
+    expect(darkHtml).toContain('#18181B');
+    expect(darkHtml).toContain('#18181B');
   });
 
   it('los contenedores de la app son transparentes en ambos modos (si no, la aurora clara quedaría tapada)', () => {

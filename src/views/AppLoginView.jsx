@@ -196,7 +196,7 @@ export default function AppLoginView({ T, dark, navigate }) {
           <div style={{ marginBottom: 16 }}>
             <p style={{ color: T.text, fontSize: 15, fontWeight: 700, margin: '0 0 12px' }}>{t("modal_sesion_volviendo_app", "Sesión iniciada. Volviendo a la app…")}</p>
             {deepLink && (
-              <a href={deepLink} style={{ display: 'inline-block', padding: '12px 28px', borderRadius: 999, background: dark ? '#f1f5f9' : '#111', color: dark ? '#0f172a' : '#fff', fontSize: 14, fontWeight: 700, textDecoration: 'none' }}>
+              <a href={deepLink} style={{ display: 'inline-block', padding: '12px 28px', borderRadius: 999, background: dark ? '#E4E4E7' : '#111', color: dark ? '#18181B' : '#fff', fontSize: 14, fontWeight: 700, textDecoration: 'none' }}>
                 {t("modal_volver_app", "Volver a la app")}
               </a>
             )}
@@ -212,7 +212,7 @@ export default function AppLoginView({ T, dark, navigate }) {
             <div role="status" style={{ padding: '16px', background: dark ? 'rgba(34,197,94,0.12)' : '#F0FDF4', border: dark ? '1px solid rgba(34,197,94,0.35)' : '1px solid #BBF7D0', borderRadius: 12, color: dark ? '#4ADE80' : '#166534', fontWeight: 600, fontSize: 14, lineHeight: 1.5, textAlign: 'left' }}>
               <div style={{ fontWeight: 800, marginBottom: 4 }}>{t("modal_contrasena_actualizada", "Contraseña actualizada")}</div>
               {t("modal_contrasena_actualizada_texto", "Ya puedes entrar con tu contraseña nueva.")}
-              <button onClick={() => navigate('/')} style={{ display: 'block', width: '100%', marginTop: 16, padding: '13px 16px', borderRadius: 999, background: dark ? '#f1f5f9' : '#111', color: dark ? '#0f172a' : '#fff', fontSize: 14, fontWeight: 700, border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>
+              <button onClick={() => navigate('/')} style={{ display: 'block', width: '100%', marginTop: 16, padding: '13px 16px', borderRadius: 999, background: dark ? '#E4E4E7' : '#111', color: dark ? '#18181B' : '#fff', fontSize: 14, fontWeight: 700, border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}>
                 {t("modal_entrar_citymap", "Entrar a CityMap")}
               </button>
             </div>
@@ -235,7 +235,7 @@ export default function AppLoginView({ T, dark, navigate }) {
               {recoveryError && (
                 <p style={{ color: dark ? T.red : '#dc2626', fontSize: 14, fontWeight: 600, margin: '16px 0 0', textAlign: 'left' }}>{recoveryError}</p>
               )}
-              <button onClick={handleRecoverySubmit} disabled={recoveryBusy} style={{ width: '100%', marginTop: 16, padding: '13px 16px', borderRadius: 14, background: dark ? '#f1f5f9' : '#0f172a', color: dark ? '#0f172a' : '#fff', fontWeight: 800, fontSize: 15, border: 'none', cursor: 'pointer', opacity: recoveryBusy ? 0.7 : 1, fontFamily: 'inherit' }}>
+              <button onClick={handleRecoverySubmit} disabled={recoveryBusy} style={{ width: '100%', marginTop: 16, padding: '13px 16px', borderRadius: 14, background: dark ? '#E4E4E7' : '#18181B', color: dark ? '#18181B' : '#fff', fontWeight: 800, fontSize: 15, border: 'none', cursor: 'pointer', opacity: recoveryBusy ? 0.7 : 1, fontFamily: 'inherit' }}>
                 {recoveryBusy ? t("modal_actualizando", "Actualizando…") : t("modal_actualizar_contrasena", "Actualizar contraseña")}
               </button>
             </>

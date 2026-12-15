@@ -525,7 +525,7 @@ export default function DetailView() {
   const heroUrl = business.photos?.find(photo => photo?.url)?.url || business.banner_url || business.logo_url;
   const isElite = false; // Desactivado por petición del usuario
           const dText = T.text;
-          const dSub = dark ? '#B0B7C3' : '#5F6B7A';
+          const dSub = T.sub;
           const dBg = T.bg;
           const dCard = T.white;
           const dIconBg = T.iconBg;
@@ -556,7 +556,7 @@ export default function DetailView() {
         style={{ width: "100%", maxWidth: 600, height: "100%", overflowY: "auto", overflowX: "hidden", background: T.bg, position: "relative", boxShadow: "0 0 40px rgba(0,0,0,0.1)" }}
       >
         {/* Header Image Full Bleed */}
-            <div style={{ height: (business.banner_url || business.photos?.[0]?.url || business.logo_url) ? (isElite ? "40vh" : 300) : 64, position: "relative", background: dark ? "#16233A" : "#E5E7EB", overflow: "hidden", flexShrink: 0 }}>
+            <div style={{ height: (business.banner_url || business.photos?.[0]?.url || business.logo_url) ? (isElite ? "40vh" : 300) : 64, position: "relative", background: dark ? "#27272A" : "#E4E4E7", overflow: "hidden", flexShrink: 0 }}>
               {(business.banner_url || business.photos?.[0]?.url || business.logo_url) && <img src={getThumbUrl(heroUrl, 1200, 900)} srcSet={getThumbSrcSet(heroUrl, SRCSET_BANNER, 900)} sizes="(max-width: 600px) 100vw, 600px" decoding="async" alt={t('detalle_foto_de', 'Foto de {nombre}').replace('{nombre}', business.name)} style={{ width: "100%", height: "100%", objectFit: "cover", backgroundColor: "transparent" }} />}
               {isElite && <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "50%", background: "linear-gradient(to top, #111111 0%, rgba(17,17,17,0) 100%)" }} />}
               <div style={{ position: "absolute", top: safeAreaTop(12), left: 16, right: 16, display: "flex", justifyContent: "space-between", alignItems: "center", zIndex: 20 }}>
@@ -709,16 +709,16 @@ export default function DetailView() {
             <div style={{ display: (business.phone || (business.whatsapp && isPaidPlanKey(business.plan)) || (!business.hide_location && business.address && business.address.trim() !== '')) ? "flex" : "none", gap: 8, padding: "0" }}>
               {(business.phone) && <m.button whileTap={{ scale: 0.95 }} className="press" onClick={() => callPhone(business, null)} style={{ flex: "1 1 0", minWidth: 0, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 0", background: "transparent", border: "none", cursor: "pointer", fontFamily: "inherit" }}>
                 <Icon name="phone" size={20} color={dText} />
-                <span style={{ fontSize: 13, fontWeight: 600, color: dark ? "#E2E8F0" : "#334155" }}>{t('detalle_llamar', 'Llamar')}</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: dark ? "#E4E4E7" : "#3F3F46" }}>{t('detalle_llamar', 'Llamar')}</span>
               </m.button>}
               
               {(business.whatsapp && isPaidPlanKey(business.plan)) && <m.button whileTap={{ scale: 0.95 }} className="press" onClick={() => goWhatsApp(business, null)} style={{ flex: "1 1 0", minWidth: 0, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 0", background: "transparent", border: "none", cursor: "pointer", fontFamily: "inherit" }}>
                 <Icon name="whatsapp" size={20} color={dText} />
-                <span style={{ fontSize: 13, fontWeight: 600, color: dark ? "#E2E8F0" : "#334155" }}>WhatsApp</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: dark ? "#E4E4E7" : "#3F3F46" }}>WhatsApp</span>
               </m.button>}
               {(!business.hide_location && business.address && business.address.trim() !== '') && <m.button whileTap={{ scale: 0.95 }} className="press" onClick={() => goDir(business, null)} style={{ flex: "1 1 0", minWidth: 0, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 0", background: "transparent", border: "none", cursor: "pointer", fontFamily: "inherit" }}>
                 <Icon name="map-pin" size={20} color={dText} />
-                <span style={{ fontSize: 13, fontWeight: 600, color: dark ? "#E2E8F0" : "#334155" }}>{t('detalle_ubicacion', 'Ubicación')}</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: dark ? "#E4E4E7" : "#3F3F46" }}>{t('detalle_ubicacion', 'Ubicación')}</span>
               </m.button>}
             </div>
 
@@ -800,7 +800,7 @@ export default function DetailView() {
                     } else if(isCatalog) {
                       navigate(`${menuUrl}?intent=delivery`);
                     } else setShowIntentModal(true);
-                  }} style={{ flex: "1 1 140px", minWidth: 0, background: dark ? "#F0F0F0" : "#000000", border: "none", borderRadius: 14, padding: "12px 10px", color: dark ? "#111111" : "#FFFFFF", fontSize: 13, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, transition: "all 0.2s", letterSpacing: -0.2 }}>
+                  }} style={{ flex: "1 1 140px", minWidth: 0, background: dark ? "#FAFAFA" : "#18181B", border: "none", borderRadius: 14, padding: "12px 10px", color: dark ? "#18181B" : "#F4F4F5", fontSize: 13, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, transition: "all 0.2s", letterSpacing: -0.2 }}>
                   {isCatalog?<Icon name="grid" size={16} color="currentColor" />:(<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path><path d="M7 2v20"></path><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"></path></svg>)}
                   <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{isCatalog ? t('detalle_ver_catalogo', 'VER CATÁLOGO') : t('detalle_ver_menu', 'VER MENÚ')}</span>
                 </m.button>
@@ -855,7 +855,7 @@ export default function DetailView() {
                     const prefix = getPrefix(l.platform);
                     return (
                       <div style={{ display: "flex", justifyContent: "center", padding: "0 20px" }}>
-                        <button className="press" onClick={() => openLink(l.url)} style={{ width: "100%", background: dark ? "#222" : "#ffffff", border: `1px solid ${dark ? "#333" : "#E5E7EB"}`, borderRadius: 16, padding: "14px", color: dark ? "#fff" : "#111827", fontSize: 15, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, boxShadow: dark ? "none" : "0 2px 12px rgba(0,0,0,0.04)" }}>
+                        <button className="press" onClick={() => openLink(l.url)} style={{ width: "100%", background: dark ? "#27272A" : "#FFFFFF", border: `1px solid ${dark ? "#3F3F46" : "#E4E4E7"}`, borderRadius: 16, padding: "14px", color: dark ? "#FAFAFA" : "#18181B", fontSize: 15, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, boxShadow: dark ? "none" : "0 2px 12px rgba(0,0,0,0.04)" }}>
                           {renderIcon(s, 22)} {prefix ? prefix + ' ' : ''}{s.label}
                         </button>
                       </div>
@@ -872,7 +872,7 @@ export default function DetailView() {
                           if (url && !url.startsWith('http') && !url.startsWith('wa.me')) url = 'https://' + url;
                           
                           return (
-                            <button key={i} className="press" onClick={() => window.open(url, '_blank', 'noopener,noreferrer')} style={{ background: dark ? "#222" : "#ffffff", border: `1px solid ${dark ? "#333" : "#E5E7EB"}`, borderRadius: 14, padding: "12px 10px", color: dark ? "#fff" : "#111827", fontSize: 13, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, boxShadow: dark ? "none" : "0 2px 8px rgba(0,0,0,0.03)" }}>
+                            <button key={i} className="press" onClick={() => window.open(url, '_blank', 'noopener,noreferrer')} style={{ background: dark ? "#27272A" : "#FFFFFF", border: `1px solid ${dark ? "#3F3F46" : "#E4E4E7"}`, borderRadius: 14, padding: "12px 10px", color: dark ? "#FAFAFA" : "#18181B", fontSize: 13, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, boxShadow: dark ? "none" : "0 2px 8px rgba(0,0,0,0.03)" }}>
                               {renderIcon(s, 18)} 
                               <span style={{ lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.label}</span>
                             </button>
@@ -897,7 +897,7 @@ export default function DetailView() {
                 {embedData.type === 'tiktok' ? (
                   <TikTokBlock url={embedData.url} videoId={embedData.id} />
                 ) : (
-                  <div style={{ position: "relative", paddingBottom: "56.25%", height: 0, overflow: "hidden", borderRadius: 16, background: isElite ? "rgba(255,255,255,0.05)" : "#E4E8E4" }}>
+                  <div style={{ position: "relative", paddingBottom: "56.25%", height: 0, overflow: "hidden", borderRadius: 16, background: isElite ? "rgba(255,255,255,0.05)" : "#E4E4E7" }}>
                     <iframe 
                       src={embedData.url} 
                       style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", border: "none", borderRadius: 16 }}
@@ -1079,8 +1079,8 @@ export default function DetailView() {
                   </div>
                 )}
 
-                <button aria-label={isCatalog ? t('detalle_ver_catalogo_min', 'Ver catálogo') : t('detalle_ver_menu_min', 'Ver menú')} onClick={() => isSinglePdf ? window.open(menuUrls[0], '_blank') : setShowMenuGallery(true)} style={{ width: '100%', padding: '12px 16px', borderRadius: 14, background: dark ? '#1E293B' : '#0F172A', border: 'none', color: '#FFFFFF', fontSize: 14, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', marginTop: isSinglePdf ? 0 : 8, boxShadow: '0 4px 12px rgba(0,0,0,0.1)', fontFamily: "inherit" }}>
-                  <div style={{ width: 32, height: 32, borderRadius: '50%', background: dark ? '#F8FAFC' : '#111111', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <button aria-label={isCatalog ? t('detalle_ver_catalogo_min', 'Ver catálogo') : t('detalle_ver_menu_min', 'Ver menú')} onClick={() => isSinglePdf ? window.open(menuUrls[0], '_blank') : setShowMenuGallery(true)} style={{ width: '100%', padding: '12px 16px', borderRadius: 14, background: dark ? '#27272A' : '#18181B', border: 'none', color: '#FFFFFF', fontSize: 14, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', marginTop: isSinglePdf ? 0 : 8, boxShadow: '0 4px 12px rgba(0,0,0,0.1)', fontFamily: "inherit" }}>
+                  <div style={{ width: 32, height: 32, borderRadius: '50%', background: dark ? '#FAFAFA' : '#111111', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                     <Icon name="file" size={16} color={dark ? '#111111' : '#ffffff'} />
                   </div>
                   <span className="text-sm" style={{ fontWeight: 800, color: "#ffffff" }}>
@@ -1448,7 +1448,7 @@ export default function DetailView() {
               onClick={(e) => e.stopPropagation()}
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              style={{ background: dark ? '#16233A' : '#FFFFFF', width: '100%', maxWidth: 320, borderRadius: 24, padding: '32px 24px', textAlign: 'center', boxShadow: '0 24px 48px rgba(0,0,0,0.2)', boxSizing: 'border-box' }}
+              style={{ background: dark ? '#27272A' : '#FFFFFF', width: '100%', maxWidth: 320, borderRadius: 24, padding: '32px 24px', textAlign: 'center', boxShadow: '0 24px 48px rgba(0,0,0,0.2)', boxSizing: 'border-box' }}
             >
               {/* Logo en círculo BLANCO con cover + zoom 1.12 (nov 2026,
                   Jonathan: debe verse como en el perfil, donde el
@@ -1461,7 +1461,7 @@ export default function DetailView() {
                   zoom 1.12 lo lleva al borde sin recortar el texto
                   («TOSTADAS DE ATÚN», «KAVA», «BAKERY COFFEE &
                   BRUNCH» intactos). Zoom mayor (1.25+) sí recorta. */}
-              <div style={{ width: 80, height: 80, borderRadius: '50%', background: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', boxShadow: '0 4px 12px rgba(0,0,0,0.08)', overflow: 'hidden', border: `3px solid ${dark ? '#16233A' : '#FFFFFF'}`, boxSizing: 'border-box' }}>
+              <div style={{ width: 80, height: 80, borderRadius: '50%', background: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', boxShadow: '0 4px 12px rgba(0,0,0,0.08)', overflow: 'hidden', border: `3px solid ${dark ? '#27272A' : '#FFFFFF'}`, boxSizing: 'border-box' }}>
                 {(business.logo_url || business.logo) ? (
                   // Logo con prioridad (hallazgo #7): antes era un <img>
                   // plano con el original entero (132 KB en Carrito La
@@ -1499,7 +1499,7 @@ export default function DetailView() {
                     localStorage.setItem(`intent_${business.id}`, 'local'); navigate(buildMenuPath(business.city_slug || activeCity, cleanSlug, cities));
                   }}
                   className="press"
-                  style={{ width: '100%', padding: '16px', background: dark ? '#18181B' : '#FAFAFA', border: `1px solid ${dark ? '#22314D' : '#E4E4E7'}`, borderRadius: 16, color: dark ? '#FAFAFA' : '#18181B', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}
+                  style={{ width: '100%', padding: '16px', background: dark ? '#18181B' : '#FAFAFA', border: `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}`, borderRadius: 16, color: dark ? '#FAFAFA' : '#18181B', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}
                 >
                   <span style={{ fontSize: 24 }}>🍽️</span>
                   {t('detalle_estoy_local', 'Estoy en el local')}
@@ -1512,7 +1512,7 @@ export default function DetailView() {
                     localStorage.setItem(`intent_${business.id}`, 'delivery'); navigate(buildMenuPath(business.city_slug || activeCity, cleanSlug, cities));
                   }}
                   className="press"
-                  style={{ width: '100%', padding: '16px', background: dark ? '#18181B' : '#FAFAFA', border: `1px solid ${dark ? '#22314D' : '#E4E4E7'}`, borderRadius: 16, color: dark ? '#FAFAFA' : '#18181B', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}
+                  style={{ width: '100%', padding: '16px', background: dark ? '#18181B' : '#FAFAFA', border: `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}`, borderRadius: 16, color: dark ? '#FAFAFA' : '#18181B', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 2px 4px rgba(0,0,0,0.02)' }}
                 >
                   <img src="/pedido.png" alt={t('detalle_para_llevar_corto', 'Para llevar')} style={{ width: 24, height: 24, objectFit: 'contain' }} />
                   {t('detalle_para_llevar', 'Para llevar / Domicilio')}

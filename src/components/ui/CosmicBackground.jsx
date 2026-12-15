@@ -19,10 +19,16 @@
 // fase que ya tenía al cargar, sin cambiar forma ni colores. La
 // prop `paused` (aurora tapada, 11 dic) se sigue aceptando por
 // compatibilidad con App, pero ya no cambia nada: siempre fija.
+// Opción B neutra (15 dic 2026): la base oscura pasa del azul casi
+// negro anterior al grafito #18181B de la preview; las 5 manchas
+// conservan color, alfa, posición, blur y fase exacta, así que la
+// aurora se sigue viendo igual de bien sobre el grafito (las manchas
+// compositan incluso un poco más claras sobre #18181B). En claro la
+// base sigue transparente sobre el gris suave #F4F4F5.
 const CosmicBackground = ({ light = false }) => {
   const animationPlayState = "paused";
   return (
-    <div style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", zIndex: 0, background: light ? "transparent" : "#060B14", overflow: "hidden", pointerEvents: "none" }}>
+    <div style={{ position: "fixed", top: 0, left: 0, width: "100%", height: "100%", zIndex: 0, background: light ? "transparent" : "#18181B", overflow: "hidden", pointerEvents: "none" }}>
       {/* Fondo oscuro con aurora boreal en TODO el fondo (29 nov 2026,
           elección de Jonathan: «La aurora es todo el fondo»).
 
@@ -41,7 +47,7 @@ const CosmicBackground = ({ light = false }) => {
           Supabase restringido) cubre su zona cuando vuelve el 2 dic, y la
           aurora se ve en el resto del fondo; mientras la foto falta, la
           aurora se ve a través del degradado semitransparente del hero. */}
-      <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 0, background: light ? "transparent" : "#060B14", overflow: "hidden" }}>
+      <div style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 0, background: light ? "transparent" : "#18181B", overflow: "hidden" }}>
         {/* Aurora en todo el fondo: 5 manchas de verde y azul repartidas
             de arriba a abajo, con flujo ondulante bien visible (29 nov
             2026, Jonathan: «Sí, que se mueva más»). */}

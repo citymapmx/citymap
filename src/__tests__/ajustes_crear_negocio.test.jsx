@@ -172,7 +172,7 @@ describe('asistente: ajustes del PR #211 (render y fuente)', () => {
     // (WhatsApp, teléfono del gratuito, teléfono, abre, cierra).
     expect((src.match(/className="cn-input"/g) || []).length).toBe(12);
     expect(html).toContain('1px solid var(--cn-hairline)');
-    expect(html).toContain('--cn-hairline:#E5E7EB');
+    expect(html).toContain('--cn-hairline:#E4E4E7');
     expect(html).toContain('-webkit-autofill');
     expect(html).toContain('-webkit-box-shadow: 0 0 0 1000px var(--cn-input-bg) inset');
     expect(html).toContain('transition: background-color 9999s');

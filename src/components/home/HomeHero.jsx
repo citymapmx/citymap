@@ -444,31 +444,19 @@ export default memo(function HomeHero({
                 position: absolute;
                 top: 0; left: 0; right: 0; bottom: 0;
                 border-radius: 100px;
-                /* Cristal con tinte celeste/aurora (3 dic 2026, Jonathan
-                   eligió la variante D de propuestas-buscador-glass):
-                   el vidrio lleva un degradado con tinte — celeste a la
-                   izquierda, violeta a la derecha — sobre la foto.
-                   4 dic 2026, Jonathan eligió C+A de
-                   propuestas-buscador-modo-claro para el modo CLARO:
-                   píldora blanca sólida #FFFFFF (sin degradado ni
-                   desenfoque), borde 1.5px #C7D6F5 y sombra con tinte
-                   0 4px 16px rgba(96,165,250,0.25); textos más oscuros
-                   (pista #374151, palabra azul #1D4ED8, tecleado
-                   #111827, lupa #1F2937). El modo OSCURO queda con la
-                   variante D: celeste rgba(56,150,255,0.45) →
-                   rgba(6,11,20,0.72) → violeta rgba(150,90,255,0.40),
-                   blur 8px + saturate(140%) (cristal leve, 11 dic 2026), borde
-                   rgba(147,197,253,0.38), texto #FFFFFF, pista #CCD6E4,
-                   palabra azul #60A5FA, lupa #DBEAFE. El subtítulo
-                   rotativo no se toca (el dado del botón sí se cambió el
-                   6 dic 2026 por la mini ruleta, opción 2 de
-                   propuestas-boton-ruleta). */
-                background: ${dark ? 'linear-gradient(115deg, rgba(56,150,255,0.45), rgba(6,11,20,0.72) 55%, rgba(150,90,255,0.40))' : '#FFFFFF'};
-                backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'};
-                -webkit-backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'};
-                box-shadow: ${dark ? '0 4px 12px rgba(0,0,0,0.1)' : '0 4px 16px rgba(96,165,250,0.25)'};
+                /* Buscador neutro de la opción B (15 dic 2026,
+                   elección de Jonathan en la preview de colores):
+                   superficie sólida de la preview (#27272A en
+                   oscuro, #FFFFFF en claro) con borde #3F3F46 /
+                   #E4E4E7, texto #FAFAFA / #18181B y pista muted
+                   #A1A1AA / #71717A. Sustituye el cristal
+                   celeste/violeta anterior. */
+                background: ${dark ? '#27272A' : '#FFFFFF'};
+                backdrop-filter: none;
+                -webkit-backdrop-filter: none;
+                box-shadow: ${dark ? '0 4px 12px rgba(0,0,0,0.25)' : '0 4px 16px rgba(0,0,0,0.08)'};
                 z-index: 2;
-                border: ${dark ? '1px solid rgba(147,197,253,0.38)' : '1.5px solid #C7D6F5'};
+                border: ${dark ? '1px solid #3F3F46' : '1px solid #E4E4E7'};
               }
               .hero-search-input {
                 position: relative;
@@ -476,11 +464,11 @@ export default memo(function HomeHero({
                 -webkit-appearance: none !important;
                 appearance: none !important;
                 background: transparent !important;
-                color: ${dark ? '#FFFFFF' : '#111827'} !important;
+                color: ${dark ? '#FAFAFA' : '#18181B'} !important;
               }
               .hero-search-input::placeholder {
-                color: ${dark ? '#CCD6E4' : '#374151'} !important;
-                -webkit-text-fill-color: ${dark ? '#CCD6E4' : '#374151'} !important;
+                color: ${dark ? '#A1A1AA' : '#71717A'} !important;
+                -webkit-text-fill-color: ${dark ? '#A1A1AA' : '#71717A'} !important;
                 opacity: 1;
                 letter-spacing: 0.2px;
               }
@@ -565,7 +553,7 @@ export default memo(function HomeHero({
                       aria-label={t("home_mas_categorias", "Más categorías")}
                       title={t("home_mas_categorias", "Más categorías")}
                       onClick={() => { haptic?.("light"); setMoreOpen(true); }}
-                      style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, minHeight: 36, boxSizing: "border-box", padding: "0 12px", borderRadius: 999, background: dark ? "#2b2f33" : "#FFFFFF", border: `1px solid ${dark ? "rgba(255,255,255,0.2)" : "#dadce0"}`, color: dark ? "#e8eaed" : "#1f1f1f", fontSize: "1.05rem", lineHeight: 1, cursor: "pointer" }}
+                      style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0, minHeight: 36, boxSizing: "border-box", padding: "0 12px", borderRadius: 999, background: dark ? "#27272A" : "#FFFFFF", border: `1px solid ${dark ? "#3F3F46" : "#E4E4E7"}`, color: dark ? "#FAFAFA" : "#18181B", fontSize: "1.05rem", lineHeight: 1, cursor: "pointer" }}
                     >⋯</button>
                   );
                 }
@@ -583,7 +571,7 @@ export default memo(function HomeHero({
                       e.preventDefault();
                       goToCategory(c, e.currentTarget);
                     }}
-                    style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", textDecoration: "none", flexShrink: 0, minHeight: 36, boxSizing: "border-box", padding: "0 14px", gap: 7, borderRadius: 999, background: isActive ? (dark ? "#FFFFFF" : "#111111") : (dark ? "#2b2f33" : "#FFFFFF"), border: `1px solid ${isActive ? (dark ? "#FFFFFF" : "#111111") : (dark ? "rgba(255,255,255,0.2)" : "#dadce0")}`, color: isActive ? (dark ? "#111111" : "#FFFFFF") : (dark ? "#e8eaed" : "#1f1f1f"), fontSize: 14, fontWeight: isActive ? 700 : 600, lineHeight: "20px", whiteSpace: "nowrap", transition: "color 180ms ease, background-color 180ms ease, border-color 180ms ease" }}
+                    style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", textDecoration: "none", flexShrink: 0, minHeight: 36, boxSizing: "border-box", padding: "0 14px", gap: 7, borderRadius: 999, background: isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#27272A" : "#FFFFFF"), border: `1px solid ${isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#3F3F46" : "#E4E4E7")}`, color: isActive ? (dark ? "#18181B" : "#F4F4F5") : (dark ? "#FAFAFA" : "#18181B"), fontSize: 14, fontWeight: isActive ? 700 : 600, lineHeight: "20px", whiteSpace: "nowrap", transition: "color 180ms ease, background-color 180ms ease, border-color 180ms ease" }}
                   >
                     <Icon name={categoryIcon(c.id)} size={16} />
                     {c.label}
@@ -604,7 +592,7 @@ export default memo(function HomeHero({
     {moreOpen && createPortal((
       <div role="dialog" aria-modal="true" aria-label={t("home_todas_categorias", "Todas las categorías")} style={{ position: "fixed", inset: 0, zIndex: 100000, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
         <div aria-hidden="true" onClick={() => setMoreOpen(false)} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.5)" }} />
-        <div style={{ position: "relative", width: "100%", maxWidth: 560, maxHeight: "70vh", overflowY: "auto", background: dark ? "#0C1424" : "#FFFFFF", color: dark ? "#F4F4F5" : "#18181B", borderRadius: "24px 24px 0 0", padding: "8px 16px calc(16px + env(safe-area-inset-bottom, 0px))", boxShadow: "0 -8px 32px rgba(0,0,0,0.3)" }}>
+        <div style={{ position: "relative", width: "100%", maxWidth: 560, maxHeight: "70vh", overflowY: "auto", background: dark ? "#27272A" : "#FFFFFF", color: dark ? "#FAFAFA" : "#18181B", borderRadius: "24px 24px 0 0", padding: "8px 16px calc(16px + env(safe-area-inset-bottom, 0px))", boxShadow: "0 -8px 32px rgba(0,0,0,0.3)" }}>
           <div aria-hidden="true" style={{ width: 40, height: 4, borderRadius: 999, background: dark ? "rgba(255,255,255,0.25)" : "rgba(0,0,0,0.2)", margin: "4px auto 12px" }} />
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
             <span style={{ fontSize: 17, fontWeight: 800 }}>{t("home_todas_categorias", "Todas las categorías")}</span>

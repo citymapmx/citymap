@@ -37,7 +37,7 @@ export default function LoyaltyConfirmSheet({
 }) {
   const dark = !!T?.dark;
   const surface = T ? (T.surface || T.card) : '#fff';
-  const titleColor = dark ? T.text : '#0F172A';
+  const titleColor = dark ? T.text : '#18181B';
   const messageColor = dark ? T.sub : '#475569';
   const sheet = (
     <div
@@ -66,7 +66,7 @@ export default function LoyaltyConfirmSheet({
             onClick={onCancel}
             disabled={busy}
             style={{
-              flex: 1, padding: '13px 16px', background: dark ? T.border : '#F1F5F9', color: dark ? T.text : '#0F172A',
+              flex: 1, padding: '13px 16px', background: dark ? T.border : '#E4E4E7', color: dark ? T.text : '#18181B',
               border: 'none', borderRadius: 12, fontWeight: 700, fontSize: 14,
               cursor: 'pointer', opacity: busy ? 0.6 : 1,
             }}

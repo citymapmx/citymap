@@ -27,7 +27,7 @@ export default function MapPicker({ onPick, onClose, initLat, initLng }) {
     if (!ok || !ref.current || map.current) return;
     const lat = parseFloat(initLat) || 21.5042;
     const lng = parseFloat(initLng) || -104.8944;
-    map.current = new window.google.maps.Map(ref.current, { center: { lat, lng }, zoom: 15, disableDefaultUI: true, zoomControl: true, gestureHandling: "greedy", colorScheme: dark ? 'DARK' : 'LIGHT', backgroundColor: dark ? "#060B14" : "#f9fafb", styles: buildMapStyles(dark) });
+    map.current = new window.google.maps.Map(ref.current, { center: { lat, lng }, zoom: 15, disableDefaultUI: true, zoomControl: true, gestureHandling: "greedy", colorScheme: dark ? 'DARK' : 'LIGHT', backgroundColor: dark ? "#18181B" : "#F4F4F5", styles: buildMapStyles(dark) });
     if (initLat && initLng) marker.current = createOverlayMarker(window.google, { map: map.current, position: { lat, lng }, content: pinContent() });
     map.current.addListener("click", e => {
       const lt = e.latLng.lat();
@@ -41,7 +41,7 @@ export default function MapPicker({ onPick, onClose, initLat, initLng }) {
   return <div style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", flexDirection: "column" }}>
     <div style={{ padding: "14px 16px", background: "rgba(0,0,0,.8)", display: "flex", justifyContent: "space-between", alignItems: "center", flexShrink: 0 }}>
       <span style={{ color: "#fff", fontWeight: 700, fontSize: 14 }}>Toca el mapa para marcar la ubicacion</span>
-      <button onClick={onClose} style={{ background: "#1A7A5E", border: "none", borderRadius: 8, padding: "8px 14px", color: "#fff", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: 13 }}>Listo</button>
+      <button onClick={onClose} style={{ background: "#18181B", border: "none", borderRadius: 8, padding: "8px 14px", color: "#fff", fontWeight: 700, cursor: "pointer", fontFamily: "inherit", fontSize: 13 }}>Listo</button>
     </div>
     <div ref={ref} style={{ flex: 1 }} />
   </div>;

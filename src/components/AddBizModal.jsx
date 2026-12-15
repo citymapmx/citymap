@@ -278,7 +278,7 @@ export default function AddBizModal({
       : t('crear_negocio_actualizar', 'Actualizar y reenviar');
     return (
       <div className="ov" onClick={close}>
-        <div className="sh crear-negocio" style={{ maxHeight: '94vh', overflowY: 'auto', background: pageBg, '--cn-input-bg': inputBg, '--cn-text': T.text, '--cn-hairline': dark ? '#22314D' : '#E5E7EB', '--cn-blue': blue }} onClick={e => e.stopPropagation()}>
+        <div className="sh crear-negocio" style={{ maxHeight: '94vh', overflowY: 'auto', background: pageBg, '--cn-input-bg': inputBg, '--cn-text': T.text, '--cn-hairline': dark ? '#3F3F46' : '#E4E4E7', '--cn-blue': blue }} onClick={e => e.stopPropagation()}>
           <style>{`
             .crear-negocio .cn-input { border: 1px solid var(--cn-hairline); }
             .crear-negocio .cn-input:focus { border-color: var(--cn-blue); outline: none; }

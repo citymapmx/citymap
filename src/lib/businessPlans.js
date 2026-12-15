@@ -79,7 +79,7 @@ export function buildBusinessPlans(t, pricing, dark = false) {
       priceMonthly: `${pricing.symbol}0`,
       priceAnnual: `${pricing.symbol}0`,
       desc: t("negocios_plan_free_desc", "Tu negocio en el mapa y en el buscador, con foto, dirección, teléfono y horarios."),
-      color: dark ? "#9CA3AF" : "#6B7280",
+      color: dark ? "#9CA3AF" : "#71717A",
       icon: "user",
       features: [
         t("cuenta_feat_pagina_publica", "Página pública"),
@@ -99,7 +99,7 @@ export function buildBusinessPlans(t, pricing, dark = false) {
       priceAnnual: pricing.proAnnual,
       oldPriceAnnual: pricing.oldProAnnual,
       desc: t("negocios_plan_pro_desc", "Para negocios que quieren destacar en el mapa y en Google, y que los clientes les escriban directo por WhatsApp."),
-      color: dark ? "#E2E8F0" : "#0F172A",
+      color: dark ? "#E4E4E7" : "#18181B",
       icon: "star",
       badge: t("negocios_badge_popular", "Más popular"),
       features: [
@@ -125,7 +125,7 @@ export function buildBusinessPlans(t, pricing, dark = false) {
       priceAnnual: pricing.eliteAnnual,
       oldPriceAnnual: pricing.oldEliteAnnual,
       desc: t("negocios_plan_elite_desc", "Tu menú se vuelve una herramienta de ventas: tus clientes eligen productos y piden directo por WhatsApp."),
-      color: dark ? "#E2E8F0" : "#0F172A",
+      color: dark ? "#E4E4E7" : "#18181B",
       icon: "award",
       badge: t("negocios_badge_vender", "Para vender más"),
       features: [

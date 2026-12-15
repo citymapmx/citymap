@@ -149,10 +149,10 @@ describe('fondo con aurora en todo el fondo', () => {
     expect(app).toContain('"brightness(0)"');
   });
 
-  it('el buscador también es cristal estilo iOS: la foto de la ciudad se ve a través, en claro y en oscuro', () => {
+  it('el buscador del hero es la superficie neutra B y el del muro sigue cristal translúcido', () => {
     // El fondo visible del buscador es .hero-search-magic-inner (el input
     // es transparente): el blur(24px) ya estaba, pero con el fondo sólido
-    // (#2D2D31 / #F8FAFC) no se notaba nada y tapaba la foto del hero.
+    // (#2D2D31 / #F4F4F5) no se notaba nada y tapaba la foto del hero.
     // 29 nov 2026, Jonathan: el buscador también con efecto vidrio.
     // 2 dic 2026, Jonathan: el del hero es NEGRO con cristal, como el
     // buscador del selector de ciudad; el del inicio global
@@ -175,22 +175,20 @@ describe('fondo con aurora en todo el fondo', () => {
       expect(at, `${file} debe tener .hero-search-magic-inner`).toBeGreaterThanOrEqual(0);
       const block = src.slice(at, at + 2000);
       if (blackOnly) {
-        // Hero: variante D en oscuro (degradado con tinte celeste →
-        // violeta) y C+A en claro (blanco sólido #FFFFFF, sin
-        // degradado ni desenfoque), no el cristal negro anterior.
-        expect(block).toContain('rgba(56,150,255,0.45)');
+        // Hero: superficie sólida neutra de la opción B (15 dic
+        // 2026), sin tinte celeste/violeta ni desenfoque.
+        expect(block).toContain("'#27272A'");
         expect(block).toContain("'#FFFFFF'");
-        expect(block).not.toContain('rgba(125,199,255,0.48)');
-        expect(block).not.toContain('rgba(6,11,20,0.55)');
-        expect(block).not.toContain('rgba(255,255,255,0.55)');
-        expect(block).toContain("1px solid rgba(147,197,253,0.38)");
-        expect(block).toContain("1.5px solid #C7D6F5");
-        expect(src).toContain("color: ${dark ? '#FFFFFF' : '#111827'} !important;");
+        expect(block).not.toContain('rgba(56,150,255');
+        expect(block).not.toContain('rgba(150,90,255');
+        expect(block).toContain("1px solid #3F3F46");
+        expect(block).toContain("1px solid #E4E4E7");
+        expect(src).toContain("color: ${dark ? '#FAFAFA' : '#18181B'} !important;");
       } else {
         // Translúcido (no sólido): la foto se ve a través.
-        expect(block).toContain('rgba(6,11,20,0.82)');
+        expect(block).toContain('rgba(24,24,27,0.82)');
         expect(block).toContain('rgba(255,255,255,0.82)');
-        expect(src).toContain("color: ${dark ? '#F4F4F5' : '#111'} !important;");
+        expect(src).toContain("color: ${dark ? '#FAFAFA' : '#18181B'} !important;");
       }
       expect(block).not.toContain('#2D2D31');
       expect(block).not.toContain('#F8FAFC');
@@ -198,8 +196,8 @@ describe('fondo con aurora en todo el fondo', () => {
       // solo vive en oscuro (en claro la píldora es blanca sólida,
       // C+A); en el muro, en los dos modos.
       if (blackOnly) {
-        expect(block).toContain("backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'}");
-        expect(block).toContain("-webkit-backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'}");
+        expect(block).toContain('backdrop-filter: none;');
+        expect(block).toContain('-webkit-backdrop-filter: none;');
       } else {
         expect(block).toContain('backdrop-filter: blur(8px)');
         expect(block).toContain('-webkit-backdrop-filter: blur(8px)');
@@ -239,7 +237,7 @@ describe('fondo con aurora en todo el fondo', () => {
   it('se pinta con la base oscura y App.jsx lo sigue montando en oscuro', () => {
     const html = renderToStaticMarkup(<CosmicBackground />);
     expect(html).toContain('aurora-blob');
-    expect(html).toContain('#060B14');
+    expect(html).toContain('#18181B');
     const app = read('../App.jsx');
     expect(app).toContain('{dark && <CosmicBackground />}');
     // El contenedor de la app es transparente en ambos modos (la aurora

@@ -140,7 +140,7 @@ describe('extras 14 dic 2026: mapa claro en modo claro y sin medalla de ranking'
   it('el mapa nace claro en modo claro y oscuro en oscuro (remontaje por tema)', () => {
     const gmap = read('../components/GMap.jsx');
     expect(gmap).toContain("colorScheme: dark ? 'DARK' : 'LIGHT',");
-    expect(gmap).toContain('backgroundColor: dark ? "#060B14" : "#f9fafb",');
+    expect(gmap).toContain('backgroundColor: dark ? "#18181B" : "#F4F4F5",');
     expect(gmap).toContain("key={dark?'dark':'light'}");
     // Sin el setOptions que no hacía nada (colorScheme init-only).
     expect(gmap).not.toContain('map.current.setOptions({');

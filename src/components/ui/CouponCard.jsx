@@ -1,14 +1,14 @@
 import React from 'react';
 
 export default function CouponCard({ coupon, bizName, isClaimed = false, onClick, onClaimClick, dark, T, uniqueCode }) {
-  const bg = dark ? "#1E293B" : "#FFFFFF";
-  const text = dark ? "#F8FAFC" : "#111827";
-  const sub = dark ? "#94A3B8" : "#6B7280";
+  const bg = dark ? "#27272A" : "#FFFFFF";
+  const text = dark ? "#FAFAFA" : "#18181B";
+  const sub = dark ? "#A1A1AA" : "#71717A";
   const border = dark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.06)";
   
   // Premium monochrome button
-  const btnBg = dark ? "#F8FAFC" : "#111827";
-  const btnText = dark ? "#0F172A" : "#FFFFFF";
+  const btnBg = dark ? "#FAFAFA" : "#18181B";
+  const btnText = dark ? "#18181B" : "#FFFFFF";
 
 
   return (
@@ -47,9 +47,9 @@ export default function CouponCard({ coupon, bizName, isClaimed = false, onClick
 
       {/* Divider with Cutouts */}
       <div style={{ position: "relative", height: 20, display: "flex", alignItems: "center" }}>
-        <div style={{ position: "absolute", left: -10, width: 20, height: 20, borderRadius: "50%", background: dark ? "#0F172A" : "#F8FAFC", borderRight: `1px solid ${border}` }} />
+        <div style={{ position: "absolute", left: -10, width: 20, height: 20, borderRadius: "50%", background: dark ? "#18181B" : "#F4F4F5", borderRight: `1px solid ${border}` }} />
         <div style={{ flex: 1, borderTop: `2px dashed ${border}`, margin: "0 14px" }} />
-        <div style={{ position: "absolute", right: -10, width: 20, height: 20, borderRadius: "50%", background: dark ? "#0F172A" : "#F8FAFC", borderLeft: `1px solid ${border}` }} />
+        <div style={{ position: "absolute", right: -10, width: 20, height: 20, borderRadius: "50%", background: dark ? "#18181B" : "#F4F4F5", borderLeft: `1px solid ${border}` }} />
       </div>
 
       {/* Bottom Part: Action / Code */}

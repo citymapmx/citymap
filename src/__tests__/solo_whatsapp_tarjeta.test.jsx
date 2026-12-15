@@ -30,8 +30,8 @@ vi.mock('../store/useDataStore.js', () => ({
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 const T_LIGHT = {
-  dark: false, text: '#0F1A14', sub: '#6B7280', bg: '#FFFFFF', white: '#FFFFFF',
-  card: '#FFFFFF', border: '#E5E7EB', green: '#000000', greenL: '#F3F4F6',
+  dark: false, text: '#18181B', sub: '#71717A', bg: '#FFFFFF', white: '#FFFFFF',
+  card: '#FFFFFF', border: '#E4E4E7', green: '#000000', greenL: '#E4E4E7',
   red: '#DC2626', shadow: '0 2px 16px rgba(0,0,0,.07)',
 };
 

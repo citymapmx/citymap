@@ -75,16 +75,16 @@ export default function NoMenuLanding({ business, T, dark, onBack }) {
   const showSections = (eventsToShow && eventsToShow.length > 0) || (nearbyMenus && nearbyMenus.length > 0);
 
   return (
-    <div style={{ minHeight: '100vh', background: dark ? '#060B14' : '#FFFFFF', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '48px 20px 40px', boxSizing: 'border-box' }}>
+    <div style={{ minHeight: '100vh', background: dark ? '#18181B' : '#F4F4F5', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '48px 20px 40px', boxSizing: 'border-box' }}>
       <Helmet>
         <title>{`Menú de ${business?.name || ''} en ${cityName} | Precios y Pedidos`}</title>
       </Helmet>
-      <div style={{ width: 72, height: 72, borderRadius: '50%', background: dark ? '#16233A' : '#E4E4E7', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
+      <div style={{ width: 72, height: 72, borderRadius: '50%', background: dark ? '#27272A' : '#E4E4E7', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
         <Icon name="store" size={32} color={dark ? '#71717A' : '#A1A1AA'} />
       </div>
-      <h2 style={{ fontWeight: 800, fontSize: 20, margin: '0 0 10px', color: dark ? '#F4F4F5' : '#18181B', textAlign: 'center' }}>{storeLabel === 'catálogo' ? 'Catálogo no disponible' : 'Menú no disponible'}</h2>
+      <h2 style={{ fontWeight: 800, fontSize: 20, margin: '0 0 10px', color: dark ? '#FAFAFA' : '#18181B', textAlign: 'center' }}>{storeLabel === 'catálogo' ? 'Catálogo no disponible' : 'Menú no disponible'}</h2>
       <p style={{ fontSize: 14, color: dark ? '#A1A1AA' : '#71717A', lineHeight: 1.6, margin: '0 0 24px', textAlign: 'center', maxWidth: 340 }}>
-        Parece que <strong style={{ color: dark ? '#F4F4F5' : '#18181B' }}>{business?.name}</strong> aún no ha publicado su {storeLabel} digital o lo ha desactivado temporalmente.
+        Parece que <strong style={{ color: dark ? '#FAFAFA' : '#18181B' }}>{business?.name}</strong> aún no ha publicado su {storeLabel} digital o lo ha desactivado temporalmente.
       </p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%', maxWidth: 340 }}>
         {whatsappDigits && (
@@ -92,28 +92,28 @@ export default function NoMenuLanding({ business, T, dark, onBack }) {
             Preguntar por el menú en WhatsApp
           </a>
         )}
-        <button onClick={() => onBack && onBack()} style={{ padding: '12px 28px', background: dark ? '#F4F4F5' : '#18181B', color: dark ? '#18181B' : '#fff', border: 'none', borderRadius: 24, fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>Ver perfil del negocio</button>
+        <button onClick={() => onBack && onBack()} style={{ padding: '12px 28px', background: dark ? '#FAFAFA' : '#18181B', color: dark ? '#18181B' : '#fff', border: 'none', borderRadius: 24, fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>Ver perfil del negocio</button>
       </div>
 
       {nearbyMenus && nearbyMenus.length > 0 && (
         <div style={{ width: '100%', maxWidth: 560, marginTop: 36, textAlign: 'left' }}>
           <h3 style={{ fontSize: 18, fontWeight: 800, color: dark ? '#FAFAFA' : '#18181B', margin: '0 0 4px' }}>{isCatalog ? 'Catálogos cerca de ti' : 'Restaurantes con menú cerca'}</h3>
           <p style={{ fontSize: 13, color: dark ? '#A1A1AA' : '#71717A', margin: '0 0 14px' }}>Estos lugares en {cityName} sí tienen su {storeLabel} publicado.</p>
-          <div style={{ display: 'flex', flexDirection: 'column', background: dark ? '#16233A' : '#FFFFFF', borderRadius: 20, border: `1px solid ${dark ? '#22314D' : '#F3F4F6'}`, overflow: 'hidden', boxShadow: dark ? '0 2px 10px rgba(0,0,0,0.2)' : '0 2px 12px rgba(0,0,0,0.04)' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', background: dark ? '#27272A' : '#FFFFFF', borderRadius: 20, border: `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}`, overflow: 'hidden', boxShadow: dark ? '0 2px 10px rgba(0,0,0,0.2)' : '0 2px 12px rgba(0,0,0,0.04)' }}>
             {nearbyMenus.map((b, index) => {
               const cleanSlug = cleanCityPrefix(b.slug || b.id, city);
               return (
-                <div key={b.id} onClick={() => navigate(`/${city}/${cleanSlug}/menu`)} className="press" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', cursor: 'pointer', borderBottom: index < nearbyMenus.length - 1 ? `1px solid ${dark ? '#22314D' : '#E5E7EB'}` : 'none' }}>
+                <div key={b.id} onClick={() => navigate(`/${city}/${cleanSlug}/menu`)} className="press" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', cursor: 'pointer', borderBottom: index < nearbyMenus.length - 1 ? `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}` : 'none' }}>
                   {b.logo_url ? (
                     <OptimizedImage src={getThumbUrl(b.logo_url, 100, 100)} style={{ width: 48, height: 48, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} alt="" />
                   ) : (
-                    <div style={{ width: 48, height: 48, borderRadius: '50%', background: dark ? '#22314D' : '#F3F4F6', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <div style={{ width: 48, height: 48, borderRadius: '50%', background: dark ? '#3F3F46' : '#E4E4E7', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                       <Icon name="store" size={22} color={dark ? '#71717A' : '#A1A1AA'} />
                     </div>
                   )}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 15, fontWeight: 800, color: dark ? '#FAFAFA' : '#111111', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.name}</div>
-                    <div style={{ fontSize: 12, color: dark ? '#A1A1AA' : '#6B7280', fontWeight: 600 }}>Ver menú</div>
+                    <div style={{ fontSize: 12, color: dark ? '#A1A1AA' : '#71717A', fontWeight: 600 }}>Ver menú</div>
                   </div>
                   <Icon name="chevron_right" size={20} color={dark ? '#71717A' : '#9CA3AF'} />
                 </div>
@@ -131,17 +131,17 @@ export default function NoMenuLanding({ business, T, dark, onBack }) {
             {eventsToShow.map(ev => {
               const img = ev.img_url || ev.img;
               return (
-                <div key={ev.id} onClick={() => handleEventTap(ev)} className="press" style={{ flexShrink: 0, width: 248, background: dark ? '#16233A' : '#FFFFFF', border: `1px solid ${dark ? '#22314D' : '#E5E7EB'}`, borderRadius: 16, overflow: 'hidden', cursor: 'pointer', boxShadow: dark ? '0 2px 10px rgba(0,0,0,0.2)' : '0 2px 12px rgba(0,0,0,0.04)' }}>
+                <div key={ev.id} onClick={() => handleEventTap(ev)} className="press" style={{ flexShrink: 0, width: 248, background: dark ? '#27272A' : '#FFFFFF', border: `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}`, borderRadius: 16, overflow: 'hidden', cursor: 'pointer', boxShadow: dark ? '0 2px 10px rgba(0,0,0,0.2)' : '0 2px 12px rgba(0,0,0,0.04)' }}>
                   {img ? (
                     <OptimizedImage src={getThumbUrl(img, 400)} style={{ width: '100%', height: 120, objectFit: 'cover', display: 'block' }} alt="" />
                   ) : (
-                    <div style={{ width: '100%', height: 120, background: dark ? '#22314D' : '#F3F4F6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <div style={{ width: '100%', height: 120, background: dark ? '#3F3F46' : '#E4E4E7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <Icon name="image" size={28} color={dark ? '#71717A' : '#D4D4D8'} />
                     </div>
                   )}
                   <div style={{ padding: 12 }}>
                     <div style={{ fontSize: 14, fontWeight: 800, color: dark ? '#FAFAFA' : '#111111', lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', marginBottom: 4 }}>{ev.title}</div>
-                    <div style={{ fontSize: 12, color: dark ? '#A1A1AA' : '#6B7280', fontWeight: 600 }}>{formatEventCardDate(ev, { today })}{ev.venue_name ? ` · ${ev.venue_name}` : ''}</div>
+                    <div style={{ fontSize: 12, color: dark ? '#A1A1AA' : '#71717A', fontWeight: 600 }}>{formatEventCardDate(ev, { today })}{ev.venue_name ? ` · ${ev.venue_name}` : ''}</div>
                   </div>
                 </div>
               );
@@ -152,7 +152,7 @@ export default function NoMenuLanding({ business, T, dark, onBack }) {
       )}
 
       {todayEvents !== null && nearbyMenus !== null && !showSections && (
-        <button onClick={() => navigate(`/${city}`)} style={{ marginTop: 32, padding: '12px 28px', background: 'transparent', color: dark ? '#FAFAFA' : '#18181B', border: `1px solid ${dark ? '#22314D' : '#E5E7EB'}`, borderRadius: 24, fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>Explorar {cityName}</button>
+        <button onClick={() => navigate(`/${city}`)} style={{ marginTop: 32, padding: '12px 28px', background: 'transparent', color: dark ? '#FAFAFA' : '#18181B', border: `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}`, borderRadius: 24, fontWeight: 700, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit' }}>Explorar {cityName}</button>
       )}
     </div>
   );

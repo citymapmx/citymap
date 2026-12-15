@@ -66,11 +66,11 @@ describe('aurora variante B: más movimiento, mismo contraste', () => {
     expect(src).toContain('opacity: 0.7');
     expect(src).toContain('opacity: 1;');
     // Cobertura intacta: 5 manchas de arriba a abajo, mismo blur, mismo fondo
-    // (ahora con rama clara: en oscuro sigue siendo "#060B14").
+    // (ahora con rama clara: en oscuro sigue siendo "#18181B").
     const blobs = [...src.matchAll(/className="aurora-blob"/g)];
     expect(blobs.length).toBe(5);
     expect(src).toContain('filter: blur(36px)');
-    expect(src).toContain('background: light ? "transparent" : "#060B14"');
+    expect(src).toContain('background: light ? "transparent" : "#18181B"');
   });
 
   it('sigue respetando prefers-reduced-motion y sin tapar el contenido', () => {

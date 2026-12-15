@@ -509,7 +509,7 @@ describe('mapa: tarjeta del pin centrada en incrustado, arriba completa a pantal
     // toca: no están sobre el lienzo del mapa.
     expect(gmapSrc).not.toContain('backdropFilter = "blur(4px)"');
     expect(gmapSrc).not.toContain('backdropFilter: "blur(12px)"');
-    expect(gmapSrc).toContain('backgroundColor = "rgba(15, 23, 42, 0.85)"');
+    expect(gmapSrc).toContain('backgroundColor = "rgba(24, 24, 27, 0.85)"');
     expect(gmapSrc).toContain('background: "rgba(255, 255, 255, 0.9)"');
   });
 

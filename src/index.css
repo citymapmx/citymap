@@ -16,15 +16,15 @@
 }
 
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
+  --text: #71717A;
+  --text-h: #18181B;
+  --bg: #F4F4F5;
+  --border: #E4E4E7;
+  --code-bg: #FFFFFF;
+  --accent: #18181B;
+  --accent-bg: rgba(24, 24, 27, 0.08);
+  --accent-border: rgba(24, 24, 27, 0.35);
+  --social-bg: rgba(228, 228, 231, 0.5);
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
@@ -49,14 +49,14 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #060B14;
-    --border: #22314D;
-    --code-bg: #0C1424;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
+    --text: #A1A1AA;
+    --text-h: #FAFAFA;
+    --bg: #18181B;
+    --border: #3F3F46;
+    --code-bg: #27272A;
+    --accent: #FAFAFA;
+    --accent-bg: rgba(250, 250, 250, 0.12);
+    --accent-border: rgba(250, 250, 250, 0.4);
     --social-bg: rgba(47, 48, 58, 0.5);
     --shadow:
       rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
@@ -204,8 +204,8 @@ code {
   transition: all 0.2s ease-in-out;
 }
 .focus-ring:focus {
-  border-color: #aa3bff !important;
-  box-shadow: 0 0 0 2px rgba(170, 59, 255, 0.2) !important;
+  border-color: #18181B !important;
+  box-shadow: 0 0 0 2px rgba(24, 24, 27, 0.18) !important;
 }
 
 /* Country Picker Dropdown Animation */

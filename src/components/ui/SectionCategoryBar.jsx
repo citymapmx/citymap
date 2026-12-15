@@ -3,7 +3,7 @@ import SlidingCategoryTrack from './SlidingCategoryTrack.jsx';
 export default function SectionCategoryBar({ dark, selectedKey, children, stretch = false, style }) {
   return <SlidingCategoryTrack dark={dark} selectedKey={selectedKey} className="section-category-bar" data-stretch={stretch} style={{
     display: 'flex', alignItems: 'center', gap: 2, padding: 3, height: 40, minHeight: 40,
-    boxSizing: 'border-box', borderRadius: 9999, background: dark ? '#16233A' : '#F1F5F9',
+    boxSizing: 'border-box', borderRadius: 9999, background: dark ? '#3F3F46' : '#E4E4E7',
     overflowX: 'auto', WebkitOverflowScrolling: 'touch',
     // Desvanecido en el borde derecho: avisa que la fila se puede deslizar.
     maskImage: 'linear-gradient(90deg, #000 88%, transparent 100%)',

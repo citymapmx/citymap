@@ -1,24 +1,13 @@
-// Buscador con efecto glass, variante D elegida por Jonathan
-// (3 dic 2026, de `propuestas-buscador-glass`): vidrio con tinte
-// celeste/aurora sobre la foto + blur 24px.
-// 4 dic 2026, Jonathan eligió C+A de
-// `propuestas-buscador-modo-claro` para el modo CLARO: píldora
-// blanca sólida, sin degradado ni desenfoque, textos más oscuros.
-// El modo OSCURO queda con la D. Este archivo cubre la D en oscuro
-// y los valores C+A en claro.
-// Valores exactos:
-// - Oscuro (D): degradado 115deg celeste rgba(56,150,255,0.30) →
-//   rgba(6,11,20,0.42) 55% → violeta rgba(150,90,255,0.22);
-//   borde rgba(147,197,253,0.38); texto #FFFFFF; pista #CCD6E4;
-//   lupa #DBEAFE; palabra azul #60A5FA.
-// - Claro (C+A): fondo #FFFFFF sólido; borde 1.5px #C7D6F5;
-//   sombra 0 4px 16px rgba(96,165,250,0.25); texto #111827;
-//   pista #374151; lupa #1F2937; palabra azul #1D4ED8.
-// - Blur 24px + saturate(160%) solo en oscuro.
-// La palabra azul #60A5FA queda solo en oscuro, el subtítulo
-// rotativo y el comportamiento de búsqueda NO se tocan (el dado del
-// botón se cambió el 6 dic 2026 por la mini ruleta, opción 2 de
-// `propuestas-boton-ruleta`).
+// Buscador del hero en la opción B neutra «Gris suave / Grafito»
+// (15 dic 2026, elección de Jonathan): superficie sólida de la
+// preview en ambos modos, sin el degradado celeste/violeta ni el
+// cristal tintado anteriores.
+// - Oscuro: superficie #27272A, borde #3F3F46, texto #FAFAFA,
+//   pista/muted #A1A1AA, palabra en texto #FAFAFA.
+// - Claro: superficie #FFFFFF, borde #E4E4E7, texto #18181B,
+//   pista/muted #71717A, palabra en texto #18181B.
+// Sin desenfoque: la píldora es sólida. El subtítulo rotativo, la
+// mini ruleta y el comportamiento de búsqueda no se tocan.
 import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -27,103 +16,74 @@ import DebouncedSearchBar from '../components/home/DebouncedSearchBar.jsx';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-const DARK_GRADIENT =
-  'linear-gradient(115deg, rgba(56,150,255,0.45), rgba(6,11,20,0.72) 55%, rgba(150,90,255,0.40))';
-const LIGHT_GRADIENT =
-  'linear-gradient(115deg, rgba(125,199,255,0.48), rgba(255,255,255,0.45) 55%, rgba(196,181,253,0.42))';
-
-describe('buscador del hero: cristal tintado (D) en oscuro, blanca sólida (C+A) en claro', () => {
+describe('buscador del hero: superficie neutra B en claro y oscuro', () => {
   const heroSrc = read('../components/home/HomeHero.jsx');
   const barSrc = read('../components/home/DebouncedSearchBar.jsx');
 
-  it('la píldora lleva el degradado con tinte en oscuro y blanco sólido en claro', () => {
-    // El degradado oscuro es la rama `dark` del ternario y el blanco
-    // sólido la rama clara: no basta con que existan, cada uno va en
-    // su modo.
-    expect(heroSrc).toMatch(
-      /dark \? 'linear-gradient\(115deg, rgba\(56,150,255,0\.45\)/,
-    );
-    expect(heroSrc).toContain(DARK_GRADIENT);
-    expect(heroSrc).toContain("' : '#FFFFFF'");
-    // El degradado claro de la D ya no existe (solo queda en
-    // comentarios que explican el reemplazo).
-    const code = heroSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
-    expect(code).not.toContain(LIGHT_GRADIENT);
-    // El degradado oscuro vive en .hero-search-magic-inner (la capa
-    // de vidrio detrás del input), antes de .hero-search-input.
+  it('la píldora es la superficie de la preview en cada modo', () => {
     const innerAt = heroSrc.indexOf('.hero-search-magic-inner {');
     const inputAt = heroSrc.indexOf('.hero-search-input {');
     expect(innerAt).toBeGreaterThanOrEqual(0);
-    expect(heroSrc.indexOf(DARK_GRADIENT)).toBeGreaterThan(innerAt);
-    expect(heroSrc.indexOf(DARK_GRADIENT)).toBeLessThan(inputAt);
+    const block = heroSrc.slice(innerAt, inputAt);
+    expect(block).toContain("background: ${dark ? '#27272A' : '#FFFFFF'};");
+    expect(block).toContain("border: ${dark ? '1px solid #3F3F46' : '1px solid #E4E4E7'};");
+    expect(block).not.toContain('linear-gradient');
+    expect(block).not.toContain('rgba(56,150,255');
+    expect(block).not.toContain('rgba(150,90,255');
   });
 
-  it('blur 24px + saturate 160% con prefijo para iOS, solo en oscuro', () => {
-    expect(heroSrc).toContain(
-      "backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'};",
-    );
-    expect(heroSrc).toContain(
-      "-webkit-backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'};",
-    );
+  it('sin desenfoque: la píldora sólida no lleva backdrop-filter', () => {
+    expect(heroSrc).toContain('backdrop-filter: none;');
+    expect(heroSrc).toContain('-webkit-backdrop-filter: none;');
+    expect(heroSrc).not.toContain('blur(8px) saturate(140%)');
   });
 
-  it('el borde es el de la maqueta D en oscuro y el de la C en claro', () => {
-    expect(heroSrc).toContain("1px solid rgba(147,197,253,0.38)");
-    expect(heroSrc).toContain("1.5px solid #C7D6F5");
-    expect(heroSrc).toContain('0 4px 16px rgba(96,165,250,0.25)');
+  it('la sombra es neutra, sin tinte azul', () => {
+    expect(heroSrc).toContain("box-shadow: ${dark ? '0 4px 12px rgba(0,0,0,0.25)' : '0 4px 16px rgba(0,0,0,0.08)'};");
+    expect(heroSrc).not.toContain('rgba(96,165,250');
+    expect(heroSrc).not.toContain('#C7D6F5');
   });
 
-  it('el cristal negro anterior ya no existe en el hero', () => {
-    // Se mira el código sin comentarios: el comentario del cambio
-    // menciona los valores viejos solo para explicar el reemplazo.
+  it('el cristal tintado anterior ya no existe en el hero', () => {
     const code = heroSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
-    expect(code).not.toContain('rgba(6,11,20,0.55)');
-    expect(code).not.toContain('1px solid rgba(255,255,255,0.14)');
-    // El brillo interior del cristal negro se quitó (la maqueta D no
-    // lo lleva); queda solo la sombra suave (sin tinte en oscuro,
-    // con tinte en claro, C).
+    expect(code).not.toContain('rgba(56,150,255');
+    expect(code).not.toContain('rgba(150,90,255');
+    expect(code).not.toContain('rgba(147,197,253');
     expect(code).not.toContain('inset 0 1px 1px rgba(255,255,255,0.15)');
-    expect(code).toContain("box-shadow: ${dark ? '0 4px 12px rgba(0,0,0,0.1)' : '0 4px 16px rgba(96,165,250,0.25)'}");
   });
 
-  it('el texto tecleado y el placeholder cambian por modo (D en oscuro, A en claro)', () => {
-    expect(heroSrc).toContain("color: ${dark ? '#FFFFFF' : '#111827'} !important;");
-    expect(heroSrc).toContain("color: ${dark ? '#CCD6E4' : '#374151'} !important;");
-    expect(heroSrc).toContain("-webkit-text-fill-color: ${dark ? '#CCD6E4' : '#374151'} !important;");
+  it('el texto tecleado y el placeholder son texto/muted de la preview', () => {
+    expect(heroSrc).toContain("color: ${dark ? '#FAFAFA' : '#18181B'} !important;");
+    expect(heroSrc).toContain("color: ${dark ? '#A1A1AA' : '#71717A'} !important;");
+    expect(heroSrc).toContain("-webkit-text-fill-color: ${dark ? '#A1A1AA' : '#71717A'} !important;");
   });
 
-  it('la pista partida sigue igual, solo cambian sus colores por modo', () => {
+  it('la pista partida sigue igual, con muted y palabra en texto B', () => {
     expect(barSrc).toContain('hint.slice(0, 7)');
     expect(barSrc).toContain('hint.slice(7)');
-    // La palabra azul es #60A5FA en oscuro y azul rey #1D4ED8 en claro.
-    expect(barSrc).toContain("color: dark ? '#60A5FA' : '#1D4ED8'");
-    // «Buscar » en gris por modo (antes #A1A1AA fijo).
-    expect(barSrc).toContain("color: dark ? '#CCD6E4' : '#374151'");
-    expect(barSrc).not.toContain("color:'#A1A1AA'");
+    expect(barSrc).toContain("color: dark ? '#A1A1AA' : '#71717A'");
+    expect(barSrc).toContain("color: dark ? '#FAFAFA' : '#18181B'");
+    expect(barSrc).not.toContain('#60A5FA');
+    expect(barSrc).not.toContain('#1D4ED8');
   });
 
-  it('la lupa y la X cambian por modo (antes grises fijos)', () => {
-    expect(barSrc).toContain("color={dark ? '#DBEAFE' : '#1F2937'}");
-    expect(barSrc).toContain('color: dark ? "#F4F4F5" : "#20242C"');
-    expect(barSrc).not.toContain('color="#A1A1AA"');
-    expect(barSrc).not.toContain('color: "#F4F4F5"');
+  it('la lupa va en muted y la X en texto, por modo', () => {
+    expect(barSrc).toContain("color={dark ? '#A1A1AA' : '#71717A'}");
+    expect(barSrc).toContain('color: dark ? "#FAFAFA" : "#18181B"');
   });
 
   it('en el render, la pista y la lupa llevan los colores de cada modo', () => {
     const light = renderToStaticMarkup(
       <DebouncedSearchBar initialValue="" onSearch={() => {}} dark={false} />,
     );
-    expect(light).toContain('#374151');
-    expect(light).toContain('#1F2937');
-    expect(light).toContain('#1D4ED8');
-    expect(light).toContain('#111827');
+    expect(light).toContain('#71717A');
+    expect(light).toContain('#18181B');
     expect(light).toContain('typewriter-caret');
     const dark = renderToStaticMarkup(
       <DebouncedSearchBar initialValue="" onSearch={() => {}} dark />,
     );
-    expect(dark).toContain('#CCD6E4');
-    expect(dark).toContain('#DBEAFE');
-    expect(dark).toContain('#60A5FA');
+    expect(dark).toContain('#A1A1AA');
+    expect(dark).toContain('#FAFAFA');
   });
 
   it('la mini ruleta, el subtítulo y el comportamiento de búsqueda no se tocaron', () => {
@@ -131,20 +91,15 @@ describe('buscador del hero: cristal tintado (D) en oscuro, blanca sólida (C+A)
     expect(heroSrc).toContain('MiniRouletteWheel');
     expect(heroSrc).toContain('getHeroSubtitle');
     expect(heroSrc).toContain('contextMessage');
-    // Debounce de 300 ms y envío con Enter, como antes.
     expect(barSrc).toContain('}, 300)');
     expect(barSrc).toContain("event.key === 'Enter'");
     expect(barSrc).toContain('SEARCH_HINT_KEYS');
   });
 
-  it('el buscador del muro conserva su vidrio (solo hereda los grises del componente compartido)', () => {
+  it('el buscador del muro conserva su vidrio neutro', () => {
     const wallSrc = read('../views/GlobalHomeView.jsx');
-    expect(wallSrc).toContain("rgba(6,11,20,0.82)");
-    expect(wallSrc).toContain("rgba(255,255,255,0.82)");
-    // Y esos grises se leen bien sobre su vidrio: en oscuro el vidrio
-    // es oscuro (pista clara #CCD6E4), en claro es claro (pista oscura
-    // #374151, más oscura que la #59616C anterior). El texto tecleado
-    // del muro no cambia (#F4F4F5 / #111).
-    expect(wallSrc).toContain("color: ${dark ? '#F4F4F5' : '#111'} !important;");
+    expect(wallSrc).toContain('rgba(24,24,27,0.82)');
+    expect(wallSrc).toContain('rgba(255,255,255,0.82)');
+    expect(wallSrc).toContain("color: ${dark ? '#FAFAFA' : '#18181B'} !important;");
   });
 });

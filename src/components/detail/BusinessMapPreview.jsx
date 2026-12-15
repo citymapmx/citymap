@@ -130,7 +130,7 @@ export default function BusinessMapPreview({ business, cats, T, onOpenMap }) {
               height: 48,
               borderRadius: '50%',
               background: '#FFFFFF',
-              border: '1px solid #e5e7eb',
+              border: '1px solid #E4E4E7',
               boxShadow: '0 3px 6px rgba(0,0,0,0.4)',
               display: 'flex',
               alignItems: 'center',

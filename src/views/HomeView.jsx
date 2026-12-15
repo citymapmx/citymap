@@ -708,13 +708,13 @@ export default function HomeView({ isBackground }) {
                     fontSize: 12,
                     fontWeight: 700,
                     whiteSpace: "nowrap",
-                    border: selectedSubcat === "todas" ? "none" : `1px solid ${dark ? "rgba(255,255,255,0.12)" : "#ECEFF2"}`,
+                    border: selectedSubcat === "todas" ? "none" : `1px solid ${dark ? "#3F3F46" : "#E4E4E7"}`,
                     background: selectedSubcat === "todas" 
-                      ? (dark ? "#fff" : "#0F1A14") 
-                      : (dark ? "rgba(255,255,255,0.06)" : "#F8FAFC"),
+                      ? (dark ? "#FAFAFA" : "#18181B") 
+                      : (dark ? "#27272A" : "#FFFFFF"),
                     color: selectedSubcat === "todas" 
-                      ? (dark ? "#0F1A14" : "#fff") 
-                      : (dark ? "#9CA3AF" : "#4B5563"),
+                      ? (dark ? "#18181B" : "#F4F4F5") 
+                      : (dark ? "#FAFAFA" : "#18181B"),
                     cursor: "pointer",
                     boxShadow: "none",
                     flexShrink: 0,
@@ -737,13 +737,13 @@ export default function HomeView({ isBackground }) {
                         fontSize: 12,
                         fontWeight: 700,
                         whiteSpace: "nowrap",
-                        border: isSelected ? "none" : `1px solid ${dark ? "rgba(255,255,255,0.12)" : "#ECEFF2"}`,
+                        border: isSelected ? "none" : `1px solid ${dark ? "#3F3F46" : "#E4E4E7"}`,
                         background: isSelected 
-                          ? (dark ? "#fff" : "#0F1A14") 
-                          : (dark ? "rgba(255,255,255,0.06)" : "#F8FAFC"),
+                          ? (dark ? "#FAFAFA" : "#18181B") 
+                          : (dark ? "#27272A" : "#FFFFFF"),
                         color: isSelected 
-                          ? (dark ? "#0F1A14" : "#fff") 
-                          : (dark ? "#9CA3AF" : "#4B5563"),
+                          ? (dark ? "#18181B" : "#F4F4F5") 
+                          : (dark ? "#FAFAFA" : "#18181B"),
                         cursor: "pointer",
                         boxShadow: "none",
                         flexShrink: 0,
@@ -837,7 +837,7 @@ export default function HomeView({ isBackground }) {
                   />
                 ) : selectedSubcat !== "todas" ? (
                   <div style={{ textAlign: "center", padding: "32px 0", color: T.sub }}>
-                    <Icon name="search" size={36} color={dark ? "#71717A" : T.border} />
+                    <Icon name="search" size={36} color={dark ? "#A1A1AA" : T.border} />
                     <p style={{ fontWeight: 700, color: T.text, marginTop: 14, marginBottom: 6 }}>
                       <>{t("home_sin_negocios_en", "Sin negocios en")} "{selectedSubcat}"</>
                     </p>
@@ -846,7 +846,7 @@ export default function HomeView({ isBackground }) {
                       style={{
                         marginTop: 6,
                         padding: "8px 16px",
-                        background: dark ? "rgba(255,255,255,0.1)" : "#E5E7EB",
+                        background: dark ? "rgba(255,255,255,0.1)" : "#E4E4E7",
                         borderRadius: 12,
                         border: "none",
                         color: T.text,
@@ -860,7 +860,7 @@ export default function HomeView({ isBackground }) {
                   </div>
                 ) : showGenericEmpty ? null : (
                   <div style={{ textAlign: "center", padding: "32px 0", color: T.sub }}>
-                    <Icon name="search" size={36} color={dark ? "#71717A" : T.border} />
+                    <Icon name="search" size={36} color={dark ? "#A1A1AA" : T.border} />
                     <p style={{ fontWeight: 700, color: T.text, marginTop: 14, marginBottom: 6 }}>
                       {t("sin_negocios_cat", "Sin negocios en esta categoría")}
                     </p>

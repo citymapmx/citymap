@@ -293,11 +293,11 @@ export default function MenuView({ T, dark, navigate: propNavigate }) {
   }
 
   if (error || !biz) {
-    return <div style={{ minHeight: '100vh', background: dark ? '#18181B' : '#F4F4F5', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: dark ? '#F4F4F5' : '#18181B' }}>
+    return <div style={{ minHeight: '100vh', background: dark ? '#18181B' : '#F4F4F5', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: dark ? '#FAFAFA' : '#18181B' }}>
       <Helmet>
         <title>Menú no encontrado - CityMap</title>
       </Helmet>
-      <Icon name="store" size={48} color={dark ? '#22314D' : '#D4D4D8'} />
+      <Icon name="store" size={48} color={dark ? '#3F3F46' : '#D4D4D8'} />
       <h3 style={{ marginTop: 16 }}>{error || "No encontrado"}</h3>
       <button onClick={() => navigate('/')} style={{ marginTop: 16, padding: '10px 20px', background: T.green, color: '#fff', border: 'none', borderRadius: 20, fontWeight: 700, cursor: 'pointer' }}>Volver al inicio</button>
     </div>;

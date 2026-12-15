@@ -15,7 +15,7 @@ afterEach(() => {
 // tiempo y sentido opuesto). PR #151: puntos sin transición (sin
 // estela) y arranque al azar de verdad (inicializador con
 // STORY_MAX_ITEMS, no con `total`).
-const T = { border: '#E5E7EB', text: '#0F1A14' };
+const T = { border: '#E4E4E7', text: '#18181B' };
 const t = (k, fb) => fb;
 const cityName = (slug) => ({ guadalajara: 'Guadalajara', tlaquepaque: 'Tlaquepaque', chapala: 'Chapala', tepic: 'Tepic' }[slug] || '');
 

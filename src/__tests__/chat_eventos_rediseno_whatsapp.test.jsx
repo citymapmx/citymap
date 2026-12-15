@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import PrivateEventChat from '../components/detail/PrivateEventChat.jsx';
 
 const T = {
-  text: '#0F1A14', sub: '#6B7280', bg: '#FFFFFF', border: '#E5E7EB', white: '#FFFFFF',
-  green: '#000000', greenL: '#F3F4F6', greenD: '#222222', card: '#FFFFFF',
+  text: '#18181B', sub: '#71717A', bg: '#FFFFFF', border: '#E4E4E7', white: '#FFFFFF',
+  green: '#000000', greenL: '#E4E4E7', greenD: '#222222', card: '#FFFFFF',
   shadow: '0 2px 16px rgba(0,0,0,.07)', dark: false,
 };
 
@@ -30,7 +30,7 @@ describe('chat de eventos: rediseño estilo WhatsApp', () => {
     expect(src).toContain("otherBubble: '#FFFFFF'");
     expect(src).toContain("text: '#111111'");
     expect(src).toContain("sub: '#667085'");
-    expect(src).toContain("border: '#E5E7EB'");
+    expect(src).toContain("border: '#E4E4E7'");
     expect(src).toContain("dateSep: '#E9EDEF'");
   });
 

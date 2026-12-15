@@ -155,7 +155,7 @@ export default function LoyaltyMemberDetail({
       <div style={{ padding: isMobile ? 16 : 24, maxWidth: 560, width: '100%', margin: '0 auto', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 16 }}>
         {/* IDENTIDAD */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div style={{ width: 56, height: 56, borderRadius: '50%', background: '#E2E8F0', color: '#475569', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 800, flexShrink: 0 }}>
+          <div style={{ width: 56, height: 56, borderRadius: '50%', background: '#E4E4E7', color: '#475569', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 800, flexShrink: 0 }}>
             {(member.name || member.email || 'C').trim().charAt(0).toUpperCase()}
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -193,7 +193,7 @@ export default function LoyaltyMemberDetail({
             <span style={{ fontSize: 14, fontWeight: 800, color: T.text }}>Progreso de tarjeta</span>
             <span style={{ fontSize: 13, color: T.sub, fontWeight: 600 }}>{current} de {stampsRequired} sellos</span>
           </div>
-          <div style={{ height: 8, borderRadius: 999, background: '#E2E8F0', marginTop: 12, overflow: 'hidden' }}>
+          <div style={{ height: 8, borderRadius: 999, background: '#E4E4E7', marginTop: 12, overflow: 'hidden' }}>
             <div style={{ height: '100%', width: '100%', transform: `scaleX(${Math.min(100, Math.max(0, pct)) / 100})`, transformOrigin: 'left center', borderRadius: 999, background: '#22C55E', transition: 'transform .3s ease' }} />
           </div>
           <div style={{ marginTop: 10, fontSize: 13, color: isCompleted ? (T.dark ? '#4ADE80' : '#15803D') : T.sub, fontWeight: isCompleted ? 700 : 500 }}>
@@ -268,8 +268,8 @@ export default function LoyaltyMemberDetail({
                 if (e.event_type === 'legacy') {
                   return (
                     <div key={e.id} style={{ ...cardStyle, display: 'flex', gap: 12, alignItems: 'center' }}>
-                      <div style={{ width: 36, height: 36, borderRadius: '50%', background: '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        <Icon name="clock" size={18} color="#64748B" />
+                      <div style={{ width: 36, height: 36, borderRadius: '50%', background: '#E4E4E7', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <Icon name="clock" size={18} color="#71717A" />
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 14, fontWeight: 700, color: T.text }}>Sellos anteriores</div>
@@ -313,7 +313,7 @@ export default function LoyaltyMemberDetail({
                 if (e.event_type === 'correction') {
                   return (
                     <div key={e.id} style={{ ...cardStyle, display: 'flex', gap: 12, alignItems: 'center' }}>
-                      <div style={{ width: 36, height: 36, borderRadius: '50%', background: '#F1F5F9', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <div style={{ width: 36, height: 36, borderRadius: '50%', background: '#E4E4E7', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                         <Icon name="edit" size={16} color="#475569" />
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>

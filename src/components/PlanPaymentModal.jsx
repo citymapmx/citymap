@@ -85,7 +85,7 @@ export default function PlanPaymentModal({ myBizList, onStartPaidPlan, pendingPl
               </div>
             </div>
 
-            <div style={{ background: dark ? "rgba(255,255,255,0.04)" : "#F8FAFC", borderRadius: 14, padding: "16px", marginBottom: 20, marginTop: 16 }}>
+            <div style={{ background: dark ? "rgba(255,255,255,0.04)" : "#F4F4F5", borderRadius: 14, padding: "16px", marginBottom: 20, marginTop: 16 }}>
               <div style={{ display: "flex", alignItems: "baseline", gap: 4, marginBottom: 4 }}>
                 <span style={{ fontSize: 36, fontWeight: 600, color: ink, letterSpacing: -0.5 }}>{selectedPlan.billing === "monthly" ? selectedPlan.plan.priceMonthly : selectedPlan.plan.priceAnnual}</span>
                 <span style={{ fontSize: 16, color: T.sub, fontWeight: 500 }}>{pricing.currency}/{selectedPlan.billing === "monthly" ? t("cuenta_mes", "mes") : t("cuenta_ano", "año")}</span>

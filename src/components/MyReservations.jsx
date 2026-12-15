@@ -92,7 +92,7 @@ function statusStyle(status, dark) {
   if (status === "confirmed") return { bg: dark ? "rgba(34,197,94,0.15)" : "#DCFCE7", color: dark ? "#4ADE80" : "#16A34A" };
   if (status === "pending") return { bg: dark ? "rgba(245,158,11,0.15)" : "#FEF3C7", color: dark ? "#FBBF24" : "#B45309" };
   if (status === "cancelled") return { bg: dark ? "rgba(220,38,38,0.15)" : "#FEE2E2", color: dark ? "#F87171" : "#DC2626" };
-  return { bg: dark ? "rgba(255,255,255,0.06)" : "#F3F4F6", color: dark ? "#A1A1AA" : "#6B7280" };
+  return { bg: dark ? "rgba(255,255,255,0.06)" : "#E4E4E7", color: dark ? "#A1A1AA" : "#71717A" };
 }
 
 // ── Lista (presentacional: recibe la lista ya filtrada por usuario) ──

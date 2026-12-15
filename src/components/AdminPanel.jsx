@@ -39,7 +39,7 @@ function adminAnalyticsSince() {
 
 function MetricCard({ label, value, icon, color, T }) {
   // Vive dentro de tarjetas blancas fijas sobre la cáscara clara del admin.
-  const LT = T.dark ? { white: "#FFFFFF", sub: "#6B7280", text: "#0F1A14", shadow: "0 2px 8px rgba(0,0,0,.05)" } : T;
+  const LT = T.dark ? { white: "#FFFFFF", sub: "#71717A", text: "#18181B", shadow: "0 2px 8px rgba(0,0,0,.05)" } : T;
   return <div style={{ background: LT.white, borderRadius: 14, padding: "14px 16px", boxShadow: LT.shadow, flex: 1, minWidth: 0 }}><div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}><span className="text-xs" style={{ fontWeight: 700, color: LT.sub, textTransform: "uppercase", letterSpacing: .6 }}>{label}</span><div style={{ width: 30, height: 30, borderRadius: 8, background: color + "22", display: "flex", alignItems: "center", justifyContent: "center" }}><Icon name={icon} size={14} color={color} /></div></div><div className="text-2xl" style={{ fontWeight: 800, color: LT.text }}>{value}</div></div>;
 }
 
@@ -117,7 +117,7 @@ function AdminTabSkeleton() {
 function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
   // Cáscara clara fija (#F7F8F6): en oscuro esta sección se queda en paleta clara
   // local para no mezclar texto claro (T.text/T.sub) sobre fondo claro.
-  const LT = T.dark ? { text: "#0F1A14", sub: "#5A6872", border: "#E5E7EB", white: "#FFFFFF", bg: "#F7F8F6", green: "#000000", shadow: "0 2px 8px rgba(0,0,0,.05)" } : T;
+  const LT = T.dark ? { text: "#18181B", sub: "#71717A", border: "#E4E4E7", white: "#FFFFFF", bg: "#F4F4F5", green: "#18181B", shadow: "0 2px 8px rgba(0,0,0,.05)" } : T;
   const [tab, setTabState] = useState("welcome");
   // Todo cambio de pestaña pasa por el alias: un enlace interno
   // viejo a "site-analytics" (Visitas) cae en Actividad fusionada.
@@ -461,16 +461,16 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
 
         {/* ─ PENDIENTES ─ */}
         {tab === "pending" && <div>
-          <p className="text-lg" style={{ fontFamily: "var(--heading)", color: "#0F1A14", marginBottom: 14 }}>Solicitudes pendientes</p>
+          <p className="text-lg" style={{ fontFamily: "var(--heading)", color: "#18181B", marginBottom: 14 }}>Solicitudes pendientes</p>
           {(() => {
             const claims = data.claims || [];
             
             if (data.biz.filter(b => b.status === "pending" || b.status === "needs_changes").length === 0 && data.events.filter(ev => ev.status === "pending").length === 0 && claims.length === 0) {
-              return <div style={{ textAlign: "center", padding: "40px 0", color: "#5A6872" }}><Icon name="check_sq" size={36} color="#E4E8E4" /><p style={{ marginTop: 12, fontWeight: 600 }}>Todo al día</p></div>;
+              return <div style={{ textAlign: "center", padding: "40px 0", color: "#71717A" }}><Icon name="check_sq" size={36} color="#E4E4E7" /><p style={{ marginTop: 12, fontWeight: 600 }}>Todo al día</p></div>;
             }
 
             return <>
-              {claims.length > 0 && <div className="text-sm" style={{ fontWeight: 800, color: "#5A6872", marginBottom: 10, marginTop: 10, textTransform: "uppercase", letterSpacing: 1 }}>Reclamos Pendientes</div>}
+              {claims.length > 0 && <div className="text-sm" style={{ fontWeight: 800, color: "#71717A", marginBottom: 10, marginTop: 10, textTransform: "uppercase", letterSpacing: 1 }}>Reclamos Pendientes</div>}
               {claims.map(claim => {
                 const b = data.biz.find(x => x.id === claim.business_id);
                 const bizName = b ? b.name : "Negocio Desconocido";
@@ -497,24 +497,24 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
               })}
             </>;
           })()}
-          {data.biz.some(b => b.status === "pending" || b.status === "needs_changes") && <div className="text-sm" style={{ fontWeight: 800, color: "#5A6872", marginBottom: 10, marginTop: 10, textTransform: "uppercase", letterSpacing: 1 }}>Negocios</div>}
+          {data.biz.some(b => b.status === "pending" || b.status === "needs_changes") && <div className="text-sm" style={{ fontWeight: 800, color: "#71717A", marginBottom: 10, marginTop: 10, textTransform: "uppercase", letterSpacing: 1 }}>Negocios</div>}
           {data.biz.filter(b => b.status === "pending" || b.status === "needs_changes").map(b => <div key={b.id} style={{ background: "#fff", borderRadius: 14, padding: "14px", marginBottom: 12, boxShadow: "0 2px 8px rgba(0,0,0,.05)" }}>
             <div style={{ display: "flex", gap: 12, alignItems: "flex-start", marginBottom: 10 }}>
-              <div style={{ width: 52, height: 52, borderRadius: 12, overflow: "hidden", flexShrink: 0, background: "#F7F8F6" }}>{b.photos?.[0]?.url ? <img src={getThumbUrl(b.photos[0].url, 120, 120)} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} loading="lazy" /> : <Icon name="store" size={20} color="#5A6872" />}</div>
+              <div style={{ width: 52, height: 52, borderRadius: 12, overflow: "hidden", flexShrink: 0, background: "#F7F8F6" }}>{b.photos?.[0]?.url ? <img src={getThumbUrl(b.photos[0].url, 120, 120)} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} loading="lazy" /> : <Icon name="store" size={20} color="#71717A" />}</div>
               <div style={{ flex: 1 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                  <div className="text-base" style={{ fontWeight: 700, color: "#0F1A14" }}>{b.name}</div>
+                  <div className="text-base" style={{ fontWeight: 700, color: "#18181B" }}>{b.name}</div>
                   <span className="text-micro" style={{ background: LT.bg, color: LT.text, border: `1px solid ${LT.border}`, borderRadius: 20, padding: "3px 10px", fontWeight: 800, flexShrink: 0, marginLeft: 6 }}>{b.status === "needs_changes" ? "Requiere cambios" : "Pendiente"}</span>
                 </div>
-                <div className="text-xs" style={{ color: "#5A6872", marginTop: 2 }}>{b.type || b.category} · {b.address}</div>
-                {b.phone && <div className="text-xs" style={{ color: "#5A6872" }}>Tel: {b.phone}</div>}
+                <div className="text-xs" style={{ color: "#71717A", marginTop: 2 }}>{b.type || b.category} · {b.address}</div>
+                {b.phone && <div className="text-xs" style={{ color: "#71717A" }}>Tel: {b.phone}</div>}
                 {/* WhatsApp siempre que exista, aunque no haya teléfono
                 (25 nov 2026: antes solo se veía si había Tel, y las dos
                 solicitudes pendientes no tenían WhatsApp). Enlace directo
                 para escribirle al propietario. */}
-                {b.whatsapp && <div className="text-xs" style={{ color: "#5A6872" }}>WhatsApp: <a href={whatsappLink(b.whatsapp)} target="_blank" rel="noreferrer" style={{ color: "#1A7A5E", fontWeight: 700 }}>{b.whatsapp}</a></div>}
-                {b.description && <div className="text-xs" style={{ color: "#5A6872", marginTop: 4, lineHeight: 1.4 }}>{b.description}</div>}
-                {(b.facebook || b.instagram || b.tiktok) && <div className="text-xs" style={{ color: "#5A6872", marginTop: 4 }}>{[b.facebook && "FB", b.instagram && "IG", b.tiktok && "TK"].filter(Boolean).join(" · ")}</div>}
+                {b.whatsapp && <div className="text-xs" style={{ color: "#71717A" }}>WhatsApp: <a href={whatsappLink(b.whatsapp)} target="_blank" rel="noreferrer" style={{ color: "#18181B", fontWeight: 700 }}>{b.whatsapp}</a></div>}
+                {b.description && <div className="text-xs" style={{ color: "#71717A", marginTop: 4, lineHeight: 1.4 }}>{b.description}</div>}
+                {(b.facebook || b.instagram || b.tiktok) && <div className="text-xs" style={{ color: "#71717A", marginTop: 4 }}>{[b.facebook && "FB", b.instagram && "IG", b.tiktok && "TK"].filter(Boolean).join(" · ")}</div>}
               </div>
             </div>
             {b.admin_notes && <div className="text-xs" style={{ background: LT.bg, borderRadius: 8, padding: "8px 10px", color: LT.sub, marginBottom: 8, borderLeft: `3px solid ${LT.border}` }}>Nota anterior: {b.admin_notes}</div>}
@@ -529,22 +529,22 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
             </div>
           </div>)}
 
-          {data.events.some(ev => ev.status === "pending") && <div className="text-sm" style={{ fontWeight: 800, color: "#5A6872", marginBottom: 10, marginTop: 24, textTransform: "uppercase", letterSpacing: 1 }}>Eventos</div>}
+          {data.events.some(ev => ev.status === "pending") && <div className="text-sm" style={{ fontWeight: 800, color: "#71717A", marginBottom: 10, marginTop: 24, textTransform: "uppercase", letterSpacing: 1 }}>Eventos</div>}
           {data.events.filter(ev => ev.status === "pending").map(ev => {
              return <div key={ev.id} style={{ background: "#fff", borderRadius: 14, padding: "14px", marginBottom: 12, boxShadow: "0 2px 8px rgba(0,0,0,.05)" }}>
               <div style={{ display: "flex", gap: 12, alignItems: "flex-start", marginBottom: 10 }}>
-                <div style={{ width: 52, height: 52, borderRadius: 12, overflow: "hidden", flexShrink: 0, background: "#F7F8F6" }}>{(ev.img_url || ev.img) ? <img src={getThumbUrl(ev.img_url || ev.img, 120, 120)} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} loading="lazy" /> : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}><Icon name="calendar" size={20} color="#5A6872" /></div>}</div>
+                <div style={{ width: 52, height: 52, borderRadius: 12, overflow: "hidden", flexShrink: 0, background: "#F7F8F6" }}>{(ev.img_url || ev.img) ? <img src={getThumbUrl(ev.img_url || ev.img, 120, 120)} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} loading="lazy" /> : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}><Icon name="calendar" size={20} color="#71717A" /></div>}</div>
                 <div style={{ flex: 1 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                    <div className="text-base" style={{ fontWeight: 700, color: "#0F1A14" }}>{ev.title}</div>
+                    <div className="text-base" style={{ fontWeight: 700, color: "#18181B" }}>{ev.title}</div>
                     <span className="text-micro" style={{ background: LT.bg, color: LT.text, border: `1px solid ${LT.border}`, borderRadius: 20, padding: "3px 10px", fontWeight: 800, flexShrink: 0, marginLeft: 6 }}>Pendiente</span>
                   </div>
-                  <div className="text-xs" style={{ color: "#5A6872", marginTop: 2 }}>{ev.date}{ev.time && " · " + ev.time}</div>
-                  {ev.venue_name && <div className="text-xs" style={{ color: "#5A6872" }}>Lugar: {ev.venue_name}</div>}
-                  {ev.description && <div className="text-xs" style={{ color: "#5A6872", marginTop: 4, lineHeight: 1.4 }}>{ev.description}</div>}
-                  {ev.price_type === "paid" && ev.price && <div className="text-xs" style={{ color: "#5A6872" }}>Precio: {ev.price}</div>}
-                  {ev.price_type === "gratis" && <div className="text-xs" style={{ color: "#5A6872" }}>Gratis</div>}
-                  {ev.whatsapp && <div className="text-xs" style={{ color: "#5A6872" }}>WhatsApp: <a href={whatsappLink(ev.whatsapp)} target="_blank" rel="noreferrer" style={{ color: "#1A7A5E", fontWeight: 700 }}>{ev.whatsapp}</a></div>}
+                  <div className="text-xs" style={{ color: "#71717A", marginTop: 2 }}>{ev.date}{ev.time && " · " + ev.time}</div>
+                  {ev.venue_name && <div className="text-xs" style={{ color: "#71717A" }}>Lugar: {ev.venue_name}</div>}
+                  {ev.description && <div className="text-xs" style={{ color: "#71717A", marginTop: 4, lineHeight: 1.4 }}>{ev.description}</div>}
+                  {ev.price_type === "paid" && ev.price && <div className="text-xs" style={{ color: "#71717A" }}>Precio: {ev.price}</div>}
+                  {ev.price_type === "gratis" && <div className="text-xs" style={{ color: "#71717A" }}>Gratis</div>}
+                  {ev.whatsapp && <div className="text-xs" style={{ color: "#71717A" }}>WhatsApp: <a href={whatsappLink(ev.whatsapp)} target="_blank" rel="noreferrer" style={{ color: "#18181B", fontWeight: 700 }}>{ev.whatsapp}</a></div>}
                 </div>
               </div>
               <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
@@ -555,7 +555,7 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
                   await load("events"); 
                 }} style={{ flex: 1, padding: "9px 0", background: "#DCFCE7", border: "none", borderRadius: 10, fontWeight: 700, fontSize: 12, color: "#16A34A", cursor: "pointer", fontFamily: "inherit" }}>Aprobar</button>
                 <button onClick={async () => { if (!window.confirm("¿Rechazar y eliminar este evento por completo?")) return; await sb.del("events", ev.id); onToast("Evento eliminado"); await load("events"); }} style={{ flex: 1, padding: "9px 0", background: "#FEE2E2", border: "none", borderRadius: 10, fontWeight: 700, fontSize: 12, color: "#D94F3D", cursor: "pointer", fontFamily: "inherit" }}>Rechazar</button>
-                <button onClick={() => { setTab("events");  }} style={{ padding: "9px 12px", background: "#EAF4F0", border: "none", borderRadius: 10, cursor: "pointer" }}><Icon name="edit" size={13} color="#1A7A5E" /></button>
+                <button onClick={() => { setTab("events");  }} style={{ padding: "9px 12px", background: "#E4E4E7", border: "none", borderRadius: 10, cursor: "pointer" }}><Icon name="edit" size={13} color="#18181B" /></button>
               </div>
              </div>;
           })}
@@ -563,21 +563,21 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
 
         {/* ─ MULTIMEDIA ─ */}
         {tab === "media" && <div>
-          <p className="text-lg" style={{ fontFamily: "var(--heading)", color: "#0F1A14", marginBottom: 14 }}>Gestión multimedia</p>
+          <p className="text-lg" style={{ fontFamily: "var(--heading)", color: "#18181B", marginBottom: 14 }}>Gestión multimedia</p>
           {!mediaTarget && <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {data.biz.filter(b => b.status === "approved").map(b => <div key={b.id} className="press" onClick={() => setMediaTarget(b.id)} style={{ background: "#fff", borderRadius: 12, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12, boxShadow: "0 2px 8px rgba(0,0,0,.05)", cursor: "pointer" }}>
-              <div style={{ width: 44, height: 44, borderRadius: 10, overflow: "hidden", flexShrink: 0, background: "#F7F8F6" }}>{b.photos?.[0]?.url ? <img src={getThumbUrl(b.photos[0].url, 100, 100)} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} loading="lazy" /> : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}><Icon name="store" size={18} color="#5A6872" /></div>}</div>
-              <div style={{ flex: 1 }}><div className="text-sm" style={{ fontWeight: 700, color: "#0F1A14" }}>{b.name}</div><div className="text-xs" style={{ color: "#5A6872", marginTop: 1 }}>{b.photos?.length || 0} fotos · {b.menu_pdf_url ? "Menú adjunto" : "Sin menú"}</div></div>
-              <Icon name="chevron" size={16} color="#5A6872" />
+              <div style={{ width: 44, height: 44, borderRadius: 10, overflow: "hidden", flexShrink: 0, background: "#F7F8F6" }}>{b.photos?.[0]?.url ? <img src={getThumbUrl(b.photos[0].url, 100, 100)} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} loading="lazy" /> : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}><Icon name="store" size={18} color="#71717A" /></div>}</div>
+              <div style={{ flex: 1 }}><div className="text-sm" style={{ fontWeight: 700, color: "#18181B" }}>{b.name}</div><div className="text-xs" style={{ color: "#71717A", marginTop: 1 }}>{b.photos?.length || 0} fotos · {b.menu_pdf_url ? "Menú adjunto" : "Sin menú"}</div></div>
+              <Icon name="chevron" size={16} color="#71717A" />
             </div>)}
           </div>}
           {mediaTarget && (() => {
             const b = data.biz.find(x => x.id === mediaTarget);
             const pm = PLAN_META[b?.plan] || PLAN_META.free;
             return <div>
-              <button onClick={() => setMediaTarget(null)} style={{ display: "flex", alignItems: "center", gap: 6, background: "none", border: "none", cursor: "pointer", fontWeight: 600, fontSize: 14, color: "#1A7A5E", fontFamily: "inherit", marginBottom: 14 }}><Icon name="arrow_left" size={14} color="#1A7A5E" /> Volver</button>
-              <div className="text-base" style={{ fontWeight: 800, color: "#0F1A14", marginBottom: 4 }}>{b?.name}</div>
-              <div className="text-xs" style={{ color: "#5A6872", marginBottom: 16 }}>Plan {pm.label} · máx. {pm.max_photos} fotos</div>
+              <button onClick={() => setMediaTarget(null)} style={{ display: "flex", alignItems: "center", gap: 6, background: "none", border: "none", cursor: "pointer", fontWeight: 600, fontSize: 14, color: "#18181B", fontFamily: "inherit", marginBottom: 14 }}><Icon name="arrow_left" size={14} color="#18181B" /> Volver</button>
+              <div className="text-base" style={{ fontWeight: 800, color: "#18181B", marginBottom: 4 }}>{b?.name}</div>
+              <div className="text-xs" style={{ color: "#71717A", marginBottom: 16 }}>Plan {pm.label} · máx. {pm.max_photos} fotos</div>
               {/* Photos grid */}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 8, marginBottom: 16 }}>
                 {(b?.photos || []).map((ph, idx) => <div key={idx} style={{ position: "relative", paddingBottom: "100%" }}>
@@ -587,14 +587,14 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
                     {idx < (b.photos || []).length - 1 && <button onClick={() => movePhoto(b.id, idx, idx + 1)} style={{ width: 22, height: 22, borderRadius: 6, background: "rgba(0,0,0,.5)", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5"><path d="M9 18l6-6-6-6" /></svg></button>}
                     <button onClick={() => removePhoto(b.id, idx)} style={{ width: 22, height: 22, borderRadius: 6, background: "rgba(220,80,60,.8)", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}><Icon name="x" size={10} color="#fff" /></button>
                   </div>
-                  {idx === 0 && <div className="text-micro" style={{ position: "absolute", top: 4, left: 4, background: "#1A7A5E", color: "#fff", fontWeight: 800, padding: "2px 6px", borderRadius: 4 }}>PORTADA</div>}
+                  {idx === 0 && <div className="text-micro" style={{ position: "absolute", top: 4, left: 4, background: "#18181B", color: "#fff", fontWeight: 800, padding: "2px 6px", borderRadius: 4 }}>PORTADA</div>}
                 </div>)}
               </div>
               {(b?.photos || []).length < pm.max_photos && <Uploader onDone={addPhoto} />}
               {/* PDF Menu */}
               <div style={{ marginTop: 16, background: "#fff", borderRadius: 12, padding: 14 }}>
-                <div className="text-sm" style={{ fontWeight: 700, color: "#0F1A14", marginBottom: 10 }}>Menú PDF</div>
-                {b?.menu_pdf_url ? (<div style={{ display: "flex", gap: 10, alignItems: "center", padding: "10px 12px", background: "#EAF4F0", borderRadius: 10 }}><Icon name="file" size={18} color="#1A7A5E" /><button onClick={() => window.open(b.menu_pdf_url, '_blank')} style={{ fontSize: 13, color: "#1A7A5E", fontWeight: 600, flex: 1, background: "none", border: "none", cursor: "pointer", fontFamily: "inherit", textAlign: "left" }}>Ver menú</button><button onClick={() => uploadPDF(null, b.id)} style={{ background: "none", border: "none", cursor: "pointer" }}><Icon name="trash" size={14} color="#D94F3D" /></button></div>) : (<>{(["destacado", "premium", "pro", "elite", "fideliza", "menu"].includes(b?.plan)) ? <Uploader label="Subir menú (PDF/Imagen)" accept="image/*,.pdf,application/pdf" onDone={url => uploadPDF(url, b.id)} /> : <div className="text-sm" style={{ padding: "12px", background: "#FEF3C7", borderRadius: 10, color: "#92400E", fontWeight: 600 }}>Requiere un plan de pago o Solo Menú</div>}</>)}
+                <div className="text-sm" style={{ fontWeight: 700, color: "#18181B", marginBottom: 10 }}>Menú PDF</div>
+                {b?.menu_pdf_url ? (<div style={{ display: "flex", gap: 10, alignItems: "center", padding: "10px 12px", background: "#E4E4E7", borderRadius: 10 }}><Icon name="file" size={18} color="#18181B" /><button onClick={() => window.open(b.menu_pdf_url, '_blank')} style={{ fontSize: 13, color: "#18181B", fontWeight: 600, flex: 1, background: "none", border: "none", cursor: "pointer", fontFamily: "inherit", textAlign: "left" }}>Ver menú</button><button onClick={() => uploadPDF(null, b.id)} style={{ background: "none", border: "none", cursor: "pointer" }}><Icon name="trash" size={14} color="#D94F3D" /></button></div>) : (<>{(["destacado", "premium", "pro", "elite", "fideliza", "menu"].includes(b?.plan)) ? <Uploader label="Subir menú (PDF/Imagen)" accept="image/*,.pdf,application/pdf" onDone={url => uploadPDF(url, b.id)} /> : <div className="text-sm" style={{ padding: "12px", background: "#FEF3C7", borderRadius: 10, color: "#92400E", fontWeight: 600 }}>Requiere un plan de pago o Solo Menú</div>}</>)}
               </div>
             </div>;
           })()}
@@ -726,19 +726,19 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
 
           return <div>
             <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 20 }}>
-              <button onClick={() => { setTab(analyticsBackTab); setAnalyticsTarget(null); }} style={{ background: "#F3F4F6", border: "none", borderRadius: 10, padding: 10, cursor: "pointer", display: "flex", alignItems: "center" }}><Icon name="x" size={16} color="#5A6872" /></button>
-              <h2 className="text-xl" style={{ fontFamily: "var(--heading)", color: "#0F1A14", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{b.name}</h2>
+              <button onClick={() => { setTab(analyticsBackTab); setAnalyticsTarget(null); }} style={{ background: "#E4E4E7", border: "none", borderRadius: 10, padding: 10, cursor: "pointer", display: "flex", alignItems: "center" }}><Icon name="x" size={16} color="#71717A" /></button>
+              <h2 className="text-xl" style={{ fontFamily: "var(--heading)", color: "#18181B", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{b.name}</h2>
             </div>
 
             {/* Periodo: 7 días, 30 días, este mes, mes anterior, todo */}
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 16 }}>
               {ANALYTICS_PERIODS.map((p) => (
-                <button key={p.id} onClick={() => setAnalyticsPeriod(p.id)} style={{ padding: "7px 12px", borderRadius: 999, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 700, background: analyticsPeriod === p.id ? "#0F1A14" : "#F3F4F6", color: analyticsPeriod === p.id ? "#FFFFFF" : "#5A6872" }}>{p.short}</button>
+                <button key={p.id} onClick={() => setAnalyticsPeriod(p.id)} style={{ padding: "7px 12px", borderRadius: 999, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 700, background: analyticsPeriod === p.id ? "#18181B" : "#E4E4E7", color: analyticsPeriod === p.id ? "#FFFFFF" : "#71717A" }}>{p.short}</button>
               ))}
             </div>
             
             <div style={{ background: "#fff", borderRadius: 14, padding: "20px", marginBottom: 20, boxShadow: "0 2px 8px rgba(0,0,0,.05)" }}>
-              <p className="text-sm" style={{ fontWeight: 700, color: "#0F1A14", marginBottom: 20 }}>Interacciones {range.chartLabel}</p>
+              <p className="text-sm" style={{ fontWeight: 700, color: "#18181B", marginBottom: 20 }}>Interacciones {range.chartLabel}</p>
               <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", height: 200, gap: stacked ? 2 : 8, paddingBottom: 10 }}>
                 {(() => {
                   const maxVal = Math.max(1, ...chartData.map(d => Math.max(d.vistas, d.llamadas, d.whatsapp, d.pedidos)));
@@ -755,7 +755,7 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
                             {d.pedidos > 0 && <div style={{ flex: d.pedidos, background: "#F97316" }} />}
                           </div>
                         </div>
-                        <div className="text-micro" style={{ color: "#5A6872", whiteSpace: "nowrap", textAlign: "center", textTransform: "capitalize", borderTop: "1px solid #E4E8E4", paddingTop: 8, width: "100%" }}>{d.label}</div>
+                        <div className="text-micro" style={{ color: "#71717A", whiteSpace: "nowrap", textAlign: "center", textTransform: "capitalize", borderTop: "1px solid #E4E4E7", paddingTop: 8, width: "100%" }}>{d.label}</div>
                       </div>
                     ));
                   }
@@ -783,29 +783,29 @@ function AdminPanel({ onClose, onToast, onOpenStoreAdmin, T }) {
                           <div style={{ width: "100%", height: `${(d.pedidos / maxVal) * 100}%`, minHeight: d.pedidos > 0 ? 4 : 0, background: "#F97316", borderRadius: "3px 3px 0 0", transition: "height 0.3s ease" }} />
                         </div>
                       </div>
-                      <div className="text-micro" style={{ color: "#5A6872", whiteSpace: "nowrap", textAlign: "center", textTransform: "capitalize", borderTop: "1px solid #E4E8E4", paddingTop: 8, width: "100%" }}>{d.label}</div>
+                      <div className="text-micro" style={{ color: "#71717A", whiteSpace: "nowrap", textAlign: "center", textTransform: "capitalize", borderTop: "1px solid #E4E4E7", paddingTop: 8, width: "100%" }}>{d.label}</div>
                     </div>
                   ));
                 })()}
               </div>
               <div style={{ display: "flex", justifyContent: "center", gap: 16, marginTop: 16, flexWrap: "wrap" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}><div style={{ width: 10, height: 10, borderRadius: "50%", background: "#3B82F6" }} /><span className="text-xs" style={{ color: "#5A6872", fontWeight: 600 }}>Vistas</span></div>
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}><div style={{ width: 10, height: 10, borderRadius: "50%", background: "#8B5CF6" }} /><span className="text-xs" style={{ color: "#5A6872", fontWeight: 600 }}>Llamadas</span></div>
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}><div style={{ width: 10, height: 10, borderRadius: "50%", background: "#25D366" }} /><span className="text-xs" style={{ color: "#5A6872", fontWeight: 600 }}>WhatsApp</span></div>
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}><div style={{ width: 10, height: 10, borderRadius: "50%", background: "#F97316" }} /><span className="text-xs" style={{ color: "#5A6872", fontWeight: 600 }}>Pedidos</span></div>
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}><div style={{ width: 10, height: 10, borderRadius: "50%", background: "#3B82F6" }} /><span className="text-xs" style={{ color: "#71717A", fontWeight: 600 }}>Vistas</span></div>
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}><div style={{ width: 10, height: 10, borderRadius: "50%", background: "#8B5CF6" }} /><span className="text-xs" style={{ color: "#71717A", fontWeight: 600 }}>Llamadas</span></div>
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}><div style={{ width: 10, height: 10, borderRadius: "50%", background: "#25D366" }} /><span className="text-xs" style={{ color: "#71717A", fontWeight: 600 }}>WhatsApp</span></div>
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}><div style={{ width: 10, height: 10, borderRadius: "50%", background: "#F97316" }} /><span className="text-xs" style={{ color: "#71717A", fontWeight: 600 }}>Pedidos</span></div>
               </div>
-              <p style={{ textAlign: "center", fontSize: 12, color: "#5A6872", margin: "16px 0 0", fontWeight: 600 }}>Total en {range.label}: {chartTotals.vistas} vistas · {chartTotals.llamadas} llamadas · {chartTotals.whatsapp} WhatsApp · {chartTotals.pedidos} pedidos</p>
+              <p style={{ textAlign: "center", fontSize: 12, color: "#71717A", margin: "16px 0 0", fontWeight: 600 }}>Total en {range.label}: {chartTotals.vistas} vistas · {chartTotals.llamadas} llamadas · {chartTotals.whatsapp} WhatsApp · {chartTotals.pedidos} pedidos</p>
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-              <MetricCard label="Últimas 24 horas" value={aLast24h} icon="clock" color="#0F1A14" T={T} />
+              <MetricCard label="Últimas 24 horas" value={aLast24h} icon="clock" color="#18181B" T={T} />
               <MetricCard label="Vistas Perfil" value={aViews} icon="eye" color="#3B82F6" T={T} />
               <MetricCard label="WhatsApp" value={aWa} icon="whatsapp" color="#25D366" T={T} />
               <MetricCard label="Pedidos Menú" value={aMenuOrders} icon="shopping-bag" color="#F97316" T={T} />
               <MetricCard label="Reservaciones" value={aReservations} icon="calendar" color="#EAB308" T={T} />
               <MetricCard label="Llamadas" value={aPhone} icon="phone" color="#8B5CF6" T={T} />
               <MetricCard label="Mapas" value={aMaps} icon="map" color="#EA4335" T={T} />
-              <MetricCard label="Sitio Web" value={aWeb} icon="globe" color="#1A7A5E" T={T} />
+              <MetricCard label="Sitio Web" value={aWeb} icon="globe" color="#18181B" T={T} />
             </div>
           </div>;
         })()}
@@ -864,7 +864,7 @@ export async function callRecordatorios(dry) {
 function PushTab({ T, onToast }) {
   // Cáscara clara fija (#F7F8F6): en oscuro esta sección se queda en paleta clara
   // local para no mezclar el texto claro del tema sobre fondo claro.
-  const LT = T.dark ? { text: "#0F1A14", sub: "#5A6872", border: "#E5E7EB", white: "#FFFFFF", bg: "#F7F8F6", green: "#000000", shadow: "0 2px 8px rgba(0,0,0,.05)" } : T;
+  const LT = T.dark ? { text: "#18181B", sub: "#71717A", border: "#E4E4E7", white: "#FFFFFF", bg: "#F4F4F5", green: "#18181B", shadow: "0 2px 8px rgba(0,0,0,.05)" } : T;
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [imgUrl, setImgUrl] = useState(null);

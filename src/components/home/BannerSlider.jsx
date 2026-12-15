@@ -251,7 +251,7 @@ export default function BannerSlider({ activeBanners, loading = false }) {
                   height: 6,
                   borderRadius: 999,
                   background: i === safeIdx
-                    ? (dark ? "#FFFFFF" : "#0F172A")
+                    ? (dark ? "#FFFFFF" : "#18181B")
                     : (dark ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.22)"),
                   transition: "transform 0.3s ease, background-color 0.3s ease",
                   display: "block",

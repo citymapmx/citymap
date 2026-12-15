@@ -249,7 +249,7 @@ export default memo(function TopImperdibles({ experiences, T, city }) {
                   height: 6,
                   borderRadius: 999,
                   background: i === active
-                    ? (dark ? "#FFFFFF" : "#0F172A")
+                    ? (dark ? "#FFFFFF" : "#18181B")
                     : (dark ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.22)"),
                   transition: "transform 0.3s ease, background-color 0.3s ease",
                   display: "block",

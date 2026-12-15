@@ -1195,7 +1195,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         // mapId). El `colorScheme` elige la variante del Map ID: en
         // oscuro, la oscura de la nube; en claro, la clara.
         colorScheme: dark ? 'DARK' : 'LIGHT',
-        backgroundColor: dark ? "#060B14" : "#f9fafb",
+        backgroundColor: dark ? "#18181B" : "#F4F4F5",
         disableDefaultUI: true,
         zoomControl: false,
         gestureHandling: "greedy",
@@ -1395,7 +1395,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           content.style.borderRadius = "50%";
           content.style.boxShadow = "0 3px 6px rgba(0,0,0,0.4)";
           content.style.background = "#fff";
-          content.style.border = sel ? "2px solid #3B82F6" : "1px solid #e5e7eb";
+          content.style.border = sel ? "2px solid #3B82F6" : "1px solid #E4E4E7";
           content.style.position = "relative";
           
           const spinner = document.createElement("div");
@@ -1616,7 +1616,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           content = document.createElement("div");
           content.style.width = "30px";
           content.style.height = "30px";
-          content.style.backgroundColor = "rgba(15, 23, 42, 0.85)"; 
+          content.style.backgroundColor = "rgba(24, 24, 27, 0.85)"; 
           content.style.color = "#fff";
           content.style.borderRadius = "50%";
           content.style.display = "flex";
@@ -2279,9 +2279,9 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   };
 
   if (!ok) return (
-    <div style={{ width: "100%", height: "100%", background: dark ? "#060B14" : "#F2F4F2", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10 }}>
-      <div style={{ width: 28, height: 28, border: "2px solid #EAF4F0", borderTop: "2px solid #1A7A5E", borderRadius: "50%", animation: "spin .9s linear infinite" }} />
-      <span style={{ fontSize: 13, color: dark ? "#A1A1AA" : "#5A6872" }}>Cargando mapa…</span>
+    <div style={{ width: "100%", height: "100%", background: dark ? "#18181B" : "#F4F4F5", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10 }}>
+      <div style={{ width: 28, height: 28, border: "2px solid #E4E4E7", borderTop: "2px solid #18181B", borderRadius: "50%", animation: "spin .9s linear infinite" }} />
+      <span style={{ fontSize: 13, color: dark ? "#A1A1AA" : "#71717A" }}>Cargando mapa…</span>
     </div>
   );
   
@@ -2296,10 +2296,10 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           animation: gmapBounce 2s infinite ease-in-out;
         }
       `}</style>
-      <div ref={ref} style={{ width: "100%", height: "100%", background: dark ? "#060B14" : "#f9fafb" }} />
+      <div ref={ref} style={{ width: "100%", height: "100%", background: dark ? "#18181B" : "#F4F4F5" }} />
       {/* MAPA-R7: aviso cuando la creación del mapa falló. */}
       {mapError && (
-        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: dark ? "#060B14" : "#f9fafb", zIndex: 5 }}>
+        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: dark ? "#18181B" : "#F4F4F5", zIndex: 5 }}>
           <div style={{ textAlign: "center", color: dark ? "#A1A1AA" : "#52525B", fontSize: 14, fontWeight: 600, padding: 24 }}>No se pudo cargar el mapa</div>
         </div>
       )}

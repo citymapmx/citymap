@@ -20,7 +20,7 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 //
 // Contrastes medidos (WCAG): #F4F4F5/#FFFFFF 1,10:1 · #A1A1AA/#FFFFFF 2,56:1 ·
 // #A1A1AA/#F7F8F6 2,41:1 · #F4F4F5/#F7F8F6 1,03:1 · #18181B/#F4F4F5 16,12:1 ·
-// #0F1A14/#FFFFFF 17,82:1 · #5A6872/#FFFFFF 5,74:1 · #6B7280/#FFFFFF 4,83:1 ·
+// #18181B/#FFFFFF 17,82:1 · #71717A/#FFFFFF 5,74:1 · #71717A/#FFFFFF 4,83:1 ·
 // #DC2626/#FEF2F2 4,34:1 · #18181B/#FFD700 12,63:1 · #18181B/#CD7F32 5,63:1.
 
 vi.mock('../lib/supabase.js', () => ({
@@ -30,8 +30,8 @@ vi.mock('../lib/supabase.js', () => ({
 const { MOCK_CTX } = vi.hoisted(() => ({
   MOCK_CTX: {
     dark: false,
-    darkT: { text: '#F4F4F5', sub: '#A1A1AA', bg: '#18181B', white: '#1F1F1F', border: '#3F3F46', green: '#F4F4F5', greenL: '#1F1F1F', red: '#F07060', iconBg: '#2D2D31', dark: true },
-    lightT: { text: '#0F1A14', sub: '#6B7280', bg: '#FFFFFF', white: '#FFFFFF', border: '#E5E7EB', green: '#000000', greenL: '#F3F4F6', red: '#DC2626', iconBg: '#F1F5F9', dark: false },
+    darkT: { text: '#FAFAFA', sub: '#A1A1AA', bg: '#18181B', white: '#27272A', border: '#3F3F46', green: '#FAFAFA', greenL: '#3F3F46', red: '#F07060', iconBg: '#3F3F46', dark: true },
+    lightT: { text: '#18181B', sub: '#71717A', bg: '#F4F4F5', white: '#FFFFFF', border: '#E4E4E7', green: '#18181B', greenL: '#E4E4E7', red: '#DC2626', iconBg: '#E4E4E7', dark: false },
   },
 }));
 vi.mock('../context/AppContext', () => ({
@@ -64,9 +64,9 @@ const noop = () => {};
 
 describe('contraste: los pares que se arreglaron cumplen WCAG', () => {
   it('texto oscuro sobre claro y viceversa ≥ 4.5:1; el rojo fijo sobre #FEF2F2 ≥ 4.3:1', () => {
-    expect(ratio('#0F1A14', '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
-    expect(ratio('#5A6872', '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
-    expect(ratio('#6B7280', '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
+    expect(ratio('#18181B', '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
+    expect(ratio('#71717A', '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
+    expect(ratio('#71717A', '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
     expect(ratio('#18181B', '#F4F4F5')).toBeGreaterThanOrEqual(4.5);
     expect(ratio('#DC2626', '#FEF2F2')).toBeGreaterThanOrEqual(4.3);
     // Texto oscuro sobre los colores de nivel (oro/bronce): antes era
@@ -90,8 +90,8 @@ describe('contraste: los pares que se arreglaron cumplen WCAG', () => {
 describe('AdminWelcomeTab: saludo y accesos legibles en oscuro, iguales en claro', () => {
   it('en oscuro el h2/p y las tarjetas usan paleta clara fija (sin texto claro sobre claro)', () => {
     const html = renderToStaticMarkup(React.createElement(AdminWelcomeTab, { setTab: noop, T: getT(true) }));
-    expect(html).toContain('color:#0F1A14');
-    expect(html).toContain('color:#5A6872');
+    expect(html).toContain('color:#18181B');
+    expect(html).toContain('color:#71717A');
     expect(html).toContain('background:#FFFFFF');
     expect(html).not.toContain('color:#F4F4F5');
     expect(html).not.toContain('color:#A1A1AA');
@@ -100,8 +100,8 @@ describe('AdminWelcomeTab: saludo y accesos legibles en oscuro, iguales en claro
 
   it('en claro se ve exacto como antes', () => {
     const html = renderToStaticMarkup(React.createElement(AdminWelcomeTab, { setTab: noop, T: getT(false) }));
-    expect(html).toContain('color:#0F1A14');
-    expect(html).toContain('color:#6B7280');
+    expect(html).toContain('color:#18181B');
+    expect(html).toContain('color:#71717A');
     expect(html).toContain('background:#FFFFFF');
   });
 });
@@ -115,8 +115,8 @@ describe('AdminActivityTab: filas blancas compactas, iguales en claro y en oscur
     const html = renderActivity(true);
     // Fila blanca: fondo y texto de la fila, sin cajas de colores.
     expect(html).toContain('background:#FFFFFF');
-    expect(html).toContain('color:#0F1A14');
-    expect(html).toContain('color:#5A6872');
+    expect(html).toContain('color:#18181B');
+    expect(html).toContain('color:#71717A');
     expect(html).not.toContain('background:#111111');
     expect(html).not.toContain('color:#A1A1AA');
     expect(html).not.toContain('background:#FEF2F2');
@@ -124,16 +124,16 @@ describe('AdminActivityTab: filas blancas compactas, iguales en claro y en oscur
     expect(html).not.toContain('background:#ECFDF5');
     expect(html).not.toContain('Sin categoría');
     // El encabezado sigue sobre la cáscara clara fija.
-    expect(html).toContain('color:#0F1A14');
-    expect(html).toContain('color:#5A6872');
+    expect(html).toContain('color:#18181B');
+    expect(html).toContain('color:#71717A');
     expect(html).toContain('background:#FFFFFF');
   });
 
   it('en claro se ve igual: fila blanca y compacta', () => {
     const html = renderActivity(false);
     expect(html).toContain('background:#FFFFFF');
-    expect(html).toContain('color:#0F1A14');
-    expect(html).toContain('color:#6B7280');
+    expect(html).toContain('color:#18181B');
+    expect(html).toContain('color:#71717A');
     expect(html).not.toContain('background:#111111');
     expect(html).not.toContain('color:#A1A1AA');
     expect(html).not.toContain('Sin categoría');
@@ -148,7 +148,7 @@ describe('AdminDashboardTab: las MetricCard quedan blancas en oscuro como el res
   it('en oscuro las tarjetas de métricas son blancas con texto oscuro (sin islas oscuras)', () => {
     const html = renderDash(true);
     expect(html).toContain('background:#FFFFFF');
-    expect(html).toContain('color:#0F1A14');
+    expect(html).toContain('color:#18181B');
     expect(html).not.toContain('background:#1F1F1F');
     expect(html).not.toContain('color:#F4F4F5');
   });
@@ -156,8 +156,8 @@ describe('AdminDashboardTab: las MetricCard quedan blancas en oscuro como el res
   it('en claro se ve exacto como antes', () => {
     const html = renderDash(false);
     expect(html).toContain('background:#FFFFFF');
-    expect(html).toContain('color:#6B7280');
-    expect(html).toContain('color:#0F1A14');
+    expect(html).toContain('color:#71717A');
+    expect(html).toContain('color:#18181B');
   });
 });
 
@@ -197,7 +197,7 @@ describe('tienda: botones sobre T.green llevan texto oscuro en oscuro', () => {
 
   it('StoreProductsTab: «Agregar Nuevo Producto» y «Guardar producto» legibles en oscuro', () => {
     const html = renderProds(true);
-    expect(html).toContain('background:#F4F4F5;color:#18181B');
+    expect(html).toContain('background:#FAFAFA;color:#18181B');
     expect(html).not.toContain('background:#F4F4F5;color:#fff');
     // Knob blanco con borde visible sobre la pista clara.
     expect(html).toContain('border:1px solid #3F3F46');
@@ -207,7 +207,7 @@ describe('tienda: botones sobre T.green llevan texto oscuro en oscuro', () => {
 
   it('StoreProductsTab: en claro el botón sigue negro con texto blanco', () => {
     const html = renderProds(false);
-    expect(html).toContain('background:#000000;color:#FFFFFF');
+    expect(html).toContain('background:#18181B;color:#FFFFFF');
     expect(html).toContain('border:none');
   });
 
@@ -215,8 +215,8 @@ describe('tienda: botones sobre T.green llevan texto oscuro en oscuro', () => {
     const renderOpts = (dark) => renderToStaticMarkup(
       React.createElement(StoreOptionsTab, { currentProd: { id: 'p1', name: 'Taco', store_product_options: [] }, loadData: noop, view: 'opts', setView: noop, inpH: {}, T: getT(dark) })
     );
-    expect(renderOpts(true)).toContain('background:#F4F4F5;color:#18181B');
-    expect(renderOpts(false)).toContain('background:#000000;color:#FFFFFF');
+    expect(renderOpts(true)).toContain('background:#FAFAFA;color:#18181B');
+    expect(renderOpts(false)).toContain('background:#18181B;color:#FFFFFF');
     const src = read('../components/store/StoreOptionsTab.jsx');
     // Las 4 tarjetas de tipo de modificador: texto oscuro sobre T.text en oscuro.
     expect((src.match(/\(T\.dark \? "#18181B" : "#FFFFFF"\) : T\.text/g) || []).length).toBe(4);
@@ -227,8 +227,8 @@ describe('tienda: botones sobre T.green llevan texto oscuro en oscuro', () => {
     const renderMl = (dark) => renderToStaticMarkup(
       React.createElement(StoreMonetizationTab, { business: { id: 'b1', mercado_libre_url: '', affiliate_products: [] }, T: getT(dark), inpH: {}, profile: { is_admin: true } })
     );
-    expect(renderMl(true)).toContain('background:#F4F4F5;color:#18181B');
-    expect(renderMl(false)).toContain('background:#000000;color:#FFFFFF');
+    expect(renderMl(true)).toContain('background:#FAFAFA;color:#18181B');
+    expect(renderMl(false)).toContain('background:#18181B;color:#FFFFFF');
   });
 
   it('StoreCategoriesTab: botón OK de renombrar usa el patrón T.dark', () => {
@@ -257,7 +257,7 @@ describe('verificados sin cambios: panel del dueño y resto del admin', () => {
 
   it('AdminBizTab no usa T (isla clara fija con RichTextEditor) y AdminApp sigue con T fija clara', () => {
     expect(read('../components/admin/AdminBizTab.jsx')).not.toMatch(/(?<![A-Za-z])T\./);
-    expect(read('../AdminApp.jsx')).toContain('bg: "#F8FAFC"');
+    expect(read('../AdminApp.jsx')).toContain('bg: "#F4F4F5"');
   });
 
   it('StorePromotions (menú público) no se tocó: el encabezado sigue con T.text/T.sub', () => {

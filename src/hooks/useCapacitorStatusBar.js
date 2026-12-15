@@ -13,10 +13,10 @@ export function useCapacitorStatusBar(dark) {
       try {
         if (dark) {
           await StatusBar.setStyle({ style: Style.Dark }); // White text / icons
-          await StatusBar.setBackgroundColor({ color: '#0F172A' });
+          await StatusBar.setBackgroundColor({ color: '#18181B' });
         } else {
           await StatusBar.setStyle({ style: Style.Light }); // Dark text / icons
-          await StatusBar.setBackgroundColor({ color: '#FFFFFF' });
+          await StatusBar.setBackgroundColor({ color: '#F4F4F5' });
         }
       } catch (e) {
         console.warn('StatusBar sync error:', e);

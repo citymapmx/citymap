@@ -38,5 +38,5 @@ export function hasHomeTopBar({ pathname, activeCity, hasCityPhoto }) {
 // blur(8px) en App.jsx, en claro y en oscuro, para que el contenido se
 // vea desenfocado al pasar por debajo igual que abajo.
 export function glassTopBarBackground(dark) {
-  return dark ? "rgba(6,11,20,0.82)" : "rgba(255,255,255,0.82)";
+  return dark ? "rgba(24,24,27,0.82)" : "rgba(255,255,255,0.82)";
 }
