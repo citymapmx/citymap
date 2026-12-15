@@ -94,13 +94,17 @@ export const UI_STATUS_BY_DB = {
 // ?action=mis-pedidos valida el JWT y devuelve solo las filas con su marcador. Un pedido
 // de invitado no lleva marcador y no aparece en la cuenta de nadie.
 const ORDER_META_RE = /^\[citymap([^\]]*)\]\n?/;
-export function buildOrderMetaNote({ paymentMethod, orderType, currency, clientToken, customerUserId } = {}) {
+export function buildOrderMetaNote({ paymentMethod, orderType, currency, clientToken, customerUserId, deleted } = {}) {
   const parts = [];
   if (paymentMethod) parts.push(`pago=${paymentMethod}`);
   if (orderType) parts.push(`tipo=${orderType}`);
   if (currency) parts.push(`moneda=${currency}`);
   if (clientToken) parts.push(`token=${clientToken}`);
   if (customerUserId) parts.push(`cliente=${customerUserId}`);
+  // Borrado por el negocio cuando la RLS no permite DELETE (ver
+  // deleteOwnerOrder): la fila queda oculta en panel/corte/badge/
+  // clientes/Mis pedidos, sin contar en nada.
+  if (deleted) parts.push('borrado=1');
   return parts.length ? `[citymap ${parts.join(' ')}]` : '';
 }
 export function parseOrderMetaNote(notes) {
@@ -134,6 +138,7 @@ export function normalizeOrderRow(row) {
     currency: row.currency || (meta.moneda === 'USD' || meta.moneda === 'MXN' ? meta.moneda : null),
     client_token: row.client_token || meta.token || null,
     customer_user_id: row.customer_user_id || meta.cliente || null,
+    deleted: meta.borrado === '1',
     notes,
   };
 }
@@ -320,6 +325,7 @@ export async function submitMenuOrder(db, payload, { timeoutMs = undefined } = {
 export function dedupeOrdersByToken(rows) {
   const seenTokens = new Set();
   return (Array.isArray(rows) ? rows : []).map(normalizeOrderRow).filter((row) => {
+    if (row?.deleted) return false;
     if (!row?.client_token) return true;
     if (seenTokens.has(row.client_token)) return false;
     seenTokens.add(row.client_token);
@@ -356,13 +362,50 @@ export async function fetchMyOrders({ token, fetchFn = fetch } = {}) {
 // Sin tabla (o sin permiso) devuelve 0: el aviso simplemente no sale.
 export async function countNewOrders(db, bizId) {
   try {
-    if (typeof db?.count === 'function') {
-      return await db.count(MENU_ORDERS_TABLE, `?biz_id=eq.${bizId}&status=eq.new&select=id`);
-    }
-    const rows = await db.get(MENU_ORDERS_TABLE, `?biz_id=eq.${bizId}&status=eq.new&select=id&limit=100`);
-    return Array.isArray(rows) ? rows.length : 0;
+    // Se traen id+notes (no HEAD): un pedido borrado/oculto lleva
+    // borrado=1 en el marcador y no debe encender el badge.
+    const rows = await db.get(
+      MENU_ORDERS_TABLE,
+      `?biz_id=eq.${bizId}&status=eq.new&select=id,notes&limit=300`,
+    );
+    return dedupeOrdersByToken(rows).length;
   } catch {
     return 0;
+  }
+}
+
+// Borrar un pedido (14 dic 2026, Jonathan): primero DELETE real con
+// el JWT del dueño/admin (sb.del lanza si la RLS devuelve []: hoy no
+// hay evidencia de política DELETE en menu_orders, solo insert/
+// select/update). Si la base no deja borrar la fila, se oculta con
+// borrado=1 en el marcador vía UPDATE —que sí funciona, es el mismo
+// permiso de cambiar estados— y deja de salir/contar en panel,
+// corte, badge, clientes y Mis pedidos. La fila queda en base hasta
+// que se corra el SQL de política DELETE de la PR; con ese SQL, este
+// mismo botón borra de verdad. Si todo falla, lanza y el pedido
+// sigue visible: nada desaparece en pantalla sin guardarse.
+export async function deleteOwnerOrder(db, order, now = new Date()) {
+  if (!order?.id) throw new Error('Pedido no válido');
+  try {
+    await db.del(MENU_ORDERS_TABLE, order.id);
+    return { mode: 'deleted' };
+  } catch (delErr) {
+    const meta = buildOrderMetaNote({
+      paymentMethod: order.payment_method || null,
+      orderType: order.order_type || null,
+      currency: order.currency || null,
+      clientToken: order.client_token || null,
+      customerUserId: order.customer_user_id || null,
+      deleted: true,
+    });
+    const cleanNotes = cleanText(order.notes, 500);
+    const rows = await db.patch(MENU_ORDERS_TABLE, order.id, {
+      notes: cleanNotes ? `${meta}\n${cleanNotes}` : meta,
+      updated_at: now.toISOString(),
+    }).catch(() => { throw delErr; });
+    const saved = Array.isArray(rows) ? rows[0] : rows;
+    if (!saved || !normalizeOrderRow(saved).deleted) throw delErr;
+    return { mode: 'hidden' };
   }
 }
 
@@ -409,7 +452,7 @@ export function localDateKey(date, timeZone) {
 // inyectar en tests; en la app la zona es la de la ciudad del negocio.
 export function summarizeDayOrders(orders = [], { now = new Date(), timeZone = null } = {}) {
   const todayKey = localDateKey(now, timeZone);
-  const today = (orders || []).filter((o) => o?.created_at
+  const today = (orders || []).filter((o) => o?.created_at && !o.deleted
     && localDateKey(new Date(o.created_at), timeZone) === todayKey
     && o.status !== 'cancelado');
   const sales = round2(today.reduce((sum, o) => sum + (Number(o.total) || 0), 0));
@@ -418,13 +461,14 @@ export function summarizeDayOrders(orders = [], { now = new Date(), timeZone = n
     orders: today.length,
     sales,
     averageTicket: today.length ? round2(sales / today.length) : 0,
-    newOrders: (orders || []).filter((o) => o?.status === 'nuevo').length,
+    newOrders: (orders || []).filter((o) => o?.status === 'nuevo' && !o.deleted).length,
   };
 }
 
 export function countOrdersByStatus(orders = []) {
   const counts = { nuevo: 0, en_preparacion: 0, entregado: 0, cancelado: 0, total: 0 };
   (orders || []).forEach((o) => {
+    if (o?.deleted) return;
     counts.total += 1;
     if (Object.prototype.hasOwnProperty.call(counts, o?.status)) counts[o.status] += 1;
   });
@@ -437,7 +481,7 @@ export function countOrdersByStatus(orders = []) {
 // solo él puede leer los pedidos (RLS).
 export function groupCustomers(orders = []) {
   const byKey = new Map();
-  const sorted = [...(orders || [])].sort(
+  const sorted = [...(orders || [])].filter((o) => !o?.deleted).sort(
     (a, b) => new Date(b?.created_at || 0) - new Date(a?.created_at || 0),
   );
   sorted.forEach((order) => {
