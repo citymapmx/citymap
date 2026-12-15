@@ -64,11 +64,11 @@ export function closeOwnerShift(shift, now = new Date()) {
 }
 
 // Pedidos que quedarían sin entregar al cerrar: nuevos + en
-// preparación de TODO el panel (aunque hayan entrado antes de abrir
-// el turno, siguen pendientes y el dueño debe saberlo al cerrar).
+// preparación + listos de TODO el panel (aunque hayan entrado antes
+// de abrir el turno, siguen pendientes y el dueño debe saberlo).
 export function countPendingOrders(orders = []) {
   return (orders || []).filter(
-    (o) => !o?.deleted && (o?.status === 'nuevo' || o?.status === 'en_preparacion'),
+    (o) => !o?.deleted && ['nuevo', 'en_preparacion', 'listo'].includes(o?.status),
   ).length;
 }
 
@@ -98,7 +98,7 @@ export function summarizeShiftOrders(orders = [], {
     return localDateKey(created, timeZone) === todayKey;
   });
 
-  const byStatus = { nuevo: 0, en_preparacion: 0, entregado: 0, cancelado: 0 };
+  const byStatus = { nuevo: 0, en_preparacion: 0, listo: 0, entregado: 0, cancelado: 0 };
   const byType = { pickup: emptyBucket(), delivery: emptyBucket(), dinein: emptyBucket() };
   const byPayment = {
     efectivo: emptyBucket(), transferencia: emptyBucket(),
@@ -138,7 +138,7 @@ export function summarizeShiftOrders(orders = [], {
     averageTicket: validOrders ? round2(sales / validOrders) : 0,
     cancelledOrders: byStatus.cancelado,
     cancelledSales: round2(cancelledSales),
-    pendingOrders: byStatus.nuevo + byStatus.en_preparacion,
+    pendingOrders: byStatus.nuevo + byStatus.en_preparacion + byStatus.listo,
     folioRange,
     byStatus,
     byType,
@@ -173,6 +173,7 @@ export function buildShiftSummaryText(summary, {
     `${labels.byStatus || 'Por estado'}:`,
     `${labels.nuevo || 'Nuevos'}: ${summary.byStatus.nuevo}`,
     `${labels.enPreparacion || 'En preparación'}: ${summary.byStatus.en_preparacion}`,
+    `${labels.listo || 'Listos'}: ${summary.byStatus.listo || 0}`,
     `${labels.entregado || 'Entregados'}: ${summary.byStatus.entregado}`,
     `${labels.cancelado || 'Cancelados'}: ${summary.cancelledOrders} · ${money(summary.cancelledSales)} (${labels.notInSales || 'no cuentan en ventas'})`,
     '',

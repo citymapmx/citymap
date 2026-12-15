@@ -12,7 +12,6 @@ import { whatsappNumberForCountry } from '../../lib/storeUtils.js';
 import {
   canTransitionOrder,
   countNewOrders,
-  countOrdersByStatus,
   deleteOwnerOrder,
   fetchOwnerOrders,
   formatOrderDateTime,
@@ -21,6 +20,8 @@ import {
   groupCustomers,
   isMissingOrdersTableError,
   orderFolioDisplay,
+  OWNER_ORDERS_HISTORY_LIMIT,
+  OWNER_ORDERS_LIMIT,
   summarizeDayOrders,
   updateOrderStatus,
 } from '../../lib/menuOrders.js';
@@ -36,6 +37,11 @@ import {
 import {
   buildOrderTicketLines, ORDER_TICKET_PRINT_CSS, TICKET_PRINT_BODY_CLASS,
 } from '../../lib/orderTicket.js';
+import {
+  buildWeekSummaryText, carriedDaysAgo, countDayOrdersByStatus,
+  dateKeyToUtcNoon, isShiftFromPreviousDay, orderTimerInfo,
+  searchOrderHistory, selectDayOrders, summarizeWeekOrders,
+} from '../../lib/ownerOrdersOps.js';
 
 // Panel de pedidos y clientes del negocio (14 dic 2026, Jonathan):
 // vive en Mi Perfil → Mi Negocio y solo lo abre el dueño (o admin).
@@ -66,15 +72,24 @@ import {
 // Turno y corte (14 dic 2026, Jonathan): abrir/cerrar turno y corte
 // con ventas y desgloses, estilo WEED DEM BOYZ pero SIN repartidores
 // ni liquidación. El turno vive en localStorage por negocio (por
-// dispositivo, se avisa en la tarjeta) y el corte se deriva de los
-// menu_orders ya cargados; sin turno, corte de hoy etiquetado. La
-// tarjeta de turno va bajo el resumen del día, siempre visible, y
-// el detalle vive en la píldora «Corte» junto a Pedidos/Clientes/Menú.
+// dispositivo) y el corte se deriva de los menu_orders ya cargados;
+// sin turno, corte de hoy etiquetado. Encabezado compacto (tanda A):
+// una fila de hoy y el turno en una fila; el detalle vive en la
+// píldora «Corte» (turno/hoy/semana) y el historial en la suya.
 const STATUS_STYLE = {
   nuevo: { bg: '#FEF3C7', color: '#92400E', border: '#FDE68A' },
   en_preparacion: { bg: '#DBEAFE', color: '#1E40AF', border: '#BFDBFE' },
+  listo: { bg: '#EDE9FE', color: '#5B21B6', border: '#DDD6FE' },
   entregado: { bg: '#DCFCE7', color: '#166534', border: '#BBF7D0' },
   cancelado: { bg: '#FEE2E2', color: '#991B1B', border: '#FECACA' },
+};
+
+// Cronómetro del pedido activo: 0–10 min normal, 10–20 ámbar,
+// +20 rojo (ownerOrdersOps.orderTimerInfo).
+const TIMER_STYLE = {
+  normal: { bg: '#F4F4F5', color: '#3F3F46', border: '#E4E4E7' },
+  ambar: { bg: '#FEF3C7', color: '#92400E', border: '#F59E0B' },
+  rojo: { bg: '#FEE2E2', color: '#991B1B', border: '#DC2626' },
 };
 
 export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initialTab = 'pedidos', onClose }) {
@@ -84,7 +99,11 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
   const [tab, setTab] = useState(
     initialTab === 'clientes' ? 'clientes' : initialTab === 'menu' ? 'menu' : 'pedidos',
   );
-  const [filter, setFilter] = useState('todos');
+  // Abrir en «Nuevo» (14 dic 2026, tanda A): al entrar a Pedidos se
+  // ve lo que falta atender, no lo que ya pasó. Si no hay nuevos
+  // pero sí en preparación/listos, un aviso lo dice para que no se
+  // pierdan (ver render de la pestaña Pedidos).
+  const [filter, setFilter] = useState('nuevo');
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [missingTable, setMissingTable] = useState(false);
@@ -108,6 +127,17 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
   ));
   const [cortePeriod, setCortePeriod] = useState('turno');
   const [deletingId, setDeletingId] = useState(null);
+  // Reloj ligero (30 s) para el cronómetro por pedido y el cambio
+  // de día: solo repinta textos de tiempo, nada pesado.
+  const [nowTick, setNowTick] = useState(() => new Date());
+  // Historial/semana: hasta 1,000 pedidos, pedidos solo al abrirlos
+  // (el día a día sigue con 300 y refresco ligero).
+  const [historyOrders, setHistoryOrders] = useState(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState('');
+  const [historyRange, setHistoryRange] = useState('todo');
+  const [weekOffset, setWeekOffset] = useState(0);
   const [ticketOrder, setTicketOrder] = useState(null);
   const aliveRef = useRef(true);
   const knownOrderIdsRef = useRef(null);
@@ -129,6 +159,10 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
       typeof window !== 'undefined' ? window.localStorage : null, bizId,
     ));
     setCortePeriod('turno');
+    setHistoryOrders(null);
+    setHistoryError(false);
+    setWeekOffset(0);
+    setFilter('nuevo');
   }, [bizId]);
   const currency = currencyForCity(biz?.city_slug, cities || []);
   const timeZone = CITY_TZ[biz?.city_slug] || null;
@@ -182,6 +216,14 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     return () => { aliveRef.current = false; clearInterval(id); };
   }, [load, bizId]);
 
+  // Cronómetro/día limpio: un tick cada 30 s basta para que el
+  // tiempo de espera y el cambio de día se reflejen sin repintar
+  // todo el panel cada segundo.
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(new Date()), 30000);
+    return () => clearInterval(id);
+  }, []);
+
   // Menú para agotar/reactivar: se pide solo al abrir la pestaña
   // (no pesa si el dueño solo viene a ver pedidos) y con un select
   // ligero, sin opciones ni fotos.
@@ -211,6 +253,32 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
   useEffect(() => {
     if (tab === 'menu' && menuCats === null && !menuLoading && !menuError) loadMenu();
   }, [tab, menuCats, menuLoading, menuError, loadMenu]);
+
+  // Carga ampliada para historial/semana (1,000 pedidos): solo al
+  // abrir esas vistas, una vez por negocio; el refresco de 30 s del
+  // día sigue ligero con 300.
+  const loadHistory = useCallback(async () => {
+    if (!bizId || historyLoading) return;
+    setHistoryLoading(true);
+    try {
+      const rows = await fetchOwnerOrders(sb, bizId, { limit: OWNER_ORDERS_HISTORY_LIMIT });
+      if (aliveRef.current) setHistoryOrders(rows);
+    } catch {
+      // Sin carga ampliada se busca sobre lo ya cargado (300) y la
+      // vista dice el límite; nunca se inventa historial ni se
+      // vacía lo que ya había.
+      if (aliveRef.current) setHistoryError(true);
+    } finally {
+      if (aliveRef.current) setHistoryLoading(false);
+    }
+  }, [bizId, historyLoading]);
+
+  useEffect(() => {
+    if ((tab === 'historial' || (tab === 'corte' && cortePeriod === 'semana'))
+      && historyOrders === null && !historyLoading && !historyError) {
+      loadHistory();
+    }
+  }, [tab, cortePeriod, historyOrders, historyLoading, historyError, loadHistory]);
 
   // Agotar/reactivar: misma escritura que Editar menú
   // (StoreProductsTab.toggleAvailable): patch de is_available. Se
@@ -257,10 +325,15 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
   };
 
   const summary = useMemo(
-    () => summarizeDayOrders(orders, { timeZone }),
-    [orders, timeZone],
+    () => summarizeDayOrders(orders, { now: nowTick, timeZone }),
+    [orders, nowTick, timeZone],
   );
-  const counts = useMemo(() => countOrdersByStatus(orders), [orders]);
+  // Conteos del día limpio (hoy + pendientes arrastrados): los
+  // entregados/cancelados de ayer ya no cuentan en las píldoras.
+  const counts = useMemo(
+    () => countDayOrdersByStatus(orders, { now: nowTick, timeZone }),
+    [orders, nowTick, timeZone],
+  );
   const pendingCount = useMemo(() => countPendingOrders(orders), [orders]);
   // Corte: el turno (abierto o último cerrado) o hoy, según la
   // píldora elegida; sin turno siempre es hoy y se etiqueta así.
@@ -269,10 +342,26 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     timeZone,
   }), [orders, shift, cortePeriod, timeZone]);
   const customers = useMemo(() => groupCustomers(orders), [orders]);
+  // Día limpio + cola KDS: hoy y pendientes arrastrados; activos
+  // del más viejo al más nuevo (ownerOrdersOps.selectDayOrders).
   const visibleOrders = useMemo(
-    () => (filter === 'todos' ? orders : orders.filter((o) => o.status === filter)),
-    [orders, filter],
+    () => selectDayOrders(orders, { filter, now: nowTick, timeZone }),
+    [orders, filter, nowTick, timeZone],
   );
+  // Semana e historial usan la carga ampliada (1,000) cuando ya se
+  // pidió; antes de eso, lo que haya (300) sin fingir más.
+  const extendedOrders = historyOrders || orders;
+  const week = useMemo(
+    () => summarizeWeekOrders(extendedOrders, { now: nowTick, timeZone, weekOffset }),
+    [extendedOrders, nowTick, timeZone, weekOffset],
+  );
+  const historyResults = useMemo(
+    () => searchOrderHistory(extendedOrders, {
+      query: historyQuery, range: historyRange, now: nowTick, timeZone,
+    }),
+    [extendedOrders, historyQuery, historyRange, nowTick, timeZone],
+  );
+  const shiftStale = isShiftFromPreviousDay(shift, { now: nowTick, timeZone });
   const soldOutCount = useMemo(
     () => (menuCats || []).reduce(
       (sum, cat) => sum + (cat.store_products || []).filter((p) => !p.is_available).length,
@@ -310,6 +399,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
   const statusLabel = (status) => t(`pedidos_estado_${status}`, {
     nuevo: 'Nuevo',
     en_preparacion: 'En preparación',
+    listo: 'Listo',
     entregado: 'Entregado',
     cancelado: 'Cancelado',
   }[status] || status);
@@ -347,6 +437,8 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     try {
       const saved = await updateOrderStatus(sb, order, next);
       setOrders((prev) => prev.map((o) => (o.id === order.id ? saved : o)));
+      setHistoryOrders((prev) => (prev
+        ? prev.map((o) => (o.id === order.id ? saved : o)) : prev));
       toast$?.(t('pedidos_estado_guardado', 'Pedido actualizado'));
     } catch {
       toast$?.(t('pedidos_estado_error', 'No se pudo actualizar el pedido, inténtalo de nuevo'));
@@ -379,8 +471,8 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     const message = pendingCount === 0
       ? t('pedidos_cerrar_confirmar', '¿Cerrar el turno y ver el corte?')
       : pendingCount === 1
-        ? t('pedidos_cerrar_pendientes_uno', 'Queda 1 pedido sin entregar (nuevo o en preparación). ¿Cerrar el turno de todos modos?')
-        : t('pedidos_cerrar_pendientes', 'Quedan ${n} pedidos sin entregar (nuevos o en preparación). ¿Cerrar el turno de todos modos?', { n: pendingCount });
+        ? t('pedidos_cerrar_pendientes_uno', 'Queda 1 pedido sin entregar. ¿Cerrar el turno de todos modos?')
+        : t('pedidos_cerrar_pendientes', 'Quedan ${n} pedidos sin entregar. ¿Cerrar el turno de todos modos?', { n: pendingCount });
     if (!window.confirm(message)) return;
     if (persistShift(closeOwnerShift(shift))) {
       setCortePeriod('turno');
@@ -401,6 +493,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     byStatus: t('pedidos_corte_por_estado', 'Por estado'),
     nuevo: statusLabel('nuevo'),
     enPreparacion: statusLabel('en_preparacion'),
+    listo: statusLabel('listo'),
     entregado: statusLabel('entregado'),
     cancelado: statusLabel('cancelado'),
     notInSales: t('pedidos_corte_cancelados_nota', 'Los cancelados no cuentan en ventas.'),
@@ -420,9 +513,59 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     bizName: biz?.name || '', currency, lang, timeZone, labels: corteLabels(),
   });
 
+  // Nombre del día de una clave YYYY-MM-DD en el idioma activo
+  // (mediodía UTC: la clave ya es el día de la ciudad).
+  const dayLabel = (dateKey) => {
+    const date = dateKeyToUtcNoon(dateKey);
+    if (!date) return dateKey;
+    return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'es-MX', {
+      timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short',
+    }).format(date);
+  };
+  // Hora pico como rango en 12 h: «7:00–8:00 p.m.».
+  const hourRangeLabel = (hour) => {
+    const fmt = (h) => new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'es-MX', {
+      timeZone: 'UTC', hour: 'numeric', minute: '2-digit', hour12: true,
+    }).format(new Date(Date.UTC(2026, 0, 1, h % 24)));
+    return `${fmt(hour)}–${fmt(hour + 1)}`;
+  };
+
+  const weekText = () => buildWeekSummaryText(week, {
+    bizName: biz?.name || '',
+    currency,
+    dayLabel,
+    hourLabel: hourRangeLabel,
+    labels: {
+      title: t('pedidos_semana_titulo', 'Registro de la semana'),
+      orders: t('pedidos_titulo', 'Pedidos'),
+      ordersLower: t('pedidos_pedidos', 'pedidos'),
+      sales: t('pedidos_corte_ventas', 'Ventas'),
+      averageTicket: t('pedidos_ticket_promedio', 'Ticket promedio'),
+      vsPrevious: t('pedidos_semana_vs', 'Contra la semana anterior'),
+      byDay: t('pedidos_semana_por_dia', 'Por día'),
+      bestDay: t('pedidos_semana_mejor_dia', 'Mejor día'),
+      topProducts: t('pedidos_semana_top', 'Más vendidos'),
+      peakHours: t('pedidos_semana_horas_pico', 'Horas pico'),
+      byType: t('pedidos_corte_por_tipo', 'Por tipo'),
+      pickup: orderTypeLabel('pickup'),
+      delivery: orderTypeLabel('delivery'),
+      dinein: orderTypeLabel('dinein'),
+      byPayment: t('pedidos_corte_por_pago', 'Por pago'),
+      efectivo: paymentLabel('efectivo'),
+      transferencia: paymentLabel('transferencia'),
+      tarjeta: paymentLabel('tarjeta'),
+      sinPago: paymentLabel('sin_pago'),
+      cancelado: statusLabel('cancelado'),
+      notInSales: t('pedidos_corte_cancelados_nota', 'Los cancelados no cuentan en ventas.'),
+    },
+  });
+
+  // El texto a compartir/copiar/descargar según la vista del corte.
+  const activeCorteText = () => (cortePeriod === 'semana' ? weekText() : corteText());
+
   const copyCorte = async () => {
     try {
-      await navigator.clipboard.writeText(corteText());
+      await navigator.clipboard.writeText(activeCorteText());
       toast$?.(t('pedidos_corte_copiado', 'Corte copiado'));
     } catch {
       toast$?.(t('pedidos_corte_error', 'No se pudo compartir el corte, inténtalo de nuevo'));
@@ -433,7 +576,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
   // para descargar o compartir como archivo donde el sistema deja.
   const cortePngBlob = () => new Promise((resolve) => {
     try {
-      const lines = corteText().split('\n');
+      const lines = activeCorteText().split('\n');
       const canvas = document.createElement('canvas');
       canvas.width = 900;
       canvas.height = 90 + lines.length * 46;
@@ -460,7 +603,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'corte.png';
+    a.download = cortePeriod === 'semana' ? 'semana.png' : 'corte.png';
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   };
@@ -468,11 +611,12 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
   const shareCorte = async () => {
     try {
       const blob = await cortePngBlob();
-      const file = blob ? new File([blob], 'corte.png', { type: 'image/png' }) : null;
+      const fileName = cortePeriod === 'semana' ? 'semana.png' : 'corte.png';
+      const file = blob ? new File([blob], fileName, { type: 'image/png' }) : null;
       if (file && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], text: corteText() });
+        await navigator.share({ files: [file], text: activeCorteText() });
       } else if (navigator.share) {
-        await navigator.share({ text: corteText() });
+        await navigator.share({ text: activeCorteText() });
       } else {
         await copyCorte();
       }
@@ -577,6 +721,8 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     try {
       await deleteOwnerOrder(sb, order);
       setOrders((prev) => prev.filter((o) => o.id !== order.id));
+      setHistoryOrders((prev) => (prev
+        ? prev.filter((o) => o.id !== order.id) : prev));
       knownOrderIdsRef.current?.delete(order.id);
       newCountRef.current = Math.max(
         0, newCountRef.current - (order.status === 'nuevo' ? 1 : 0),
@@ -658,13 +804,29 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     );
   };
 
+  const elapsedLabel = (minutes) => {
+    if (minutes < 1) return t('pedidos_ahora', 'ahora');
+    if (minutes < 60) return t('pedidos_hace_min', 'hace ${n} min', { n: minutes });
+    return t('pedidos_hace_horas', 'hace ${h} h ${m} min', {
+      h: Math.floor(minutes / 60), m: minutes % 60,
+    });
+  };
+
   const renderOrder = (order) => {
     const style = STATUS_STYLE[order.status] || STATUS_STYLE.nuevo;
+    const timer = orderTimerInfo(order, nowTick);
+    const timerStyle = timer ? TIMER_STYLE[timer.bucket] : null;
+    const carried = carriedDaysAgo(order, { now: nowTick, timeZone });
     const expanded = expandedOrderId === order.id;
     const itemCount = (Array.isArray(order.items) ? order.items : [])
       .reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
     return (
-      <div key={order.id} style={cardStyle}>
+      <div
+        key={order.id}
+        style={timer?.unattended
+          ? { ...cardStyle, border: `1.5px solid ${timerStyle.border}` }
+          : cardStyle}
+      >
         <button
           type="button"
           onClick={() => setExpandedOrderId(expanded ? null : order.id)}
@@ -701,9 +863,40 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
               >
                 {statusLabel(order.status)}
               </span>
+              {timer && (
+                <span style={{
+                  display: 'inline-block', marginTop: 6, marginLeft: 6, padding: '3px 10px',
+                  borderRadius: 999, fontSize: 11, fontWeight: 900,
+                  background: timerStyle.bg, color: timerStyle.color,
+                  border: `1px solid ${timerStyle.border}`,
+                }}
+                >
+                  {elapsedLabel(timer.minutes)}
+                </span>
+              )}
+              {carried !== null && (
+                <span style={{
+                  display: 'inline-block', marginTop: 6, marginLeft: 6, padding: '3px 10px',
+                  borderRadius: 999, fontSize: 11, fontWeight: 900,
+                  background: '#FEE2E2', color: '#991B1B', border: '1px solid #FECACA',
+                }}
+                >
+                  {carried === 1
+                    ? t('pedidos_de_ayer', 'De ayer')
+                    : formatOrderDateTime(order.created_at, { lang, timeZone })}
+                </span>
+              )}
             </div>
           </div>
         </button>
+        {timer?.unattended && (
+          <div style={{
+            marginTop: 10, fontSize: 13, fontWeight: 800, color: timerStyle.color,
+          }}
+          >
+            {t('pedidos_sin_atender', 'Sin atender hace ${n} min', { n: timer.minutes })}
+          </div>
+        )}
 
         {expanded && (
           <div>
@@ -743,6 +936,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
         )}
 
         {(canTransitionOrder(order.status, 'en_preparacion')
+          || canTransitionOrder(order.status, 'listo')
           || canTransitionOrder(order.status, 'entregado')
           || canTransitionOrder(order.status, 'cancelado')) && (
           <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
@@ -754,6 +948,19 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                 style={{ ...actionBtn(false), opacity: savingId === order.id ? 0.6 : 1 }}
               >
                 {t('pedidos_marcar_preparacion', 'En preparación')}
+              </button>
+            )}
+            {canTransitionOrder(order.status, 'listo') && (
+              <button
+                type="button"
+                disabled={savingId === order.id}
+                onClick={() => changeStatus(order, 'listo')}
+                style={{
+                  ...actionBtn(false), opacity: savingId === order.id ? 0.6 : 1,
+                  border: '1.5px solid #7C3AED', color: '#5B21B6', fontWeight: 900,
+                }}
+              >
+                {t('pedidos_marcar_listo', 'Listo')}
               </button>
             )}
             {canTransitionOrder(order.status, 'entregado') && (
@@ -996,7 +1203,9 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                   ? t('pedidos_menu', 'Menú')
                   : tab === 'corte'
                     ? t('pedidos_corte', 'Corte')
-                    : t('pedidos_titulo', 'Pedidos')}
+                    : tab === 'historial'
+                      ? t('pedidos_historial', 'Historial')
+                      : t('pedidos_titulo', 'Pedidos')}
             </div>
             <div style={{ fontSize: 14, color: T.sub, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {biz?.name}
@@ -1015,7 +1224,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
           <button
             type="button"
             aria-label={t('pedidos_actualizar', 'Actualizar')}
-            onClick={() => { load(); if (tab === 'menu') loadMenu(); }}
+            onClick={() => { load(); if (tab === 'menu') loadMenu(); if (historyOrders !== null || historyError) { setHistoryOrders(null); setHistoryError(false); } }}
             style={{
               width: 40, height: 40, borderRadius: '50%', background: T.white,
               border: `1px solid ${T.border}`, cursor: 'pointer',
@@ -1027,64 +1236,86 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
         </div>
 
         <div style={{ padding: '0 16px' }}>
-          {/* Resumen del día */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginBottom: 16 }}>
-            {[
-              { label: t('pedidos_hoy', 'Pedidos hoy'), value: String(summary.orders) },
-              { label: t('pedidos_ventas_hoy', 'Ventas hoy'), value: formatOrderMoney(summary.sales, currency) },
-              { label: t('pedidos_ticket_promedio', 'Ticket promedio'), value: formatOrderMoney(summary.averageTicket, currency) },
-            ].map((stat) => (
-              <div key={stat.label} style={{ ...cardStyle, marginBottom: 0, padding: 14, textAlign: 'center' }}>
-                <div style={{ fontSize: 18, fontWeight: 900, color: T.text }}>{stat.value}</div>
-                <div style={{ fontSize: 12, fontWeight: 700, color: T.sub, marginTop: 4 }}>{stat.label}</div>
-              </div>
-            ))}
+          {/* Encabezado compacto (14 dic 2026, tanda A, captura de
+              Jonathan): una fila de hoy y el turno en una fila, para
+              que los pedidos se vean sin bajar. El detalle del corte
+              vive en su píldora. */}
+          <div style={{
+            ...cardStyle, padding: '10px 14px', marginBottom: 10,
+            fontSize: 15, fontWeight: 900, color: T.text, textAlign: 'center',
+          }}
+          >
+            {summary.orders === 1
+              ? t('pedidos_resumen_hoy_uno', 'Hoy ${ventas} · 1 pedido · ticket ${ticket}', {
+                ventas: formatOrderMoney(summary.sales, currency),
+                ticket: formatOrderMoney(summary.averageTicket, currency),
+              })
+              : t('pedidos_resumen_hoy', 'Hoy ${ventas} · ${n} pedidos · ticket ${ticket}', {
+                ventas: formatOrderMoney(summary.sales, currency),
+                n: summary.orders,
+                ticket: formatOrderMoney(summary.averageTicket, currency),
+              })}
           </div>
 
-          {/* Turno: abierto/cerrado siempre visible; el corte vive en
-              su píldora. Sin repartidores ni liquidación. */}
-          <div style={{ ...cardStyle, padding: 14 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {/* Turno compacto: estado + Abrir/Cerrar + Ver corte en una
+              fila. Sin repartidores ni liquidación. */}
+          <div style={{ ...cardStyle, padding: '10px 14px', marginBottom: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{
                 width: 10, height: 10, borderRadius: '50%', flexShrink: 0,
                 background: shift?.status === 'open' ? '#16A34A' : '#A1A1AA',
               }}
               />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 15, fontWeight: 900, color: T.text }}>
-                  {shift?.status === 'open'
-                    ? t('pedidos_turno_abierto_desde', 'Turno abierto desde las ${hora}', {
-                      hora: formatOrderTime(shift.startedAt, { lang, timeZone }),
-                    })
-                    : shift?.status === 'closed'
-                      ? `${t('pedidos_turno_cerrado', 'Turno cerrado')} · ${formatOrderTime(shift.startedAt, { lang, timeZone })} – ${formatOrderTime(shift.endedAt, { lang, timeZone })}`
-                      : t('pedidos_sin_turno', 'Sin turno abierto')}
-                </div>
-                <div style={{ fontSize: 12, color: T.sub, marginTop: 2, lineHeight: 1.4 }}>
-                  {shift
-                    ? t('pedidos_turno_dispositivo', 'El turno se guarda en este dispositivo.')
-                    : `${t('pedidos_turno_desc', 'Abre tu turno y el corte contará solo los pedidos de ese rato. Sin turno, el corte es de hoy.')} ${t('pedidos_turno_dispositivo', 'El turno se guarda en este dispositivo.')}`}
-                </div>
+              <div style={{
+                flex: 1, minWidth: 0, fontSize: 14, fontWeight: 800, color: T.text,
+                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+              }}
+              >
+                {shift?.status === 'open'
+                  ? t('pedidos_turno_abierto_desde', 'Turno abierto desde las ${hora}', {
+                    hora: formatOrderTime(shift.startedAt, { lang, timeZone }),
+                  })
+                  : shift?.status === 'closed'
+                    ? `${t('pedidos_turno_cerrado', 'Turno cerrado')} · ${formatOrderTime(shift.startedAt, { lang, timeZone })} – ${formatOrderTime(shift.endedAt, { lang, timeZone })}`
+                    : t('pedidos_sin_turno', 'Sin turno abierto')}
               </div>
-            </div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
               {shift?.status === 'open' ? (
-                <button type="button" onClick={handleCloseShift} style={actionBtn(true)}>
+                <button
+                  type="button"
+                  onClick={handleCloseShift}
+                  style={{ ...actionBtn(true), flex: '0 0 auto', padding: '8px 12px', fontSize: 13 }}
+                >
                   {t('pedidos_cerrar_turno', 'Cerrar turno')}
                 </button>
               ) : (
-                <button type="button" onClick={handleOpenShift} style={actionBtn(true)}>
+                <button
+                  type="button"
+                  onClick={handleOpenShift}
+                  style={{ ...actionBtn(true), flex: '0 0 auto', padding: '8px 12px', fontSize: 13 }}
+                >
                   {t('pedidos_abrir_turno', 'Abrir turno')}
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setTab('corte')}
-                style={actionBtn(false)}
+                style={{ ...actionBtn(false), flex: '0 0 auto', padding: '8px 12px', fontSize: 13 }}
               >
                 {t('pedidos_ver_corte', 'Ver corte')}
               </button>
             </div>
+            {shiftStale && (
+              <div
+                role="alert"
+                style={{
+                  marginTop: 8, fontSize: 13, fontWeight: 700, lineHeight: 1.45,
+                  color: '#92400E', background: '#FFFBEB', border: '1px solid #FDE68A',
+                  borderRadius: 10, padding: '8px 10px',
+                }}
+              >
+                {t('pedidos_turno_ayer', 'Este turno quedó abierto desde un día anterior. Ciérralo para que el corte sea del día correcto.')}
+              </div>
+            )}
           </div>
 
           {/* Aviso de pedido nuevo: sale aunque el dueño esté en
@@ -1130,19 +1361,30 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
             </div>
           )}
 
-          {/* Pedidos / Clientes / Menú / Corte */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 8, marginBottom: 16 }}>
-            <button type="button" onClick={() => setTab('pedidos')} style={chipStyle(tab === 'pedidos')}>
+          {/* Pedidos / Clientes / Menú / Corte / Historial */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, marginBottom: 14 }}>
+            <button
+              type="button"
+              onClick={() => { setTab('pedidos'); setFilter('nuevo'); }}
+              style={{ ...chipStyle(tab === 'pedidos'), padding: '8px 2px', fontSize: 12 }}
+            >
               {t('pedidos_titulo', 'Pedidos')}{counts.nuevo > 0 ? ` (${counts.nuevo})` : ''}
             </button>
-            <button type="button" onClick={() => setTab('clientes')} style={chipStyle(tab === 'clientes')}>
-              {t('pedidos_clientes', 'Clientes')}{customers.length ? ` (${customers.length})` : ''}
+            <button type="button" onClick={() => setTab('clientes')} style={{ ...chipStyle(tab === 'clientes'), padding: '8px 2px', fontSize: 12 }}>
+              {t('pedidos_clientes', 'Clientes')}
             </button>
-            <button type="button" onClick={() => setTab('menu')} style={chipStyle(tab === 'menu')}>
+            <button type="button" onClick={() => setTab('menu')} style={{ ...chipStyle(tab === 'menu'), padding: '8px 2px', fontSize: 12 }}>
               {t('pedidos_menu', 'Menú')}{soldOutCount > 0 ? ` (${soldOutCount})` : ''}
             </button>
-            <button type="button" onClick={() => setTab('corte')} style={chipStyle(tab === 'corte')}>
+            <button type="button" onClick={() => setTab('corte')} style={{ ...chipStyle(tab === 'corte'), padding: '8px 2px', fontSize: 12 }}>
               {t('pedidos_corte', 'Corte')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('historial')}
+              style={{ ...chipStyle(tab === 'historial'), padding: '8px 2px', fontSize: 12 }}
+            >
+              {t('pedidos_historial', 'Historial')}
             </button>
           </div>
 
@@ -1175,17 +1417,56 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
             <>
               <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 12 }}>
                 {[
-                  ['todos', t('pedidos_todos', 'Todos')],
                   ['nuevo', `${statusLabel('nuevo')} (${counts.nuevo})`],
                   ['en_preparacion', `${statusLabel('en_preparacion')} (${counts.en_preparacion})`],
+                  ['listo', `${statusLabel('listo')} (${counts.listo})`],
                   ['entregado', `${statusLabel('entregado')} (${counts.entregado})`],
                   ['cancelado', `${statusLabel('cancelado')} (${counts.cancelado})`],
+                  ['todos', t('pedidos_todos', 'Todos')],
                 ].map(([value, label]) => (
                   <button key={value} type="button" onClick={() => setFilter(value)} style={chipStyle(filter === value)}>
                     {label}
                   </button>
                 ))}
               </div>
+              {/* Abrir en Nuevo sin perder lo activo: si no hay nuevos
+                  pero sí en preparación/listos, se avisa con acceso. */}
+              {filter === 'nuevo' && counts.nuevo === 0
+                && (counts.en_preparacion > 0 || counts.listo > 0) && (
+                <div
+                  role="alert"
+                  style={{
+                    display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12,
+                    background: '#EFF6FF', border: '1.5px solid #93C5FD', borderRadius: 16,
+                    padding: '12px 14px',
+                  }}
+                >
+                  <div style={{ flex: 1, fontSize: 14, fontWeight: 800, color: '#1E40AF', lineHeight: 1.4 }}>
+                    {counts.en_preparacion > 0 && counts.listo > 0
+                      ? t('pedidos_sin_nuevos_activos', 'No hay pedidos nuevos. Tienes ${prep} en preparación y ${listos} listos.', {
+                        prep: counts.en_preparacion, listos: counts.listo,
+                      })
+                      : counts.en_preparacion > 0
+                        ? (counts.en_preparacion === 1
+                          ? t('pedidos_sin_nuevos_preparacion_uno', 'No hay pedidos nuevos. Tienes 1 en preparación.')
+                          : t('pedidos_sin_nuevos_preparacion', 'No hay pedidos nuevos. Tienes ${n} en preparación.', { n: counts.en_preparacion }))
+                        : (counts.listo === 1
+                          ? t('pedidos_sin_nuevos_listos_uno', 'No hay pedidos nuevos. Tienes 1 listo para entregar.')
+                          : t('pedidos_sin_nuevos_listos', 'No hay pedidos nuevos. Tienes ${n} listos para entregar.', { n: counts.listo }))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFilter(counts.en_preparacion > 0 ? 'en_preparacion' : 'listo')}
+                    style={{
+                      padding: '9px 14px', borderRadius: 12, border: 'none', cursor: 'pointer',
+                      background: '#1E40AF', color: '#fff', fontSize: 14, fontWeight: 800,
+                      fontFamily: 'inherit', flexShrink: 0,
+                    }}
+                  >
+                    {t('pedidos_ver_activos', 'Ver')}
+                  </button>
+                </div>
+              )}
               {visibleOrders.length === 0 ? (
                 <div style={{ ...cardStyle, textAlign: 'center', padding: 32 }}>
                   <Icon name="shopping-bag" size={40} color={T.border} />
@@ -1202,8 +1483,8 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
 
           {!loading && !missingTable && !loadError && tab === 'corte' && (
             <>
-              {shift && (
-                <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+              <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+                {shift && (
                   <button
                     type="button"
                     onClick={() => setCortePeriod('turno')}
@@ -1213,15 +1494,245 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                       ? t('pedidos_corte_turno', 'Corte del turno')
                       : t('pedidos_corte_ultimo_turno', 'Último turno')}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setCortePeriod('dia')}
-                    style={{ ...chipStyle(cortePeriod === 'dia'), flex: 1 }}
+                )}
+                <button
+                  type="button"
+                  onClick={() => setCortePeriod('dia')}
+                  style={{ ...chipStyle(cortePeriod === 'dia' || (!shift && cortePeriod === 'turno')), flex: 1 }}
+                >
+                  {t('pedidos_corte_hoy', 'Corte de hoy')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCortePeriod('semana')}
+                  style={{ ...chipStyle(cortePeriod === 'semana'), flex: 1 }}
+                >
+                  {t('pedidos_corte_semana', 'Semana')}
+                </button>
+              </div>
+              {cortePeriod === 'semana' ? (
+                <>
+                  {/* Registro semanal (lunes a domingo, hora de la
+                      ciudad): totales, por día, mejor día, top
+                      productos, horas pico, desgloses y comparación
+                      contra la semana anterior. */}
+                  <div style={{
+                    display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12,
+                  }}
                   >
-                    {t('pedidos_corte_hoy', 'Corte de hoy')}
-                  </button>
-                </div>
-              )}
+                    <button
+                      type="button"
+                      aria-label={t('pedidos_semana_anterior', 'Semana anterior')}
+                      onClick={() => setWeekOffset((v) => v - 1)}
+                      style={{ ...chipStyle(false), padding: '8px 12px' }}
+                    >
+                      ‹
+                    </button>
+                    <div style={{
+                      flex: 1, textAlign: 'center', fontSize: 14, fontWeight: 900, color: T.text,
+                    }}
+                    >
+                      {dayLabel(week.startKey)} – {dayLabel(week.endKey)}
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={t('pedidos_semana_siguiente', 'Semana siguiente')}
+                      disabled={weekOffset >= 0}
+                      onClick={() => setWeekOffset((v) => Math.min(0, v + 1))}
+                      style={{
+                        ...chipStyle(false), padding: '8px 12px',
+                        opacity: weekOffset >= 0 ? 0.4 : 1,
+                      }}
+                    >
+                      ›
+                    </button>
+                  </div>
+                  {historyLoading && historyOrders === null ? (
+                    <div style={{ textAlign: 'center', padding: 24, color: T.sub, fontSize: 15, fontWeight: 600 }}>
+                      {t('pedidos_historial_cargando', 'Cargando historial…')}
+                    </div>
+                  ) : (
+                    <>
+                      <div style={cardStyle}>
+                        <div style={{ fontSize: 17, fontWeight: 900, color: T.text }}>
+                          {t('pedidos_semana_titulo', 'Registro de la semana')}
+                        </div>
+                        <div style={{
+                          display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginTop: 14,
+                        }}
+                        >
+                          {[
+                            { label: t('pedidos_titulo', 'Pedidos'), value: String(week.orders) },
+                            { label: t('pedidos_corte_ventas', 'Ventas'), value: formatOrderMoney(week.sales, currency) },
+                            { label: t('pedidos_ticket_promedio', 'Ticket promedio'), value: formatOrderMoney(week.averageTicket, currency) },
+                          ].map((stat) => (
+                            <div key={stat.label} style={{ textAlign: 'center' }}>
+                              <div style={{ fontSize: 17, fontWeight: 900, color: T.text }}>{stat.value}</div>
+                              <div style={{ fontSize: 11.5, fontWeight: 700, color: T.sub, marginTop: 3 }}>{stat.label}</div>
+                            </div>
+                          ))}
+                        </div>
+                        <div style={{ fontSize: 13.5, color: T.text, marginTop: 14, lineHeight: 1.5 }}>
+                          <strong>{t('pedidos_semana_vs', 'Contra la semana anterior')}:</strong>
+                          {' '}
+                          {week.comparison.salesDiff > 0 ? '+' : week.comparison.salesDiff < 0 ? '−' : ''}
+                          {formatOrderMoney(Math.abs(week.comparison.salesDiff), currency)}
+                          {week.comparison.salesPct !== null
+                            ? ` (${week.comparison.salesPct > 0 ? '+' : ''}${week.comparison.salesPct}%)` : ''}
+                          {' · '}
+                          {week.comparison.ordersDiff > 0 ? '+' : ''}{week.comparison.ordersDiff}
+                          {' '}{t('pedidos_pedidos', 'pedidos')}
+                          {week.comparison.ordersPct !== null
+                            ? ` (${week.comparison.ordersPct > 0 ? '+' : ''}${week.comparison.ordersPct}%)` : ''}
+                        </div>
+                        {week.bestDay && (
+                          <div style={{ fontSize: 13.5, color: T.text, marginTop: 6 }}>
+                            <strong>{t('pedidos_semana_mejor_dia', 'Mejor día')}:</strong>
+                            {' '}{dayLabel(week.bestDay.dateKey)} · {formatOrderMoney(week.bestDay.sales, currency)}
+                          </div>
+                        )}
+                        {week.orders === 0 && (
+                          <div style={{ fontSize: 13.5, color: T.sub, marginTop: 10 }}>
+                            {t('pedidos_semana_sin_datos', 'Todavía no hay ventas en esta semana.')}
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={cardStyle}>
+                        <div style={{
+                          fontSize: 13, fontWeight: 900, color: T.sub,
+                          textTransform: 'uppercase', letterSpacing: 0.5,
+                        }}
+                        >
+                          {t('pedidos_semana_por_dia', 'Por día')}
+                        </div>
+                        {week.days.map((d) => (
+                          <div
+                            key={d.dateKey}
+                            style={{
+                              display: 'flex', justifyContent: 'space-between', gap: 12,
+                              padding: '9px 0', borderTop: `1px solid ${T.border}`,
+                              fontSize: 14, color: T.text,
+                              fontWeight: week.bestDay?.dateKey === d.dateKey ? 900 : 400,
+                            }}
+                          >
+                            <span>{dayLabel(d.dateKey)}</span>
+                            <span style={{ flexShrink: 0, textAlign: 'right' }}>
+                              {d.orders} · {formatOrderMoney(d.sales, currency)}
+                              <span style={{ color: T.sub, fontSize: 12.5 }}>
+                                {' · '}{t('pedidos_ticket_corto', 'ticket')} {formatOrderMoney(d.averageTicket, currency)}
+                              </span>
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {week.topProducts.length > 0 && (
+                        <div style={cardStyle}>
+                          <div style={{
+                            fontSize: 13, fontWeight: 900, color: T.sub,
+                            textTransform: 'uppercase', letterSpacing: 0.5,
+                          }}
+                          >
+                            {t('pedidos_semana_top', 'Más vendidos')}
+                          </div>
+                          {week.topProducts.map((prod) => (
+                            <div
+                              key={prod.name}
+                              style={{
+                                display: 'flex', justifyContent: 'space-between', gap: 12,
+                                padding: '9px 0', borderTop: `1px solid ${T.border}`,
+                                fontSize: 14, color: T.text,
+                              }}
+                            >
+                              <span>{prod.quantity}× {prod.name}</span>
+                              <strong style={{ flexShrink: 0 }}>{formatOrderMoney(prod.sales, currency)}</strong>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {week.peakHours.length > 0 && (
+                        <div style={cardStyle}>
+                          <div style={{
+                            fontSize: 13, fontWeight: 900, color: T.sub,
+                            textTransform: 'uppercase', letterSpacing: 0.5,
+                          }}
+                          >
+                            {t('pedidos_semana_horas_pico', 'Horas pico')}
+                          </div>
+                          {week.peakHours.map((h) => (
+                            <div
+                              key={h.hour}
+                              style={{
+                                display: 'flex', justifyContent: 'space-between', gap: 12,
+                                padding: '9px 0', borderTop: `1px solid ${T.border}`,
+                                fontSize: 14, color: T.text,
+                              }}
+                            >
+                              <span>{hourRangeLabel(h.hour)}</span>
+                              <strong style={{ flexShrink: 0 }}>
+                                {h.orders} {t('pedidos_pedidos', 'pedidos')}
+                              </strong>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {[
+                        {
+                          title: t('pedidos_corte_por_tipo', 'Por tipo'),
+                          rows: ['pickup', 'delivery', 'dinein'].map((type) => [
+                            orderTypeLabel(type),
+                            `${week.byType[type].orders} · ${formatOrderMoney(week.byType[type].sales, currency)}`,
+                          ]),
+                        },
+                        {
+                          title: t('pedidos_corte_por_pago', 'Por pago'),
+                          rows: ['efectivo', 'transferencia', 'tarjeta', 'sin_pago']
+                            .filter((m) => m === 'efectivo' || m === 'transferencia' || week.byPayment[m].orders > 0)
+                            .map((m) => [
+                              paymentLabel(m),
+                              `${week.byPayment[m].orders} · ${formatOrderMoney(week.byPayment[m].sales, currency)}`,
+                            ]),
+                        },
+                      ].map((group) => (
+                        <div key={group.title} style={cardStyle}>
+                          <div style={{
+                            fontSize: 13, fontWeight: 900, color: T.sub,
+                            textTransform: 'uppercase', letterSpacing: 0.5,
+                          }}
+                          >
+                            {group.title}
+                          </div>
+                          {group.rows.map(([label, value]) => (
+                            <div
+                              key={label}
+                              style={{
+                                display: 'flex', justifyContent: 'space-between', gap: 12,
+                                padding: '9px 0', borderTop: `1px solid ${T.border}`,
+                                fontSize: 14, color: T.text,
+                              }}
+                            >
+                              <span>{label}</span>
+                              <strong style={{ flexShrink: 0 }}>{value}</strong>
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+
+                      <div style={{ fontSize: 12.5, color: T.sub, lineHeight: 1.5, marginBottom: 14 }}>
+                        {statusLabel('cancelado')}: {week.cancelledOrders} · {formatOrderMoney(week.cancelledSales, currency)}
+                        {' — '}{t('pedidos_corte_cancelados_nota', 'Los cancelados no cuentan en ventas.')}
+                        {extendedOrders.length >= OWNER_ORDERS_HISTORY_LIMIT && (
+                          <> {t('pedidos_historial_limite', 'Se buscan los últimos 1,000 pedidos cargados.')}</>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
               <div style={cardStyle}>
                 <div style={{ fontSize: 17, fontWeight: 900, color: T.text }}>
                   {corte.period === 'turno'
@@ -1266,6 +1777,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                   rows: [
                     [statusLabel('nuevo'), String(corte.byStatus.nuevo)],
                     [statusLabel('en_preparacion'), String(corte.byStatus.en_preparacion)],
+                    [statusLabel('listo'), String(corte.byStatus.listo || 0)],
                     [statusLabel('entregado'), String(corte.byStatus.entregado)],
                     [statusLabel('cancelado'), `${corte.cancelledOrders} · ${formatOrderMoney(corte.cancelledSales, currency)}`],
                   ],
@@ -1313,11 +1825,13 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
 
               <div style={{ fontSize: 12.5, color: T.sub, lineHeight: 1.5, marginBottom: 14 }}>
                 {t('pedidos_corte_cancelados_nota', 'Los cancelados no cuentan en ventas.')}
-                {orders.length >= 300 && (
+                {orders.length >= OWNER_ORDERS_LIMIT && (
                   <> {t('pedidos_corte_limite', 'El corte se calcula con los últimos 300 pedidos cargados en el panel.')}</>
                 )}
               </div>
 
+                </>
+              )}
               <button type="button" onClick={shareCorte} style={{ ...actionBtn(true), width: '100%' }}>
                 {t('pedidos_corte_compartir', 'Compartir corte')}
               </button>
@@ -1328,6 +1842,66 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                 <button type="button" onClick={downloadCorteImage} style={actionBtn(false)}>
                   {t('pedidos_corte_imagen', 'Descargar imagen')}
                 </button>
+              </div>
+            </>
+          )}
+
+          {/* Historial buscable: aquí viven los entregados/cancelados
+              de días anteriores tras el día limpio. Busca por folio,
+              cliente o teléfono en los últimos 1,000 pedidos. */}
+          {!loading && !missingTable && !loadError && tab === 'historial' && (
+            <>
+              <div style={{ position: 'relative', marginBottom: 12 }}>
+                <span style={{
+                  position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)',
+                  display: 'flex',
+                }}
+                >
+                  <Icon name="search" size={16} color={T.sub} />
+                </span>
+                <input
+                  type="search"
+                  aria-label={t('pedidos_historial_buscar', 'Buscar por folio, cliente o teléfono')}
+                  value={historyQuery}
+                  onChange={(e) => setHistoryQuery(e.target.value)}
+                  placeholder={t('pedidos_historial_buscar', 'Buscar por folio, cliente o teléfono')}
+                  style={{
+                    width: '100%', boxSizing: 'border-box', padding: '12px 16px 12px 40px',
+                    borderRadius: 14, border: `1px solid ${T.border}`, background: T.white,
+                    color: T.text, fontSize: 16, fontFamily: 'inherit', outline: 'none',
+                  }}
+                />
+              </div>
+              <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+                {[
+                  ['hoy', t('pedidos_historial_hoy', 'Hoy')],
+                  ['semana', t('pedidos_historial_semana', 'Semana')],
+                  ['todo', t('pedidos_historial_todo', 'Todo')],
+                ].map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setHistoryRange(value)}
+                    style={{ ...chipStyle(historyRange === value), flex: 1 }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {historyLoading && historyOrders === null ? (
+                <div style={{ textAlign: 'center', padding: 24, color: T.sub, fontSize: 15, fontWeight: 600 }}>
+                  {t('pedidos_historial_cargando', 'Cargando historial…')}
+                </div>
+              ) : historyResults.length === 0 ? (
+                <div style={{ ...cardStyle, textAlign: 'center', padding: 32 }}>
+                  <Icon name="search" size={40} color={T.border} />
+                  <div style={{ marginTop: 12, fontSize: 15, fontWeight: 700, color: T.sub }}>
+                    {t('pedidos_historial_vacio', 'No se encontraron pedidos para esa búsqueda.')}
+                  </div>
+                </div>
+              ) : historyResults.map(renderOrder)}
+              <div style={{ fontSize: 12.5, color: T.sub, textAlign: 'center', lineHeight: 1.5, marginTop: 4 }}>
+                {t('pedidos_historial_limite', 'Se buscan los últimos 1,000 pedidos cargados.')}
               </div>
             </>
           )}

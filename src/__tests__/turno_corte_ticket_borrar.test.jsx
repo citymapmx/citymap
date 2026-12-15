@@ -71,7 +71,7 @@ describe('corte del turno: ventana, totales sin cancelados y desgloses', () => {
 
   it('desglose por estado, tipo y pago', () => {
     expect(corte.byStatus).toEqual({
-      nuevo: 1, en_preparacion: 1, entregado: 1, cancelado: 1,
+      nuevo: 1, en_preparacion: 1, listo: 0, entregado: 1, cancelado: 1,
     });
     expect(corte.byType.pickup).toEqual({ orders: 1, sales: 200 });
     expect(corte.byType.delivery).toEqual({ orders: 1, sales: 300 });
@@ -221,8 +221,8 @@ describe('turno/corte/ticket/borrar: cableado e i18n', () => {
     expect(panel).toContain("setTab('corte')");
     expect(panel).toContain('summarizeShiftOrders(orders');
     expect(panel).toContain('navigator.share');
-    expect(panel).toContain('navigator.clipboard.writeText(corteText())');
-    expect(panel).toContain("a.download = 'corte.png'");
+    expect(panel).toContain('navigator.clipboard.writeText(activeCorteText())');
+    expect(panel).toContain("'corte.png'");
     // Cerrar confirma con pendientes, sin pasos de liquidación.
     expect(panel).toContain("t('pedidos_cerrar_pendientes'");
     expect(panel).not.toContain('asignar repartidor');
