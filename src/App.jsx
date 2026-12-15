@@ -1664,23 +1664,43 @@ useEffect(() => {
   };
 
   const isAdmin = isAdminUser(user, profile);
+  // Una sola petición de GPS en vuelo (15 dic 2026, botón «Mi
+  // ubicación» instantáneo): tocar el botón, «Activar GPS» o iniciar
+  // ruta mientras ya se espera un fix se suma a la misma petición en
+  // vez de apilar otra de alta precisión que compita por el GPS.
+  const requestLocationInFlightRef = useRef(null);
   // Acción explícita («Activar GPS», «Mi ubicación», iniciar ruta):
   // aquí sí se pide el permiso si falta — en la app nativa es el del
   // sistema, que se recuerda entre arranques (tanda C, 13 dic 2026).
   // setUserCoords guarda la posición como última conocida.
+  // Devuelve una promesa que resuelve las coords o null en error
+  // (nunca rechaza: quien la ignora no deja rechazos sin manejar) y
+  // el botón del mapa la usa para apagar su spinner también cuando
+  // el permiso se deniega; el aviso sigue saliendo aquí, una vez.
   const requestLocation = useCallback((cb) => {
-    getCurrentPositionOnce(
-      { enableHighAccuracy: true, timeout: 10000 },
+    if (requestLocationInFlightRef.current) {
+      if (typeof cb === 'function') requestLocationInFlightRef.current.callbacks.push(cb);
+      return requestLocationInFlightRef.current.promise;
+    }
+    const flight = { callbacks: typeof cb === 'function' ? [cb] : [], promise: null };
+    flight.promise = getCurrentPositionOnce(
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 },
       { requestPermission: true },
     ).then(pos => {
       const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       setUserCoords(coords);
-      if (typeof cb === 'function') cb(coords);
+      flight.callbacks.forEach(fn => fn(coords));
+      return coords;
     }).catch(() => {
       // Antes el error se tragaba en silencio y la ventana de GPS quedaba
       // para siempre: ahora se avisa y el usuario puede reintentar o cerrar.
       toast$(t("ubicacion_error", "No pudimos obtener tu ubicación"));
+      return null;
+    }).finally(() => {
+      if (requestLocationInFlightRef.current === flight) requestLocationInFlightRef.current = null;
     });
+    requestLocationInFlightRef.current = flight;
+    return requestLocationInFlightRef.current.promise;
   }, [toast$, t, setUserCoords]);
   // Auto-detección una sola vez por sesión (13 dic 2026): este efecto
   // depende de `cities` y refreshCities publica un arreglo nuevo en
