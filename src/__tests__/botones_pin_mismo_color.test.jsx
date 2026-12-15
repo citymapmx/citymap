@@ -18,10 +18,10 @@ describe('botones de la tarjeta del pin del mismo color por modo (2 dic 2026)', 
   it('el tema invierte texto y fondo entre modos (eso es lo que da blanco en oscuro y negro en claro)', () => {
     // getT en constants.js: oscuro texto casi blanco sobre fondo
     // casi negro; claro texto casi negro sobre fondo blanco.
-    expect(constantsSrc).toContain('text:     "#F4F4F5"');
-    expect(constantsSrc).toContain('bg:       "#060B14"');
-    expect(constantsSrc).toContain('text:     "#0F1A14"');
-    expect(constantsSrc).toContain('bg:       "#FFFFFF"');
+    expect(constantsSrc).toContain('text:     "#FAFAFA"');
+    expect(constantsSrc).toContain('bg:       "#18181B"');
+    expect(constantsSrc).toContain('text:     "#18181B"');
+    expect(constantsSrc).toContain('bg:       "#F4F4F5"');
     // navT es T fuera de navegación (NAVT, la paleta clara, solo
     // cuando se navega): el botón invertido es blanco en oscuro y
     // negro en claro también navegando.
@@ -60,7 +60,7 @@ describe('botones de la tarjeta del pin del mismo color por modo (2 dic 2026)', 
   it('la barra inferior de vista previa y «Finalizar» son azul Facebook (mismo estilo, otro color)', () => {
     // El «Iniciar ruta» de la barra inferior NO comparte el estilo
     // de la tarjeta: es #1877F2 fijo con texto blanco (2 dic 2026,
-    // Jonathan: azul Facebook en lugar del marino #0F172A) — la
+    // Jonathan: azul Facebook en lugar del marino #18181B) — la
     // regla de los botones del mismo color es solo para las tarjetas.
     expect(mapSrc).toContain('style={{ background: "#1877F2", color: "#FFFFFF", border: "none", borderRadius: 12, padding: "10px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", position: "relative", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>');
     expect(mapSrc).toContain('onClick={stopNavigation}');

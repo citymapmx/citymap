@@ -484,7 +484,7 @@ export default function AuthModal({ T, dark, cities, doAuth }) {
               <input className="inp" aria-label={t("modal_correo", "Correo electrónico")} autoComplete="email" placeholder={t("modal_correo", "Correo electrónico")} type="email" value={forgotEmail} onChange={e => setForgotEmail(e.target.value)} style={{ padding: "14px 16px 14px 42px", borderRadius: 12, border: `1.5px solid ${T.border}`, fontSize: 16, background: T.white, color: T.text, outline: "none", width: "100%" }} />
             </div>
             <div style={{ display: "flex", gap: 8 }}>
-              <button type="button" className="press" onClick={() => sendReset(forgotEmail)} disabled={forgotBusy} style={{ flex: 1, padding: "12px", borderRadius: 12, background: dark ? "#f1f5f9" : "#0f172a", color: dark ? "#0f172a" : "#fff", fontWeight: 800, fontSize: 14, border: "none", cursor: "pointer", opacity: forgotBusy ? 0.7 : 1 }}>
+              <button type="button" className="press" onClick={() => sendReset(forgotEmail)} disabled={forgotBusy} style={{ flex: 1, padding: "12px", borderRadius: 12, background: dark ? "#E4E4E7" : "#18181B", color: dark ? "#18181B" : "#fff", fontWeight: 800, fontSize: 14, border: "none", cursor: "pointer", opacity: forgotBusy ? 0.7 : 1 }}>
                 {forgotBusy ? t("modal_enviando", "Enviando…") : t("modal_enviar_recuperacion", "Enviar correo de recuperación")}
               </button>
               <button type="button" onClick={() => { setForgotOpen(false); setAuthErr(""); }} style={{ padding: "12px 16px", borderRadius: 12, background: "transparent", border: `1.5px solid ${T.border}`, color: T.text, fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
@@ -507,7 +507,7 @@ export default function AuthModal({ T, dark, cities, doAuth }) {
       </div>
 
       {/* ── CTA ── */}
-      <button className="press" style={{ marginTop: 20, padding: "16px", borderRadius: 14, background: dark ? "#f1f5f9" : "#0f172a", color: dark ? "#0f172a" : "#fff", fontWeight: 800, fontSize: 15, width: "100%", border: "none", cursor: "pointer", boxShadow: "0 8px 24px rgba(0,0,0,0.18)", opacity: authLoading ? 0.7 : 1 }} onClick={handleSubmit} disabled={authLoading}>
+      <button className="press" style={{ marginTop: 20, padding: "16px", borderRadius: 14, background: dark ? "#E4E4E7" : "#18181B", color: dark ? "#18181B" : "#fff", fontWeight: 800, fontSize: 15, width: "100%", border: "none", cursor: "pointer", boxShadow: "0 8px 24px rgba(0,0,0,0.18)", opacity: authLoading ? 0.7 : 1 }} onClick={handleSubmit} disabled={authLoading}>
         {authLoading ? t("modal_conectando", "Conectando…") : authMode === "login" ? t("modal_ingresar_cuenta", "Ingresar a mi cuenta") : t("modal_crear_cuenta", "Crear mi cuenta gratis")}
       </button>
 

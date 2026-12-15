@@ -92,7 +92,7 @@ describe('tarjeta «Evento guardado» centrada (opción A)', () => {
     expect(html).toContain('aria-label="Cerrar opciones del evento guardado"');
     // Botones a todo el ancho, primario oscuro como la maqueta.
     expect(html).toContain('width:100%');
-    expect(html).toContain('background:#0F1A14');
+    expect(html).toContain('background:#18181B');
     expect(html).toContain('border-radius:14px');
   });
 
@@ -131,7 +131,7 @@ describe('tarjeta «Evento guardado» centrada (opción A)', () => {
 
   it('en modo oscuro sigue el tema sin cambiar el aspecto claro', () => {
     const html = render(MOCHAKK, { dark: true });
-    expect(html).toContain('background:#0C1424'); // T.white oscuro
+    expect(html).toContain('background:#27272A'); // T.white oscuro
     expect(html).toContain('background:rgba(255,45,85,.16)'); // círculo del corazón
     expect(html).toContain('background:#E4E4E7'); // primario T.greenD oscuro
     expect(html).toContain('fill="#FF2D55"');

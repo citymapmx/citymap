@@ -17,7 +17,7 @@ import { getT } from '../lib/constants.js';
 //   insignia de pestaña (EventDetailModal)  #FFFFFF/#F4F4F5  1.10:1 → #18181B 16.12:1
 //   «Eliminar evento» (EventDetailModal)    #D94F3D/#1F1F1F  4.03:1 → T.red #F07060 5.64:1
 //   WhatsApp (CreateEventModal)             #FFFFFF/#25D366  1.98:1 → #18181B 8.93:1
-//   «¿Ingresar manual?» (CreateEventModal)  #1A7A5E/#1F1F1F  3.13:1 → #4ADE80 9.46:1
+//   «¿Ingresar manual?» (CreateEventModal)  #18181B/#1F1F1F  3.13:1 → #4ADE80 9.46:1
 //   «Ocultar» (CreateEventModal)            #D94F3D/#1F1F1F  4.03:1 → T.red #F07060 5.64:1
 //   aviso plan gratuito (AddBizModal)       #92400E/#1C1C1E  2.40:1 → #FBBF24 10.19:1
 //   día abierto (AddBizModal)               #FFFFFF/#2997FF  3.02:1 → #000000 6.96:1
@@ -75,7 +75,7 @@ describe('modo oscuro (modales): cada texto corregido pasa de <4.5:1 a ≥4.5:1'
     ['insignia de pestaña activa', '#FFFFFF', blend('rgba(0,0,0,0.18)', '#F4F4F5'), '#18181B'],
     ['eliminar evento / ocultar', '#D94F3D', '#1F1F1F', '#F07060'],
     ['botón WhatsApp', '#FFFFFF', '#25D366', '#18181B'],
-    ['¿Ingresar manual?', '#1A7A5E', '#1F1F1F', '#4ADE80'],
+    ['¿Ingresar manual?', '#18181B', '#1F1F1F', '#4ADE80'],
     ['aviso plan gratuito', '#92400E', '#1C1C1E', '#FBBF24'],
     ['día abierto', '#FFFFFF', '#2997FF', '#000000'],
     ['error IA', '#EF4444', '#1F1F1F', '#F87171'],
@@ -115,7 +115,7 @@ describe('las correcciones son ternarios por modo (el claro conserva el color or
     const src = read('../components/modals/CreateEventModal.jsx');
     expect(src).toContain('background: "#25D366"');
     expect(src).toContain('color: dark ? "#18181B" : "#FFFFFF"');
-    expect(src).toContain('color: dark ? "#4ADE80" : "#1A7A5E"');
+    expect(src).toContain('color: dark ? "#4ADE80" : "#18181B"');
     expect(src).toContain('color: dark ? T.red : "#D94F3D"');
     // Los botones T.green ya usaban el patrón correcto y no se tocaron.
     expect(src).toContain('color: dark ? "#18181B" : "#FFFFFF"');
@@ -144,7 +144,7 @@ describe('render estático: Terms, ScheduleModal, ClaimModal y OnboardingModal',
     const darkHtml = renderToStaticMarkup(React.createElement(Terms, { T: getT(true), onBack: () => {} }));
     expect(darkHtml).toContain('color:#60A5FA');
     expect(darkHtml).not.toContain('color:#1877F2');
-    expect(darkHtml).toContain('background:#0C1424');
+    expect(darkHtml).toContain('background:#27272A');
     const lightHtml = renderToStaticMarkup(React.createElement(Terms, { T: getT(false), onBack: () => {} }));
     expect(lightHtml).toContain('color:#1877F2');
     expect(lightHtml).not.toContain('color:#60A5FA');
@@ -157,8 +157,8 @@ describe('render estático: Terms, ScheduleModal, ClaimModal y OnboardingModal',
     const darkHtml = renderToStaticMarkup(
       React.createElement(ScheduleModal, { selected, showSchedule: true, setShowSchedule: () => {} }),
     );
-    expect(darkHtml).toContain('background:#0C1424');
-    expect(darkHtml).toContain('color:#F4F4F5');
+    expect(darkHtml).toContain('background:#27272A');
+    expect(darkHtml).toContain('color:#FAFAFA');
     expect(darkHtml).toContain('color:#F07060');
     expect(darkHtml).toContain('Cerrado');
     MOCK_UI.dark = false;
@@ -166,7 +166,7 @@ describe('render estático: Terms, ScheduleModal, ClaimModal y OnboardingModal',
       React.createElement(ScheduleModal, { selected, showSchedule: true, setShowSchedule: () => {} }),
     );
     expect(lightHtml).toContain('background:#FFFFFF');
-    expect(lightHtml).toContain('color:#0F1A14');
+    expect(lightHtml).toContain('color:#18181B');
     expect(lightHtml).toContain('color:#DC2626');
   });
 
@@ -178,28 +178,31 @@ describe('render estático: Terms, ScheduleModal, ClaimModal y OnboardingModal',
     const lightHtml = renderToStaticMarkup(React.createElement(ClaimModal, props));
     expect(darkHtml).toBe(lightHtml);
     expect(darkHtml).toContain('background:#fff');
-    expect(darkHtml).toContain('color:#0F1A14');
-    expect(darkHtml).toContain('color:#5A6872');
+    expect(darkHtml).toContain('color:#18181B');
+    expect(darkHtml).toContain('color:#71717A');
     // Contrastes de la isla: 17.82:1 y 5.74:1 sobre blanco.
-    expect(contrast('#0F1A14', '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
-    expect(contrast('#5A6872', '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#18181B', '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
+    expect(contrast('#71717A', '#FFFFFF')).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('OnboardingModal: fondo y textos usan T.bg/T.text; el botón de gradiente no cambia entre modos', () => {
+  it('OnboardingModal: fondo y textos usan T.bg/T.text; el botón primario neutro invierte por modo', () => {
     MOCK_UI.dark = true;
     const darkHtml = renderToStaticMarkup(
       React.createElement(OnboardingModal, { T: getT(true), onComplete: () => {} }),
     );
-    expect(darkHtml).toContain('background:#060B14');
-    expect(darkHtml).toContain('color:#F4F4F5');
+    expect(darkHtml).toContain('background:#18181B');
+    expect(darkHtml).toContain('color:#FAFAFA');
     MOCK_UI.dark = false;
     const lightHtml = renderToStaticMarkup(
       React.createElement(OnboardingModal, { T: getT(false), onComplete: () => {} }),
     );
-    expect(lightHtml).toContain('background:#FFFFFF');
-    expect(lightHtml).toContain('color:#0F1A14');
-    expect(darkHtml).toContain('linear-gradient(90deg, #60A5FA, #8B5CF6)');
-    expect(lightHtml).toContain('linear-gradient(90deg, #60A5FA, #8B5CF6)');
+    expect(lightHtml).toContain('background:#F4F4F5');
+    expect(lightHtml).toContain('color:#18181B');
+    // Botón primario neutro B: texto/fondo invertidos por modo.
+    expect(darkHtml).toContain('background:#FAFAFA');
+    expect(lightHtml).toContain('background:#18181B');
+    expect(darkHtml).not.toContain('#60A5FA');
+    expect(lightHtml).not.toContain('#8B5CF6');
   });
 });
 

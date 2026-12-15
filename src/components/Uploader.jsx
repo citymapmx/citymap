@@ -116,15 +116,15 @@ export default function Uploader({ onDone, label = "Subir foto", accept = "image
             <div style={{ padding: "16px", background: "#111", display: "flex", gap: 10, justifyContent: "space-between", alignItems: "center", flexWrap: "wrap" }}>
               <div style={{ color: "#aaa", fontSize: 13, width: "100%", textAlign: "center", marginBottom: 4 }}>Arrastra la imagen o haz zoom</div>
               <button onClick={() => setImageSrc(null)} style={{ flex: 1, background: "transparent", color: "#fff", border: "1px solid #333", padding: "12px", borderRadius: 8, cursor: "pointer", fontWeight: 600, fontSize: 14 }}>Cancelar</button>
-              <button onClick={handleCropConfirm} style={{ flex: 1, background: "#1A7A5E", color: "#fff", border: "none", padding: "12px", borderRadius: 8, cursor: "pointer", fontWeight: 600, fontSize: 14 }}>Aceptar y Subir</button>
+              <button onClick={handleCropConfirm} style={{ flex: 1, background: "#18181B", color: "#fff", border: "none", padding: "12px", borderRadius: 8, cursor: "pointer", fontWeight: 600, fontSize: 14 }}>Aceptar y Subir</button>
             </div>
           </div>
         </div>
       ) : pct >= 0 ? (
-        <div style={{ border: "1.5px solid #1A7A5E", borderRadius: 10, padding: 14, textAlign: "center", background: "#EAF4F0" }}>
-          <div style={{ fontSize: 13, fontWeight: 600, color: "#1A7A5E", marginBottom: 6 }}>Subiendo {pct}%</div>
-          <div style={{ height: 4, background: "#E4E8E4", borderRadius: 2, overflow: "hidden" }}>
-            <div style={{ height: "100%", width: "100%", transform: `scaleX(${Math.min(100, Math.max(0, pct)) / 100})`, transformOrigin: "left center", background: "#1A7A5E", transition: "transform .3s ease", borderRadius: 2 }} />
+        <div style={{ border: "1.5px solid #18181B", borderRadius: 10, padding: 14, textAlign: "center", background: "#E4E4E7" }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: "#18181B", marginBottom: 6 }}>Subiendo {pct}%</div>
+          <div style={{ height: 4, background: "#E4E4E7", borderRadius: 2, overflow: "hidden" }}>
+            <div style={{ height: "100%", width: "100%", transform: `scaleX(${Math.min(100, Math.max(0, pct)) / 100})`, transformOrigin: "left center", background: "#18181B", transition: "transform .3s ease", borderRadius: 2 }} />
           </div>
         </div>
       ) : compact ? (
@@ -144,13 +144,13 @@ export default function Uploader({ onDone, label = "Subir foto", accept = "image
           onClick={() => ref.current.click()} 
           onDrop={e => { e.preventDefault(); handleFileChange(e.dataTransfer.files); }} 
           onDragOver={e => e.preventDefault()} 
-          style={{ border: "1.5px dashed #E4E8E4", borderRadius: 10, padding: "14px", textAlign: "center", cursor: "pointer" }} 
-          onMouseEnter={e => { e.currentTarget.style.borderColor = "#1A7A5E"; e.currentTarget.style.background = "#EAF4F0"; }} 
-          onMouseLeave={e => { e.currentTarget.style.borderColor = "#E4E8E4"; e.currentTarget.style.background = "transparent"; }}
+          style={{ border: "1.5px dashed #E4E4E7", borderRadius: 10, padding: "14px", textAlign: "center", cursor: "pointer" }} 
+          onMouseEnter={e => { e.currentTarget.style.borderColor = "#18181B"; e.currentTarget.style.background = "#E4E4E7"; }} 
+          onMouseLeave={e => { e.currentTarget.style.borderColor = "#E4E4E7"; e.currentTarget.style.background = "transparent"; }}
         >
-          <Icon name="image" size={20} color="#5A6872" />
-          <div style={{ fontSize: 13, fontWeight: 600, color: "#0F1A14", marginTop: 6 }}>{label}</div>
-          <div style={{ fontSize: 11, color: "#5A6872", marginTop: 2 }}>Arrastra o haz clic</div>
+          <Icon name="image" size={20} color="#71717A" />
+          <div style={{ fontSize: 13, fontWeight: 600, color: "#18181B", marginTop: 6 }}>{label}</div>
+          <div style={{ fontSize: 11, color: "#71717A", marginTop: 2 }}>Arrastra o haz clic</div>
         </div>
       )}
       {err && <div style={{ fontSize: 12, color: "#D94F3D", marginTop: 4 }}>{err}</div>}

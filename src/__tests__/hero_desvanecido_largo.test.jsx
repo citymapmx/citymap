@@ -4,7 +4,7 @@
 // hacia abajo, sin borde duro. Se hace con `mask-image` sobre TODA la
 // capa de la foto (imagen + velo): la máscara lleva la capa a
 // transparente al 100% y lo que se ve abajo es el fondo REAL de cada
-// modo (claro: blanco del body `--bg: #fff`; oscuro: base `#060B14` de
+// modo (claro: blanco del body `--bg: #fff`; oscuro: base `#18181B` de
 // `CosmicBackground` + aurora), así que el fundido termina exacto en
 // los dos modos sin hardcodear un color.
 // OJO (verificado en código, 3 dic 2026): los valores de la página de
@@ -55,7 +55,7 @@ describe('desvanecido de la foto del hero (84 px; largo solo en búsqueda)', () 
   it('el fundido viejo de 80 px solo en oscuro (a #18181B) ya no existe', () => {
     // Lo sustituye la máscara en ambos modos; el #18181B ya no era el
     // fondo real desde la #575 (contenedores transparentes, detrás
-    // #060B14 + aurora en oscuro) y dejaba un salto en el borde.
+    // #18181B + aurora en oscuro) y dejaba un salto en el borde.
     expect(hero).not.toContain('rgba(24,24,27');
     expect(hero).not.toContain('height: 80');
   });

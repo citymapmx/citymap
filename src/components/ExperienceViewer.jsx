@@ -88,8 +88,8 @@ const FormattedText = ({ text, T }) => {
           .blog-public-content figure img { width: 100%; max-width: 100%; height: auto; border-radius: 16px; object-fit: cover; display: block; box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
           .blog-public-content figcaption { font-size: 13px; color: ${T.sub || '#71717A'}; margin-top: 8px; font-style: italic; text-align: center; }
           .blog-public-content hr { border: none; border-top: 1px solid ${T.border || '#E4E4E7'}; margin: 28px 0; }
-          .blog-public-content blockquote { border-left: 3px solid #1A7A5E; margin: 20px 0; padding-left: 16px; font-style: italic; color: ${T.sub || '#71717A'}; }
-          .blog-public-content a { color: #1A7A5E; text-decoration: underline; font-weight: 600; }
+          .blog-public-content blockquote { border-left: 3px solid #18181B; margin: 20px 0; padding-left: 16px; font-style: italic; color: ${T.sub || '#71717A'}; }
+          .blog-public-content a { color: #18181B; text-decoration: underline; font-weight: 600; }
           .blog-public-content strong { font-weight: 700; color: ${T.text}; }
           .blog-public-content em { font-style: italic; }
         `}</style>
@@ -450,7 +450,7 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
         {(exp.author_name || exp.created_at) && (
           <div style={{ color: T.sub, fontSize: 13, marginBottom: 16, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             {exp.author_name && (<>
-              <div style={{ width: 24, height: 24, borderRadius: "50%", background: dark ? "rgba(255,255,255,0.1)" : "#F3F4F6", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <div style={{ width: 24, height: 24, borderRadius: "50%", background: dark ? "rgba(255,255,255,0.1)" : "#E4E4E7", display: "flex", alignItems: "center", justifyContent: "center" }}>
                 <Icon name="user" size={12} color={T.sub} />
               </div>
               <span>{t("revista_escrito_por", "Escrito por ")}<strong style={{ color: T.text }}>{exp.author_name}</strong></span>
@@ -659,7 +659,7 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
             <div style={{ display: "flex", flexDirection: "column", gap: 16, marginBottom: 32, padding: "20px", background: dark ? "rgba(255,255,255,0.03)" : "#fff", borderRadius: 16, border: `1px solid ${T.border}` }}>
             {exp.languages && (
               <div style={{ display: "flex", gap: 12 }}>
-                <div style={{ width: 36, height: 36, borderRadius: 10, background: dark ? "rgba(255,255,255,0.08)" : "#F3F4F6", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon name="globe" size={18} color={T.text} /></div>
+                <div style={{ width: 36, height: 36, borderRadius: 10, background: dark ? "rgba(255,255,255,0.08)" : "#E4E4E7", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon name="globe" size={18} color={T.text} /></div>
                 <div>
                   <div style={{ fontSize: 13, color: T.sub, fontWeight: 600 }}>{t("revista_idiomas", "Idiomas")}</div>
                   <div style={{ fontSize: 15, color: T.text, fontWeight: 700 }}>{exp.languages}</div>
@@ -675,7 +675,7 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
                         (plate_white) que en modo oscuro se veía como un
                         cuadro blanco; el pin negro además no se veía sobre
                         la caja oscura. */}
-                    <div style={{ width: 36, height: 36, borderRadius: 10, background: dark ? "rgba(255,255,255,0.08)" : "#F3F4F6", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon name="pin" size={18} color={T.text} /></div>
+                    <div style={{ width: 36, height: 36, borderRadius: 10, background: dark ? "rgba(255,255,255,0.08)" : "#E4E4E7", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon name="pin" size={18} color={T.text} /></div>
                     <div>
                       <div style={{ fontSize: 13, color: T.sub, fontWeight: 600 }}>{t("revista_punto_encuentro", "Punto de encuentro")}</div>
                       <div style={{ fontSize: 15, color: T.text, fontWeight: 700, lineHeight: 1.4, marginTop: 4 }}>{exp.meeting_point}</div>
@@ -685,7 +685,7 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
                 <button 
                   className="press" 
                   onClick={() => window.open(exp.meeting_url || `https://maps.google.com/?q=${encodeURIComponent(exp.meeting_point)}`, '_blank')}
-                  style={{ width: "100%", padding: "12px", borderRadius: 12, background: dark ? "rgba(255,255,255,0.1)" : "#F3F4F6", border: "none", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer", fontSize: 14, fontWeight: 700, color: T.text }}
+                  style={{ width: "100%", padding: "12px", borderRadius: 12, background: dark ? "rgba(255,255,255,0.1)" : "#E4E4E7", border: "none", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer", fontSize: 14, fontWeight: 700, color: T.text }}
                 >
                   <Icon name="nav" size={16} color={T.text} />
                   {exp.meeting_point ? t("como_llegar", "Cómo llegar") : t("revista_ver_ubicacion_mapa", "Ver ubicación en el mapa")}
@@ -755,7 +755,7 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
             <div className="no-scrollbar scroll-fade-x" style={{ display: "flex", gap: 16, overflowX: "auto", paddingBottom: 16, scrollSnapType: "x mandatory", WebkitOverflowScrolling: "touch", margin: "0 -20px", padding: "0 20px 16px" }}>
               {exp.affiliate_products.map((prod, i) => (
                 <div key={i} onClick={() => openLink(prod.url)} className="press" style={{ flexShrink: 0, width: 160, background: dark ? "rgba(255,255,255,0.03)" : "#fff", borderRadius: 16, border: `1px solid ${T.border}`, overflow: "hidden", scrollSnapAlign: "start", cursor: "pointer", display: "flex", flexDirection: "column", boxShadow: "0 4px 12px rgba(0,0,0,0.04)" }}>
-                  <div style={{ width: "100%", height: 140, background: dark ? "#111" : "#f9fafb", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+                  <div style={{ width: "100%", height: 140, background: dark ? "#111" : "#F4F4F5", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
                     {prod.image_url ? (
                       <img src={prod.image_url} alt={prod.title} loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                     ) : (
@@ -766,7 +766,7 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
                     <div style={{ fontSize: 13, fontWeight: 700, color: T.text, lineHeight: 1.3, marginBottom: 6, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{prod.title}</div>
                     <div style={{ marginTop: "auto", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                       <span style={{ fontSize: 14, fontWeight: 900, color: T.text }}>{prod.price || t("revista_ver_producto", "Ver producto")}</span>
-                      <div style={{ background: dark ? "rgba(255,255,255,0.1)" : "#f1f5f9", padding: "4px 8px", borderRadius: 8, display: "flex", alignItems: "center", gap: 4 }}>
+                      <div style={{ background: dark ? "rgba(255,255,255,0.1)" : "#E4E4E7", padding: "4px 8px", borderRadius: 8, display: "flex", alignItems: "center", gap: 4 }}>
                         <span style={{ fontSize: 10, fontWeight: 800, color: T.sub, textTransform: "uppercase", letterSpacing: 0.5 }}>{t("revista_comprar", "Comprar")}</span>
                         <Icon name="external-link" size={12} color={T.sub} />
                       </div>
@@ -811,7 +811,7 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
         {/* Reseñas Internas */}
         <div style={{ marginBottom: 20 }}>
           <div className="text-base" style={{ fontWeight: 800, color: T.text, marginBottom: 16 }}>{t("revista_resenas", "Reseñas")}</div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, background: dark ? "rgba(255,255,255,0.03)" : "#f9fafb", borderRadius: 16, padding: "16px 16px", border: `1px solid ${T.border}` }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, background: dark ? "rgba(255,255,255,0.03)" : "#F4F4F5", borderRadius: 16, padding: "16px 16px", border: `1px solid ${T.border}` }}>
             <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
               <div style={{ width: 48, height: 48, background: "#fff", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, boxShadow: "0 2px 8px rgba(0,0,0,0.06)" }}><img src="/estrella.svg" alt={t("revista_estrella", "Estrella")} style={{ width: 24, height: 24, objectFit: "contain" }} /></div>
               <div>
@@ -822,7 +822,7 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
             <button className="press" onClick={() => { if (!user) { setShowAuth(true); return; } setShowReview(v => !v); }} style={{ padding: "10px 16px", border: "1px solid #111", borderRadius: 10, fontSize: 12, fontWeight: 700, color: "#111", background: "#fff", cursor: "pointer", fontFamily: "inherit" }}>{t("revista_escribir_resena", "Escribir reseña")}</button>
           </div>
 
-          {showReview && <div style={{ background: dark ? "rgba(255,255,255,0.03)" : "#f9fafb", borderRadius: 12, padding: 14, marginBottom: 16, border: `1px solid ${T.border}` }}>
+          {showReview && <div style={{ background: dark ? "rgba(255,255,255,0.03)" : "#F4F4F5", borderRadius: 12, padding: 14, marginBottom: 16, border: `1px solid ${T.border}` }}>
             <div style={{ display: "flex", gap: 4, marginBottom: 10 }}>{[1, 2, 3, 4, 5].map(s => <button key={s} onClick={() => setReviewStar(s)} style={{ background: "none", border: "none", cursor: "pointer", padding: 2 }}><Icon name={s <= reviewStar ? "star_f" : "star"} size={24} color={s <= reviewStar ? T.text : T.sub} style={{ marginTop: -2 }} /></button>)}</div>
             <textarea className="inp" rows={3} style={{ resize: "none", marginBottom: 10, background: dark ? "rgba(255,255,255,0.05)" : "#fff", color: T.text, border: `1px solid ${T.border}` }} placeholder={t("revista_comparte_experiencia_placeholder", "Comparte tu experiencia…")} defaultValue={reviewTextRef.current} onChange={e => { reviewTextRef.current = e.target.value; }} />
             

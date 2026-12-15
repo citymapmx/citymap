@@ -34,9 +34,9 @@ function prettyCity(slug, names) {
 function Card({ label, value, sub }) {
   return (
     <div style={{ background: "#fff", borderRadius: 14, padding: "14px 16px", boxShadow: "0 2px 8px rgba(0,0,0,.05)", flex: 1, minWidth: 0 }}>
-      <div className="text-xs" style={{ fontWeight: 700, color: "#6B7280", textTransform: "uppercase", letterSpacing: 0.6 }}>{label}</div>
-      <div className="text-2xl" style={{ fontWeight: 800, color: "#0F1A14", marginTop: 4 }}>{value}</div>
-      {sub ? <div className="text-xs" style={{ color: "#6B7280", fontWeight: 600, marginTop: 2 }}>{sub}</div> : null}
+      <div className="text-xs" style={{ fontWeight: 700, color: "#71717A", textTransform: "uppercase", letterSpacing: 0.6 }}>{label}</div>
+      <div className="text-2xl" style={{ fontWeight: 800, color: "#18181B", marginTop: 4 }}>{value}</div>
+      {sub ? <div className="text-xs" style={{ color: "#71717A", fontWeight: 600, marginTop: 2 }}>{sub}</div> : null}
     </div>
   );
 }
@@ -45,17 +45,17 @@ function RankList({ title, items, emptyText }) {
   const max = Math.max(1, ...items.map((i) => i.count));
   return (
     <div style={{ background: "#fff", borderRadius: 14, padding: 16, boxShadow: "0 2px 8px rgba(0,0,0,.05)", marginBottom: 12 }}>
-      <p className="text-base" style={{ fontWeight: 800, color: "#0F1A14", margin: "0 0 12px 0" }}>{title}</p>
+      <p className="text-base" style={{ fontWeight: 800, color: "#18181B", margin: "0 0 12px 0" }}>{title}</p>
       {items.length === 0 ? (
-        <p className="text-sm" style={{ color: "#6B7280", margin: 0 }}>{emptyText}</p>
+        <p className="text-sm" style={{ color: "#71717A", margin: 0 }}>{emptyText}</p>
       ) : items.map((item) => (
         <div key={item.key} style={{ marginBottom: 10 }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginBottom: 4 }}>
-            <span className="text-sm" style={{ fontWeight: 600, color: "#0F1A14", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.label}</span>
-            <span className="text-sm" style={{ fontWeight: 800, color: "#0F1A14" }}>{item.count}</span>
+            <span className="text-sm" style={{ fontWeight: 600, color: "#18181B", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.label}</span>
+            <span className="text-sm" style={{ fontWeight: 800, color: "#18181B" }}>{item.count}</span>
           </div>
           <div style={{ height: 6, borderRadius: 999, background: "#EEF2EE", overflow: "hidden" }}>
-            <div style={{ height: "100%", width: `${Math.round((item.count / max) * 100)}%`, background: "#1A7A5E", borderRadius: 999 }} />
+            <div style={{ height: "100%", width: `${Math.round((item.count / max) * 100)}%`, background: "#18181B", borderRadius: 999 }} />
           </div>
         </div>
       ))}
@@ -105,8 +105,8 @@ export default function AdminSiteAnalyticsTab({ sb }) {
 
   return (
     <div>
-      <p className="text-xl" style={{ fontFamily: "var(--heading)", color: "#0F1A14", margin: "0 0 4px 0" }}>📈 Visitas y búsquedas</p>
-      <p className="text-sm" style={{ color: "#5A6872", margin: "0 0 16px 0" }}>
+      <p className="text-xl" style={{ fontFamily: "var(--heading)", color: "#18181B", margin: "0 0 4px 0" }}>📈 Visitas y búsquedas</p>
+      <p className="text-sm" style={{ color: "#71717A", margin: "0 0 16px 0" }}>
         Analítica propia, sin datos personales: visitas por ciudad, qué busca la gente y por dónde sale.
       </p>
 
@@ -115,14 +115,14 @@ export default function AdminSiteAnalyticsTab({ sb }) {
           <button
             key={p.id}
             onClick={() => setPeriod(p.id)}
-            style={{ padding: "7px 12px", borderRadius: 999, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 700, background: period === p.id ? "#0F1A14" : "#F3F4F6", color: period === p.id ? "#FFFFFF" : "#5A6872", fontFamily: "inherit" }}
+            style={{ padding: "7px 12px", borderRadius: 999, border: "none", cursor: "pointer", fontSize: 12, fontWeight: 700, background: period === p.id ? "#18181B" : "#E4E4E7", color: period === p.id ? "#FFFFFF" : "#71717A", fontFamily: "inherit" }}
           >
             {p.label}
           </button>
         ))}
         <button
           onClick={() => setReloadKey((k) => k + 1)}
-          style={{ padding: "7px 12px", borderRadius: 999, border: "1px solid #E5E7EB", cursor: "pointer", fontSize: 12, fontWeight: 700, background: "#fff", color: "#5A6872", fontFamily: "inherit", marginLeft: "auto" }}
+          style={{ padding: "7px 12px", borderRadius: 999, border: "1px solid #E4E4E7", cursor: "pointer", fontSize: 12, fontWeight: 700, background: "#fff", color: "#71717A", fontFamily: "inherit", marginLeft: "auto" }}
         >
           Actualizar
         </button>
@@ -166,20 +166,20 @@ export default function AdminSiteAnalyticsTab({ sb }) {
 
           {isEmpty ? (
             <div style={{ background: "#fff", borderRadius: 14, padding: 24, textAlign: "center", boxShadow: "0 2px 8px rgba(0,0,0,.05)" }}>
-              <p className="text-base" style={{ fontWeight: 800, color: "#0F1A14", margin: "0 0 6px 0" }}>Todavía no hay datos en este periodo</p>
-              <p className="text-sm" style={{ color: "#6B7280", margin: 0 }}>
+              <p className="text-base" style={{ fontWeight: 800, color: "#18181B", margin: "0 0 6px 0" }}>Todavía no hay datos en este periodo</p>
+              <p className="text-sm" style={{ color: "#71717A", margin: 0 }}>
                 La medición empieza cuando esta versión esté en vivo; vuelve en unas horas o elige un periodo más largo.
               </p>
             </div>
           ) : (
             <>
               <div style={{ background: "#fff", borderRadius: 14, padding: 16, boxShadow: "0 2px 8px rgba(0,0,0,.05)", marginBottom: 12 }}>
-                <p className="text-base" style={{ fontWeight: 800, color: "#0F1A14", margin: "0 0 12px 0" }}>Visitas por día</p>
+                <p className="text-base" style={{ fontWeight: 800, color: "#18181B", margin: "0 0 12px 0" }}>Visitas por día</p>
                 <div style={{ display: "flex", alignItems: "flex-end", gap: 3, height: 90 }}>
                   {summary.byDay.map((d) => (
                     <div key={d.day} title={`${d.day}: ${d.count}`} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%" }}>
-                      {d.count > 0 && <span style={{ fontSize: 9, fontWeight: 800, color: "#1A7A5E", marginBottom: 2 }}>{d.count}</span>}
-                      <div style={{ width: "100%", maxWidth: 22, height: `${Math.max(d.count ? 6 : 2, (d.count / maxDay) * 100)}%`, background: d.count ? "#1A7A5E" : "#E5E7EB", borderRadius: "3px 3px 0 0" }} />
+                      {d.count > 0 && <span style={{ fontSize: 9, fontWeight: 800, color: "#18181B", marginBottom: 2 }}>{d.count}</span>}
+                      <div style={{ width: "100%", maxWidth: 22, height: `${Math.max(d.count ? 6 : 2, (d.count / maxDay) * 100)}%`, background: d.count ? "#18181B" : "#E4E4E7", borderRadius: "3px 3px 0 0" }} />
                     </div>
                   ))}
                 </div>

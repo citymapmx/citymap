@@ -182,10 +182,10 @@ export default function MapView({ isBackground = false }) {
   // blancas con el azul — aunque el tema sea oscuro. En claro NAVT es
   // idéntica a T, así que ahí nada cambia. La sección de maniobra es
   // azul Facebook #1877F2 fija (2 dic 2026, Jonathan: no le gusta el
-  // azul marino #0F172A). `navT` es la paleta de las tarjetas
+  // azul marino #18181B). `navT` es la paleta de las tarjetas
   // del pin (clara solo navegando); las dos barras inferiores son
   // superficies de ruta y usan NAVT siempre.
-  const NAVT = { ...T, bg: "#FFFFFF", white: "#FFFFFF", text: "#0F1A14", sub: "#6B7280", border: "#E5E7EB" };
+  const NAVT = { ...T, bg: "#F4F4F5", white: "#FFFFFF", text: "#18181B", sub: "#71717A", border: "#E4E4E7" };
   const navT = navActive ? NAVT : T;
   // Respaldo del logo de la tarjeta compacta (30 nov 2026): la foto
   // viene de Storage (restringido con 402 hasta el 2 dic) y si falla
@@ -1330,7 +1330,7 @@ export default function MapView({ isBackground = false }) {
     // crece 8 px por lado sin cambiar el tamaño visible del botón.
     position: "relative",
   };
-  const glassCircleIcon = dark ? "#F4F4F5" : "#0F172A";
+  const glassCircleIcon = dark ? "#FAFAFA" : "#18181B";
 
   // Sync URL to /mapa/:city for SEO
   useEffect(() => {
@@ -1503,7 +1503,7 @@ export default function MapView({ isBackground = false }) {
                 {[{id: "todas", label: t("todos_category", "Todos"), icon: "📍"}, ...cats].map(c => {
                    const isSel = activeCat === c.id || (c.id === "todas" && activeCat === "explorar");
                    return (
-                     <button key={c.id} className="press" aria-pressed={isSel} onClick={() => setActiveCat(c.id === "todas" ? "explorar" : c.id)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 16px", background: isSel ? (dark ? "#FFFFFF" : "#0F172A") : "transparent", color: isSel ? (dark ? "#18181B" : "#FFFFFF") : (dark ? "#D4D4D8" : T.sub), border: "none", borderRadius: 9999, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", transition: "background-color 0.2s ease, color 0.2s ease", flexShrink: 0 }}>
+                     <button key={c.id} className="press" aria-pressed={isSel} onClick={() => setActiveCat(c.id === "todas" ? "explorar" : c.id)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 16px", background: isSel ? (dark ? "#FFFFFF" : "#18181B") : "transparent", color: isSel ? (dark ? "#18181B" : "#FFFFFF") : (dark ? "#D4D4D8" : T.sub), border: "none", borderRadius: 9999, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", transition: "background-color 0.2s ease, color 0.2s ease", flexShrink: 0 }}>
                        {(() => {
                          // La categoría «Puntos de interés» (lugares) muestra
                          // el emoji 🏛️ como las demás categorías (decisión de
@@ -1833,7 +1833,7 @@ export default function MapView({ isBackground = false }) {
                 )}
 
                 {mapPin.tagline && (
-                  <div style={{ fontSize: 11, color: navT.text, fontWeight: 500, lineHeight: 1.3, display: 'flex', gap: 6, alignItems: 'flex-start', background: navActive ? '#F9FAFB' : (dark ? 'rgba(255,255,255,0.04)' : '#F9FAFB'), padding: '8px 10px', borderRadius: 10, border: `1px solid ${navT.border}` }}>
+                  <div style={{ fontSize: 11, color: navT.text, fontWeight: 500, lineHeight: 1.3, display: 'flex', gap: 6, alignItems: 'flex-start', background: navActive ? '#F4F4F5' : (dark ? 'rgba(255,255,255,0.04)' : '#F4F4F5'), padding: '8px 10px', borderRadius: 10, border: `1px solid ${navT.border}` }}>
                     <span style={{ fontSize: 13 }}>✨</span>
                     <span style={{ fontStyle: "italic", opacity: 0.9 }}>"{mapPin.tagline}"</span>
                   </div>
@@ -2041,7 +2041,7 @@ export default function MapView({ isBackground = false }) {
                     let cleanEmoji = typeof emojiVal === 'string' ? emojiVal.trim() : emojiVal;
                     let isImg = typeof cleanEmoji === 'string' && (cleanEmoji.toLowerCase().endsWith('.svg') || cleanEmoji.toLowerCase().endsWith('.png'));
                     return (
-                      <div style={{ width: 44, height: 44, borderRadius: 12, background: "#F3F4F6", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, flexShrink: 0 }}>
+                      <div style={{ width: 44, height: 44, borderRadius: 12, background: "#E4E4E7", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, flexShrink: 0 }}>
                         {isImg ? <img src={`/${cleanEmoji}`} alt="" style={{ width: 28, height: 28, objectFit: "contain" }} /> : cleanEmoji}
                       </div>
                     );

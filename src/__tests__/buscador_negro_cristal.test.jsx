@@ -6,61 +6,48 @@ import DebouncedSearchBar from '../components/home/DebouncedSearchBar.jsx';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-// Buscador del hero con cristal (2 dic 2026, Jonathan, sobre sus
-// capturas de la home en Android: negro con cristal y letras blancas
-// con azul, como el buscador del selector de ciudad; y el degradado
-// sobre la foto de la ciudad negro ligero). 3 dic 2026, Jonathan
-// eligió la variante D de `propuestas-buscador-glass`: el cristal
-// negro se reemplaza por vidrio con tinte celeste/aurora, por modo.
-// 4 dic 2026, Jonathan eligió C+A de
-// `propuestas-buscador-modo-claro` para el modo CLARO: píldora
-// blanca sólida y textos más oscuros; el modo OSCURO queda con la D.
-// Este archivo se actualizó a C+A en claro; el nombre viene del
-// cambio #559.
-describe('buscador del hero con cristal tintado (D en oscuro, C+A en claro)', () => {
+// Buscador del hero neutro (15 dic 2026, opción B «Gris suave /
+// Grafito» elegida por Jonathan en la preview de colores): la
+// píldora es la superficie sólida de la preview (#27272A en oscuro,
+// #FFFFFF en claro) con borde #3F3F46 / #E4E4E7, texto #FAFAFA /
+// #18181B y pista muted #A1A1AA / #71717A. Sustituye el cristal
+// celeste/violeta anterior; el nombre del archivo viene del #559.
+describe('buscador del hero neutro de la opción B', () => {
   const heroSrc = read('../components/home/HomeHero.jsx');
   const barSrc = read('../components/home/DebouncedSearchBar.jsx');
   const pickerSrc = read('../components/CountryPickerDropdown.jsx');
 
-  it('la píldora usa el vidrio con tinte en oscuro y blanco sólido en claro', () => {
-    // Oscuro: celeste → gris oscuro → violeta. Claro: blanco sólido
-    // #FFFFFF (la D en claro quedó reemplazada por la C).
-    // Blur 24px + saturate(160%) solo en oscuro.
-    expect(heroSrc).toContain('linear-gradient(115deg, rgba(56,150,255,0.45), rgba(6,11,20,0.72) 55%, rgba(150,90,255,0.40))');
-    expect(heroSrc).toContain("' : '#FFFFFF'");
-    expect(heroSrc).toContain("backdrop-filter: ${dark ? 'blur(8px) saturate(140%)' : 'none'};");
-    // Bordes: D en oscuro, C en claro; el borde viejo del cristal
-    // negro ya no está.
-    expect(heroSrc).toContain("1px solid rgba(147,197,253,0.38)");
-    expect(heroSrc).toContain("1.5px solid #C7D6F5");
-    expect(heroSrc).not.toContain('1px solid rgba(255,255,255,0.14)');
-    // Ya no hay píldora negra en el hero ni borde claro sólido.
-    expect(heroSrc).not.toContain('rgba(6,11,20,0.55)');
-    expect(heroSrc).not.toContain("1px solid #ECEFF2");
-    expect(heroSrc).not.toContain("1px solid #3F3F46");
+  it('la píldora es la superficie de la preview en ambos modos, sin tinte', () => {
+    expect(heroSrc).toContain("background: ${dark ? '#27272A' : '#FFFFFF'};");
+    expect(heroSrc).toContain('backdrop-filter: none;');
+    expect(heroSrc).toContain("border: ${dark ? '1px solid #3F3F46' : '1px solid #E4E4E7'};");
+    expect(heroSrc).not.toContain('rgba(56,150,255');
+    expect(heroSrc).not.toContain('rgba(150,90,255');
+    expect(heroSrc).not.toContain('#C7D6F5');
   });
 
-  it('el texto es blanco en oscuro y oscuro en claro; el placeholder gris por modo', () => {
-    expect(heroSrc).toContain("color: ${dark ? '#FFFFFF' : '#111827'} !important;");
-    expect(heroSrc).toContain("color: ${dark ? '#CCD6E4' : '#374151'} !important;");
+  it('el texto es el de la preview y el placeholder muted por modo', () => {
+    expect(heroSrc).toContain("color: ${dark ? '#FAFAFA' : '#18181B'} !important;");
+    expect(heroSrc).toContain("color: ${dark ? '#A1A1AA' : '#71717A'} !important;");
     expect(heroSrc).toContain('outline: 2px solid #A1A1AA !important;');
   });
 
-  it('la pista se parte como en el selector: «Buscar » gris + palabra azul', () => {
+  it('la pista se parte: «Buscar » muted + palabra en el texto de la preview', () => {
     expect(barSrc).toContain('hint.slice(0, 7)');
     expect(barSrc).toContain('hint.slice(7)');
-    expect(barSrc).toContain("color: dark ? '#60A5FA' : '#1D4ED8'");
-    // La lupa y la X cambian por modo (antes grises fijos).
-    expect(barSrc).toContain("color={dark ? '#DBEAFE' : '#1F2937'}");
-    expect(barSrc).toContain('color: dark ? "#F4F4F5" : "#20242C"');
+    expect(barSrc).toContain("color: dark ? '#FAFAFA' : '#18181B'");
+    expect(barSrc).toContain("color={dark ? '#A1A1AA' : '#71717A'}");
+    expect(barSrc).toContain('color: dark ? "#FAFAFA" : "#18181B"');
+    expect(barSrc).not.toContain('#60A5FA');
+    expect(barSrc).not.toContain('#1D4ED8');
   });
 
-  it('el selector de ciudad no se tocó (solo se copiaron sus valores)', () => {
-    expect(pickerSrc).toContain('background: dark ? "#16233A" : "#FFFFFF"');
+  it('el selector de ciudad comparte la pista neutra', () => {
+    expect(pickerSrc).toContain('background: dark ? "#27272A" : "#FFFFFF"');
     expect(pickerSrc).toContain('hintText.slice(0, 7)');
     expect(pickerSrc).toContain('hintText.slice(7)');
-    expect(pickerSrc).toContain('"#2563EB"');
-    expect(pickerSrc).toContain('color={dark ? "#A1A1AA" : "#64748b"}');
+    expect(pickerSrc).toContain('color: dark ? "#FAFAFA" : "#18181B"');
+    expect(pickerSrc).not.toContain('"#2563EB"');
   });
 
   it('el degradado anterior solo queda fuera de la foto que se disuelve', () => {
@@ -80,19 +67,19 @@ describe('buscador del hero con cristal tintado (D en oscuro, C+A en claro)', ()
     expect(wallSrc).toContain("rgba(255,255,255,0.82)");
   });
 
-  it('en el render la pista lleva el azul y la lupa va en el color de cada modo', () => {
+  it('en el render la pista y la lupa van en muted/texto de la preview por modo', () => {
     const light = renderToStaticMarkup(
       <DebouncedSearchBar initialValue="" onSearch={() => {}} dark={false} />,
     );
-    expect(light).toContain('#1D4ED8');
-    expect(light).toContain('#374151');
-    expect(light).toContain('#1F2937');
+    expect(light).toContain('#18181B');
+    expect(light).toContain('#71717A');
+    expect(light).not.toContain('#1D4ED8');
     expect(light).toContain('typewriter-caret');
     const dark = renderToStaticMarkup(
       <DebouncedSearchBar initialValue="" onSearch={() => {}} dark />,
     );
-    expect(dark).toContain('#60A5FA');
-    expect(dark).toContain('#CCD6E4');
-    expect(dark).toContain('#DBEAFE');
+    expect(dark).toContain('#FAFAFA');
+    expect(dark).toContain('#A1A1AA');
+    expect(dark).not.toContain('#60A5FA');
   });
 });

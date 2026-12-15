@@ -176,7 +176,7 @@ export default function RichTextEditor({
     }
 
     const displayText = text.trim() || finalUrl;
-    const linkHtml = `<a href="${finalUrl}" target="_blank" rel="noopener noreferrer" style="color:#0F1A14;font-weight:700;text-decoration:underline;text-underline-offset:3px;">${displayText}</a>`;
+    const linkHtml = `<a href="${finalUrl}" target="_blank" rel="noopener noreferrer" style="color:#18181B;font-weight:700;text-decoration:underline;text-underline-offset:3px;">${displayText}</a>`;
     document.execCommand('insertHTML', false, linkHtml);
     emitChange();
   };
@@ -203,7 +203,7 @@ export default function RichTextEditor({
       const figureHtml = `
         <figure class="blog-figure" style="margin:20px 0;text-align:center;">
           <img src="${publicUrl}" alt="${file.name.replace(/\.[^/.]+$/, "")}" style="width:100%;max-width:100%;height:auto;border-radius:14px;box-shadow:0 4px 16px rgba(0,0,0,0.08);display:block;margin:0 auto;" loading="lazy" decoding="async" />
-          <figcaption style="font-size:13px;color:#64748B;font-weight:600;margin-top:8px;text-align:center;" contenteditable="true" placeholder="Pie de foto opcional...">Pie de foto (toca para editar)</figcaption>
+          <figcaption style="font-size:13px;color:#71717A;font-weight:600;margin-top:8px;text-align:center;" contenteditable="true" placeholder="Pie de foto opcional...">Pie de foto (toca para editar)</figcaption>
         </figure>
         <p><br></p>
       `;
@@ -292,7 +292,7 @@ export default function RichTextEditor({
         if (!figcaption) {
           figcaption = document.createElement('figcaption');
           figcaption.style.fontSize = "13px";
-          figcaption.style.color = "#64748B";
+          figcaption.style.color = "#71717A";
           figcaption.style.fontWeight = "600";
           figcaption.style.marginTop = "8px";
           figcaption.style.textAlign = "center";
@@ -314,7 +314,7 @@ export default function RichTextEditor({
       {/* Editor Container Card */}
       <div style={{
         background: "#fff",
-        border: "1.5px solid #E2E8F0",
+        border: "1.5px solid #E4E4E7",
         borderRadius: 14,
         overflow: "hidden",
         boxShadow: "0 2px 10px rgba(0,0,0,0.03)",
@@ -324,7 +324,7 @@ export default function RichTextEditor({
       }}>
         {/* Progress Bar when uploading */}
         {isUploading && (
-          <div style={{ width: "100%", background: "#E2E8F0", height: 4, position: "relative", overflow: "hidden" }}>
+          <div style={{ width: "100%", background: "#E4E4E7", height: 4, position: "relative", overflow: "hidden" }}>
             <div style={{ width: `${uploadPct}%`, background: "linear-gradient(90deg, #10B981, #3B82F6)", height: "100%", transition: "width 0.2s ease" }} />
           </div>
         )}
@@ -335,8 +335,8 @@ export default function RichTextEditor({
             position: "sticky",
             top: 0,
             zIndex: 30,
-            background: "#F8FAFC",
-            borderBottom: "1.5px solid #E2E8F0",
+            background: "#F4F4F5",
+            borderBottom: "1.5px solid #E4E4E7",
             padding: "8px 10px",
             display: "flex",
             alignItems: "center",
@@ -355,7 +355,7 @@ export default function RichTextEditor({
             onTouchStart={(e) => { e.preventDefault(); execCmd('undo'); }}
             style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}
           >
-            <Icon name="arrow_left" size={16} color="#334155" />
+            <Icon name="arrow_left" size={16} color="#3F3F46" />
           </button>
           <button
             type="button"
@@ -364,7 +364,7 @@ export default function RichTextEditor({
             onTouchStart={(e) => { e.preventDefault(); execCmd('redo'); }}
             style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}
           >
-            <Icon name="arrow_right" size={16} color="#334155" />
+            <Icon name="arrow_right" size={16} color="#3F3F46" />
           </button>
 
           <div style={{ width: 1, height: 24, background: "#CBD5E1", margin: "0 2px", flexShrink: 0 }} />
@@ -386,7 +386,7 @@ export default function RichTextEditor({
               style={{ width: 38, height: 38, background: '#fff', border: '1px solid #CBD5E1', borderRadius: 8, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3, padding: 9, cursor: 'pointer', flexShrink: 0 }}
             >
               {[0, 1, 2, 3].map(line => (
-                <span key={line} aria-hidden="true" style={{ display: 'block', height: 2, background: '#334155', width: alignment === 'justify' || line % 2 === 0 ? '100%' : '65%', alignSelf: alignment === 'right' ? 'flex-end' : alignment === 'center' ? 'center' : 'flex-start' }} />
+                <span key={line} aria-hidden="true" style={{ display: 'block', height: 2, background: '#3F3F46', width: alignment === 'justify' || line % 2 === 0 ? '100%' : '65%', alignSelf: alignment === 'right' ? 'flex-end' : alignment === 'center' ? 'center' : 'flex-start' }} />
               ))}
             </button>
           ))}
@@ -399,7 +399,7 @@ export default function RichTextEditor({
             title="Negrita"
             onMouseDown={(e) => { e.preventDefault(); execCmd('bold'); }}
             onTouchStart={(e) => { e.preventDefault(); execCmd('bold'); }}
-            style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 900, color: "#0F1A14", cursor: "pointer", flexShrink: 0 }}
+            style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 900, color: "#18181B", cursor: "pointer", flexShrink: 0 }}
           >
             B
           </button>
@@ -408,7 +408,7 @@ export default function RichTextEditor({
             title="Cursiva"
             onMouseDown={(e) => { e.preventDefault(); execCmd('italic'); }}
             onTouchStart={(e) => { e.preventDefault(); execCmd('italic'); }}
-            style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontStyle: "italic", fontWeight: 700, color: "#0F1A14", cursor: "pointer", flexShrink: 0 }}
+            style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontStyle: "italic", fontWeight: 700, color: "#18181B", cursor: "pointer", flexShrink: 0 }}
           >
             I
           </button>
@@ -417,7 +417,7 @@ export default function RichTextEditor({
             title="Subrayado"
             onMouseDown={(e) => { e.preventDefault(); execCmd('underline'); }}
             onTouchStart={(e) => { e.preventDefault(); execCmd('underline'); }}
-            style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 700, textDecoration: "underline", color: "#0F1A14", cursor: "pointer", flexShrink: 0 }}
+            style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 700, textDecoration: "underline", color: "#18181B", cursor: "pointer", flexShrink: 0 }}
           >
             U
           </button>
@@ -430,7 +430,7 @@ export default function RichTextEditor({
             title="Título"
             onMouseDown={(e) => { e.preventDefault(); execCmd('formatBlock', 'h2'); }}
             onTouchStart={(e) => { e.preventDefault(); execCmd('formatBlock', 'h2'); }}
-            style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 900, color: "#0F1A14", cursor: "pointer", flexShrink: 0 }}
+            style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 900, color: "#18181B", cursor: "pointer", flexShrink: 0 }}
           >
             H2
           </button>
@@ -439,7 +439,7 @@ export default function RichTextEditor({
             title="Subtítulo"
             onMouseDown={(e) => { e.preventDefault(); execCmd('formatBlock', 'h3'); }}
             onTouchStart={(e) => { e.preventDefault(); execCmd('formatBlock', 'h3'); }}
-            style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, color: "#0F1A14", cursor: "pointer", flexShrink: 0 }}
+            style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, color: "#18181B", cursor: "pointer", flexShrink: 0 }}
           >
             H3
           </button>
@@ -448,7 +448,7 @@ export default function RichTextEditor({
             title="Párrafo"
             onMouseDown={(e) => { e.preventDefault(); execCmd('formatBlock', 'p'); }}
             onTouchStart={(e) => { e.preventDefault(); execCmd('formatBlock', 'p'); }}
-            style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 700, color: "#0F1A14", cursor: "pointer", flexShrink: 0 }}
+            style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 700, color: "#18181B", cursor: "pointer", flexShrink: 0 }}
           >
             ¶
           </button>
@@ -463,14 +463,14 @@ export default function RichTextEditor({
             onTouchStart={(e) => { e.preventDefault(); execCmd('insertUnorderedList'); }}
             style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}
           >
-            <Icon name="list" size={16} color="#334155" />
+            <Icon name="list" size={16} color="#3F3F46" />
           </button>
           <button
             type="button"
             title="Lista numerada"
             onMouseDown={(e) => { e.preventDefault(); execCmd('insertOrderedList'); }}
             onTouchStart={(e) => { e.preventDefault(); execCmd('insertOrderedList'); }}
-            style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, color: "#334155", cursor: "pointer", flexShrink: 0 }}
+            style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 800, color: "#3F3F46", cursor: "pointer", flexShrink: 0 }}
           >
             1.
           </button>
@@ -485,7 +485,7 @@ export default function RichTextEditor({
             onTouchStart={(e) => { e.preventDefault(); openLinkModal(); }}
             style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}
           >
-            <Icon name="share" size={16} color="#334155" />
+            <Icon name="share" size={16} color="#3F3F46" />
           </button>
 
           {/* Divider */}
@@ -494,7 +494,7 @@ export default function RichTextEditor({
             title="Línea separadora"
             onMouseDown={(e) => { e.preventDefault(); execCmd('insertHorizontalRule'); }}
             onTouchStart={(e) => { e.preventDefault(); execCmd('insertHorizontalRule'); }}
-            style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 900, color: "#334155", cursor: "pointer", flexShrink: 0 }}
+            style={{ width: 38, height: 38, background: "#fff", border: "1px solid #CBD5E1", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 900, color: "#3F3F46", cursor: "pointer", flexShrink: 0 }}
           >
             ―
           </button>
@@ -508,7 +508,7 @@ export default function RichTextEditor({
             style={{
               padding: "0 12px",
               height: 38,
-              background: "#1A7A5E",
+              background: "#18181B",
               border: "none",
               borderRadius: 8,
               display: "flex",
@@ -558,7 +558,7 @@ export default function RichTextEditor({
             style={{
               padding: "0 12px",
               height: 38,
-              background: "#0F1A14",
+              background: "#18181B",
               border: "none",
               borderRadius: 8,
               display: "flex",
@@ -601,7 +601,7 @@ export default function RichTextEditor({
               fontSize: 16,
               lineHeight: 1.8,
               textAlign: 'left',
-              color: "#0F1A14",
+              color: "#18181B",
               outline: "none",
               wordBreak: "break-word",
               fontFamily: "var(--sans, system-ui, sans-serif)"
@@ -658,7 +658,7 @@ export default function RichTextEditor({
       </div>
 
       {/* Helper text */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "#64748B", padding: "0 4px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: "#71717A", padding: "0 4px" }}>
         <span>💡 Puedes pegar artículos desde ChatGPT con formato, subtítulos e imágenes.</span>
         <span>Los cambios se guardan manualmente</span>
       </div>
@@ -667,9 +667,9 @@ export default function RichTextEditor({
       {linkModal && (
         <div style={{ position: "fixed", inset: 0, zIndex: 999999, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
           <div style={{ background: "#fff", borderRadius: 16, width: "100%", maxWidth: 400, padding: 20, boxShadow: "0 20px 40px rgba(0,0,0,0.2)", display: "flex", flexDirection: "column", gap: 14 }}>
-            <h4 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: "#0F1A14" }}>Insertar / Editar Enlace</h4>
+            <h4 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: "#18181B" }}>Insertar / Editar Enlace</h4>
             <div>
-              <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", marginBottom: 4 }}>Texto visible</label>
+              <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#71717A", textTransform: "uppercase", marginBottom: 4 }}>Texto visible</label>
               <input
                 type="text"
                 value={linkModal.text}
@@ -679,7 +679,7 @@ export default function RichTextEditor({
               />
             </div>
             <div>
-              <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", marginBottom: 4 }}>URL destino</label>
+              <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#71717A", textTransform: "uppercase", marginBottom: 4 }}>URL destino</label>
               <input
                 type="url"
                 value={linkModal.url}
@@ -689,10 +689,10 @@ export default function RichTextEditor({
               />
             </div>
             <div style={{ display: "flex", gap: 10, marginTop: 4 }}>
-              <button type="button" onClick={() => setLinkModal(null)} style={{ flex: 1, padding: 10, background: "#F1F5F9", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, color: "#475569", cursor: "pointer" }}>
+              <button type="button" onClick={() => setLinkModal(null)} style={{ flex: 1, padding: 10, background: "#E4E4E7", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, color: "#475569", cursor: "pointer" }}>
                 Cancelar
               </button>
-              <button type="button" onClick={saveLinkModal} style={{ flex: 1, padding: 10, background: "#1A7A5E", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, color: "#fff", cursor: "pointer" }}>
+              <button type="button" onClick={saveLinkModal} style={{ flex: 1, padding: 10, background: "#18181B", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, color: "#fff", cursor: "pointer" }}>
                 Aplicar enlace
               </button>
             </div>
@@ -704,9 +704,9 @@ export default function RichTextEditor({
       {imageModal && (
         <div style={{ position: "fixed", inset: 0, zIndex: 999999, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
           <div style={{ background: "#fff", borderRadius: 16, width: "100%", maxWidth: 420, padding: 20, boxShadow: "0 20px 40px rgba(0,0,0,0.2)", display: "flex", flexDirection: "column", gap: 14 }}>
-            <h4 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: "#0F1A14" }}>Propiedades de la Imagen</h4>
+            <h4 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: "#18181B" }}>Propiedades de la Imagen</h4>
             <div>
-              <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", marginBottom: 4 }}>Pie de foto (Visible debajo)</label>
+              <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#71717A", textTransform: "uppercase", marginBottom: 4 }}>Pie de foto (Visible debajo)</label>
               <input
                 type="text"
                 value={imageModal.caption}
@@ -716,7 +716,7 @@ export default function RichTextEditor({
               />
             </div>
             <div>
-              <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase", marginBottom: 4 }}>Texto alternativo (Alt / Accesibilidad)</label>
+              <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#71717A", textTransform: "uppercase", marginBottom: 4 }}>Texto alternativo (Alt / Accesibilidad)</label>
               <input
                 type="text"
                 value={imageModal.alt}
@@ -726,10 +726,10 @@ export default function RichTextEditor({
               />
             </div>
             <div style={{ display: "flex", gap: 10, marginTop: 4 }}>
-              <button type="button" onClick={() => setImageModal(null)} style={{ flex: 1, padding: 10, background: "#F1F5F9", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, color: "#475569", cursor: "pointer" }}>
+              <button type="button" onClick={() => setImageModal(null)} style={{ flex: 1, padding: 10, background: "#E4E4E7", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, color: "#475569", cursor: "pointer" }}>
                 Cancelar
               </button>
-              <button type="button" onClick={handleSaveImageMeta} style={{ flex: 1, padding: 10, background: "#1A7A5E", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, color: "#fff", cursor: "pointer" }}>
+              <button type="button" onClick={handleSaveImageMeta} style={{ flex: 1, padding: 10, background: "#18181B", border: "none", borderRadius: 8, fontSize: 13, fontWeight: 700, color: "#fff", cursor: "pointer" }}>
                 Guardar
               </button>
             </div>
@@ -751,17 +751,17 @@ export default function RichTextEditor({
             overflow: "hidden"
           }}>
             {/* Header of Preview */}
-            <div style={{ padding: "14px 20px", borderBottom: "1px solid #E2E8F0", display: "flex", alignItems: "center", justifyContent: "space-between", background: "#F8FAFC" }}>
+            <div style={{ padding: "14px 20px", borderBottom: "1px solid #E4E4E7", display: "flex", alignItems: "center", justifyContent: "space-between", background: "#F4F4F5" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ fontSize: 18 }}>👁️</span>
-                <span style={{ fontSize: 15, fontWeight: 800, color: "#0F1A14" }}>Vista Previa del Artículo</span>
+                <span style={{ fontSize: 15, fontWeight: 800, color: "#18181B" }}>Vista Previa del Artículo</span>
               </div>
               <button
                 type="button"
                 onClick={() => setShowPreview(false)}
-                style={{ background: "#E2E8F0", border: "none", borderRadius: "50%", width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
+                style={{ background: "#E4E4E7", border: "none", borderRadius: "50%", width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
               >
-                <Icon name="x" size={16} color="#0F1A14" />
+                <Icon name="x" size={16} color="#18181B" />
               </button>
             </div>
 
@@ -775,33 +775,33 @@ export default function RichTextEditor({
               )}
 
               {/* Title */}
-              <h1 style={{ fontSize: 26, fontWeight: 900, color: "#0F1A14", lineHeight: 1.2, margin: "0 0 8px 0", letterSpacing: "-0.5px" }}>
+              <h1 style={{ fontSize: 26, fontWeight: 900, color: "#18181B", lineHeight: 1.2, margin: "0 0 8px 0", letterSpacing: "-0.5px" }}>
                 {expTitle || "Título del artículo"}
               </h1>
 
               {/* Author */}
-              <div style={{ fontSize: 13, color: "#64748B", fontWeight: 600, marginBottom: 24, display: "flex", alignItems: "center", gap: 6 }}>
+              <div style={{ fontSize: 13, color: "#71717A", fontWeight: 600, marginBottom: 24, display: "flex", alignItems: "center", gap: 6 }}>
                 <span>Por {authorName || "CityMap"}</span>
                 <span>·</span>
                 <span>Guía / Artículo</span>
               </div>
 
-              <hr style={{ border: "none", borderTop: "1px solid #E2E8F0", margin: "0 0 24px 0" }} />
+              <hr style={{ border: "none", borderTop: "1px solid #E4E4E7", margin: "0 0 24px 0" }} />
 
               {/* Article Content Rendered */}
               <div
                 className="blog-public-content"
                 dangerouslySetInnerHTML={{ __html: sanitizeHtml(editorRef.current ? editorRef.current.innerHTML : value) }}
-                style={{ fontFamily: 'var(--sans, system-ui, sans-serif)', textAlign: 'left', fontSize: 16, color: "#1E293B", lineHeight: 1.8 }}
+                style={{ fontFamily: 'var(--sans, system-ui, sans-serif)', textAlign: 'left', fontSize: 16, color: "#27272A", lineHeight: 1.8 }}
               />
             </div>
 
             {/* Bottom bar of Preview */}
-            <div style={{ padding: "14px 20px", borderTop: "1px solid #E2E8F0", background: "#fff", display: "flex", justifyContent: "center" }}>
+            <div style={{ padding: "14px 20px", borderTop: "1px solid #E4E4E7", background: "#fff", display: "flex", justifyContent: "center" }}>
               <button
                 type="button"
                 onClick={() => setShowPreview(false)}
-                style={{ width: "100%", maxWidth: 360, padding: 12, background: "#1A7A5E", color: "#fff", border: "none", borderRadius: 12, fontSize: 14, fontWeight: 800, cursor: "pointer" }}
+                style={{ width: "100%", maxWidth: 360, padding: 12, background: "#18181B", color: "#fff", border: "none", borderRadius: 12, fontSize: 14, fontWeight: 800, cursor: "pointer" }}
               >
                 Volver a la edición
               </button>
@@ -830,7 +830,7 @@ export default function RichTextEditor({
         }
         .blog-figure figcaption {
           font-size: 13px;
-          color: #64748B;
+          color: #71717A;
           font-weight: 600;
           margin-top: 8px;
           text-align: center;
@@ -838,7 +838,7 @@ export default function RichTextEditor({
         .blog-public-content h2 {
           font-size: 22px;
           font-weight: 900;
-          color: #0F1A14;
+          color: #18181B;
           margin: 28px 0 12px 0;
           line-height: 1.25;
           letter-spacing: -0.4px;
@@ -846,7 +846,7 @@ export default function RichTextEditor({
         .blog-public-content h3 {
           font-size: 18px;
           font-weight: 800;
-          color: #0F1A14;
+          color: #18181B;
           margin: 22px 0 10px 0;
           line-height: 1.3;
         }
@@ -865,11 +865,11 @@ export default function RichTextEditor({
         }
         .blog-public-content hr {
           border: none;
-          border-top: 1.5px dashed #E2E8F0;
+          border-top: 1.5px dashed #E4E4E7;
           margin: 28px 0;
         }
         .blog-public-content a {
-          color: #0F1A14;
+          color: #18181B;
           font-weight: 700;
           text-decoration: underline;
           text-underline-offset: 3px;

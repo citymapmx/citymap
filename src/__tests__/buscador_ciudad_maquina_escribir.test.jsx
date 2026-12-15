@@ -68,11 +68,11 @@ describe('buscador de ciudad con máquina de escribir', () => {
     // Al escribir se esconde la animación; al enfocar se congela.
     expect(pickerSrc).toContain('{!searchQuery && (');
     expect(pickerSrc).toContain('onFocus={() => setFocusedPlaceholder(animatedHint)}');
-    // El nombre de la ciudad va en azul para que resalte: «Buscar » en
-    // gris y el resto (la ciudad) en azul.
+    // El nombre de la ciudad va en texto B para que resalte:
+    // «Buscar » en muted y el resto (la ciudad) en texto.
     expect(pickerSrc).toContain('hintText.slice(0, 7)');
     expect(pickerSrc).toContain('hintText.slice(7)');
-    expect(pickerSrc).toContain('"#2563EB"');
+    expect(pickerSrc).toContain('color: dark ? "#FAFAFA" : "#18181B"');
     // El buscador es igual al del inicio: píldora redondeada y fondo blanco.
     expect(pickerSrc).toContain('borderRadius: 100');
     expect(pickerSrc).toContain('"#FFFFFF"');

@@ -3,7 +3,7 @@
 // categorías — era `T.white` opaco en oscuro (#1F1F1F) y tapaba la
 // aurora boreal en toda esa zona; en Revista ya se veía detrás gracias
 // a la #524. Mismo patrón de la #524 y la #547: cristal
-// `rgba(6,11,20,0.45)` + blur solo en oscuro, sin tocar el modo claro.
+// `rgba(24,24,27,0.45)` + blur solo en oscuro, sin tocar el modo claro.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 
@@ -47,7 +47,7 @@ describe('Tarjetas de navegación siempre claras en oscuro (1 dic 2026, Jonathan
 
   it('NAVT es la paleta clara (blanca con el azul) y navT la usa solo navegando', () => {
     const map = src();
-    expect(map).toContain('const NAVT = { ...T, bg: "#FFFFFF", white: "#FFFFFF", text: "#0F1A14", sub: "#6B7280", border: "#E5E7EB" };');
+    expect(map).toContain('const NAVT = { ...T, bg: "#F4F4F5", white: "#FFFFFF", text: "#18181B", sub: "#71717A", border: "#E4E4E7" };');
     expect(map).toContain('const navT = navActive ? NAVT : T;');
   });
 
@@ -60,7 +60,7 @@ describe('Tarjetas de navegación siempre claras en oscuro (1 dic 2026, Jonathan
   it('la tarjeta compacta de navegación (la de la captura) es blanca con texto oscuro', () => {
     const map = src();
     expect(map).toContain('fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 17, color: navT.text, lineHeight: 1.15');
-    expect(map).toContain('background: "#F3F4F6", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, flexShrink: 0');
+    expect(map).toContain('background: "#E4E4E7", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24, flexShrink: 0');
     // 5 dic 2026, Jonathan: sin chevron para desplegar la tarjeta en
     // navegación (la ⌄ chica del borde derecho se quitó).
     expect(map).not.toContain('<span style={{ fontSize: 14, fontWeight: 800, color: navT.sub, lineHeight: 1 }}>⌄</span>');
@@ -98,12 +98,12 @@ describe('Tarjetas de navegación siempre claras en oscuro (1 dic 2026, Jonathan
     expect(map).toContain('> Iniciar ruta');
   });
 
-  it('en claro nada cambia: NAVT es idéntica a los valores claros de T', () => {
+  it('en claro NAVT coincide con los valores claros B de T', () => {
     const constants = read('../lib/constants.js');
-    expect(constants).toContain('bg:       "#FFFFFF",');
-    expect(constants).toContain('text:     "#0F1A14",');
-    expect(constants).toContain('sub:      "#6B7280",');
-    expect(constants).toContain('border:   "#E5E7EB",');
+    expect(constants).toContain('bg:       "#F4F4F5",');
+    expect(constants).toContain('text:     "#18181B",');
+    expect(constants).toContain('sub:      "#71717A",');
+    expect(constants).toContain('border:   "#E4E4E7",');
   });
 
   it('fuera de navegación la tarjeta del pin sigue el tema (navT = T)', () => {

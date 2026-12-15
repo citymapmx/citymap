@@ -19,24 +19,24 @@ const navSrc = readFileSync(new URL('../components/BottomNav.jsx', import.meta.u
 
 describe('barra de navegación: cristal oscuro en modo oscuro (propuesta A)', () => {
   it('el fondo es el cristal del buscador en modo oscuro', () => {
-    expect(navSrc).toContain('background: dark ? "rgba(6,11,20,0.82)" : "rgba(255,255,255,0.82)"'); // tono del recuadro de Eventos (13 dic 2026)
+    expect(navSrc).toContain('background: dark ? "rgba(24,24,27,0.94)" : "rgba(255,255,255,0.94)"'); // tono del recuadro de Eventos (13 dic 2026)
     expect(navSrc).toContain('backdropFilter: "blur(8px)"');
     expect(navSrc).toContain('WebkitBackdropFilter: "blur(8px)"');
-    expect(navSrc).toContain('borderTop: dark ? "1px solid rgba(255,255,255,0.14)" : "1px solid rgba(0,0,0,0.08)"');
+    expect(navSrc).toContain('borderTop: dark ? "1px solid #3F3F46" : "1px solid #E4E4E7"');
     expect(navSrc).not.toContain('background: T.white');
     expect(navSrc).not.toContain('T.border');
   });
 
-  it('iconos y etiquetas en oscuro: activa #F4F4F5, inactiva #A1A1AA', () => {
-    expect(navSrc).toContain('color={isActive ? (dark ? "#F4F4F5" : "#18181B") : (dark ? "#A1A1AA" : "#52525B")}');
-    expect(navSrc).toContain('color: isActive ? (dark ? "#F4F4F5" : "#18181B") : (dark ? "#A1A1AA" : "#52525B")');
+  it('iconos y etiquetas en oscuro: activa #FAFAFA, inactiva #A1A1AA', () => {
+    expect(navSrc).toContain('color={isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#A1A1AA" : "#71717A")}');
+    expect(navSrc).toContain('color: isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#A1A1AA" : "#71717A")');
     expect(navSrc).not.toContain('dark ? "#D4D4D8"');
     expect(navSrc).not.toContain('dark ? T.text');
     expect(navSrc).not.toContain('rgba(17,24,39,0.5)');
   });
 
   it('la activa lleva pastilla suave detrás en oscuro, sin puntito', () => {
-    expect(navSrc).toContain('background: isActive ? (dark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.08)") : "none"');
+    expect(navSrc).toContain('background: isActive ? (dark ? "#3F3F46" : "#E4E4E7") : "none"');
     expect(navSrc).toContain('borderRadius: 12');
     expect(navSrc).not.toContain('bottomnav-dot');
     expect(navSrc).not.toContain('width: 4, height: 4');
@@ -53,6 +53,6 @@ describe('barra de navegación: cristal oscuro en modo oscuro (propuesta A)', ()
   it('el punto rojo de notificaciones sigue con su borde oscuro en oscuro', () => {
     expect(navSrc).toContain('unreadNotifCount');
     expect(navSrc).toContain('#FF3B30');
-    expect(navSrc).toContain('border: dark ? "1.5px solid #0C1424" : "1.5px solid #FFFFFF"');
+    expect(navSrc).toContain('border: dark ? "1.5px solid #27272A" : "1.5px solid #FFFFFF"');
   });
 });

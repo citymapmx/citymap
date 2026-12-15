@@ -49,11 +49,7 @@ export default function OnboardingModal({ onComplete, T }) {
           <div style={{ textAlign: 'center', padding: '0 32px', marginBottom: 24 }}>
             <h1 style={{ fontSize: 32, fontWeight: 900, color: T.text, lineHeight: 1.1, margin: '0 0 16px 0', letterSpacing: '-1px' }}>
               {currentSlide.title}{' '}
-              <span style={{ 
-                background: 'linear-gradient(90deg, #3B82F6, #06B6D4)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent'
-              }}>
+              <span style={{ color: T.text }}>
                 {currentSlide.highlight}
               </span>
             </h1>
@@ -96,7 +92,7 @@ export default function OnboardingModal({ onComplete, T }) {
           {SLIDES.map((_, i) => (
             <div key={i} style={{ 
               width: step === i ? 20 : 8, height: 8, borderRadius: 4, 
-              background: step === i ? '#60A5FA' : T.border,
+              background: step === i ? T.text : T.border,
               transition: 'all 0.3s ease'
             }} />
           ))}
@@ -108,11 +104,11 @@ export default function OnboardingModal({ onComplete, T }) {
           style={{ 
             height: 48, borderRadius: 24, padding: '0 24px',
             width: 'auto',
-            background: 'linear-gradient(90deg, #60A5FA, #8B5CF6)', 
+            background: T.text, 
             border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-            boxShadow: '0 8px 16px rgba(96, 165, 250, 0.4)',
+            boxShadow: '0 8px 16px rgba(0, 0, 0, 0.25)',
             transition: 'all 0.3s ease',
-            color: '#fff'
+            color: T.bg
           }}
         >
           <span style={{ fontSize: 15, fontWeight: 700 }}>{t("modal_comenzar", "Comenzar")}</span>

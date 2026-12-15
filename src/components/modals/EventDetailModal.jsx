@@ -388,10 +388,10 @@ export default function EventDetailModal() {
               {/* --- HERO IMAGE SECTION (solo eventos vigentes; los pasados van sin foto grande) --- */}
               {isPast ? (
                 <div style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "calc(env(safe-area-inset-top, 0px) + 12px) 16px 4px" }}>
-                  <button aria-label={t("eventos_volver", "Volver")} onClick={(e) => { e.stopPropagation(); closeEvent(); }} style={{ width: 44, height: 44, borderRadius: "50%", background: dark ? "rgba(255,255,255,0.08)" : "#F1F5F9", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
+                  <button aria-label={t("eventos_volver", "Volver")} onClick={(e) => { e.stopPropagation(); closeEvent(); }} style={{ width: 44, height: 44, borderRadius: "50%", background: dark ? "rgba(255,255,255,0.08)" : "#E4E4E7", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
                     <Icon name="arrow_left" size={24} color={T.text} />
                   </button>
-                  <button aria-label={t("eventos_compartir_evento", "Compartir evento")} onClick={(e) => { e.stopPropagation(); setShowShareCard(true); }} style={{ width: 44, height: 44, borderRadius: "50%", background: dark ? "rgba(255,255,255,0.08)" : "#F1F5F9", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
+                  <button aria-label={t("eventos_compartir_evento", "Compartir evento")} onClick={(e) => { e.stopPropagation(); setShowShareCard(true); }} style={{ width: 44, height: 44, borderRadius: "50%", background: dark ? "rgba(255,255,255,0.08)" : "#E4E4E7", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
                     <Icon name="share" size={24} color={T.text} />
                   </button>
                 </div>
@@ -416,7 +416,7 @@ export default function EventDetailModal() {
                 ) : sportsPoster ? (
                   <SportsEventPoster poster={sportsPoster} variant="detail" />
                 ) : (
-                  <div style={{ width: "100%", minHeight: 200, display: "flex", alignItems: "center", justifyContent: "center", background: dark ? "#16233A" : "#111", borderBottom: dark ? "1px solid #3F3F46" : "none", paddingTop: 44 }}>
+                  <div style={{ width: "100%", minHeight: 200, display: "flex", alignItems: "center", justifyContent: "center", background: dark ? "#27272A" : "#111", borderBottom: dark ? "1px solid #3F3F46" : "none", paddingTop: 44 }}>
                     <Icon name="calendar" size={44} color={dark ? "#71717A" : "rgba(255,255,255,0.55)"} />
                   </div>
                 )}
@@ -571,7 +571,7 @@ export default function EventDetailModal() {
                 {/* --- Evento privado: pestañas Chat / Detalles / Invitados --- */}
                 {isPrivateEvent(ev) && !isPast ? (
                   <>
-                    <div style={{ display: 'flex', gap: 4, background: luma ? '#FFFFFF' : (dark ? 'rgba(255,255,255,0.06)' : '#F1F5F9'), border: luma ? '1px solid #E5E7EB' : 'none', boxShadow: luma ? '0 4px 16px rgba(15,23,42,0.06)' : 'none', borderRadius: 9999, padding: 4, margin: '0 0 14px 0', minWidth: 0 }}>
+                    <div style={{ display: 'flex', gap: 4, background: luma ? '#FFFFFF' : (dark ? 'rgba(255,255,255,0.06)' : '#E4E4E7'), border: luma ? '1px solid #E4E4E7' : 'none', boxShadow: luma ? '0 4px 16px rgba(15,23,42,0.06)' : 'none', borderRadius: 9999, padding: 4, margin: '0 0 14px 0', minWidth: 0 }}>
                       {[
                         { key: 'chat', label: t("eventos_tab_chat", "Chat del evento"), count: chatCount },
                         { key: 'detalles', label: t("eventos_tab_detalles", "Detalles"), count: 0 },
@@ -607,7 +607,7 @@ export default function EventDetailModal() {
                       <>
                         <button
                           onClick={() => { navigator.clipboard?.writeText(privateEventUrl(ev)); toast$(t("eventos_enlace_secreto_copiado", "Enlace secreto copiado")); }}
-                          style={{ width: '100%', margin: '0 0 12px 0', padding: luma ? '12px 0' : '10px 0', background: luma ? '#FFFFFF' : 'transparent', border: luma ? '1px solid #E5E7EB' : `1.5px solid ${T.border}`, borderRadius: luma ? 16 : 12, boxShadow: luma ? '0 4px 16px rgba(15,23,42,0.06)' : 'none', fontSize: 14, fontWeight: 800, color: T.text, cursor: 'pointer', fontFamily: 'inherit' }}
+                          style={{ width: '100%', margin: '0 0 12px 0', padding: luma ? '12px 0' : '10px 0', background: luma ? '#FFFFFF' : 'transparent', border: luma ? '1px solid #E4E4E7' : `1.5px solid ${T.border}`, borderRadius: luma ? 16 : 12, boxShadow: luma ? '0 4px 16px rgba(15,23,42,0.06)' : 'none', fontSize: 14, fontWeight: 800, color: T.text, cursor: 'pointer', fontFamily: 'inherit' }}
                         >
                           {t("eventos_copiar_enlace_secreto", "🔗 Copiar enlace secreto")}
                         </button>

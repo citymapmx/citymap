@@ -1958,7 +1958,7 @@ useEffect(() => {
     .card:hover{box-shadow:${T.shadowLg};transform:translateY(-2px);}
     .inp{width:100%;padding:14px 16px;background:${T.white};border:1.5px solid ${T.border};border-radius:12px;font-size:15px;color:${T.text};transition:border-color .2s,background .3s;}
     .inp:focus{border-color:${T.green};}.inp::placeholder{color:${T.sub};}
-    .btn-g{background:${T.green};color:${dark ? '#18181B' : '#FFFFFF'};border:none;padding:15px;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;width:100%;transition:background .18s;}
+    .btn-g{background:${T.green};color:${dark ? '#18181B' : '#F4F4F5'};border:none;padding:15px;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;width:100%;transition:background .18s;}
     .btn-g:hover{background:${T.greenD};}
     .btn-s{background:${T.white};color:${T.green};border:1.5px solid ${T.green};padding:14px;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;width:100%;}
     .act{display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px 6px;background:${T.white};border:1.5px solid ${T.border};border-radius:12px;cursor:pointer;transition:all .18s;flex:1;}
@@ -1970,7 +1970,7 @@ useEffect(() => {
     .ir:hover{background:${T.bg};}
     .ii{width:36px;height:36px;border-radius:10px;background:${T.greenL};display:flex;align-items:center;justify-content:center;flex-shrink:0;}
     .chip{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:40px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;border:none;transition:all .18s;background:transparent;color:${T.text};}
-    .chip.on{background:linear-gradient(135deg, #60A5FA, #3B82F6);color:#fff;box-shadow:0 4px 12px rgba(59,130,246,0.3);}
+    .chip.on{background:${T.text};color:${T.bg};box-shadow:0 4px 12px rgba(0,0,0,0.18);}
     .chip:hover:not(.on){background:${T.bg};}
     .nb{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 20px;cursor:pointer;font-size:10px;font-weight:700;letter-spacing:.4px;color:${T.sub};transition:color .18s;text-transform:uppercase;background:none;border:none;}
     .nb.on{color:${T.green};}
@@ -2523,7 +2523,7 @@ useEffect(() => {
             onClick={() => setShowAdmin(true)}
             style={{ 
               position: "fixed", bottom: location.pathname.endsWith('/menu') ? 20 : 90, right: 20, zIndex: 9999, 
-              background: "#1A7A5E", color: "#fff", border: "none", borderRadius: "50%", 
+              background: "#18181B", color: "#fff", border: "none", borderRadius: "50%", 
               width: 52, height: 52, display: "flex", alignItems: "center", justifyContent: "center", 
               boxShadow: "0 4px 12px rgba(0,0,0,0.3)", cursor: "pointer", transition: "transform 0.2s" 
             }}

@@ -41,7 +41,7 @@ function CityRow({ city, selected, dark, T, onSelect }) {
         alignItems: "center",
         justifyContent: "space-between",
         padding: "11px 14px",
-        background: selected ? (dark ? "#F4F4F5" : "#0F172A") : "transparent",
+        background: selected ? (dark ? "#FAFAFA" : "#18181B") : "transparent",
         border: "none",
         borderRadius: selected ? 10 : 0,
         cursor: "pointer",
@@ -260,7 +260,7 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
   const cardStyle = {
     background: T.white,
     borderRadius: 12,
-    border: `1px solid ${dark ? "rgba(255,255,255,0.05)" : "#e2e8f0"}`,
+    border: `1px solid ${dark ? "rgba(255,255,255,0.05)" : "#E4E4E7"}`,
     boxShadow: dark ? "none" : "0 2px 8px rgba(0,0,0,0.02)",
     overflow: "hidden",
     marginBottom: 8
@@ -268,9 +268,9 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
 
   // Trazo visible del buscador y de la fila «Cerca de mí» (22 nov 2026,
   // Jonathan): el mismo borde de las tarjetas del panel en claro
-  // (#e2e8f0); en oscuro un poco más marcado que el de las tarjetas
+  // (#E4E4E7); en oscuro un poco más marcado que el de las tarjetas
   // para que se vea sobre el fondo oscuro.
-  const fieldBorder = `1px solid ${dark ? "rgba(255,255,255,0.14)" : "#e2e8f0"}`;
+  const fieldBorder = `1px solid ${dark ? "rgba(255,255,255,0.14)" : "#E4E4E7"}`;
 
   return (
     <AnimatePresence>
@@ -300,7 +300,7 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
               // Sin backdrop-filter (11 dic 2026, panel lento en gama
               // baja): el blur de pantalla completa se re-difumina en
               // cada frame del deslizamiento; el oscurecido no cuesta.
-              background: isWelcome ? (dark ? T.bg : "#f8fafc") : "rgba(0,0,0,0.6)",
+              background: isWelcome ? (dark ? T.bg : "#F4F4F5") : "rgba(0,0,0,0.6)",
             }}
           />
 
@@ -339,22 +339,22 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
               <img src="/citymap.mx.png" alt="CityMap" width={133} height={40} style={{ height: 40, width: 133, filter: dark ? 'brightness(0) invert(1)' : 'brightness(0)' }} />
             </div>
             <div style={{ textAlign: 'center', padding: '0 32px', marginBottom: 24 }}>
-              <h1 style={{ fontSize: 32, fontWeight: 900, color: dark ? "#fff" : "#0f172a", lineHeight: 1.1, margin: '0 0 16px 0', letterSpacing: '-1px' }}>
+              <h1 style={{ fontSize: 32, fontWeight: 900, color: dark ? "#fff" : "#18181B", lineHeight: 1.1, margin: '0 0 16px 0', letterSpacing: '-1px' }}>
                 ¡Bienvenido a <br/>
                 <span style={{ background: 'linear-gradient(90deg, #3B82F6, #06B6D4)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
                   CityMap!
                 </span>
               </h1>
-              <p style={{ fontSize: 16, color: dark ? "#94a3b8" : "#475569", lineHeight: 1.5, margin: 0 }}>
+              <p style={{ fontSize: 16, color: dark ? "#A1A1AA" : "#475569", lineHeight: 1.5, margin: 0 }}>
                 Selecciona tu ciudad o usa tu ubicación para descubrir lo mejor cerca de ti.
               </p>
             </div>
           </div>
         ) : (
-          <div onTouchMove={e => e.preventDefault()} style={{ padding: `${safeAreaTop(24)} 20px 24px`, borderBottom: `1px solid ${dark ? T.border : '#F1F5F9'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', flexShrink: 0 }}>
+          <div onTouchMove={e => e.preventDefault()} style={{ padding: `${safeAreaTop(24)} 20px 24px`, borderBottom: `1px solid ${dark ? T.border : '#E4E4E7'}`, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', flexShrink: 0 }}>
             <img src="/citymap.mx.png" alt="CityMap" width={107} height={32} style={{ height: 32, width: 107, filter: dark ? 'brightness(0) invert(1)' : 'brightness(0)' }} />
-            <button onClick={onClose} style={{ position: 'absolute', right: 12, background: 'none', border: 'none', cursor: 'pointer', padding: 8, color: dark ? "#f8fafc" : "#0f172a" }}>
-              <Icon name="x" size={24} color={dark ? "#f8fafc" : "#0f172a"} />
+            <button onClick={onClose} style={{ position: 'absolute', right: 12, background: 'none', border: 'none', cursor: 'pointer', padding: 8, color: dark ? "#FAFAFA" : "#18181B" }}>
+              <Icon name="x" size={24} color={dark ? "#FAFAFA" : "#18181B"} />
             </button>
           </div>
         )}
@@ -369,7 +369,7 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
             <style>{TYPEWRITER_CARET_STYLE}</style>
             <div style={{ position: "relative", display: "grid" }}>
               <span style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", pointerEvents: "none", display: "flex", alignItems: "center", zIndex: 5 }}>
-                <Icon name="search" size={15} color={dark ? "#A1A1AA" : "#64748b"} />
+                <Icon name="search" size={15} color={dark ? "#A1A1AA" : "#71717A"} />
               </span>
               <input
                 type="text"
@@ -378,11 +378,11 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
                 onChange={e => setSearchQuery(e.target.value)}
                 onFocus={() => setFocusedPlaceholder(animatedHint)}
                 onBlur={() => setFocusedPlaceholder(null)}
-                style={{ width: "100%", padding: "10px 12px 10px 34px", borderRadius: 100, border: fieldBorder, background: dark ? "#16233A" : "#FFFFFF", color: T.text, fontSize: 14, outline: "none", fontFamily: "inherit", caretColor: T.text, gridArea: "1 / 1" }}
+                style={{ width: "100%", padding: "10px 12px 10px 34px", borderRadius: 100, border: fieldBorder, background: dark ? "#27272A" : "#FFFFFF", color: T.text, fontSize: 14, outline: "none", fontFamily: "inherit", caretColor: T.text, gridArea: "1 / 1" }}
               />
               {!searchQuery && (
-                <span aria-hidden="true" style={{ gridArea: "1 / 1", alignSelf: "center", minWidth: 0, maxWidth: "100%", padding: "10px 12px 10px 34px", zIndex: 4, pointerEvents: "none", fontSize: 14, fontWeight: 400, lineHeight: "20px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textAlign: "left", color: dark ? "#A1A1AA" : "#64748b" }}>
-                  {hintText.slice(0, 7)}<span style={{ color: dark ? "#60A5FA" : "#2563EB" }}>{hintText.slice(7)}</span><span className="typewriter-caret" aria-hidden="true">▏</span>
+                <span aria-hidden="true" style={{ gridArea: "1 / 1", alignSelf: "center", minWidth: 0, maxWidth: "100%", padding: "10px 12px 10px 34px", zIndex: 4, pointerEvents: "none", fontSize: 14, fontWeight: 400, lineHeight: "20px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textAlign: "left", color: dark ? "#A1A1AA" : "#71717A" }}>
+                  {hintText.slice(0, 7)}<span style={{ color: dark ? "#FAFAFA" : "#18181B" }}>{hintText.slice(7)}</span><span className="typewriter-caret" aria-hidden="true">▏</span>
                 </span>
               )}
             </div>
@@ -400,7 +400,7 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
             <div style={{ marginBottom: 12 }}>
               <button
                 onClick={onDetectCity}
-                style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", background: "transparent", border: fieldBorder, borderRadius: 12, cursor: "pointer", color: dark ? "#f8fafc" : "#0f172a", fontSize: 15, fontWeight: 600, textAlign: "left", transition: "background 0.2s", width: "100%", opacity: locating ? 0.7 : 1 }}
+                style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", background: "transparent", border: fieldBorder, borderRadius: 12, cursor: "pointer", color: dark ? "#FAFAFA" : "#18181B", fontSize: 15, fontWeight: 600, textAlign: "left", transition: "background 0.2s", width: "100%", opacity: locating ? 0.7 : 1 }}
                 onMouseOver={e => { if (!locating) e.currentTarget.style.background = dark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.04)"; }}
                 onMouseOut={e => { if (!locating) e.currentTarget.style.background = "transparent"; }}
               >
@@ -449,7 +449,7 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
                       <div key={country} style={{ display: 'flex', flexDirection: 'column' }}>
                         <button
                           onClick={() => setExpandedCountry(isExpanded ? null : country)}
-                          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", background: "transparent", border: "none", cursor: "pointer", color: dark ? "#f8fafc" : "#0f172a", fontSize: 15, fontWeight: 600, textAlign: "left", transition: "background 0.2s", width: "100%" }}
+                          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", background: "transparent", border: "none", cursor: "pointer", color: dark ? "#FAFAFA" : "#18181B", fontSize: 15, fontWeight: 600, textAlign: "left", transition: "background 0.2s", width: "100%" }}
                           onMouseOver={e => e.currentTarget.style.background = dark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.03)"}
                           onMouseOut={e => e.currentTarget.style.background = "transparent"}
                         >
@@ -491,7 +491,7 @@ export default function CountryPickerDropdown({ show, cities, activeCity, onSele
                                   <div key={st.state} style={{ display: "flex", flexDirection: "column", borderBottom: isLastState ? "none" : `1px solid ${dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)"}` }}>
                                     <button
                                       onClick={() => setExpandedStates(prev => ({ ...prev, [stateKey]: !prev[stateKey] }))}
-                                      style={{ padding: "10px 12px", fontSize: 14, fontWeight: 600, color: dark ? "#f8fafc" : "#111827", background: "transparent", border: "none", borderRadius: 0, cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", transition: "background 0.2s" }}
+                                      style={{ padding: "10px 12px", fontSize: 14, fontWeight: 600, color: dark ? "#FAFAFA" : "#111827", background: "transparent", border: "none", borderRadius: 0, cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", transition: "background 0.2s" }}
                                       onMouseOver={e => e.currentTarget.style.background = dark ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.03)"}
                                       onMouseOut={e => e.currentTarget.style.background = "transparent"}
                                     >

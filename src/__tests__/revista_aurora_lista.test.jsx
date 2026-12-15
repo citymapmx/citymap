@@ -8,7 +8,7 @@
 // `background: dark ? 'transparent' : '#fff'`) y por eso ahí sí se ve.
 // Arreglo: raíz de la lista, rama vacía y los dos overlays (cargando y
 // «no existe») transparentes en oscuro; las bandas del encabezado con
-// el mismo cristal translúcido de la barra global (`rgba(6,11,20,0.45)`)
+// el mismo cristal translúcido de la barra global (`rgba(24,24,27,0.45)`)
 // para que la aurora se vea también detrás de ellas. En claro nada
 // cambia. Las tarjetas conservan su superficie.
 import { describe, it, expect } from 'vitest';
@@ -49,6 +49,6 @@ describe('aurora en la lista de Revista', () => {
   });
 
   it('Inicio sigue siendo el modelo: su raíz es transparente en oscuro', () => {
-    expect(home).toContain("background: dark ? 'transparent' : '#fff'");
+    expect(home).toContain("background: 'transparent'");
   });
 });

@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import TravelAffiliateRow from '../components/home/TravelAffiliateRow.jsx';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-const T = { border: '#e5e7eb', text: '#111111' };
+const T = { border: '#E4E4E7', text: '#111111' };
 
 describe('inicio global con letras grandes', () => {
   it('los 4 encabezados con enlace se envuelven en vez de solaparse', () => {

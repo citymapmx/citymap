@@ -95,19 +95,19 @@ describe('modo oscuro lealtad: el bug de la ficha del cliente', () => {
     expect(html).toContain('Progreso de tarjeta');
     expect(html).toContain('Última visita');
     // cardStyle con T.surface || T.card: #1F1F1F en oscuro.
-    expect(html).toContain('background:#0C1424');
+    expect(html).toContain('background:#27272A');
     expect(html).not.toContain('background:#fff');
     expect(html).not.toContain('background:#FFFFFF');
     // Texto del tema sobre esa tarjeta: #F4F4F5 y #A1A1AA.
-    expect(html).toContain('color:#F4F4F5');
-    expect(html).toContain('color:#A8B6C8');
+    expect(html).toContain('color:#FAFAFA');
+    expect(html).toContain('color:#A1A1AA');
   });
 
   it('en claro las tarjetas siguen blancas, pixel a pixel como antes', () => {
     const html = renderDetail(false);
     expect(html).toContain('background:#FFFFFF');
     expect(html).not.toContain('background:#0C1424');
-    expect(html).toContain('color:#0F1A14');
+    expect(html).toContain('color:#18181B');
   });
 
   it('«Quitar último sello» usa el rojo oscuro del tema en oscuro y #DC2626 en claro', () => {
@@ -156,9 +156,9 @@ describe('modo oscuro lealtad: hoja de confirmación', () => {
 
   it('en oscuro la hoja es oscura con texto del tema; el confirmar sigue en #DC2626', () => {
     const html = renderSheet(getT(true));
-    expect(html).toContain('background:#0C1424');
-    expect(html).toContain('color:#F4F4F5');
-    expect(html).toContain('color:#A8B6C8');
+    expect(html).toContain('background:#27272A');
+    expect(html).toContain('color:#FAFAFA');
+    expect(html).toContain('color:#A1A1AA');
     expect(html).toContain('background:#DC2626');
     expect(html).not.toContain('background:#fff');
   });
@@ -167,7 +167,7 @@ describe('modo oscuro lealtad: hoja de confirmación', () => {
     const light = renderSheet(getT(false));
     // Con T, la hoja usa T.card: #FFFFFF en claro (mismo píxel que #fff).
     expect(light).toContain('background:#FFFFFF');
-    expect(light).toContain('color:#0F172A');
+    expect(light).toContain('color:#18181B');
     expect(light).toContain('color:#475569');
     const noT = renderSheet(undefined);
     expect(noT).toContain('background:#fff');
@@ -179,8 +179,8 @@ describe('modo oscuro lealtad: asistente de creación', () => {
   it('en oscuro el asistente usa el tema (sin superficies blancas fijas)', () => {
     const html = renderWizard(true, getT(true));
     expect(html).toContain('Elige tus colores');
-    expect(html).toContain('background:#060B14');
-    expect(html).toContain('background:#0C1424');
+    expect(html).toContain('background:#18181B');
+    expect(html).toContain('background:#27272A');
     expect(html).not.toContain('background:#fff');
     // «Paso 1 de 3» en azul claro (el #3B82F6 quedaba a 4.26:1).
     expect(html).toContain('color:#60A5FA');
@@ -196,7 +196,7 @@ describe('modo oscuro lealtad: asistente de creación', () => {
     expect(light).toContain('background:#FFFFFF');
     expect(light).toContain('background:#F4F7F9');
     expect(light).toContain('color:#3B82F6');
-    expect(light).toContain('color:#0F172A');
+    expect(light).toContain('color:#18181B');
     const noT = renderWizard(false, undefined);
     expect(noT).toContain('background:#fff');
     expect(noT).toContain('Elige tus colores');

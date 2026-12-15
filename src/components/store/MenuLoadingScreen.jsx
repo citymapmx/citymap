@@ -21,7 +21,7 @@ export default function MenuLoadingScreen({ business = null, storeLabel = 'menú
   // El menú público NUNCA va en modo oscuro sin estilo (nov 2026):
   // sin tema, siempre claro aunque la app esté en oscuro.
   const effectiveDark = menuTheme ? dark : false;
-  const loadBg = menuTheme ? menuTheme.background : (effectiveDark ? '#060B14' : '#FFFFFF');
+  const loadBg = menuTheme ? menuTheme.background : (effectiveDark ? '#18181B' : '#F4F4F5');
   const loadText = menuTheme ? menuTheme.text : (effectiveDark ? '#FAFAFA' : '#18181B');
   const loadSub = menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (effectiveDark ? '#A1A1AA' : '#71717A');
   const loadBar = menuTheme ? menuHexAlpha(menuTheme.text, '26') : (effectiveDark ? '#232326' : '#F4F4F5');
@@ -62,9 +62,9 @@ export default function MenuLoadingScreen({ business = null, storeLabel = 'menú
       {[0, 1].map((cat) => (
         <div key={cat} aria-hidden="true" style={{ marginBottom: 24 }}>
           <div style={{ height: 21, width: cat === 0 ? '46%' : '38%', background: loadBar, borderRadius: 6, marginBottom: 12 }} />
-          <div style={{ borderRadius: 20, border: menuTheme ? `1px solid ${menuHexAlpha(menuTheme.text, '33')}` : `1px solid ${effectiveDark ? '#3F3F46' : '#F3F4F6'}`, background: menuTheme ? 'transparent' : (effectiveDark ? '#232326' : '#FFFFFF'), overflow: 'hidden' }}>
+          <div style={{ borderRadius: 20, border: menuTheme ? `1px solid ${menuHexAlpha(menuTheme.text, '33')}` : `1px solid ${effectiveDark ? '#3F3F46' : '#E4E4E7'}`, background: menuTheme ? 'transparent' : (effectiveDark ? '#27272A' : '#FFFFFF'), overflow: 'hidden' }}>
             {[0, 1, 2].map((row) => (
-              <div key={row} style={{ padding: '12px 16px', borderBottom: row < 2 ? `1px solid ${menuTheme ? menuHexAlpha(menuTheme.text, '14') : (effectiveDark ? '#3F3F46' : '#F3F4F6')}` : 'none' }}>
+              <div key={row} style={{ padding: '12px 16px', borderBottom: row < 2 ? `1px solid ${menuTheme ? menuHexAlpha(menuTheme.text, '14') : (effectiveDark ? '#3F3F46' : '#E4E4E7')}` : 'none' }}>
                 <div style={{ height: 17, width: `${[62, 48, 70][row]}%`, background: loadBar, borderRadius: 4 }} />
                 <div style={{ height: 15, width: '88%', background: loadBar, borderRadius: 4, marginTop: 6 }} />
                 <div style={{ height: 18, width: 56, background: loadBar, borderRadius: 4, marginTop: 8 }} />
@@ -85,7 +85,7 @@ export default function MenuLoadingScreen({ business = null, storeLabel = 'menú
 // sustituye por el contenido real sin mover el resto de la página.
 // Sin logo ni fondo de pantalla completa: vive dentro del menú.
 export function MenuSectionSkeleton({ title = null, dark = false }) {
-  const bar = dark ? '#16233A' : '#F4F4F5';
+  const bar = dark ? '#27272A' : '#F4F4F5';
   return (
     <div role="status" aria-label={title ? `Cargando ${title}…` : 'Cargando productos…'} style={{ marginBottom: 24 }}>
       <style>{`@keyframes menuSkeletonPulse { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }`}</style>

@@ -274,7 +274,7 @@ export default function ProductModal({ product, businessId, onClose, T, menuInte
         </div>
 
         {(sortedOptions.length > 0 || menuIntent !== 'local') && (
-          <div style={{ height: 8, background: T.dark ? '#16233A' : '#FAFAFA', borderTop: `1px solid ${T.border}`, borderBottom: `1px solid ${T.border}` }} />
+          <div style={{ height: 8, background: T.dark ? '#27272A' : '#FAFAFA', borderTop: `1px solid ${T.border}`, borderBottom: `1px solid ${T.border}` }} />
         )}
 
         {/* Options */}
@@ -511,8 +511,8 @@ export default function ProductModal({ product, businessId, onClose, T, menuInte
                         <div style={{
                           width: 22, height: 22,
                           borderRadius: '50%',
-                          border: `2px solid ${isSelected ? (T.dark ? '#F4F4F5' : '#18181B') : (T.dark ? '#71717A' : '#D4D4D8')}`,
-                          background: isSelected ? (T.dark ? '#F4F4F5' : '#18181B') : 'transparent',
+                          border: `2px solid ${isSelected ? (T.dark ? '#FAFAFA' : '#18181B') : (T.dark ? '#71717A' : '#D4D4D8')}`,
+                          background: isSelected ? (T.dark ? '#FAFAFA' : '#18181B') : 'transparent',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                           transition: 'all 0.15s ease', flexShrink: 0
                         }}>
@@ -545,7 +545,7 @@ export default function ProductModal({ product, businessId, onClose, T, menuInte
               )}
 
               {(menuIntent !== 'local' || index < arr.length - 1) && (
-                <div style={{ height: 8, background: T.dark ? '#16233A' : '#FAFAFA', borderTop: `1px solid ${T.border}`, borderBottom: `1px solid ${T.border}` }} />
+                <div style={{ height: 8, background: T.dark ? '#27272A' : '#FAFAFA', borderTop: `1px solid ${T.border}`, borderBottom: `1px solid ${T.border}` }} />
               )}
             </div>
           );
@@ -568,7 +568,7 @@ export default function ProductModal({ product, businessId, onClose, T, menuInte
         {/* Quantity */}
         {menuIntent !== 'local' && !soldOut && (
           <div style={{ padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20 }}>
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#5A6872', letterSpacing: 0.5 }}>CANTIDAD</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: '#71717A', letterSpacing: 0.5 }}>CANTIDAD</div>
             <div style={{ display: 'flex', alignItems: 'center', background: '#F5F6F8', borderRadius: 20, padding: 4 }}>
               <button onClick={() => setQuantity(Math.max(1, quantity - 1))} style={{ width: 40, height: 40, borderRadius: 16, background: '#FFFFFF', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}><Icon name="minus" size={18} color="#3F3F46" /></button>
               <div style={{ fontSize: 18, fontWeight: 800, color: '#232326', minWidth: 44, textAlign: 'center' }}>{quantity}</div>

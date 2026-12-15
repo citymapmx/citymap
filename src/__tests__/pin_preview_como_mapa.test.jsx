@@ -28,7 +28,7 @@ describe('el pin de la preview es el pin del mapa', () => {
   it('con logo: insignia circular blanca con el logo dentro, como el mapa', () => {
     const badge = preview.split('Insignia circular blanca')[1];
     expect(badge).toContain("background: '#FFFFFF'");
-    expect(badge).toContain("border: '1px solid #e5e7eb'");
+    expect(badge).toContain("border: '1px solid #E4E4E7'");
     expect(badge).toContain("boxShadow: '0 3px 6px rgba(0,0,0,0.4)'");
     expect(badge).toContain('width: 48');
     expect(badge).toContain('height: 48');

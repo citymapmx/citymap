@@ -81,11 +81,11 @@ const ProductRow = memo(function ProductRow({
       flexDirection: viewMode === 'grid' ? 'column' : 'row',
       alignItems: 'stretch',
       position: 'relative',
-      background: viewMode === 'grid' ? (menuTheme ? 'transparent' : (dark ? '#16233A' : '#FFFFFF')) : 'transparent',
+      background: viewMode === 'grid' ? (menuTheme ? 'transparent' : (dark ? '#27272A' : '#FFFFFF')) : 'transparent',
       borderRadius: viewMode === 'grid' ? 16 : 0,
       overflow: viewMode === 'grid' ? 'hidden' : 'visible',
-      border: viewMode === 'grid' ? (menuTheme ? `1px solid ${menuHexAlpha(menuTheme.text, '33')}` : `1px solid ${dark ? '#22314D' : '#F3F4F6'}`) : 'none',
-      borderBottom: (viewMode === 'list' && !isLast) ? `1px solid ${menuTheme ? menuHexAlpha(menuTheme.text, '26') : (dark ? '#22314D' : '#E5E7EB')}` : (viewMode === 'grid' ? `1px solid ${menuTheme ? menuHexAlpha(menuTheme.text, '33') : (dark ? '#22314D' : '#F3F4F6')}` : 'none'),
+      border: viewMode === 'grid' ? (menuTheme ? `1px solid ${menuHexAlpha(menuTheme.text, '33')}` : `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}`) : 'none',
+      borderBottom: (viewMode === 'list' && !isLast) ? `1px solid ${menuTheme ? menuHexAlpha(menuTheme.text, '26') : (dark ? '#3F3F46' : '#E4E4E7')}` : (viewMode === 'grid' ? `1px solid ${menuTheme ? menuHexAlpha(menuTheme.text, '33') : (dark ? '#3F3F46' : '#E4E4E7')}` : 'none'),
       boxShadow: viewMode === 'grid' ? (dark ? '0 2px 10px rgba(0,0,0,0.2)' : '0 2px 12px rgba(0,0,0,0.04)') : 'none',
     }}
   >
@@ -94,7 +94,7 @@ const ProductRow = memo(function ProductRow({
         93% de los productos no tiene foto. */}
     {product.image_url && (
       <div style={viewMode === 'list' ? { width: 120, height: 120, margin: 12, flexShrink: 0, position: 'relative' } : { width: '100%', aspectRatio: '1', position: 'relative', flexShrink: 0 }}>
-        <div style={{ width: '100%', height: '100%', borderRadius: viewMode === 'list' ? 16 : 0, overflow: 'hidden', background: dark ? '#22314D' : '#FAFAFA', display: 'flex', alignItems: 'center', justifyContent: 'center', filter: soldOut ? 'grayscale(1)' : undefined }}>
+        <div style={{ width: '100%', height: '100%', borderRadius: viewMode === 'list' ? 16 : 0, overflow: 'hidden', background: dark ? '#3F3F46' : '#F4F4F5', display: 'flex', alignItems: 'center', justifyContent: 'center', filter: soldOut ? 'grayscale(1)' : undefined }}>
           {product.image_url ? (
             <OptimizedImage src={product.image_url} widthRequest={400} heightRequest={400} srcSetWidths={SRCSET_THUMB} sizes="(max-width: 640px) 50vw, 400px" style={{ width: '100%', height: '100%', objectFit: 'cover' }} alt="" />
           ) : (
@@ -129,7 +129,7 @@ const ProductRow = memo(function ProductRow({
         </div>
         
         {product.description && viewMode === 'list' && (
-          <div style={{ fontSize: 15, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#6B7280'), display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', lineHeight: 1.4, marginBottom: product.image_url ? 8 : 4, paddingRight: 8 }}>
+          <div style={{ fontSize: 15, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#71717A'), display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', lineHeight: 1.4, marginBottom: product.image_url ? 8 : 4, paddingRight: 8 }}>
             {product.description}
           </div>
         )}
@@ -171,7 +171,7 @@ const ProductRow = memo(function ProductRow({
                      e.stopPropagation(); 
                   }
                 }} 
-                style={{ display: 'flex', alignItems: 'center', background: dark ? '#16233A' : '#FFFFFF', border: `1px solid ${dark ? '#22314D' : '#E4E4E7'}`, borderRadius: 24, padding: 2, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}
+                style={{ display: 'flex', alignItems: 'center', background: dark ? '#27272A' : '#FFFFFF', border: `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}`, borderRadius: 24, padding: 2, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}
               >
                 <m.button 
                   whileTap={{ scale: 0.8 }}
@@ -183,7 +183,7 @@ const ProductRow = memo(function ProductRow({
                        if (firstCartQty === 1) removeItem(firstCartId); else updateQuantity(firstCartId, firstCartQty - 1);
                     }
                   }}
-                  style={{ width: 28, height: 28, borderRadius: '50%', background: dark ? '#22314D' : '#F4F4F5', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', outline: 'none' }}
+                  style={{ width: 28, height: 28, borderRadius: '50%', background: dark ? '#3F3F46' : '#F4F4F5', border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', outline: 'none' }}
                 ><Icon name="minus" size={16} color={dark ? "#FAFAFA" : "#3F3F46"} /></m.button>
                 
                 <div style={{ fontSize: 16, fontWeight: 800, color: dark ? '#FAFAFA' : '#18181B', minWidth: 24, textAlign: 'center' }}>{totalInCart}</div>
@@ -218,7 +218,7 @@ const ProductRow = memo(function ProductRow({
             )}
             {priceInfo.isFrom ? (
               <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 4 }}>
-                <span style={{ fontSize: 14, fontWeight: 600, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#6B7280') }}>Desde</span>
+                <span style={{ fontSize: 14, fontWeight: 600, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#71717A') }}>Desde</span>
                 <span style={{ fontSize: viewMode === 'grid' ? 15 : 18, fontWeight: 800, color: menuTheme ? menuTheme.primary : (dark ? '#FAFAFA' : '#111827') }}>
                   {formatMenuAmount(priceInfo.amount)}
                 </span>
@@ -792,7 +792,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
                  maxWidth: inline ? 'none' : 600,
                  height: inline ? 'auto' : '100%',
                  position: 'relative',
-                 background: menuTheme ? menuTheme.background : (dark ? '#060B14' : '#FAFAFA'), 
+                 background: menuTheme ? menuTheme.background : (dark ? '#18181B' : '#F4F4F5'), 
                  overflowY: inline ? 'visible' : 'auto',
                  minHeight: inline ? '100%' : '100vh',
                  boxShadow: inline ? 'none' : '0 0 40px rgba(0,0,0,0.2)'
@@ -874,7 +874,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
                   height: 96, 
                   borderRadius: '50%', 
                   background: '#FFFFFF', 
-                  border: `4px solid ${menuTheme ? menuTheme.firstColor : (dark ? '#060B14' : '#FFFFFF')}`,
+                  border: `4px solid ${menuTheme ? menuTheme.firstColor : (dark ? '#18181B' : '#FFFFFF')}`,
                   boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
                   overflow: 'hidden',
                   display: 'flex',
@@ -1000,35 +1000,35 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
           intacto detrás, y el texto de las píldoras inactivas ya se calcula
           contra esta parada (textOnMenuSurface), así que se siguen leyendo
           en los 36 estilos. Sin estilo, el sólido de hoy. */}
-      <div style={{ position: 'sticky', top: 0, zIndex: 100, background: menuTheme ? menuTheme.firstColor : (dark ? '#060B14' : '#FFFFFF'), paddingBottom: 12, paddingTop: 4, borderBottom: `1px solid ${dark ? '#16233A' : '#F4F4F5'}` }}>
+      <div style={{ position: 'sticky', top: 0, zIndex: 100, background: menuTheme ? menuTheme.firstColor : (dark ? '#18181B' : '#FFFFFF'), paddingBottom: 12, paddingTop: 4, borderBottom: `1px solid ${dark ? '#27272A' : '#F4F4F5'}` }}>
         {/* Search & Toggle */}
         <div style={{ padding: '0 16px', marginBottom: 12, display: 'flex', gap: 12, alignItems: 'center' }}>
           <div style={{ position: 'relative', flex: 1, minWidth:0 }}>
-            <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)' }}><Icon name="search" size={16} color={dark ? '#A1A1AA' : '#6B7280'} /></span>
+            <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)' }}><Icon name="search" size={16} color={dark ? '#A1A1AA' : '#71717A'} /></span>
             <input
               type="search"
               aria-label={`Buscar en el ${storeLabel}`}
               value={menuSearch}
               onChange={e => setMenuSearch(e.target.value)}
               placeholder={`Buscar en el ${storeLabel}`}
-              style={{ width: '100%', padding: '12px 16px 12px 40px', borderRadius: 12, border: 'none', background: dark ? '#16233A' : '#F3F4F6', color: dark ? '#FFFFFF' : '#111111', fontSize: 18, fontWeight: 500, fontFamily: 'inherit', boxSizing: 'border-box', outline: 'none' }}
+              style={{ width: '100%', padding: '12px 16px 12px 40px', borderRadius: 12, border: 'none', background: dark ? '#27272A' : '#F4F4F5', color: dark ? '#FFFFFF' : '#111111', fontSize: 18, fontWeight: 500, fontFamily: 'inherit', boxSizing: 'border-box', outline: 'none' }}
             />
-            {menuSearch && <button aria-label="Borrar búsqueda de productos" onClick={() => { setMenuSearch(''); setDebouncedSearch(''); }} style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="x" size={16} color={dark ? '#A1A1AA' : '#6B7280'} /></button>}
+            {menuSearch && <button aria-label="Borrar búsqueda de productos" onClick={() => { setMenuSearch(''); setDebouncedSearch(''); }} style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', display: 'flex' }}><Icon name="x" size={16} color={dark ? '#A1A1AA' : '#71717A'} /></button>}
           </div>
-          <div style={{ display: 'flex', background: dark ? '#16233A' : '#F3F4F6', borderRadius: 12, padding: 4 }}>
+          <div style={{ display: 'flex', background: dark ? '#27272A' : '#F4F4F5', borderRadius: 12, padding: 4 }}>
             {/* Lista primero (2 dic 2026): es la vista predeterminada; la
                 cuadrícula queda como segunda opción. */}
             <button 
               aria-label="Ver productos en lista" aria-pressed={viewMode === 'list'}
               onClick={() => setViewMode('list')}
-              style={{ background: viewMode === 'list' ? (dark ? '#22314D' : '#FFFFFF') : 'transparent', border: 'none', width: 44, height: 44, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: viewMode === 'list' ? '0 2px 4px rgba(0,0,0,0.05)' : 'none', transition: 'all 0.2s', color: viewMode === 'list' ? (dark ? '#FFFFFF' : '#111111') : '#A1A1AA' }}
+              style={{ background: viewMode === 'list' ? (dark ? '#3F3F46' : '#FFFFFF') : 'transparent', border: 'none', width: 44, height: 44, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: viewMode === 'list' ? '0 2px 4px rgba(0,0,0,0.05)' : 'none', transition: 'all 0.2s', color: viewMode === 'list' ? (dark ? '#FFFFFF' : '#111111') : '#A1A1AA' }}
             >
               <Icon name="list" size={18} color="currentColor" />
             </button>
             <button 
               aria-label="Ver productos en cuadrícula" aria-pressed={viewMode === 'grid'}
               onClick={() => setViewMode('grid')}
-              style={{ background: viewMode === 'grid' ? (dark ? '#22314D' : '#FFFFFF') : 'transparent', border: 'none', width: 44, height: 44, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: viewMode === 'grid' ? '0 2px 4px rgba(0,0,0,0.05)' : 'none', transition: 'all 0.2s', color: viewMode === 'grid' ? (dark ? '#FFFFFF' : '#111111') : '#A1A1AA' }}
+              style={{ background: viewMode === 'grid' ? (dark ? '#3F3F46' : '#FFFFFF') : 'transparent', border: 'none', width: 44, height: 44, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: viewMode === 'grid' ? '0 2px 4px rgba(0,0,0,0.05)' : 'none', transition: 'all 0.2s', color: viewMode === 'grid' ? (dark ? '#FFFFFF' : '#111111') : '#A1A1AA' }}
             >
               <Icon name="grid" size={18} color="currentColor" />
             </button>
@@ -1068,8 +1068,8 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
                     aria-pressed={isActive}
                     {...tapFor(`tab-${cat.id}`, activateTab)}
                     style={{
-                      background: isActive ? (menuTheme ? menuTheme.primary : (dark ? '#FFFFFF' : '#111111')) : (menuTheme ? 'transparent' : (dark ? '#16233A' : '#F3F4F6')),
-                      color: isActive ? (menuTheme ? menuTheme.onPrimary : (dark ? '#111111' : '#FFFFFF')) : (menuTheme ? textOnMenuSurface(menuTheme.firstColor) : (dark ? '#E4E4E7' : '#111111')),
+                      background: isActive ? (menuTheme ? menuTheme.primary : (dark ? '#FAFAFA' : '#18181B')) : (menuTheme ? 'transparent' : (dark ? '#27272A' : '#F4F4F5')),
+                      color: isActive ? (menuTheme ? menuTheme.onPrimary : (dark ? '#18181B' : '#F4F4F5')) : (menuTheme ? textOnMenuSurface(menuTheme.firstColor) : (dark ? '#FAFAFA' : '#18181B')),
                       border: 'none',
                       padding: '6px 14px',
                       borderRadius: 16,
@@ -1152,11 +1152,11 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
               viewMode === 'list' ? { 
                 display: 'flex', 
                 flexDirection: 'column', 
-                background: menuTheme ? 'transparent' : (dark ? '#16233A' : '#FFFFFF'),
+                background: menuTheme ? 'transparent' : (dark ? '#27272A' : '#FFFFFF'),
                 borderRadius: 20,
                 margin: '0 16px',
                 boxShadow: dark ? '0 2px 10px rgba(0,0,0,0.2)' : '0 2px 12px rgba(0,0,0,0.04)',
-                border: menuTheme ? `1px solid ${menuHexAlpha(menuTheme.text, '33')}` : `1px solid ${dark ? '#22314D' : '#F3F4F6'}`,
+                border: menuTheme ? `1px solid ${menuHexAlpha(menuTheme.text, '33')}` : `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}`,
                 overflow: 'hidden',
                 opacity: offHours ? 0.55 : orderingBlocked ? 0.7 : 1
               } : {

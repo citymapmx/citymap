@@ -30,7 +30,7 @@ export default function NotFoundView() {
     <div role="alert" style={{ minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, padding: 24, textAlign: "center", background: T.bg, color: T.text }}>
       <h1 style={{ margin: 0, fontSize: 56, fontWeight: 900 }}>404</h1>
       <p style={{ margin: 0, fontSize: 16, color: T.sub }}>{t('comun_pagina_no_encontrada', 'Página no encontrada')}</p>
-      <a href="/" style={{ marginTop: 8, padding: "10px 20px", borderRadius: 9999, background: dark ? "#FFFFFF" : "#0F172A", color: dark ? "#000000" : "#FFFFFF", fontWeight: 800, textDecoration: "none" }}>
+      <a href="/" style={{ marginTop: 8, padding: "10px 20px", borderRadius: 9999, background: dark ? "#FFFFFF" : "#18181B", color: dark ? "#000000" : "#FFFFFF", fontWeight: 800, textDecoration: "none" }}>
         {t('comun_ir_inicio', 'Ir al inicio')}
       </a>
     </div>

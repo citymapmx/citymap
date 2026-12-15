@@ -95,7 +95,7 @@ export default function EventMonthCalendar({ events, selectedDate, onSelectDay, 
               type="button"
               onClick={() => setView(todayMonth)}
               style={{
-                border: "none", background: dark ? "rgba(255,255,255,0.08)" : "#F1F5F9", color: T.sub,
+                border: "none", background: dark ? "rgba(255,255,255,0.08)" : "#E4E4E7", color: T.sub,
                 fontSize: 12, fontWeight: 800, borderRadius: 9999, padding: "5px 10px", cursor: "pointer", fontFamily: "inherit",
               }}
             >
@@ -153,7 +153,7 @@ export default function EventMonthCalendar({ events, selectedDate, onSelectDay, 
                     aspectRatio: "1",
                     borderRadius: 12,
                     border: "none",
-                    background: isSelected ? (dark ? "#FFFFFF" : "#0F172A") : "transparent",
+                    background: isSelected ? (dark ? "#FFFFFF" : "#18181B") : "transparent",
                     color: isSelected ? (dark ? "#000000" : "#FFFFFF") : T.text,
                     fontSize: 15,
                     fontWeight: isToday || isSelected ? 800 : 600,
@@ -207,7 +207,7 @@ export default function EventMonthCalendar({ events, selectedDate, onSelectDay, 
             type="button"
             onClick={() => onSelectDay?.(selectedDate)}
             style={{
-              border: "none", background: dark ? "rgba(255,255,255,0.08)" : "#F1F5F9", color: T.sub,
+              border: "none", background: dark ? "rgba(255,255,255,0.08)" : "#E4E4E7", color: T.sub,
               fontSize: 12.5, fontWeight: 800, borderRadius: 9999, padding: "6px 12px", cursor: "pointer",
               fontFamily: "inherit", flexShrink: 0,
             }}

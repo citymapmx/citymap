@@ -99,7 +99,7 @@ function validarDotLottie(rutaPublic, nombreEsperado) {
 
 const T = {
   text: '#111', sub: '#666', bg: '#fff', white: '#fff', border: '#ddd',
-  red: '#DC2626', gold: '#B8872A', green: '#000', greenL: '#F3F4F6',
+  red: '#DC2626', gold: '#B8872A', green: '#000', greenL: '#E4E4E7',
   shadow: 'none', dark: false,
 };
 
@@ -330,7 +330,7 @@ describe('Reloj remoto en el detalle del tour (el pin ya es icono estático)', (
     expect(src).toContain('<Icon name="pin" size={18} color={T.text} />');
     // La caja del icono sigue siendo la misma que la de Idiomas
     // (36 px, fondo oscuro en oscuro / gris claro en claro).
-    const chip = 'background: dark ? "rgba(255,255,255,0.08)" : "#F3F4F6"';
+    const chip = 'background: dark ? "rgba(255,255,255,0.08)" : "#E4E4E7"';
     expect(src.split(chip).length - 1).toBe(2);
   });
 

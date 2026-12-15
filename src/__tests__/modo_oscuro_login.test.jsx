@@ -118,7 +118,7 @@ describe('modo oscuro: anillo del botón de Google en /login', () => {
 
   it('en oscuro la tarjeta y los inputs usan T.card/T.white, no el gris fijo #1e1e1e', () => {
     const html = renderLogin(true);
-    expect(html).toContain('background:#0C1424');
+    expect(html).toContain('background:#27272A');
     expect(html).not.toContain('#1e1e1e');
     const src = read('../views/AppLoginView.jsx');
     expect(src).toContain('background: dark ? T.card');
@@ -138,7 +138,7 @@ describe('modo oscuro: caja de éxito de recuperación y errores en /login', () 
     globalThis.window.location.search = '?recovery=1';
     const html = renderLogin(true);
     expect(html).toContain('Crea tu contraseña nueva');
-    expect(html).toContain('background:#0C1424');
+    expect(html).toContain('background:#27272A');
     expect(html).not.toContain('#1e1e1e');
   });
 
@@ -147,7 +147,7 @@ describe('modo oscuro: caja de éxito de recuperación y errores en /login', () 
     expect(src).toContain("background: dark ? 'rgba(34,197,94,0.12)' : '#F0FDF4'");
     expect(src).toContain("color: dark ? '#4ADE80' : '#166534'");
     // El botón negro fijo («Entrar a CityMap») ahora es claro en oscuro.
-    expect(src).toContain("background: dark ? '#f1f5f9' : '#111'");
+    expect(src).toContain("background: dark ? '#E4E4E7' : '#111'");
   });
 
   it('el texto de error usa T.red en oscuro (el #dc2626 fijo quedaba a ~3,3:1)', () => {
@@ -176,7 +176,7 @@ describe('modo oscuro: anillo del botón de Google en el modal web', () => {
 
   it('en oscuro los inputs usan T.white y la hoja ya era T.white (sin grises fijos)', () => {
     const html = renderModal(true);
-    expect(html).toContain('background:#0C1424');
+    expect(html).toContain('background:#27272A');
     expect(html).not.toContain('#1e1e1e');
   });
 

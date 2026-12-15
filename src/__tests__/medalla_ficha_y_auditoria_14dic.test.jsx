@@ -136,10 +136,11 @@ describe('compartir: todas las hojas con lazyWithTimeout, boundary y preload', (
 });
 
 describe('mapa claro/oscuro: principal y selector de ubicación', () => {
-  it('buildMapStyles: oscuro con geometría oscura, claro sin ella y mismos POI fuera', () => {
+  it('buildMapStyles: geometría neutra B por modo y mismos POI fuera', () => {
     const dark = buildMapStyles(true);
     const light = buildMapStyles(false);
-    expect(dark.some((s) => s.elementType === 'geometry' && s.stylers[0].color === '#1D2C3D')).toBe(true);
+    expect(dark.some((s) => s.elementType === 'geometry' && s.stylers[0].color === '#18181B')).toBe(true);
+    expect(light.some((s) => s.elementType === 'geometry' && s.stylers[0].color === '#F4F4F5')).toBe(true);
     expect(light.some((s) => s.stylers?.[0]?.color === '#1D2C3D')).toBe(false);
     for (const styles of [dark, light]) {
       expect(styles.some((s) => s.featureType === 'poi.business')).toBe(true);

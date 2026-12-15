@@ -22,7 +22,7 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 // nov 2026, 9:00 a. m., Corte + Barba).
 //
 // Causa 1 (oscuro, con evidencia): la fila de historial usaba grises
-// fijos (`#64748B` / `#94A3B8` sobre `rgba(255,255,255,0.4)`) que
+// fijos (`#71717A` / `#A1A1AA` sobre `rgba(255,255,255,0.4)`) que
 // sobre la tarjeta oscura quedan a ~1,2:1 de contraste (lavados). La
 // tarjeta de confirmada era peor: texto blanco (`T.text` en oscuro)
 // sobre tarjeta clara (`rgba(255,255,255,0.8)`).
@@ -114,7 +114,7 @@ describe('modo oscuro: la fila de historial es legible', () => {
     expect(html).toContain('rgba(255,255,255,0.06)');
     // Nombre con el color de texto del tema oscuro (#F4F4F5), no el
     // gris fijo de antes.
-    expect(html).toContain('color:#F4F4F5');
+    expect(html).toContain('color:#FAFAFA');
     expect(html).not.toContain('color:#64748B');
     expect(html).not.toContain('color:#94A3B8');
     // Insignia Cancelada con variante oscura legible.
@@ -133,8 +133,8 @@ describe('modo oscuro: la fila de historial es legible', () => {
   it('en claro se ve exacto como antes (sin regresión)', () => {
     const html = renderAgenda(false);
     expect(html).toContain('rgba(255,255,255,0.4)');
-    expect(html).toContain('color:#64748B');
-    expect(html).toContain('background:#F1F5F9');
+    expect(html).toContain('color:#71717A');
+    expect(html).toContain('background:#E4E4E7');
     expect(html).toContain('rgba(255, 255, 255, 0.8)');
   });
 });

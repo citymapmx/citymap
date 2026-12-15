@@ -253,7 +253,7 @@ function ExperienceCard({ exp, href, onClick, isSaved, onToggleSave, T, dark, pr
       <div style={{ padding: "14px 16px", textAlign: "left" }}>
         {exp.activity_type && (
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", padding: "3px 8px", borderRadius: 6, background: dark ? "#FFFFFF" : "#0F172A", color: dark ? "#18181B" : "#FFFFFF", lineHeight: 1.4 }}>
+            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", padding: "3px 8px", borderRadius: 6, background: dark ? "#FFFFFF" : "#18181B", color: dark ? "#18181B" : "#FFFFFF", lineHeight: 1.4 }}>
               {exp.activity_type.toUpperCase()}
             </span>
             {theme && (
@@ -562,7 +562,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
           es sticky y se desplaza con la página como el hero del
           inicio. Solo queda la barra global de App.jsx. ── */}
       {/* Cristal translúcido en oscuro (30 nov 2026, aurora en
-          Revista): el mismo `rgba(6,11,20,0.82)` de la barra global
+          Revista): el mismo `rgba(24,24,27,0.82)` de la barra global
           de App.jsx (#514) para que la aurora se vea también detrás
           de la marca. Desde el 13 dic 2026 es el mismo cristal que la
           barra inferior (T.glassBg al 82% + blur 8px) en claro y
@@ -599,7 +599,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
               textTransform: "uppercase", 
               padding: "3px 8px", 
               borderRadius: 6, 
-              background: dark ? "rgba(255,255,255,0.15)" : "#0f172a", 
+              background: dark ? "rgba(255,255,255,0.15)" : "#18181B", 
               color: "#FFFFFF",
               lineHeight: 1
             }}>
@@ -627,7 +627,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
             Busca por título, descripción (también en inglés),
             actividad y tema: con las descripciones ya en
             EXPERIENCES_SELECT, una palabra del cuerpo sí encuentra. */}
-        <div style={{ margin: "0 20px 8px", display: "flex", alignItems: "center", gap: 8, background: dark ? "rgba(255,255,255,0.06)" : "#F1F5F9", border: `1px solid ${T.border}`, borderRadius: 9999, padding: "2px 2px 2px 14px" }}>
+        <div style={{ margin: "0 20px 8px", display: "flex", alignItems: "center", gap: 8, background: dark ? "rgba(255,255,255,0.06)" : "#E4E4E7", border: `1px solid ${T.border}`, borderRadius: 9999, padding: "2px 2px 2px 14px" }}>
           <Icon name="search" size={18} color={T.sub} />
           <input
             value={searchQ}
@@ -644,7 +644,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
           {[{ value: "all", label: t("todos_filter", "✨ Todos"), plural: t("todos_filter", "✨ Todos") }, ...POST_TYPES].map(f => {
             const isActive = typeFilter === f.value;
             return (
-              <button key={f.value} onClick={() => setTypeFilter(f.value)} className="press" aria-pressed={isActive} style={{ padding: "8px 16px", background: isActive ? (dark ? "#FFFFFF" : "#0F172A") : "transparent", color: isActive ? (dark ? "#18181B" : "#FFFFFF") : T.sub, border: "none", borderRadius: 9999, fontSize: 13, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, transition: "all 0.2s" }}>
+              <button key={f.value} onClick={() => setTypeFilter(f.value)} className="press" aria-pressed={isActive} style={{ padding: "8px 16px", background: isActive ? (dark ? "#FFFFFF" : "#18181B") : "transparent", color: isActive ? (dark ? "#18181B" : "#FFFFFF") : T.sub, border: "none", borderRadius: 9999, fontSize: 13, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, transition: "all 0.2s" }}>
                 {f.plural}
               </button>
             );
@@ -660,7 +660,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
             {availableThemes.map(th => {
               const isActive = themeFilter === th.slug;
               return (
-                <button key={th.slug} onClick={() => setThemeFilter(isActive ? null : th.slug)} className="press" aria-pressed={isActive} style={{ padding: "8px 16px", background: isActive ? (dark ? "#FFFFFF" : "#0F172A") : "transparent", color: isActive ? (dark ? "#18181B" : "#FFFFFF") : T.sub, border: "none", borderRadius: 9999, fontSize: 13, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, transition: "all 0.2s" }}>
+                <button key={th.slug} onClick={() => setThemeFilter(isActive ? null : th.slug)} className="press" aria-pressed={isActive} style={{ padding: "8px 16px", background: isActive ? (dark ? "#FFFFFF" : "#18181B") : "transparent", color: isActive ? (dark ? "#18181B" : "#FFFFFF") : T.sub, border: "none", borderRadius: 9999, fontSize: 13, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0, transition: "all 0.2s" }}>
                   {th.emoji} {th.label}
                 </button>
               );
@@ -764,7 +764,7 @@ export default function TripsView({ T, dark, navigate, mapPins = [], activeCity 
               <h3 style={{ marginTop: 16, fontWeight: 800, color: T.text }}>{(searchQ || hasActiveFilters) ? t("revista_sin_resultados", "No hay resultados") : t("pronto_experiencias", "Pronto habrá experiencias")}</h3>
               <p style={{ fontSize: 14, lineHeight: 1.6 }}>{searchQ ? t("buscar_otras_palabras", "Intenta buscando con otras palabras.") : hasActiveFilters ? t("prueba_otros_filtros", "Prueba con otros filtros o limpia la selección.") : `${t("preparando_experiencias", "Estamos preparando las mejores experiencias en")} ${cityName}.`}</p>
               {hasActiveFilters && (
-                <button onClick={clearFilters} className="press" style={{ marginTop: 16, padding: "12px 24px", background: dark ? "#FFFFFF" : "#0F172A", color: dark ? "#18181B" : "#FFFFFF", border: "none", borderRadius: 24, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
+                <button onClick={clearFilters} className="press" style={{ marginTop: 16, padding: "12px 24px", background: dark ? "#FFFFFF" : "#18181B", color: dark ? "#18181B" : "#FFFFFF", border: "none", borderRadius: 24, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
                   ✕ {t("revista_limpiar_filtros", "Limpiar filtros")}
                 </button>
               )}

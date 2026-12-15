@@ -88,12 +88,12 @@ function HeroSearchBar({ dark, query, setQuery }) {
                con el fondo sólido no se notaba nada. Placeholder, lupa
                y texto siguen legibles: el velo + blur suavizan la foto
                detrás. */
-            background: ${dark ? 'rgba(6,11,20,0.82)' : 'rgba(255,255,255,0.82)'};
+            background: ${dark ? 'rgba(24,24,27,0.82)' : 'rgba(255,255,255,0.82)'};
             backdrop-filter: blur(8px);
             -webkit-backdrop-filter: blur(8px);
             box-shadow: ${dark ? 'inset 0 1px 1px rgba(255,255,255,0.15), 0 4px 12px rgba(0,0,0,0.1)' : 'inset 0 1px 2px rgba(0,0,0,0.03), 0 2px 6px rgba(0,0,0,0.02)'};
             z-index: 2;
-            border: ${dark ? '1px solid #3F3F46' : '1px solid #ECEFF2'};
+            border: ${dark ? '1px solid #3F3F46' : '1px solid #E4E4E7'};
           }
           .hero-search-input {
             position: relative;
@@ -101,11 +101,11 @@ function HeroSearchBar({ dark, query, setQuery }) {
             -webkit-appearance: none !important;
             appearance: none !important;
             background: transparent !important;
-            color: ${dark ? '#F4F4F5' : '#111'} !important;
+            color: ${dark ? '#FAFAFA' : '#18181B'} !important;
           }
           .hero-search-input::placeholder {
-            color: ${dark ? '#A1A1AA' : '#6B7280'} !important;
-            -webkit-text-fill-color: ${dark ? '#A1A1AA' : '#6B7280'} !important;
+            color: ${dark ? '#A1A1AA' : '#71717A'} !important;
+            -webkit-text-fill-color: ${dark ? '#A1A1AA' : '#71717A'} !important;
             opacity: 1;
             letter-spacing: 0.2px;
           }
@@ -541,7 +541,7 @@ export default function GlobalHomeView() {
   const offlineEmpty = !loading && !error && !isOnline() && allCities.length === 0 && biz.length === 0 && events.length === 0 && experiences.length === 0;
 
   return (
-    <div style={{ background: dark ? 'transparent' : '#fff', minHeight: '100vh' }}>
+    <div style={{ background: 'transparent', minHeight: '100vh' }}>
       {/* Hero igual que en los inicios de ciudad: logo, saludo con gradiente, buscador y categorías en texto */}
       <div style={{ position: 'relative', padding: 'calc(env(safe-area-inset-top, 0px) + 10px) 20px 20px', display: 'flex', flexDirection: 'column', background: 'transparent' }}>
         <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', flex: 1 }}>
@@ -575,7 +575,7 @@ export default function GlobalHomeView() {
               <h1 className="text-focus-in" style={{ fontFamily: "'Montserrat', sans-serif", fontSize: 'clamp(22px, 5.5vw, 28px)', fontWeight: 800, lineHeight: 1.1, margin: 0, letterSpacing: '-0.5px', color: dark ? '#fff' : T.text }}>
                 {greeting} <span className="animated-city">CityMap</span>
               </h1>
-              <p style={{ margin: '6px 0 0 0', fontSize: 14, fontWeight: 600, color: dark ? 'rgba(255,255,255,0.7)' : '#6B7280' }}>
+              <p style={{ margin: '6px 0 0 0', fontSize: 14, fontWeight: 600, color: dark ? 'rgba(255,255,255,0.7)' : '#71717A' }}>
                 {contextMessage}
               </p>
             </div>
@@ -600,7 +600,7 @@ export default function GlobalHomeView() {
               </div>
               <div className="scroll-fade-x" style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 6, scrollbarWidth: 'none' }}>
                 {[0, 1, 2, 3, 4].map((i) => (
-                  <div key={i} style={{ flex: '0 0 168px', height: 132, borderRadius: 16, background: dark ? '#0C1424' : '#f1f1f1' }} />
+                  <div key={i} style={{ flex: '0 0 168px', height: 132, borderRadius: 16, background: dark ? '#27272A' : '#E4E4E7' }} />
                 ))}
               </div>
             </section>
@@ -615,28 +615,28 @@ export default function GlobalHomeView() {
                sin ellos el pie de página se movía cuando el contenido aparecía
                (casi todo el CLS 0.44 del reporte nuevo) */}
             <section style={{ marginBottom: 32 }} aria-hidden="true">
-              <div style={{ width: 220, height: 22, borderRadius: 8, background: dark ? '#0C1424' : '#f1f1f1', marginBottom: 14 }} />
+              <div style={{ width: 220, height: 22, borderRadius: 8, background: dark ? '#27272A' : '#E4E4E7', marginBottom: 14 }} />
               <div className="scroll-fade-x" style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 6, scrollbarWidth: 'none' }}>
                 {[0, 1, 2].map((i) => (
-                  <div key={i} style={{ flex: '0 0 170px', aspectRatio: '3 / 4', borderRadius: 16, background: dark ? '#0C1424' : '#f1f1f1' }} />
+                  <div key={i} style={{ flex: '0 0 170px', aspectRatio: '3 / 4', borderRadius: 16, background: dark ? '#27272A' : '#E4E4E7' }} />
                 ))}
               </div>
             </section>
             {[0, 1].map((s) => (
               <section key={s} style={{ marginBottom: 32 }} aria-hidden="true">
-                <div style={{ width: 220, height: 22, borderRadius: 8, background: dark ? '#0C1424' : '#f1f1f1', marginBottom: 14 }} />
+                <div style={{ width: 220, height: 22, borderRadius: 8, background: dark ? '#27272A' : '#E4E4E7', marginBottom: 14 }} />
                 <div className="scroll-fade-x" style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 6, scrollbarWidth: 'none' }}>
                   {[0, 1, 2].map((i) => (
-                    <div key={i} style={{ flex: '0 0 240px', height: 168, borderRadius: 16, background: dark ? '#0C1424' : '#f1f1f1' }} />
+                    <div key={i} style={{ flex: '0 0 240px', height: 168, borderRadius: 16, background: dark ? '#27272A' : '#E4E4E7' }} />
                   ))}
                 </div>
               </section>
             ))}
             <section style={{ marginBottom: 32 }} aria-hidden="true">
-              <div style={{ width: 220, height: 22, borderRadius: 8, background: dark ? '#0C1424' : '#f1f1f1', marginBottom: 14 }} />
+              <div style={{ width: 220, height: 22, borderRadius: 8, background: dark ? '#27272A' : '#E4E4E7', marginBottom: 14 }} />
               <div className="scroll-fade-x" style={{ display: 'flex', gap: 14, overflowX: 'auto', paddingBottom: 6, scrollbarWidth: 'none' }}>
                 {[0, 1].map((i) => (
-                  <div key={i} style={{ flex: '0 0 260px', height: 150, borderRadius: 16, background: dark ? '#0C1424' : '#f1f1f1' }} />
+                  <div key={i} style={{ flex: '0 0 260px', height: 150, borderRadius: 16, background: dark ? '#27272A' : '#E4E4E7' }} />
                 ))}
               </div>
             </section>
@@ -645,7 +645,7 @@ export default function GlobalHomeView() {
         {error && !loading && (
           <div style={{ textAlign: 'center', padding: '32px 0' }}>
             <p style={{ color: T.sub }}>{t("home_error_contenido_global", "No pudimos cargar el contenido global.")}</p>
-            <button onClick={() => window.location.reload()} style={{ marginTop: 12, padding: '11px 22px', borderRadius: 999, border: 0, background: '#1A7A5E', color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>{t("home_reintentar", "Reintentar")}</button>
+            <button onClick={() => window.location.reload()} style={{ marginTop: 12, padding: '11px 22px', borderRadius: 999, border: 0, background: '#18181B', color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>{t("home_reintentar", "Reintentar")}</button>
           </div>
         )}
 
@@ -663,7 +663,7 @@ export default function GlobalHomeView() {
                 <h3 style={{ fontSize: 15, fontWeight: 800, color: T.text, margin: '0 0 10px' }}>{t("home_ciudades", "Ciudades")}</h3>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                   {searchResults.cities.map((c) => (
-                    <button key={c.slug} onClick={() => navigate(`/${c.slug}`)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px 8px 8px', borderRadius: 999, border: `1px solid ${T.border}`, background: dark ? '#0C1424' : '#fff', cursor: 'pointer' }}>
+                    <button key={c.slug} onClick={() => navigate(`/${c.slug}`)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px 8px 8px', borderRadius: 999, border: `1px solid ${T.border}`, background: dark ? '#27272A' : '#fff', cursor: 'pointer' }}>
                       {c.bg_image && <img src={getThumbUrl(c.bg_image, 100)} alt="" width={30} height={30} style={{ width: 30, height: 30, borderRadius: '50%', objectFit: 'cover' }} />}
                       <span style={{ fontSize: 14, fontWeight: 700, color: T.text }}>{c.name}</span>
                     </button>
@@ -676,7 +676,7 @@ export default function GlobalHomeView() {
                 <h3 style={{ fontSize: 15, fontWeight: 800, color: T.text, margin: '0 0 10px' }}>{t("home_negocios_lugares", "Negocios y lugares")}</h3>
                 {searchResults.biz.map((b) => (
                   <button key={`sb-${b.id}`} onClick={() => handleCardTap(b)} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', padding: '10px 0', background: 'none', border: 'none', borderBottom: `1px solid ${T.border}`, cursor: 'pointer' }}>
-                    <span style={{ width: 52, height: 52, borderRadius: 12, overflow: 'hidden', background: '#e8f5ef', flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>
+                    <span style={{ width: 52, height: 52, borderRadius: 12, overflow: 'hidden', background: '#E4E4E7', flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>
                       {bizImage(b) ? <img src={getThumbUrl(bizImage(b), 200)} alt="" width={52} height={52} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '📍'}
                     </span>
                     <span style={{ minWidth: 0 }}>
@@ -692,7 +692,7 @@ export default function GlobalHomeView() {
                 <h3 style={{ fontSize: 15, fontWeight: 800, color: T.text, margin: '0 0 10px' }}>{t("eventos", "Eventos")}</h3>
                 {searchResults.events.map((ev) => (
                   <button key={`se-${ev.id}`} onClick={() => handleEventTap(ev)} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', padding: '10px 0', background: 'none', border: 'none', borderBottom: `1px solid ${T.border}`, cursor: 'pointer' }}>
-                    <span style={{ width: 52, height: 52, borderRadius: 12, overflow: 'hidden', background: '#e8f5ef', flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>
+                    <span style={{ width: 52, height: 52, borderRadius: 12, overflow: 'hidden', background: '#E4E4E7', flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>
                       {ev.img_url || ev.img ? <img src={getThumbUrl(ev.img_url || ev.img, 200)} alt="" width={52} height={52} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '🎟️'}
                     </span>
                     <span style={{ minWidth: 0 }}>
@@ -711,7 +711,7 @@ export default function GlobalHomeView() {
                   const img = g[0]?.url || g[0] || null;
                   return (
                     <button key={`sx-${exp.id}`} onClick={() => navigate(`/revista/${exp.city_slug || ''}/${createSlug(exp.title || '')}`)} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', padding: '10px 0', background: 'none', border: 'none', borderBottom: `1px solid ${T.border}`, cursor: 'pointer' }}>
-                      <span style={{ width: 52, height: 52, borderRadius: 12, overflow: 'hidden', background: '#e8f5ef', flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>
+                      <span style={{ width: 52, height: 52, borderRadius: 12, overflow: 'hidden', background: '#E4E4E7', flex: '0 0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22 }}>
                         {typeof img === 'string' && img ? <img src={getThumbUrl(img, 200)} alt="" width={52} height={52} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '📝'}
                       </span>
                       <span style={{ minWidth: 0 }}>
@@ -858,7 +858,7 @@ export default function GlobalHomeView() {
                       <article
                         key={`g-${exp.id}`}
                         {...tapFor(`guia-${exp.id}`, () => navigate(`/revista/${exp.city_slug || ''}/${createSlug(exp.title || '')}`), { ignoreNestedControls: true })}
-                        style={{ flex: '0 0 260px', borderRadius: 16, overflow: 'hidden', border: `1px solid ${T.border}`, background: dark ? '#0C1424' : '#fff', cursor: 'pointer', boxShadow: '0 1px 6px rgba(0,0,0,0.07)' }}
+                        style={{ flex: '0 0 260px', borderRadius: 16, overflow: 'hidden', border: `1px solid ${T.border}`, background: dark ? '#27272A' : '#fff', cursor: 'pointer', boxShadow: '0 1px 6px rgba(0,0,0,0.07)' }}
                       >
                         <div style={{ position: 'relative', height: 150, background: 'linear-gradient(135deg,#111,#333)' }}>
                           {typeof img === 'string' && img

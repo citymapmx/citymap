@@ -57,7 +57,7 @@ describe('modo oscuro: contraste en todo el sitio', () => {
     const src = read('../views/MapView.jsx');
     // Mismo patrón que TripsView/BusinessStore/HomeView (píldora blanca +
     // texto oscuro en oscuro; píldora oscura + texto blanco en claro).
-    expect(src).toContain('background: isSel ? (dark ? "#FFFFFF" : "#0F172A") : "transparent"');
+    expect(src).toContain('background: isSel ? (dark ? "#FFFFFF" : "#18181B") : "transparent"');
     expect(src).toContain('color: isSel ? (dark ? "#18181B" : "#FFFFFF")');
     expect(src).not.toContain('color: isSel ? "#FFFFFF"');
   });
@@ -92,7 +92,7 @@ describe('modo oscuro: contraste en todo el sitio', () => {
 
   it('selector de ciudad: el icono de búsqueda usa un gris claro en modo oscuro', () => {
     const src = read('../components/CountryPickerDropdown.jsx');
-    expect(src).toContain('color={dark ? "#A1A1AA" : "#64748b"}');
+    expect(src).toContain('color={dark ? "#A1A1AA" : "#71717A"}');
   });
 
   it('control de cantidad del menú: los iconos −/+ son blancos en modo oscuro (antes iban en #3F3F46 fijo, invisibles sobre el círculo oscuro)', () => {
@@ -193,7 +193,7 @@ describe('modo oscuro: contraste en todo el sitio', () => {
 
   it('navegación inferior: propuesta A en oscuro, cristal claro en claro (corrección 3 dic 22:08) — inactivos #A1A1AA en oscuro y #52525B en claro, sin #D4D4D8', () => {
     const src = read('../components/BottomNav.jsx');
-    expect(src).toContain('color={isActive ? (dark ? "#F4F4F5" : "#18181B") : (dark ? "#A1A1AA" : "#52525B")}');
+    expect(src).toContain('color={isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#A1A1AA" : "#71717A")}');
     expect(src).not.toContain('dark ? "#D4D4D8"');
   });
 

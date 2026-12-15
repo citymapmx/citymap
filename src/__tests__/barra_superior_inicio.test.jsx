@@ -37,7 +37,7 @@ describe('barra superior de cristal en el inicio', () => {
 
   it('fondo de cristal igual que la barra inferior en claro y oscuro', () => {
     expect(glassTopBarBackground(false)).toBe('rgba(255,255,255,0.82)');
-    expect(glassTopBarBackground(true)).toBe('rgba(6,11,20,0.82)');
+    expect(glassTopBarBackground(true)).toBe('rgba(24,24,27,0.82)');
     expect(HOME_TOP_BAR_HEIGHT).toBe(50);
   });
 

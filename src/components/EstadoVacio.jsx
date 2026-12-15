@@ -7,8 +7,8 @@ import { CUBOS_VACIOS_SRC } from '../lib/lottieAnimaciones.js';
 // quien lo usa; aquí no se inventa copy.
 export default function EstadoVacio({ titulo, descripcion, accionLabel, onAccion, T, size = 120 }) {
   const text = T?.text || '#111';
-  const sub = T?.sub || '#64748B';
-  const border = T?.border || '#E2E8F0';
+  const sub = T?.sub || '#71717A';
+  const border = T?.border || '#E4E4E7';
   const white = T?.white || '#fff';
 
   return (

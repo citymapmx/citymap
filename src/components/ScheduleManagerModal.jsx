@@ -201,7 +201,7 @@ export default function ScheduleManagerModal({ biz, onClose, onUpdate }) {
           <h2 style={{ fontSize: 20, fontWeight: 800, color: T.text, margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
             <Icon name="settings" size={20} color={T.green} /> Configurar Agenda
           </h2>
-          <button onClick={onClose} style={{ background: dark ? "rgba(255,255,255,0.08)" : "#F3F4F6", border: "none", width: 44, height: 44, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><Icon name="x" size={14} color={dark ? T.sub : "#5A6872"} /></button>
+          <button onClick={onClose} style={{ background: dark ? "rgba(255,255,255,0.08)" : "#E4E4E7", border: "none", width: 44, height: 44, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><Icon name="x" size={14} color={dark ? T.sub : "#71717A"} /></button>
         </div>
 
         <div style={{ flex: 1, overflowY: "auto", padding: "0 24px" }}>
@@ -233,9 +233,9 @@ export default function ScheduleManagerModal({ biz, onClose, onUpdate }) {
                     value={date} 
                     min={toLocalYYYYMMDD(new Date())}
                     onChange={e => setDate(e.target.value)} 
-                    style={{ flex: 1, padding: "12px", border: dark ? "1.5px solid rgba(255,255,255,0.15)" : "1.5px solid #E4E8E4", borderRadius: 10, fontSize: 14, background: dark ? "rgba(255,255,255,0.06)" : "#F9FAFB", color: T.text || "#0F1A14", colorScheme: dark ? "dark" : "light", fontFamily: "inherit" }} 
+                    style={{ flex: 1, padding: "12px", border: dark ? "1.5px solid rgba(255,255,255,0.15)" : "1.5px solid #E4E4E7", borderRadius: 10, fontSize: 14, background: dark ? "rgba(255,255,255,0.06)" : "#F4F4F5", color: T.text || "#18181B", colorScheme: dark ? "dark" : "light", fontFamily: "inherit" }} 
                   />
-                  <button onClick={toggleBlockDate} style={{ padding: "0 16px", background: isDateBlocked ? (dark ? "rgba(220,38,38,0.2)" : "#FEE2E2") : (dark ? "rgba(255,255,255,0.06)" : "#fff"), border: `1.5px solid ${isDateBlocked ? (dark ? "rgba(220,38,38,0.5)" : "#FCA5A5") : (dark ? "rgba(255,255,255,0.15)" : "#E4E8E4")}`, borderRadius: 10, color: isDateBlocked ? (dark ? "#FCA5A5" : "#DC2626") : T.sub, fontWeight: 800, fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 6, transition: "all 0.2s" }} className="press">
+                  <button onClick={toggleBlockDate} style={{ padding: "0 16px", background: isDateBlocked ? (dark ? "rgba(220,38,38,0.2)" : "#FEE2E2") : (dark ? "rgba(255,255,255,0.06)" : "#fff"), border: `1.5px solid ${isDateBlocked ? (dark ? "rgba(220,38,38,0.5)" : "#FCA5A5") : (dark ? "rgba(255,255,255,0.15)" : "#E4E4E7")}`, borderRadius: 10, color: isDateBlocked ? (dark ? "#FCA5A5" : "#DC2626") : T.sub, fontWeight: 800, fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 6, transition: "all 0.2s" }} className="press">
                     <Icon name="slash" size={14} color={isDateBlocked ? (dark ? "#FCA5A5" : "#DC2626") : T.sub} />
                     {isDateBlocked ? "Día Suspendido" : "Suspender Día"}
                   </button>
@@ -261,7 +261,7 @@ export default function ScheduleManagerModal({ biz, onClose, onUpdate }) {
                             style={{
                               flex: "1 0 calc(33.33% - 10px)",
                               padding: "12px 0",
-                              border: `1.5px solid ${blocked ? (dark ? "rgba(220,38,38,0.5)" : "#FEE2E2") : (dark ? "rgba(255,255,255,0.15)" : "#E4E8E4")}`,
+                              border: `1.5px solid ${blocked ? (dark ? "rgba(220,38,38,0.5)" : "#FEE2E2") : (dark ? "rgba(255,255,255,0.15)" : "#E4E4E7")}`,
                               borderRadius: 12,
                               background: blocked ? (dark ? "rgba(220,38,38,0.12)" : "#FEF2F2") : T.white,
                               color: blocked ? (dark ? "#F87171" : "#EF4444") : T.text,
@@ -283,7 +283,7 @@ export default function ScheduleManagerModal({ biz, onClose, onUpdate }) {
                     </div>
                   )}
                   <div style={{ fontSize: 12, color: T.sub, marginTop: 12, display: "flex", gap: 16, justifyContent: "center" }}>
-                    <span style={{ display: "flex", alignItems: "center", gap: 4 }}><div style={{ width: 12, height: 12, borderRadius: "50%", border: dark ? "1.5px solid rgba(255,255,255,0.15)" : "1.5px solid #E4E8E4", background: T.white }}></div> Disponible</span>
+                    <span style={{ display: "flex", alignItems: "center", gap: 4 }}><div style={{ width: 12, height: 12, borderRadius: "50%", border: dark ? "1.5px solid rgba(255,255,255,0.15)" : "1.5px solid #E4E4E7", background: T.white }}></div> Disponible</span>
                     <span style={{ display: "flex", alignItems: "center", gap: 4 }}><div style={{ width: 12, height: 12, borderRadius: "50%", background: dark ? "rgba(220,38,38,0.12)" : "#FEF2F2", border: dark ? "1.5px solid rgba(220,38,38,0.5)" : "1.5px solid #FEE2E2" }}></div> Bloqueado</span>
                   </div>
                 </div>
@@ -332,21 +332,21 @@ export default function ScheduleManagerModal({ biz, onClose, onUpdate }) {
                               type="time" 
                               value={open || "09:00"} 
                               onChange={e => handleTimeChange(day.key, "open", e.target.value)}
-                              style={{ flex: 1, padding: "8px", border: dark ? "1.5px solid rgba(255,255,255,0.15)" : "1.5px solid #E4E8E4", borderRadius: 8, fontSize: 13, background: T.white, color: T.text || "#0F1A14", colorScheme: dark ? "dark" : "light", fontFamily: "inherit" }}
+                              style={{ flex: 1, padding: "8px", border: dark ? "1.5px solid rgba(255,255,255,0.15)" : "1.5px solid #E4E4E7", borderRadius: 8, fontSize: 13, background: T.white, color: T.text || "#18181B", colorScheme: dark ? "dark" : "light", fontFamily: "inherit" }}
                             />
                             <span style={{ color: T.sub, fontSize: 12 }}>a</span>
                             <input 
                               type="time" 
                               value={close || "18:00"} 
                               onChange={e => handleTimeChange(day.key, "close", e.target.value)}
-                              style={{ flex: 1, padding: "8px", border: dark ? "1.5px solid rgba(255,255,255,0.15)" : "1.5px solid #E4E8E4", borderRadius: 8, fontSize: 13, background: T.white, color: T.text || "#0F1A14", colorScheme: dark ? "dark" : "light", fontFamily: "inherit" }}
+                              style={{ flex: 1, padding: "8px", border: dark ? "1.5px solid rgba(255,255,255,0.15)" : "1.5px solid #E4E4E7", borderRadius: 8, fontSize: 13, background: T.white, color: T.text || "#18181B", colorScheme: dark ? "dark" : "light", fontFamily: "inherit" }}
                             />
                           </div>
                         )}
                       </div>
 
                       {/* Toggle switch for Open/Closed */}
-                      <div onClick={() => handleScheduleToggle(day.key)} style={{ width: 36, height: 20, borderRadius: 10, background: isClosed ? (dark ? "rgba(255,255,255,0.2)" : "#E5E7EB") : T.green, position: "relative", cursor: "pointer", transition: "0.2s", flexShrink: 0 }}>
+                      <div onClick={() => handleScheduleToggle(day.key)} style={{ width: 36, height: 20, borderRadius: 10, background: isClosed ? (dark ? "rgba(255,255,255,0.2)" : "#E4E4E7") : T.green, position: "relative", cursor: "pointer", transition: "0.2s", flexShrink: 0 }}>
                         <div style={{ position: "absolute", top: 2, left: isClosed ? 2 : 18, width: 16, height: 16, borderRadius: "50%", background: dark ? "#18181B" : "#fff", transition: "0.2s", boxShadow: "0 1px 2px rgba(0,0,0,0.1)" }} />
                       </div>
                     </div>
@@ -372,7 +372,7 @@ export default function ScheduleManagerModal({ biz, onClose, onUpdate }) {
           <button 
             onClick={handleSave} 
             disabled={loading}
-            style={{ width: "100%", padding: 15, background: dark ? "#F4F4F5" : "#0F1A14", color: dark ? "#18181B" : "#fff", border: "none", borderRadius: 12, fontWeight: 800, fontSize: 15, cursor: loading ? "default" : "pointer" }}
+            style={{ width: "100%", padding: 15, background: dark ? "#FAFAFA" : "#18181B", color: dark ? "#18181B" : "#fff", border: "none", borderRadius: 12, fontWeight: 800, fontSize: 15, cursor: loading ? "default" : "pointer" }}
           >
             {loading ? "Guardando..." : "Guardar Agenda"}
           </button>

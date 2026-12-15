@@ -116,7 +116,7 @@ export default function SurpriseModal({ open, onClose, mapPins, events = [], exp
   const dBg    = T.bg;
   const dText  = T.text;
   const dSub   = T.sub;
-  const dCard  = dark ? T.card : '#F8FAFC';
+  const dCard  = dark ? T.card : '#F4F4F5';
   const dBorder= T.border;
 
   const reset = () => {
@@ -467,7 +467,7 @@ export default function SurpriseModal({ open, onClose, mapPins, events = [], exp
             }}>
               {imgSrc
                 ? <img src={getThumbUrl(imgSrc, 800)} alt={pick.name || pick.title} srcSet={getThumbSrcSet(imgSrc, SRCSET_CARD)} sizes="(max-width: 640px) 100vw, 800px" style={{ display: 'block', width: '100%', height: pick.isEvent ? 'auto' : '100%', maxHeight: pick.isEvent ? '46dvh' : undefined, objectFit: 'cover' }} />
-                : <div style={{ width: '100%', height: '100%', background: 'linear-gradient(135deg,#E2E8F0,#CBD5E1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48 }}>{pick.isEvent ? '🎫' : pick.isExperience ? '🧭' : '🏪'}</div>
+                : <div style={{ width: '100%', height: '100%', background: 'linear-gradient(135deg,#E4E4E7,#CBD5E1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 48 }}>{pick.isEvent ? '🎫' : pick.isExperience ? '🧭' : '🏪'}</div>
               }
               {!pick.isEvent && <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.85) 0%, transparent 60%)' }} />}
               <div style={{ position: pick.isEvent ? 'relative' : 'absolute', bottom: 0, left: 0, right: 0, padding: pick.isEvent ? '14px 16px 16px' : '20px 16px 16px' }}>

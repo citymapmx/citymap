@@ -78,12 +78,12 @@ describe('selector de ciudad: buscador y «Cerca de mí» con trazo, sin «Todas
     expect(html).toContain('Populares');
   });
 
-  it('buscador y fila usan el mismo trazo visible (#e2e8f0 en claro)', () => {
+  it('buscador y fila usan el mismo trazo visible (#E4E4E7 en claro)', () => {
     const src = read('../components/CountryPickerDropdown.jsx');
     // fieldBorder se usa en dos sitios: el input del buscador y el
     // botón «Cerca de mí».
     expect(src.split('border: fieldBorder').length - 1).toBe(2);
-    expect(src).toContain('const fieldBorder = `1px solid ${dark ? "rgba(255,255,255,0.14)" : "#e2e8f0"}`');
+    expect(src).toContain('const fieldBorder = `1px solid ${dark ? "rgba(255,255,255,0.14)" : "#E4E4E7"}`');
     expect(src).not.toContain('onGoToWall');
     expect(src).not.toContain('Todas las ciudades');
   });

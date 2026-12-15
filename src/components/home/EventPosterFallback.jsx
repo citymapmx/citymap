@@ -4,7 +4,7 @@ export default function EventPosterFallback({ title, radius = 14, dark = false }
       width: '100%',
       height: '100%',
       boxSizing: 'border-box',
-      background: dark ? '#16233A' : '#111',
+      background: dark ? '#27272A' : '#111',
       border: dark ? '1px solid #3F3F46' : 'none',
       borderRadius: radius,
       display: 'flex',

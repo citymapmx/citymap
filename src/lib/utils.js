@@ -2,13 +2,13 @@ import React from 'react';
 export function getEventStatus(ev) {
   if (ev.status === "cancelled") return { lbl: "Cancelado", color: "#D94F3D", bg: "#FEE2E2" };
   if (ev.status === "sold_out") return { lbl: "Agotado", color: "#D97706", bg: "#FEF3C7" };
-  if (ev.status === "pending" || !ev.active) return { lbl: "Pendiente", color: "#6B7280", bg: "#F3F4F6" };
+  if (ev.status === "pending" || !ev.active) return { lbl: "Pendiente", color: "#71717A", bg: "#E4E4E7" };
   const now = new Date();
   const today = getLocalIsoDate(now);
   if (!ev.date) return { lbl: "Próximamente", color: "#3B82F6", bg: "#EFF6FF" };
   const endDateStr = ev.end_date || ev.date;
   const evDT = ev.time ? new Date(`${endDateStr}T${ev.time}`) : new Date(`${endDateStr}T23:59`);
-  if ((now - evDT) > 86400000) return { lbl: "Finalizado", color: "#9CA3AF", bg: "#F3F4F6" };
+  if ((now - evDT) > 86400000) return { lbl: "Finalizado", color: "#9CA3AF", bg: "#E4E4E7" };
   if (ev.date === today && (!ev.end_date || ev.end_date === ev.date)) return { lbl: "Hoy", color: "#16A34A", bg: "#DCFCE7" };
   if (ev.date <= today && endDateStr >= today) return { lbl: "Activo", color: "#16A34A", bg: "#DCFCE7" };
   return { lbl: "Próximamente", color: "#3B82F6", bg: "#EFF6FF" };

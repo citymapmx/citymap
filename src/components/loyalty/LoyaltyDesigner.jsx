@@ -379,21 +379,21 @@ export default function LoyaltyDesigner({ business, onClose, T }) {
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 12, marginBottom: 20 }}>
-            <div style={{ background: "#F8FAFC", borderRadius: 14, padding: "12px 16px", border: "1px solid #E2E8F0" }}>
-              <div style={{ fontSize: 12, color: "#64748B", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Inscritos</div>
-              <div style={{ fontSize: 24, fontWeight: 900, color: "#0F172A", marginTop: 4 }}>{stats.totalMembers}</div>
+            <div style={{ background: "#F4F4F5", borderRadius: 14, padding: "12px 16px", border: "1px solid #E4E4E7" }}>
+              <div style={{ fontSize: 12, color: "#71717A", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Inscritos</div>
+              <div style={{ fontSize: 24, fontWeight: 900, color: "#18181B", marginTop: 4 }}>{stats.totalMembers}</div>
             </div>
-            <div style={{ background: "#F8FAFC", borderRadius: 14, padding: "12px 16px", border: "1px solid #E2E8F0" }}>
-              <div style={{ fontSize: 12, color: "#64748B", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Sellos actuales</div>
-              <div style={{ fontSize: 24, fontWeight: 900, color: "#0F172A", marginTop: 4 }}>{stats.totalStamps}</div>
+            <div style={{ background: "#F4F4F5", borderRadius: 14, padding: "12px 16px", border: "1px solid #E4E4E7" }}>
+              <div style={{ fontSize: 12, color: "#71717A", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Sellos actuales</div>
+              <div style={{ fontSize: 24, fontWeight: 900, color: "#18181B", marginTop: 4 }}>{stats.totalStamps}</div>
             </div>
-            <div style={{ background: "#F8FAFC", borderRadius: 14, padding: "12px 16px", border: "1px solid #E2E8F0" }}>
-              <div style={{ fontSize: 12, color: "#64748B", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Tarjetas completadas</div>
-              <div style={{ fontSize: 24, fontWeight: 900, color: "#0F172A", marginTop: 4 }}>{completedCount}</div>
+            <div style={{ background: "#F4F4F5", borderRadius: 14, padding: "12px 16px", border: "1px solid #E4E4E7" }}>
+              <div style={{ fontSize: 12, color: "#71717A", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Tarjetas completadas</div>
+              <div style={{ fontSize: 24, fontWeight: 900, color: "#18181B", marginTop: 4 }}>{completedCount}</div>
             </div>
-            <button onClick={() => setShowRewards(true)} style={{ background: "#F8FAFC", borderRadius: 14, padding: "12px 16px", border: "1px solid #E2E8F0", textAlign: "left", cursor: "pointer" }}>
-              <div style={{ fontSize: 12, color: "#64748B", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Premios entregados</div>
-              <div style={{ fontSize: 24, fontWeight: 900, color: "#0F172A", marginTop: 4 }}>{rewards.length}</div>
+            <button onClick={() => setShowRewards(true)} style={{ background: "#F4F4F5", borderRadius: 14, padding: "12px 16px", border: "1px solid #E4E4E7", textAlign: "left", cursor: "pointer" }}>
+              <div style={{ fontSize: 12, color: "#71717A", fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Premios entregados</div>
+              <div style={{ fontSize: 24, fontWeight: 900, color: "#18181B", marginTop: 4 }}>{rewards.length}</div>
             </button>
           </div>
 

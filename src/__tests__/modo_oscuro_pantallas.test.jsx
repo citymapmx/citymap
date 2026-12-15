@@ -40,13 +40,13 @@ const ratio = (a, b) => {
 };
 
 const T_DARK = {
-  dark: true, text: '#F4F4F5', sub: '#A1A1AA', bg: '#18181B', white: '#1F1F1F',
-  card: '#1F1F1F', border: '#3F3F46', green: '#F4F4F5', greenL: '#1F1F1F',
+  dark: true, text: '#FAFAFA', sub: '#A1A1AA', bg: '#18181B', white: '#27272A',
+  card: '#27272A', border: '#3F3F46', green: '#FAFAFA', greenL: '#3F3F46',
   red: '#F07060', shadow: '0 2px 16px rgba(0,0,0,.20)',
 };
 const T_LIGHT = {
-  dark: false, text: '#0F1A14', sub: '#6B7280', bg: '#FFFFFF', white: '#FFFFFF',
-  card: '#FFFFFF', border: '#E5E7EB', green: '#000000', greenL: '#F3F4F6',
+  dark: false, text: '#18181B', sub: '#71717A', bg: '#F4F4F5', white: '#FFFFFF',
+  card: '#FFFFFF', border: '#E4E4E7', green: '#18181B', greenL: '#E4E4E7',
   red: '#DC2626', shadow: '0 2px 16px rgba(0,0,0,.07)',
 };
 
@@ -66,10 +66,10 @@ const renderCard = (dark, biz, extra = {}) => {
 afterEach(() => { MOCK_UI.dark = false; });
 
 describe('contraste: el gris de reemplazo sí se ve y el anterior no', () => {
-  it('#71717A sobre tarjeta oscura #1F1F1F supera 3:1 (glifo decorativo); #3F3F46 no llegaba a 2:1', () => {
-    expect(ratio('#71717A', '#1F1F1F')).toBeGreaterThan(3);
-    expect(ratio('#3F3F46', '#1F1F1F')).toBeLessThan(2);
-    expect(ratio('#71717A', '#1F1F1F')).toBeGreaterThan(ratio('#3F3F46', '#1F1F1F'));
+  it('#A1A1AA sobre tarjeta oscura #27272A supera 3:1 (glifo decorativo); #3F3F46 no llegaba a 2:1', () => {
+    expect(ratio('#A1A1AA', '#27272A')).toBeGreaterThan(3);
+    expect(ratio('#3F3F46', '#27272A')).toBeLessThan(2);
+    expect(ratio('#A1A1AA', '#27272A')).toBeGreaterThan(ratio('#3F3F46', '#27272A'));
   });
 
   it('el glifo ✕ #18181B sobre círculo #FFFFFF supera 4.5:1 (texto)', () => {
@@ -78,25 +78,25 @@ describe('contraste: el gris de reemplazo sí se ve y el anterior no', () => {
 });
 
 describe('BusinessCard: estrellas vacías y separadores «·»', () => {
-  it('en oscuro las 5 estrellas vacías son #71717A, no T.border (#3F3F46)', () => {
+  it('en oscuro las 5 estrellas vacías son #A1A1AA, no T.border (#3F3F46)', () => {
     const html = renderCard(true, BIZ_SIN_RESENAS);
-    expect(html).toContain('color:#71717A');
+    expect(html).toContain('color:#A1A1AA');
     expect(html).not.toContain('color:#3F3F46');
   });
 
-  it('en oscuro el separador «·» junto a favoritos es #71717A', () => {
+  it('en oscuro el separador «·» junto a favoritos es #A1A1AA', () => {
     const html = renderCard(true, BIZ_CON_RESENAS);
     expect(html).toContain('·');
-    expect(html).toContain('color:#71717A');
+    expect(html).toContain('color:#A1A1AA');
     expect(html).not.toContain('color:#3F3F46');
   });
 
-  it('en claro se ve exacto como antes (rama : T.border con #E5E7EB)', () => {
+  it('en claro se ve exacto como antes (rama : T.border con #E4E4E7)', () => {
     const htmlSin = renderCard(false, BIZ_SIN_RESENAS);
-    expect(htmlSin).toContain('color:#E5E7EB');
-    expect(htmlSin).not.toContain('color:#71717A');
+    expect(htmlSin).toContain('color:#E4E4E7');
+    expect(htmlSin).not.toContain('color:#A1A1AA');
     const htmlCon = renderCard(false, BIZ_CON_RESENAS);
-    expect(htmlCon).toContain('color:#E5E7EB');
+    expect(htmlCon).toContain('color:#E4E4E7');
   });
 
   it('fuente: los 5 sitios usan la variante oscura y ninguno queda con T.border como color', () => {
@@ -106,9 +106,9 @@ describe('BusinessCard: estrellas vacías y separadores «·»', () => {
     // separadores «·» del rango de precios, 28 nov 2026) y 2 en el
     // componente (usa `dark`). Eran 6: el separador de favoritos salió
     // con el conteo del corazón (2 dic 2026, propuesta 4).
-    expect(src.split('"#71717A" : T.border').length - 1).toBe(5);
-    expect(src.split('T.dark ? "#71717A" : T.border').length - 1).toBe(3);
-    expect(src.split('dark ? "#71717A" : T.border').length - 1).toBe(5);
+    expect(src.split('"#A1A1AA" : T.border').length - 1).toBe(5);
+    expect(src.split('T.dark ? "#A1A1AA" : T.border').length - 1).toBe(3);
+    expect(src.split('dark ? "#A1A1AA" : T.border').length - 1).toBe(5);
     expect(src).not.toContain('color: T.border');
     expect(src).not.toContain('color={T.border}');
   });
@@ -117,7 +117,7 @@ describe('BusinessCard: estrellas vacías y separadores «·»', () => {
 describe('HomeView: icono de búsqueda de los estados vacíos', () => {
   it('los dos estados vacíos usan gris medio en oscuro y T.border en claro', () => {
     const src = read('../views/HomeView.jsx');
-    expect(src.split('color={dark ? "#71717A" : T.border}').length - 1).toBe(2);
+    expect(src.split('color={dark ? "#A1A1AA" : T.border}').length - 1).toBe(2);
     expect(src).not.toContain('color={T.border}');
   });
 });

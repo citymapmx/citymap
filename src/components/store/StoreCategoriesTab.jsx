@@ -161,14 +161,14 @@ export default function StoreCategoriesTab({
   return (
     <>
       <div style={{ padding: "16px 16px 0", display: "flex", gap: 10 }}>
-        <button disabled={typeSaving} onClick={() => handleToggleType(false)} style={{ flex: 1, padding: "10px", borderRadius: 10, border: `1.5px solid ${!isCatalog ? "#0F172A" : T.border}`, background: !isCatalog ? "#0F172A" : T.bg, color: !isCatalog ? "#fff" : T.sub, fontWeight: 700, fontSize: 13, cursor: "pointer", transition: "all 0.2s" }}>Es Menú (Comida)</button>
-        <button disabled={typeSaving} onClick={() => handleToggleType(true)} style={{ flex: 1, padding: "10px", borderRadius: 10, border: `1.5px solid ${isCatalog ? "#0F172A" : T.border}`, background: isCatalog ? "#0F172A" : T.bg, color: isCatalog ? "#fff" : T.sub, fontWeight: 700, fontSize: 13, cursor: "pointer", transition: "all 0.2s" }}>Es Catálogo (Productos)</button>
+        <button disabled={typeSaving} onClick={() => handleToggleType(false)} style={{ flex: 1, padding: "10px", borderRadius: 10, border: `1.5px solid ${!isCatalog ? "#18181B" : T.border}`, background: !isCatalog ? "#18181B" : T.bg, color: !isCatalog ? "#fff" : T.sub, fontWeight: 700, fontSize: 13, cursor: "pointer", transition: "all 0.2s" }}>Es Menú (Comida)</button>
+        <button disabled={typeSaving} onClick={() => handleToggleType(true)} style={{ flex: 1, padding: "10px", borderRadius: 10, border: `1.5px solid ${isCatalog ? "#18181B" : T.border}`, background: isCatalog ? "#18181B" : T.bg, color: isCatalog ? "#fff" : T.sub, fontWeight: 700, fontSize: 13, cursor: "pointer", transition: "all 0.2s" }}>Es Catálogo (Productos)</button>
       </div>
 
       <div style={{ padding: 16 }}>
         <div style={{ display: "flex", gap: 8, marginBottom: 24 }}>
           <input value={catName} onChange={e => setCatName(e.target.value)} onKeyDown={e => e.key === 'Enter' && saveCategory()} placeholder={isCatalog ? "Ej: Ropa, Electrónica..." : "Ej: Entradas, Bebidas..."} style={inpH} />
-          <button onClick={saveCategory} style={{ background: '#0F172A', color: "#fff", border: "none", borderRadius: 12, padding: "0 20px", fontWeight: 800, cursor: "pointer", fontSize: 14, flexShrink: 0 }}>Agregar</button>
+          <button onClick={saveCategory} style={{ background: '#18181B', color: "#fff", border: "none", borderRadius: 12, padding: "0 20px", fontWeight: 800, cursor: "pointer", fontSize: 14, flexShrink: 0 }}>Agregar</button>
         </div>
         
         {isAdmin && (
@@ -242,9 +242,9 @@ export default function StoreCategoriesTab({
                 {/* Action buttons */}
                 {editingCatId !== c.id && (
                   <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-                    <button aria-label={`Horario de ${c.name}`} title="Horario en que se muestra esta categoría" onClick={() => { if (scheduleCatId === c.id) setScheduleCatId(null); else openScheduleEditor(c); }} style={{ background: scheduleCatId === c.id ? '#0F172A' : T.bg, border: `1px solid ${T.border}`, width: 34, height: 34, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name="clock" size={14} color={scheduleCatId === c.id ? '#fff' : T.text} /></button>
+                    <button aria-label={`Horario de ${c.name}`} title="Horario en que se muestra esta categoría" onClick={() => { if (scheduleCatId === c.id) setScheduleCatId(null); else openScheduleEditor(c); }} style={{ background: scheduleCatId === c.id ? '#18181B' : T.bg, border: `1px solid ${T.border}`, width: 34, height: 34, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name="clock" size={14} color={scheduleCatId === c.id ? '#fff' : T.text} /></button>
                     <button onClick={() => { setEditingCatId(c.id); setEditingCatName(c.name); }} style={{ background: T.bg, border: `1px solid ${T.border}`, width: 34, height: 34, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name="edit" size={14} color={T.text} /></button>
-                    <button onClick={() => { setActiveCat(c); setView('prods'); }} style={{ background: '#0F172A', border: 'none', width: 34, height: 34, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name="chevron" size={14} color="#fff" /></button>
+                    <button onClick={() => { setActiveCat(c); setView('prods'); }} style={{ background: '#18181B', border: 'none', width: 34, height: 34, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name="chevron" size={14} color="#fff" /></button>
                     <button onClick={() => deleteCategory(c.id)} style={{ background: '#FEF2F2', border: 'none', width: 34, height: 34, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}><Icon name="trash" size={14} color={T.dark ? "#DC2626" : T.red} /></button>
                   </div>
                 )}
@@ -257,7 +257,7 @@ export default function StoreCategoriesTab({
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <label style={{ fontSize: 12, fontWeight: 700, color: T.sub }}>Desde <input type="time" value={schedFrom} onChange={e => setSchedFrom(e.target.value)} style={{ ...inpH, width: 'auto', padding: '8px 10px' }} /></label>
                     <label style={{ fontSize: 12, fontWeight: 700, color: T.sub }}>Hasta <input type="time" value={schedTo} onChange={e => setSchedTo(e.target.value)} style={{ ...inpH, width: 'auto', padding: '8px 10px' }} /></label>
-                    <button disabled={schedSaving} onClick={() => saveCategorySchedule(c.id)} style={{ background: '#0F172A', color: '#fff', border: 'none', borderRadius: 10, padding: '9px 14px', fontWeight: 800, cursor: 'pointer', fontSize: 13 }}>Guardar</button>
+                    <button disabled={schedSaving} onClick={() => saveCategorySchedule(c.id)} style={{ background: '#18181B', color: '#fff', border: 'none', borderRadius: 10, padding: '9px 14px', fontWeight: 800, cursor: 'pointer', fontSize: 13 }}>Guardar</button>
                     <button disabled={schedSaving} onClick={() => clearCategorySchedule(c.id)} style={{ background: 'transparent', color: T.text, border: `1.5px solid ${T.border}`, borderRadius: 10, padding: '9px 14px', fontWeight: 700, cursor: 'pointer', fontSize: 13 }}>Siempre visible</button>
                   </div>
                   <p style={{ fontSize: 12, color: T.sub, margin: '8px 0 0' }}>Fuera de ese horario la sección no aparece en el menú. Si cierra después de medianoche (p. ej. 18:00–02:00), escribe la hora de cierre menor que la de apertura.</p>

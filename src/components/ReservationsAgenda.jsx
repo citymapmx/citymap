@@ -168,7 +168,7 @@ export default function ReservationsAgenda({ ownerView, ownerRes, setOwnerRes })
               
               <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
                 <button onClick={(e) => { e.stopPropagation(); updateStatus(r.id, "completed"); }} style={{ flex: 1, padding: "10px 0", background: "#3B82F6", border: "none", borderRadius: 12, fontSize: 13, fontWeight: 800, color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 5, fontFamily: "inherit" }} className="press"><Icon name="check-circle" size={14} color="#fff" /> Completada</button>
-                <button onClick={(e) => { e.stopPropagation(); updateStatus(r.id, "noshow"); }} style={{ flex: 1, padding: "10px 0", background: "#F1F5F9", border: "none", borderRadius: 12, fontSize: 13, fontWeight: 800, color: "#475569", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 5, fontFamily: "inherit" }} className="press"><Icon name="user-x" size={14} color="#475569" /> No asistió</button>
+                <button onClick={(e) => { e.stopPropagation(); updateStatus(r.id, "noshow"); }} style={{ flex: 1, padding: "10px 0", background: "#E4E4E7", border: "none", borderRadius: 12, fontSize: 13, fontWeight: 800, color: "#475569", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 5, fontFamily: "inherit" }} className="press"><Icon name="user-x" size={14} color="#475569" /> No asistió</button>
               </div>
               
               <div style={{ display: "flex", gap: 8 }}>
@@ -192,13 +192,13 @@ export default function ReservationsAgenda({ ownerView, ownerRes, setOwnerRes })
     const [deleting, setDeleting] = useState(false);
 
     // Colores por estado, con variante oscura. Antes la fila usaba
-    // grises fijos (`#64748B` / `#94A3B8` sobre `rgba(255,255,255,0.4)`)
+    // grises fijos (`#71717A` / `#A1A1AA` sobre `rgba(255,255,255,0.4)`)
     // que en modo oscuro quedaban lavados sobre el gris (~1,2:1 de
     // contraste): en claro se ven exacto como antes.
     const statusStyle = {
       cancelled: dark
         ? { color: "#CBD5E1", bg: "rgba(148,163,184,0.16)", text: "Cancelada" }
-        : { color: "#64748B", bg: "#F1F5F9", text: "Cancelada" },
+        : { color: "#71717A", bg: "#E4E4E7", text: "Cancelada" },
       completed: dark
         ? { color: "#93C5FD", bg: "rgba(59,130,246,0.18)", text: "Completada" }
         : { color: "#3B82F6", bg: "#DBEAFE", text: "Completada" },
@@ -207,7 +207,7 @@ export default function ReservationsAgenda({ ownerView, ownerRes, setOwnerRes })
         : { color: "#EF4444", bg: "#FEE2E2", text: "No Asistió" },
     }[r.status] || (dark
       ? { color: "#CBD5E1", bg: "rgba(148,163,184,0.16)", text: "Cancelada" }
-      : { color: "#64748B", bg: "#F1F5F9", text: "Cancelada" });
+      : { color: "#71717A", bg: "#E4E4E7", text: "Cancelada" });
 
     const rowStyle = {
       display: "flex", alignItems: "center", gap: 12, padding: "12px 16px",
@@ -239,7 +239,7 @@ export default function ReservationsAgenda({ ownerView, ownerRes, setOwnerRes })
             >{deleting ? "Eliminando…" : "Eliminar"}</button>
             <button
               onClick={() => setConfirming(false)}
-              style={{ background: dark ? "rgba(255,255,255,0.08)" : "#F1F5F9", border: dark ? "1px solid rgba(255,255,255,0.12)" : "1px solid rgba(0,0,0,0.06)", borderRadius: 10, padding: "8px 14px", fontSize: 13, fontWeight: 800, color: T.text, cursor: "pointer", fontFamily: "inherit" }}
+              style={{ background: dark ? "rgba(255,255,255,0.08)" : "#E4E4E7", border: dark ? "1px solid rgba(255,255,255,0.12)" : "1px solid rgba(0,0,0,0.06)", borderRadius: 10, padding: "8px 14px", fontSize: 13, fontWeight: 800, color: T.text, cursor: "pointer", fontFamily: "inherit" }}
               className="press"
             >Cancelar</button>
           </div>

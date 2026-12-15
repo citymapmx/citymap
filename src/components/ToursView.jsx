@@ -118,7 +118,7 @@ export default function ToursView({ T, dark, cities, initialTours }) {
               textTransform: 'uppercase',
               padding: '3px 8px',
               borderRadius: 6,
-              background: dark ? 'rgba(255,255,255,0.15)' : '#0f172a',
+              background: dark ? 'rgba(255,255,255,0.15)' : '#18181B',
               color: '#FFFFFF',
               lineHeight: 1
             }}>

@@ -30,7 +30,7 @@ export default function GalleryLayout({ photos, T, setShowGallery, bizName }) {
           border: 0; border-radius: 14px; overflow: hidden; cursor: pointer;
           background: transparent; aspect-ratio: 1 / 1;
         }
-        .business-photo-button:focus-visible { outline: 3px solid #1A7A5E; outline-offset: 3px; }
+        .business-photo-button:focus-visible { outline: 3px solid #18181B; outline-offset: 3px; }
         .business-photo-button img { display: block; width: 100%; height: 100%; object-fit: cover; }
         .business-photo-more {
           position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;

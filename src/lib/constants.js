@@ -1,6 +1,6 @@
 // ─── PLAN CONFIG ──────────────────────────────────────────────────────────────
 const PLAN_META = {
-  free: { label: "Gratuito", color: "#6B7280", bg: "#F3F4F6", max_photos: 3 },
+  free: { label: "Gratuito", color: "#71717A", bg: "#E4E4E7", max_photos: 3 },
   // Claves actuales (15 nov 2026): 'pro' = Presencia, 'elite' = Ventas,
   // 'fideliza' = Fideliza. Las claves viejas ('destacado', 'premium') se
   // quitaron: la base ya no tiene filas con esos planes (migración 15 nov
@@ -149,58 +149,71 @@ export function isChristmasSeason(fecha = new Date()) {
 }
 
 // ─── THEME ────────────────────────────────────────────────────────────────────
+// Opción B neutra «Gris suave / Grafito» (15 dic 2026, elección de
+// Jonathan en la preview de colores neutros claro/oscuro): valores
+// exactos de la preview — claro: fondo #F4F4F5, superficie #FFFFFF,
+// texto #18181B, secundario #71717A, borde/chip #E4E4E7, barra
+// rgba(255,255,255,0.94); oscuro: fondo #18181B, superficie #27272A,
+// texto #FAFAFA, secundario #A1A1AA, borde/chip #3F3F46, barra
+// rgba(24,24,27,0.94). La píldora activa de la preview invierte
+// texto/fondo (bg = text, color = bg), y eso es lo que hacen
+// `green` (primario) y los botones que pintan T.text sobre T.bg.
+// Los campos derivados sin equivalente en la preview (iconBg,
+// btnBg, tagBg, esqueletos) salen del mismo chip/borde/superficie.
+// Rojo y dorado son semánticos (errores, estrellas/planes) y no
+// forman parte del esquema neutro.
 const getT = dark => dark ? {
   dark: true,
-  // ── DARK MODE ──────────────────────────────
-  green:    "#F4F4F5", // White primary
-  greenL:   "#12203A", // Azul oscuro para tags/chips activos
+  // ── DARK MODE (grafito) ───────────────────
+  green:    "#FAFAFA", // Primario = texto de la preview
+  greenL:   "#3F3F46", // Chip de la preview
   greenD:   "#E4E4E7", // Light gray for hover states
-  bg:       "#060B14", // Tono del recuadro del buscador de Eventos (13 dic 2026, Jonathan: todas las secciones)
-  white:    "#0C1424",
-  text:     "#F4F4F5",
-  sub:      "#A8B6C8",
-  border:   "#22314D",
+  bg:       "#18181B", // Fondo grafito de la preview
+  white:    "#27272A", // Superficie de la preview
+  text:     "#FAFAFA",
+  sub:      "#A1A1AA",
+  border:   "#3F3F46",
   red:      "#F07060",
   gold:     "#C9A84C",
-  card:     "#0C1424",
-  surface:  "#0C1424",
+  card:     "#27272A",
+  surface:  "#27272A",
   shadow:   "0 2px 16px rgba(0,0,0,.20)",
   shadowLg: "0 8px 40px rgba(0,0,0,.35)",
-  skBase:   "#0C1424",
-  skShine:  "#1B2A44",
-  glassBg:  "rgba(6,11,20,0.82)", // Cristal leve con el tono del recuadro
-  glassBorder: "rgba(255,255,255,0.12)",
+  skBase:   "#27272A",
+  skShine:  "#3F3F46",
+  glassBg:  "rgba(24,24,27,0.82)", // Cristal grafito: mismo alfa leve de siempre para que la aurora se siga viendo detrás; la barra inferior sí lleva el 0.94 exacto de la preview (BottomNav)
+  glassBorder: "#3F3F46",
   overlay:  "rgba(0,0,0,0.8)",
-  iconBg:   "#16233A",
-  btnBg:    "#16233A",
-  btnText:  "#F4F4F5",
-  tagBg:    "#0C1424",
+  iconBg:   "#3F3F46",
+  btnBg:    "#3F3F46",
+  btnText:  "#FAFAFA",
+  tagBg:    "#27272A",
   invert:   1, // For filters like invert(1) on dark mode
 } : {
   dark: false,
-  // ── LIGHT MODE (predeterminado) ────────────
-  green:    "#000000", // Black primary
-  greenL:   "#F3F4F6", // Light gray for active tags/chips
-  greenD:   "#222222", // Very dark gray for hover states
-  bg:       "#FFFFFF",
-  white:    "#FFFFFF",
-  text:     "#0F1A14",
-  sub:      "#6B7280",
-  border:   "#E5E7EB",
+  // ── LIGHT MODE (gris suave) ───────────────
+  green:    "#18181B", // Primario = texto de la preview
+  greenL:   "#E4E4E7", // Chip de la preview
+  greenD:   "#27272A", // Grafito para hover states
+  bg:       "#F4F4F5", // Fondo gris suave de la preview
+  white:    "#FFFFFF", // Superficie de la preview
+  text:     "#18181B",
+  sub:      "#71717A",
+  border:   "#E4E4E7",
   red:      "#DC2626",
   gold:     "#B8872A",
   card:     "#FFFFFF",
   surface:  "#FFFFFF",
   shadow:   "0 2px 16px rgba(0,0,0,.07)",
   shadowLg: "0 8px 40px rgba(0,0,0,.13)",
-  skBase:   "#EAECEB",
-  skShine:  "#F4F5F4",
-  glassBg:  "rgba(255,255,255,0.82)",
-  glassBorder: "rgba(255,255,255,0.7)",
+  skBase:   "#E4E4E7",
+  skShine:  "#F4F4F5",
+  glassBg:  "rgba(255,255,255,0.82)", // Cristal claro, alfa leve de siempre; la barra inferior lleva el 0.94 exacto de la preview (BottomNav)
+  glassBorder: "#E4E4E7",
   overlay:  "rgba(0,0,0,0.5)",
-  iconBg:   "#F1F5F9",
-  btnBg:    "#F5F3FF",
-  btnText:  "#4B5563",
+  iconBg:   "#E4E4E7",
+  btnBg:    "#E4E4E7",
+  btnText:  "#18181B",
   tagBg:    "#FFFFFF",
   invert:   0,
 };

@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import PrivateEventChat from '../components/detail/PrivateEventChat.jsx';
 
 const T = {
-  text: '#0F1A14', sub: '#6B7280', bg: '#FFFFFF', border: '#E5E7EB', white: '#FFFFFF',
-  green: '#000000', greenL: '#F3F4F6', greenD: '#222222', card: '#FFFFFF',
+  text: '#18181B', sub: '#71717A', bg: '#FFFFFF', border: '#E4E4E7', white: '#FFFFFF',
+  green: '#000000', greenL: '#E4E4E7', greenD: '#222222', card: '#FFFFFF',
   shadow: '0 2px 16px rgba(0,0,0,.07)', dark: false,
 };
 
@@ -35,14 +35,14 @@ describe('chat del evento privado: tarjeta flotante', () => {
   it('en modo claro la tarjeta lleva el fondo del chat #F7F7F5, con borde y sombra suave', () => {
     const style = cardStyle(renderChat());
     expect(style).toContain('background:#F7F7F5');
-    expect(style).toContain('border:1px solid #E5E7EB');
+    expect(style).toContain('border:1px solid #E4E4E7');
     expect(style).toContain('border-radius:24px');
     expect(style).toContain('box-shadow:0 10px 32px rgba(15,23,42,0.10)');
   });
 
   it('la tarjeta contiene la lista de mensajes y la barra para escribir', () => {
     const html = renderChat();
-    const cardAt = html.indexOf('border:1px solid #E5E7EB;border-radius:24px');
+    const cardAt = html.indexOf('border:1px solid #E4E4E7;border-radius:24px');
     expect(cardAt).toBeGreaterThan(-1);
     // La lista de mensajes va dentro de la tarjeta, y la barra de escribir
     // después de la lista, también dentro.

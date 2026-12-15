@@ -38,10 +38,10 @@ describe('menú con textos 2 pt más grandes', () => {
 
   it('productos, descripciones y precios suben 2 pt', () => {
     expect(src).toContain("fontSize: viewMode === 'grid' ? 16 : 17, fontWeight: 800");
-    expect(src).toContain("fontSize: 15, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#6B7280'), display: '-webkit-box', WebkitLineClamp: 2,");
+    expect(src).toContain("fontSize: 15, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#71717A'), display: '-webkit-box', WebkitLineClamp: 2,");
     expect(src).toContain("fontSize: viewMode === 'grid' ? 15 : 18, fontWeight: 800, color: menuTheme ? menuTheme.primary");
     expect(src).toContain("fontSize: viewMode === 'grid' ? 13 : 15, color: '#9CA3AF', textDecoration: 'line-through'");
-    expect(src).toContain("fontSize: 14, fontWeight: 600, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#6B7280') }}>Desde</span>");
+    expect(src).toContain("fontSize: 14, fontWeight: 600, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#71717A') }}>Desde</span>");
     expect(src).toContain("fontSize: 12, fontWeight: 900, padding: '4px 8px'");
     expect(src).toContain("fontSize: 16, fontWeight: 800, color: dark ? '#FAFAFA' : '#18181B', minWidth: 24, textAlign: 'center' }}>{totalInCart}</div>");
     expect(src).toContain("fontSize: 13, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#71717A'), lineHeight: 1.5, margin: 0, fontWeight: 500 }}>\n              Aviso legal:");

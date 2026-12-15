@@ -22,7 +22,7 @@ describe('detalle del evento sin salto al abrir', () => {
   it('EventPoster reserva su espacio desde el primer pintado y lo suelta al cargar', () => {
     const src = read('../components/detail/EventPoster.jsx');
     expect(src).toContain('minHeight: sized ? 0 : 360');
-    expect(src).toContain("background: dark ? '#16233A' : '#E5E7EB'");
+    expect(src).toContain("background: dark ? '#27272A' : '#E4E4E7'");
     // La reserva se suelta con transición suave, no de golpe: así el
     // póster apaisado no deja banda gris debajo ni da un salto brusco.
     expect(src).toContain("transition: 'min-height 300ms ease'");

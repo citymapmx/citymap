@@ -340,7 +340,7 @@ export default function EventsView({ isBackground } = {}) {
     padding: "8px 16px",
     borderRadius: 9999,
     border: selected ? "none" : `1px solid ${dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}`,
-    background: selected ? (dark ? "#FFFFFF" : "#0F172A") : (dark ? "rgba(255,255,255,0.04)" : "#F8FAFC"),
+    background: selected ? (dark ? "#FFFFFF" : "#18181B") : (dark ? "rgba(255,255,255,0.04)" : "#F4F4F5"),
     color: selected ? (dark ? "#000000" : "#FFFFFF") : T.sub,
     fontWeight: selected ? 800 : 600,
     fontSize: 13,
@@ -367,7 +367,7 @@ export default function EventsView({ isBackground } = {}) {
     border: `1px solid ${T.border}`,
     borderRadius: 12,
     padding: "12px 40px 12px 14px",
-    background: dark ? "rgba(255,255,255,0.04)" : "#F8FAFC",
+    background: dark ? "rgba(255,255,255,0.04)" : "#F4F4F5",
     color: T.text,
     fontSize: 15,
     fontFamily: "inherit",
@@ -409,7 +409,7 @@ export default function EventsView({ isBackground } = {}) {
       <div role="dialog" aria-modal="true" aria-label={t("eventos_filtros", "Filtros de eventos")} className="scale-in-center" onClick={(e) => e.stopPropagation()} style={{ background: T.bg, width: "calc(100vw - 32px)", maxWidth: 460, borderRadius: 24, padding: "20px 20px calc(16px + env(safe-area-inset-bottom, 0px))", boxShadow: "0 24px 48px rgba(0,0,0,0.2)", maxHeight: "92dvh", overflowY: "auto", boxSizing: "border-box" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
           <h2 style={{ margin: 0, fontSize: 20, fontWeight: 900, color: T.text, fontFamily: "var(--heading)", letterSpacing: "-0.3px" }}>{t("eventos_filtros", "Filtros de eventos")}</h2>
-          <button onClick={() => setSheetOpen(false)} aria-label={t("eventos_cerrar_filtros", "Cerrar filtros")} style={{ width: 36, height: 36, borderRadius: "50%", border: "none", background: dark ? "rgba(255,255,255,0.08)" : "#F1F5F9", color: T.text, fontSize: 20, lineHeight: 1, cursor: "pointer" }}>×</button>
+          <button onClick={() => setSheetOpen(false)} aria-label={t("eventos_cerrar_filtros", "Cerrar filtros")} style={{ width: 36, height: 36, borderRadius: "50%", border: "none", background: dark ? "rgba(255,255,255,0.08)" : "#E4E4E7", color: T.text, fontSize: 20, lineHeight: 1, cursor: "pointer" }}>×</button>
         </div>
 
         {/* Fecha */}
@@ -429,7 +429,7 @@ export default function EventsView({ isBackground } = {}) {
               </button>
             ))}
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, border: `1px solid ${draftDate === "custom" ? T.green : T.border}`, borderRadius: 12, padding: "4px 6px 4px 14px", background: dark ? "rgba(255,255,255,0.04)" : "#F8FAFC" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, border: `1px solid ${draftDate === "custom" ? T.green : T.border}`, borderRadius: 12, padding: "4px 6px 4px 14px", background: dark ? "rgba(255,255,255,0.04)" : "#F4F4F5" }}>
             <Icon name="calendar" size={18} color={T.sub} />
             <span style={{ flex: 1, fontSize: 15, fontWeight: 600, color: T.text }}>{t("eventos_fecha_personalizada", "Fecha personalizada")}</span>
             <input type="date" value={draftCustomDate} onChange={e => { setDraftCustomDate(e.target.value); if (e.target.value) setDraftDate("custom"); }} aria-label={t("eventos_fecha_personalizada", "Fecha personalizada")} style={{ border: "none", outline: "none", background: "transparent", color: T.text, fontSize: 14, fontFamily: "inherit", maxWidth: 150, colorScheme: dark ? "dark" : "light" }} />
@@ -555,7 +555,7 @@ export default function EventsView({ isBackground } = {}) {
               pegados (ver paddings de arriba). ── */}
           <div style={{ display: "flex", gap: 8, alignItems: "stretch" }}>
           {/* Buscador por nombre o lugar (sin importar mayúsculas ni acentos) */}
-          <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, background: dark ? "rgba(255,255,255,0.06)" : "#F1F5F9", border: `1px solid ${T.border}`, borderRadius: 9999, padding: "2px 2px 2px 14px" }}>
+          <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, background: dark ? "rgba(255,255,255,0.06)" : "#E4E4E7", border: `1px solid ${T.border}`, borderRadius: 9999, padding: "2px 2px 2px 14px" }}>
             <Icon name="search" size={18} color={T.sub} />
             <input
               value={searchQuery}
@@ -587,7 +587,7 @@ export default function EventsView({ isBackground } = {}) {
               flexShrink: 0, display: "flex", alignItems: "center", gap: 6,
               borderRadius: 9999, padding: "0 12px",
               border: calendarOpen ? "none" : `1px solid ${T.border}`,
-              background: calendarOpen ? (dark ? "#FFFFFF" : "#0F172A") : (dark ? "rgba(255,255,255,0.06)" : "#F1F5F9"),
+              background: calendarOpen ? (dark ? "#FFFFFF" : "#18181B") : (dark ? "rgba(255,255,255,0.06)" : "#E4E4E7"),
               color: calendarOpen ? (dark ? "#000000" : "#FFFFFF") : T.text,
               fontSize: 13, fontWeight: 800, whiteSpace: "nowrap", cursor: "pointer", fontFamily: "inherit",
             }}
@@ -734,7 +734,7 @@ export default function EventsView({ isBackground } = {}) {
                           como una sola pieza. */}
                       <div className={newBatchIndexById?.has(ev.id) && newBatchIndexById.get(ev.id) < LOAD_MORE_ANIMATED_MAX ? 'load-more-in' : cascadeDelayById?.has(ev.id) ? 'cascade-in' : undefined} style={{ position: 'relative', ...(newBatchIndexById?.has(ev.id) && newBatchIndexById.get(ev.id) < LOAD_MORE_ANIMATED_MAX ? { animationDelay: `${loadMoreDelayS(newBatchIndexById.get(ev.id), 2)}s` } : cascadeDelayById?.has(ev.id) ? { animationDelay: `${cascadeDelayById.get(ev.id)}s` } : {}) }}>
                       <button type="button" {...tapFor(ev.id, () => handleEventTap(ev))} aria-label={`${localizedTitle(ev, lang) || 'Evento'}. ${fmtCardDate(ev)}`} className={"event-list-card" + (!dark ? " card-shine" : "")} style={{ display:'block', width:'100%', textAlign:'left', border:0, padding:0, background:'transparent', color:T.text, cursor:'pointer', fontFamily:'inherit' }}>
-                        <div style={{ aspectRatio:'5 / 7', position:'relative', overflow:'hidden', background:dark ? '#0C1424' : '#edf0f4' }}>
+                        <div style={{ aspectRatio:'5 / 7', position:'relative', overflow:'hidden', background:dark ? '#27272A' : '#edf0f4' }}>
                           {/* La foto LLENA la tarjeta (cover, PR #153): sin
                               bandas ni fondo difuminado. Un póster vertical
                               apenas recorta en la tarjeta 5:7; una foto

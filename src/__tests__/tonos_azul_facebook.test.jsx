@@ -1,5 +1,5 @@
 // Tonos de navegación (2 dic 2026, Jonathan eligió en la página
-// `tonos-para-la-navegacion`): el azul marino #0F172A se reemplaza
+// `tonos-para-la-navegacion`): el azul marino #18181B se reemplaza
 // por el Azul Facebook exacto #1877F2 en los acentos de la
 // navegación — la franja de la maniobra, la píldora del modo
 // seleccionado, la bocina, el botón «Finalizar» y el «Iniciar ruta»
@@ -58,16 +58,16 @@ describe('Tonos de navegación: azul Facebook #1877F2 en lugar del marino', () =
     expect(map()).not.toContain('background: "#1877F2", color: navT.bg');
   });
 
-  it('fuera de la navegación nada cambia: píldoras del encabezado e iconos de vidrio siguen marino', () => {
+  it('fuera de la navegación: píldoras del encabezado e iconos de vidrio en neutro B', () => {
     // Las píldoras de categorías del encabezado del mapa y el color
     // de icono de los botones de vidrio (X, ampliar) no son acentos
     // de navegación y se quedan con el marino de texto.
-    expect(map()).toContain('background: isSel ? (dark ? "#FFFFFF" : "#0F172A") : "transparent"');
-    expect(map()).toContain('const glassCircleIcon = dark ? "#F4F4F5" : "#0F172A"');
+    expect(map()).toContain('background: isSel ? (dark ? "#FFFFFF" : "#18181B") : "transparent"');
+    expect(map()).toContain('const glassCircleIcon = dark ? "#FAFAFA" : "#18181B"');
   });
 
   it('las tarjetas de navegación siguen blancas (regla de la #549)', () => {
-    expect(map()).toContain('const NAVT = { ...T, bg: "#FFFFFF", white: "#FFFFFF"');
+    expect(map()).toContain('const NAVT = { ...T, bg: "#F4F4F5", white: "#FFFFFF"');
     expect(map()).toContain('const navT = navActive ? NAVT : T;');
   });
 });

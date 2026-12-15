@@ -71,7 +71,7 @@ export default function EventNotFound() {
     <div role="dialog" aria-modal="true" aria-label={t("eventos_no_disponible", "Este evento ya no está disponible")} style={{ position: "fixed", inset: 0, background: T.bg, zIndex: 100000, overflowY: "auto", overflowX: "hidden", WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", outline: "none", fontFamily: "inherit" }}>
       <div style={{ width: "100%", maxWidth: 460, margin: "0 auto", padding: 0, display: "flex", flexDirection: "column", minHeight: "100%" }}>
         <div style={{ width: "100%", display: "flex", justifyContent: "flex-start", alignItems: "center", padding: "calc(env(safe-area-inset-top, 0px) + 12px) 16px 4px" }}>
-          <button aria-label={t("eventos_volver", "Volver")} onClick={exploreEvents} style={{ width: 44, height: 44, borderRadius: "50%", background: dark ? "rgba(255,255,255,0.08)" : "#F1F5F9", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
+          <button aria-label={t("eventos_volver", "Volver")} onClick={exploreEvents} style={{ width: 44, height: 44, borderRadius: "50%", background: dark ? "rgba(255,255,255,0.08)" : "#E4E4E7", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}>
             <Icon name="arrow_left" size={24} color={T.text} />
           </button>
         </div>

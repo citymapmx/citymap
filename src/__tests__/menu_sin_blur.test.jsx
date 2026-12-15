@@ -32,7 +32,7 @@ describe('Menú sin blur en el encabezado fijo (hallazgo #4)', () => {
 
   it('la barra fija es sólida: primera parada con estilo, sólido de hoy sin estilo', () => {
     const src = read('../components/store/BusinessStore.jsx');
-    expect(src).toContain("background: menuTheme ? menuTheme.firstColor : (dark ? '#060B14' : '#FFFFFF')");
+    expect(src).toContain("background: menuTheme ? menuTheme.firstColor : (dark ? '#18181B' : '#FFFFFF')");
   });
 
   it('las píldoras inactivas se leen sobre la primera parada en los 29 estilos (contraste >= 4.5:1)', () => {

@@ -42,7 +42,7 @@ function ItineraryItemCard({ item, T, dark, note, onEditNote, stayTimeStr }) {
           </div>
         )}
         {note && (
-          <div style={{ background: dark ? "rgba(255,255,255,0.04)" : "#F9FAFB", border: `1px solid ${T.border}`, borderRadius: 10, padding: "10px 12px", textAlign: "left" }}>
+          <div style={{ background: dark ? "rgba(255,255,255,0.04)" : "#F4F4F5", border: `1px solid ${T.border}`, borderRadius: 10, padding: "10px 12px", textAlign: "left" }}>
             <div style={{ fontSize: 10, fontWeight: 700, color: T.sub, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 }}>📝 NOTA</div>
             <div style={{ fontSize: 14, color: T.text, lineHeight: 1.5 }}>{note}</div>
             {onEditNote && (
@@ -88,7 +88,7 @@ function ItineraryItemCard({ item, T, dark, note, onEditNote, stayTimeStr }) {
           </div>
         )}
         {note && (
-          <div style={{ background: dark ? "rgba(255,255,255,0.04)" : "#F9FAFB", border: `1px solid ${T.border}`, borderRadius: 10, padding: "10px 12px", textAlign: "left" }}>
+          <div style={{ background: dark ? "rgba(255,255,255,0.04)" : "#F4F4F5", border: `1px solid ${T.border}`, borderRadius: 10, padding: "10px 12px", textAlign: "left" }}>
             <div style={{ fontSize: 10, fontWeight: 700, color: T.sub, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 4 }}>📝 NOTA</div>
             <div style={{ fontSize: 14, color: T.text, lineHeight: 1.5 }}>{note}</div>
             {onEditNote && (

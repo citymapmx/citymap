@@ -371,7 +371,7 @@ ${notes ? `*Notas:* ${notes}` : ""}
           <div style={{ width: 48, height: 48 }} />
           <div style={{ flex: 1, textAlign: "center", padding: "0 12px" }}>
             <h2 style={{ fontSize: 20, fontWeight: 900, color: T.text, margin: 0, letterSpacing: "-0.5px" }}>{config.label || t("revista_reservar", "Reservar")}</h2>
-            <div style={{ fontSize: 13, color: dark ? T.sub : "#5A6872", marginTop: 2, fontWeight: 600 }}>{biz.name}</div>
+            <div style={{ fontSize: 13, color: dark ? T.sub : "#71717A", marginTop: 2, fontWeight: 600 }}>{biz.name}</div>
           </div>
           <button onClick={onClose} style={{ background: dark ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.6)", border: dark ? "1px solid rgba(255,255,255,0.12)" : "1px solid rgba(0,0,0,0.05)", width: 40, height: 40, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0, boxShadow: "0 2px 8px rgba(0,0,0,0.04)" }}><Icon name="x" size={14} color={T.text} /></button>
         </div>
@@ -382,7 +382,7 @@ ${notes ? `*Notas:* ${notes}` : ""}
               <Icon name="check" size={32} color="#16A34A" />
             </div>
             <h3 style={{ fontSize: 18, fontWeight: 800, color: T.text, marginBottom: 8 }}>¡{config.autoApprove ? t("revista_reserva_confirmada", "Reserva Confirmada") : t("revista_solicitud_enviada", "Solicitud enviada")}!</h3>
-            <p style={{ fontSize: 14, color: dark ? T.sub : "#5A6872", marginBottom: 24, lineHeight: 1.5 }}>
+            <p style={{ fontSize: 14, color: dark ? T.sub : "#71717A", marginBottom: 24, lineHeight: 1.5 }}>
               {config.autoApprove 
                 ? t("revista_reserva_confirmada_desc", `Tu reserva para ${selectedService?.name} en ${biz.name} ha sido confirmada automáticamente. ¡Te esperan!`, {service: selectedService?.name, biz: biz.name}) 
                 : t("revista_solicitud_enviada_desc", `Hemos enviado tu solicitud a ${biz.name}. Para agilizar tu reservación, te recomendamos avisarles por WhatsApp.`, {biz: biz.name})}
@@ -393,7 +393,7 @@ ${notes ? `*Notas:* ${notes}` : ""}
             >
               <Icon name="whatsapp" size={18} color="#fff" /> {t("revista_avisar_whatsapp", "Avisar por WhatsApp")}
             </button>
-            <button onClick={onClose} style={{ width: "100%", padding: 14, background: "transparent", color: dark ? T.sub : "#5A6872", border: "none", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+            <button onClick={onClose} style={{ width: "100%", padding: 14, background: "transparent", color: dark ? T.sub : "#71717A", border: "none", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
               {t("revista_cerrar", "Cerrar")}
             </button>
           </div>
@@ -403,7 +403,7 @@ ${notes ? `*Notas:* ${notes}` : ""}
               <div>
                 {Array.isArray(config.services) && config.services.length > 0 ? (
                   <div style={{ marginBottom: 8 }}>
-                    <label style={{ display: "block", fontSize: 13, fontWeight: 800, color: dark ? T.sub : "#5A6872", marginBottom: 16, textAlign: "center", textTransform: "uppercase", letterSpacing: "0.5px" }}>{t("revista_selecciona_servicio", "1. Selecciona el servicio")}</label>
+                    <label style={{ display: "block", fontSize: 13, fontWeight: 800, color: dark ? T.sub : "#71717A", marginBottom: 16, textAlign: "center", textTransform: "uppercase", letterSpacing: "0.5px" }}>{t("revista_selecciona_servicio", "1. Selecciona el servicio")}</label>
                     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                       {config.services.map((s, i) => {
                         const isSelected = serviceId === s.id;
@@ -424,9 +424,9 @@ ${notes ? `*Notas:* ${notes}` : ""}
                           >
                             <div>
                               <div style={{ fontSize: 16, fontWeight: 800, color: isSelected ? (dark ? "#93C5FD" : "#1E3A8A") : T.text, marginBottom: 6 }}>{s.name}</div>
-                              <div style={{ fontSize: 13, color: isSelected ? (dark ? "#93C5FD" : "#2563EB") : (dark ? T.sub : "#64748B"), display: "flex", gap: 12, fontWeight: 600 }}>
-                                {s.durationMin && <span style={{ display: "flex", alignItems: "center", gap: 4 }}><Icon name="clock" size={14} color={isSelected ? (dark ? "#93C5FD" : "#2563EB") : (dark ? T.sub : "#94A3B8")} />{formatDuration(s.durationMin)}</span>}
-                                {s.price && s.price !== "0" && <span style={{ display: "flex", alignItems: "center", gap: 4 }}><Icon name="credit-card" size={14} color={isSelected ? (dark ? "#93C5FD" : "#2563EB") : (dark ? T.sub : "#94A3B8")} />${s.price}</span>}
+                              <div style={{ fontSize: 13, color: isSelected ? (dark ? "#93C5FD" : "#2563EB") : (dark ? T.sub : "#71717A"), display: "flex", gap: 12, fontWeight: 600 }}>
+                                {s.durationMin && <span style={{ display: "flex", alignItems: "center", gap: 4 }}><Icon name="clock" size={14} color={isSelected ? (dark ? "#93C5FD" : "#2563EB") : (dark ? T.sub : "#A1A1AA")} />{formatDuration(s.durationMin)}</span>}
+                                {s.price && s.price !== "0" && <span style={{ display: "flex", alignItems: "center", gap: 4 }}><Icon name="credit-card" size={14} color={isSelected ? (dark ? "#93C5FD" : "#2563EB") : (dark ? T.sub : "#A1A1AA")} />${s.price}</span>}
                               </div>
                             </div>
                             <div style={{
@@ -445,7 +445,7 @@ ${notes ? `*Notas:* ${notes}` : ""}
                     </div>
                   </div>
                 ) : (
-                  <div style={{ padding: "30px 20px", textAlign: "center", color: dark ? T.sub : "#5A6872", background: dark ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.5)", borderRadius: 20, border: dark ? "1px solid rgba(255,255,255,0.08)" : "1px solid rgba(255,255,255,0.5)" }}>
+                  <div style={{ padding: "30px 20px", textAlign: "center", color: dark ? T.sub : "#71717A", background: dark ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.5)", borderRadius: 20, border: dark ? "1px solid rgba(255,255,255,0.08)" : "1px solid rgba(255,255,255,0.5)" }}>
                     <div style={{ display: "flex", justifyContent: "center", marginBottom: 12 }}>
                       <div style={{ width: 48, height: 48, borderRadius: "50%", background: dark ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.8)", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 12px rgba(0,0,0,0.05)" }}>
                         <Icon name="calendar" size={24} color={dark ? T.sub : "#9CA3AF"} />
@@ -461,7 +461,7 @@ ${notes ? `*Notas:* ${notes}` : ""}
             {/* 2. Fecha y Hora */}
             {step === 2 && (
               <m.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3 }}>
-                <label style={{ display: "block", fontSize: 13, fontWeight: 800, color: dark ? T.sub : "#5A6872", marginBottom: 16, textAlign: "center", textTransform: "uppercase", letterSpacing: "0.5px" }}>{t("revista_selecciona_fecha_hora", "2. Selecciona Fecha y Hora")}</label>
+                <label style={{ display: "block", fontSize: 13, fontWeight: 800, color: dark ? T.sub : "#71717A", marginBottom: 16, textAlign: "center", textTransform: "uppercase", letterSpacing: "0.5px" }}>{t("revista_selecciona_fecha_hora", "2. Selecciona Fecha y Hora")}</label>
                 
                 {/* Month Label */}
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, padding: "0 4px" }}>
@@ -484,22 +484,22 @@ ${notes ? `*Notas:* ${notes}` : ""}
                         onClick={() => setDate(localDate)}
                         style={{
                           flexShrink: 0, width: 64, height: 84, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", borderRadius: 24,
-                          border: isSelected ? (dark ? "2px solid #F4F4F5" : "2px solid #0F1A14") : (dark ? "2px solid rgba(255,255,255,0.15)" : "2px solid rgba(15,26,20,0.15)"),
-                          background: isSelected ? (dark ? "#F4F4F5" : "#0F1A14") : T.white,
+                          border: isSelected ? (dark ? "2px solid #FAFAFA" : "2px solid #18181B") : (dark ? "2px solid rgba(255,255,255,0.15)" : "2px solid rgba(15,26,20,0.15)"),
+                          background: isSelected ? (dark ? "#FAFAFA" : "#18181B") : T.white,
                           color: isSelected ? (dark ? "#18181B" : "#fff") : T.text, cursor: "pointer",
                           transition: "background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), color 0.3s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
                           boxShadow: "none",
                           transform: isSelected ? "scale(1.05)" : "scale(1)"
                         }}
                       >
-                        <span style={{ fontSize: 13, fontWeight: 700, color: isSelected ? (dark ? "rgba(24,24,27,0.7)" : "rgba(255,255,255,0.8)") : (dark ? T.sub : "#64748B"), marginBottom: 6 }}>{formatDayName(d)}</span>
+                        <span style={{ fontSize: 13, fontWeight: 700, color: isSelected ? (dark ? "rgba(24,24,27,0.7)" : "rgba(255,255,255,0.8)") : (dark ? T.sub : "#71717A"), marginBottom: 6 }}>{formatDayName(d)}</span>
                         <span style={{ fontSize: 20, fontWeight: 900 }}>{d.getDate()}</span>
                       </m.button>
                     );
                   })}
                 </div>
 
-                <div style={{ fontSize: 12, color: dark ? T.sub : "#64748B", textAlign: "center", paddingBottom: 16, borderBottom: dark ? "1px solid rgba(255,255,255,0.08)" : "1px solid rgba(0,0,0,0.05)", marginBottom: 16, fontWeight: 600 }}>{t("revista_horas_local", "Las horas se muestran en tu horario local")}</div>
+                <div style={{ fontSize: 12, color: dark ? T.sub : "#71717A", textAlign: "center", paddingBottom: 16, borderBottom: dark ? "1px solid rgba(255,255,255,0.08)" : "1px solid rgba(0,0,0,0.05)", marginBottom: 16, fontWeight: 600 }}>{t("revista_horas_local", "Las horas se muestran en tu horario local")}</div>
 
                 <div style={{ minHeight: 260 }}>
                   {date && (
@@ -534,7 +534,7 @@ ${notes ? `*Notas:* ${notes}` : ""}
                             onClick={() => setTime(slot.time)}
                             style={{
                               width: "100%", padding: "14px 8px",
-                              border: time === slot.time ? (dark ? "2px solid #F4F4F5" : "2px solid #0F1A14") : !slot.available ? (dark ? "2px solid rgba(255,255,255,0.06)" : "2px solid rgba(0,0,0,0.03)") : (dark ? "2px solid rgba(255,255,255,0.15)" : "2px solid rgba(15,26,20,0.15)"),
+                              border: time === slot.time ? (dark ? "2px solid #FAFAFA" : "2px solid #18181B") : !slot.available ? (dark ? "2px solid rgba(255,255,255,0.06)" : "2px solid rgba(0,0,0,0.03)") : (dark ? "2px solid rgba(255,255,255,0.15)" : "2px solid rgba(15,26,20,0.15)"),
                               borderRadius: 18,
                               background: time === slot.time ? T.white : !slot.available ? (dark ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.02)") : T.white,
                               display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", gap: 4,
@@ -551,7 +551,7 @@ ${notes ? `*Notas:* ${notes}` : ""}
                             {time === slot.time ? (
                               <span style={{ fontSize: 11, fontWeight: 800, color: dark ? "#4ADE80" : "#10B981" }}>{t("revista_elegido", "Elegido")}</span>
                             ) : (
-                              <span style={{ fontSize: 11, color: !slot.available ? (dark ? "#52525B" : "#D1D5DB") : (dark ? T.sub : "#64748B"), fontWeight: 600 }}>
+                              <span style={{ fontSize: 11, color: !slot.available ? (dark ? "#52525B" : "#D1D5DB") : (dark ? T.sub : "#71717A"), fontWeight: 600 }}>
                                 {formatTimeRange(slot.time).split(" - ")[1]}
                               </span>
                             )}
@@ -572,22 +572,22 @@ ${notes ? `*Notas:* ${notes}` : ""}
             {/* 3. Datos Personales */}
             {step === 3 && (
               <m.div initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3 }}>
-                <label style={{ display: "block", fontSize: 13, fontWeight: 800, color: dark ? T.sub : "#5A6872", marginBottom: 20, textAlign: "center", textTransform: "uppercase", letterSpacing: "0.5px" }}>{t("revista_tus_datos", "3. Tus Datos")}</label>
+                <label style={{ display: "block", fontSize: 13, fontWeight: 800, color: dark ? T.sub : "#71717A", marginBottom: 20, textAlign: "center", textTransform: "uppercase", letterSpacing: "0.5px" }}>{t("revista_tus_datos", "3. Tus Datos")}</label>
                 
                 <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                   <div>
                     <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: T.text, marginBottom: 6, letterSpacing: "0.5px" }}>{t("revista_nombre_completo", "Nombre completo *")}</label>
-                    <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder={t("revista_ej_nombre", "Ej: Carlos Slim")} style={{ width: "100%", padding: "16px", border: dark ? "2px solid rgba(255,255,255,0.15)" : "2px solid rgba(15,26,20,0.15)", borderRadius: 16, fontSize: 15, background: T.white, color: T?.text || "#0F1A14", colorScheme: dark ? "dark" : "light", fontFamily: "inherit", fontWeight: 600, boxShadow: "none", outline: "none", transition: "all 0.2s" }} onFocus={e => e.target.style.border = dark ? "2px solid #F4F4F5" : "2px solid #0F1A14"} onBlur={e => e.target.style.border = dark ? "2px solid rgba(255,255,255,0.15)" : "2px solid rgba(15,26,20,0.15)"} required />
+                    <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder={t("revista_ej_nombre", "Ej: Carlos Slim")} style={{ width: "100%", padding: "16px", border: dark ? "2px solid rgba(255,255,255,0.15)" : "2px solid rgba(15,26,20,0.15)", borderRadius: 16, fontSize: 15, background: T.white, color: T?.text || "#18181B", colorScheme: dark ? "dark" : "light", fontFamily: "inherit", fontWeight: 600, boxShadow: "none", outline: "none", transition: "all 0.2s" }} onFocus={e => e.target.style.border = dark ? "2px solid #FAFAFA" : "2px solid #18181B"} onBlur={e => e.target.style.border = dark ? "2px solid rgba(255,255,255,0.15)" : "2px solid rgba(15,26,20,0.15)"} required />
                   </div>
 
                   <div>
                     <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: T.text, marginBottom: 6, letterSpacing: "0.5px" }}>{t("revista_telefono_whatsapp", "Teléfono / WhatsApp *")}</label>
-                    <input type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder={t("revista_ej_telefono", "Ej: 311 123 4567")} style={{ width: "100%", padding: "16px", border: dark ? "2px solid rgba(255,255,255,0.15)" : "2px solid rgba(15,26,20,0.15)", borderRadius: 16, fontSize: 15, background: T.white, color: T?.text || "#0F1A14", colorScheme: dark ? "dark" : "light", fontFamily: "inherit", fontWeight: 600, boxShadow: "none", outline: "none", transition: "all 0.2s" }} onFocus={e => e.target.style.border = dark ? "2px solid #F4F4F5" : "2px solid #0F1A14"} onBlur={e => e.target.style.border = dark ? "2px solid rgba(255,255,255,0.15)" : "2px solid rgba(15,26,20,0.15)"} required />
+                    <input type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder={t("revista_ej_telefono", "Ej: 311 123 4567")} style={{ width: "100%", padding: "16px", border: dark ? "2px solid rgba(255,255,255,0.15)" : "2px solid rgba(15,26,20,0.15)", borderRadius: 16, fontSize: 15, background: T.white, color: T?.text || "#18181B", colorScheme: dark ? "dark" : "light", fontFamily: "inherit", fontWeight: 600, boxShadow: "none", outline: "none", transition: "all 0.2s" }} onFocus={e => e.target.style.border = dark ? "2px solid #FAFAFA" : "2px solid #18181B"} onBlur={e => e.target.style.border = dark ? "2px solid rgba(255,255,255,0.15)" : "2px solid rgba(15,26,20,0.15)"} required />
                   </div>
 
                   <div>
                     <label style={{ display: "block", fontSize: 12, fontWeight: 800, color: T.text, marginBottom: 6, letterSpacing: "0.5px" }}>{t("revista_notas_adicionales", "Notas Adicionales")}</label>
-                    <textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder={t("revista_ej_notas", "Ej: Alergias, celebrar un cumpleaños...")} rows={2} style={{ width: "100%", padding: "16px", border: dark ? "2px solid rgba(255,255,255,0.15)" : "2px solid rgba(15,26,20,0.15)", borderRadius: 16, fontSize: 15, background: T.white, color: T?.text || "#0F1A14", colorScheme: dark ? "dark" : "light", fontFamily: "inherit", fontWeight: 600, boxShadow: "none", outline: "none", transition: "all 0.2s", resize: "none" }} onFocus={e => e.target.style.border = dark ? "2px solid #F4F4F5" : "2px solid #0F1A14"} onBlur={e => e.target.style.border = dark ? "2px solid rgba(255,255,255,0.15)" : "2px solid rgba(15,26,20,0.15)"} />
+                    <textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder={t("revista_ej_notas", "Ej: Alergias, celebrar un cumpleaños...")} rows={2} style={{ width: "100%", padding: "16px", border: dark ? "2px solid rgba(255,255,255,0.15)" : "2px solid rgba(15,26,20,0.15)", borderRadius: 16, fontSize: 15, background: T.white, color: T?.text || "#18181B", colorScheme: dark ? "dark" : "light", fontFamily: "inherit", fontWeight: 600, boxShadow: "none", outline: "none", transition: "all 0.2s", resize: "none" }} onFocus={e => e.target.style.border = dark ? "2px solid #FAFAFA" : "2px solid #18181B"} onBlur={e => e.target.style.border = dark ? "2px solid rgba(255,255,255,0.15)" : "2px solid rgba(15,26,20,0.15)"} />
                   </div>
                 </div>
 
@@ -620,7 +620,7 @@ ${notes ? `*Notas:* ${notes}` : ""}
                   type="button" 
                   disabled={(step === 1 && !serviceId) || (step === 2 && (!date || !time))}
                   onClick={() => setStep(step + 1)} 
-                  style={{ padding: "12px 24px", background: (step === 1 && !serviceId) || (step === 2 && (!date || !time)) ? (dark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.05)") : (dark ? "#F4F4F5" : "#0F1A14"), border: "none", borderRadius: 20, fontSize: 14, fontWeight: 800, color: (step === 1 && !serviceId) || (step === 2 && (!date || !time)) ? (dark ? "#71717A" : "#9CA3AF") : (dark ? "#18181B" : "#fff"), cursor: (step === 1 && !serviceId) || (step === 2 && (!date || !time)) ? "not-allowed" : "pointer", display: "flex", alignItems: "center", gap: 6, boxShadow: "none", transition: "all 0.2s" }}
+                  style={{ padding: "12px 24px", background: (step === 1 && !serviceId) || (step === 2 && (!date || !time)) ? (dark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.05)") : (dark ? "#FAFAFA" : "#18181B"), border: "none", borderRadius: 20, fontSize: 14, fontWeight: 800, color: (step === 1 && !serviceId) || (step === 2 && (!date || !time)) ? (dark ? "#71717A" : "#9CA3AF") : (dark ? "#18181B" : "#fff"), cursor: (step === 1 && !serviceId) || (step === 2 && (!date || !time)) ? "not-allowed" : "pointer", display: "flex", alignItems: "center", gap: 6, boxShadow: "none", transition: "all 0.2s" }}
                 >
                   {t("revista_siguiente", "Siguiente")} <Icon name="chevron-right" size={16} color={(step === 1 && !serviceId) || (step === 2 && (!date || !time)) ? (dark ? "#71717A" : "#9CA3AF") : (dark ? "#18181B" : "#fff")} />
                 </button>

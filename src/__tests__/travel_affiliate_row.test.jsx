@@ -3,7 +3,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import TravelAffiliateRow from '../components/home/TravelAffiliateRow.jsx';
 
-const T = { border: '#e5e7eb', text: '#111111' };
+const T = { border: '#E4E4E7', text: '#111111' };
 
 const EXPECTED = [
   { label: 'Autos', href: 'https://expedia.stay22.com/citymapmx/LeK8DFMnTC' },

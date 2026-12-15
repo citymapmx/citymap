@@ -144,7 +144,7 @@ export default function MenuStyleDesigner({ business, onClose, onSaved, T }) {
             </div>
             <div style={{ display: 'flex', gap: 8, padding: '8px 14px 2px' }}>
               <span style={{ background: theme ? theme.primary : '#111111', color: theme ? theme.onPrimary : '#FFFFFF', padding: '5px 11px', borderRadius: 16, fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>Todos</span>
-              <span style={{ background: theme ? menuHexAlpha(theme.text, '1A') : '#F3F4F6', color: theme ? theme.text : '#111111', padding: '5px 11px', borderRadius: 16, fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>
+              <span style={{ background: theme ? menuHexAlpha(theme.text, '1A') : '#E4E4E7', color: theme ? theme.text : '#111111', padding: '5px 11px', borderRadius: 16, fontSize: 12, fontWeight: 700, textTransform: 'uppercase' }}>
                 {previewCats[0]?.name || 'Tostadas'}
               </span>
             </div>
@@ -158,11 +158,11 @@ export default function MenuStyleDesigner({ business, onClose, onSaved, T }) {
               <div key={cat.id} style={{ padding: '6px 14px 10px' }}>
                 <div style={{ fontSize: 13, fontWeight: 800, textTransform: 'uppercase', color: theme ? theme.primary : '#EF4444', marginBottom: 3 }}>{cat.name}</div>
                 {cat.store_products.map((p) => (
-                  <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '7px 0', borderBottom: `1px solid ${theme ? menuHexAlpha(theme.text, '26') : '#E5E7EB'}` }}>
+                  <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '7px 0', borderBottom: `1px solid ${theme ? menuHexAlpha(theme.text, '26') : '#E4E4E7'}` }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontSize: 13, fontWeight: 800, textTransform: 'uppercase', color: theme ? theme.text : '#111111' }}>{p.name}</div>
                       {p.description && (
-                        <div style={{ fontSize: 11, color: theme ? menuHexAlpha(theme.text, 'B3') : '#6B7280', lineHeight: 1.35, marginTop: 1 }}>{p.description}</div>
+                        <div style={{ fontSize: 11, color: theme ? menuHexAlpha(theme.text, 'B3') : '#71717A', lineHeight: 1.35, marginTop: 1 }}>{p.description}</div>
                       )}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
@@ -210,7 +210,7 @@ export default function MenuStyleDesigner({ business, onClose, onSaved, T }) {
             vista previa se actualiza al instante, como con los estilos. */}
         <div>
           <div style={{ fontSize: 12, fontWeight: 800, color: t.sub, marginBottom: 12, textTransform: 'uppercase', letterSpacing: 0.5 }}>O personalizar colores exactos</div>
-          <div style={{ background: '#F1F5F9', borderRadius: 20, padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div style={{ background: '#E4E4E7', borderRadius: 20, padding: 16, display: 'flex', flexDirection: 'column', gap: 16 }}>
             {[
               { field: 'bg', label: 'Fondo', value: custom?.bg || customFromTheme(theme).bg },
               { field: 'primary', label: 'Botón', value: custom?.primary || customFromTheme(theme).primary },
@@ -218,7 +218,7 @@ export default function MenuStyleDesigner({ business, onClose, onSaved, T }) {
               <div key={field}>
                 <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 8 }}>
                   <span style={{ fontSize: 12, fontWeight: 800, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 }}>{label}</span>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: '#64748B', fontFamily: 'monospace' }}>{value}</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: '#71717A', fontFamily: 'monospace' }}>{value}</span>
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                   {/* Básicos primero: muestras rápidas. */}
@@ -230,7 +230,7 @@ export default function MenuStyleDesigner({ business, onClose, onSaved, T }) {
                       aria-label={`Color básico ${basic.label} para ${label}`}
                       aria-pressed={value === basic.hex}
                       title={`${basic.label} (${basic.hex})`}
-                      style={{ width: 30, height: 30, borderRadius: '50%', background: basic.hex, border: value === basic.hex ? `2px solid #0F172A` : `1px solid #CBD5E1`, boxShadow: value === basic.hex ? '0 0 0 2px #FFFFFF, 0 0 0 4px #0F172A' : 'none', cursor: 'pointer', padding: 0, flexShrink: 0 }}
+                      style={{ width: 30, height: 30, borderRadius: '50%', background: basic.hex, border: value === basic.hex ? `2px solid #18181B` : `1px solid #CBD5E1`, boxShadow: value === basic.hex ? '0 0 0 2px #FFFFFF, 0 0 0 4px #18181B' : 'none', cursor: 'pointer', padding: 0, flexShrink: 0 }}
                     />
                   ))}
                   {/* Selector exacto: el círculo muestra el color actual. */}
@@ -247,7 +247,7 @@ export default function MenuStyleDesigner({ business, onClose, onSaved, T }) {
               </div>
             ))}
             {custom && (
-              <div style={{ fontSize: 11, color: '#64748B', lineHeight: 1.5, textAlign: 'center' }}>
+              <div style={{ fontSize: 11, color: '#71717A', lineHeight: 1.5, textAlign: 'center' }}>
                 Personalizado: el fondo es un degradado de tu color y el texto se ajusta solo para leerse bien.
               </div>
             )}

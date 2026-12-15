@@ -18,7 +18,7 @@ import AgendaEventos from '../components/favoritos/AgendaEventos.jsx';
 
 const T = {
   text: '#111', sub: '#666', bg: '#fff', white: '#fff', border: '#ddd',
-  red: '#DC2626', gold: '#B8872A', green: '#000', greenL: '#F3F4F6',
+  red: '#DC2626', gold: '#B8872A', green: '#000', greenL: '#E4E4E7',
   shadow: 'none', dark: false,
 };
 

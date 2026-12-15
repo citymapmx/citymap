@@ -197,7 +197,7 @@ export default function MapCompass({ map, location, navMode = false, heading = n
 
   return <>
     <style>{`.citymap-direction-cone svg{transition:transform 160ms linear;transform-origin:48px 48px}@media(prefers-reduced-motion:reduce){.citymap-direction-cone svg{transition:none}}`}</style>
-    {messages[status] && <div role="status" style={{ position: 'absolute', right: 66, bottom, maxWidth: 'min(260px, calc(100% - 85px))', padding: '10px 12px', background: '#fff', color: '#334155', borderRadius: 12, fontSize: 12, lineHeight: 1.4, boxShadow: '0 3px 16px #0002', zIndex: 10 }}>{messages[status]}</div>}
+    {messages[status] && <div role="status" style={{ position: 'absolute', right: 66, bottom, maxWidth: 'min(260px, calc(100% - 85px))', padding: '10px 12px', background: '#fff', color: '#3F3F46', borderRadius: 12, fontSize: 12, lineHeight: 1.4, boxShadow: '0 3px 16px #0002', zIndex: 10 }}>{messages[status]}</div>}
     {/* La subida al aparecer la barra de ruta va por transform, no
         animando `bottom` (14 dic 2026, parpadeo de botones blancos al
         seleccionar un pin): bottom es layout + repintado de sombra

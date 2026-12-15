@@ -14,10 +14,10 @@ describe('ThreeDots', () => {
   });
 
   it('respects size and color props', () => {
-    const html = renderToStaticMarkup(<ThreeDots size={12} color="#0F172A" />);
+    const html = renderToStaticMarkup(<ThreeDots size={12} color="#18181B" />);
     expect(html).toContain('width:12px');
     expect(html).toContain('height:12px');
-    expect(html).toContain('background:#0F172A');
+    expect(html).toContain('background:#18181B');
   });
 
   it('keeps the dots still when the user prefers reduced motion', () => {

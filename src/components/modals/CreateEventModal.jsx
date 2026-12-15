@@ -252,7 +252,7 @@ export default function CreateEventModal({ showCreateEvent, setShowCreateEvent }
                           padding: "6px 12px",
                           borderRadius: 9999,
                           border: isSelected ? "none" : `1.5px solid ${T.border}`,
-                          background: isSelected ? (dark ? "#FFFFFF" : "#0F172A") : (dark ? "rgba(255,255,255,0.06)" : "#F8FAFC"),
+                          background: isSelected ? (dark ? "#FFFFFF" : "#18181B") : (dark ? "rgba(255,255,255,0.06)" : "#F4F4F5"),
                           color: isSelected ? (dark ? "#000000" : "#FFFFFF") : T.text,
                           fontSize: 12,
                           fontWeight: isSelected ? 800 : 600,
@@ -294,7 +294,7 @@ export default function CreateEventModal({ showCreateEvent, setShowCreateEvent }
                   {!showManualAddr && (
                     <button
                       onClick={(e) => { e.preventDefault(); setShowManualAddr(true); }}
-                      style={{ background: "transparent", border: "none", color: dark ? "#4ADE80" : "#1A7A5E", fontWeight: 700, fontSize: 11, cursor: "pointer", padding: 0 }}
+                      style={{ background: "transparent", border: "none", color: dark ? "#4ADE80" : "#18181B", fontWeight: 700, fontSize: 11, cursor: "pointer", padding: 0 }}
                     >
                       {t('modal_ingresar_manual', '¿Ingresar manual?')}
                     </button>

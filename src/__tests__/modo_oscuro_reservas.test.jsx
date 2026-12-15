@@ -19,14 +19,14 @@ import ScheduleManagerModal from '../components/ScheduleManagerModal.jsx';
 // deshabilitado se dejan como estaban, a propósito.
 // Hallazgo 2 (ScheduleManagerModal, vive en src/components/, no en
 // src/components/modals/): hoja fija #fff con pestañas e inputs
-// mezclando T.* — la fecha iba con fondo #F9FAFB + T.text y las horas
+// mezclando T.* — la fecha iba con fondo #F4F4F5 + T.text y las horas
 // con #fff + T.text (invisibles en oscuro). Toda la hoja pasa a
 // variante oscura, igual que el modal de reservar.
 // Hallazgo 3 (DetailView 1046/1058): los fallbacks «Cargando
 // reservaciones…» / «Cargando…» eran caja #fff con texto sin color
 // explícito (heredaba var(--text), #A1A1AA en oscuro, 2,56:1).
 // Hallazgo 4 (PrivateEventRsvp, encontrado al verificar la ficha):
-// la píldora «No voy» mezclaba fondo fijo claro (#F1F5F9) con texto
+// la píldora «No voy» mezclaba fondo fijo claro (#E4E4E7) con texto
 // del tema (T.sub, #A1A1AA en oscuro, ~2,2:1) y el input del nombre
 // no tenía estilo propio (dependía del UA y del color-scheme del SO).
 
@@ -60,8 +60,8 @@ function ratio(fg, bg) {
   const [l1, l2] = [lum(fg), lum(bg)].sort((x, y) => y - x);
   return (l1 + 0.05) / (l2 + 0.05);
 }
-const DARK_CARD = '#0C1424'; // T.white / T.card en oscuro
-const DARK_BG = '#060B14'; // T.bg en oscuro
+const DARK_CARD = '#27272A'; // T.white / T.card en oscuro
+const DARK_BG = '#18181B'; // T.bg en oscuro
 
 const BIZ_RESERVA = {
   id: 'biz-1',
@@ -100,16 +100,16 @@ const renderAgenda = (dark) => {
 describe('contraste ≥ 4.5:1 en las parejas que toca este lote', () => {
   it('oscuro: texto, avisos y seleccionados sobre la tarjeta oscura', () => {
     const pairs = [
-      ['texto principal', '#F4F4F5', DARK_CARD],
+      ['texto principal', '#FAFAFA', DARK_CARD],
       ['texto secundario', '#A1A1AA', DARK_CARD],
       ['texto secundario sobre la franja de pestañas', '#A1A1AA', DARK_BG],
       ['aviso rojo', '#FCA5A5', blend('rgba(220,38,38,0.15)', DARK_CARD)],
       ['servicio seleccionado', '#93C5FD', blend('rgba(92,164,255,0.15)', DARK_CARD)],
       ['día completo', '#93C5FD', blend('rgba(92,164,255,0.12)', DARK_CARD)],
       ['Elegido', '#4ADE80', DARK_CARD],
-      ['día seleccionado', '#18181B', '#F4F4F5'],
-      ['botón Siguiente / Guardar', '#18181B', '#F4F4F5'],
-      ['input de fecha', '#F4F4F5', blend('rgba(255,255,255,0.06)', DARK_CARD)],
+      ['día seleccionado', '#18181B', '#FAFAFA'],
+      ['botón Siguiente / Guardar', '#18181B', '#FAFAFA'],
+      ['input de fecha', '#FAFAFA', blend('rgba(255,255,255,0.06)', DARK_CARD)],
       ['hora bloqueada', '#F87171', blend('rgba(220,38,38,0.12)', DARK_CARD)],
     ];
     for (const [label, fg, bg] of pairs) {
@@ -119,9 +119,9 @@ describe('contraste ≥ 4.5:1 en las parejas que toca este lote', () => {
 
   it('claro: las parejas que ya existían siguen ≥ 4.5:1', () => {
     const pairs = [
-      ['título', '#0F1A14', '#FFFFFF'],
-      ['texto secundario', '#5A6872', '#FFFFFF'],
-      ['texto terciario', '#64748B', '#FFFFFF'],
+      ['título', '#18181B', '#FFFFFF'],
+      ['texto secundario', '#71717A', '#FFFFFF'],
+      ['texto terciario', '#71717A', '#FFFFFF'],
       ['aviso rojo', '#991B1B', blend('rgba(254,226,226,0.8)', '#FFFFFF')],
       ['servicio seleccionado', '#1E3A8A', '#EFF6FF'],
       ['meta seleccionada', '#2563EB', '#EFF6FF'],
@@ -135,8 +135,8 @@ describe('contraste ≥ 4.5:1 en las parejas que toca este lote', () => {
 describe('BookingModal: variante oscura completa', () => {
   it('en oscuro el panel y la tarjeta de servicio usan el fondo del tema', () => {
     const html = renderBooking(true);
-    expect(html).toContain('background:#0C1424');
-    expect(html).toContain('color:#F4F4F5');
+    expect(html).toContain('background:#27272A');
+    expect(html).toContain('color:#FAFAFA');
     // Nada del panel queda en blanco fijo con texto oscuro fijo.
     expect(html).not.toContain('background:#ffffff');
   });
@@ -144,8 +144,8 @@ describe('BookingModal: variante oscura completa', () => {
   it('en claro se ve exacto como antes (sin regresión)', () => {
     const html = renderBooking(false);
     expect(html).toContain('background:#FFFFFF');
-    expect(html).toContain('color:#0F1A14');
-    expect(html).toContain('color:#64748B');
+    expect(html).toContain('color:#18181B');
+    expect(html).toContain('color:#71717A');
     // La tarjeta seleccionada (#EFF6FF / #1E3A8A) solo se pinta con un
     // servicio elegido, que el render estático no tiene: se verifica
     // en fuente, en la rama clara del ternario.
@@ -156,10 +156,10 @@ describe('BookingModal: variante oscura completa', () => {
 
   it('los 3 inputs (nombre/teléfono/notas) llevan fondo y texto del tema', () => {
     const src = read('../components/BookingModal.jsx');
-    expect(src).toContain('background: T.white, color: T?.text || "#0F1A14", colorScheme: dark ? "dark" : "light"');
+    expect(src).toContain('background: T.white, color: T?.text || "#18181B", colorScheme: dark ? "dark" : "light"');
     expect(src).not.toContain('background: "#ffffff", color: T?.text');
     // El foco también es del tema (antes volvía al borde oscuro fijo).
-    expect(src).toContain('onFocus={e => e.target.style.border = dark ? "2px solid #F4F4F5" : "2px solid #0F1A14"}');
+    expect(src).toContain('onFocus={e => e.target.style.border = dark ? "2px solid #FAFAFA" : "2px solid #18181B"}');
   });
 
   it('el botón de WhatsApp se deja como marca (excepción documentada)', () => {
@@ -171,10 +171,10 @@ describe('BookingModal: variante oscura completa', () => {
 describe('ScheduleManagerModal: hoja completa a variante oscura', () => {
   it('en oscuro la hoja, el input de fecha y las horas usan el tema', () => {
     const html = renderAgenda(true);
-    expect(html).toContain('background:#0C1424');
+    expect(html).toContain('background:#27272A');
     // Input de fecha: fondo tenue + texto del tema + color-scheme oscuro.
     expect(html).toContain('background:rgba(255,255,255,0.06)');
-    expect(html).toContain('color:#F4F4F5');
+    expect(html).toContain('color:#FAFAFA');
     expect(html).toContain('color-scheme:dark');
     expect(html).not.toContain('background:#F9FAFB');
     expect(html).not.toContain('background:#fff');
@@ -183,21 +183,21 @@ describe('ScheduleManagerModal: hoja completa a variante oscura', () => {
   it('en claro se ve exacto como antes (sin regresión)', () => {
     const html = renderAgenda(false);
     expect(html).toContain('background:#FFFFFF');
-    expect(html).toContain('background:#F9FAFB');
-    expect(html).toContain('color:#0F1A14');
+    expect(html).toContain('background:#F4F4F5');
+    expect(html).toContain('color:#18181B');
     expect(html).toContain('color-scheme:light');
   });
 
   it('los inputs de hora llevan fondo y texto del tema', () => {
     const src = read('../components/ScheduleManagerModal.jsx');
-    expect(src).toContain('background: T.white, color: T.text || "#0F1A14", colorScheme: dark ? "dark" : "light"');
+    expect(src).toContain('background: T.white, color: T.text || "#18181B", colorScheme: dark ? "dark" : "light"');
     expect(src).not.toContain('background: "#fff", color: T.text');
     expect(src).not.toContain('background: "#F9FAFB", color: T.text');
   });
 
   it('el botón Guardar invierte en oscuro (texto oscuro sobre claro)', () => {
     const src = read('../components/ScheduleManagerModal.jsx');
-    expect(src).toContain('background: dark ? "#F4F4F5" : "#0F1A14", color: dark ? "#18181B" : "#fff"');
+    expect(src).toContain('background: dark ? "#FAFAFA" : "#18181B", color: dark ? "#18181B" : "#fff"');
   });
 });
 
@@ -217,10 +217,10 @@ describe('DetailView: fallbacks de carga con color explícito', () => {
 describe('PrivateEventRsvp: píldora «No voy» e input del nombre', () => {
   it('la píldora «No voy» ya no mezcla fondo fijo claro con texto del tema', () => {
     const src = read('../components/detail/PrivateEventRsvp.jsx');
-    expect(src).toContain("(dark ? 'rgba(255,255,255,0.06)' : '#F1F5F9')");
+    expect(src).toContain("(dark ? 'rgba(255,255,255,0.06)' : '#E4E4E7')");
     // La de «Quizás» es una isla completa (fondo y texto fijos, 5,9:1)
     // y se deja como está.
-    expect(src).toContain("row.status === 'quizas' ? '#FEF3C7' : (dark ? 'rgba(255,255,255,0.06)' : '#F1F5F9')");
+    expect(src).toContain("row.status === 'quizas' ? '#FEF3C7' : (dark ? 'rgba(255,255,255,0.06)' : '#E4E4E7')");
   });
 
   it('el input del nombre lleva fondo, texto y borde del tema', () => {
