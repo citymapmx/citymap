@@ -59,7 +59,10 @@ export async function handleMyOrders(req, res) {
     if (!ordersRes.ok) throw new Error(`PostgREST ${ordersRes.status}`);
     const rows = await ordersRes.json();
     const mine = (Array.isArray(rows) ? rows : [])
-      .filter((row) => orderCustomerUserId(row?.notes) === uid);
+      .filter((row) => orderCustomerUserId(row?.notes) === uid)
+      // Pedido borrado por el negocio (borrado=1 en el marcador,
+      // cuando la RLS no permite DELETE): tampoco sale en Mis pedidos.
+      .filter((row) => !/\bborrado=1\b/.test(String(row?.notes || '')));
 
     // Nombre y ciudad del negocio para pintar cada pedido sin que el
     // cliente tenga que cruzar ids a mano.

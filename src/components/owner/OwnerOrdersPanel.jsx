@@ -12,9 +12,11 @@ import {
   canTransitionOrder,
   countNewOrders,
   countOrdersByStatus,
+  deleteOwnerOrder,
   fetchOwnerOrders,
   formatOrderDateTime,
   formatOrderMoney,
+  formatOrderTime,
   groupCustomers,
   isMissingOrdersTableError,
   summarizeDayOrders,
@@ -25,6 +27,11 @@ import {
 } from '../../lib/newOrderAlert.js';
 import { searchMatches } from '../../lib/utils.js';
 import { updateMenuCacheProductAvailability } from '../../lib/offlineCache.js';
+import {
+  buildShiftSummaryText, closeOwnerShift, countPendingOrders,
+  openOwnerShift, readOwnerShift, summarizeShiftOrders, writeOwnerShift,
+} from '../../lib/ownerShift.js';
+import { buildOrderTicketLines } from '../../lib/orderTicket.js';
 
 // Panel de pedidos y clientes del negocio (14 dic 2026, Jonathan):
 // vive en Mi Perfil → Mi Negocio y solo lo abre el dueño (o admin).
@@ -51,6 +58,14 @@ import { updateMenuCacheProductAvailability } from '../../lib/offlineCache.js';
 // menú y parchear la copia del teléfono, igual que hace Editar menú
 // (StoreAdminPanel.loadData): sin eso, la caché de 30 min seguía
 // sirviendo el producto normal con + (Barbarella, 14 dic 2026).
+//
+// Turno y corte (14 dic 2026, Jonathan): abrir/cerrar turno y corte
+// con ventas y desgloses, estilo WEED DEM BOYZ pero SIN repartidores
+// ni liquidación. El turno vive en localStorage por negocio (por
+// dispositivo, se avisa en la tarjeta) y el corte se deriva de los
+// menu_orders ya cargados; sin turno, corte de hoy etiquetado. La
+// tarjeta de turno va bajo el resumen del día, siempre visible, y
+// el detalle vive en la píldora «Corte» junto a Pedidos/Clientes/Menú.
 const STATUS_STYLE = {
   nuevo: { bg: '#FEF3C7', color: '#92400E', border: '#FDE68A' },
   en_preparacion: { bg: '#DBEAFE', color: '#1E40AF', border: '#BFDBFE' },
@@ -82,6 +97,14 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
   const [menuError, setMenuError] = useState(false);
   const [menuSearch, setMenuSearch] = useState('');
   const [togglingId, setTogglingId] = useState(null);
+  // Turno en este dispositivo (localStorage por negocio) y periodo
+  // del corte: el turno (abierto o el último cerrado) o hoy.
+  const [shift, setShift] = useState(() => readOwnerShift(
+    typeof window !== 'undefined' ? window.localStorage : null, biz?.id,
+  ));
+  const [cortePeriod, setCortePeriod] = useState('turno');
+  const [deletingId, setDeletingId] = useState(null);
+  const [ticketOrder, setTicketOrder] = useState(null);
   const aliveRef = useRef(true);
   const knownOrderIdsRef = useRef(null);
   const newCountRef = useRef(0);
@@ -95,6 +118,14 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
   }, [initialTab]);
 
   const bizId = biz?.id;
+  // Si el panel cambia de negocio (admin), el turno es el de ESE
+  // negocio en este dispositivo, nunca el del anterior.
+  useEffect(() => {
+    setShift(readOwnerShift(
+      typeof window !== 'undefined' ? window.localStorage : null, bizId,
+    ));
+    setCortePeriod('turno');
+  }, [bizId]);
   const currency = currencyForCity(biz?.city_slug, cities || []);
   const timeZone = CITY_TZ[biz?.city_slug] || null;
   const countryCode = getCountryCode(biz?.city_slug, cities || []);
@@ -226,6 +257,13 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     [orders, timeZone],
   );
   const counts = useMemo(() => countOrdersByStatus(orders), [orders]);
+  const pendingCount = useMemo(() => countPendingOrders(orders), [orders]);
+  // Corte: el turno (abierto o último cerrado) o hoy, según la
+  // píldora elegida; sin turno siempre es hoy y se etiqueta así.
+  const corte = useMemo(() => summarizeShiftOrders(orders, {
+    shift: shift && cortePeriod === 'turno' ? shift : null,
+    timeZone,
+  }), [orders, shift, cortePeriod, timeZone]);
   const customers = useMemo(() => groupCustomers(orders), [orders]);
   const visibleOrders = useMemo(
     () => (filter === 'todos' ? orders : orders.filter((o) => o.status === filter)),
@@ -278,11 +316,13 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     dinein: 'Comer en el lugar',
   }[type] || type);
 
-  const paymentLabel = (method) => t(`pedido_pago_${method}`, {
-    efectivo: 'Efectivo',
-    transferencia: 'Transferencia',
-    tarjeta: 'Tarjeta',
-  }[method] || method);
+  const paymentLabel = (method) => (method === 'sin_pago'
+    ? t('pedidos_corte_sin_pago', 'Sin pago registrado')
+    : t(`pedido_pago_${method}`, {
+      efectivo: 'Efectivo',
+      transferencia: 'Transferencia',
+      tarjeta: 'Tarjeta',
+    }[method] || method));
 
   const changeStatus = async (order, next) => {
     if (savingId || !canTransitionOrder(order.status, next)) return;
@@ -300,13 +340,202 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     }
   };
 
+  // ── Turno y corte ──────────────────────────────────────────────
+  const persistShift = (next) => {
+    setShift(next);
+    const saved = writeOwnerShift(
+      typeof window !== 'undefined' ? window.localStorage : null, bizId, next,
+    );
+    if (!saved) toast$?.(t('pedidos_turno_error', 'No se pudo guardar el turno en este dispositivo'));
+    return saved;
+  };
+
+  const handleOpenShift = () => {
+    if (persistShift(openOwnerShift())) {
+      setCortePeriod('turno');
+      toast$?.(t('pedidos_turno_abierto_ok', 'Turno abierto'));
+    }
+  };
+
+  // Cerrar es simple (sin pasos obligatorios de liquidación): solo
+  // confirma, avisando cuántos pedidos quedan sin entregar.
+  const handleCloseShift = () => {
+    if (!shift || shift.status !== 'open') return;
+    const message = pendingCount === 0
+      ? t('pedidos_cerrar_confirmar', '¿Cerrar el turno y ver el corte?')
+      : pendingCount === 1
+        ? t('pedidos_cerrar_pendientes_uno', 'Queda 1 pedido sin entregar (nuevo o en preparación). ¿Cerrar el turno de todos modos?')
+        : t('pedidos_cerrar_pendientes', 'Quedan ${n} pedidos sin entregar (nuevos o en preparación). ¿Cerrar el turno de todos modos?', { n: pendingCount });
+    if (!window.confirm(message)) return;
+    if (persistShift(closeOwnerShift(shift))) {
+      setCortePeriod('turno');
+      setTab('corte');
+      toast$?.(t('pedidos_turno_cerrado_ok', 'Turno cerrado. Aquí está tu corte.'));
+    }
+  };
+
+  const corteLabels = () => ({
+    title: corte.period === 'turno'
+      ? t('pedidos_corte_turno', 'Corte del turno')
+      : t('pedidos_corte_hoy', 'Corte de hoy'),
+    shift: t('pedidos_turno', 'Turno'),
+    today: t('pedidos_corte_hoy_corto', 'Hoy'),
+    orders: t('pedidos_titulo', 'Pedidos'),
+    sales: t('pedidos_corte_ventas', 'Ventas'),
+    averageTicket: t('pedidos_ticket_promedio', 'Ticket promedio'),
+    byStatus: t('pedidos_corte_por_estado', 'Por estado'),
+    nuevo: statusLabel('nuevo'),
+    enPreparacion: statusLabel('en_preparacion'),
+    entregado: statusLabel('entregado'),
+    cancelado: statusLabel('cancelado'),
+    notInSales: t('pedidos_corte_cancelados_nota', 'Los cancelados no cuentan en ventas.'),
+    byType: t('pedidos_corte_por_tipo', 'Por tipo'),
+    pickup: orderTypeLabel('pickup'),
+    delivery: orderTypeLabel('delivery'),
+    dinein: orderTypeLabel('dinein'),
+    byPayment: t('pedidos_corte_por_pago', 'Por pago'),
+    efectivo: paymentLabel('efectivo'),
+    transferencia: paymentLabel('transferencia'),
+    tarjeta: paymentLabel('tarjeta'),
+    sinPago: paymentLabel('sin_pago'),
+  });
+
+  const corteText = () => buildShiftSummaryText(corte, {
+    bizName: biz?.name || '', currency, lang, timeZone, labels: corteLabels(),
+  });
+
+  const copyCorte = async () => {
+    try {
+      await navigator.clipboard.writeText(corteText());
+      toast$?.(t('pedidos_corte_copiado', 'Corte copiado'));
+    } catch {
+      toast$?.(t('pedidos_corte_error', 'No se pudo compartir el corte, inténtalo de nuevo'));
+    }
+  };
+
+  // Imagen PNG del corte dibujada en canvas (sin librerías): sirve
+  // para descargar o compartir como archivo donde el sistema deja.
+  const cortePngBlob = () => new Promise((resolve) => {
+    try {
+      const lines = corteText().split('\n');
+      const canvas = document.createElement('canvas');
+      canvas.width = 900;
+      canvas.height = 90 + lines.length * 46;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#111111';
+      lines.forEach((line, i) => {
+        ctx.font = i === 0 ? 'bold 40px system-ui, sans-serif' : '32px system-ui, sans-serif';
+        ctx.fillText(line, 48, 80 + i * 46, canvas.width - 96);
+      });
+      canvas.toBlob((blob) => resolve(blob), 'image/png');
+    } catch {
+      resolve(null);
+    }
+  });
+
+  const downloadCorteImage = async () => {
+    const blob = await cortePngBlob();
+    if (!blob) {
+      toast$?.(t('pedidos_corte_error', 'No se pudo compartir el corte, inténtalo de nuevo'));
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'corte.png';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  };
+
+  const shareCorte = async () => {
+    try {
+      const blob = await cortePngBlob();
+      const file = blob ? new File([blob], 'corte.png', { type: 'image/png' }) : null;
+      if (file && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], text: corteText() });
+      } else if (navigator.share) {
+        await navigator.share({ text: corteText() });
+      } else {
+        await copyCorte();
+      }
+    } catch (err) {
+      if (err?.name !== 'AbortError') {
+        toast$?.(t('pedidos_corte_error', 'No se pudo compartir el corte, inténtalo de nuevo'));
+      }
+    }
+  };
+
+  // ── Ticket y borrado del pedido ────────────────────────────────
+  // Imprimir: se pinta el ticket en la vista @media print (58/80 mm)
+  // y se abre la hoja de imprimir del sistema. Sin Bluetooth/ESC-POS.
+  const printTicket = (order) => {
+    setTicketOrder(order);
+    setTimeout(() => {
+      try {
+        window.print();
+      } catch {
+        toast$?.(t('pedidos_ticket_error', 'No se pudo abrir la impresión, inténtalo de nuevo'));
+      }
+    }, 60);
+  };
+
+  const ticketLabels = (order) => ({
+    ticket: t('pedidos_ticket', 'Ticket de pedido'),
+    folio: t('pedidos_ticket_folio', 'Folio'),
+    customer: t('pedidos_cliente', 'Cliente'),
+    phone: t('pedidos_ticket_telefono', 'Teléfono'),
+    type: t('pedidos_ticket_tipo', 'Tipo'),
+    orderType: orderTypeLabel(order.order_type),
+    address: t('pedido_direccion', 'Dirección de envío'),
+    statusLabel: t('pedidos_ticket_estado', 'Estado'),
+    status: statusLabel(order.status),
+    note: t('pedidos_nota', 'Nota'),
+    subtotal: t('pedidos_ticket_subtotal', 'Subtotal'),
+    total: t('pedidos_ticket_total', 'Total'),
+    paymentLabel: t('pedidos_ticket_pago', 'Pago'),
+    payment: order.payment_method ? paymentLabel(order.payment_method) : '',
+    notes: t('pedido_notas', 'Notas para el negocio'),
+  });
+
+  // Borrar: confirmación con cliente/total/hora; si la base no
+  // guarda el borrado, el pedido sigue visible y se avisa.
+  const handleDeleteOrder = async (order) => {
+    if (deletingId) return;
+    const message = t(
+      'pedidos_borrar_confirmar',
+      '¿Borrar el pedido de ${cliente} por ${total} de las ${hora}? Ya no saldrá en el panel ni contará en el corte, y no se puede deshacer.',
+      {
+        cliente: order.customer_name || t('pedidos_cliente', 'Cliente'),
+        total: formatOrderMoney(order.total, order.currency || currency),
+        hora: formatOrderTime(order.created_at, { lang, timeZone }),
+      },
+    );
+    if (!window.confirm(message)) return;
+    setDeletingId(order.id);
+    try {
+      await deleteOwnerOrder(sb, order);
+      setOrders((prev) => prev.filter((o) => o.id !== order.id));
+      knownOrderIdsRef.current?.delete(order.id);
+      newCountRef.current = Math.max(
+        0, newCountRef.current - (order.status === 'nuevo' ? 1 : 0),
+      );
+      toast$?.(t('pedidos_borrado_ok', 'Pedido borrado'));
+    } catch {
+      toast$?.(t('pedidos_borrar_error', 'No se pudo borrar el pedido, inténtalo de nuevo'));
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   const cardStyle = {
     background: T.white, border: `1px solid ${T.border}`, borderRadius: 16,
     padding: 16, marginBottom: 12,
   };
   const chipStyle = (active) => ({
-    padding: '8px 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit',
-    fontSize: 13, fontWeight: 800, whiteSpace: 'nowrap',
+    padding: '8px 6px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit',
+    fontSize: 12.5, fontWeight: 800, whiteSpace: 'nowrap',
     border: `1.5px solid ${active ? T.text : T.border}`,
     background: active ? T.text : 'transparent',
     color: active ? T.bg : T.sub,
@@ -429,6 +658,26 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
               </div>
             )}
             {renderContactButtons(order.customer_phone)}
+            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+              <button
+                type="button"
+                onClick={() => printTicket(order)}
+                style={{ ...actionBtn(false), fontSize: 13, padding: '9px 10px' }}
+              >
+                {t('pedidos_imprimir_ticket', 'Imprimir ticket')}
+              </button>
+              <button
+                type="button"
+                disabled={deletingId === order.id}
+                onClick={() => handleDeleteOrder(order)}
+                style={{
+                  ...actionBtn(false), fontSize: 13, padding: '9px 10px',
+                  color: '#DC2626', opacity: deletingId === order.id ? 0.6 : 1,
+                }}
+              >
+                {t('pedidos_borrar', 'Borrar pedido')}
+              </button>
+            </div>
           </div>
         )}
 
@@ -603,6 +852,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
 
   return (
     <div
+      className="cg-owner-panel"
       // El primer toque desbloquea el audio del aviso de pedido
       // nuevo (el navegador exige interacción previa para sonar).
       onPointerDown={() => unlockNewOrderSound()}
@@ -611,7 +861,48 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
         background: dark ? '#18181B' : '#F4F4F5',
       }}
     >
-      <div style={{ maxWidth: 640, margin: '0 auto', paddingBottom: 40 }}>
+      {/* Ticket térmico 58/80 mm: oculto en pantalla; al imprimir
+          solo sale él, negro sobre blanco, sin navegación. */}
+      <style>{`
+        .cg-ticket-print { display: none; }
+        @media print {
+          @page { size: 80mm auto; margin: 4mm; }
+          .cg-owner-panel { position: static !important; overflow: visible !important; background: #fff !important; }
+          .cg-owner-panel-main { display: none !important; }
+          .cg-ticket-print {
+            display: block; width: 72mm; margin: 0 auto; color: #000;
+            background: #fff; font-family: ui-monospace, Menlo, monospace;
+            font-size: 12px; line-height: 1.45;
+          }
+        }
+      `}</style>
+      {ticketOrder && (
+        <div className="cg-ticket-print" aria-hidden="true">
+          {buildOrderTicketLines(ticketOrder, {
+            bizName: biz?.name || '',
+            currency: ticketOrder.currency || currency,
+            lang, timeZone, labels: ticketLabels(ticketOrder),
+          }).map((line, i) => (line.sep ? (
+            <div key={i} style={{ borderTop: '1px dashed #000', margin: '6px 0' }} />
+          ) : (
+            <div
+              key={i}
+              style={{
+                display: 'flex',
+                justifyContent: line.center ? 'center' : line.right ? 'space-between' : 'flex-start',
+                gap: 8, textAlign: line.center ? 'center' : 'left',
+                fontWeight: line.bold ? 800 : 400,
+                fontSize: line.big ? 16 : 12,
+                wordBreak: 'break-word',
+              }}
+            >
+              <span>{line.text}</span>
+              {line.right && <span style={{ flexShrink: 0 }}>{line.right}</span>}
+            </div>
+          )))}
+        </div>
+      )}
+      <div className="cg-owner-panel-main" style={{ maxWidth: 640, margin: '0 auto', paddingBottom: 40 }}>
         <div style={{
           display: 'flex', alignItems: 'center', gap: 8,
           padding: `${safeAreaTop(16)} 16px 12px`,
@@ -636,7 +927,9 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                 ? t('pedidos_clientes', 'Clientes')
                 : tab === 'menu'
                   ? t('pedidos_menu', 'Menú')
-                  : t('pedidos_titulo', 'Pedidos')}
+                  : tab === 'corte'
+                    ? t('pedidos_corte', 'Corte')
+                    : t('pedidos_titulo', 'Pedidos')}
             </div>
             <div style={{ fontSize: 14, color: T.sub, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {biz?.name}
@@ -679,6 +972,52 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                 <div style={{ fontSize: 12, fontWeight: 700, color: T.sub, marginTop: 4 }}>{stat.label}</div>
               </div>
             ))}
+          </div>
+
+          {/* Turno: abierto/cerrado siempre visible; el corte vive en
+              su píldora. Sin repartidores ni liquidación. */}
+          <div style={{ ...cardStyle, padding: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span style={{
+                width: 10, height: 10, borderRadius: '50%', flexShrink: 0,
+                background: shift?.status === 'open' ? '#16A34A' : '#A1A1AA',
+              }}
+              />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 15, fontWeight: 900, color: T.text }}>
+                  {shift?.status === 'open'
+                    ? t('pedidos_turno_abierto_desde', 'Turno abierto desde las ${hora}', {
+                      hora: formatOrderTime(shift.startedAt, { lang, timeZone }),
+                    })
+                    : shift?.status === 'closed'
+                      ? `${t('pedidos_turno_cerrado', 'Turno cerrado')} · ${formatOrderTime(shift.startedAt, { lang, timeZone })} – ${formatOrderTime(shift.endedAt, { lang, timeZone })}`
+                      : t('pedidos_sin_turno', 'Sin turno abierto')}
+                </div>
+                <div style={{ fontSize: 12, color: T.sub, marginTop: 2, lineHeight: 1.4 }}>
+                  {shift
+                    ? t('pedidos_turno_dispositivo', 'El turno se guarda en este dispositivo.')
+                    : `${t('pedidos_turno_desc', 'Abre tu turno y el corte contará solo los pedidos de ese rato. Sin turno, el corte es de hoy.')} ${t('pedidos_turno_dispositivo', 'El turno se guarda en este dispositivo.')}`}
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+              {shift?.status === 'open' ? (
+                <button type="button" onClick={handleCloseShift} style={actionBtn(true)}>
+                  {t('pedidos_cerrar_turno', 'Cerrar turno')}
+                </button>
+              ) : (
+                <button type="button" onClick={handleOpenShift} style={actionBtn(true)}>
+                  {t('pedidos_abrir_turno', 'Abrir turno')}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setTab('corte')}
+                style={actionBtn(false)}
+              >
+                {t('pedidos_ver_corte', 'Ver corte')}
+              </button>
+            </div>
           </div>
 
           {/* Aviso de pedido nuevo: sale aunque el dueño esté en
@@ -724,8 +1063,8 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
             </div>
           )}
 
-          {/* Pedidos / Clientes / Menú */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginBottom: 16 }}>
+          {/* Pedidos / Clientes / Menú / Corte */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 8, marginBottom: 16 }}>
             <button type="button" onClick={() => setTab('pedidos')} style={chipStyle(tab === 'pedidos')}>
               {t('pedidos_titulo', 'Pedidos')}{counts.nuevo > 0 ? ` (${counts.nuevo})` : ''}
             </button>
@@ -734,6 +1073,9 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
             </button>
             <button type="button" onClick={() => setTab('menu')} style={chipStyle(tab === 'menu')}>
               {t('pedidos_menu', 'Menú')}{soldOutCount > 0 ? ` (${soldOutCount})` : ''}
+            </button>
+            <button type="button" onClick={() => setTab('corte')} style={chipStyle(tab === 'corte')}>
+              {t('pedidos_corte', 'Corte')}
             </button>
           </div>
 
@@ -787,6 +1129,132 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                   </div>
                 </div>
               ) : visibleOrders.map(renderOrder)}
+            </>
+          )}
+
+
+          {!loading && !missingTable && !loadError && tab === 'corte' && (
+            <>
+              {shift && (
+                <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+                  <button
+                    type="button"
+                    onClick={() => setCortePeriod('turno')}
+                    style={{ ...chipStyle(cortePeriod === 'turno'), flex: 1 }}
+                  >
+                    {shift.status === 'open'
+                      ? t('pedidos_corte_turno', 'Corte del turno')
+                      : t('pedidos_corte_ultimo_turno', 'Último turno')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCortePeriod('dia')}
+                    style={{ ...chipStyle(cortePeriod === 'dia'), flex: 1 }}
+                  >
+                    {t('pedidos_corte_hoy', 'Corte de hoy')}
+                  </button>
+                </div>
+              )}
+              <div style={cardStyle}>
+                <div style={{ fontSize: 17, fontWeight: 900, color: T.text }}>
+                  {corte.period === 'turno'
+                    ? t('pedidos_corte_turno', 'Corte del turno')
+                    : t('pedidos_corte_hoy', 'Corte de hoy')}
+                </div>
+                <div style={{ fontSize: 13, color: T.sub, marginTop: 4, lineHeight: 1.45 }}>
+                  {corte.period === 'turno'
+                    ? t('pedidos_corte_periodo_turno', 'Pedidos de ${desde} a ${hasta}.', {
+                      desde: formatOrderDateTime(corte.startedAt, { lang, timeZone }),
+                      hasta: formatOrderDateTime(corte.endedAt, { lang, timeZone }),
+                    })
+                    : t('pedidos_corte_periodo_hoy', 'Pedidos de hoy, sin turno abierto.')}
+                </div>
+                <div style={{
+                  display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginTop: 14,
+                }}
+                >
+                  {[
+                    { label: t('pedidos_titulo', 'Pedidos'), value: String(corte.orders) },
+                    { label: t('pedidos_corte_ventas', 'Ventas'), value: formatOrderMoney(corte.sales, currency) },
+                    { label: t('pedidos_ticket_promedio', 'Ticket promedio'), value: formatOrderMoney(corte.averageTicket, currency) },
+                  ].map((stat) => (
+                    <div key={stat.label} style={{ textAlign: 'center' }}>
+                      <div style={{ fontSize: 17, fontWeight: 900, color: T.text }}>{stat.value}</div>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: T.sub, marginTop: 3 }}>{stat.label}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {[
+                {
+                  title: t('pedidos_corte_por_estado', 'Por estado'),
+                  rows: [
+                    [statusLabel('nuevo'), String(corte.byStatus.nuevo)],
+                    [statusLabel('en_preparacion'), String(corte.byStatus.en_preparacion)],
+                    [statusLabel('entregado'), String(corte.byStatus.entregado)],
+                    [statusLabel('cancelado'), `${corte.cancelledOrders} · ${formatOrderMoney(corte.cancelledSales, currency)}`],
+                  ],
+                },
+                {
+                  title: t('pedidos_corte_por_tipo', 'Por tipo'),
+                  rows: ['pickup', 'delivery', 'dinein'].map((type) => [
+                    orderTypeLabel(type),
+                    `${corte.byType[type].orders} · ${formatOrderMoney(corte.byType[type].sales, currency)}`,
+                  ]),
+                },
+                {
+                  title: t('pedidos_corte_por_pago', 'Por pago'),
+                  rows: ['efectivo', 'transferencia', 'tarjeta', 'sin_pago']
+                    .filter((m) => m === 'efectivo' || m === 'transferencia' || corte.byPayment[m].orders > 0)
+                    .map((m) => [
+                      paymentLabel(m),
+                      `${corte.byPayment[m].orders} · ${formatOrderMoney(corte.byPayment[m].sales, currency)}`,
+                    ]),
+                },
+              ].map((group) => (
+                <div key={group.title} style={cardStyle}>
+                  <div style={{
+                    fontSize: 13, fontWeight: 900, color: T.sub,
+                    textTransform: 'uppercase', letterSpacing: 0.5,
+                  }}
+                  >
+                    {group.title}
+                  </div>
+                  {group.rows.map(([label, value]) => (
+                    <div
+                      key={label}
+                      style={{
+                        display: 'flex', justifyContent: 'space-between', gap: 12,
+                        padding: '9px 0', borderTop: `1px solid ${T.border}`,
+                        fontSize: 14, color: T.text,
+                      }}
+                    >
+                      <span>{label}</span>
+                      <strong style={{ flexShrink: 0 }}>{value}</strong>
+                    </div>
+                  ))}
+                </div>
+              ))}
+
+              <div style={{ fontSize: 12.5, color: T.sub, lineHeight: 1.5, marginBottom: 14 }}>
+                {t('pedidos_corte_cancelados_nota', 'Los cancelados no cuentan en ventas.')}
+                {orders.length >= 300 && (
+                  <> {t('pedidos_corte_limite', 'El corte se calcula con los últimos 300 pedidos cargados en el panel.')}</>
+                )}
+              </div>
+
+              <button type="button" onClick={shareCorte} style={{ ...actionBtn(true), width: '100%' }}>
+                {t('pedidos_corte_compartir', 'Compartir corte')}
+              </button>
+              <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                <button type="button" onClick={copyCorte} style={actionBtn(false)}>
+                  {t('pedidos_corte_copiar', 'Copiar texto')}
+                </button>
+                <button type="button" onClick={downloadCorteImage} style={actionBtn(false)}>
+                  {t('pedidos_corte_imagen', 'Descargar imagen')}
+                </button>
+              </div>
             </>
           )}
 

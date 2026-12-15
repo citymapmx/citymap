@@ -250,14 +250,23 @@ describe('pedidos al panel: guardado y degradado sin tabla', () => {
     expect(rows[1].status).toBe('entregado');
   });
 
-  it('badge cuenta status=new (el de la base), no nuevo', async () => {
-    const db = { count: vi.fn(async () => 3) };
-    await expect(countNewOrders(db, 'biz-1')).resolves.toBe(3);
-    expect(db.count).toHaveBeenCalledWith('menu_orders', '?biz_id=eq.biz-1&status=eq.new&select=id');
+  it('badge cuenta status=new (el de la base) y excluye borrados', async () => {
+    const db = {
+      get: vi.fn(async () => [
+        { id: 'o1', status: 'new', notes: '[citymap pago=efectivo]' },
+        { id: 'o2', status: 'new', notes: '[citymap pago=efectivo borrado=1]' },
+        { id: 'o3', status: 'new', notes: null },
+      ]),
+    };
+    await expect(countNewOrders(db, 'biz-1')).resolves.toBe(2);
+    expect(db.get).toHaveBeenCalledWith(
+      'menu_orders',
+      '?biz_id=eq.biz-1&status=eq.new&select=id,notes&limit=300',
+    );
   });
 
   it('conteo de nuevos sin tabla es 0 (badge apagado)', async () => {
-    const db = { count: vi.fn(async () => { throw new Error('relation "public.menu_orders" does not exist'); }) };
+    const db = { get: vi.fn(async () => { throw new Error('relation "public.menu_orders" does not exist'); }) };
     await expect(countNewOrders(db, 'biz-1')).resolves.toBe(0);
   });
 });
