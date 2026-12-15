@@ -32,7 +32,9 @@ describe('panel de pedidos: no se queda sin abrir tras un despliegue', () => {
   it('cada panel va en su boundary de modal: el fallo no remonta Mi Perfil', () => {
     const src = read('../components/AccountView.jsx');
     const boundaries = src.match(/<ErrorBoundary autoRetry=\{false\}>/g) || [];
-    expect(boundaries.length).toBe(2);
+    // 3 desde Herramientas (15 dic 2026): Pedidos, Mis pedidos y el
+    // panel de Herramientas, cada uno en su boundary de modal.
+    expect(boundaries.length).toBe(3);
     // Fallback visible mientras baja el chunk (antes null: el tap no
     // mostraba nada y parecía que no abría).
     expect(src).toContain('fallback={panelLoadingFallback}');
