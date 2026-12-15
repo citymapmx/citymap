@@ -449,8 +449,11 @@ export default function HomeView({ isBackground }) {
 
   return (
     <div data-city-home={activeCity} className={isBackground ? "home-covered" : undefined} style={{ paddingBottom: 84, position: "relative", ...viewStyle }}>
-          {/* ── HERO HEADER ── */}
-          <HomeHero dark={dark} T={T} t={t} search={search} setSearch={setSearch} locating={locating} detectCity={detectCity} userCoords={userCoords} dbReady={dbReady} cats={cats} activeCat={activeCat} setActiveCat={setActiveCat} activeCity={activeCity} city={city} cities={cities} haptic={haptic} detectedTown={detectedTown} onSurprise={() => { haptic("light"); setShowSurprise(true); }} navigate={navigate} cityImg={cityImg} />
+          {/* ── HERO HEADER ── isBackground baja al hero: es la
+              señal de entrada del keep-alive para que la frase de
+              la píldora alterne cada vez que se vuelve al inicio
+              (14 dic 2026, Jonathan), sin temporizador. */}
+          <HomeHero dark={dark} T={T} t={t} search={search} setSearch={setSearch} locating={locating} detectCity={detectCity} userCoords={userCoords} dbReady={dbReady} cats={cats} activeCat={activeCat} setActiveCat={setActiveCat} activeCity={activeCity} city={city} cities={cities} haptic={haptic} detectedTown={detectedTown} onSurprise={() => { haptic("light"); setShowSurprise(true); }} navigate={navigate} cityImg={cityImg} isBackground={isBackground} />
 
           {/* ── DEL DÍA (8 dic 2026) ── solo el menú del día. «Lo más
               buscado hoy» se quitó el 9 dic 2026 (se veía mal: solo las

@@ -8,6 +8,7 @@
 //   en una línea sin el «· ☀️ 24°» dentro.
 // - La píldora es nowrap con ellipsis de seguridad: nunca se parte
 //   en dos líneas ni se sale de pantalla.
+// - La frase no es tocable (pointer-events none, texto plano).
 // - La mini ruleta ya no lleva sombra (ni filter alguno); el botón
 //   «Sorpréndeme» y la ruleta del modal quedan intactos.
 import React from 'react';
@@ -17,7 +18,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { readFileSync } from 'node:fs';
 import HomeHero from '../components/home/HomeHero.jsx';
 import MiniRouletteWheel from '../components/home/MiniRouletteWheel.jsx';
-import { CITY_SUBTITLE_POOLS, HERO_SUBTITLE_POOLS, WEATHER_SUBTITLE_POOLS } from '../lib/heroSubtitle.js';
+import { CITY_SUBTITLE_POOLS, HERO_SUBTITLE_POOLS } from '../lib/heroSubtitle.js';
 import { TRANSLATIONS } from '../lib/i18n.js';
 import { EN_TRANSLATIONS } from '../lib/i18n-en.js';
 import { getT } from '../lib/constants.js';
@@ -29,15 +30,15 @@ const hero = read('../components/home/HomeHero.jsx');
 const wheel = read('../components/home/MiniRouletteWheel.jsx');
 
 const todas = [
-  ...Object.values(HERO_SUBTITLE_POOLS).flatMap((p) => [...p.weekend, ...p.weekday]),
-  ...Object.values(WEATHER_SUBTITLE_POOLS).flat(),
+  ...Object.values(HERO_SUBTITLE_POOLS).flat(),
   // Frases por ciudad (14 dic 2026): mismo límite de una línea.
   ...Object.values(CITY_SUBTITLE_POOLS).flatMap((p) => Object.values(p).flat()),
 ];
 
 describe('frases largas: caben en una línea sin el clima dentro', () => {
-  it('las 85 genéricas y las de ciudad miden máximo 34 caracteres en ES e inglés', () => {
-    expect(todas.length).toBeGreaterThan(85);
+  it('las genéricas y las de ciudad miden máximo 34 caracteres en ES e inglés', () => {
+    // 10 genéricas + 90 de ciudad (2 por ciudad por franja, 14 dic 2026 noche).
+    expect(todas.length).toBe(100);
     for (const { key, es } of todas) {
       expect(es.length, `${key} ES: ${es}`).toBeLessThanOrEqual(34);
       expect(TRANSLATIONS.es[key], key).toBe(es);
@@ -49,15 +50,15 @@ describe('frases largas: caben en una línea sin el clima dentro', () => {
 
   it('las frases de ciudad aprovechan el espacio: todas pasan de 24', () => {
     const deCiudad = Object.values(CITY_SUBTITLE_POOLS).flatMap((p) => Object.values(p).flat());
-    expect(deCiudad.length).toBe(9 * 21);
+    expect(deCiudad.length).toBe(9 * 10);
     for (const { key, es } of deCiudad) {
       expect(es.length, `${key} ES: ${es}`).toBeGreaterThan(24);
     }
   });
 
-  it('el ejemplo de Jonathan es la frase del mediodía entre semana', () => {
-    const mediodia = HERO_SUBTITLE_POOLS.mediodia.weekday.map((e) => e.es);
-    expect(mediodia).toContain('Hora de comer bien');
+  it('el ejemplo de Jonathan sigue en el mediodía de Guadalajara', () => {
+    const mediodia = CITY_SUBTITLE_POOLS.guadalajara.mediodia.map((e) => e.es);
+    expect(mediodia).toContain('¿Torta ahogada con birote salado?');
   });
 });
 
@@ -99,6 +100,13 @@ describe('píldora en una sola línea', () => {
         expect(html).toContain('white-space:nowrap');
         expect(html).toContain('text-overflow:ellipsis');
         expect(html).toContain('background:rgba(0,0,0,0.55)');
+        // Frase NO tocable (14 dic 2026, Jonathan): el toque la
+        // atraviesa y no parece botón ni enlace.
+        expect(html).toContain('pointer-events:none');
+        expect(html).toContain('cursor:default');
+        expect(html).toContain('hero-subtitle-phrase');
+        expect(html).not.toMatch(/<button[^>]*hero-subtitle-phrase/);
+        expect(html).not.toMatch(/<a[^>]*hero-subtitle-phrase/);
       }
     }
   });
