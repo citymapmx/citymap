@@ -31,12 +31,15 @@ describe('ticket: al imprimir solo sale el ticket', () => {
     expect(ORDER_TICKET_PRINT_CSS).not.toContain('cg-owner-panel-main');
   });
 
-  it('ticket negro sólido, nítido, 72mm centrado y una página térmica', () => {
+  it('ticket negro sólido y fluido: ancho completo del papel, letra que escala', () => {
     expect(ORDER_TICKET_PRINT_CSS).toContain('@page { size: 80mm auto; margin: 4mm; }');
-    expect(ORDER_TICKET_PRINT_CSS).toContain('width: 72mm');
-    // En papel 58mm se encoge al ancho útil en vez de recortarse.
+    // Sin ancho fijo: en 58/80mm usa el ancho útil y en Carta/A4 se
+    // estira a toda la hoja en vez de salir chico centrado.
+    expect(ORDER_TICKET_PRINT_CSS).toContain('width: 100%');
+    expect(ORDER_TICKET_PRINT_CSS).not.toContain('width: 72mm');
     expect(ORDER_TICKET_PRINT_CSS).toContain('max-width: 100%');
-    expect(ORDER_TICKET_PRINT_CSS).toContain('margin: 0 auto');
+    expect(ORDER_TICKET_PRINT_CSS).toContain('margin: 0; padding: 0 2mm;');
+    expect(ORDER_TICKET_PRINT_CSS).toContain('font-size: clamp(11px, 4.6vw, 28px)');
     expect(ORDER_TICKET_PRINT_CSS).toContain('color: #000 !important');
     expect(ORDER_TICKET_PRINT_CSS).toContain('background: #fff !important');
     expect(ORDER_TICKET_PRINT_CSS).toContain('opacity: 1 !important');
@@ -82,7 +85,8 @@ describe('ticket: al imprimir solo sale el ticket', () => {
       bizName: 'Barbarella', currency: 'MXN', lang: 'es',
       timeZone: 'America/Mexico_City',
       labels: {
-        ticket: 'Ticket de pedido', folio: 'Folio', customer: 'Cliente',
+        ticket: 'Ticket de pedido', folio: 'Folio',
+        folioPending: 'sin asignar', folioRef: 'Ref.', customer: 'Cliente',
         phone: 'Teléfono', type: 'Tipo', orderType: 'Domicilio',
         address: 'Dirección de envío', statusLabel: 'Estado',
         status: 'Nuevo', subtotal: 'Subtotal', total: 'Total',
@@ -91,7 +95,9 @@ describe('ticket: al imprimir solo sale el ticket', () => {
       },
     });
     expect(text).toContain('Barbarella');
-    expect(text).toContain('Folio: #567890');
+    // Sin folio guardado no se inventa: referencia etiquetada.
+    expect(text).toContain('Folio: sin asignar (Ref. #567890)');
+    expect(text).not.toContain('Folio: #567890');
     expect(text).toContain('12:30');
     expect(text).toContain('Cliente: Daniel');
     expect(text).toContain('Teléfono: 3112047441');

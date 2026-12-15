@@ -8,6 +8,7 @@ import {
   fetchMyOrders,
   formatOrderDateTime,
   formatOrderMoney,
+  orderFolioDisplay,
 } from '../lib/menuOrders.js';
 
 // «Mis pedidos» del cliente (14 dic 2026, Jonathan): vive en Mi
@@ -77,6 +78,17 @@ export default function MyOrdersPanel({ T, dark = false, onClose }) {
     tarjeta: 'Tarjeta',
   }[method] || method);
 
+  // El mismo folio que ve el negocio en su panel y en el ticket
+  // (consecutivo por negocio guardado en la fila); sin el SQL
+  // corrido, la referencia del id etiquetada como referencia.
+  const folioText = (order) => {
+    const display = orderFolioDisplay(order);
+    if (!display) return '';
+    return display.kind === 'folio'
+      ? `${t('pedidos_ticket_folio', 'Folio')} ${display.text}`
+      : `${t('pedidos_ref', 'Ref.')} ${display.text}`;
+  };
+
   const cardStyle = {
     background: T.white, border: `1px solid ${T.border}`, borderRadius: 16,
     padding: 16, marginBottom: 12,
@@ -108,6 +120,7 @@ export default function MyOrdersPanel({ T, dark = false, onClose }) {
                 {formatOrderDateTime(order.created_at, { lang, timeZone })}
                 {' · '}{orderTypeLabel(order.order_type)}
                 {order.payment_method ? <>{' · '}{paymentLabel(order.payment_method)}</> : null}
+                {folioText(order) ? ` · ${folioText(order)}` : ''}
               </div>
               <div style={{ fontSize: 13, color: T.sub, marginTop: 2 }}>
                 {itemCount} {itemCount === 1 ? t('pedidos_articulo', 'artículo') : t('pedidos_articulos', 'artículos')}
