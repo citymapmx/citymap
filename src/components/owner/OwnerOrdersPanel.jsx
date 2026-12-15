@@ -25,6 +25,7 @@ import {
   summarizeDayOrders,
   updateOrderPayment,
   updateOrderStatus,
+  visibleOrderStatus,
 } from '../../lib/menuOrders.js';
 import {
   findNewOrders, orderIdSet, playNewOrderSound, unlockNewOrderSound,
@@ -49,13 +50,17 @@ import {
 import { cashChange, parseCashInput, quickCashAmounts } from '../../lib/ownerCash.js';
 import { buildOwnerPanelUrl } from '../../lib/ownerPanelLink.js';
 
-// Panel de pedidos y clientes del negocio (14 dic 2026, Jonathan):
-// vive en Mi Perfil → Mi Negocio y solo lo abre el dueño (o admin).
-// Copia lo útil de WEED DEM BOYZ — pedidos guardados con estados
-// nuevo/en preparación/entregado, historial, resumen del día y
-// clientes — adaptado a muchos negocios: la RLS de menu_orders solo
-// deja leer los pedidos de ESTE negocio a su dueño. Los datos de
-// clientes (nombre/teléfono) nunca salen de aquí.
+// Panel de administración del negocio (14 dic 2026, Jonathan):
+// vive en Mi Perfil → Mi Negocio y en citymap.mx/mipanel, y solo lo
+// abre el dueño (o admin). Copia lo útil de WEED DEM BOYZ — pedidos
+// guardados con estados Nuevo → Entregado (15 dic 2026, sin «En
+// preparación» ni «Listo»), historial y resumen del día — adaptado
+// a muchos negocios: la RLS de menu_orders solo deja leer los
+// pedidos de ESTE negocio a su dueño. «Clientes» ya no es píldora
+// dentro del panel (15 dic 2026): queda como acceso separado en
+// Mi Negocio → Clientes, que abre este mismo componente directo en
+// Clientes (initialTab='clientes', sin píldoras ni turno). Los
+// datos de clientes (nombre/teléfono) nunca salen de aquí.
 //
 // Se carga lazy desde AccountView: no pesa en el arranque. Mientras
 // está abierto revisa pedidos nuevos cada 15 s con un conteo ligero
@@ -66,7 +71,7 @@ import { buildOwnerPanelUrl } from '../../lib/ownerPanelLink.js';
 // falta activar.
 //
 // Pestaña «Menú» (14 dic 2026, Jonathan): marcar agotados y
-// reactivar sin salir de Pedidos/Clientes. Usa el MISMO campo y la
+// reactivar sin salir del panel. Usa el MISMO campo y la
 // MISMA escritura que «Editar menú o catálogo» (StoreProductsTab):
 // store_products.is_available con sb.patch; el menú público muestra
 // los is_available=false como «Agotado», sin botón de pedir. Sin
@@ -84,8 +89,6 @@ import { buildOwnerPanelUrl } from '../../lib/ownerPanelLink.js';
 // píldora «Corte» (turno/hoy/semana) y el historial en la suya.
 const STATUS_STYLE = {
   nuevo: { bg: '#FEF3C7', color: '#92400E', border: '#FDE68A' },
-  en_preparacion: { bg: '#DBEAFE', color: '#1E40AF', border: '#BFDBFE' },
-  listo: { bg: '#EDE9FE', color: '#5B21B6', border: '#DDD6FE' },
   entregado: { bg: '#DCFCE7', color: '#166534', border: '#BBF7D0' },
   cancelado: { bg: '#FEE2E2', color: '#991B1B', border: '#FECACA' },
 };
@@ -106,10 +109,13 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     initialTab === 'clientes' ? 'clientes' : initialTab === 'menu' ? 'menu' : 'pedidos',
   );
   // Abrir en «Nuevo» (14 dic 2026, tanda A): al entrar a Pedidos se
-  // ve lo que falta atender, no lo que ya pasó. Si no hay nuevos
-  // pero sí en preparación/listos, un aviso lo dice para que no se
-  // pierdan (ver render de la pestaña Pedidos).
+  // ve lo que falta atender, no lo que ya pasó. Un pedido viejo en
+  // preparación/listo se lee como Nuevo y sale aquí mismo.
   const [filter, setFilter] = useState('nuevo');
+  // Mi Negocio → Clientes: acceso separado, no una píldora del
+  // panel (15 dic 2026, Jonathan). En ese modo no van título del
+  // panel, turno, encabezado de hoy ni píldoras: solo Clientes.
+  const customersOnly = initialTab === 'clientes';
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [missingTable, setMissingTable] = useState(false);
@@ -328,7 +334,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
       // exige interacción previa); el aviso visual sale siempre.
       const fresh = findNewOrders(knownOrderIdsRef.current, rows);
       knownOrderIdsRef.current = orderIdSet(rows);
-      newCountRef.current = rows.filter((o) => o.status === 'nuevo').length;
+      newCountRef.current = rows.filter((o) => visibleOrderStatus(o.status) === 'nuevo').length;
       if (fresh.length > 0) {
         setNewOrderAlert((prev) => prev + fresh.length);
         playNewOrderSound();
@@ -555,13 +561,14 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     return { renderedMenuCats: rendered, hiddenMenuCount: hidden };
   }, [visibleMenuCats]);
 
-  const statusLabel = (status) => t(`pedidos_estado_${status}`, {
-    nuevo: 'Nuevo',
-    en_preparacion: 'En preparación',
-    listo: 'Listo',
-    entregado: 'Entregado',
-    cancelado: 'Cancelado',
-  }[status] || status);
+  const statusLabel = (status) => {
+    const visible = visibleOrderStatus(status);
+    return t(`pedidos_estado_${visible}`, {
+      nuevo: 'Nuevo',
+      entregado: 'Entregado',
+      cancelado: 'Cancelado',
+    }[visible] || visible);
+  };
 
   const orderTypeLabel = (type) => t(`pedidos_tipo_${type}`, {
     pickup: 'Recoger',
@@ -747,8 +754,6 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     averageTicket: t('pedidos_ticket_promedio', 'Ticket promedio'),
     byStatus: t('pedidos_corte_por_estado', 'Por estado'),
     nuevo: statusLabel('nuevo'),
-    enPreparacion: statusLabel('en_preparacion'),
-    listo: statusLabel('listo'),
     entregado: statusLabel('entregado'),
     cancelado: statusLabel('cancelado'),
     notInSales: t('pedidos_corte_cancelados_nota', 'Los cancelados no cuentan en ventas.'),
@@ -941,7 +946,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
         ? prev.filter((o) => o.id !== order.id) : prev));
       knownOrderIdsRef.current?.delete(order.id);
       newCountRef.current = Math.max(
-        0, newCountRef.current - (order.status === 'nuevo' ? 1 : 0),
+        0, newCountRef.current - (visibleOrderStatus(order.status) === 'nuevo' ? 1 : 0),
       );
       toast$?.(t('pedidos_borrado_ok', 'Pedido borrado'));
     } catch {
@@ -1029,7 +1034,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
   };
 
   const renderOrder = (order) => {
-    const style = STATUS_STYLE[order.status] || STATUS_STYLE.nuevo;
+    const style = STATUS_STYLE[visibleOrderStatus(order.status)] || STATUS_STYLE.nuevo;
     const timer = orderTimerInfo(order, nowTick);
     const timerStyle = timer ? TIMER_STYLE[timer.bucket] : null;
     const carried = carriedDaysAgo(order, { now: nowTick, timeZone });
@@ -1079,7 +1084,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
               >
                 {statusLabel(order.status)}
               </span>
-              {order.status !== 'cancelado' && (
+              {visibleOrderStatus(order.status) !== 'cancelado' && (
                 <span style={{
                   display: 'inline-block', marginTop: 6, marginLeft: 6, padding: '3px 10px',
                   borderRadius: 999, fontSize: 11, fontWeight: 900,
@@ -1142,7 +1147,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
               </div>
             )}
             {renderContactButtons(order.customer_phone)}
-            {order.status !== 'cancelado' && (
+            {visibleOrderStatus(order.status) !== 'cancelado' && (
               <>
                 <div style={{ fontSize: 13.5, fontWeight: 800, marginTop: 12, color: order.paid ? '#166534' : '#92400E' }}>
                   {order.paid
@@ -1193,7 +1198,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                 onClick={() => printTicket(order)}
                 style={{ ...actionBtn(false), fontSize: 13, padding: '9px 10px' }}
               >
-                {t('pedidos_imprimir_ticket', 'Imprimir ticket')}
+                {t('pedidos_imprimir_ticket', 'Imprimir')}
               </button>
               <button
                 type="button"
@@ -1210,34 +1215,9 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
           </div>
         )}
 
-        {(canTransitionOrder(order.status, 'en_preparacion')
-          || canTransitionOrder(order.status, 'listo')
-          || canTransitionOrder(order.status, 'entregado')
+        {(canTransitionOrder(order.status, 'entregado')
           || canTransitionOrder(order.status, 'cancelado')) && (
           <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-            {canTransitionOrder(order.status, 'en_preparacion') && (
-              <button
-                type="button"
-                disabled={savingId === order.id}
-                onClick={() => changeStatus(order, 'en_preparacion')}
-                style={{ ...actionBtn(false), opacity: savingId === order.id ? 0.6 : 1 }}
-              >
-                {t('pedidos_marcar_preparacion', 'En preparación')}
-              </button>
-            )}
-            {canTransitionOrder(order.status, 'listo') && (
-              <button
-                type="button"
-                disabled={savingId === order.id}
-                onClick={() => changeStatus(order, 'listo')}
-                style={{
-                  ...actionBtn(false), opacity: savingId === order.id ? 0.6 : 1,
-                  border: '1.5px solid #7C3AED', color: '#5B21B6', fontWeight: 900,
-                }}
-              >
-                {t('pedidos_marcar_listo', 'Listo')}
-              </button>
-            )}
             {canTransitionOrder(order.status, 'entregado') && (
               <button
                 type="button"
@@ -1453,7 +1433,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
       )}
       <div className="cg-owner-panel-main" style={{ maxWidth: 640, margin: '0 auto', paddingBottom: 40 }}>
         <div style={{
-          display: 'flex', alignItems: 'center', gap: 8,
+          display: 'flex', alignItems: 'center', gap: 6,
           padding: `${safeAreaTop(16)} 16px 12px`,
         }}
         >
@@ -1463,35 +1443,56 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
             onClick={onClose}
             style={{
               background: 'transparent', border: 'none', color: T.text, cursor: 'pointer',
-              padding: '8px 8px 8px 0', display: 'flex', alignItems: 'center', fontFamily: 'inherit',
+              padding: '6px 4px 6px 0', display: 'flex', alignItems: 'center', fontFamily: 'inherit',
+              flexShrink: 0,
             }}
           >
-            <Icon name="arrow_left" size={24} color={T.text} />
+            <Icon name="arrow_left" size={22} color={T.text} />
           </button>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 22, fontWeight: 900, color: T.text, letterSpacing: '-0.5px' }}>
-              {/* Título de la pantalla (15 dic 2026, Jonathan):
-                  «Panel de administración» fijo; la píldora Pedidos
-                  y las demás se quedan como están. */}
-              {t('pedidos_panel_administracion', 'Panel de administración')}
-            </div>
-            <div style={{ fontSize: 14, color: T.sub, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {biz?.name}
-            </div>
-          </div>
-          {counts.nuevo > 0 && (
-            <span style={{
-              minWidth: 24, height: 24, padding: '0 8px', borderRadius: 999,
-              background: '#FF3B30', color: '#fff', fontSize: 13, fontWeight: 900,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+            {/* Título en UNA línea (15 dic 2026, Jonathan): letra que
+                se ajusta al ancho del teléfono y sin partirse; el
+                badge de nuevos bajó junto al nombre del negocio
+                para no robarle ancho al título. Desde Mi Negocio →
+                Clientes el título es «Clientes» (acceso separado). */}
+            <div style={{
+              fontSize: 'clamp(13px, 4.6vw, 22px)', fontWeight: 900, color: T.text,
+              letterSpacing: '-0.5px', whiteSpace: 'nowrap', overflow: 'hidden',
             }}
             >
-              {counts.nuevo}
-            </span>
-          )}
+              {customersOnly
+                ? t('pedidos_clientes', 'Clientes')
+                : t('pedidos_panel_administracion', 'Panel de administración')}
+            </div>
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: 8,
+              fontSize: 14, color: T.sub,
+            }}
+            >
+              <span style={{
+                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0,
+              }}
+              >
+                {biz?.name}
+              </span>
+              {!customersOnly && counts.nuevo > 0 && (
+                <span style={{
+                  minWidth: 24, height: 24, padding: '0 8px', borderRadius: 999,
+                  background: '#FF3B30', color: '#fff', fontSize: 13, fontWeight: 900,
+                  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+                >
+                  {counts.nuevo}
+                </span>
+              )}
+            </div>
+          </div>
           {/* Enlace general a este panel (15 dic 2026, Jonathan):
               citymap.mx/mipanel, solo entra quien tiene negocio
-              registrado. Se copia para guardarlo o compartirlo. */}
+              registrado. Se copia para guardarlo o compartirlo. En
+              Clientes (acceso separado) no va. */}
+          {!customersOnly && (
           <button
             type="button"
             aria-label={t('pedidos_panel_enlace_copiar', 'Copiar enlace directo a mi panel')}
@@ -1504,19 +1505,20 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
               } catch { /* sin portapapeles: no se bloquea el panel */ }
             }}
             style={{
-              width: 40, height: 40, borderRadius: '50%', background: T.white,
+              width: 36, height: 36, borderRadius: '50%', background: T.white,
               border: `1px solid ${T.border}`, cursor: 'pointer',
               display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
             }}
           >
             <Icon name="share" size={18} color={T.text} />
           </button>
+          )}
           <button
             type="button"
             aria-label={t('pedidos_actualizar', 'Actualizar')}
             onClick={() => { load(); if (tab === 'menu') loadMenu(); if (historyOrders !== null || historyError) { setHistoryOrders(null); setHistoryError(false); } }}
             style={{
-              width: 40, height: 40, borderRadius: '50%', background: T.white,
+              width: 36, height: 36, borderRadius: '50%', background: T.white,
               border: `1px solid ${T.border}`, cursor: 'pointer',
               display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
             }}
@@ -1526,6 +1528,8 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
         </div>
 
         <div style={{ padding: '0 16px' }}>
+          {!customersOnly && (
+          <>
           {/* Encabezado compacto en UNA línea (15 dic 2026, captura
               de Jonathan en Barbarella): «Hoy $530 MXN · 1 pedido»,
               sin ticket promedio con 0/1 pedido (con 1 repetía el
@@ -1549,18 +1553,23 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
             })}
           </div>
 
-          {/* Turno compacto: estado + Abrir/Cerrar + Ver corte en una
-              fila. Sin repartidores ni liquidación. */}
+          {/* Turno: estado completo + Abrir/Cerrar + Ver corte. El
+              texto NUNCA se trunca («Turno abier…», 15 dic 2026,
+              Jonathan): si no cabe, los botones bajan de línea.
+              Sin repartidores ni liquidación. */}
           <div style={{ ...cardStyle, padding: '10px 14px', marginBottom: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
+            }}
+            >
               <span style={{
                 width: 10, height: 10, borderRadius: '50%', flexShrink: 0,
                 background: shift?.status === 'open' ? '#16A34A' : '#A1A1AA',
               }}
               />
               <div style={{
-                flex: 1, minWidth: 0, fontSize: 14, fontWeight: 800, color: T.text,
-                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                flex: '1 1 170px', minWidth: 0, fontSize: 14, fontWeight: 800,
+                color: T.text, lineHeight: 1.35,
               }}
               >
                 {shift?.status === 'open'
@@ -1653,8 +1662,8 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
           </div>
 
           {/* Aviso de pedido nuevo: sale aunque el dueño esté en
-              Clientes o Menú; el badge de arriba y la píldora
-              Pedidos ya traen el conteo de nuevos. */}
+              Menú, Corte o Historial; el badge junto al negocio y
+              la píldora Pedidos ya traen el conteo de nuevos. */}
           {newOrderAlert > 0 && (
             <div
               role="alert"
@@ -1695,17 +1704,16 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
             </div>
           )}
 
-          {/* Pedidos / Clientes / Menú / Corte / Historial */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, marginBottom: 14 }}>
+          {/* Pedidos / Menú / Corte / Historial. «Clientes» fuera
+              del panel (15 dic 2026, Jonathan): queda en Mi Negocio
+              como acceso separado. */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 14 }}>
             <button
               type="button"
               onClick={() => { setTab('pedidos'); setFilter('nuevo'); }}
               style={{ ...chipStyle(tab === 'pedidos'), padding: '8px 2px', fontSize: 12 }}
             >
               {t('pedidos_titulo', 'Pedidos')}{counts.nuevo > 0 ? ` (${counts.nuevo})` : ''}
-            </button>
-            <button type="button" onClick={() => setTab('clientes')} style={{ ...chipStyle(tab === 'clientes'), padding: '8px 2px', fontSize: 12 }}>
-              {t('pedidos_clientes', 'Clientes')}
             </button>
             <button type="button" onClick={() => setTab('menu')} style={{ ...chipStyle(tab === 'menu'), padding: '8px 2px', fontSize: 12 }}>
               {t('pedidos_menu', 'Menú')}{soldOutCount > 0 ? ` (${soldOutCount})` : ''}
@@ -1721,6 +1729,8 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
               {t('pedidos_historial', 'Historial')}
             </button>
           </div>
+          </>
+          )}
 
           {missingTable && tab !== 'menu' && (
             <div style={{
@@ -1749,58 +1759,32 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
 
           {!loading && !missingTable && !loadError && tab === 'pedidos' && (
             <>
-              <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 12 }}>
+              {/* Filtros desde Nuevo (15 dic 2026, Jonathan): la fila
+                  empieza en Nuevo visible al abrir, sin scroll
+                  horizontal que lo deje fuera a la izquierda. Orden:
+                  Nuevo, Entregado, Cancelado, Todos. Abrir
+                  predeterminado en Nuevo (filter inicial). */}
+              <div style={{
+                display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)',
+                gap: 6, paddingBottom: 12,
+              }}
+              >
                 {[
                   ['nuevo', `${statusLabel('nuevo')} (${counts.nuevo})`],
-                  ['en_preparacion', `${statusLabel('en_preparacion')} (${counts.en_preparacion})`],
-                  ['listo', `${statusLabel('listo')} (${counts.listo})`],
                   ['entregado', `${statusLabel('entregado')} (${counts.entregado})`],
                   ['cancelado', `${statusLabel('cancelado')} (${counts.cancelado})`],
                   ['todos', t('pedidos_todos', 'Todos')],
                 ].map(([value, label]) => (
-                  <button key={value} type="button" onClick={() => setFilter(value)} style={chipStyle(filter === value)}>
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setFilter(value)}
+                    style={{ ...chipStyle(filter === value), padding: '8px 2px', fontSize: 12 }}
+                  >
                     {label}
                   </button>
                 ))}
               </div>
-              {/* Abrir en Nuevo sin perder lo activo: si no hay nuevos
-                  pero sí en preparación/listos, se avisa con acceso. */}
-              {filter === 'nuevo' && counts.nuevo === 0
-                && (counts.en_preparacion > 0 || counts.listo > 0) && (
-                <div
-                  role="alert"
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12,
-                    background: '#EFF6FF', border: '1.5px solid #93C5FD', borderRadius: 16,
-                    padding: '12px 14px',
-                  }}
-                >
-                  <div style={{ flex: 1, fontSize: 14, fontWeight: 800, color: '#1E40AF', lineHeight: 1.4 }}>
-                    {counts.en_preparacion > 0 && counts.listo > 0
-                      ? t('pedidos_sin_nuevos_activos', 'No hay pedidos nuevos. Tienes ${prep} en preparación y ${listos} listos.', {
-                        prep: counts.en_preparacion, listos: counts.listo,
-                      })
-                      : counts.en_preparacion > 0
-                        ? (counts.en_preparacion === 1
-                          ? t('pedidos_sin_nuevos_preparacion_uno', 'No hay pedidos nuevos. Tienes 1 en preparación.')
-                          : t('pedidos_sin_nuevos_preparacion', 'No hay pedidos nuevos. Tienes ${n} en preparación.', { n: counts.en_preparacion }))
-                        : (counts.listo === 1
-                          ? t('pedidos_sin_nuevos_listos_uno', 'No hay pedidos nuevos. Tienes 1 listo para entregar.')
-                          : t('pedidos_sin_nuevos_listos', 'No hay pedidos nuevos. Tienes ${n} listos para entregar.', { n: counts.listo }))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setFilter(counts.en_preparacion > 0 ? 'en_preparacion' : 'listo')}
-                    style={{
-                      padding: '9px 14px', borderRadius: 12, border: 'none', cursor: 'pointer',
-                      background: '#1E40AF', color: '#fff', fontSize: 14, fontWeight: 800,
-                      fontFamily: 'inherit', flexShrink: 0,
-                    }}
-                  >
-                    {t('pedidos_ver_activos', 'Ver')}
-                  </button>
-                </div>
-              )}
               {visibleOrders.length === 0 ? (
                 <div style={{ ...cardStyle, textAlign: 'center', padding: 32 }}>
                   <Icon name="shopping-bag" size={40} color={T.border} />
@@ -2114,8 +2098,6 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                   title: t('pedidos_corte_por_estado', 'Por estado'),
                   rows: [
                     [statusLabel('nuevo'), String(corte.byStatus.nuevo)],
-                    [statusLabel('en_preparacion'), String(corte.byStatus.en_preparacion)],
-                    [statusLabel('listo'), String(corte.byStatus.listo || 0)],
                     [statusLabel('entregado'), String(corte.byStatus.entregado)],
                     [statusLabel('cancelado'), `${corte.cancelledOrders} · ${formatOrderMoney(corte.cancelledSales, currency)}`],
                   ],

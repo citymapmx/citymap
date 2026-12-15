@@ -10,7 +10,7 @@
 
 import {
   formatOrderDateTime, formatOrderMoney, localDateKey, realOrderFolio,
-  summarizeOrderCollection,
+  summarizeOrderCollection, visibleOrderStatus,
 } from './menuOrders.js';
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -64,12 +64,13 @@ export function closeOwnerShift(shift, now = new Date()) {
   return { status: 'closed', startedAt: shift.startedAt, endedAt: now.toISOString() };
 }
 
-// Pedidos que quedarían sin entregar al cerrar: nuevos + en
-// preparación + listos de TODO el panel (aunque hayan entrado antes
-// de abrir el turno, siguen pendientes y el dueño debe saberlo).
+// Pedidos que quedarían sin entregar al cerrar: los Nuevos de TODO
+// el panel (incluidos viejos en preparación/listo, que se leen
+// como Nuevo; aunque hayan entrado antes de abrir el turno, siguen
+// pendientes y el dueño debe saberlo).
 export function countPendingOrders(orders = []) {
   return (orders || []).filter(
-    (o) => !o?.deleted && ['nuevo', 'en_preparacion', 'listo'].includes(o?.status),
+    (o) => !o?.deleted && visibleOrderStatus(o?.status) === 'nuevo',
   ).length;
 }
 
@@ -109,8 +110,9 @@ export function summarizeShiftOrders(orders = [], {
   let cancelledSales = 0;
   inPeriod.forEach((o) => {
     const total = Number(o.total) || 0;
-    if (Object.prototype.hasOwnProperty.call(byStatus, o.status)) byStatus[o.status] += 1;
-    if (o.status === 'cancelado') { cancelledSales += total; return; }
+    const status = visibleOrderStatus(o.status);
+    if (Object.prototype.hasOwnProperty.call(byStatus, status)) byStatus[status] += 1;
+    if (status === 'cancelado') { cancelledSales += total; return; }
     sales += total;
     const type = byType[o.order_type] ? o.order_type : 'pickup';
     byType[type].orders += 1;
@@ -176,8 +178,6 @@ export function buildShiftSummaryText(summary, {
     '',
     `${labels.byStatus || 'Por estado'}:`,
     `${labels.nuevo || 'Nuevos'}: ${summary.byStatus.nuevo}`,
-    `${labels.enPreparacion || 'En preparación'}: ${summary.byStatus.en_preparacion}`,
-    `${labels.listo || 'Listos'}: ${summary.byStatus.listo || 0}`,
     `${labels.entregado || 'Entregados'}: ${summary.byStatus.entregado}`,
     `${labels.cancelado || 'Cancelados'}: ${summary.cancelledOrders} · ${money(summary.cancelledSales)} (${labels.notInSales || 'no cuentan en ventas'})`,
     '',

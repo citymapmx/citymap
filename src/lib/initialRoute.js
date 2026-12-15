@@ -19,7 +19,23 @@ export const NON_HOME_PREFIXES_INIT = [
   '/itinerarios', '/itinerario', '/plan', '/about', '/privacy', '/terms',
   '/admin_notifs', '/user_notifs', '/manage', '/stats', '/precios',
   '/lealtad', '/wallet', '/scan', '/login', '/reservar',
+  '/herramientas', '/mipanel',
 ];
+
+// Ciudad guardada fantasma (15 dic 2026, Jonathan: /mipanel no
+// abría): la ruta vieja /barbarella/panel guardó cg_city_slug=
+// 'barbarella', que no es ninguna ciudad. Solo se declara fantasma
+// con la lista COMPLETA de ciudades ya cargada (refreshCities trae
+// la tabla entera, también las extranjeras): sin lista no se borra
+// nada, porque sin red no se puede distinguir fantasma de real.
+export function isGhostSavedCity(savedCity, cities = []) {
+  return Boolean(
+    savedCity
+    && Array.isArray(cities)
+    && cities.length > 0
+    && !cities.some((c) => c?.slug === savedCity),
+  );
+}
 
 // ¿La app debe quedarse en esta ruta al arrancar, sin navegar a "home"?
 // - Secciones y rutas de sistema: sí (las resuelve AppRouter).

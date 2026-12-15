@@ -35,7 +35,7 @@ describe('mis pedidos: vínculo pedido ↔ cliente', () => {
     expect(Object.keys(conSesion)).not.toContain('customer_user_id');
     const row = normalizeOrderRow({ ...conSesion, status: 'preparing' });
     expect(row.customer_user_id).toBe('user-123');
-    expect(row.status).toBe('en_preparacion');
+    expect(row.status).toBe('nuevo');
     expect(row.notes).toBeNull();
 
     const invitado = buildMenuOrderPayload({
@@ -62,7 +62,7 @@ describe('mis pedidos: vínculo pedido ↔ cliente', () => {
       headers: { Authorization: 'Bearer jwt-cliente' },
     });
     expect(rows.map((r) => r.id)).toEqual(['o2', 'o3']);
-    expect(rows[0].status).toBe('en_preparacion');
+    expect(rows[0].status).toBe('nuevo');
     expect(rows[1].status).toBe('entregado');
     await expect(fetchMyOrders({ token: null, fetchFn })).rejects.toThrow();
   });

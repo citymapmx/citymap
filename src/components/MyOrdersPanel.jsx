@@ -9,19 +9,19 @@ import {
   formatOrderDateTime,
   formatOrderMoney,
   orderFolioDisplay,
+  visibleOrderStatus,
 } from '../lib/menuOrders.js';
 
 // «Mis pedidos» del cliente (14 dic 2026, Jonathan): vive en Mi
 // Perfil → Mi actividad y muestra los pedidos que hizo con sesión
-// iniciada, cada uno con su estado (nuevo / en preparación / listo /
-// entregado / cancelado, el que mueve el negocio en su panel).
+// iniciada, cada uno con su estado (nuevo / entregado / cancelado,
+// el que mueve el negocio en su panel; un pedido viejo en
+// preparación/listo se muestra como nuevo, sin entregar).
 // Solo lectura: el estado lo cambia el negocio, aquí se refleja.
 // Se carga lazy desde AccountView y refresca cada 30 s mientras
 // está abierto, igual que el panel del dueño.
 const STATUS_STYLE = {
   nuevo: { bg: '#FEF3C7', color: '#92400E', border: '#FDE68A' },
-  en_preparacion: { bg: '#DBEAFE', color: '#1E40AF', border: '#BFDBFE' },
-  listo: { bg: '#EDE9FE', color: '#5B21B6', border: '#DDD6FE' },
   entregado: { bg: '#DCFCE7', color: '#166534', border: '#BBF7D0' },
   cancelado: { bg: '#FEE2E2', color: '#991B1B', border: '#FECACA' },
 };
@@ -60,13 +60,14 @@ export default function MyOrdersPanel({ T, dark = false, onClose }) {
     return () => { aliveRef.current = false; clearInterval(id); };
   }, [load]);
 
-  const statusLabel = (status) => t(`pedidos_estado_${status}`, {
-    nuevo: 'Nuevo',
-    en_preparacion: 'En preparación',
-    listo: 'Listo',
-    entregado: 'Entregado',
-    cancelado: 'Cancelado',
-  }[status] || status);
+  const statusLabel = (status) => {
+    const visible = visibleOrderStatus(status);
+    return t(`pedidos_estado_${visible}`, {
+      nuevo: 'Nuevo',
+      entregado: 'Entregado',
+      cancelado: 'Cancelado',
+    }[visible] || visible);
+  };
 
   const orderTypeLabel = (type) => t(`pedidos_tipo_${type}`, {
     pickup: 'Recoger',
@@ -97,7 +98,7 @@ export default function MyOrdersPanel({ T, dark = false, onClose }) {
   };
 
   const renderOrder = (order) => {
-    const style = STATUS_STYLE[order.status] || STATUS_STYLE.nuevo;
+    const style = STATUS_STYLE[visibleOrderStatus(order.status)] || STATUS_STYLE.nuevo;
     const expanded = expandedOrderId === order.id;
     const currency = order.currency || 'MXN';
     const timeZone = CITY_TZ[order.city_slug] || null;

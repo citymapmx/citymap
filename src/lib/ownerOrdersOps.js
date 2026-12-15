@@ -16,14 +16,17 @@
 
 import {
   formatOrderMoney, localDateKey, normalizeCustomerPhone, orderReference,
-  realOrderFolio, summarizeOrderCollection,
+  realOrderFolio, summarizeOrderCollection, visibleOrderStatus,
 } from './menuOrders.js';
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
-export const ACTIVE_ORDER_STATUSES = ['nuevo', 'en_preparacion', 'listo'];
+// Flujo visible Nuevo → Entregado (15 dic 2026): activo es solo
+// Nuevo. Un pedido viejo en preparación/listo se lee como Nuevo
+// (visibleOrderStatus) y sigue activo, sin perderse.
+export const ACTIVE_ORDER_STATUSES = ['nuevo'];
 export const isActiveOrder = (order) => !!order && !order.deleted
-  && ACTIVE_ORDER_STATUSES.includes(order.status);
+  && ACTIVE_ORDER_STATUSES.includes(visibleOrderStatus(order.status));
 
 const createdMs = (order) => new Date(order?.created_at || '').getTime();
 
@@ -57,7 +60,7 @@ export const orderDateKey = (order, timeZone = null) => (
 
 // ── Día limpio ───────────────────────────────────────────────────
 // Vista del día: pedidos de hoy (día de la ciudad) en cualquier
-// estado + pendientes (nuevo/en preparación/listo) de días
+// estado + pendientes (nuevos, incluidos viejos en preparación/listo) de días
 // anteriores arrastrados. Entregados/cancelados de ayer NO salen
 // aquí: viven en el historial. Nada se borra.
 export function dayViewOrders(orders = [], { now = new Date(), timeZone = null } = {}) {
@@ -97,7 +100,7 @@ export function selectDayOrders(orders = [], {
     const done = day.filter((o) => !isActiveOrder(o)).sort(byNewest);
     return [...active, ...done];
   }
-  const rows = day.filter((o) => o.status === filter);
+  const rows = day.filter((o) => visibleOrderStatus(o.status) === filter);
   return rows.sort(ACTIVE_ORDER_STATUSES.includes(filter) ? byOldest : byNewest);
 }
 
@@ -111,7 +114,8 @@ export function countDayOrdersByStatus(orders = [], { now = new Date(), timeZone
   };
   dayViewOrders(orders, { now, timeZone }).forEach((o) => {
     counts.total += 1;
-    if (Object.prototype.hasOwnProperty.call(counts, o.status)) counts[o.status] += 1;
+    const status = visibleOrderStatus(o.status);
+    if (Object.prototype.hasOwnProperty.call(counts, status)) counts[status] += 1;
   });
   return counts;
 }
@@ -140,7 +144,7 @@ export function orderTimerInfo(order, now = new Date()) {
   return {
     minutes,
     bucket: orderTimerBucket(minutes),
-    unattended: order.status === 'nuevo' && minutes >= 5,
+    unattended: visibleOrderStatus(order.status) === 'nuevo' && minutes >= 5,
   };
 }
 
@@ -237,8 +241,9 @@ function summarizeWeekRange(orders, { startKey, timeZone }) {
     if (!daySet.has(key)) return;
     const total = Number(o.total) || 0;
     const day = dayByKey.get(key);
-    if (Object.prototype.hasOwnProperty.call(byStatus, o.status)) byStatus[o.status] += 1;
-    if (o.status === 'cancelado') {
+    const status = visibleOrderStatus(o.status);
+    if (Object.prototype.hasOwnProperty.call(byStatus, status)) byStatus[status] += 1;
+    if (status === 'cancelado') {
       cancelledOrders += 1;
       cancelledSales = round2(cancelledSales + total);
       day.cancelledOrders += 1;
