@@ -51,7 +51,7 @@ describe('Hallazgo 5: fila del menú memoizada', () => {
   });
 
   it('el comportamiento de la fila no cambia: +, stepper, visor y fuera de horario', () => {
-    expect(src).toContain("const canOpenModal = menuIntent !== 'local' || hasOptions;");
+    expect(src).toContain("const canOpenModal = !soldOut && (menuIntent !== 'local' || hasOptions);");
     expect(src).toContain('if (offHours) { showOffHoursNotice(cat); return; }');
     expect(src).toContain('onAddRow(productWithCategory, businessId)');
     expect(src).toContain('if (lastCartQty === 1) removeItem(lastCartId); else updateQuantity(lastCartId, lastCartQty - 1);');

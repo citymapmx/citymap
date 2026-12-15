@@ -1682,7 +1682,7 @@ export const TRANSLATIONS = {
     "pedidos_estado_error": "No se pudo actualizar el pedido, inténtalo de nuevo",
     "volver": "Volver",
     "pedidos_menu": "Menú",
-    "pedidos_menu_desc": "Marca un producto como agotado y dejará de salir en tu menú hasta que lo reactives.",
+    "pedidos_menu_desc": "Marca un producto como agotado y saldrá como «Agotado» en tu menú, sin poder pedirlo, hasta que lo reactives.",
     "pedidos_menu_agotado": "Agotado",
     "pedidos_menu_disponible": "Disponible",
     "pedidos_menu_buscar": "Buscar en tu menú",

@@ -45,7 +45,12 @@ const ProductRow = memo(function ProductRow({
   product, cat, isLast, viewMode, dark, menuTheme, menuIntent, offHours,
   businessId, totalInCart, firstCartId, firstCartQty, lastCartId, lastCartQty,
   tapFor, onAddRow, onSelectProduct, showOffHoursNotice, removeItem, updateQuantity,
+  soldOutLabel,
 }) {
+  // Agotado (14 dic 2026, Jonathan): se sigue viendo en el menú,
+  // atenuado y con etiqueta «Agotado», pero sin botón + ni modal de
+  // pedido. Antes is_available=false se filtraba y desaparecía.
+  const soldOut = product.is_available === false;
   const hasOptions = product.store_product_options && product.store_product_options.length > 0;
   const productWithCategory = { ...product, cat_name: cat.name };
 
@@ -53,12 +58,13 @@ const ProductRow = memo(function ProductRow({
 
   // En modo "local" no hay botón "+", pero si el producto tiene tamaños/extras
   // se puede abrir el detalle (solo lectura) para consultarlos.
-  const canOpenModal = menuIntent !== 'local' || hasOptions;
+  const canOpenModal = !soldOut && (menuIntent !== 'local' || hasOptions);
 
   // El mismo handler abre el modal desde el toque (`touchend`)
   // y desde el clic de ratón/teclado; el clic sintético que
   // sigue al toque se suprime en `touchTapProps`.
   const openProduct = () => {
+    if (soldOut) return;
     // Fuera de horario el toque no abre el detalle: avisa.
     if (offHours) { showOffHoursNotice(cat); return; }
     if (canOpenModal) onSelectProduct(productWithCategory);
@@ -67,9 +73,11 @@ const ProductRow = memo(function ProductRow({
   return (
   <div 
     {...tapFor(`${cat.id}:${product.id}`, openProduct, { ignoreNestedControls: true })}
-    style={{ 
-      display: 'flex', 
-      cursor: (offHours || canOpenModal) ? 'pointer' : 'default',
+    aria-disabled={soldOut || undefined}
+    style={{
+      display: 'flex',
+      opacity: soldOut ? 0.62 : 1,
+      cursor: (!soldOut && (offHours || canOpenModal)) ? 'pointer' : 'default',
       flexDirection: viewMode === 'grid' ? 'column' : 'row',
       alignItems: 'stretch',
       position: 'relative',
@@ -86,7 +94,7 @@ const ProductRow = memo(function ProductRow({
         93% de los productos no tiene foto. */}
     {product.image_url && (
       <div style={viewMode === 'list' ? { width: 120, height: 120, margin: 12, flexShrink: 0, position: 'relative' } : { width: '100%', aspectRatio: '1', position: 'relative', flexShrink: 0 }}>
-        <div style={{ width: '100%', height: '100%', borderRadius: viewMode === 'list' ? 16 : 0, overflow: 'hidden', background: dark ? '#22314D' : '#FAFAFA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ width: '100%', height: '100%', borderRadius: viewMode === 'list' ? 16 : 0, overflow: 'hidden', background: dark ? '#22314D' : '#FAFAFA', display: 'flex', alignItems: 'center', justifyContent: 'center', filter: soldOut ? 'grayscale(1)' : undefined }}>
           {product.image_url ? (
             <OptimizedImage src={product.image_url} widthRequest={400} heightRequest={400} srcSetWidths={SRCSET_THUMB} sizes="(max-width: 640px) 50vw, 400px" style={{ width: '100%', height: '100%', objectFit: 'cover' }} alt="" />
           ) : (
@@ -128,7 +136,11 @@ const ProductRow = memo(function ProductRow({
       </div>
 
       {(() => {
-        const addToCartControls = menuIntent !== 'local' ? (
+        const addToCartControls = soldOut ? (
+          <span style={{ flexShrink: 0, background: dark ? '#3F3F46' : '#FEE2E2', color: dark ? '#FCA5A5' : '#991B1B', fontSize: 13, fontWeight: 800, padding: '6px 10px', borderRadius: 999, whiteSpace: 'nowrap' }}>
+            {soldOutLabel}
+          </span>
+        ) : menuIntent !== 'local' ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
             {totalInCart === 0 ? (
               <m.button 
@@ -407,6 +419,8 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
   }, []);
 
   const handleAddWithToast = useCallback((product, opts, instructions, qty, bizId) => {
+    // Agotado nunca entra al carrito, venga de la fila o de promos.
+    if (product?.is_available === false) return false;
     // Horario de pedidos: cerrado con horario publicado no agrega
     // (chequeo con hora fresca, por si cerró con el menú abierto).
     if (menuIntent !== 'local') {
@@ -535,8 +549,10 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
     searchLower
       ? activeCategories.map(cat => ({
           ...cat,
+          // La búsqueda también encuentra agotados: salen con su
+          // etiqueta, sin poder pedirlos (14 dic 2026).
           store_products: (cat.store_products || []).filter(p =>
-            p.is_available && searchMatches(searchLower, p.name, p.description)
+            searchMatches(searchLower, p.name, p.description)
           )
         })).filter(cat => cat.store_products.length > 0)
       : activeCategories
@@ -550,15 +566,15 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
   // mezclan con las de las categorías ya cargadas (sin duplicar por
   // id). Si la consulta de promos falla, las promos aparecen igual en
   // cuanto su categoría carga.
-  // Productos disponibles por categoría memoizados (hallazgo 5): el
-  // filter corría en cada render por sección; ahora solo cuando
-  // cambian las categorías mostradas. La identidad estable del
-  // arreglo también deja que las filas memoizadas no se repinten.
+  // Productos por categoría memoizados (hallazgo 5): la identidad
+  // estable del arreglo deja que las filas memoizadas no se
+  // repinten. Ya no se filtran los agotados (14 dic 2026): salen
+  // atenuados con etiqueta «Agotado» y sin botón de pedir.
   const displayedCategories = searchLower ? filteredCategories : activeCategories;
-  const availableByCatId = useMemo(() => {
+  const productsByCatId = useMemo(() => {
     const map = new Map();
     for (const cat of displayedCategories) {
-      if (cat.store_products) map.set(cat.id, cat.store_products.filter(p => p.is_available));
+      if (cat.store_products) map.set(cat.id, cat.store_products);
     }
     return map;
   }, [displayedCategories]);
@@ -571,6 +587,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
     return [...byId.values()];
   }, [initialPromotions, activeCategories]);
   const handlePromotionSelect = useCallback((p) => {
+    if (p?.is_available === false) return;
     // Negocio cerrado o promoción de una sección fuera de horario:
     // no abre el modal, avisa.
     if (orderingBlocked) { showClosedNotice(); return; }
@@ -1099,7 +1116,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
             </div>
           );
         }
-        const availableProducts = availableByCatId.get(cat.id) || [];
+        const displayedProducts = productsByCatId.get(cat.id) || [];
         // Sección fuera de horario: se muestra atenuada con su horario y
         // al tocar avisa que está fuera de servicio (opción A, nov 2026).
         const offHours = isCatOffHours(cat);
@@ -1146,14 +1163,14 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
                 opacity: offHours ? 0.55 : orderingBlocked ? 0.7 : 1
               }
             }>
-              {availableProducts.map((product, index) => {
+              {displayedProducts.map((product, index) => {
                 const cartEntry = cartByProduct.get(product.id);
                 return (
                   <ProductRow
                     key={product.id}
                     product={product}
                     cat={cat}
-                    isLast={index === availableProducts.length - 1}
+                    isLast={index === displayedProducts.length - 1}
                     viewMode={viewMode}
                     dark={dark}
                     menuTheme={menuTheme}
@@ -1171,6 +1188,7 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
                     showOffHoursNotice={showBlockedNotice}
                     removeItem={removeItem}
                     updateQuantity={updateQuantity}
+                    soldOutLabel={t('pedidos_menu_agotado', 'Agotado')}
                   />
                 );
               })}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import Icon from '../ui/Icon.jsx';
 import { sb } from '../../lib/supabase.js';
 import { useTranslation } from '../../hooks/useTranslation.js';
@@ -23,6 +24,7 @@ import {
   findNewOrders, orderIdSet, playNewOrderSound, unlockNewOrderSound,
 } from '../../lib/newOrderAlert.js';
 import { searchMatches } from '../../lib/utils.js';
+import { updateMenuCacheProductAvailability } from '../../lib/offlineCache.js';
 
 // Panel de pedidos y clientes del negocio (14 dic 2026, Jonathan):
 // vive en Mi Perfil → Mi Negocio y solo lo abre el dueño (o admin).
@@ -43,8 +45,12 @@ import { searchMatches } from '../../lib/utils.js';
 // Pestaña «Menú» (14 dic 2026, Jonathan): marcar agotados y
 // reactivar sin salir de Pedidos/Clientes. Usa el MISMO campo y la
 // MISMA escritura que «Editar menú o catálogo» (StoreProductsTab):
-// store_products.is_available con sb.patch; el menú público ya
-// oculta los productos con is_available=false. Sin esquema nuevo.
+// store_products.is_available con sb.patch; el menú público muestra
+// los is_available=false como «Agotado», sin botón de pedir. Sin
+// esquema nuevo. Al guardar hay que invalidar las consultas del
+// menú y parchear la copia del teléfono, igual que hace Editar menú
+// (StoreAdminPanel.loadData): sin eso, la caché de 30 min seguía
+// sirviendo el producto normal con + (Barbarella, 14 dic 2026).
 const STATUS_STYLE = {
   nuevo: { bg: '#FEF3C7', color: '#92400E', border: '#FDE68A' },
   en_preparacion: { bg: '#DBEAFE', color: '#1E40AF', border: '#BFDBFE' },
@@ -54,6 +60,7 @@ const STATUS_STYLE = {
 
 export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initialTab = 'pedidos', onClose }) {
   const { t, lang } = useTranslation();
+  const queryClient = useQueryClient();
   const cities = useDataStore((s) => s.cities);
   const [tab, setTab] = useState(
     initialTab === 'clientes' ? 'clientes' : initialTab === 'menu' ? 'menu' : 'pedidos',
@@ -185,7 +192,19 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
       )),
     })));
     try {
-      await sb.patch('store_products', product.id, { is_available: next });
+      const rows = await sb.patch('store_products', product.id, { is_available: next });
+      // sb.patch ya lanza si RLS devuelve 200 con []; si la fila que
+      // vuelve no trae el valor nuevo, tampoco se anuncia guardado.
+      if (Array.isArray(rows) && rows[0] && rows[0].is_available !== next) {
+        throw new Error('No se guardó el cambio. Inténtalo de nuevo.');
+      }
+      // Menú público al instante en este teléfono: parchear la copia
+      // guardada (cg_menu_<biz>) e invalidar productos y promos de
+      // React Query; sin esto la caché SWR de 30 min gana y el
+      // agotado sigue saliendo normal, con botón +.
+      updateMenuCacheProductAvailability(bizId, product.id, next);
+      queryClient.invalidateQueries({ queryKey: ['store-products', bizId] });
+      queryClient.invalidateQueries({ queryKey: ['store-promotions', bizId] });
       toast$?.(next
         ? t('pedidos_menu_disponible_guardado', 'Producto disponible de nuevo')
         : t('pedidos_menu_agotado_guardado', 'Producto marcado como agotado'));
@@ -787,7 +806,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
           {tab === 'menu' && (
             <>
               <div style={{ fontSize: 14, color: T.sub, lineHeight: 1.5, marginBottom: 14 }}>
-                {t('pedidos_menu_desc', 'Marca un producto como agotado y dejará de salir en tu menú hasta que lo reactives.')}
+                {t('pedidos_menu_desc', 'Marca un producto como agotado y saldrá como «Agotado» en tu menú, sin poder pedirlo, hasta que lo reactives.')}
                 {soldOutCount > 0 && (
                   <> {soldOutCount === 1
                     ? t('pedidos_menu_agotados_uno', 'Tienes 1 producto agotado.')
