@@ -169,21 +169,29 @@ export function monedaDeCiudad(citySlug, cities = []) {
 
 // Set corto pero completo de lo que un viajero realmente usa (15 dic
 // 2026, Jonathan: fuera el selector «Mesa para N» y su frase; dentro
-// las más usadas). 16 frases: cortesía y comunicación, dinero y
-// comida, lugares y servicios, transporte y ayuda. Sin «¿Tienen
-// menú?» (el menú suele llegar solo o se señala) ni mesa para N
-// (se resuelve con los dedos al llegar).
+// las más usadas; fuera también la frase de alergia). 15 frases:
+// cortesía y comunicación, dinero y comida, lugares y servicios,
+// transporte y
+// ayuda. Sin «¿Tienen menú?» (el menú suele llegar solo o se señala)
+// ni mesa para N (se resuelve con los dedos al llegar).
 //
 // Cada frase: significado en español e inglés + texto en el idioma local
 // y cómo se lee (pronunciación aproximada pensada para hispanohablantes;
-// en español, para angloparlantes). Tocar una frase la copia.
+// en español, para angloparlantes). Revisada contra guías de viajero
+// (15 dic 2026): en francés «zh» es la j suave (bon-zhur) y wifi se
+// dice «ui-fí»; en inglés «th» va con la lengua entre los dientes; en
+// japonés la vocal doble se alarga (a-ri-ga-tóo, kaa-do). Tocar una
+// frase la copia; el botón de altavoz la lee en voz alta con la voz
+// del dispositivo en ese
+// idioma (ver navVoice.js: Web Speech en iOS/web, plugin nativo en
+// Android; sin archivos de audio ni costos).
 export const FRASES_UTILES = [
   {
     id: 'hola', es: 'Hola, buenos días', en: 'Hello, good morning',
     textos: {
       es: { texto: 'Hola, buenos días', lectura: 'OH-lah, BWEH-nos DEE-as' },
       en: { texto: 'Hello, good morning', lectura: 'jelóu, gud mórning' },
-      fr: { texto: 'Bonjour', lectura: 'bon-yur' },
+      fr: { texto: 'Bonjour', lectura: 'bon-zhur' },
       ja: { texto: 'こんにちは', lectura: 'kon-ni-chi-wa' },
     },
   },
@@ -191,9 +199,9 @@ export const FRASES_UTILES = [
     id: 'gracias', es: 'Gracias / por favor', en: 'Thank you / please',
     textos: {
       es: { texto: 'Muchas gracias. Por favor', lectura: 'MOO-chas GRAH-see-as. por fah-VOR' },
-      en: { texto: 'Thank you very much. Please', lectura: 'zank iu veri mach. plis' },
+      en: { texto: 'Thank you very much. Please', lectura: 'thánk iu veri mach. plis' },
       fr: { texto: 'Merci beaucoup. S\'il vous plaît', lectura: 'mer-sí bo-kú. sil vu plé' },
-      ja: { texto: 'ありがとうございます。お願いします', lectura: 'a-ri-ga-tou go-zai-mas. o-ne-gai shi-mas' },
+      ja: { texto: 'ありがとうございます。お願いします', lectura: 'a-ri-ga-tóo go-zai-mas. o-ne-gai shi-mas' },
     },
   },
   {
@@ -211,7 +219,7 @@ export const FRASES_UTILES = [
       es: { texto: '¿Habla español o inglés?', lectura: 'AH-blah es-pah-NYOL oh een-GLES?' },
       en: { texto: 'Do you speak Spanish or English?', lectura: 'du iu spik spánish or ínglish?' },
       fr: { texto: 'Vous parlez espagnol ou anglais ?', lectura: 'vu par-lé es-pa-ñol u an-glé?' },
-      ja: { texto: 'スペイン語か英語は話せますか？', lectura: 'su-pe-in-go ka ei-go wa ha-na-se-mas ka?' },
+      ja: { texto: 'スペイン語か英語は話せますか？', lectura: 'su-pe-in-go ka ee-go wa ha-na-se-mas ka?' },
     },
   },
   {
@@ -219,7 +227,7 @@ export const FRASES_UTILES = [
     textos: {
       es: { texto: '¿Cuánto cuesta?', lectura: 'KWAN-toh KWES-tah?' },
       en: { texto: 'How much is it?', lectura: 'jau mach is it?' },
-      fr: { texto: 'Combien ça coûte ?', lectura: 'com-bién sa cut?' },
+      fr: { texto: 'Combien ça coûte ?', lectura: 'com-bién sa kut?' },
       ja: { texto: 'いくらですか？', lectura: 'i-ku-ra des ka?' },
     },
   },
@@ -227,8 +235,8 @@ export const FRASES_UTILES = [
     id: 'tarjeta', es: '¿Aceptan tarjeta?', en: 'Do you take cards?',
     textos: {
       es: { texto: '¿Aceptan tarjeta?', lectura: 'ah-SEP-tan tar-HEH-tah?' },
-      en: { texto: 'Do you take cards?', lectura: 'du iu teik cards?' },
-      fr: { texto: 'Vous acceptez la carte ?', lectura: 'vu zak-sep-té la cart?' },
+      en: { texto: 'Do you take cards?', lectura: 'du iu teik kards?' },
+      fr: { texto: 'Vous acceptez la carte ?', lectura: 'vu zak-sep-té la kart?' },
       ja: { texto: 'カードは使えますか？', lectura: 'kaa-do wa tsu-ka-e-mas ka?' },
     },
   },
@@ -238,7 +246,7 @@ export const FRASES_UTILES = [
       es: { texto: 'La cuenta, por favor', lectura: 'lah KWEN-tah, por fah-VOR' },
       en: { texto: 'The check, please', lectura: 'da chek, plis' },
       fr: { texto: "L'addition, s'il vous plaît", lectura: 'la-di-sión, sil vu plé' },
-      ja: { texto: 'お会計をお願いします', lectura: 'o-kai-kei o o-ne-gai shi-mas' },
+      ja: { texto: 'お会計をお願いします', lectura: 'o-kai-kee o o-ne-gai shi-mas' },
     },
   },
   {
@@ -260,19 +268,10 @@ export const FRASES_UTILES = [
     },
   },
   {
-    id: 'alergia', es: 'Soy alérgico, ¿lleva…?', en: "I'm allergic, does it have…?",
-    textos: {
-      es: { texto: 'Soy alérgico. ¿Esto lleva nueces o mariscos?', lectura: 'soy ah-LER-hee-ko. ES-toh YEH-vah NWEH-ses oh mah-REES-kos?' },
-      en: { texto: "I'm allergic. Does this have nuts or shellfish?", lectura: 'aim a-lér-yik. das dis jav nats or shélfish?' },
-      fr: { texto: 'Je suis allergique. Il y a des noix ou des fruits de mer ?', lectura: 'ye sui a-ler-yik. il i a de nuá u de fruí de mer?' },
-      ja: { texto: 'アレルギーがあります。ナッツや貝は入っていますか？', lectura: 'a-re-ru-gii ga a-ri-mas. nat-tsu ya kai wa hait-te i-mas ka?' },
-    },
-  },
-  {
     id: 'bano', es: '¿Dónde está el baño?', en: 'Where is the bathroom?',
     textos: {
       es: { texto: '¿Dónde está el baño?', lectura: 'DON-deh es-TAH el BAH-nyo?' },
-      en: { texto: 'Where is the bathroom?', lectura: 'uer is da bázrum?' },
+      en: { texto: 'Where is the bathroom?', lectura: 'uer is da báth-rum?' },
       fr: { texto: 'Où sont les toilettes ?', lectura: 'u son le tua-let?' },
       ja: { texto: 'トイレはどこですか？', lectura: 'toi-re wa do-ko des ka?' },
     },
@@ -289,10 +288,10 @@ export const FRASES_UTILES = [
   {
     id: 'wifi', es: '¿Cuál es la contraseña del wifi?', en: "What's the wifi password?",
     textos: {
-      es: { texto: '¿Cuál es la contraseña del wifi?', lectura: 'KWAL es lah kon-trah-SEH-nyah del wifi?' },
+      es: { texto: '¿Cuál es la contraseña del wifi?', lectura: 'KWAL es lah kon-trah-SEH-nyah del WAI-fai?' },
       en: { texto: "What's the wifi password?", lectura: 'uats da uái-fai pás-uord?' },
-      fr: { texto: 'Quel est le mot de passe du wifi ?', lectura: 'kel é le mo de pas diu uái-fai?' },
-      ja: { texto: 'Wi-Fiのパスワードは何ですか？', lectura: 'uái-fai no pa-su-wáa-do wa nan des ka?' },
+      fr: { texto: 'Quel est le mot de passe du wifi ?', lectura: 'kel é le mo de pas diu ui-fí?' },
+      ja: { texto: 'Wi-Fiのパスワードは何ですか？', lectura: 'uái-fai no pa-su-waa-do wa nan des ka?' },
     },
   },
   {
@@ -300,7 +299,7 @@ export const FRASES_UTILES = [
     textos: {
       es: { texto: '¿A qué hora cierra?', lectura: 'ah KEH OH-rah see-EH-rrah?' },
       en: { texto: 'What time does it close?', lectura: 'uat taim das it clous?' },
-      fr: { texto: 'À quelle heure ça ferme ?', lectura: 'a kel ör sa ferm?' },
+      fr: { texto: 'À quelle heure ça ferme ?', lectura: 'a kel er sa ferm?' },
       ja: { texto: '何時に閉まりますか？', lectura: 'nan-ji ni shi-ma-ri-mas ka?' },
     },
   },
@@ -308,7 +307,7 @@ export const FRASES_UTILES = [
     id: 'lleveme', es: 'Lléveme a esta dirección, por favor', en: 'Take me to this address, please',
     textos: {
       es: { texto: 'Lléveme a esta dirección, por favor', lectura: 'YEH-veh-meh ah ES-tah dee-rek-see-ON, por fah-VOR' },
-      en: { texto: 'Take me to this address, please', lectura: 'teik mi tu dis a-dres, plis' },
+      en: { texto: 'Take me to this address, please', lectura: 'teik mi tu this a-dres, plis' },
       fr: { texto: 'Emmenez-moi à cette adresse, s\'il vous plaît', lectura: 'am-ne-muá a set a-dres, sil vu plé' },
       ja: { texto: 'この住所までお願いします', lectura: 'ko-no juu-sho ma-de o-ne-gai shi-mas' },
     },
@@ -318,11 +317,21 @@ export const FRASES_UTILES = [
     textos: {
       es: { texto: 'Necesito ayuda, por favor', lectura: 'neh-seh-SEE-toh ah-YOO-dah, por fah-VOR' },
       en: { texto: 'I need help, please', lectura: 'ai nid jelp, plis' },
-      fr: { texto: "J'ai besoin d'aide, s'il vous plaît", lectura: 'ye be-suán ded, sil vu plé' },
+      fr: { texto: "J'ai besoin d'aide, s'il vous plaît", lectura: 'zhe be-suán ded, sil vu plé' },
       ja: { texto: '助けてください', lectura: 'ta-su-ke-te ku-da-sai' },
     },
   },
 ];
+
+// Voz del dispositivo para leer cada frase en su idioma (etiqueta
+// BCP 47 que entiende la síntesis del sistema). Sin voz de ese idioma
+// instalada, el sistema cae a otra o no suena: la UI avisa, no se
+// inventa audio.
+const VOZ_POR_IDIOMA_FRASES = { es: 'es-MX', en: 'en-US', fr: 'fr-FR', ja: 'ja-JP' };
+
+export function vozDeIdiomaFrases(idioma) {
+  return VOZ_POR_IDIOMA_FRASES[idioma] || VOZ_POR_IDIOMA_FRASES.es;
+}
 
 // Frase lista para mostrar/copiar en un idioma.
 export function fraseEnIdioma(frase, idioma) {

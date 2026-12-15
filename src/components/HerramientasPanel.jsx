@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from './ui/Icon.jsx';
 import { useTranslation } from '../hooks/useTranslation.js';
 import { safeAreaTop } from '../lib/safeArea.js';
@@ -15,7 +15,15 @@ import {
   monedaDeCiudad,
   FRASES_UTILES,
   fraseEnIdioma,
+  vozDeIdiomaFrases,
 } from '../lib/herramientas.js';
+import {
+  speechSupported,
+  speakText,
+  stopSpeech,
+  primeSpeechVoices,
+  voiceMissingForLang,
+} from '../lib/navVoice.js';
 
 // Herramientas en Mi Perfil (15 dic 2026, Jonathan eligió Mi Perfil, no
 // el inicio): convertir divisas, dividir la cuenta entre amigos,
@@ -103,6 +111,65 @@ export default function HerramientasPanel({ T, dark = false, onClose, toast$, ac
 
   // ── Frases útiles ──
   const [idiomaFrases, setIdiomaFrases] = useState(() => idiomaDeCiudad(activeCity, cities));
+
+  // Audio de cada frase con la voz del dispositivo en su idioma
+  // (15 dic 2026, Jonathan): Web Speech en iOS/web y plugin nativo en
+  // Android, vía navVoice. Sin síntesis en el dispositivo el botón
+  // sale deshabilitado con su aviso; tocar la tarjeta sigue copiando.
+  const audioSoportado = useMemo(() => speechSupported(), []);
+  const [hablandoId, setHablandoId] = useState(null);
+  const turnoAudioRef = useRef(0);
+
+  const detenerAudio = () => {
+    turnoAudioRef.current += 1;
+    stopSpeech();
+    setHablandoId(null);
+  };
+
+  // Al abrir Frases se calienta la lista de voces (carga tarde en
+  // iOS/Android) y al cerrar el panel la voz se calla.
+  useEffect(() => {
+    if (tool === 'frases') primeSpeechVoices();
+  }, [tool]);
+  useEffect(() => () => stopSpeech(), []);
+
+  const escuchar = (frase, texto) => {
+    if (hablandoId === frase.id) {
+      detenerAudio();
+      return;
+    }
+    const voz = vozDeIdiomaFrases(idiomaFrases);
+    // Sin voz de ese idioma instalada se avisa y aun así se intenta:
+    // el sistema puede caer a otra voz, pero nadie se lleva sorpresa.
+    if (voiceMissingForLang(voz)) {
+      toast$?.(t('herramientas_sin_voz', 'Tu teléfono no tiene voz en este idioma; puede sonar con otra voz.'));
+    }
+    turnoAudioRef.current += 1;
+    const turno = turnoAudioRef.current;
+    const alTerminar = () => {
+      if (turnoAudioRef.current === turno) setHablandoId(null);
+    };
+    const ok = speakText(texto, voz, undefined, undefined, {
+      onEnd: alTerminar,
+      onError: () => {
+        alTerminar();
+        if (turnoAudioRef.current === turno) {
+          toast$?.(t('herramientas_sin_voz', 'Tu teléfono no tiene voz en este idioma; puede sonar con otra voz.'));
+        }
+      },
+    });
+    if (ok) setHablandoId(frase.id);
+    else toast$?.(t('herramientas_sin_audio', 'Este dispositivo no puede reproducir audio aquí; la frase se puede copiar tocándola.'));
+  };
+
+  const cambiarHerramienta = (id) => {
+    detenerAudio();
+    setTool(id);
+  };
+  const cambiarIdiomaFrases = (id) => {
+    detenerAudio();
+    setIdiomaFrases(id);
+  };
 
   const copiar = async (texto) => {
     try {
@@ -235,7 +302,7 @@ export default function HerramientasPanel({ T, dark = false, onClose, toast$, ac
               <button
                 key={h.id}
                 type="button"
-                onClick={() => setTool(h.id)}
+                onClick={() => cambiarHerramienta(h.id)}
                 aria-pressed={tool === h.id}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 10, padding: '14px 12px',
@@ -429,36 +496,73 @@ export default function HerramientasPanel({ T, dark = false, onClose, toast$, ac
                   { id: 'fr', label: 'Français' },
                   { id: 'ja', label: '日本語' },
                 ].map((l) => (
-                  <button key={l.id} type="button" onClick={() => setIdiomaFrases(l.id)} aria-pressed={idiomaFrases === l.id} style={chip(idiomaFrases === l.id)}>
+                  <button key={l.id} type="button" onClick={() => cambiarIdiomaFrases(l.id)} aria-pressed={idiomaFrases === l.id} style={chip(idiomaFrases === l.id)}>
                     {l.label}
                   </button>
                 ))}
               </div>
               <p style={{ fontSize: 13, color: T.sub, lineHeight: 1.45, margin: '0 0 12px' }}>
                 {nombreCiudad
-                  ? t('herramientas_frases_ciudad', 'Frases para ${ciudad}. Toca una para copiarla.', { ciudad: nombreCiudad })
-                  : t('herramientas_frases_toca', 'Toca una frase para copiarla.')}
+                  ? t('herramientas_frases_ciudad', 'Frases para ${ciudad}. Toca una para copiarla o el altavoz para escucharla.', { ciudad: nombreCiudad })
+                  : t('herramientas_frases_toca', 'Toca una frase para copiarla o el altavoz para escucharla.')}
               </p>
+              {(idiomaFrases === 'en' || idiomaFrases === 'fr') && (
+                <p style={{ fontSize: 13, color: T.sub, lineHeight: 1.45, margin: '-6px 0 12px' }}>
+                  {idiomaFrases === 'en'
+                    ? t('herramientas_th_nota', '«th»: la punta de la lengua entre los dientes.')
+                    : t('herramientas_zh_nota', '«zh»: como una «y» suave.')}
+                </p>
+              )}
+              {!audioSoportado && (
+                <p style={{ fontSize: 13, color: T.sub, lineHeight: 1.45, margin: '0 0 12px' }}>
+                  {t('herramientas_sin_audio', 'Este dispositivo no puede reproducir audio aquí; la frase se puede copiar tocándola.')}
+                </p>
+              )}
               {FRASES_UTILES.map((frase) => {
                 const { texto, lectura } = fraseEnIdioma(frase, idiomaFrases);
                 const significado = lang === 'en' ? frase.en : frase.es;
+                const hablando = hablandoId === frase.id;
                 return (
-                  <button
+                  <div
                     key={frase.id}
-                    type="button"
-                    onClick={() => copiar(texto)}
-                    aria-label={`${significado} — ${t('herramientas_toca_copiar', 'Toca para copiar')}`}
-                    style={{
-                      ...card, width: '100%', textAlign: 'left', cursor: 'pointer',
-                      fontFamily: 'inherit', display: 'block',
-                    }}
+                    style={{ ...card, display: 'flex', alignItems: 'center', gap: 12 }}
                   >
-                    <div style={{ fontSize: 19, fontWeight: 800, color: T.text, lineHeight: 1.3 }}>{texto}</div>
-                    <div style={{ fontSize: 14, color: T.sub, marginTop: 3 }}>
-                      {t('herramientas_se_lee', 'Se lee')}: {lectura}
-                    </div>
-                    <div style={{ fontSize: 13, color: T.sub, marginTop: 3 }}>{significado}</div>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => copiar(texto)}
+                      aria-label={`${significado} — ${t('herramientas_toca_copiar', 'Toca para copiar')}`}
+                      style={{
+                        flex: 1, minWidth: 0, textAlign: 'left', cursor: 'pointer',
+                        fontFamily: 'inherit', background: 'transparent', border: 'none',
+                        padding: 0, display: 'block',
+                      }}
+                    >
+                      <div style={{ fontSize: 19, fontWeight: 800, color: T.text, lineHeight: 1.3 }}>{texto}</div>
+                      <div style={{ fontSize: 14, color: T.sub, marginTop: 3 }}>
+                        {t('herramientas_se_lee', 'Se lee')}: {lectura}
+                      </div>
+                      <div style={{ fontSize: 13, color: T.sub, marginTop: 3 }}>{significado}</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => escuchar(frase, texto)}
+                      disabled={!audioSoportado}
+                      aria-pressed={hablando}
+                      aria-label={`${hablando
+                        ? t('herramientas_detener', 'Detener')
+                        : t('herramientas_escuchar', 'Escuchar')}: ${significado}`}
+                      style={{
+                        width: 52, height: 52, borderRadius: 999, flexShrink: 0,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        cursor: audioSoportado ? 'pointer' : 'default',
+                        fontFamily: 'inherit', opacity: audioSoportado ? 1 : 0.4,
+                        border: `1.5px solid ${hablando ? T.text : T.border}`,
+                        background: hablando ? T.text : 'transparent',
+                      }}
+                    >
+                      <Icon name="volume" size={24} color={hablando ? T.bg : T.text} />
+                    </button>
+                  </div>
                 );
               })}
             </>
