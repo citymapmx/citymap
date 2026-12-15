@@ -52,10 +52,19 @@ export async function handleMyOrders(req, res) {
     // El `like` acota en la base; el filtro exacto por marcador va
     // después en JS para que un uid parecido no cuele filas ajenas.
     const pattern = encodeURIComponent(`*cliente=${uid}*`);
-    const ordersRes = await fetch(
-      `${auth.url}/rest/v1/menu_orders?select=id,biz_id,items,total,order_type,address,notes,status,created_at,updated_at&notes=like.${pattern}&order=created_at.desc&limit=100`,
+    // Folio real por negocio (columna `folio`, trigger en la base):
+    // se pide para que Mis pedidos muestre el mismo folio que el
+    // panel y el ticket. Si el SQL aún no se corre, la columna no
+    // existe y PostgREST rechaza el select: se reintenta sin folio y
+    // la lista sigue funcionando (la UI muestra la referencia).
+    const baseSelect = 'id,biz_id,items,total,order_type,address,notes,status,created_at,updated_at';
+    const folioSelect = 'id,folio,biz_id,items,total,order_type,address,notes,status,created_at,updated_at';
+    const fetchOrders = (select) => fetch(
+      `${auth.url}/rest/v1/menu_orders?select=${select}&notes=like.${pattern}&order=created_at.desc&limit=100`,
       { headers: auth.headers },
     );
+    let ordersRes = await fetchOrders(folioSelect);
+    if (!ordersRes.ok) ordersRes = await fetchOrders(baseSelect);
     if (!ordersRes.ok) throw new Error(`PostgREST ${ordersRes.status}`);
     const rows = await ordersRes.json();
     const mine = (Array.isArray(rows) ? rows : [])

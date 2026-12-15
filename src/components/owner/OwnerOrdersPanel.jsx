@@ -20,6 +20,7 @@ import {
   formatOrderTime,
   groupCustomers,
   isMissingOrdersTableError,
+  orderFolioDisplay,
   summarizeDayOrders,
   updateOrderStatus,
 } from '../../lib/menuOrders.js';
@@ -327,6 +328,17 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
       tarjeta: 'Tarjeta',
     }[method] || method));
 
+  // Folio real guardado (#12) o, sin el SQL corrido, la referencia
+  // del id etiquetada como referencia: el mismo texto en la tarjeta,
+  // el historial del cliente, el ticket y la confirmación de borrado.
+  const folioText = (order) => {
+    const display = orderFolioDisplay(order);
+    if (!display) return '';
+    return display.kind === 'folio'
+      ? `${t('pedidos_ticket_folio', 'Folio')} ${display.text}`
+      : `${t('pedidos_ref', 'Ref.')} ${display.text}`;
+  };
+
   const changeStatus = async (order, next) => {
     if (savingId || !canTransitionOrder(order.status, next)) return;
     if (next === 'cancelado'
@@ -401,6 +413,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     transferencia: paymentLabel('transferencia'),
     tarjeta: paymentLabel('tarjeta'),
     sinPago: paymentLabel('sin_pago'),
+    folios: t('pedidos_corte_folios', 'Folios'),
   });
 
   const corteText = () => buildShiftSummaryText(corte, {
@@ -528,6 +541,8 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
   const ticketLabels = (order) => ({
     ticket: t('pedidos_ticket', 'Ticket de pedido'),
     folio: t('pedidos_ticket_folio', 'Folio'),
+    folioPending: t('pedidos_folio_sin_asignar', 'sin asignar'),
+    folioRef: t('pedidos_ref', 'Ref.'),
     customer: t('pedidos_cliente', 'Cliente'),
     phone: t('pedidos_ticket_telefono', 'Teléfono'),
     type: t('pedidos_ticket_tipo', 'Tipo'),
@@ -556,7 +571,8 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
         hora: formatOrderTime(order.created_at, { lang, timeZone }),
       },
     );
-    if (!window.confirm(message)) return;
+    const folio = folioText(order);
+    if (!window.confirm(folio ? `${folio}\n${message}` : message)) return;
     setDeletingId(order.id);
     try {
       await deleteOwnerOrder(sb, order);
@@ -670,6 +686,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
               <div style={{ fontSize: 13, color: T.sub, marginTop: 2 }}>
                 {itemCount} {itemCount === 1 ? t('pedidos_articulo', 'artículo') : t('pedidos_articulos', 'artículos')}
                 {order.customer_phone ? ` · ${order.customer_phone}` : ''}
+                {folioText(order) ? ` · ${folioText(order)}` : ''}
               </div>
             </div>
             <div style={{ textAlign: 'right', flexShrink: 0 }}>
@@ -810,6 +827,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                   <span style={{ fontSize: 14, color: T.text }}>
                     {formatOrderDateTime(order.created_at, { lang, timeZone })}
                     {' · '}{statusLabel(order.status)}
+                    {folioText(order) ? ` · ${folioText(order)}` : ''}
                   </span>
                   <strong style={{ fontSize: 14, color: T.text, flexShrink: 0 }}>
                     {formatOrderMoney(order.total, order.currency || currency)}
@@ -916,15 +934,17 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
           admin. Dentro del panel salía al final de 3 páginas. */}
       {ticketOrder && createPortal(
         <div className="cg-ticket-print" aria-hidden="true">
+          <div className="cg-ticket-inner">
           {buildOrderTicketLines(ticketOrder, {
             bizName: biz?.name || '',
             currency: ticketOrder.currency || currency,
             lang, timeZone, labels: ticketLabels(ticketOrder),
           }).map((line, i) => (line.sep ? (
-            <div key={i} style={{ borderTop: '1.5px dashed #000', margin: '6px 0' }} />
+            <div key={i} className="cg-ticket-sep" />
           ) : (
             <div
               key={i}
+              className={line.big ? 'cg-ticket-line-big' : undefined}
               style={{
                 display: 'flex',
                 justifyContent: line.center ? 'center' : line.right ? 'space-between' : 'flex-start',
@@ -933,7 +953,11 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                 // en la vista previa de Android se veía pálido.
                 color: '#000',
                 fontWeight: line.bold ? 800 : 600,
-                fontSize: line.big ? 17 : 13,
+                // Sin fontSize fijo: la letra escala con el ancho
+                // del papel (clamp en ORDER_TICKET_PRINT_CSS) y las
+                // líneas grandes van en em (.cg-ticket-line-big),
+                // para que en Carta no salga diminuto ni en 58mm
+                // se recorte.
                 wordBreak: 'break-word',
               }}
             >
@@ -941,6 +965,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
               {line.right && <span style={{ flexShrink: 0 }}>{line.right}</span>}
             </div>
           )))}
+          </div>
         </div>,
         document.body,
       )}
@@ -1211,6 +1236,13 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                     })
                     : t('pedidos_corte_periodo_hoy', 'Pedidos de hoy, sin turno abierto.')}
                 </div>
+                {corte.folioRange && (
+                  <div style={{ fontSize: 13, fontWeight: 800, color: T.text, marginTop: 6 }}>
+                    {t('pedidos_corte_folios', 'Folios')}: {corte.folioRange.from === corte.folioRange.to
+                      ? `#${corte.folioRange.from}`
+                      : `#${corte.folioRange.from}–#${corte.folioRange.to}`}
+                  </div>
+                )}
                 <div style={{
                   display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginTop: 14,
                 }}

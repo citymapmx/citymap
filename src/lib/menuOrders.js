@@ -120,9 +120,44 @@ export function parseOrderMetaNote(notes) {
   return { meta, notes: rest || null };
 }
 
+// Folio REAL del pedido (14 dic 2026, Jonathan: «quiero que el folio
+// sea real y se guarde en cada pedido»): consecutivo por negocio
+// (#1, #2, …) guardado en la columna `folio` de menu_orders, que
+// asigna un trigger en la base al insertar (SQL en la PR /
+// supabase/migrations). El cliente NUNCA lo manda ni lo calcula: sin
+// correr el SQL la columna no existe, folio llega null y la UI
+// muestra solo una referencia honesta derivada del id (últimos 6),
+// sin llamarla folio ni inventar un consecutivo. Con el SQL corrido,
+// los pedidos viejos quedan numerados por el backfill en orden de
+// creación y cada pedido nuevo toma el siguiente de SU negocio.
+export function realOrderFolio(order) {
+  const n = Number(order?.folio);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+// Referencia de respaldo sin SQL: últimos 6 caracteres del id real.
+// Es estable y sirve para identificar el pedido, pero NO es un folio
+// consecutivo y la UI la etiqueta «Ref.», nunca «Folio».
+export function orderReference(order) {
+  const id = String(order?.id || '').replace(/-/g, '');
+  return id ? id.slice(-6).toUpperCase() : '';
+}
+
+// Qué mostrar como identificador del pedido: { kind:'folio',
+// text:'#12' } con folio real guardado, { kind:'ref', text:'#50F290' }
+// sin él, o null si ni id hay. Panel, ticket, Mis pedidos y corte
+// usan esto mismo: el mismo pedido se ve igual en todos lados.
+export function orderFolioDisplay(order) {
+  const folio = realOrderFolio(order);
+  if (folio) return { kind: 'folio', text: `#${folio}` };
+  const ref = orderReference(order);
+  return ref ? { kind: 'ref', text: `#${ref}` } : null;
+}
+
 // Fila de la base → forma que usa la UI: estado en español, pago /
 // tipo / moneda / token desde el marcador (o de columnas si algún
-// día existen) y notas sin el marcador.
+// día existen), folio real si la columna ya existe y notas sin el
+// marcador.
 export function normalizeOrderRow(row) {
   if (!row || typeof row !== 'object') return row;
   const { meta, notes } = parseOrderMetaNote(row.notes);
@@ -138,6 +173,9 @@ export function normalizeOrderRow(row) {
     currency: row.currency || (meta.moneda === 'USD' || meta.moneda === 'MXN' ? meta.moneda : null),
     client_token: row.client_token || meta.token || null,
     customer_user_id: row.customer_user_id || meta.cliente || null,
+    // Folio consecutivo por negocio guardado en la fila; null sin el
+    // SQL (la columna no existe y PostgREST no la devuelve).
+    folio: realOrderFolio(row),
     deleted: meta.borrado === '1',
     notes,
   };
@@ -210,7 +248,10 @@ export function orderItemSnapshot(item) {
 
 // Fila lista para insertar en menu_orders TAL COMO ESTÁ EN BASE:
 // solo columnas reales (mandar una inexistente da PGRST204 y el
-// pedido no se guarda), status 'new' (el check real es en inglés) y
+// pedido no se guarda), status 'new' (el check real es en inglés),
+// SIN folio (el consecutivo por negocio lo asigna el trigger de la
+// base al insertar; si el SQL aún no se corre, el pedido se guarda
+// igual, sin folio, y la UI muestra la referencia del id) y
 // order_type solo 'pickup'/'delivery' («comer en el lugar» viaja en
 // el marcador de notes). El total sale de los renglones y el pago se
 // normaliza: en domicilio nunca tarjeta, igual que WhatsApp hoy.

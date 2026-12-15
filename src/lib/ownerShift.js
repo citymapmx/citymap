@@ -8,7 +8,9 @@
 // turno, el corte es del día (día de la ciudad del negocio) y se
 // etiqueta como tal. Los cancelados nunca inflan ventas: van aparte.
 
-import { formatOrderDateTime, formatOrderMoney, localDateKey } from './menuOrders.js';
+import {
+  formatOrderDateTime, formatOrderMoney, localDateKey, realOrderFolio,
+} from './menuOrders.js';
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
@@ -118,6 +120,14 @@ export function summarizeShiftOrders(orders = [], {
   });
 
   const validOrders = inPeriod.length - byStatus.cancelado;
+  // Rango de folios reales del periodo (incluye cancelados: su folio
+  // existió). Solo se reporta si TODOS los pedidos del periodo traen
+  // folio guardado; con alguno sin folio (antes del SQL) el rango
+  // sería mentira y se omite.
+  const folios = inPeriod.map((o) => realOrderFolio(o));
+  const folioRange = folios.length > 0 && folios.every((f) => f !== null)
+    ? { from: Math.min(...folios), to: Math.max(...folios) }
+    : null;
   return {
     period,
     startedAt,
@@ -129,6 +139,7 @@ export function summarizeShiftOrders(orders = [], {
     cancelledOrders: byStatus.cancelado,
     cancelledSales: round2(cancelledSales),
     pendingOrders: byStatus.nuevo + byStatus.en_preparacion,
+    folioRange,
     byStatus,
     byType,
     byPayment,
@@ -151,6 +162,11 @@ export function buildShiftSummaryText(summary, {
       : `${labels.today || 'Hoy'}: ${when(summary.endedAt)}`,
     '',
     `${labels.orders || 'Pedidos'}: ${summary.orders}`,
+    ...(summary.folioRange
+      ? [`${labels.folios || 'Folios'}: ${summary.folioRange.from === summary.folioRange.to
+        ? `#${summary.folioRange.from}`
+        : `#${summary.folioRange.from}–#${summary.folioRange.to}`}`]
+      : []),
     `${labels.sales || 'Ventas'}: ${money(summary.sales)}`,
     `${labels.averageTicket || 'Ticket promedio'}: ${money(summary.averageTicket)}`,
     '',

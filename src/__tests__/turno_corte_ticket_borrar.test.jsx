@@ -112,6 +112,7 @@ describe('corte del turno: ventana, totales sin cancelados y desgloses', () => {
 describe('ticket: contenido sin marcador interno', () => {
   const order = {
     id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+    folio: 12,
     customer_name: 'Daniel', customer_phone: '3112047441',
     order_type: 'delivery', address: 'Calle 1 #2', total: 260,
     status: 'en_preparacion', payment_method: 'transferencia',
@@ -138,9 +139,9 @@ describe('ticket: contenido sin marcador interno', () => {
     const text = buildOrderTicketText(order, {
       bizName: 'Barbarella', currency: 'MXN', lang: 'es', timeZone: TZ, labels,
     });
-    expect(orderFolio(order)).toBe('567890');
+    expect(orderFolio(order)).toBe('12');
     expect(text).toContain('Barbarella');
-    expect(text).toContain('Folio: #567890');
+    expect(text).toContain('Folio: #12');
     expect(text).toContain('12:30'); // 18:30Z = 12:30 p. m. local, 12 h
     expect(text).toContain('Cliente: Daniel');
     expect(text).toContain('Tipo: Domicilio');
