@@ -190,8 +190,10 @@ describe('esenciales: cableado', () => {
   it('menú se ve cerrado pero no deja agregar ni confirmar', () => {
     const store = read('../components/store/BusinessStore.jsx');
     expect(store).toContain('orderingStatus(business, { timeZone, now })');
-    expect(store).toContain('orderingBlocked && (');
-    expect(store).toContain("t('pedido_cerrado_titulo'");
+    // Opción C (15 dic 2026): sin tarjeta amarilla; el aviso es el
+    // texto ámbar bajo el nombre (closedMenuNoticeText).
+    expect(store).toContain('closedMenuNoticeText(orderStatus.statusText)');
+    expect(store).not.toContain('#FFFBEB');
     expect(store).toContain('offHours={offHours || orderingBlocked}');
     expect(store).toContain('showOffHoursNotice={showBlockedNotice}');
     const modal = read('../components/store/ProductModal.jsx');
@@ -212,7 +214,7 @@ describe('esenciales: cableado', () => {
     [
       'pedidos_menu', 'pedidos_menu_agotado', 'pedidos_menu_disponible',
       'pedidos_nuevo_aviso', 'pedidos_nuevos_aviso', 'pedidos_ver_nuevos',
-      'pedido_fuera_horario', 'pedido_cerrado_titulo', 'pedido_cerrado_desc',
+      'pedido_fuera_horario', 'pedido_cerrado_titulo',
       'pedido_horario_hoy',
     ].forEach((key) => {
       expect(es).toContain(`"${key}"`);

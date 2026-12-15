@@ -1564,7 +1564,6 @@ export const TRANSLATIONS = {
     "pedido_fuera_horario": "Fuera de horario de pedidos",
     "pedido_cerrado_titulo": "Cerrado ahora, no se pueden hacer pedidos",
     "pedido_cerrado_corto": "Cerrado ahora",
-    "pedido_cerrado_desc": "Puedes ver el menú y pedir cuando abra.",
     "pedido_cerrado_carrito": "Tu carrito se conserva para cuando abra.",
     "pedido_horario_hoy": "Horario de hoy",
     "pedidos_leyenda_usd": "Los precios están en dólares (USD) y pueden variar por el tipo de cambio.",
@@ -1705,6 +1704,19 @@ export function translateDynamicStatus(text, lang) {
   if ((m = text.match(/^cerrado, abre mañana a las? (.+)$/i))) return `Closed, opens tomorrow at ${m[1]}`;
   if ((m = text.match(/^cerrado, abre el (domingo|lunes|martes|miércoles|jueves|viernes|sábado) a las? (.+)$/i))) {
     return `Closed, opens ${DIAS_ES_EN[m[1].toLowerCase()]} at ${m[2]}`;
+  }
+  // Aviso de cerrado del menú sin tarjeta (opción C, 15 dic 2026):
+  // «Cerrado · Abre hoy 12:30 p. m.» / «Cerrado · Abre pronto (30m)»
+  // (closedMenuNoticeText en orderSchedule.js).
+  if ((m = text.match(/^cerrado · abre pronto \((\d+)m\)$/i))) return `Closed · Opening soon (${m[1]}m)`;
+  if ((m = text.match(/^cerrado · abre (hoy|mañana|el (domingo|lunes|martes|miércoles|jueves|viernes|sábado)) (\d{1,2}:\d{2}) (a\. m\.|p\. m\.)$/i))) {
+    const when = m[1].toLowerCase() === "hoy"
+      ? "today"
+      : m[1].toLowerCase() === "mañana"
+        ? "tomorrow"
+        : `on ${DIAS_ES_EN[m[2].toLowerCase()]}`;
+    const period = m[4].toLowerCase().startsWith("p") ? "p.m." : "a.m.";
+    return `Closed · Opens ${when} ${m[3]} ${period}`;
   }
   return null;
 }

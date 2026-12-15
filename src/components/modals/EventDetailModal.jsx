@@ -70,6 +70,9 @@ function sportsShareForDetail(ev, sportsPoster, cityName, price, priceAmount) {
     cityName,
     timeText: [formatEventTime12h(ev.time), formatEventTime12h(ev.end_time)].filter(Boolean).join(' – '),
     priceText: price?.free ? 'Entrada gratuita' : priceAmount ? `Boletos desde ${priceAmount}` : '',
+    // La cuenta atrás («¡Faltan X días!») se queda en la ficha;
+    // en las tarjetas que se comparten no va (15 dic 2026).
+    withCountdown: true,
   });
 }
 

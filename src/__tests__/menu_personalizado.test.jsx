@@ -646,7 +646,11 @@ describe('Menú público: el texto de horario/estado va discreto, sin píldora o
     expect(block).not.toContain('borderRadius: 999');
     // Reloj y texto en el color atenuado del tema, igual que la dirección.
     expect(block).toContain("menuHexAlpha(menuTheme.text, 'B3')");
-    expect(block).toContain('<Icon name="clock" size={13} color={menuTheme ? menuHexAlpha(menuTheme.text, \'B3\')');
+    expect(block).toContain('<Icon name="clock" size={13} color={statusColor}');
+    // Excepción 15 dic 2026 (opción C): cerrado sin poder pedir va en
+    // ámbar bajo el nombre, sin tarjeta amarilla; el resto, atenuado.
+    expect(block).toContain("orderingBlocked");
+    expect(block).toContain("'#B45309'");
     // Sin el verde/rojo según abierto o cerrado.
     expect(block).not.toContain('#10B981');
     expect(block).not.toContain('#EF4444');

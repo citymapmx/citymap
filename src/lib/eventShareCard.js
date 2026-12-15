@@ -1318,14 +1318,14 @@ function drawSportsSharePoster(ctx, share, assets, geo) {
     footerGap;
   const footerTop = geo.logo.y - footerLinesH - footerGaps;
 
-  // Bloque de serie (cuenta atrás + juegos), medido antes de dibujar
-  // para repartir el alto sin encimar ni cortar el pie.
-  const countdownSize = Math.round(48 * scale);
+  // Bloque de serie (los juegos), medido antes de dibujar para
+  // repartir el alto sin encimar ni cortar el pie. Sin cuenta
+  // atrás en la tarjeta que se comparte (15 dic 2026, Jonathan:
+  // fuera «¡Faltan X días!»; se queda solo en la ficha).
   const rowH = Math.round(76 * scale);
   const rowGap = Math.round(17 * scale);
   const middleH = series
-    ? (share.countdown ? 26 * scale + countdownSize * 1.15 : 0) +
-      26 * scale +
+    ? 26 * scale +
       games.length * rowH +
       Math.max(0, games.length - 1) * rowGap
     : 0;
@@ -1441,16 +1441,6 @@ function drawSportsSharePoster(ctx, share, assets, geo) {
   let y = crestY + blockH;
 
   if (series) {
-    if (share.countdown) {
-      y += 26 * scale;
-      drawLines(
-        wrappedLines(String(share.countdown).toUpperCase(), countdownSize, W * 0.9, 1),
-        y,
-        countdownSize,
-        '#f59e0b',
-      );
-      y += countdownSize * 1.15;
-    }
     y += 26 * scale;
     for (const game of games) {
       ctx.fillStyle = 'rgba(255,255,255,.10)';

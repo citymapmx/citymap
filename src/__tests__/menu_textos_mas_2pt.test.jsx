@@ -14,8 +14,10 @@ describe('menú con textos 2 pt más grandes', () => {
   it('título, horario y dirección NO se tocan', () => {
     // Título: nombre del negocio.
     expect(src).toContain('<h1 style={{ margin: 0, fontSize: 26,');
-    // Horario: texto discreto en 13 (sin píldora desde el 26 nov 2026).
-    expect(src).toContain("<span style={{ fontSize: 13, fontWeight: 700, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#71717A') }}>");
+    // Horario: texto discreto en 13 (sin píldora desde el 26 nov 2026;
+    // desde el 15 dic 2026 en ámbar solo si está cerrado sin pedidos).
+    expect(src).toContain("<span role={orderingBlocked ? 'status' : undefined} style={{ fontSize: 13, fontWeight: 700, color: statusColor }}>");
+    expect(src).toContain("menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#71717A')");
     // Dirección: enlace con la dirección corta.
     expect(src).toContain('fontSize: 13,\n                            fontWeight: 600,');
     // El separador • entre píldora y dirección tampoco cambia.
