@@ -10,6 +10,7 @@ import { parseRevistaPath } from '../lib/revistaRoute.js';
 import { isDirectCategorySegments } from '../lib/categoryRouting.js';
 import { isBookingPath } from '../lib/bookingLink.js';
 import { isMenuPath } from '../lib/menuRoute.js';
+import { isOwnerPanelPath } from '../lib/ownerPanelLink.js';
 import { homeKeepAliveState, keepAliveSettled } from '../lib/homeKeepAlive.js';
 import { parseEventsPath, eventsKeepAliveState } from '../lib/eventsKeepAlive.js';
 
@@ -29,13 +30,15 @@ const NotFoundView = lazyWithTimeout(() => import('../views/NotFoundView.jsx'));
 const AppLoginView = lazyWithTimeout(() => import('../views/AppLoginView.jsx'));
 const ToursView = lazyWithTimeout(() => import('../components/ToursView.jsx'));
 const BusinessLanding = lazyWithTimeout(() => import('../components/BusinessLanding.jsx'));
+const OwnerPanelView = lazyWithTimeout(() => import('../views/OwnerPanelView.jsx'));
+const HerramientasPanel = lazyWithTimeout(() => import('../components/HerramientasPanel.jsx'));
 
 // Paths that are NOT the home/category view
 // '/reservar' es solo el sufijo del link directo de reserva
 // (/:ciudad/:slug/reservar): como ruta suelta no es inicio ni detalle,
 // cae en el "*" y redirige a "/". No afecta al sufijo, que no empieza
 // por /reservar (empieza por /:ciudad).
-const NON_HOME_PREFIXES = ['/mapa', '/eventos', '/explorar', '/mis-planes', '/revista', '/experiencias', '/tours', '/negocios', '/planes', '/favoritos', '/cuenta', '/itinerarios', '/itinerario', '/plan', '/about', '/privacy', '/terms', '/admin_notifs', '/user_notifs', '/manage', '/stats', '/precios', '/lealtad', '/wallet', '/scan', '/login', '/reservar'];
+const NON_HOME_PREFIXES = ['/mapa', '/eventos', '/explorar', '/mis-planes', '/revista', '/experiencias', '/tours', '/negocios', '/planes', '/favoritos', '/cuenta', '/itinerarios', '/itinerario', '/plan', '/about', '/privacy', '/terms', '/admin_notifs', '/user_notifs', '/manage', '/stats', '/precios', '/lealtad', '/wallet', '/scan', '/login', '/reservar', '/herramientas'];
 
 function isCategoryPath(segments) {
   if (IS_WORLD) return (segments.length === 4 && segments[2] === 'c') || isDirectCategorySegments(segments, true);
@@ -50,8 +53,11 @@ function isHomePath(pathname) {
   // segmentos y caía en el tope de inicio, así que MenuView nunca se
   // montaba (Katz's, 11 dic 2026; ver lib/menuRoute.js).
   if (isMenuPath(pathname)) return false;
+  // Enlace directo al Panel de administración /<slug>/panel
+  // (15 dic 2026): no es inicio ni ficha, aunque son 2 segmentos.
+  if (isOwnerPanelPath(pathname)) return false;
   const segments = pathname.split('/').filter(Boolean);
-  
+
   if (isCategoryPath(segments)) return true;
   
   // El link de reserva es la ficha con el modal abierto: HomeView se
@@ -69,8 +75,9 @@ function isDetailPath(pathname) {
   // segmentos y el overlay de detalle lo casaba como
   // /:country/:city/:slug con slug «menu» (Katz's, 11 dic 2026).
   if (isMenuPath(pathname)) return false;
+  if (isOwnerPanelPath(pathname)) return false;
   const segments = pathname.split('/').filter(Boolean);
-  
+
   if (isCategoryPath(segments)) return false;
   
   // Link directo de reserva /:ciudad/:slug/reservar (en .world con
@@ -383,6 +390,17 @@ export default function AppRouter(props) {
             
             <Route path="/:city/:slug/menu" element={<MenuView T={T} dark={dark} navigate={navigate} />} />
             <Route path="/:country/:city/:slug/menu" element={<MenuView T={T} dark={dark} navigate={navigate} />} />
+
+            {/* Enlace directo propio por negocio a su Panel de
+                administración (15 dic 2026, Jonathan): ruta corta
+                citymap.mx/<slug>/panel, sin prefijo de ciudad. Solo
+                el dueño puede entrar (OwnerPanelView lo verifica). */}
+            <Route path="/:slug/panel" element={<OwnerPanelView T={T} dark={dark} user={user} authChecked={authChecked} myBizList={myBizList} setShowAuth={setShowAuth} toast$={toast$} navigate={navigate} />} />
+
+            {/* Herramientas directo (15 dic 2026, Jonathan):
+                citymap.mx/herramientas abre Herramientas sin pasar
+                por Mi Perfil; al cerrar regresa a Mi Perfil. */}
+            <Route path="/herramientas" element={<HerramientasPanel T={T} dark={dark} toast$={toast$} activeCity={activeCity} cities={cities} initialTool="divisas" onClose={() => navigate('/cuenta')} />} />
             
             {/* El mapa vive fuera de <Routes> (keep-alive); estas rutas
                 solo evitan que el "*" de abajo redirija a "/". */}

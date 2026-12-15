@@ -28,6 +28,9 @@ export function isBusinessDetailPath(pathname, world = false) {
   const offset = world ? 1 : 0;
   if (segments.length !== offset + 2 && segments.length !== offset + 3) return false;
   if (segments.length === offset + 3 && segments[offset + 2] !== 'reservar') return false;
+  // Enlace directo al Panel de administración /<slug>/panel
+  // (15 dic 2026): 2 segmentos sin ciudad, no es ficha.
+  if (segments.length === 2 && segments[1] === 'panel') return false;
   if (SYSTEM_FIRST_SEGMENTS.has(segments[offset].toLowerCase())) return false;
   if (isDirectCategoryPath(pathname, world)) return false;
   return true;
