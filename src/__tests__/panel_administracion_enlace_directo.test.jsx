@@ -10,6 +10,7 @@ import {
 import { isBusinessDetailPath } from '../lib/categoryRouting.js';
 import { isAuroraCovered } from '../lib/auroraCovered.js';
 import { citySlugFromPath, crossDomainCityUrl } from '../lib/seoRoutes.js';
+import { isGhostSavedCity, isStayOnInitialPath } from '../lib/initialRoute.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -150,5 +151,62 @@ describe('enlace general /mipanel al Panel de administración', () => {
       });
     expect(es).toContain('"pedidos_panel_administracion": "Panel de administración"');
     expect(es).toContain('"pedidos_panel_registrar_negocio": "Registrar mi negocio"');
+  });
+  it('arranque: vista mipanel/herramientas NO cae en navigate("home")', () => {
+    // Causa raíz del «no me abre» tras la #774 (15 dic 2026): el
+    // despacho de vista inicial en App.jsx no tenía mipanel ni
+    // herramientas y caía en navigate("home"), sacando del panel
+    // al inicio en cuanto terminaba el arranque. El chunk servido
+    // en vivo traía la ruta /mipanel, pero el arranque la pisaba.
+    const app = read('../App.jsx');
+    expect(app).toContain('else if (v === "mipanel" || v === "herramientas")');
+    const branch = app.indexOf('else if (v === "mipanel" || v === "herramientas")');
+    const homeFallback = app.indexOf('else navigate("home");', branch);
+    expect(branch).toBeGreaterThan(-1);
+    expect(homeFallback).toBeGreaterThan(branch);
+    expect(isStayOnInitialPath('/mipanel')).toBe(true);
+    expect(isStayOnInitialPath('/herramientas')).toBe(true);
+  });
+
+  it('ciudad fantasma guardada se sana al abrir /mipanel directo', () => {
+    const cities = [{ slug: 'guadalajara' }, { slug: 'tepic' }, { slug: 'paris' }];
+    expect(isGhostSavedCity('barbarella', cities)).toBe(true);
+    expect(isGhostSavedCity('guadalajara', cities)).toBe(false);
+    expect(isGhostSavedCity('paris', cities)).toBe(false);
+    // Sin lista de ciudades (sin red) no se declara fantasma.
+    expect(isGhostSavedCity('barbarella', [])).toBe(false);
+    expect(isGhostSavedCity(null, cities)).toBe(false);
+    const app = read('../App.jsx');
+    expect(app).toContain('isGhostSavedCity(savedCity, useDataStore.getState().cities)');
+    expect(app).toContain('localStorage.removeItem("cg_city_slug")');
+  });
+
+  it('panel simple: título una línea, turno completo, Imprimir corto, sin Clientes dentro', () => {
+    const panel = read('../components/owner/OwnerOrdersPanel.jsx');
+    // Título en una línea en teléfono.
+    expect(panel).toContain("fontSize: 'clamp(13px, 4.6vw, 22px)'");
+    expect(panel).toContain("whiteSpace: 'nowrap', overflow: 'hidden'");
+    // Turno completo, sin truncar con ellipsis.
+    expect(panel).toContain("flex: '1 1 170px'");
+    expect(panel).toContain('flexWrap: \'wrap\'');
+    const turnoIdx = panel.indexOf("t('pedidos_turno_abierto_desde'");
+    expect(panel.slice(Math.max(0, turnoIdx - 600), turnoIdx)).not.toContain('textOverflow');
+    // Botón corto «Imprimir», misma función.
+    expect(panel).toContain("t('pedidos_imprimir_ticket', 'Imprimir')");
+    expect(panel).not.toContain('Imprimir ticket');
+    const es = read('../lib/i18n.js');
+    const en = read('../lib/i18n-en.js');
+    expect(es).toContain('"pedidos_imprimir_ticket": "Imprimir"');
+    expect(en).toContain('"pedidos_imprimir_ticket": "Print"');
+    // Sin píldora Clientes dentro; Mi Negocio → Clientes sigue.
+    expect(panel).not.toContain("setTab('clientes')");
+    expect(panel).toContain("const customersOnly = initialTab === 'clientes';");
+    const account = read('../components/AccountView.jsx');
+    expect(account).toContain("setOrdersTab('clientes'); setOrdersBiz(b)");
+    expect(account).toContain('initialTab={ordersTab}');
+    // Sin acciones de pasos intermedios.
+    expect(panel).not.toContain('pedidos_marcar_preparacion');
+    expect(panel).not.toContain('pedidos_marcar_listo');
+    expect(panel).toContain("changeStatus(order, 'entregado')");
   });
 });

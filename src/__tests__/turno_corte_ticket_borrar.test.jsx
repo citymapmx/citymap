@@ -71,7 +71,7 @@ describe('corte del turno: ventana, totales sin cancelados y desgloses', () => {
 
   it('desglose por estado, tipo y pago', () => {
     expect(corte.byStatus).toEqual({
-      nuevo: 1, en_preparacion: 1, listo: 0, entregado: 1, cancelado: 1,
+      nuevo: 2, en_preparacion: 0, listo: 0, entregado: 1, cancelado: 1,
     });
     expect(corte.byType.pickup).toEqual({ orders: 1, sales: 200 });
     expect(corte.byType.delivery).toEqual({ orders: 1, sales: 300 });

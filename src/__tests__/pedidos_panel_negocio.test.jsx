@@ -132,10 +132,10 @@ describe('pedidos al panel: payload', () => {
       status: 'nuevo', order_type: 'dinein', payment_method: 'transferencia',
       currency: 'USD', client_token: 'tok-9', notes: 'Mesa para 4',
     });
-    expect(normalizeOrderRow({ status: 'preparing', notes: null }).status).toBe('en_preparacion');
+    expect(normalizeOrderRow({ status: 'preparing', notes: null }).status).toBe('nuevo');
     expect(normalizeOrderRow({ status: 'delivered', notes: null }).status).toBe('entregado');
     expect(normalizeOrderRow({ status: 'cancelled', notes: null }).status).toBe('cancelado');
-    expect(normalizeOrderRow({ status: 'confirmed', notes: null }).status).toBe('en_preparacion');
+    expect(normalizeOrderRow({ status: 'confirmed', notes: null }).status).toBe('nuevo');
   });
 
   it('teléfono: válido 10 dígitos o con +52; clave últimos 10', () => {
@@ -250,7 +250,7 @@ describe('pedidos al panel: guardado y degradado sin tabla', () => {
     expect(rows[1].status).toBe('entregado');
   });
 
-  it('badge cuenta status=new (el de la base) y excluye borrados', async () => {
+  it('badge cuenta nuevos y viejos preparing/ready/confirmed, excluye borrados', async () => {
     const db = {
       get: vi.fn(async () => [
         { id: 'o1', status: 'new', notes: '[citymap pago=efectivo]' },
@@ -261,7 +261,7 @@ describe('pedidos al panel: guardado y degradado sin tabla', () => {
     await expect(countNewOrders(db, 'biz-1')).resolves.toBe(2);
     expect(db.get).toHaveBeenCalledWith(
       'menu_orders',
-      '?biz_id=eq.biz-1&status=eq.new&select=id,notes&limit=300',
+      '?biz_id=eq.biz-1&status=in.(new,preparing,ready,confirmed)&select=id,notes&limit=300',
     );
   });
 
@@ -272,24 +272,27 @@ describe('pedidos al panel: guardado y degradado sin tabla', () => {
 });
 
 describe('pedidos al panel: estados', () => {
-  it('nuevo → en preparación → entregado; entregado/cancelado no se mueven', () => {
-    expect(canTransitionOrder('nuevo', 'en_preparacion')).toBe(true);
+  it('nuevo → entregado, sin pasos intermedios; entregado/cancelado no se mueven', () => {
+    expect(canTransitionOrder('nuevo', 'en_preparacion')).toBe(false);
+    expect(canTransitionOrder('nuevo', 'listo')).toBe(false);
     expect(canTransitionOrder('nuevo', 'entregado')).toBe(true);
+    expect(canTransitionOrder('nuevo', 'cancelado')).toBe(true);
+    // Viejo en preparación/listo: solo entregar o cancelar.
     expect(canTransitionOrder('en_preparacion', 'entregado')).toBe(true);
-    expect(canTransitionOrder('en_preparacion', 'cancelado')).toBe(true);
+    expect(canTransitionOrder('listo', 'cancelado')).toBe(true);
     expect(canTransitionOrder('entregado', 'nuevo')).toBe(false);
-    expect(canTransitionOrder('cancelado', 'en_preparacion')).toBe(false);
+    expect(canTransitionOrder('cancelado', 'entregado')).toBe(false);
   });
 
   it('actualiza estado con sello y rechaza transición inválida sin tocar la base', async () => {
     const db = { patch: vi.fn(async (table, id, body) => [{ id, ...body }]) };
     const order = { id: 'o1', status: 'nuevo' };
-    const saved = await updateOrderStatus(db, order, 'en_preparacion', new Date('2026-12-14T18:00:00Z'));
-    expect(saved.status).toBe('en_preparacion');
+    const saved = await updateOrderStatus(db, order, 'entregado', new Date('2026-12-14T18:00:00Z'));
+    expect(saved.status).toBe('entregado');
     // Solo columnas reales: status en inglés, sin status_updated_at
     // (no existe en base; mandarla daba PGRST204).
     expect(db.patch).toHaveBeenCalledWith('menu_orders', 'o1', {
-      status: 'preparing', updated_at: '2026-12-14T18:00:00.000Z',
+      status: 'delivered', updated_at: '2026-12-14T18:00:00.000Z',
     });
     await expect(updateOrderStatus(db, { id: 'o2', status: 'entregado' }, 'nuevo'))
       .rejects.toThrow();
@@ -394,10 +397,14 @@ describe('pedidos al panel: cableado en la app', () => {
     expect(account).toContain('key={`${ordersBiz.id}-${ordersTab}`}');
     const panel = read('../components/owner/OwnerOrdersPanel.jsx');
     expect(panel).toContain("initialTab === 'clientes' ? 'clientes' : initialTab === 'menu' ? 'menu' : 'pedidos'");
-    // Título fijo «Panel de administración» (15 dic 2026); la
-    // píldora Clientes/Pedidos sigue marcando la pestaña.
+    // Título «Panel de administración» en una línea (15 dic 2026);
+    // «Clientes» ya no es píldora dentro del panel: es acceso
+    // separado desde Mi Negocio y abre directo en Clientes.
     expect(panel).toContain("t('pedidos_panel_administracion', 'Panel de administración')");
+    expect(panel).toContain("const customersOnly = initialTab === 'clientes';");
     expect(panel).toContain("t('pedidos_clientes', 'Clientes')");
+    expect(panel).not.toContain("onClick={() => setTab('clientes')}");
+    expect(panel).toContain("gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 14");
   });
 
   it('textos nuevos en ES y EN', () => {

@@ -45,7 +45,7 @@ import { hasHomeTopBar, glassTopBarBackground } from './lib/homeTopBar.js';
 import { isAuroraCovered } from './lib/auroraCovered.js';
 import { setAnimationsCovered } from './lib/animationPause.js';
 import { eventUrl, resolveEventSlug } from './lib/eventUrls.js';
-import { isStayOnInitialPath, resolveHomePath } from './lib/initialRoute.js';
+import { isGhostSavedCity, isStayOnInitialPath, resolveHomePath } from './lib/initialRoute.js';
 import { shouldReloadOnResume, claimResumeReload, shouldRefreshOnResume } from './lib/loadRecovery.js';
 import { lazyWithTimeout } from './lib/lazyWithTimeout.js';
 import { warmProfileChunks } from './lib/warmProfileChunks.js';
@@ -1098,6 +1098,26 @@ useEffect(() => {
         else if (v === "precios") navigate("/negocios"); // /precios redirige a /negocios (la página de planes)
         else if (v === "mis-planes" || v === "experiencias" || v === "revista") navigate("mis-planes");
         else if (v === "itinerarios") navigate("itineraries");
+        else if (v === "mipanel" || v === "herramientas") {
+          // NO navegar (15 dic 2026, Jonathan: «citymap.mx/mipanel no
+          // me abre» tras la #774): estas vistas faltaban en esta
+          // lista y caían en navigate("home"), que sacaba del panel
+          // al inicio (o a la ciudad fantasma guardada) en cuanto
+          // terminaba el arranque. AppRouter ya monta la ruta.
+          // De paso se sana la ciudad fantasma que dejó la ruta
+          // vieja /<slug>/panel (cg_city_slug='barbarella'): la #774
+          // solo la borraba al abrir esa ruta vieja, no /mipanel
+          // directo. Con la lista de ciudades ya cargada, si la
+          // guardada no existe se borra y se vuelve a la ciudad por
+          // defecto en memoria (sin persistirla como elección).
+          const savedCity = localStorage.getItem("cg_city_slug");
+          if (isGhostSavedCity(savedCity, useDataStore.getState().cities)) {
+            localStorage.removeItem("cg_city_slug");
+            const defaultCity = IS_WORLD ? "paris" : "guadalajara";
+            setActiveCity(defaultCity, { persist: false });
+            loadData(defaultCity);
+          }
+        }
         else if (v === "wallet" || v === "lealtad" || v === "scan") { /* DO NOTHING, let AppRouter handle it */ }
         else if (v === "login") { /* DO NOTHING, let AppRouter handle it */ }
         else if (v === "tours") { /* DO NOTHING, let AppRouter handle it */ }

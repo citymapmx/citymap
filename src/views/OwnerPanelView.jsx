@@ -64,7 +64,11 @@ export default function OwnerPanelView({ T, dark, user, authChecked, myBizList, 
 
   const message = (text, buttonLabel, onClick) => shell(
     <div style={{ maxWidth: 360, textAlign: 'center' }}>
-      <div style={{ fontSize: 22, fontWeight: 900, color: T.text, marginBottom: 8 }}>
+      <div style={{
+          fontSize: 'clamp(15px, 5.4vw, 22px)', fontWeight: 900, color: T.text,
+          marginBottom: 8, whiteSpace: 'nowrap',
+        }}
+        >
         {t('pedidos_panel_administracion', 'Panel de administración')}
       </div>
       <p style={{ fontSize: 15, color: T.sub, lineHeight: 1.5, margin: '0 0 20px' }}>
@@ -118,7 +122,11 @@ export default function OwnerPanelView({ T, dark, user, authChecked, myBizList, 
   if (state.status === 'elegir') {
     return shell(
       <div style={{ maxWidth: 360, width: '100%', textAlign: 'center' }}>
-        <div style={{ fontSize: 22, fontWeight: 900, color: T.text, marginBottom: 8 }}>
+        <div style={{
+          fontSize: 'clamp(15px, 5.4vw, 22px)', fontWeight: 900, color: T.text,
+          marginBottom: 8, whiteSpace: 'nowrap',
+        }}
+        >
           {t('pedidos_panel_administracion', 'Panel de administración')}
         </div>
         <p style={{ fontSize: 15, color: T.sub, lineHeight: 1.5, margin: '0 0 20px' }}>
