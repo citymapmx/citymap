@@ -6,7 +6,7 @@
 // Presencia (pro) sigue siendo menú de solo lectura, como hoy.
 //
 // Estructura copiada de WEED DEM BOYZ (pedido guardado, estados
-// nuevo → en preparación → entregado, historial, resumen del día y
+// nuevo → en preparación → listo → entregado, historial, resumen del día y
 // clientes derivados de los pedidos), adaptada a muchos negocios:
 // cada fila lleva biz_id y la RLS de la tabla solo deja leerla al
 // dueño (owner_id/user_id) o al admin. La lista de clientes no es
@@ -45,13 +45,17 @@ export const MENU_ORDERS_TABLE = 'menu_orders';
 // (pro) es visor y queda fuera, igual que hoy.
 export const ORDER_PLANS = ['elite', 'fideliza', 'premium', 'destacado'];
 
-export const ORDER_STATUSES = ['nuevo', 'en_preparacion', 'entregado', 'cancelado'];
+export const ORDER_STATUSES = ['nuevo', 'en_preparacion', 'listo', 'entregado', 'cancelado'];
 
-// Transiciones válidas: un pedido entregado o cancelado ya no se
-// mueve (historial). Cancelar se puede desde nuevo/en preparación.
+// Transiciones válidas (14 dic 2026, tanda A+B): Nuevo → En
+// preparación → Listo (para recoger) → Entregado, con atajo directo
+// a Entregado desde nuevo/en preparación (domicilio no necesita
+// «listo»). Un pedido entregado o cancelado ya no se mueve
+// (historial). Cancelar se puede desde cualquier estado activo.
 export const ORDER_TRANSITIONS = {
   nuevo: ['en_preparacion', 'entregado', 'cancelado'],
-  en_preparacion: ['entregado', 'cancelado'],
+  en_preparacion: ['listo', 'entregado', 'cancelado'],
+  listo: ['entregado', 'cancelado'],
   entregado: [],
   cancelado: [],
 };
@@ -61,12 +65,14 @@ export function canTransitionOrder(from, to) {
 }
 
 // Estados de la UI (español) ↔ estados reales de la base (inglés,
-// check menu_orders_status_check verificado en vivo). 'confirmed' y
-// 'ready' no los produce la app, pero si aparecen en base se leen
-// como «en preparación» en vez de romper el panel.
+// check menu_orders_status_check verificado en vivo). «Listo»
+// (14 dic 2026, tanda A+B) es el 'ready' que la base ya aceptaba:
+// sin SQL nuevo. 'confirmed' no lo produce la app; si aparece en
+// base se lee como «en preparación» en vez de romper el panel.
 export const DB_STATUS_BY_UI = {
   nuevo: 'new',
   en_preparacion: 'preparing',
+  listo: 'ready',
   entregado: 'delivered',
   cancelado: 'cancelled',
 };
@@ -74,12 +80,13 @@ export const UI_STATUS_BY_DB = {
   new: 'nuevo',
   confirmed: 'en_preparacion',
   preparing: 'en_preparacion',
-  ready: 'en_preparacion',
+  ready: 'listo',
   delivered: 'entregado',
   cancelled: 'cancelado',
   // Por si algún día la base sí trae el diseño #757, se lee igual.
   nuevo: 'nuevo',
   en_preparacion: 'en_preparacion',
+  listo: 'listo',
   entregado: 'entregado',
   cancelado: 'cancelado',
 };
@@ -374,7 +381,14 @@ export function dedupeOrdersByToken(rows) {
   });
 }
 
-export async function fetchOwnerOrders(db, bizId, { limit = 300 } = {}) {
+// Límite del panel: el día a día carga los últimos 300 (ligero en
+// gama baja, se refresca cada 30 s); el historial buscable y la
+// vista Semana piden hasta 1,000 solo al abrirlos. La UI dice el
+// límite cuando se alcanza: nunca se finge historial completo.
+export const OWNER_ORDERS_LIMIT = 300;
+export const OWNER_ORDERS_HISTORY_LIMIT = 1000;
+
+export async function fetchOwnerOrders(db, bizId, { limit = OWNER_ORDERS_LIMIT } = {}) {
   const rows = await db.get(
     MENU_ORDERS_TABLE,
     `?biz_id=eq.${bizId}&order=created_at.desc&limit=${limit}`,
@@ -507,7 +521,7 @@ export function summarizeDayOrders(orders = [], { now = new Date(), timeZone = n
 }
 
 export function countOrdersByStatus(orders = []) {
-  const counts = { nuevo: 0, en_preparacion: 0, entregado: 0, cancelado: 0, total: 0 };
+  const counts = { nuevo: 0, en_preparacion: 0, listo: 0, entregado: 0, cancelado: 0, total: 0 };
   (orders || []).forEach((o) => {
     if (o?.deleted) return;
     counts.total += 1;
