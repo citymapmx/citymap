@@ -104,7 +104,10 @@ describe('vuelo al pin: cableado en GMap', () => {
     expect(fly).toContain('if (sameFlyTarget(activeFlyTarget, target)) return;');
     expect(gmap).toContain('export function cancelFlyToLocation()');
     // Arrastrar cancela el vuelo: no pelea con la mano.
-    expect(gmap).toContain('const onDrag = () => { cancelFlyToLocation();');
+    // 15 dic 2026: onDrag creció (marca la interacción de «Mi
+    // ubicación» instantáneo); sigue cancelando el vuelo al arrastrar.
+    expect(gmap).toContain('const onDrag = () => {');
+    expect(gmap).toContain('cancelFlyToLocation();');
   });
 
   it('el vuelo de selección tiene efecto propio con guarda (datos nuevos no lo relanzan)', () => {

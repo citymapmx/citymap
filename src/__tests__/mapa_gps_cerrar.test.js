@@ -44,7 +44,9 @@ describe('Mapa: el error de GPS avisa en vez de fallar en silencio', () => {
   it('requestLocation ya no tiene el callback de error vacío', () => {
     const idx = app.indexOf('const requestLocation');
     expect(idx).toBeGreaterThan(-1);
-    const block = app.slice(idx, idx + 800);
+    // 1800: la función creció con la petición única en vuelo y la
+    // promesa que apaga el spinner del botón (15 dic 2026).
+    const block = app.slice(idx, idx + 1800);
     expect(block).not.toContain('() => { }');
     expect(block).toContain('toast$(t("ubicacion_error"');
   });

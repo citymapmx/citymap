@@ -121,6 +121,9 @@ describe('fluidez 3: N-R2 — memo de GMap sin cierres viejos', () => {
     expect(gmap).not.toContain('if (!onPin) return;');
     expect(gmap).toContain('onPinRef.current?.(biz)');
     expect(gmap).toContain('onPinRef.current({ ...ev, _isEvent: true })');
-    expect(gmap).toContain('onRequestLocationRef.current((coords) => {');
+    // 15 dic 2026: «Mi ubicación» instantáneo pide el fix fresco por
+    // el ref (sin callback: devuelve promesa) y vuela antes con la
+    // última ubicación; sigue leyéndose por ref, no por identidad.
+    expect(gmap).toContain('() => onRequestLocationRef.current()');
   });
 });

@@ -5,6 +5,7 @@ import { MarkerClusterer } from "@googlemaps/markerclusterer";
 import { bizEmoji, getThumbUrl, getLocalIsoDate, isGpsNearActiveCity } from "../lib/utils.js";
 import { selectionZoom, shouldRecenterOnPinsArrival, routeFitPadding } from "../lib/mapCentering.js";
 import { flyDurationMs, flyDistancePx, interpolateFlyCamera, sameFlyTarget } from "../lib/mapFly.js";
+import { parseStoredCoords, runInstantLocate } from "../lib/locateInstant.js";
 import { isEventPinVisible, eventCalendarDay, eventCityTimeZone } from "../lib/eventListing.js";
 import { mapContainerHasSize, shouldRefreshMapTiles, tilesWatchdogShouldRetry, TILES_WATCHDOG_MS } from "../lib/mapTilesRecovery.js";
 import { createOverlayMarker } from "../lib/googleOverlayMarker.js";
@@ -344,6 +345,13 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
   const routeSeq = useRef(0);
   const ok = useGMaps();
   const [mapReady, setMapReady] = useState(false);
+  // «Mi ubicación» instantáneo (15 dic 2026): spinner mientras llega
+  // el fix fresco que refina el centrado ya hecho con la última
+  // ubicación; el intento en curso recuerda si el usuario arrastró
+  // el mapa mientras tanto, para no robarle la cámara al refinar
+  // (lib/locateInstant.js).
+  const [locatingUser, setLocatingUser] = useState(false);
+  const locateAttemptRef = useRef(null);
   // MAPA-R7: si la creación del mapa falla (Map ID inválido o estilo
   // en la nube roto), se marca el fallo y se pinta el aviso en el
   // área del mapa en vez de dejar el gris vacío sin decir nada.
@@ -1143,7 +1151,13 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     if (!ok || !map.current) return;
     // Arrastrar cancela el vuelo al pin (14 dic 2026): si no, la
     // animación rAF seguiría peleando con la mano del usuario.
-    const onDrag = () => { cancelFlyToLocation(); if (navActiveRef.current) pauseNavFollow(); };
+    const onDrag = () => {
+      cancelFlyToLocation();
+      // Si «Mi ubicación» espera el fix fresco, este arrastre es el
+      // usuario explorando: el refinado no debe robarle la cámara.
+      if (locateAttemptRef.current) locateAttemptRef.current.interacted = true;
+      if (navActiveRef.current) pauseNavFollow();
+    };
     const dragListener = map.current.addListener('dragstart', onDrag);
     return () => {
       dragListener.remove();
@@ -2200,6 +2214,61 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
     refreshMapTiles();
   };
 
+  // «Mi ubicación» instantáneo (15 dic 2026, Jonathan: el botón
+  // tarda). Antes solo volaba en el callback del fix fresco de alta
+  // precisión: la cámara esperaba al GPS (hasta 10 s) aunque la
+  // última ubicación ya estuviera pintada. Ahora vuela AL INSTANTE
+  // a la última conocida (memoria; respaldo `cg_coords` sin TTL,
+  // la misma que pinta el punto al abrir) con el vuelo suave de
+  // siempre, pide el fix fresco en paralelo —ese tap sí es la
+  // acción explícita que puede pedir el permiso— y refina al
+  // llegar, salvo que el usuario haya arrastrado el mapa a otra
+  // zona mientras esperaba. Sin última ubicación se centra al
+  // llegar el fix, como antes, con spinner en el botón. Un segundo
+  // tap mientras se espera re-centra al instante y renueva el
+  // intento, sin apilar otra petición de GPS.
+  const handleLocateUser = () => {
+    if (!map.current) return;
+    const lastKnown = userLocationRef.current || parseStoredCoords(
+      (() => { try { return localStorage.getItem("cg_coords"); } catch { return null; } })(),
+    );
+    const fly = (coords) => {
+      if (map.current && coords) flyToLocation(map.current, coords.lat, coords.lng, 15);
+    };
+    if (locateAttemptRef.current) {
+      locateAttemptRef.current.interacted = false;
+      if (lastKnown) fly(lastKnown);
+      return;
+    }
+    const attempt = { interacted: false };
+    locateAttemptRef.current = attempt;
+    runInstantLocate({
+      lastKnown,
+      fly,
+      requestFresh: onRequestLocationRef.current
+        ? () => onRequestLocationRef.current()
+        : null,
+      getCenter: () => {
+        const center = map.current?.getCenter?.();
+        return center ? { lat: center.lat(), lng: center.lng() } : null;
+      },
+      wasInteracted: () => attempt.interacted,
+      onLoading: (loading) => {
+        if (loading) setLocatingUser(true);
+        else if (locateAttemptRef.current === attempt) {
+          locateAttemptRef.current = null;
+          setLocatingUser(false);
+        }
+      },
+    }).finally(() => {
+      // Sin petición fresca no hay onLoading que limpie el intento.
+      if (locateAttemptRef.current === attempt) {
+        locateAttemptRef.current = null;
+        setLocatingUser(false);
+      }
+    });
+  };
+
   // Norte arriba explícito en navegación (6 dic 2026): solo por
   // pulsación larga en la brújula (600 ms, MapCompass). Un tap
   // accidental no puede dejar el mapa en norte arriba: el tap
@@ -2284,18 +2353,12 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
         {/* Mi Ubicación */}
         <button
           className="press"
+          aria-label="Mi ubicación"
+          aria-busy={locatingUser}
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            if (onRequestLocationRef.current) {
-              onRequestLocationRef.current((coords) => {
-                if (map.current && coords) {
-                  flyToLocation(map.current, coords.lat, coords.lng, 15);
-                }
-              });
-            } else if (userLocation?.lat && userLocation?.lng && map.current) {
-              flyToLocation(map.current, userLocation.lat, userLocation.lng, 15);
-            }
+            handleLocateUser();
           }}
           style={{
             width: 42,
@@ -2312,6 +2375,7 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
+            position: "relative",
             transition: "transform 0.2s",
             // Capa propia del compositor (14 dic 2026): el botón va
             // sobre el canvas WebGL del mapa y sin capa su sombra se
@@ -2320,6 +2384,22 @@ const GMap = React.memo(function GMap({ events = [], businesses, selected, onPin
           }}
           title="Mi ubicación"
         >
+          {/* Mientras llega el fix fresco que refina el centrado
+              instantáneo (o el primero, si no había última
+              ubicación): spinner sobre el icono, sin tapar el mapa.
+              Se apaga en éxito y en error/permiso denegado. */}
+          {locatingUser && (
+            <span style={{
+              position: "absolute",
+              width: 30,
+              height: 30,
+              border: "2px solid rgba(14,165,233,0.25)",
+              borderTop: "2px solid #0ea5e9",
+              borderRadius: "50%",
+              animation: "spin .9s linear infinite",
+              pointerEvents: "none",
+            }} />
+          )}
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1f2937" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="5"></circle>
             <line x1="12" y1="2" x2="12" y2="5"></line>
