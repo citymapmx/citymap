@@ -3,82 +3,152 @@ import { readFileSync } from 'node:fs';
 import {
   buildOwnerPanelPath,
   buildOwnerPanelUrl,
+  isLegacyOwnerPanelPath,
   isOwnerPanelPath,
-  ownerPanelSlug,
-  parseOwnerPanelSlug,
-  resolveOwnerPanelBiz,
+  myPanelState,
 } from '../lib/ownerPanelLink.js';
 import { isBusinessDetailPath } from '../lib/categoryRouting.js';
 import { isAuroraCovered } from '../lib/auroraCovered.js';
+import { citySlugFromPath, crossDomainCityUrl } from '../lib/seoRoutes.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-// 15 dic 2026, Jonathan: título «Panel de administración» (la píldora
-// Pedidos se queda), enlace directo propio por negocio en ruta corta
-// citymap.mx/<slug>/panel sin prefijo de ciudad, solo el dueño puede
-// entrar, y citymap.mx/herramientas directo a Herramientas.
-const BIZ = {
-  id: 'biz-1', name: 'Tostadas Raúl', slug: 'tepic-tostadas-raul',
-  city_slug: 'tepic', owner_id: 'dueno-1', plan: 'elite', status: 'approved',
+// 15 dic 2026, Jonathan: enlace general citymap.mx/mipanel (reemplaza
+// /<negocio>/panel de la #773, que en enlace frío se leía como
+// ciudad+ficha y no abría: caso /barbarella/panel). Tres casos:
+// 1) sin sesión, pantalla de iniciar sesión sin perder el destino;
+// 2) con sesión sin negocio registrado, mensaje + registrar negocio;
+// 3) con negocio registrado, abre directo su Panel de administración
+// (varios: selector). Título «Panel de administración» y píldora
+// Pedidos se quedan; /herramientas directo se queda.
+// Barbarella tal como está en base: fideliza, approved, dueño la
+// cuenta admin de Jonathan.
+const BARBARELLA = {
+  id: 'biz-barbarella', name: 'Barbarella', slug: 'guadalajara-barbarella',
+  city_slug: 'guadalajara', owner_id: 'admin-jonathan', user_id: null,
+  plan: 'fideliza', status: 'approved',
+};
+const OTRO = {
+  id: 'biz-otro', name: 'Tostadas Raúl', slug: 'tepic-tostadas-raul',
+  city_slug: 'tepic', owner_id: 'admin-jonathan', plan: 'elite', status: 'approved',
 };
 
-describe('enlace directo al Panel de administración', () => {
-  it('ruta corta sin prefijo de ciudad', () => {
-    expect(ownerPanelSlug(BIZ)).toBe('tostadas-raul');
-    expect(buildOwnerPanelPath(BIZ)).toBe('/tostadas-raul/panel');
-    expect(buildOwnerPanelUrl(BIZ, 'https://citymap.mx')).toBe('https://citymap.mx/tostadas-raul/panel');
-    expect(buildOwnerPanelPath({ id: 'biz-2', slug: 'tostadas-raul', city_slug: 'tepic' })).toBe('/tostadas-raul/panel');
-  });
-
-  it('reconoce solo /<slug>/panel', () => {
-    expect(isOwnerPanelPath('/tostadas-raul/panel')).toBe(true);
-    expect(parseOwnerPanelSlug('/tostadas-raul/panel')).toBe('tostadas-raul');
-    expect(isOwnerPanelPath('/tepic/tostadas-raul/panel')).toBe(false);
-    expect(isOwnerPanelPath('/tostadas-raul')).toBe(false);
-    expect(isOwnerPanelPath('/cuenta/panel')).toBe(false);
-    expect(isOwnerPanelPath('/herramientas/panel')).toBe(false);
-    expect(isBusinessDetailPath('/tostadas-raul/panel')).toBe(false);
-    expect(isAuroraCovered({ pathname: '/tostadas-raul/panel' })).toBe(true);
+describe('enlace general /mipanel al Panel de administración', () => {
+  it('la ruta buena es /mipanel y el enlace copiado es citymap.mx/mipanel', () => {
+    expect(buildOwnerPanelPath()).toBe('/mipanel');
+    expect(buildOwnerPanelUrl('https://citymap.mx')).toBe('https://citymap.mx/mipanel');
+    expect(isOwnerPanelPath('/mipanel')).toBe(true);
+    expect(isOwnerPanelPath('/mipanel/')).toBe(true);
+    // La ruta por negocio ya no es el panel: es la vieja que redirige.
+    expect(isOwnerPanelPath('/barbarella/panel')).toBe(false);
+    expect(isLegacyOwnerPanelPath('/barbarella/panel')).toBe(true);
+    expect(isLegacyOwnerPanelPath('/tepic/tostadas-raul/panel')).toBe(false);
+    expect(isLegacyOwnerPanelPath('/cuenta/panel')).toBe(false);
+    expect(isLegacyOwnerPanelPath('/herramientas/panel')).toBe(false);
+    expect(isBusinessDetailPath('/mipanel')).toBe(false);
+    expect(isBusinessDetailPath('/barbarella/panel')).toBe(false);
+    expect(isBusinessDetailPath('/guadalajara/barbarella')).toBe(true);
+    expect(isAuroraCovered({ pathname: '/mipanel' })).toBe(true);
+    expect(isAuroraCovered({ pathname: '/barbarella/panel' })).toBe(true);
     expect(isAuroraCovered({ pathname: '/herramientas' })).toBe(true);
   });
 
-  it('solo el dueño entra', () => {
-    expect(resolveOwnerPanelBiz([BIZ], 'tostadas-raul', 'dueno-1')).toBe(BIZ);
-    expect(resolveOwnerPanelBiz([BIZ], 'tepic-tostadas-raul', 'dueno-1')).toBe(BIZ);
-    expect(resolveOwnerPanelBiz([{ ...BIZ, owner_id: null, user_id: 'dueno-1' }], 'tostadas-raul', 'dueno-1')).toBeTruthy();
-    // Otro usuario, sin sesión o negocio ajeno: nada.
-    expect(resolveOwnerPanelBiz([BIZ], 'tostadas-raul', 'otro')).toBeNull();
-    expect(resolveOwnerPanelBiz([BIZ], 'tostadas-raul', null)).toBeNull();
-    expect(resolveOwnerPanelBiz([], 'tostadas-raul', 'dueno-1')).toBeNull();
-    expect(resolveOwnerPanelBiz(null, 'tostadas-raul', 'dueno-1')).toBeNull();
+  it('caso 3: con negocio registrado abre directo (Jonathan/Barbarella)', () => {
+    const state = myPanelState([BARBARELLA], 'admin-jonathan');
+    expect(state.status).toBe('listo');
+    expect(state.biz).toBe(BARBARELLA);
+    // Dueño por user_id también entra.
+    expect(myPanelState([{ ...BARBARELLA, owner_id: null, user_id: 'admin-jonathan' }], 'admin-jonathan').status).toBe('listo');
   });
 
-  it('router: /<slug>/panel y /herramientas, fuera de inicio/ficha', () => {
+  it('caso 1: sin sesión no hay panel ni datos', () => {
+    expect(myPanelState([BARBARELLA], null)).toEqual({ status: 'sin_sesion', biz: null, options: [] });
+    expect(myPanelState([], undefined).status).toBe('sin_sesion');
+  });
+
+  it('caso 2: con sesión sin negocio registrado, sin panel ni datos', () => {
+    expect(myPanelState([], 'alguien')).toEqual({ status: 'sin_negocio', biz: null, options: [] });
+    expect(myPanelState(null, 'alguien').status).toBe('sin_negocio');
+    // Un negocio ajeno en la lista nunca se muestra a un no-dueño.
+    expect(myPanelState([BARBARELLA], 'otro-usuario').status).toBe('sin_negocio');
+  });
+
+  it('negocio registrado sin plan que reciba pedidos: sin panel todavía', () => {
+    expect(myPanelState([{ ...BARBARELLA, plan: 'free' }], 'admin-jonathan').status).toBe('sin_plan');
+    expect(myPanelState([{ ...BARBARELLA, plan: 'pro' }], 'admin-jonathan').status).toBe('sin_plan');
+    expect(myPanelState([{ ...BARBARELLA, status: 'pending' }], 'admin-jonathan').status).toBe('sin_plan');
+  });
+
+  it('varios negocios elegibles: selector y abre el elegido', () => {
+    const state = myPanelState([BARBARELLA, OTRO], 'admin-jonathan');
+    expect(state.status).toBe('elegir');
+    expect(state.options).toEqual([BARBARELLA, OTRO]);
+    expect(myPanelState([BARBARELLA, OTRO], 'admin-jonathan', OTRO.id).biz).toBe(OTRO);
+    // Elegir uno ajeno o inexistente no abre nada: sigue el selector.
+    expect(myPanelState([BARBARELLA, OTRO], 'admin-jonathan', 'biz-ajeno').status).toBe('elegir');
+    // Uno elegible y otro sin plan: abre directo el elegible.
+    expect(myPanelState([BARBARELLA, { ...OTRO, plan: 'free' }], 'admin-jonathan').biz).toBe(BARBARELLA);
+  });
+
+  it('enlace frío: /mipanel y la ruta vieja no se leen como ciudad/ficha', () => {
+    const init = read('../hooks/useAppInitialization.js');
+    // /mipanel y /herramientas son rutas del sistema, no ciudad.
+    expect(init).toContain('"herramientas", "mipanel"');
+    expect(init).toContain('return "mipanel"');
+    expect(init).toContain('return "herramientas"');
+    // La ruta vieja no guarda ciudad ni busca la ficha «<slug>-panel».
+    expect(init).toContain('isLegacyOwnerPanelPath(path)');
+    expect(citySlugFromPath('/mipanel')).toBe('');
+    expect(citySlugFromPath('/herramientas')).toBe('');
+    expect(citySlugFromPath('/barbarella/panel')).toBe('');
+    expect(citySlugFromPath('/guadalajara/barbarella')).toBe('guadalajara');
+    expect(crossDomainCityUrl('/mipanel', true)).toBeNull();
+    expect(crossDomainCityUrl('/barbarella/panel', true)).toBeNull();
+    const app = read('../App.jsx');
+    expect(app).toContain("'/herramientas', '/mipanel']");
+  });
+
+  it('router: /mipanel abre el panel, /<slug>/panel redirige, /herramientas sigue', () => {
     const router = read('../router/AppRouter.jsx');
-    expect(router).toContain('path="/:slug/panel"');
+    expect(router).toContain('path="/mipanel"');
+    expect(router).toContain('<Route path="/:slug/panel" element={<Navigate to={OWNER_PANEL_PATH} replace />} />');
+    expect(router).not.toContain('path="/:slug/panel" element={<OwnerPanelView');
     expect(router).toContain('path="/herramientas"');
-    expect(router).toContain('isOwnerPanelPath(pathname)) return false');
-    expect(router).toContain("'/herramientas']");
+    expect(router).toContain('setShowAddBiz={setShowAddBiz}');
+  });
+
+  it('vista: tres casos, login sin perder destino y registrar negocio existente', () => {
     const view = read('../views/OwnerPanelView.jsx');
-    expect(view).toContain('resolveOwnerPanelBiz(myBizList, slug, user?.id)');
-    expect(view).toContain('canReceivePanelOrders(biz)');
+    expect(view).toContain('myPanelState(myBizList, user?.id, selectedBizId)');
+    expect(view).toContain("state.status === 'sin_sesion'");
+    expect(view).toContain("state.status === 'sin_negocio'");
+    expect(view).toContain("state.status === 'elegir'");
+    // Sin sesión: login sobre /mipanel (no navega fuera); al iniciar,
+    // la misma vista carga negocios y abre el panel.
+    expect(view).toContain('loginAutoOpenedRef');
+    expect(view).toContain('loadMyBiz(user.id)');
+    // Sin negocio: acción al flujo existente de registrar negocio.
+    expect(view).toContain('setShowAddBiz(true)');
+    expect(view).toContain("t('pedidos_panel_registrar_negocio', 'Registrar mi negocio')");
     expect(view).toContain('noindex');
   });
 
-  it('título Panel de administración, píldora Pedidos se queda', () => {
+  it('título Panel de administración, píldora Pedidos y copiar /mipanel', () => {
     const panel = read('../components/owner/OwnerOrdersPanel.jsx');
     expect(panel).toContain("t('pedidos_panel_administracion', 'Panel de administración')");
-    // La píldora sigue diciendo Pedidos.
     expect(panel).toContain("{t('pedidos_titulo', 'Pedidos')}{counts.nuevo > 0");
-    // Botón para copiar el enlace directo propio.
-    expect(panel).toContain('buildOwnerPanelUrl(biz, window.location.origin)');
+    expect(panel).toContain('buildOwnerPanelUrl(window.location.origin)');
+    expect(panel).not.toContain('buildOwnerPanelUrl(biz');
     const es = read('../lib/i18n.js');
     const en = read('../lib/i18n-en.js');
-    ['pedidos_panel_administracion', 'pedidos_panel_enlace_copiar', 'pedidos_panel_solo_dueno', 'pedidos_panel_sin_acceso']
+    ['pedidos_panel_administracion', 'pedidos_panel_enlace_copiar', 'pedidos_panel_solo_dueno',
+      'pedidos_panel_sin_acceso', 'pedidos_panel_registrar_negocio', 'pedidos_panel_sin_plan',
+      'pedidos_panel_elegir_negocio']
       .forEach((key) => {
         expect(es).toContain(`"${key}"`);
         expect(en).toContain(`"${key}"`);
       });
     expect(es).toContain('"pedidos_panel_administracion": "Panel de administración"');
+    expect(es).toContain('"pedidos_panel_registrar_negocio": "Registrar mi negocio"');
   });
 });

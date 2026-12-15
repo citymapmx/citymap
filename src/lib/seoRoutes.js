@@ -90,7 +90,7 @@ export const SYSTEM_FIRST_SEGMENTS = new Set([
   'admin_notifs', 'user_notifs', 'about', 'privacy', 'terms', 'favoritos',
   'explorer', 'itinerarios', 'revista', 'experiencias', 'manage', 'stats',
   'itinerario', 'plan', 'evento', 'precios', 'lealtad', 'wallet', 'scan',
-  'login', 'tours', 'negocios', 'reservar',
+  'login', 'tours', 'negocios', 'reservar', 'herramientas', 'mipanel',
 ]);
 
 // Ciudad de la URL, sin depender de la tienda de datos (que carga
@@ -104,6 +104,9 @@ export function citySlugFromPath(pathname, isWorld = false) {
   if (parts.length === 0) return '';
   const first = String(parts[0] || '').toLowerCase();
   if (SYSTEM_FIRST_SEGMENTS.has(first)) return '';
+  // Ruta vieja /<slug>/panel (redirige a /mipanel): el primer
+  // segmento es el negocio, no una ciudad.
+  if (parts.length === 2 && String(parts[1]).toLowerCase() === 'panel') return '';
   return normalizeCitySlug(first);
 }
 
@@ -200,6 +203,8 @@ export function crossDomainCityUrl(pathname, isWorld, search = '', buildId = imp
   if (parts.length === 0) return null;
   const city = normalizeCitySlug(parts[0]);
   if (SYSTEM_FIRST_SEGMENTS.has(city)) return null;
+  // Ruta vieja /<slug>/panel: no saltar de dominio, redirige a /mipanel.
+  if (parts.length === 2 && String(parts[1]).toLowerCase() === 'panel') return null;
   const rest = [city, ...parts.slice(1)].join('/');
   if (isWorldCitySlug(city)) {
     if (isWorld) return null;
@@ -230,7 +235,7 @@ export function crossDomainCityUrl(pathname, isWorld, search = '', buildId = imp
 // hreflang, no son páginas para indexar.
 const HREFLANG_SHARED_PATHS = new Set(['/', '/mapa', '/eventos', '/revista', '/about', '/privacy', '/terms']);
 const HREFLANG_MX_ONLY_PATHS = new Set(['/tours', '/negocios']);
-const HREFLANG_PRIVATE_FIRST = new Set(['cuenta', 'favoritos', 'login', 'admin', 'admin_notifs', 'user_notifs', 'wallet', 'scan', 'manage', 'stats']);
+const HREFLANG_PRIVATE_FIRST = new Set(['cuenta', 'favoritos', 'login', 'admin', 'admin_notifs', 'user_notifs', 'wallet', 'scan', 'manage', 'stats', 'mipanel']);
 
 export function hreflangAlternates(canonicalUrl) {
   let url;

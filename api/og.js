@@ -826,6 +826,16 @@ ${categoryLinks}
       const faqItems = negociosFaqItems(faq5);
       schemaJson = `<script type="application/ld+json">${JSON.stringify(faqPage(faqItems))}</script>`;
       bodyExtra = negociosBody(faq5) + await getNegociosExamples(BASE_URL);
+    } else if (vista === "mipanel") {
+      // Panel de administración del negocio en sesión: privado, noindex.
+      canonicalUrl = `${BASE_URL}/mipanel`;
+      title = `Panel de administración — ${SITE_NAME}`;
+      desc = `Entra al panel de tu negocio en ${SITE_NAME}.`;
+      robotsMeta = `<meta name="robots" content="noindex"/>`;
+    } else if (vista === "herramientas") {
+      canonicalUrl = `${BASE_URL}/herramientas`;
+      title = `Herramientas — ${SITE_NAME}`;
+      desc = `Herramientas para tu viaje en ${SITE_NAME}: divisas, dividir cuenta, propina y frases útiles.`;
     } else if (vista === "login") {
       canonicalUrl = `${BASE_URL}/login`;
       title = `Iniciar sesión — ${SITE_NAME}`;
@@ -950,7 +960,7 @@ ${bodyExtra}
     };
     // /login se sirve con 200 pero no se indexa (también en la cabecera,
     // porque el middleware construye su propia respuesta y no la hereda).
-    if (vista === "login") vistaHeaders["X-Robots-Tag"] = "noindex";
+    if (vista === "login" || vista === "mipanel") vistaHeaders["X-Robots-Tag"] = "noindex";
     return new Response(html, {
       status: 200,
       headers: vistaHeaders,

@@ -81,11 +81,13 @@ describe('puerta de ciudad: las páginas estáticas no piden elegir ciudad', () 
   const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8');
 
   it('el estado inicial excluye about, privacy y terms (junto a lealtad, wallet, scan)', () => {
-    expect(app).toContain('["lealtad", "wallet", "scan", "about", "privacy", "terms"].includes(initialView)');
+    // /mipanel y /herramientas (15 dic 2026) tampoco piden ciudad:
+    // son enlaces directos que deben abrir su pantalla en frío.
+    expect(app).toContain('["lealtad", "wallet", "scan", "about", "privacy", "terms", "mipanel", "herramientas"].includes(initialView)');
   });
 
   it('el efecto que reactiva la puerta al cargar las ciudades también las excluye', () => {
-    expect(app).toContain('!["about", "privacy", "terms"].includes(initialView)');
+    expect(app).toContain('!["about", "privacy", "terms", "mipanel", "herramientas"].includes(initialView)');
   });
 });
 

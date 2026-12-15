@@ -10,7 +10,7 @@ import { parseRevistaPath } from '../lib/revistaRoute.js';
 import { isDirectCategorySegments } from '../lib/categoryRouting.js';
 import { isBookingPath } from '../lib/bookingLink.js';
 import { isMenuPath } from '../lib/menuRoute.js';
-import { isOwnerPanelPath } from '../lib/ownerPanelLink.js';
+import { isLegacyOwnerPanelPath, isOwnerPanelPath, OWNER_PANEL_PATH } from '../lib/ownerPanelLink.js';
 import { homeKeepAliveState, keepAliveSettled } from '../lib/homeKeepAlive.js';
 import { parseEventsPath, eventsKeepAliveState } from '../lib/eventsKeepAlive.js';
 
@@ -38,7 +38,7 @@ const HerramientasPanel = lazyWithTimeout(() => import('../components/Herramient
 // (/:ciudad/:slug/reservar): como ruta suelta no es inicio ni detalle,
 // cae en el "*" y redirige a "/". No afecta al sufijo, que no empieza
 // por /reservar (empieza por /:ciudad).
-const NON_HOME_PREFIXES = ['/mapa', '/eventos', '/explorar', '/mis-planes', '/revista', '/experiencias', '/tours', '/negocios', '/planes', '/favoritos', '/cuenta', '/itinerarios', '/itinerario', '/plan', '/about', '/privacy', '/terms', '/admin_notifs', '/user_notifs', '/manage', '/stats', '/precios', '/lealtad', '/wallet', '/scan', '/login', '/reservar', '/herramientas'];
+const NON_HOME_PREFIXES = ['/mapa', '/eventos', '/explorar', '/mis-planes', '/revista', '/experiencias', '/tours', '/negocios', '/planes', '/favoritos', '/cuenta', '/itinerarios', '/itinerario', '/plan', '/about', '/privacy', '/terms', '/admin_notifs', '/user_notifs', '/manage', '/stats', '/precios', '/lealtad', '/wallet', '/scan', '/login', '/reservar', '/herramientas', '/mipanel'];
 
 function isCategoryPath(segments) {
   if (IS_WORLD) return (segments.length === 4 && segments[2] === 'c') || isDirectCategorySegments(segments, true);
@@ -53,9 +53,10 @@ function isHomePath(pathname) {
   // segmentos y caía en el tope de inicio, así que MenuView nunca se
   // montaba (Katz's, 11 dic 2026; ver lib/menuRoute.js).
   if (isMenuPath(pathname)) return false;
-  // Enlace directo al Panel de administración /<slug>/panel
-  // (15 dic 2026): no es inicio ni ficha, aunque son 2 segmentos.
-  if (isOwnerPanelPath(pathname)) return false;
+  // Enlace general al Panel de administración /mipanel (15 dic
+  // 2026, Jonathan) y la ruta vieja /<slug>/panel que redirige ahí:
+  // no son inicio ni ficha, aunque tienen 1 y 2 segmentos.
+  if (isOwnerPanelPath(pathname) || isLegacyOwnerPanelPath(pathname)) return false;
   const segments = pathname.split('/').filter(Boolean);
 
   if (isCategoryPath(segments)) return true;
@@ -75,7 +76,7 @@ function isDetailPath(pathname) {
   // segmentos y el overlay de detalle lo casaba como
   // /:country/:city/:slug con slug «menu» (Katz's, 11 dic 2026).
   if (isMenuPath(pathname)) return false;
-  if (isOwnerPanelPath(pathname)) return false;
+  if (isOwnerPanelPath(pathname) || isLegacyOwnerPanelPath(pathname)) return false;
   const segments = pathname.split('/').filter(Boolean);
 
   if (isCategoryPath(segments)) return false;
@@ -391,11 +392,14 @@ export default function AppRouter(props) {
             <Route path="/:city/:slug/menu" element={<MenuView T={T} dark={dark} navigate={navigate} />} />
             <Route path="/:country/:city/:slug/menu" element={<MenuView T={T} dark={dark} navigate={navigate} />} />
 
-            {/* Enlace directo propio por negocio a su Panel de
-                administración (15 dic 2026, Jonathan): ruta corta
-                citymap.mx/<slug>/panel, sin prefijo de ciudad. Solo
-                el dueño puede entrar (OwnerPanelView lo verifica). */}
-            <Route path="/:slug/panel" element={<OwnerPanelView T={T} dark={dark} user={user} authChecked={authChecked} myBizList={myBizList} setShowAuth={setShowAuth} toast$={toast$} navigate={navigate} />} />
+            {/* Enlace general al Panel de administración (15 dic
+                2026, Jonathan): citymap.mx/mipanel abre el panel del
+                negocio del usuario en sesión solo si tiene negocio
+                registrado (OwnerPanelView lo verifica). La ruta por
+                negocio /<slug>/panel de la #773 ya no abre panel:
+                redirige a /mipanel para no romper el enlace probado. */}
+            <Route path="/mipanel" element={<OwnerPanelView T={T} dark={dark} user={user} authChecked={authChecked} myBizList={myBizList} setShowAuth={setShowAuth} setShowAddBiz={setShowAddBiz} toast$={toast$} navigate={navigate} />} />
+            <Route path="/:slug/panel" element={<Navigate to={OWNER_PANEL_PATH} replace />} />
 
             {/* Herramientas directo (15 dic 2026, Jonathan):
                 citymap.mx/herramientas abre Herramientas sin pasar
