@@ -2,7 +2,10 @@
 // alta con la Web Speech API (misma idea que «Escuchar el artículo»,
 // que está en cola). Solo con la app abierta: en segundo plano el GPS
 // se duerme y la síntesis también se pausa sola, así que no hay nada
-// que hacer para eso.
+// que hacer para eso. Desde el 15 dic 2026 el mismo motor lee las
+// frases útiles de Herramientas en su idioma (`speakText` con
+// es-MX/en-US/fr-FR/ja-JP): voz del dispositivo, sin archivos de
+// audio ni costos.
 //
 // En Android la Web Speech API NO existe: el WebView del sistema (el
 // que usa la app de Capacitor) no implementa `window.speechSynthesis`,
@@ -61,11 +64,13 @@ async function loadNativeTts(env) {
   return import("@capacitor-community/text-to-speech");
 }
 
-// Lee con el motor nativo de Android. Nunca lanza: si el plugin no
-// está (binario viejo) o el teléfono no tiene motor TTS, silencio,
-// como hoy. La locución anterior se corta antes (el nativo además
-// usa QUEUE_FLUSH, así que nunca se enciman dos maniobras).
-async function speakNative(text, env) {
+// Lee con el motor nativo de Android en el idioma pedido. Nunca
+// lanza: si el plugin no está (binario viejo) o el teléfono no tiene
+// motor TTS, silencio, como hoy; las frases útiles se enteran por
+// `onError` para avisar con honestidad. La locución anterior se corta
+// antes (el nativo además usa QUEUE_FLUSH, así que nunca se enciman
+// dos locuciones). `onEnd` avisa cuando termina de sonar.
+async function speakNative(text, lang, env, { onEnd, onError } = {}) {
   try {
     const { TextToSpeech } = await loadNativeTts(env);
     try {
@@ -73,12 +78,14 @@ async function speakNative(text, env) {
     } catch {
       // Sin locución previa no hay nada que parar.
     }
-    // Sin voz elegida a mano: `lang: 'es-MX'` hace que el sistema use
-    // su voz en español; si no hay es-MX instalado, Android cae a la
-    // voz en español que tenga. Nunca se inventa una voz.
-    await TextToSpeech.speak({ text, lang: NAV_VOICE_LANG });
-  } catch {
-    // Sin plugin o sin motor: silencio.
+    // Sin voz elegida a mano: el `lang` hace que el sistema use su voz
+    // en ese idioma; si esa variante no está instalada, Android cae a
+    // la voz del idioma que tenga. Nunca se inventa una voz.
+    await TextToSpeech.speak({ text, lang });
+    onEnd?.();
+  } catch (err) {
+    // Sin plugin, sin motor o sin voz de ese idioma.
+    onError?.(err);
   }
 }
 
@@ -135,6 +142,53 @@ export function primeNavVoices(win) {
   }
 }
 
+// Calienta la lista de voces para las frases útiles (15 dic 2026,
+// Jonathan: botón de audio en cada frase): en iOS/Android la lista
+// carga tarde, así que se pide al abrir la herramienta y el primer
+// toque ya puede elegir la voz del idioma. Sin síntesis web (Android
+// nativo usa el plugin) no hay nada que calentar.
+let speechVoicesPrimed = false;
+
+export function primeSpeechVoices(win) {
+  const speech = speechOf(win);
+  if (!speech) return;
+  try {
+    if (typeof speech.getVoices === "function") speech.getVoices();
+  } catch {
+    // Sin lista de voces no se bloquea la lectura.
+  }
+  if (speechVoicesPrimed) return;
+  speechVoicesPrimed = true;
+  try {
+    if (typeof speech.addEventListener === "function") {
+      speech.addEventListener("voiceschanged", () => {
+        try { speech.getVoices?.(); } catch { /* nada que calentar */ }
+      }, { once: true });
+    }
+  } catch {
+    // Sin escucha no se bloquea la lectura.
+  }
+}
+
+// ¿Sabemos que el dispositivo NO tiene voz de ese idioma? Solo en web
+// y solo cuando la lista de voces ya cargó y ninguna coincide: con la
+// lista aún vacía no se sabe nada y no se avisa en falso. En Android
+// nativo no se puede saber sin preguntar al plugin, así que es false
+// (si falla al sonar, `onError` avisa).
+export function voiceMissingForLang(langTag, win, env) {
+  if (nativeTtsAvailable(env)) return false;
+  const speech = speechOf(win);
+  if (!speech || typeof speech.getVoices !== "function") return false;
+  try {
+    const voices = speech.getVoices() || [];
+    if (!voices.length) return false;
+    const prefix = String(langTag || "").toLowerCase().split("-")[0];
+    return !voices.some((v) => String(v?.lang || "").toLowerCase().startsWith(prefix));
+  } catch {
+    return false;
+  }
+}
+
 // Texto que se lee para una maniobra: la instrucción real del paso
 // (acción + calle, ya partidas) y los metros que faltan para girar.
 // Nunca se inventa nada: si no hay calle o no hay distancia, esa
@@ -178,17 +232,21 @@ export function createSpokenTracker() {
   };
 }
 
-// Lee un texto cancelando antes la locución anterior: al cambiar de
-// paso no se enciman dos maniobras. Devuelve false si no hay síntesis
-// o el texto está vacío (el botón de voz no se muestra en ese caso).
-// En Android nativo devuelve true y la lectura arranca en segundo
-// plano vía el plugin (si el binario no trae el plugin, el botón ya
-// estaba escondido por `speechSupported`, así que no se llega aquí).
-export function speakManeuver(text, win, env) {
+// Lee un texto en el idioma pedido (etiqueta BCP 47: es-MX, en-US,
+// fr-FR, ja-JP) cancelando antes la locución anterior: nunca se
+// enciman dos. Devuelve false si no hay síntesis o el texto está
+// vacío. En Android nativo devuelve true y la lectura arranca en
+// segundo plano vía el plugin (si el binario no trae el plugin, el
+// botón ya estaba escondido/deshabilitado por `speechSupported`, así
+// que no se llega aquí). `onEnd` avisa al terminar de sonar (estado
+// visual del botón) y `onError` si el sistema no pudo leerlo; cortar
+// una locución para leer otra no cuenta como error.
+export function speakText(text, langTag, win, env, { onEnd, onError } = {}) {
   const clean = String(text || "").trim();
   if (!clean) return false;
+  const lang = String(langTag || NAV_VOICE_LANG);
   if (nativeTtsAvailable(env)) {
-    void speakNative(clean, env);
+    void speakNative(clean, lang, env, { onEnd, onError });
     return true;
   }
   const speech = speechOf(win);
@@ -199,32 +257,46 @@ export function speakManeuver(text, win, env) {
     const Utterance = w?.SpeechSynthesisUtterance
       || function (t) { this.text = t; };
     const utterance = new Utterance(clean);
-    utterance.lang = NAV_VOICE_LANG;
-    // Si el dispositivo trae una voz en español, se usa esa; si no,
-    // el idioma ya orienta al sistema a elegir una en español. La voz
-    // guardada por primeNavVoices (MAPA-NN5) manda: la lista de voces
-    // ya estaba cargada cuando se guardó, así la primera indicación
-    // no sale con la voz del sistema en otro idioma.
+    utterance.lang = lang;
+    // Si el dispositivo trae una voz de ese idioma, se usa esa; si no,
+    // el `lang` ya orienta al sistema a elegir una de ese idioma. Para
+    // español manda la voz guardada por primeNavVoices (MAPA-NN5): la
+    // lista ya estaba cargada cuando se guardó, así la primera
+    // indicación no sale con la voz del sistema en otro idioma.
     try {
-      const spanish = cachedSpanishVoice
+      const prefix = lang.toLowerCase().split("-")[0];
+      const voice = (prefix === "es" && cachedSpanishVoice)
         || (() => {
           const voices = typeof speech.getVoices === "function" ? speech.getVoices() : [];
-          return (voices || []).find((v) => String(v?.lang || "").toLowerCase().startsWith("es"));
+          return (voices || []).find((v) => String(v?.lang || "").toLowerCase().startsWith(prefix));
         })();
-      if (spanish) utterance.voice = spanish;
+      if (voice) utterance.voice = voice;
     } catch {
       // Sin lista de voces no se bloquea la lectura.
     }
+    utterance.onend = () => onEnd?.();
+    utterance.onerror = (event) => {
+      // Cortar para leer otra cosa no es un fallo del dispositivo.
+      if (event?.error === "canceled" || event?.error === "interrupted") return;
+      onError?.(event);
+    };
     speech.speak(utterance);
     return true;
-  } catch {
+  } catch (err) {
+    onError?.(err);
     return false;
   }
 }
 
-// Calla la voz: al pulsar Finalizar, al salir de navegación o al
-// silenciar con el botón. No falla si no hay síntesis.
-export function stopNavVoice(win, env) {
+// Lee una maniobra en español de México, como siempre.
+export function speakManeuver(text, win, env) {
+  return speakText(text, NAV_VOICE_LANG, win, env);
+}
+
+// Calla la voz: al pulsar Finalizar, al salir de navegación, al
+// silenciar con el botón o al cerrar las frases útiles. No falla si
+// no hay síntesis.
+export function stopSpeech(win, env) {
   if (nativeTtsAvailable(env)) void stopNative(env);
   const speech = speechOf(win);
   if (!speech) return;
@@ -233,4 +305,8 @@ export function stopNavVoice(win, env) {
   } catch {
     // Sin síntesis no hay nada que callar.
   }
+}
+
+export function stopNavVoice(win, env) {
+  stopSpeech(win, env);
 }
