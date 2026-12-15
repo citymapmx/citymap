@@ -1594,7 +1594,6 @@ export const TRANSLATIONS = {
     "herramientas_sobra": "Sobra al redondear",
     "herramientas_frases_ciudad": "Frases para ${ciudad}. Toca una para copiarla.",
     "herramientas_frases_toca": "Toca una frase para copiarla.",
-    "herramientas_mesa_personas": "Mesa para",
     "herramientas_se_lee": "Se lee",
     "pedidos_estado_listo": "Listo",
     "pedidos_marcar_listo": "Listo",

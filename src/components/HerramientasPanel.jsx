@@ -103,7 +103,6 @@ export default function HerramientasPanel({ T, dark = false, onClose, toast$, ac
 
   // ── Frases útiles ──
   const [idiomaFrases, setIdiomaFrases] = useState(() => idiomaDeCiudad(activeCity, cities));
-  const [personasMesa, setPersonasMesa] = useState(2);
 
   const copiar = async (texto) => {
     try {
@@ -440,18 +439,9 @@ export default function HerramientasPanel({ T, dark = false, onClose, toast$, ac
                   ? t('herramientas_frases_ciudad', 'Frases para ${ciudad}. Toca una para copiarla.', { ciudad: nombreCiudad })
                   : t('herramientas_frases_toca', 'Toca una frase para copiarla.')}
               </p>
-              <div style={{ ...card, display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span style={{ flex: 1, fontSize: 15, fontWeight: 700, color: T.text }}>
-                  {t('herramientas_mesa_personas', 'Mesa para')}
-                </span>
-                <button type="button" aria-label="-" onClick={() => setPersonasMesa(Math.max(1, personasMesa - 1))} style={{ ...chip(false), flex: '0 0 48px', padding: '10px 0', fontSize: 18 }}>−</button>
-                <div style={{ minWidth: 28, textAlign: 'center', fontSize: 20, fontWeight: 900, color: T.text }}>{personasMesa}</div>
-                <button type="button" aria-label="+" onClick={() => setPersonasMesa(Math.min(8, personasMesa + 1))} style={{ ...chip(false), flex: '0 0 48px', padding: '10px 0', fontSize: 18 }}>+</button>
-              </div>
               {FRASES_UTILES.map((frase) => {
-                const { texto, lectura } = fraseEnIdioma(frase, idiomaFrases, personasMesa);
-                const significado = (lang === 'en' ? frase.en : frase.es)
-                  .replaceAll('{n}', String(personasMesa));
+                const { texto, lectura } = fraseEnIdioma(frase, idiomaFrases);
+                const significado = lang === 'en' ? frase.en : frase.es;
                 return (
                   <button
                     key={frase.id}

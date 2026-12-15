@@ -161,29 +161,78 @@ describe('Herramientas: frases según la ciudad activa', () => {
     expect(monedaDeCiudad('guadalajara')).toBe('MXN');
   });
 
-  it('están las frases pedidas, en los 4 idiomas, con lectura y significado', () => {
-    const ids = FRASES_UTILES.map((f) => f.id);
-    for (const id of ['cuenta', 'tarjeta', 'menu', 'mesa', 'sin_picante', 'alergia', 'bano', 'gracias', 'cuanto', 'ayuda', 'lleveme']) {
-      expect(ids).toContain(id);
-    }
+  it('set final exacto: las 16 más usadas por un viajero, sin «Mesa para» ni menú', () => {
+    // 15 dic 2026 (Jonathan): fuera el selector «Mesa para N» y su
+    // frase; el set cubre lo que un viajero realmente usa. Este orden
+    // y estos textos son el set aprobado: cambiarlos exige tocar aquí.
+    expect(FRASES_UTILES.map((f) => f.id)).toEqual([
+      'hola', 'gracias', 'perdon', 'habla', 'cuanto', 'tarjeta', 'cuenta',
+      'agua', 'sin_picante', 'alergia', 'bano', 'donde', 'wifi',
+      'hora_cierra', 'lleveme', 'ayuda',
+    ]);
+    const textos = (idioma) => FRASES_UTILES.map((f) => fraseEnIdioma(f, idioma).texto);
+    expect(textos('es')).toEqual([
+      'Hola, buenos días', 'Muchas gracias. Por favor', 'Perdón, disculpe',
+      '¿Habla español o inglés?', '¿Cuánto cuesta?', '¿Aceptan tarjeta?',
+      'La cuenta, por favor', 'Agua, por favor', 'Sin picante, por favor',
+      'Soy alérgico. ¿Esto lleva nueces o mariscos?', '¿Dónde está el baño?',
+      '¿Dónde está…?', '¿Cuál es la contraseña del wifi?',
+      '¿A qué hora cierra?', 'Lléveme a esta dirección, por favor',
+      'Necesito ayuda, por favor',
+    ]);
+    expect(textos('en')).toEqual([
+      'Hello, good morning', 'Thank you very much. Please', 'Excuse me, sorry',
+      'Do you speak Spanish or English?', 'How much is it?', 'Do you take cards?',
+      'The check, please', 'Water, please', 'Not spicy, please',
+      "I'm allergic. Does this have nuts or shellfish?", 'Where is the bathroom?',
+      'Where is…?', "What's the wifi password?", 'What time does it close?',
+      'Take me to this address, please', 'I need help, please',
+    ]);
+    expect(textos('fr')).toEqual([
+      'Bonjour', "Merci beaucoup. S'il vous plaît", 'Pardon, excusez-moi',
+      'Vous parlez espagnol ou anglais ?', 'Combien ça coûte ?',
+      'Vous acceptez la carte ?', "L'addition, s'il vous plaît",
+      "De l'eau, s'il vous plaît", "Sans piment, s'il vous plaît",
+      'Je suis allergique. Il y a des noix ou des fruits de mer ?',
+      'Où sont les toilettes ?', 'Où est… ?',
+      'Quel est le mot de passe du wifi ?', 'À quelle heure ça ferme ?',
+      "Emmenez-moi à cette adresse, s'il vous plaît",
+      "J'ai besoin d'aide, s'il vous plaît",
+    ]);
+    expect(textos('ja')).toEqual([
+      'こんにちは', 'ありがとうございます。お願いします', 'すみません',
+      'スペイン語か英語は話せますか？', 'いくらですか？', 'カードは使えますか？',
+      'お会計をお願いします', 'お水をお願いします', '辛くしないでください',
+      'アレルギーがあります。ナッツや貝は入っていますか？',
+      'トイレはどこですか？', '…はどこですか？',
+      'Wi-Fiのパスワードは何ですか？', '何時に閉まりますか？',
+      'この住所までお願いします', '助けてください',
+    ]);
     for (const frase of FRASES_UTILES) {
       expect(frase.es.length).toBeGreaterThan(0);
       expect(frase.en.length).toBeGreaterThan(0);
       for (const idioma of ['es', 'en', 'fr', 'ja']) {
-        const { texto, lectura } = fraseEnIdioma(frase, idioma, 2);
+        const { texto, lectura } = fraseEnIdioma(frase, idioma);
         expect(texto.length).toBeGreaterThan(0);
         expect(lectura.length).toBeGreaterThan(0);
         expect(texto).not.toContain('{n}');
+        expect(texto.toLowerCase()).not.toContain('mesa para');
       }
     }
   });
 
-  it('«una mesa para N» pone el número en el idioma local', () => {
-    const mesa = FRASES_UTILES.find((f) => f.id === 'mesa');
-    expect(fraseEnIdioma(mesa, 'fr', 4).texto).toContain('quatre');
-    expect(fraseEnIdioma(mesa, 'ja', 2).texto).toContain('二人');
-    expect(fraseEnIdioma(mesa, 'en', 3).texto).toContain('three');
-    expect(fraseEnIdioma(mesa, 'es', 5).texto).toContain('cinco');
+  it('sin rastro del selector «Mesa para» en panel, lógica ni i18n', () => {
+    const panel = read('../components/HerramientasPanel.jsx');
+    const logica = read('../lib/herramientas.js');
+    for (const src of [panel, logica]) {
+      expect(src).not.toContain('personasMesa');
+      expect(src).not.toContain('herramientas_mesa_personas');
+      expect(src).not.toContain('NUMEROS_FRASES');
+      expect(src).not.toContain("'mesa'");
+    }
+    expect(panel).not.toContain('Mesa para');
+    expect(read('../lib/i18n.js')).not.toContain('herramientas_mesa_personas');
+    expect(read('../lib/i18n-en.js')).not.toContain('herramientas_mesa_personas');
   });
 });
 
@@ -245,6 +294,31 @@ describe('Herramientas: sección en Mi Perfil', () => {
     expect(html).toContain('お会計をお願いします');
     expect(html).toContain('o-kai-kei');
     expect(html).toContain('La cuenta, por favor');
+  });
+
+  it('el panel de frases en Guadalajara no trae selector «Mesa para» y sí las 16', () => {
+    const html = renderToStaticMarkup(
+      <HerramientasPanel
+        T={T}
+        dark={false}
+        onClose={fn()}
+        toast$={fn()}
+        activeCity="guadalajara"
+        cities={[{ slug: 'guadalajara', name: 'Guadalajara', country_code: 'mx' }]}
+        initialTool="frases"
+      />,
+    );
+    expect(html).not.toContain('Mesa para');
+    expect(html).not.toContain('¿Tienen menú?');
+    // Una tarjeta por frase: 16 «Se lee» con su pronunciación.
+    expect(html.split('Se lee').length - 1).toBe(16);
+    for (const frase of ['Hola, buenos días', '¿Habla español o inglés?', '¿Cuál es la contraseña del wifi?', '¿A qué hora cierra?', 'Lléveme a esta dirección, por favor', 'Necesito ayuda, por favor']) {
+      expect(html).toContain(frase);
+    }
+    // El selector de idioma sigue ahí.
+    for (const idioma of ['Español', 'English', 'Français', '日本語']) {
+      expect(html).toContain(idioma);
+    }
   });
 
   it('las claves i18n existen en español e inglés', () => {

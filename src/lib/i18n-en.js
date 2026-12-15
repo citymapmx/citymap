@@ -1600,7 +1600,6 @@ export const EN_TRANSLATIONS = {
     "herramientas_sobra": "Left over from rounding",
     "herramientas_frases_ciudad": "Phrases for ${ciudad}. Tap one to copy it.",
     "herramientas_frases_toca": "Tap a phrase to copy it.",
-    "herramientas_mesa_personas": "Table for",
     "herramientas_se_lee": "Sounds like",
     "pedidos_estado_listo": "Ready",
     "pedidos_marcar_listo": "Ready",
