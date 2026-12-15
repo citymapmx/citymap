@@ -231,8 +231,12 @@ describe('turno/corte/ticket/borrar: cableado e i18n', () => {
     const panel = read('../components/owner/OwnerOrdersPanel.jsx');
     expect(panel).toContain("t('pedidos_imprimir_ticket'");
     expect(panel).toContain('window.print()');
-    expect(panel).toContain('@media print');
-    expect(panel).toContain('size: 80mm auto');
+    // El CSS de impresión vive en orderTicket.js (14 dic 2026: solo
+    // el ticket, ocultando toda la app; ver
+    // ticket_impresion_solo_ticket.test.jsx).
+    const ticketLib = read('../lib/orderTicket.js');
+    expect(ticketLib).toContain('@media print');
+    expect(ticketLib).toContain('size: 80mm auto');
     expect(panel).toContain('cg-ticket-print');
     expect(panel).toContain("t('pedidos_borrar'");
     expect(panel).toContain("'pedidos_borrar_confirmar'");
