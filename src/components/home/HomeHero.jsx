@@ -9,7 +9,7 @@ import { SRCSET_CARD } from '../../lib/utils.js';
 import { Sk } from '../ui/Skeleton.jsx';
 import Icon from '../ui/Icon.jsx';
 import MiniRouletteWheel from './MiniRouletteWheel.jsx';
-import { getHeroGreeting, getHeroSubtitle } from '../../lib/heroSubtitle.js';
+import { getHeroGreeting, getHeroSubtitle, HERO_SUBTITLE_ROTATION_MS } from '../../lib/heroSubtitle.js';
 import { hasHomeTopBar, HOME_TOP_BAR_HEIGHT } from '../../lib/homeTopBar.js';
 import WeatherWidget from './WeatherWidget.jsx';
 import useTimeStore from '../../store/useTimeStore.js';
@@ -189,24 +189,40 @@ export default memo(function HomeHero({
     setWeather((prev) => (prev && prev.temp === w.temp && prev.code === w.code ? prev : w));
   }, []);
 
-  // Saludo y subtítulo por firma (11 dic 2026, tanda 3, hallazgo 8):
-  // el hero ya no recibe `now` (cambiaba cada minuto y lo repintaba
-  // entero); se suscribe al texto resultante y solo se repinta si
-  // el saludo o la frase cambian de verdad.
-  const heroText = useTimeStore(s => {
-    const opts = { timezone: cityTimezone, utcOffsetSeconds: cityClock.utcOffsetSeconds };
-    return getHeroGreeting(t, s.now, opts) + '\n' + getHeroSubtitle(t, s.now, { ...opts, weather, citySlug: activeCity, cityName });
-  });
-  const [greeting, contextMessage] = heroText.split('\n');
+  // Saludo por firma (11 dic 2026, tanda 3, hallazgo 8): el hero ya
+  // no recibe `now` (cambiaba cada minuto y lo repintaba entero); se
+  // suscribe al texto resultante y solo se repinta si el saludo
+  // cambia de verdad.
+  const greeting = useTimeStore(s => getHeroGreeting(t, s.now, { timezone: cityTimezone, utcOffsetSeconds: cityClock.utcOffsetSeconds }));
 
-  // Subtítulo por franja horaria (src/lib/heroSubtitle.js): de noche
-  // (22:00–05:59) nunca habla de desayuno/brunch; la frase rota por día,
-  // estable dentro del día, sin aleatorio en cada render. Con clima
-  // notable (lluvia, frío <10°, calor ≥30°) la frase es una
-  // recomendación acorde al clima; sin clima cargado, la normal de la
-  // franja. La firma de arriba recalcula el texto en cada tick y en
-  // cada render (el selector captura t, clima y zona vigentes), así
-  // que el diccionario en inglés diferido entra en cuanto llega.
+  // Frase de la píldora (14 dic 2026, noche, Jonathan: «Tiene toda la
+  // tarde esa frase, necesito que esté cambiando»): máximo 2 frases
+  // por ciudad por franja horaria, recomendación según la hora local
+  // de la ciudad (src/lib/heroSubtitle.js), alternando cada 6 s
+  // mientras la píldora está visible. Antes rotaba por día y la misma
+  // frase duraba toda la tarde. El intervalo es local a este
+  // componente: solo cambia el texto de la píldora, sin repintar el
+  // resto del inicio; se pausa fuera de pantalla, en búsqueda, con la
+  // app tapada y con «Reducir movimiento». El clima sigue llegando
+  // por onWeather pero ya no elige la frase (va junto al buscador).
+  const [phraseNow, setPhraseNow] = React.useState(() => new Date());
+  const contextMessage = getHeroSubtitle(t, phraseNow, { timezone: cityTimezone, utcOffsetSeconds: cityClock.utcOffsetSeconds, weather, citySlug: activeCity, cityName });
+  const pillRef = React.useRef(null);
+  const [pillVisible, setPillVisible] = React.useState(true);
+  useEffect(() => {
+    if (search || !pillRef.current || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver((entries) => setPillVisible(entries[0].isIntersecting));
+    observer.observe(pillRef.current);
+    return () => observer.disconnect();
+  }, [search]);
+  useEffect(() => {
+    if (search || !pillVisible) return undefined;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const id = setInterval(() => { if (!document.hidden) setPhraseNow(new Date()); }, HERO_SUBTITLE_ROTATION_MS);
+    const onVisible = () => { if (!document.hidden) setPhraseNow(new Date()); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVisible); };
+  }, [search, pillVisible]);
 
 
 
@@ -287,6 +303,21 @@ export default memo(function HomeHero({
                   -webkit-text-fill-color: transparent;
                   animation: heroGradientFlow 8s ease-in-out 1;
                 }
+
+                /* Frase de la píldora al alternar cada 6 s: fundido
+                   suave de solo opacidad/transform, sin salto de
+                   alto (la píldora conserva su línea). */
+                .hero-subtitle-phrase {
+                  display: inline-block;
+                  animation: heroSubtitleFade 350ms ease both;
+                }
+                @keyframes heroSubtitleFade {
+                  from { opacity: 0; transform: translateY(2px); }
+                  to { opacity: 1; transform: translateY(0); }
+                }
+                @media (prefers-reduced-motion: reduce) {
+                  .hero-subtitle-phrase { animation: none; }
+                }
                 
               `}</style>
               {/* Letras con sombra fuerte (11 dic 2026, Jonathan con
@@ -312,15 +343,21 @@ export default memo(function HomeHero({
                   entró a la píldora ese día y salió el mismo día a
                   la derecha del buscador (ver Fila 3), para que la
                   frase pueda ser más larga. Las frases dependen de
-                  la ciudad (identidad local por franja y clima; las
+                  la ciudad (identidad local por franja horaria; las
                   genéricas «Algo X hoy» no le gustaron) y miden
                   máximo 34 caracteres en ES e inglés (ver
                   heroSubtitle.js). La píldora es nowrap con
                   ellipsis de seguridad, para que la frase nunca se
                   parta en dos líneas ni se salga de pantalla, ni con
-                  la letra grande del sistema. */}
-              <p style={{ margin: "8px auto 0 auto", alignSelf: "center", maxWidth: "100%", boxSizing: "border-box", padding: "6px 14px", borderRadius: 999, background: "rgba(0,0,0,0.55)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", boxShadow: "0 2px 10px rgba(0,0,0,0.25)", fontSize: dissolvingPhoto ? "clamp(13px, 3.6vw, 14.5px)" : "clamp(13px, 3.6vw, 14px)", fontWeight: 600, lineHeight: 1.3, color: "#fff", textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                {contextMessage}
+                  la letra grande del sistema.
+                  Frase NO tocable (14 dic 2026, Jonathan): es texto
+                  plano, sin botón ni enlace, sin acción al tocarla y
+                  sin apariencia de botón (pointerEvents none y cursor
+                  normal); el toque la atraviesa como si no estuviera.
+                  La frase alterna cada 6 s entre las 2 de su franja
+                  con un fundido suave, sin salto de alto. */}
+              <p ref={pillRef} style={{ margin: "8px auto 0 auto", alignSelf: "center", maxWidth: "100%", boxSizing: "border-box", padding: "6px 14px", borderRadius: 999, background: "rgba(0,0,0,0.55)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", boxShadow: "0 2px 10px rgba(0,0,0,0.25)", fontSize: dissolvingPhoto ? "clamp(13px, 3.6vw, 14.5px)" : "clamp(13px, 3.6vw, 14px)", fontWeight: 600, lineHeight: 1.3, color: "#fff", textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none", cursor: "default", userSelect: "none", WebkitUserSelect: "none" }}>
+                <span key={contextMessage} className="hero-subtitle-phrase">{contextMessage}</span>
               </p>
             </div>
           );
@@ -439,8 +476,9 @@ export default memo(function HomeHero({
             internet queda vacío. overPhoto solo cuando el héroe va
             sobre la foto sin disolver: con la foto que se disuelve
             la fila queda sobre el fondo de la página y manda el
-            color del tema. Sigue alimentando la frase según el
-            clima y la hora local (onWeather/onCityClock). */}
+            color del tema. Sigue reportando la hora local de la
+            ciudad para el saludo y la frase (onCityClock); el clima
+            ya no elige la frase. */}
         {!search && (
           <div style={{ width: 52, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} besideSearch overPhoto={!dissolvingPhoto && hasBg} />

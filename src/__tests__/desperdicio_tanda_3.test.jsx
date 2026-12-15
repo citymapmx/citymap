@@ -88,7 +88,13 @@ describe('Hallazgo 8: firmas del reloj', () => {
     }
     expect(read('../views/HomeView.jsx')).toContain('openStatesSignature(timePool');
     expect(read('../views/EventsView.jsx')).toContain('eventCalendarDay(s.now, cityTimeZone)');
-    expect(read('../components/home/HomeHero.jsx')).toContain('getHeroGreeting(t, s.now, opts)');
+    // El saludo sigue por firma del reloj; la frase de la píldora
+    // alterna cada 6 s con un intervalo local al hero (14 dic 2026,
+    // Jonathan: que esté cambiando), sin suscribirse a `now`.
+    const hero = read('../components/home/HomeHero.jsx');
+    expect(hero).toContain('useTimeStore(s => getHeroGreeting(t, s.now,');
+    expect(hero).toContain('HERO_SUBTITLE_ROTATION_MS');
+    expect(hero).not.toContain('useTimeStore(s => s.now)');
   });
 
   it('el reloj se pausa en segundo plano y actualiza al volver', () => {

@@ -1,22 +1,19 @@
-// Frases de la píldora por ciudad (14 dic 2026, Jonathan con capturas
-// de Puerto Vallarta y Madrid: «Algo dulce hoy» y «Algo caliente hoy»
-// no le gustaron). Quiere identidad local real de cada ciudad (Vallarta:
-// mar, malecón, atardecer, mariscos; Madrid: tapas, vermut, barrio,
-// terraza; Guadalajara: torta ahogada, tequila, mariachi; Tepic:
-// mariscos, café, cerro; Zapopan: basílica, romería/Arcos; CDMX: tacos,
-// museos; Monterrey: carne asada, cerro de la Silla), variadas por
-// franja horaria y por clima, siempre en una sola línea. Al salir el
-// clima de la píldora a la derecha del buscador (14 dic 2026) las
-// frases se alargaron: máx. 34 caracteres ES e inglés, todas por
-// encima de los 24 de antes, sin el patrón genérico «Algo X hoy», sin
-// frases intercambiables entre ciudades y sin nombrar la condición
-// del clima (el clima ya se lee junto al buscador; la frase es el plan).
+// Frases de la píldora por ciudad y por hora (14 dic 2026, noche,
+// Jonathan: «Tiene toda la tarde esa frase, necesito que esté
+// cambiando y ponga frases acordes a la página; si acaso deja 2 por
+// ciudad», frases según la hora con recomendaciones y frase NO
+// tocable). Interpretación: máximo 2 frases por ciudad POR FRANJA
+// horaria (madrugada, mañana, mediodía, tarde, noche), no 2 en total,
+// para que la recomendación sea de su hora sin inflar el pool. Las 2
+// de la franja se alternan cada 6 s mientras la píldora está visible
+// (antes la rotación era por día: la misma frase toda la tarde). El
+// clima ya no elige la frase ni se nombra; sin el patrón «Algo X hoy».
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   CITY_SUBTITLE_POOLS,
-  GENERIC_CITY_SUBTITLE_POOLS,
   HERO_SUBTITLE_POOLS,
+  HERO_SUBTITLE_ROTATION_MS,
   getHeroSubtitle,
   normalizeCitySlug,
 } from '../lib/heroSubtitle.js';
@@ -27,65 +24,71 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const tEs = (_key, fallback) => fallback;
 const tEn = (key, fallback) => EN_TRANSLATIONS[key] ?? fallback;
 const SLOTS = ['madrugada', 'manana', 'mediodia', 'tarde', 'noche'];
-const WEATHER = ['rain', 'cold', 'heat'];
 const CIUDADES = [
   'guadalajara', 'zapopan', 'tepic', 'puerto-vallarta',
   'ciudad-de-mexico', 'monterrey', 'madrid', 'tlaquepaque', 'barcelona',
 ];
-const at = (day, hour) => new Date(2026, 11, day, hour, 0);
+const at = (day, hour, second = 0) => new Date(2026, 11, day, hour, 0, second);
 const poolEs = (slug, slot) => CITY_SUBTITLE_POOLS[slug][slot].map((e) => e.es);
+const todasCiudad = CIUDADES.flatMap((slug) => SLOTS.flatMap((s) => CITY_SUBTITLE_POOLS[slug][s]));
+const todasGenericas = SLOTS.flatMap((s) => HERO_SUBTITLE_POOLS[s]);
 
-describe('pools propios por ciudad, con identidad local', () => {
-  it('las ciudades principales tienen pool propio: 3 por franja y 2 por clima', () => {
+describe('máximo 2 frases por ciudad por franja horaria', () => {
+  it('cada ciudad principal: exactamente 2 por franja, 10 en total, sin pool de clima', () => {
     for (const slug of CIUDADES) {
-      expect(CITY_SUBTITLE_POOLS[slug], slug).toBeTruthy();
-      for (const slot of SLOTS) expect(CITY_SUBTITLE_POOLS[slug][slot], `${slug}/${slot}`).toHaveLength(3);
-      for (const kind of WEATHER) expect(CITY_SUBTITLE_POOLS[slug][kind], `${slug}/${kind}`).toHaveLength(2);
+      expect(Object.keys(CITY_SUBTITLE_POOLS[slug]).sort()).toEqual([...SLOTS].sort());
+      for (const slot of SLOTS) expect(CITY_SUBTITLE_POOLS[slug][slot], `${slug}/${slot}`).toHaveLength(2);
     }
+    expect(todasCiudad).toHaveLength(9 * 10);
+  });
+
+  it('genéricas acordes a la página: 2 por franja, 10 en total', () => {
+    for (const slot of SLOTS) expect(HERO_SUBTITLE_POOLS[slot], slot).toHaveLength(2);
+    expect(todasGenericas).toHaveLength(10);
+    const texto = todasGenericas.map((e) => e.es).join(' | ').toLowerCase();
+    expect(texto).toMatch(/negocios/);
+    expect(texto).toMatch(/eventos/);
+    expect(texto).toMatch(/restaurantes|menús/);
+    expect(texto).toMatch(/lugares/);
   });
 
   it('identidad de cada ciudad en sus frases (no intercambiables)', () => {
-    const todo = (slug) => [...SLOTS, ...WEATHER].flatMap((s) => poolEs(slug, s)).join(' | ');
+    const todo = (slug) => SLOTS.flatMap((s) => poolEs(slug, s)).join(' | ');
     expect(todo('puerto-vallarta')).toMatch(/Malecón/);
-    expect(todo('puerto-vallarta')).toMatch(/mariscos|ceviche/i);
-    expect(todo('puerto-vallarta')).toMatch(/atardecer/i);
+    expect(todo('puerto-vallarta')).toMatch(/mariscos/i);
     expect(todo('madrid')).toMatch(/tapas/i);
     expect(todo('madrid')).toMatch(/vermut/i);
-    expect(todo('madrid')).toMatch(/terraza|barrio/i);
     expect(todo('guadalajara')).toMatch(/torta ahogada/i);
     expect(todo('guadalajara')).toMatch(/mariachi/i);
-    expect(todo('guadalajara')).toMatch(/tequila|birria/i);
     expect(todo('tepic')).toMatch(/mariscos/i);
     expect(todo('tepic')).toMatch(/café/i);
-    expect(todo('tepic')).toMatch(/cerro/i);
     expect(todo('zapopan')).toMatch(/Basílica/);
     expect(todo('zapopan')).toMatch(/Arcos/);
     expect(todo('ciudad-de-mexico')).toMatch(/tacos/i);
-    expect(todo('ciudad-de-mexico')).toMatch(/museo/i);
     expect(todo('monterrey')).toMatch(/carne asada/i);
-    expect(todo('monterrey')).toMatch(/Cerro de la Silla/);
+    expect(todo('monterrey')).toMatch(/Silla/);
+    expect(todo('tlaquepaque')).toMatch(/Parián/);
+    expect(todo('barcelona')).toMatch(/tapas/i);
   });
 
-  it('ninguna frase de ciudad se repite en otra ciudad ni usa el patrón «Algo X hoy»', () => {
-    const todas = CIUDADES.flatMap((slug) => [...SLOTS, ...WEATHER].flatMap((s) => poolEs(slug, s)));
-    expect(new Set(todas).size).toBe(todas.length);
-    for (const frase of todas) expect(frase.toLowerCase()).not.toMatch(/^algo /);
-    const genericas = [...SLOTS, ...WEATHER].flatMap((s) => GENERIC_CITY_SUBTITLE_POOLS[s].map((e) => e.es));
-    for (const frase of genericas) expect(frase.toLowerCase()).not.toMatch(/^algo /);
-  });
-
-  it('las frases de clima no nombran la condición (no confundirse con el clima)', () => {
-    for (const slug of CIUDADES) {
-      for (const kind of WEATHER) {
-        for (const { key, es } of CITY_SUBTITLE_POOLS[slug][kind]) {
-          expect(es.toLowerCase(), `${key}: ${es}`).not.toMatch(/^(lluvia|frío|calor)\b/);
-          expect(EN_TRANSLATIONS[key].toLowerCase(), key).not.toMatch(/^(rain|cold|heat)\b/);
-        }
-      }
+  it('ninguna frase se repite entre ciudades ni usa «Algo X hoy» ni nombra el clima', () => {
+    const frases = [...todasCiudad, ...todasGenericas].map((e) => e.es);
+    expect(new Set(frases).size).toBe(frases.length);
+    for (const frase of frases) {
+      expect(frase.toLowerCase()).not.toMatch(/^algo /);
+      expect(frase.toLowerCase()).not.toMatch(/^(lluvia|frío|calor)\b/);
     }
+    const claves = [...todasCiudad, ...todasGenericas].map((e) => e.key);
+    expect(new Set(claves).size).toBe(claves.length);
   });
 
-  it('de madrugada ninguna ciudad habla de desayuno/brunch', () => {
+  it('recomendación según la hora: desayuno/café, comida, antojo, cena/planes', () => {
+    const generica = (slot) => HERO_SUBTITLE_POOLS[slot].map((e) => e.es).join(' | ').toLowerCase();
+    expect(generica('manana')).toMatch(/desayuno|café/);
+    expect(generica('mediodia')).toMatch(/comemos|restaurantes/);
+    expect(generica('tarde')).toMatch(/antojo|café|eventos/);
+    expect(generica('noche')).toMatch(/cena|bares|eventos|planes/);
+    expect(generica('madrugada')).toMatch(/bares|antojos|planes/);
     for (const slug of CIUDADES) {
       for (const frase of poolEs(slug, 'madrugada')) {
         expect(frase.toLowerCase()).not.toContain('desayuno');
@@ -96,70 +99,41 @@ describe('pools propios por ciudad, con identidad local', () => {
 });
 
 describe('una sola línea: máximo 34 caracteres en ES e inglés', () => {
-  it('todas las frases de ciudad caben en la píldora y pasan de 24', () => {
-    for (const slug of CIUDADES) {
-      for (const slot of [...SLOTS, ...WEATHER]) {
-        for (const { key, es } of CITY_SUBTITLE_POOLS[slug][slot]) {
-          expect(es.length, `${key} ES: ${es}`).toBeLessThanOrEqual(34);
-          expect(es.length, `${key} ES larga: ${es}`).toBeGreaterThan(24);
-          expect(TRANSLATIONS.es[key], key).toBe(es);
-          const en = EN_TRANSLATIONS[key];
-          expect(en, key).toBeTruthy();
-          expect(en.length, `${key} EN: ${en}`).toBeLessThanOrEqual(34);
-          expect(en).not.toBe(es);
-        }
-      }
+  it('todas las frases caben en la píldora y están en ES e inglés', () => {
+    for (const { key, es } of [...todasCiudad, ...todasGenericas]) {
+      expect(es.length, `${key} ES: ${es}`).toBeLessThanOrEqual(34);
+      expect(TRANSLATIONS.es[key], key).toBe(es);
+      const en = EN_TRANSLATIONS[key];
+      expect(en, key).toBeTruthy();
+      expect(en.length, `${key} EN: ${en}`).toBeLessThanOrEqual(34);
+      expect(en).not.toBe(es);
+      expect(en.toLowerCase()).not.toMatch(/^(rain|cold|heat)\b/);
     }
-  });
-
-  it('las plantillas genéricas están en ES e inglés con la misma clave', () => {
-    for (const slot of [...SLOTS, ...WEATHER]) {
-      for (const entry of GENERIC_CITY_SUBTITLE_POOLS[slot]) {
-        expect(entry.es).toContain('{city}');
-        expect(TRANSLATIONS.es[entry.key], entry.key).toBe(entry.es);
-        expect(EN_TRANSLATIONS[entry.key], entry.key).toBe(entry.en);
-      }
+    // Las de ciudad aprovechan el espacio sin el clima dentro.
+    for (const { key, es } of todasCiudad) {
+      expect(es.length, `${key} ES larga: ${es}`).toBeGreaterThan(24);
     }
-  });
-
-  it('claves sin repetir entre ciudades, genéricas y pools de siempre', () => {
-    const claves = [
-      ...CIUDADES.flatMap((slug) => [...SLOTS, ...WEATHER].flatMap((s) => CITY_SUBTITLE_POOLS[slug][s].map((e) => e.key))),
-      ...[...SLOTS, ...WEATHER].flatMap((s) => GENERIC_CITY_SUBTITLE_POOLS[s].map((e) => e.key)),
-      ...Object.values(HERO_SUBTITLE_POOLS).flatMap((p) => [...p.weekend, ...p.weekday].map((e) => e.key)),
-    ];
-    expect(new Set(claves).size).toBe(claves.length);
   });
 });
 
-describe('la frase depende de la ciudad, la franja y el clima', () => {
-  it('misma fecha y hora: Vallarta y Madrid dan frases de su propio pool', () => {
-    for (let day = 14; day <= 20; day++) {
-      for (const hour of [8, 13, 17, 20, 1]) {
-        const slot = hour < 6 ? 'madrugada' : hour < 11 ? 'manana' : hour < 14 ? 'mediodia' : hour < 19 ? 'tarde' : 'noche';
-        const vallarta = getHeroSubtitle(tEs, at(day, hour), { citySlug: 'puerto-vallarta', cityName: 'Puerto Vallarta' });
-        const madrid = getHeroSubtitle(tEs, at(day, hour), { citySlug: 'madrid', cityName: 'Madrid' });
-        expect(poolEs('puerto-vallarta', slot)).toContain(vallarta);
-        expect(poolEs('madrid', slot)).toContain(madrid);
-        expect(vallarta).not.toBe(madrid);
-      }
+describe('la frase depende de la ciudad y de la hora local', () => {
+  it('misma hora: Vallarta y Madrid dan frases de su propio pool y franja', () => {
+    for (const [hour, slot] of [[8, 'manana'], [13, 'mediodia'], [17, 'tarde'], [20, 'noche'], [1, 'madrugada']]) {
+      const vallarta = getHeroSubtitle(tEs, at(14, hour), { citySlug: 'puerto-vallarta', cityName: 'Puerto Vallarta' });
+      const madrid = getHeroSubtitle(tEs, at(14, hour), { citySlug: 'madrid', cityName: 'Madrid' });
+      expect(poolEs('puerto-vallarta', slot)).toContain(vallarta);
+      expect(poolEs('madrid', slot)).toContain(madrid);
+      expect(vallarta).not.toBe(madrid);
     }
   });
 
-  it('con clima notable manda el pool del clima de esa ciudad', () => {
-    const calorVallarta = getHeroSubtitle(tEs, at(14, 17), {
-      citySlug: 'puerto-vallarta', cityName: 'Puerto Vallarta', weather: { code: 0, temp: 33 },
-    });
-    expect(poolEs('puerto-vallarta', 'heat')).toContain(calorVallarta);
-    const frioMadrid = getHeroSubtitle(tEs, at(14, 17), {
-      citySlug: 'madrid', cityName: 'Madrid', weather: { code: 0, temp: 6 },
-    });
-    expect(poolEs('madrid', 'cold')).toContain(frioMadrid);
-    expect(frioMadrid).not.toBe('Algo caliente hoy');
-    const lluviaGdl = getHeroSubtitle(tEs, at(14, 13), {
-      citySlug: 'guadalajara', cityName: 'Guadalajara', weather: { code: 63, temp: 22 },
-    });
-    expect(poolEs('guadalajara', 'rain')).toContain(lluviaGdl);
+  it('el clima ya no pisa la franja: con lluvia/frío/calor manda la hora', () => {
+    const opts = { citySlug: 'guadalajara', cityName: 'Guadalajara' };
+    const tarde = getHeroSubtitle(tEs, at(14, 17), opts);
+    for (const weather of [{ code: 63, temp: 22 }, { code: 0, temp: 6 }, { code: 0, temp: 33 }]) {
+      expect(getHeroSubtitle(tEs, at(14, 17), { ...opts, weather })).toBe(tarde);
+    }
+    expect(poolEs('guadalajara', 'tarde')).toContain(tarde);
   });
 
   it('slug con alias, mayúsculas o espacios cae en el mismo pool', () => {
@@ -175,70 +149,57 @@ describe('la frase depende de la ciudad, la franja y el clima', () => {
     expect(CITY_SUBTITLE_POOLS.madrid.mediodia.map((e) => EN_TRANSLATIONS[e.key])).toContain(en);
     expect(en.length).toBeLessThanOrEqual(34);
   });
-});
 
-describe('fallback genérico con el nombre de la ciudad', () => {
-  it('ciudad sin pool propio: frase con su nombre, máximo 34', () => {
-    for (const hour of [8, 13, 17, 20, 1]) {
-      const frase = getHeroSubtitle(tEs, at(14, hour), { citySlug: 'merida', cityName: 'Mérida' });
-      expect(frase).toContain('Mérida');
-      expect(frase.length).toBeLessThanOrEqual(34);
+  it('ciudad sin pool propio y sin ciudad: genéricas de la franja, sin {city}', () => {
+    for (const [hour, slot] of [[8, 'manana'], [13, 'mediodia'], [17, 'tarde'], [20, 'noche'], [1, 'madrugada']]) {
+      const genericas = HERO_SUBTITLE_POOLS[slot].map((e) => e.es);
+      const merida = getHeroSubtitle(tEs, at(14, hour), { citySlug: 'merida', cityName: 'Mérida' });
+      expect(genericas).toContain(merida);
+      expect(merida).not.toContain('{city}');
+      expect(genericas).toContain(getHeroSubtitle(tEs, at(14, hour)));
     }
-    const lluvia = getHeroSubtitle(tEs, at(14, 13), {
-      citySlug: 'merida', cityName: 'Mérida', weather: { code: 63, temp: 26 },
-    });
-    expect(lluvia).toContain('Mérida');
-    expect(lluvia.length).toBeLessThanOrEqual(34);
-  });
-
-  it('en inglés también interpola el nombre', () => {
-    const frase = getHeroSubtitle(tEn, at(14, 13), { citySlug: 'merida', cityName: 'Mérida' });
-    expect(frase).toContain('Mérida');
-    expect(frase.length).toBeLessThanOrEqual(34);
-  });
-
-  it('nombre demasiado largo: cae al pool genérico de siempre, sin pasarse', () => {
-    const frase = getHeroSubtitle(tEs, at(14, 13), {
-      citySlug: 'san-pedro-garza-garcia', cityName: 'San Pedro Garza García',
-    });
-    expect(frase.length).toBeLessThanOrEqual(34);
-    expect(frase).not.toContain('{city}');
-  });
-
-  it('sin ciudad: el comportamiento de siempre', () => {
-    const frase = getHeroSubtitle(tEs, at(14, 13));
-    const mediodia = [...HERO_SUBTITLE_POOLS.mediodia.weekend, ...HERO_SUBTITLE_POOLS.mediodia.weekday].map((e) => e.es);
-    expect(mediodia).toContain(frase);
   });
 });
 
-describe('rotación estable dentro del día y variada entre días', () => {
-  it('misma ciudad, franja y día = misma frase en cada render', () => {
-    const opts = { citySlug: 'puerto-vallarta', cityName: 'Puerto Vallarta' };
-    expect(getHeroSubtitle(tEs, at(14, 17), opts)).toBe(getHeroSubtitle(tEs, at(14, 18), opts));
-    expect(getHeroSubtitle(tEs, at(14, 17), opts)).toBe(getHeroSubtitle(tEs, at(14, 17), opts));
+describe('rotación frecuente: alterna cada 6 segundos', () => {
+  it('el intervalo es de 6 s y la frase cambia al siguiente bloque', () => {
+    expect(HERO_SUBTITLE_ROTATION_MS).toBe(6000);
+    const opts = { citySlug: 'guadalajara', cityName: 'Guadalajara' };
+    const base = at(14, 17);
+    const primera = getHeroSubtitle(tEs, base, opts);
+    // Dentro del mismo bloque de 6 s, estable en cada render.
+    expect(getHeroSubtitle(tEs, new Date(base.getTime() + 1000), opts)).toBe(primera);
+    // Al bloque siguiente, la otra frase de la franja (no dura la tarde).
+    const segunda = getHeroSubtitle(tEs, new Date(base.getTime() + HERO_SUBTITLE_ROTATION_MS), opts);
+    expect(segunda).not.toBe(primera);
+    expect(poolEs('guadalajara', 'tarde')).toContain(segunda);
+    // Y al siguiente vuelve a la primera: alterna entre las 2.
+    expect(getHeroSubtitle(tEs, new Date(base.getTime() + 2 * HERO_SUBTITLE_ROTATION_MS), opts)).toBe(primera);
   });
 
-  it('a lo largo de 14 días la frase de la misma franja sí varía', () => {
-    const vistas = new Set();
-    for (let d = 0; d < 14; d++) {
-      vistas.add(getHeroSubtitle(tEs, new Date(2026, 0, 5 + d, 17, 0), {
-        citySlug: 'madrid', cityName: 'Madrid',
-      }));
-    }
-    expect(vistas.size).toBeGreaterThan(1);
-    expect(vistas.size).toBeLessThanOrEqual(3);
-  });
-
-  it('HomeHero pasa la ciudad activa y el clima va junto al buscador', () => {
+  it('HomeHero alterna solo con la píldora visible y sin aleatorio', () => {
     const hero = read('../components/home/HomeHero.jsx');
     expect(hero).toContain('citySlug: activeCity');
-    expect(hero).toContain('cityName');
+    expect(hero).toContain('HERO_SUBTITLE_ROTATION_MS');
+    expect(hero).toContain('setInterval');
+    expect(hero).toContain('IntersectionObserver');
+    expect(hero).toContain('prefers-reduced-motion: reduce');
     expect(hero).toContain('whiteSpace: "nowrap"');
-    // Fuera de la píldora: a la derecha del buscador, antes de la ruleta.
+    expect(hero).not.toContain('Math.random');
+    // El clima sigue junto al buscador, fuera de la píldora.
     expect(hero).toContain('onCityClock={onCityClock} besideSearch');
     expect(hero.indexOf('DebouncedSearchBar initialValue')).toBeLessThan(hero.indexOf('<WeatherWidget'));
     expect(hero.indexOf('<WeatherWidget')).toBeLessThan(hero.indexOf('<MiniRouletteWheel />'));
-    expect(hero).not.toContain('Math.random');
+  });
+
+  it('la frase no es tocable: texto plano, sin botón/enlace ni acción', () => {
+    const hero = read('../components/home/HomeHero.jsx');
+    expect(hero).toContain('pointerEvents: "none"');
+    expect(hero).toContain('cursor: "default"');
+    expect(hero).toContain('className="hero-subtitle-phrase"');
+    // La píldora es un <p>, no un <button> ni un <a> con onClick.
+    expect(hero).toMatch(/<p ref=\{pillRef\}/);
+    expect(hero).not.toMatch(/<button[^>]*hero-subtitle-phrase/);
+    expect(hero).not.toMatch(/<a[^>]*hero-subtitle-phrase/);
   });
 });
