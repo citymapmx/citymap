@@ -76,7 +76,7 @@ describe('póster deportivo Instagram 1080×1350', () => {
     expect(sinHora.sportsShare.priceLine).toContain('Boletos desde $1392');
   });
 
-  it('D · serie completa: juegos con su hora real de la descripción, cuenta atrás y estadio al pie', () => {
+  it('D · serie completa: juegos con su hora real de la descripción y estadio al pie; sin cuenta atrás en compartir', () => {
     const share = buildSportsSharePoster(serie, sportsPosterForEvent(serie), {
       cityName: 'Zapopan',
       timeText: '7:30 p. m.',
@@ -89,15 +89,38 @@ describe('póster deportivo Instagram 1080×1350', () => {
       { label: 'Juego 2', dateLine: 'Sáb 19 Dic', timeLine: '6:00 p. m.' },
       { label: 'Juego 3', dateLine: 'Dom 20 Dic', timeLine: '5:00 p. m.' },
     ]);
-    expect(share.countdown).toBe('¡Faltan 5 días!');
+    // 15 dic 2026, Jonathan: fuera «¡Faltan X días!» de las tarjetas
+    // que se comparten (DOM y canvas salen de estos datos).
+    expect(share.countdown).toBe('');
     expect(share.placeLine).toBe('Estadio Panamericano · Zapopan');
     const html = renderToStaticMarkup(<SportsSharePoster share={share} />);
     expect(html).toContain('data-sports-share-poster="series"');
     expect(html).toContain('Juego 2');
     expect(html).toContain('6:00 p. m.');
-    expect(html).toContain('¡Faltan 5 días!');
+    expect(html).not.toContain('Faltan');
     expect(html).toContain('Estadio Panamericano · Zapopan');
     expect(html).toContain('/logo-brand.png');
+    // La tarjeta de compartir completa tampoco lo trae.
+    const data = buildEventShareCardData(serie, { cityName: 'Zapopan' });
+    expect(data.sportsShare.countdown).toBe('');
+    // En la ficha (página normal) la cuenta atrás se queda.
+    const detail = buildSportsSharePoster(serie, sportsPosterForEvent(serie), {
+      cityName: 'Zapopan',
+      timeText: '7:30 p. m.',
+      priceText: 'Boletos desde $60 MXN',
+      now: new Date(2026, 11, 13),
+      withCountdown: true,
+    });
+    expect(detail.countdown).toBe('¡Faltan 5 días!');
+    const detailHtml = renderToStaticMarkup(
+      <SportsSharePoster share={detail} variant="detail" />,
+    );
+    expect(detailHtml).toContain('¡Faltan 5 días!');
+    // Aunque los datos la trajeran, la variante de compartir no la pinta.
+    const shareHtml = renderToStaticMarkup(<SportsSharePoster share={detail} />);
+    expect(shareHtml).not.toContain('Faltan');
+    // El canvas ya no dibuja cuenta atrás.
+    expect(read('../lib/eventShareCard.js')).not.toContain('share.countdown');
   });
 
   it('D entiende «todos a las …» y no copia la hora del primer juego a los demás', () => {

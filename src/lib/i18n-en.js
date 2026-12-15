@@ -1570,7 +1570,6 @@ export const EN_TRANSLATIONS = {
     "pedido_fuera_horario": "Outside ordering hours",
     "pedido_cerrado_titulo": "Closed now, orders cannot be placed",
     "pedido_cerrado_corto": "Closed now",
-    "pedido_cerrado_desc": "You can browse the menu and order when it opens.",
     "pedido_cerrado_carrito": "Your cart is saved for when it opens.",
     "pedido_horario_hoy": "Today's hours",
     "pedidos_leyenda_usd": "Prices are in US dollars (USD) and may vary with the exchange rate.",

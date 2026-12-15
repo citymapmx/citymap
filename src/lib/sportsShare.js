@@ -14,7 +14,10 @@
 //       pequeña y lugar discretos al pie.
 //   D · Serie completa (rango de fechas, p. ej. serie de béisbol):
 //       la misma composición achicada, los juegos con fecha y
-//       hora, cuenta atrás y estadio/ciudad discretos al pie.
+//       hora y estadio/ciudad discretos al pie. Sin cuenta atrás
+//       en la tarjeta que se comparte (15 dic 2026, Jonathan: fuera
+//       «¡Faltan X días!» de compartir); la cuenta atrás solo va en
+//       el encabezado de la ficha (withCountdown).
 // Datos reales, sin inventar (corrección de Jonathan, 13 dic 2026
 // 16:50): si no hay hora o precio publicados NO se pone nada — ni
 // «Hora por confirmar» ni «Precio no publicado» — en ninguna
@@ -96,6 +99,7 @@ export function sportsSeriesGameTimes(description) {
 
 // Cuenta atrás de la serie (opción D), en días de calendario según
 // `now` (inyectable para pruebas). Serie terminada: sin cuenta atrás.
+// Solo para la ficha: en compartir no va (15 dic 2026, Jonathan).
 export function sportsSeriesCountdown(startValue, endValue, now = new Date()) {
   const start = parseSportsDate(startValue);
   if (!start) return '';
@@ -115,8 +119,10 @@ export function sportsSeriesCountdown(startValue, endValue, now = new Date()) {
 // mínimo real). Lo usa el compartir 1080×1350 y el encabezado de la
 // ficha (Jonathan, 13 dic 2026: en la ficha va el diseño completo
 // del póster, no solo los escudos). Sin hora/precio, las líneas
-// quedan vacías ('') y no se pintan.
-export function buildSportsSharePoster(event, poster, { cityName = '', timeText = '', priceText = '', now } = {}) {
+// quedan vacías ('') y no se pintan. La cuenta atrás de la serie
+// («¡Faltan X días!») solo viaja con withCountdown (la ficha): en
+// las tarjetas que se comparten no va (15 dic 2026, Jonathan).
+export function buildSportsSharePoster(event, poster, { cityName = '', timeText = '', priceText = '', now, withCountdown = false } = {}) {
   if (!poster || poster.generic) return null;
   // Un solo logo (Fórmula 1): logo grande, nombre del GP, circuito
   // (venue_name) y fecha/hora si hay; sin hora/precio no se pone
@@ -176,7 +182,7 @@ export function buildSportsSharePoster(event, poster, { cityName = '', timeText 
       ...base,
       kind: 'series',
       games,
-      countdown: sportsSeriesCountdown(event.date, event.end_date, now),
+      countdown: withCountdown ? sportsSeriesCountdown(event.date, event.end_date, now) : '',
     };
   }
   return {

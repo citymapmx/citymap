@@ -31,7 +31,7 @@ import MenuLoadingScreen, { MenuSectionSkeleton } from './MenuLoadingScreen.jsx'
 import { safeAreaTop } from '../../lib/safeArea.js';
 import { useTouchTapList } from '../../lib/touchTap.js';
 import { currencyForCity } from '../../lib/domain.js';
-import { orderingStatus } from '../../lib/orderSchedule.js';
+import { orderingStatus, closedMenuNoticeText } from '../../lib/orderSchedule.js';
 
 // Fila de producto memoizada (11 dic 2026, auditoría de desperdicio,
 // tanda 3, hallazgo 5): antes cada fila era JSX en línea y cualquier
@@ -915,19 +915,36 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
                         lado), sin píldora: la píldora oscura ocupaba
                         demasiado (26 nov 2026, Jonathan: «se me hace
                         demasiado grande»). Sin verde/rojo según abierto
-                        o cerrado. */}
+                        o cerrado. Excepción (15 dic 2026, Jonathan,
+                        opción C tras ver Campomar Puerto Vallarta):
+                        cerrado con horario publicado ya no lleva la
+                        tarjeta amarilla grande; este texto bajo el
+                        nombre va en ámbar y dice una sola vez
+                        «Cerrado · Abre hoy 12:30 p. m.» (13 px, peso
+                        700, #B45309 en claro; #FBBF24 sobre fondos
+                        oscuros o temas oscuros para que se lea). */}
                     <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
-                      <Icon name="clock" size={13} color={menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#71717A')} />
-                      <span style={{ fontSize: 13, fontWeight: 700, color: menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#71717A') }}>
-                        {(() => {
-                          // El texto de getSmartScheduleInfo puede venir como cadena
-                          // (sin horario, cita previa) o como arreglo [texto, sufijo]:
-                          // text[0] sobre una cadena daba solo la primera letra.
-                          const raw = Array.isArray(scheduleInfo?.text) ? scheduleInfo.text[0] : scheduleInfo?.text;
-                          if (raw) return t(raw);
-                          return isOpen ? t('home_abierto_ahora', 'Abierto ahora') : t('cerrado', 'Cerrado');
-                        })()}
-                      </span>
+                      {(() => {
+                        const statusColor = orderingBlocked
+                          ? ((menuTheme ? textOnMenuSurface(menuTheme.firstColor) === '#FFFFFF' : dark) ? '#FBBF24' : '#B45309')
+                          : (menuTheme ? menuHexAlpha(menuTheme.text, 'B3') : (dark ? '#A1A1AA' : '#71717A'));
+                        return (
+                          <>
+                            <Icon name="clock" size={13} color={statusColor} />
+                            <span role={orderingBlocked ? 'status' : undefined} style={{ fontSize: 13, fontWeight: 700, color: statusColor }}>
+                              {(() => {
+                                if (orderingBlocked) return t(closedMenuNoticeText(orderStatus.statusText));
+                                // El texto de getSmartScheduleInfo puede venir como cadena
+                                // (sin horario, cita previa) o como arreglo [texto, sufijo]:
+                                // text[0] sobre una cadena daba solo la primera letra.
+                                const raw = Array.isArray(scheduleInfo?.text) ? scheduleInfo.text[0] : scheduleInfo?.text;
+                                if (raw) return t(raw);
+                                return isOpen ? t('home_abierto_ahora', 'Abierto ahora') : t('cerrado', 'Cerrado');
+                              })()}
+                            </span>
+                          </>
+                        );
+                      })()}
                     </div>
 
                     {!business.hide_location && business.address && (
@@ -968,25 +985,12 @@ export default function BusinessStore({ business, T, isElite, inline = false, on
 
             <div style={{ paddingBottom: visibleCartCount > 0 ? 120 : 80 }}>
       <StorePromotions products={promotionProducts} intent={menuIntent} timeZone={timeZone} T={menuT} onSelect={handlePromotionSelect} />
-      {/* Cerrado ahora (horario publicado): el menú se ve completo,
-          pero no se puede pedir hasta que abra. */}
-      {orderingBlocked && (
-        <div role="status" style={{ margin: '4px 16px 14px', background: '#FFFBEB', border: '1.5px solid #FDE68A', borderRadius: 16, padding: '14px 16px', display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-          <Icon name="clock" size={22} color="#92400E" />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 16, fontWeight: 900, color: '#92400E', lineHeight: 1.3 }}>
-              {t('pedido_cerrado_titulo', 'Cerrado ahora, no se pueden hacer pedidos')}
-            </div>
-            <div style={{ fontSize: 14, fontWeight: 600, color: '#92400E', lineHeight: 1.45, marginTop: 3 }}>
-              {closedStatusText && <>{closedStatusText}. </>}
-              {orderStatus.todayLabel && orderStatus.todayLabel !== 'Abierto 24/7' && (
-                <>{t('pedido_horario_hoy', 'Horario de hoy')}: {orderStatus.todayLabel}. </>
-              )}
-              {t('pedido_cerrado_desc', 'Puedes ver el menú y pedir cuando abra.')}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Cerrado ahora (horario publicado): sin tarjeta amarilla
+          (opción C, 15 dic 2026, Jonathan). El aviso es el texto
+          ámbar bajo el nombre del negocio («Cerrado · Abre hoy
+          12:30 p. m.»); el menú se ve completo, pero no se puede
+          agregar ni confirmar hasta que abra, y al tocar un
+          producto sale el aviso de fuera de horario. */}
       {/* Sticky Header: Search + Tabs. Con estilo, fondo sólido con la
           primera parada del degradado (menuTheme.firstColor): sin blur, el
           navegador ya no repinta la zona esmerilada en cada frame al bajar

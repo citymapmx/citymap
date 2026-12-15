@@ -130,3 +130,26 @@ export function orderingStatus(biz, { timeZone = null, now = new Date() } = {}) 
     statusText,
   };
 }
+
+// Aviso de cerrado del menú, opción C (15 dic 2026, Jonathan, tras ver
+// la tarjeta amarilla de Campomar Puerto Vallarta): sin tarjeta, solo
+// el texto ámbar bajo el nombre del negocio, en una sola mención:
+// «Cerrado · Abre hoy 12:30 p. m.». Sale del mismo statusText de
+// getSmartScheduleInfo («Cerrado, abre hoy a las 12:30pm»): no se
+// inventa ninguna hora, solo se acorta la redacción y la hora queda
+// en 12 h con «a. m.» / «p. m.». t() lo traduce a inglés con los
+// patrones de translateDynamicStatus (i18n.js). Si el texto no
+// coincide con ningún patrón conocido se devuelve tal cual.
+export function closedMenuNoticeText(statusText) {
+  const text = typeof statusText === 'string' ? statusText.trim() : '';
+  if (!text) return 'Cerrado';
+  let m = text.match(/^cerrado, abre (hoy|mañana|el (?:domingo|lunes|martes|miércoles|jueves|viernes|sábado)) a las? (\d{1,2}:\d{2})(am|pm)$/i);
+  if (m) {
+    const when = m[1].toLowerCase();
+    const period = m[3].toLowerCase() === 'pm' ? 'p. m.' : 'a. m.';
+    return `Cerrado · Abre ${when} ${m[2]} ${period}`;
+  }
+  m = text.match(/^abre pronto \((\d+)m\)$/i);
+  if (m) return `Cerrado · Abre pronto (${m[1]}m)`;
+  return text;
+}

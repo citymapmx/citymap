@@ -214,7 +214,11 @@ export default function SportsSharePoster({ share, variant = 'share' }) {
 
           {series ? (
             <>
-              {share.countdown ? (
+              {/* Cuenta atrás solo en la ficha (variant="detail"):
+                  en la tarjeta que se comparte no va «¡Faltan X
+                  días!» (15 dic 2026, Jonathan), aunque los datos
+                  la trajeran. */}
+              {detail && share.countdown ? (
                 <div
                   style={{
                     marginTop: u(2.4),
