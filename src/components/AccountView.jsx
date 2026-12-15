@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense, Fragment } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import Icon from './ui/Icon.jsx';
@@ -37,6 +37,10 @@ const OwnerOrdersPanel = lazyWithTimeout(() => import('./owner/OwnerOrdersPanel.
 // «Mis pedidos» del cliente (14 dic 2026): chunk lazy igual, solo se
 // descarga cuando el cliente lo abre desde Mi actividad.
 const MyOrdersPanel = lazyWithTimeout(() => import('./MyOrdersPanel.jsx'));
+// Herramientas (15 dic 2026, Jonathan): divisas, dividir cuenta,
+// propina y frases útiles. Chunk lazy igual que los paneles: solo
+// baja cuando se toca una herramienta, no pesa en el arranque.
+const HerramientasPanel = lazyWithTimeout(() => import('./HerramientasPanel.jsx'));
 import ProfileLoyaltyCarousel from './loyalty/ProfileLoyaltyCarousel.jsx';
 import { useTranslation } from '../hooks/useTranslation.js';
 import { privateEventUrl, isPrivateEventHost, deletePrivateEvent, PRIVATE_EVENT_DELETED_EVENT } from '../lib/privateEvents.js';
@@ -54,8 +58,8 @@ export default function AccountView({
 }) {
   const { t, lang } = useTranslation();
   const isOpen = isOpenNow;
-  const { installPromptEvent, setInstallPromptEvent, unreadNotifCount, unreadAdminNotifCount, themeMode, setThemeMode } = useUIStore();
-  const { events, loadMyBiz } = useDataStore();
+  const { installPromptEvent, setInstallPromptEvent, unreadNotifCount, unreadAdminNotifCount, themeMode, setThemeMode, activeCity } = useUIStore();
+  const { events, loadMyBiz, cities } = useDataStore();
   const ctx = useAppContext();
   const { savedEventIds, setSelectedEvent } = ctx;
   const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
@@ -108,6 +112,9 @@ export default function AccountView({
   const [ordersBiz, setOrdersBiz] = useState(null);
   const [ordersTab, setOrdersTab] = useState('pedidos');
   const [showMyOrders, setShowMyOrders] = useState(false);
+  // Herramienta abierta (null = panel cerrado): divisas / dividir /
+  // propina / frases. Se abre directo en la que se tocó.
+  const [herramienta, setHerramienta] = useState(null);
   // Pedidos nuevos por negocio para el badge de «Pedidos» en Mi
   // Negocio (como el punto rojo de AdminNotifs). Sin tabla o sin
   // permiso el conteo es 0 y el badge simplemente no sale.
@@ -521,6 +528,26 @@ export default function AccountView({
           </ErrorBoundary>
         , document.body)}
 
+        {/* ── HERRAMIENTAS ── */}
+        {/* Mismo boundary de modal que Mis pedidos: si el chunk falla,
+            el aviso queda en el panel y Mi Perfil no se remonta. */}
+        {herramienta && createPortal(
+          <ErrorBoundary autoRetry={false}>
+            <Suspense fallback={panelLoadingFallback}>
+              <HerramientasPanel
+                key={herramienta}
+                T={T}
+                dark={dark}
+                toast$={toast$}
+                activeCity={activeCity}
+                cities={cities}
+                initialTool={herramienta}
+                onClose={() => setHerramienta(null)}
+              />
+            </Suspense>
+          </ErrorBoundary>
+        , document.body)}
+
         {/* ── PEDIDOS Y CLIENTES DEL NEGOCIO ── */}
         {ordersBiz && createPortal(
           <ErrorBoundary autoRetry={false}>
@@ -661,7 +688,8 @@ export default function AccountView({
         {/* ── MENU GROUPS ── */}
         <div style={{ padding: "8px 16px 0", textAlign: "left" }}>
           {menuGroups.map((group, gIdx) => (
-            <div key={group.title} style={{ marginBottom: 24 }}>
+            <Fragment key={group.title}>
+            <div style={{ marginBottom: 24 }}>
               <div style={{ fontSize: 20, fontWeight: 800, color: T.text, marginBottom: 16, marginLeft: 8, letterSpacing: "-0.5px", textAlign: "left" }}>{group.title}</div>
               <div style={{ background: "transparent", borderRadius: 16, overflow: "hidden" }}>
                 {group.items.map(({ label, icon, act, badge }, i, arr) => {
@@ -689,6 +717,38 @@ export default function AccountView({
                 })}
               </div>
             </div>
+            {/* ── HERRAMIENTAS ── */}
+            {/* Tras «Mi actividad» y antes de «Mi Negocio» (15 dic
+                2026, Jonathan eligió Mi Perfil): rejilla compacta 2×2
+                para no empujar Pedidos/Clientes/Reservaciones fuera
+                de la pantalla; cada botón abre el panel lazy directo
+                en esa herramienta (precarga al tocar, como los demás
+                paneles). */}
+            {gIdx === 0 && (
+              <div style={{ marginBottom: 24 }}>
+                <div style={{ fontSize: 20, fontWeight: 800, color: T.text, marginBottom: 16, marginLeft: 8, letterSpacing: "-0.5px", textAlign: "left" }}>{t("herramientas_titulo", "Herramientas")}</div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                  {[
+                    { id: "divisas", icon: "refresh", label: t("herramientas_divisas", "Divisas") },
+                    { id: "dividir", icon: "user", label: t("herramientas_dividir", "Dividir cuenta") },
+                    { id: "propina", icon: "wallet", label: t("herramientas_propina", "Propina") },
+                    { id: "frases", icon: "book-open", label: t("herramientas_frases", "Frases útiles") },
+                  ].map((h) => (
+                    <button
+                      key={h.id}
+                      type="button"
+                      onPointerDown={() => HerramientasPanel.preload?.()}
+                      onClick={() => setHerramienta(h.id)}
+                      style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 12px", borderRadius: 14, cursor: "pointer", fontFamily: "inherit", fontSize: 15, fontWeight: 700, textAlign: "left", border: `1px solid ${T.border}`, background: T.white, color: T.text }}
+                    >
+                      <Icon name={h.icon} size={20} color={T.sub} sw={1.5} />
+                      {h.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            </Fragment>
           ))}
         </div>
 
