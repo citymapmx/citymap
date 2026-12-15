@@ -47,6 +47,7 @@ import {
   markOrderPrinted, ordersToAutoPrint, readAutoPrintState, writeAutoPrintState,
 } from '../../lib/ownerAutoPrint.js';
 import { cashChange, parseCashInput, quickCashAmounts } from '../../lib/ownerCash.js';
+import { buildOwnerPanelUrl } from '../../lib/ownerPanelLink.js';
 
 // Panel de pedidos y clientes del negocio (14 dic 2026, Jonathan):
 // vive en Mi Perfil → Mi Negocio y solo lo abre el dueño (o admin).
@@ -1469,17 +1470,10 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
           </button>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 22, fontWeight: 900, color: T.text, letterSpacing: '-0.5px' }}>
-              {/* El título sigue la pestaña: entrar por «Clientes» se
-                  ve como Clientes desde arriba, no como Pedidos. */}
-              {tab === 'clientes'
-                ? t('pedidos_clientes', 'Clientes')
-                : tab === 'menu'
-                  ? t('pedidos_menu', 'Menú')
-                  : tab === 'corte'
-                    ? t('pedidos_corte', 'Corte')
-                    : tab === 'historial'
-                      ? t('pedidos_historial', 'Historial')
-                      : t('pedidos_titulo', 'Pedidos')}
+              {/* Título de la pantalla (15 dic 2026, Jonathan):
+                  «Panel de administración» fijo; la píldora Pedidos
+                  y las demás se quedan como están. */}
+              {t('pedidos_panel_administracion', 'Panel de administración')}
             </div>
             <div style={{ fontSize: 14, color: T.sub, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {biz?.name}
@@ -1495,6 +1489,28 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
               {counts.nuevo}
             </span>
           )}
+          {/* Enlace directo propio a este panel (15 dic 2026,
+              Jonathan): citymap.mx/<slug>/panel, solo entra el
+              dueño. Se copia para guardarlo o abrirlo directo. */}
+          <button
+            type="button"
+            aria-label={t('pedidos_panel_enlace_copiar', 'Copiar enlace directo a mi panel')}
+            onClick={async () => {
+              const url = buildOwnerPanelUrl(biz, window.location.origin);
+              if (!url) return;
+              try {
+                await navigator.clipboard.writeText(url);
+                toast$?.(t('pedidos_panel_enlace_copiado', 'Enlace a tu panel copiado'));
+              } catch { /* sin portapapeles: no se bloquea el panel */ }
+            }}
+            style={{
+              width: 40, height: 40, borderRadius: '50%', background: T.white,
+              border: `1px solid ${T.border}`, cursor: 'pointer',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+            }}
+          >
+            <Icon name="share" size={18} color={T.text} />
+          </button>
           <button
             type="button"
             aria-label={t('pedidos_actualizar', 'Actualizar')}
