@@ -11,7 +11,7 @@ const INVALID_CITY_SLUGS = new Set([
   "explorar", "explorer", "favoritos", "mapa", "admin", "mis-planes", "revista", "planes", "cuenta", 
   "eventos", "admin_notifs", "user_notifs", "about", "privacy", "terms", 
   "itinerarios", "experiencias", "manage", "stats", "itinerario", "plan", 
-  "evento", "precios", "lealtad", "wallet", "scan", "menu", "reservar", "tours", "negocios",
+  "evento", "precios", "lealtad", "wallet", "scan", "menu", "reservar", "tours", "negocios", "herramientas", "mipanel", "panel", "login",
   "mx", "us", "es", "ca", "ar", "co", "fr", "gb", "jp"
 ]);
 

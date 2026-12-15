@@ -225,7 +225,7 @@ export default async function middleware(request) {
     'mis-planes', 'revista', 'favoritos', 'explorer', 'cuenta', 'itinerarios',
     'itinerario', 'plan', 'about', 'privacy', 'terms', 'admin_notifs',
     'user_notifs', 'manage', 'stats', 'precios', 'lealtad', 'wallet', 'scan', 'admin',
-    'tours', 'negocios', 'login', 'reservar'
+    'tours', 'negocios', 'login', 'reservar', 'herramientas', 'mipanel'
   ]);
 
   // /explorar o /explorar/:city → og?vista=eventos&city=:city
@@ -297,6 +297,12 @@ export default async function middleware(request) {
     ogUrl.searchParams.set('city', seg1);
     ogUrl.searchParams.set('subcat', '1');
   }
+  // Ruta vieja /<slug>/panel (redirige a /mipanel en la SPA): para
+  // bots es la vista privada del panel, no ciudad+ficha.
+  else if (parts.length === 2 && seg2 === 'panel' && !RESERVED_FIRST_SEGS.has(seg1)) {
+    ogUrl = new URL('/api/og', request.url);
+    ogUrl.searchParams.set('vista', 'mipanel');
+  }
   // /:city/:slug → og?b=slug&city=city
   else if (parts.length === 2 && !RESERVED_FIRST_SEGS.has(seg1)) {
     ogUrl = new URL('/api/og', request.url);
@@ -333,7 +339,7 @@ export default async function middleware(request) {
     if (ogRes.ok || ogRes.status === 404) {
       const html = await ogRes.text();
       // /login es página de acceso: se sirve con 200 pero no se indexa.
-      const robotsTag = ogRes.status === 404 || ogUrl.searchParams.get('vista') === 'login'
+      const robotsTag = ogRes.status === 404 || ogUrl.searchParams.get('vista') === 'login' || ogUrl.searchParams.get('vista') === 'mipanel'
         ? 'noindex'
         : 'index, follow, max-image-preview:large';
       return new Response(html, {

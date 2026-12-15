@@ -2,6 +2,7 @@ import { useRef, useMemo } from 'react';
 import { getIdFromSlug } from '../lib/utils.js';
 import { parseSegments, IS_WORLD } from '../lib/domain.js';
 import { CATEGORY_SLUGS, isWorldCitySlug } from '../lib/seoRoutes.js';
+import { isLegacyOwnerPanelPath, isOwnerPanelPath } from '../lib/ownerPanelLink.js';
 
 export function useAppInitialization() {
   const initialView = useMemo(() => {
@@ -14,6 +15,10 @@ export function useAppInitialization() {
     if (p.startsWith("/tours")) return "tours";
     if (p.startsWith("/negocios")) return "negocios";
     if (p.startsWith("/cuenta")) return "account";
+    // Enlace general al Panel de administración y Herramientas
+    // directo (15 dic 2026, Jonathan): no son ciudad ni onboarding.
+    if (isOwnerPanelPath(p) || isLegacyOwnerPanelPath(p)) return "mipanel";
+    if (p === "/herramientas") return "herramientas";
     if (p.startsWith("/favoritos")) return "favs";
     if (p.startsWith("/admin_notifs")) return "admin_notifs";
     if (p.startsWith("/admin")) return "admin";
@@ -52,9 +57,17 @@ export function useAppInitialization() {
     let expSlug = null;
     let storedCity = localStorage.getItem("cg_city_slug");
     
-    const SYSTEM_ROUTES = ["mapa", "admin", "mis-planes", "planes", "cuenta", "eventos", "explorar", "admin_notifs", "user_notifs", "about", "privacy", "terms", "favoritos", "explorer", "itinerarios", "revista", "experiencias", "manage", "stats", "itinerario", "plan", "evento", "precios", "lealtad", "wallet", "scan", "login", "tours", "negocios", "reservar"];
+    const SYSTEM_ROUTES = ["mapa", "admin", "mis-planes", "planes", "cuenta", "eventos", "explorar", "admin_notifs", "user_notifs", "about", "privacy", "terms", "favoritos", "explorer", "itinerarios", "revista", "experiencias", "manage", "stats", "itinerario", "plan", "evento", "precios", "lealtad", "wallet", "scan", "login", "tours", "negocios", "reservar", "herramientas", "mipanel"];
 
     if (storedCity && (SYSTEM_ROUTES.includes(storedCity) || storedCity.includes("/"))) {
+      localStorage.removeItem("cg_city_slug");
+    }
+    // Ciudad fantasma de la ruta vieja /<slug>/panel (15 dic 2026): el
+    // enlace frío guardaba el slug del negocio como ciudad
+    // (cg_city_slug='barbarella'). Al abrir esa ruta, si la ciudad
+    // guardada es ese mismo slug, se borra para no seguir cargando
+    // una ciudad vacía tras redirigir a /mipanel.
+    if (isLegacyOwnerPanelPath(path) && storedCity && storedCity === segments[0]?.toLowerCase()) {
       localStorage.removeItem("cg_city_slug");
     }
     // La ciudad se deduce de la URL en cada rama (sin valor inicial: en
@@ -62,7 +75,13 @@ export function useAppInitialization() {
     let currentCity;
 
     if (segments.length === 2) {
-      if (segments[0] === "evento") {
+      if (isLegacyOwnerPanelPath(path)) {
+        // Ruta vieja /<slug>/panel: redirige a /mipanel en el router.
+        // NO es ciudad+ficha: sin esto, el arranque guardaba el slug
+        // como ciudad, buscaba la ficha «<slug>-panel» y al no
+        // encontrarla mandaba al inicio vacío (caso Barbarella).
+        vista = "mipanel";
+      } else if (segments[0] === "evento") {
         // La URL ya trae el slug completo (`<ciudad>-<titulo>`, p. ej.
         // `tepic-alfredo-olivas-en-tepic`). NO anteponer la ciudad guardada:
         // si el evento es de otra ciudad, el slug quedaba corrupto

@@ -149,7 +149,7 @@ import { resolveCityHeroImage } from './lib/cityHeroImages.js';
 import { shouldHoldSplashForSavedCity } from './lib/savedCityBoot.js';
 import { isBootFastPathReady } from './lib/bootGate.js';
 import { shouldSkipCityLoadOnRoot } from './lib/arranque.js';
-const NON_HOME_PREFIXES = ['/mapa', '/eventos', '/explorar', '/explorer', '/mis-planes', '/revista', '/experiencias', '/tours', '/negocios', '/planes', '/favoritos', '/cuenta', '/itinerarios', '/itinerario', '/plan', '/about', '/privacy', '/terms', '/admin_notifs', '/user_notifs', '/manage', '/stats', '/precios', '/lealtad', '/wallet', '/scan', '/login', '/reservar', '/herramientas'];
+const NON_HOME_PREFIXES = ['/mapa', '/eventos', '/explorar', '/explorer', '/mis-planes', '/revista', '/experiencias', '/tours', '/negocios', '/planes', '/favoritos', '/cuenta', '/itinerarios', '/itinerario', '/plan', '/about', '/privacy', '/terms', '/admin_notifs', '/user_notifs', '/manage', '/stats', '/precios', '/lealtad', '/wallet', '/scan', '/login', '/reservar', '/herramientas', '/mipanel'];
 
 function isHomePath(pathname) {
   if (pathname === '/') return true;
@@ -350,7 +350,7 @@ export default function CityGuide() {
   const [fade, setFade] = useState(true);
   const [resolvingDeepLink, setResolvingDeepLink] = useState(!!initialParams.current.b || !!initialParams.current.ev);
   const [navbarVisible, setNavbarVisible] = useState(true);
-  const [requireCitySelection, setRequireCitySelection] = useState(() => !initialParams.current.citySlug && !["lealtad", "wallet", "scan", "about", "privacy", "terms"].includes(initialView) && window.location.pathname !== "/");
+  const [requireCitySelection, setRequireCitySelection] = useState(() => !initialParams.current.citySlug && !["lealtad", "wallet", "scan", "about", "privacy", "terms", "mipanel", "herramientas"].includes(initialView) && window.location.pathname !== "/");
   const [hasOnboarded, setHasOnboarded] = useState(() => localStorage.getItem('citymap_onboarded') === 'true');
   const lastScrollY = useRef(0);
   // Sección pendiente tras elegir ciudad en el muro global: cuando se toca
@@ -1675,7 +1675,7 @@ useEffect(() => {
 
     // Las páginas estáticas (/about, /privacy, /terms) no piden ciudad:
     // un visitante nuevo cae directo en la página (igual que /lealtad).
-    if (!cachedCity && cities.length > 0 && location.pathname !== '/' && !["about", "privacy", "terms"].includes(initialView)) {
+    if (!cachedCity && cities.length > 0 && location.pathname !== '/' && !["about", "privacy", "terms", "mipanel", "herramientas"].includes(initialView)) {
        
       setRequireCitySelection(true);
     } else if (cachedCity && cities.length > 0) {
@@ -2191,7 +2191,8 @@ useEffect(() => {
 
         {/* ── GLOBAL GLASS NAVBAR (Fixed: inicio, Revista, Mapa y Eventos) ── */}
         {(!location.pathname.startsWith("/planes") && 
-          !location.pathname.startsWith("/cuenta") && 
+          !location.pathname.startsWith("/cuenta") &&
+          !location.pathname.startsWith("/mipanel") &&
           !location.pathname.startsWith("/admin") && 
           !location.pathname.startsWith("/favoritos") && 
           !location.pathname.startsWith("/explorer") && 

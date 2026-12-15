@@ -11,7 +11,7 @@
 // CosmicBackground con visibilitychange.
 import { isBusinessDetailPath } from './categoryRouting.js';
 import { isMenuPath } from './menuRoute.js';
-import { isOwnerPanelPath } from './ownerPanelLink.js';
+import { isLegacyOwnerPanelPath, isOwnerPanelPath } from './ownerPanelLink.js';
 
 export function isAuroraCovered({ pathname = '', isWorld = false, mapFullScreen = false, hasSelectedEvent = false } = {}) {
   // Mapa a pantalla completa (incluye navegación): contenedor fijo
@@ -27,9 +27,10 @@ export function isAuroraCovered({ pathname = '', isWorld = false, mapFullScreen 
   if (String(pathname || '').startsWith('/evento/')) return true;
   // Menú de un negocio: MenuView raíz opaca minHeight 100vh.
   if (isMenuPath(pathname)) return true;
-  // Panel de administración /<slug>/panel y Herramientas directo:
+  // Panel de administración /mipanel (y la ruta vieja
+  // /<slug>/panel que redirige ahí) y Herramientas directo:
   // pantallas opacas de pantalla completa.
-  if (isOwnerPanelPath(pathname)) return true;
+  if (isOwnerPanelPath(pathname) || isLegacyOwnerPanelPath(pathname)) return true;
   if (String(pathname || '') === '/herramientas') return true;
   return false;
 }

@@ -1489,14 +1489,14 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
               {counts.nuevo}
             </span>
           )}
-          {/* Enlace directo propio a este panel (15 dic 2026,
-              Jonathan): citymap.mx/<slug>/panel, solo entra el
-              dueño. Se copia para guardarlo o abrirlo directo. */}
+          {/* Enlace general a este panel (15 dic 2026, Jonathan):
+              citymap.mx/mipanel, solo entra quien tiene negocio
+              registrado. Se copia para guardarlo o compartirlo. */}
           <button
             type="button"
             aria-label={t('pedidos_panel_enlace_copiar', 'Copiar enlace directo a mi panel')}
             onClick={async () => {
-              const url = buildOwnerPanelUrl(biz, window.location.origin);
+              const url = buildOwnerPanelUrl(window.location.origin);
               if (!url) return;
               try {
                 await navigator.clipboard.writeText(url);
