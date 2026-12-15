@@ -10,6 +10,7 @@
 
 import {
   formatOrderDateTime, formatOrderMoney, localDateKey, realOrderFolio,
+  summarizeOrderCollection,
 } from './menuOrders.js';
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -143,6 +144,9 @@ export function summarizeShiftOrders(orders = [], {
     byStatus,
     byType,
     byPayment,
+    // Caja: cobrado por forma real de cobro + pendiente por cobrar
+    // (cancelados fuera, como en ventas).
+    ...summarizeOrderCollection(inPeriod),
   };
 }
 
@@ -191,6 +195,25 @@ export function buildShiftSummaryText(summary, {
   }
   if (summary.byPayment.sin_pago.orders > 0) {
     lines.push(bucketLine(labels.sinPago || 'Sin pago registrado', summary.byPayment.sin_pago));
+  }
+  // Caja: lo ya cobrado por forma real de cobro y lo que falta por
+  // cobrar. Tarjeta solo si hubo registro manual; sin terminal.
+  if (summary.collected) {
+    lines.push(
+      '',
+      `${labels.collectedByPayment || 'Cobrado por forma de pago'}:`,
+      bucketLine(labels.efectivo || 'Efectivo', summary.collected.efectivo),
+      bucketLine(labels.transferencia || 'Transferencia', summary.collected.transferencia),
+    );
+    if (summary.collected.tarjeta.orders > 0) {
+      lines.push(bucketLine(labels.tarjeta || 'Tarjeta', summary.collected.tarjeta));
+    }
+    if (summary.collected.sin_pago.orders > 0) {
+      lines.push(bucketLine(labels.sinPago || 'Sin pago registrado', summary.collected.sin_pago));
+    }
+    lines.push(
+      `${labels.pendingCollection || 'Pendiente por cobrar'}: ${summary.pendingCollectionOrders} · ${money(summary.pendingCollectionSales)}`,
+    );
   }
   return lines.join('\n');
 }

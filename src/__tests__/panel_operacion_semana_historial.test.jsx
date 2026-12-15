@@ -142,7 +142,7 @@ describe('A3 · cronómetro por pedido activo', () => {
 describe('A4 · encabezado compacto', () => {
   it('una fila de hoy y turno compacto, sin las 3 tarjetas grandes', () => {
     const panel = read('../components/owner/OwnerOrdersPanel.jsx');
-    expect(panel).toContain('pedidos_resumen_hoy');
+    expect(panel).toContain('buildTodayHeaderText');
     expect(panel).toContain('pedidos_sin_turno');
     expect(panel).not.toContain("gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginBottom: 16");
     expect(panel).not.toContain('pedidos_turno_desc');
@@ -363,7 +363,7 @@ describe('textos ES/EN de la tanda A+B', () => {
     const es = read('../lib/i18n.js');
     const en = read('../lib/i18n-en.js');
     [
-      'pedidos_estado_listo', 'pedidos_marcar_listo', 'pedidos_resumen_hoy',
+      'pedidos_estado_listo', 'pedidos_marcar_listo',
       'pedidos_sin_nuevos_preparacion', 'pedidos_de_ayer', 'pedidos_sin_atender',
       'pedidos_turno_ayer', 'pedidos_historial', 'pedidos_historial_buscar',
       'pedidos_historial_limite', 'pedidos_corte_semana', 'pedidos_semana_titulo',

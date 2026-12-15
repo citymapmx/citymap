@@ -16,7 +16,7 @@
 
 import {
   formatOrderMoney, localDateKey, normalizeCustomerPhone, orderReference,
-  realOrderFolio,
+  realOrderFolio, summarizeOrderCollection,
 } from './menuOrders.js';
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -144,6 +144,36 @@ export function orderTimerInfo(order, now = new Date()) {
   };
 }
 
+// Encabezado compacto de hoy en UNA línea (15 dic 2026, Jonathan,
+// captura de Barbarella): «Hoy $530 MXN · 1 pedido». Con 0 o 1
+// pedido no va ticket promedio (con 1 es el mismo número que las
+// ventas y se veía repetido, partido en dos líneas); con 2 o más sí:
+// «Hoy $1,465 MXN · 2 pedidos · ticket $732.50». La moneda se dice
+// una sola vez, junto a las ventas; el ticket va sin código para
+// que quepa en el teléfono. Miles con coma, como el resto de
+// precios de la página.
+export function formatHeaderMoney(amount, currency = 'MXN', { withCurrency = true } = {}) {
+  const n = Number(amount) || 0;
+  const text = n.toLocaleString('en-US', {
+    minimumFractionDigits: n % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+  return `$${text}${withCurrency ? ` ${currency === 'USD' ? 'USD' : 'MXN'}` : ''}`;
+}
+
+export function buildTodayHeaderText(summary, { currency = 'MXN', labels = {} } = {}) {
+  const orders = Math.max(0, Math.trunc(Number(summary?.orders) || 0));
+  const today = labels.today || 'Hoy';
+  const sales = formatHeaderMoney(summary?.sales, currency);
+  if (orders === 1) return `${today} ${sales} · 1 ${labels.order || 'pedido'}`;
+  if (orders >= 2) {
+    const ticket = formatHeaderMoney(summary?.averageTicket, currency, { withCurrency: false });
+    return `${today} ${sales} · ${orders} ${labels.orders || 'pedidos'}`
+      + ` · ${labels.ticket || 'ticket'} ${ticket}`;
+  }
+  return `${today} ${sales} · 0 ${labels.orders || 'pedidos'}`;
+}
+
 // Turno abierto de un día anterior (hora de la ciudad): la UI avisa
 // para cerrarlo antes de seguir operando con un corte viejo.
 export function isShiftFromPreviousDay(shift, { now = new Date(), timeZone = null } = {}) {
@@ -199,6 +229,7 @@ function summarizeWeekRange(orders, { startKey, timeZone }) {
   let validOrders = 0;
   let cancelledOrders = 0;
   let cancelledSales = 0;
+  const validRows = [];
 
   (orders || []).forEach((o) => {
     if (o?.deleted || !o?.created_at) return;
@@ -215,6 +246,7 @@ function summarizeWeekRange(orders, { startKey, timeZone }) {
       return;
     }
     validOrders += 1;
+    validRows.push(o);
     sales = round2(sales + total);
     day.orders += 1;
     day.sales = round2(day.sales + total);
@@ -268,6 +300,8 @@ function summarizeWeekRange(orders, { startKey, timeZone }) {
     byStatus,
     byType,
     byPayment,
+    // Caja: cobrado por forma real de cobro + pendiente por cobrar.
+    ...summarizeOrderCollection(validRows),
     topProducts,
     peakHours,
     bestDay,
@@ -356,6 +390,24 @@ export function buildWeekSummaryText(week, {
   }
   if (week.byPayment.sin_pago.orders > 0) {
     lines.push(`${labels.sinPago || 'Sin pago registrado'}: ${week.byPayment.sin_pago.orders} · ${money(week.byPayment.sin_pago.sales)}`);
+  }
+  // Caja: cobrado por forma real de cobro + pendiente por cobrar.
+  if (week.collected) {
+    lines.push(
+      '',
+      `${labels.collectedByPayment || 'Cobrado por forma de pago'}:`,
+      `${labels.efectivo || 'Efectivo'}: ${week.collected.efectivo.orders} · ${money(week.collected.efectivo.sales)}`,
+      `${labels.transferencia || 'Transferencia'}: ${week.collected.transferencia.orders} · ${money(week.collected.transferencia.sales)}`,
+    );
+    if (week.collected.tarjeta.orders > 0) {
+      lines.push(`${labels.tarjeta || 'Tarjeta'}: ${week.collected.tarjeta.orders} · ${money(week.collected.tarjeta.sales)}`);
+    }
+    if (week.collected.sin_pago.orders > 0) {
+      lines.push(`${labels.sinPago || 'Sin pago registrado'}: ${week.collected.sin_pago.orders} · ${money(week.collected.sin_pago.sales)}`);
+    }
+    lines.push(
+      `${labels.pendingCollection || 'Pendiente por cobrar'}: ${week.pendingCollectionOrders} · ${money(week.pendingCollectionSales)}`,
+    );
   }
   lines.push(
     '',
