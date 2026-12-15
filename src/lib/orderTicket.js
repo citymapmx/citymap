@@ -32,7 +32,15 @@ export function buildOrderTicketLines(order, {
   bizName = '', currency = 'MXN', lang = 'es', timeZone = null, labels = {},
 } = {}) {
   const money = (n) => formatOrderMoney(n, currency);
-  const { notes } = parseOrderMetaNote(order?.notes);
+  const { meta, notes } = parseOrderMetaNote(order?.notes);
+  // Pagado desde el campo normalizado o, si la fila llega cruda,
+  // desde el marcador (que igual nunca se imprime).
+  const paid = order?.paid ?? (meta.pagado === '1');
+  const paidMethod = order?.paid_method
+    || (['efectivo', 'transferencia', 'tarjeta'].includes(meta.cobro) ? meta.cobro : null);
+  const cashReceived = order?.cash_received
+    ?? (meta.recibido !== undefined && Number.isFinite(Number(meta.recibido))
+      ? Number(meta.recibido) : null);
   const items = Array.isArray(order?.items) ? order.items : [];
   const subtotal = round2(items.reduce((sum, i) => sum + (Number(i.line_total) || 0), 0));
   const total = round2(order?.total ?? subtotal);
@@ -81,6 +89,29 @@ export function buildOrderTicketLines(order, {
   lines.push({ text: labels.total || 'Total', right: money(total), bold: true, big: true });
   if (labels.payment) {
     lines.push({ text: `${labels.paymentLabel || 'Pago'}: ${labels.payment}` });
+  }
+  // Caja: si ya se cobró, el ticket lo dice («Pagado · Efectivo») y
+  // en efectivo cuánto entregó el cliente y su cambio. El marcador
+  // interno [citymap ... pagado=1 ...] nunca se imprime: esto sale
+  // de los campos ya normalizados / etiquetas de la UI.
+  if (paid) {
+    const method = labels.paidMethod || labels.payment || '';
+    lines.push({
+      text: method
+        ? `${labels.paid || 'Pagado'} · ${method}`
+        : (labels.paid || 'Pagado'),
+      bold: true,
+    });
+    const received = Number(cashReceived);
+    if ((paidMethod === 'efectivo' || !paidMethod)
+      && cashReceived !== null && cashReceived !== undefined
+      && Number.isFinite(received)) {
+      lines.push({ text: labels.received || 'Recibido', right: money(received) });
+      lines.push({
+        text: labels.change || 'Cambio',
+        right: money(Math.max(0, round2(received - total))),
+      });
+    }
   }
   if (notes) {
     lines.push({ sep: true });

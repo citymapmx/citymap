@@ -23,6 +23,7 @@ import {
   OWNER_ORDERS_HISTORY_LIMIT,
   OWNER_ORDERS_LIMIT,
   summarizeDayOrders,
+  updateOrderPayment,
   updateOrderStatus,
 } from '../../lib/menuOrders.js';
 import {
@@ -38,10 +39,14 @@ import {
   buildOrderTicketLines, ORDER_TICKET_PRINT_CSS, TICKET_PRINT_BODY_CLASS,
 } from '../../lib/orderTicket.js';
 import {
-  buildWeekSummaryText, carriedDaysAgo, countDayOrdersByStatus,
-  dateKeyToUtcNoon, isShiftFromPreviousDay, orderTimerInfo,
-  searchOrderHistory, selectDayOrders, summarizeWeekOrders,
+  buildTodayHeaderText, buildWeekSummaryText, carriedDaysAgo,
+  countDayOrdersByStatus, dateKeyToUtcNoon, isShiftFromPreviousDay,
+  orderTimerInfo, searchOrderHistory, selectDayOrders, summarizeWeekOrders,
 } from '../../lib/ownerOrdersOps.js';
+import {
+  markOrderPrinted, ordersToAutoPrint, readAutoPrintState, writeAutoPrintState,
+} from '../../lib/ownerAutoPrint.js';
+import { cashChange, parseCashInput, quickCashAmounts } from '../../lib/ownerCash.js';
 
 // Panel de pedidos y clientes del negocio (14 dic 2026, Jonathan):
 // vive en Mi Perfil → Mi Negocio y solo lo abre el dueño (o admin).
@@ -142,6 +147,135 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
   const aliveRef = useRef(true);
   const knownOrderIdsRef = useRef(null);
   const newCountRef = useRef(0);
+  // Impresión automática (15 dic 2026, Jonathan): interruptor por
+  // negocio en este dispositivo, apagado por defecto. Solo con este
+  // panel abierto: al entrar un pedido nuevo se encola su ticket con
+  // el mismo mecanismo de siempre, uno por uno sin pisarse. El
+  // sistema puede pedir confirmación al imprimir (iOS/AirPrint
+  // puede abrir la vista previa); no hay Bluetooth/ESC-POS directo.
+  const [autoPrintEnabled, setAutoPrintEnabled] = useState(() => readAutoPrintState(
+    typeof window !== 'undefined' ? window.localStorage : null, biz?.id,
+  ).enabled);
+  const autoPrintRef = useRef(null);
+  if (autoPrintRef.current === null) {
+    autoPrintRef.current = readAutoPrintState(
+      typeof window !== 'undefined' ? window.localStorage : null, biz?.id,
+    );
+  }
+  // Caja simple: hoja de cobro del pedido elegido.
+  const [cashOrder, setCashOrder] = useState(null);
+  const [cashMethod, setCashMethod] = useState('efectivo');
+  const [cashReceivedInput, setCashReceivedInput] = useState('');
+  const [savingPaymentId, setSavingPaymentId] = useState(null);
+
+  // ── Cola de impresión de tickets ───────────────────────────────
+  // Manual y automática comparten cola: nunca dos tickets a la vez.
+  // Cada uno espera a que se cierre el diálogo del sistema
+  // (afterprint) antes de lanzar el siguiente; si afterprint no
+  // llega (WebView), un respaldo largo libera la cola. La clase del
+  // body se quita al terminar, nunca justo tras window.print(),
+  // porque en Android la vista previa se genera de forma asíncrona.
+  const printQueueRef = useRef([]);
+  const printingRef = useRef(false);
+  const currentPrintIdRef = useRef(null);
+  const printCleanupRef = useRef(null);
+  const printLaunchTimerRef = useRef(null);
+  const printDepsRef = useRef({ t, toast$, bizId: biz?.id });
+  const processPrintQueueRef = useRef(null);
+  useEffect(() => { printDepsRef.current = { t, toast$, bizId: biz?.id }; });
+
+  const finishPrintTicket = useCallback(() => {
+    if (printCleanupRef.current) {
+      window.removeEventListener('afterprint', printCleanupRef.current.onAfterPrint);
+      clearTimeout(printCleanupRef.current.timer);
+      printCleanupRef.current = null;
+    }
+    document.body.classList.remove(TICKET_PRINT_BODY_CLASS);
+    setTicketOrder(null);
+    printingRef.current = false;
+    currentPrintIdRef.current = null;
+    // Siguiente de la cola, si entró otro pedido mientras tanto.
+    processPrintQueueRef.current?.();
+  }, []);
+
+  const processPrintQueue = useCallback(() => {
+    if (printingRef.current) return;
+    const job = printQueueRef.current.shift();
+    if (!job) return;
+    printingRef.current = true;
+    currentPrintIdRef.current = job.order.id;
+    setTicketOrder(job.order);
+    // Esperar a que React pinte el portal del ticket en el body.
+    printLaunchTimerRef.current = setTimeout(() => {
+      try {
+        if (printCleanupRef.current) {
+          window.removeEventListener('afterprint', printCleanupRef.current.onAfterPrint);
+          clearTimeout(printCleanupRef.current.timer);
+        }
+        const onAfterPrint = () => finishPrintTicket();
+        const timer = setTimeout(finishPrintTicket, 5 * 60 * 1000);
+        printCleanupRef.current = { onAfterPrint, timer };
+        window.addEventListener('afterprint', onAfterPrint);
+        document.body.classList.add(TICKET_PRINT_BODY_CLASS);
+        // Marcado como impreso al lanzar la impresión: si el dueño
+        // cancela el diálogo, no se reintenta solo (puede imprimir
+        // a mano desde la tarjeta). Así nunca sale dos veces solo.
+        const printedState = {
+          ...autoPrintRef.current,
+          printedIds: markOrderPrinted(autoPrintRef.current.printedIds, job.order.id),
+        };
+        // Solo se actualiza el estado en memoria si sigue siendo el
+        // mismo negocio que encoló el ticket (admin puede cambiar).
+        if (job.bizId === printDepsRef.current.bizId) {
+          autoPrintRef.current = printedState;
+        }
+        writeAutoPrintState(
+          typeof window !== 'undefined' ? window.localStorage : null,
+          job.bizId, printedState,
+        );
+        window.print();
+      } catch {
+        finishPrintTicket();
+        printDepsRef.current.toast$?.(
+          printDepsRef.current.t('pedidos_ticket_error', 'No se pudo abrir la impresión, inténtalo de nuevo'),
+        );
+      }
+    }, 60);
+  }, [finishPrintTicket]);
+  useEffect(() => { processPrintQueueRef.current = processPrintQueue; }, [processPrintQueue]);
+
+  const enqueuePrint = useCallback((order, { auto = false } = {}) => {
+    if (!order?.id) return;
+    if (auto) {
+      const queuedIds = [
+        currentPrintIdRef.current,
+        ...printQueueRef.current.map((job) => job.order.id),
+      ].filter(Boolean);
+      const [allowed] = ordersToAutoPrint([order], {
+        enabled: autoPrintRef.current.enabled,
+        printedIds: autoPrintRef.current.printedIds,
+        queuedIds,
+      });
+      if (!allowed) return;
+    }
+    printQueueRef.current.push({ order, auto, bizId: printDepsRef.current.bizId });
+    processPrintQueue();
+  }, [processPrintQueue]);
+
+  const printTicket = useCallback((order) => enqueuePrint(order), [enqueuePrint]);
+
+  // Si el panel se cierra con la impresión en curso, no dejar la
+  // clase puesta en el body ni trabajos en la cola.
+  useEffect(() => () => {
+    printQueueRef.current = [];
+    clearTimeout(printLaunchTimerRef.current);
+    if (printCleanupRef.current) {
+      window.removeEventListener('afterprint', printCleanupRef.current.onAfterPrint);
+      clearTimeout(printCleanupRef.current.timer);
+      printCleanupRef.current = null;
+    }
+    document.body.classList.remove(TICKET_PRINT_BODY_CLASS);
+  }, []);
 
   // «Clientes» de Mi Negocio abre directo en Clientes y «Pedidos» en
   // Pedidos (14 dic 2026, Jonathan): si el panel ya estaba montado y
@@ -163,6 +297,18 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     setHistoryError(false);
     setWeekOffset(0);
     setFilter('nuevo');
+    setCashOrder(null);
+    // Otro negocio: su interruptor de impresión y detección desde
+    // cero, para no avisar ni imprimir pedidos viejos de ese negocio
+    // como si acabaran de entrar.
+    const autoPrint = readAutoPrintState(
+      typeof window !== 'undefined' ? window.localStorage : null, bizId,
+    );
+    autoPrintRef.current = autoPrint;
+    setAutoPrintEnabled(autoPrint.enabled);
+    knownOrderIdsRef.current = null;
+    newCountRef.current = 0;
+    printQueueRef.current = [];
   }, [bizId]);
   const currency = currencyForCity(biz?.city_slug, cities || []);
   const timeZone = CITY_TZ[biz?.city_slug] || null;
@@ -185,6 +331,18 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
       if (fresh.length > 0) {
         setNewOrderAlert((prev) => prev + fresh.length);
         playNewOrderSound();
+        // Impresión automática: solo los que acaban de entrar con
+        // el panel abierto y el interruptor prendido, una sola vez
+        // cada uno. Si imprimir falla o se cancela, el aviso y el
+        // panel siguen igual (la cola no bloquea la carga).
+        ordersToAutoPrint(fresh, {
+          enabled: autoPrintRef.current.enabled,
+          printedIds: autoPrintRef.current.printedIds,
+          queuedIds: [
+            currentPrintIdRef.current,
+            ...printQueueRef.current.map((job) => job.order.id),
+          ].filter(Boolean),
+        }).forEach((order) => enqueuePrint(order, { auto: true }));
       }
       setOrders(rows);
       setMissingTable(false);
@@ -196,7 +354,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     } finally {
       if (aliveRef.current && !silent) setLoading(false);
     }
-  }, [bizId]);
+  }, [bizId, enqueuePrint]);
 
   useEffect(() => {
     aliveRef.current = true;
@@ -429,6 +587,23 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
       : `${t('pedidos_ref', 'Ref.')} ${display.text}`;
   };
 
+  // Filas de caja del corte (diario y semanal): cobrado por forma
+  // real de cobro con conteo, tarjeta solo si hubo registro manual,
+  // y pendiente por cobrar. Cancelados fuera.
+  const collectedRows = (summary) => (summary?.collected ? [
+    ...['efectivo', 'transferencia', 'tarjeta', 'sin_pago']
+      .filter((m) => m === 'efectivo' || m === 'transferencia'
+        || summary.collected[m].orders > 0)
+      .map((m) => [
+        paymentLabel(m),
+        `${summary.collected[m].orders} · ${formatOrderMoney(summary.collected[m].sales, currency)}`,
+      ]),
+    [
+      t('pedidos_corte_pendiente_cobrar', 'Pendiente por cobrar'),
+      `${summary.pendingCollectionOrders} · ${formatOrderMoney(summary.pendingCollectionSales, currency)}`,
+    ],
+  ] : []);
+
   const changeStatus = async (order, next) => {
     if (savingId || !canTransitionOrder(order.status, next)) return;
     if (next === 'cancelado'
@@ -444,6 +619,85 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
       toast$?.(t('pedidos_estado_error', 'No se pudo actualizar el pedido, inténtalo de nuevo'));
     } finally {
       setSavingId(null);
+    }
+  };
+
+  // Interruptor de impresión automática: se guarda por negocio en
+  // este dispositivo. Prenderlo NO imprime el historial: solo se
+  // imprimen los pedidos que entren nuevos de aquí en adelante con
+  // el panel abierto.
+  const toggleAutoPrint = () => {
+    const next = { ...autoPrintRef.current, enabled: !autoPrintRef.current.enabled };
+    autoPrintRef.current = next;
+    setAutoPrintEnabled(next.enabled);
+    const saved = writeAutoPrintState(
+      typeof window !== 'undefined' ? window.localStorage : null, bizId, next,
+    );
+    if (!saved) {
+      toast$?.(t('pedidos_imprimir_auto_error', 'No se pudo guardar el interruptor en este dispositivo'));
+    }
+  };
+
+  // ── Caja simple ────────────────────────────────────────────────
+  // Cobrar desde la tarjeta: hoja con total, forma de pago y, en
+  // efectivo, con cuánto paga y el cambio al instante. Tarjeta solo
+  // como registro manual si el pedido ya venía así; sin terminal.
+  const openCashSheet = (order) => {
+    const method = order.paid
+      ? (order.paid_method || order.payment_method || 'efectivo')
+      : (['efectivo', 'transferencia', 'tarjeta'].includes(order.payment_method)
+        ? order.payment_method : 'efectivo');
+    setCashMethod(method);
+    setCashReceivedInput(order.paid && order.cash_received !== null
+      && order.cash_received !== undefined
+      ? String(order.cash_received)
+      : String(order.total ?? ''));
+    setCashOrder(order);
+  };
+
+  const applyPaidOrder = (saved) => {
+    setOrders((prev) => prev.map((o) => (o.id === saved.id ? saved : o)));
+    setHistoryOrders((prev) => (prev
+      ? prev.map((o) => (o.id === saved.id ? saved : o)) : prev));
+  };
+
+  const confirmCashPayment = async () => {
+    if (!cashOrder || savingPaymentId) return;
+    const received = cashMethod === 'efectivo'
+      ? parseCashInput(cashReceivedInput) : null;
+    if (cashMethod === 'efectivo' && !cashChange(cashOrder.total, received).valid) return;
+    setSavingPaymentId(cashOrder.id);
+    try {
+      const saved = await updateOrderPayment(sb, cashOrder, {
+        paid: true, method: cashMethod, cashReceived: received,
+      });
+      applyPaidOrder(saved);
+      setCashOrder(null);
+      toast$?.(t('pedidos_cobrar_guardado', 'Pedido marcado como pagado'));
+    } catch {
+      toast$?.(t('pedidos_cobrar_error', 'No se pudo guardar el cobro, inténtalo de nuevo'));
+    } finally {
+      setSavingPaymentId(null);
+    }
+  };
+
+  // Desmarcar/corregir si se equivocó, con confirmación simple.
+  const unmarkPaid = async (order) => {
+    if (!order || savingPaymentId) return;
+    if (!window.confirm(t(
+      'pedidos_cobrar_desmarcar_confirmar',
+      '¿Desmarcar este pedido como pagado? Volverá a pendiente por cobrar.',
+    ))) return;
+    setSavingPaymentId(order.id);
+    try {
+      const saved = await updateOrderPayment(sb, order, { paid: false });
+      applyPaidOrder(saved);
+      if (cashOrder?.id === order.id) setCashOrder(null);
+      toast$?.(t('pedidos_cobrar_desmarcado', 'Pedido marcado como pendiente'));
+    } catch {
+      toast$?.(t('pedidos_cobrar_error', 'No se pudo guardar el cobro, inténtalo de nuevo'));
+    } finally {
+      setSavingPaymentId(null);
     }
   };
 
@@ -506,6 +760,8 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     transferencia: paymentLabel('transferencia'),
     tarjeta: paymentLabel('tarjeta'),
     sinPago: paymentLabel('sin_pago'),
+    collectedByPayment: t('pedidos_corte_cobrado', 'Cobrado por forma de pago'),
+    pendingCollection: t('pedidos_corte_pendiente_cobrar', 'Pendiente por cobrar'),
     folios: t('pedidos_corte_folios', 'Folios'),
   });
 
@@ -555,6 +811,8 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
       transferencia: paymentLabel('transferencia'),
       tarjeta: paymentLabel('tarjeta'),
       sinPago: paymentLabel('sin_pago'),
+      collectedByPayment: t('pedidos_corte_cobrado', 'Cobrado por forma de pago'),
+      pendingCollection: t('pedidos_corte_pendiente_cobrar', 'Pendiente por cobrar'),
       cancelado: statusLabel('cancelado'),
       notInSales: t('pedidos_corte_cancelados_nota', 'Los cancelados no cuentan en ventas.'),
     },
@@ -631,57 +889,9 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
   // Imprimir SOLO el ticket (14 dic 2026, Jonathan, Android): el
   // ticket va por portal como hijo directo de document.body y,
   // mientras dura la impresión, el body lleva cg-printing-ticket;
-  // el CSS @media print (orderTicket.js) oculta todo lo demás
-  // (#root con Mi Perfil, pie y navegación incluidos) y deja el
-  // ticket en negro sólido, una página. Sin Bluetooth/ESC-POS.
-  // La clase se quita en afterprint —nunca justo tras window.print(),
-  // porque en Android la vista previa se genera de forma asíncrona y
-  // quitarla antes puede regenerarla con toda la página— y con un
-  // respaldo largo por si afterprint no llega (WebView); en pantalla
-  // la clase no hace nada, solo actúa en @media print.
-  const printCleanupRef = useRef(null);
-  const finishPrintTicket = useCallback(() => {
-    if (printCleanupRef.current) {
-      window.removeEventListener('afterprint', printCleanupRef.current.onAfterPrint);
-      clearTimeout(printCleanupRef.current.timer);
-      printCleanupRef.current = null;
-    }
-    document.body.classList.remove(TICKET_PRINT_BODY_CLASS);
-    setTicketOrder(null);
-  }, []);
-  // Si el panel se cierra con la impresión en curso, no dejar la
-  // clase puesta en el body.
-  useEffect(() => () => {
-    if (printCleanupRef.current) {
-      window.removeEventListener('afterprint', printCleanupRef.current.onAfterPrint);
-      clearTimeout(printCleanupRef.current.timer);
-      printCleanupRef.current = null;
-    }
-    document.body.classList.remove(TICKET_PRINT_BODY_CLASS);
-  }, []);
-
-  const printTicket = (order) => {
-    setTicketOrder(order);
-    // Esperar a que React pinte el portal del ticket en el body.
-    setTimeout(() => {
-      try {
-        if (printCleanupRef.current) {
-          window.removeEventListener('afterprint', printCleanupRef.current.onAfterPrint);
-          clearTimeout(printCleanupRef.current.timer);
-        }
-        const onAfterPrint = () => finishPrintTicket();
-        const timer = setTimeout(finishPrintTicket, 5 * 60 * 1000);
-        printCleanupRef.current = { onAfterPrint, timer };
-        window.addEventListener('afterprint', onAfterPrint);
-        document.body.classList.add(TICKET_PRINT_BODY_CLASS);
-        window.print();
-      } catch {
-        finishPrintTicket();
-        toast$?.(t('pedidos_ticket_error', 'No se pudo abrir la impresión, inténtalo de nuevo'));
-      }
-    }, 60);
-  };
-
+  // el CSS @media print (orderTicket.js) oculta todo lo demás y
+  // deja el ticket en negro sólido, una página. La cola de
+  // impresión (manual + automática) vive arriba, junto a la carga.
   const ticketLabels = (order) => ({
     ticket: t('pedidos_ticket', 'Ticket de pedido'),
     folio: t('pedidos_ticket_folio', 'Folio'),
@@ -699,6 +909,11 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     total: t('pedidos_ticket_total', 'Total'),
     paymentLabel: t('pedidos_ticket_pago', 'Pago'),
     payment: order.payment_method ? paymentLabel(order.payment_method) : '',
+    paid: t('pedidos_pagado', 'Pagado'),
+    paidMethod: order.paid
+      ? paymentLabel(order.paid_method || order.payment_method || 'sin_pago') : '',
+    received: t('pedidos_cobrar_recibido', 'Recibido'),
+    change: t('pedidos_cobrar_cambio', 'Cambio'),
     notes: t('pedido_notas', 'Notas para el negocio'),
   });
 
@@ -863,6 +1078,20 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
               >
                 {statusLabel(order.status)}
               </span>
+              {order.status !== 'cancelado' && (
+                <span style={{
+                  display: 'inline-block', marginTop: 6, marginLeft: 6, padding: '3px 10px',
+                  borderRadius: 999, fontSize: 11, fontWeight: 900,
+                  background: order.paid ? '#DCFCE7' : '#FFFBEB',
+                  color: order.paid ? '#166534' : '#92400E',
+                  border: `1px solid ${order.paid ? '#BBF7D0' : '#FDE68A'}`,
+                }}
+                >
+                  {order.paid
+                    ? t('pedidos_pagado', 'Pagado')
+                    : t('pedidos_pendiente_pago', 'Pendiente')}
+                </span>
+              )}
               {timer && (
                 <span style={{
                   display: 'inline-block', marginTop: 6, marginLeft: 6, padding: '3px 10px',
@@ -912,6 +1141,51 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
               </div>
             )}
             {renderContactButtons(order.customer_phone)}
+            {order.status !== 'cancelado' && (
+              <>
+                <div style={{ fontSize: 13.5, fontWeight: 800, marginTop: 12, color: order.paid ? '#166534' : '#92400E' }}>
+                  {order.paid
+                    ? `${t('pedidos_pagado', 'Pagado')} · ${paymentLabel(order.paid_method || order.payment_method || 'sin_pago')}`
+                      + (order.cash_received !== null && order.cash_received !== undefined
+                        ? ` · ${t('pedidos_cobrar_recibido', 'Recibido')} ${formatOrderMoney(order.cash_received, order.currency || currency)}`
+                          + ` · ${t('pedidos_cobrar_cambio', 'Cambio')} ${formatOrderMoney(Math.max(0, order.cash_received - (Number(order.total) || 0)), order.currency || currency)}`
+                        : '')
+                    : t('pedidos_corte_pendiente_cobrar', 'Pendiente por cobrar')}
+                </div>
+                <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                  {order.paid ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openCashSheet(order)}
+                        style={{ ...actionBtn(false), fontSize: 13, padding: '9px 10px' }}
+                      >
+                        {t('pedidos_cobrar_corregir', 'Corregir cobro')}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingPaymentId === order.id}
+                        onClick={() => unmarkPaid(order)}
+                        style={{
+                          ...actionBtn(false), fontSize: 13, padding: '9px 10px',
+                          color: '#DC2626', opacity: savingPaymentId === order.id ? 0.6 : 1,
+                        }}
+                      >
+                        {t('pedidos_cobrar_desmarcar', 'Desmarcar pagado')}
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => openCashSheet(order)}
+                      style={{ ...actionBtn(true), fontSize: 14, padding: '11px 10px' }}
+                    >
+                      {t('pedidos_cobrar', 'Cobrar')} · {formatOrderMoney(order.total, order.currency || currency)}
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
             <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
               <button
                 type="button"
@@ -1236,25 +1510,27 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
         </div>
 
         <div style={{ padding: '0 16px' }}>
-          {/* Encabezado compacto (14 dic 2026, tanda A, captura de
-              Jonathan): una fila de hoy y el turno en una fila, para
-              que los pedidos se vean sin bajar. El detalle del corte
-              vive en su píldora. */}
+          {/* Encabezado compacto en UNA línea (15 dic 2026, captura
+              de Jonathan en Barbarella): «Hoy $530 MXN · 1 pedido»,
+              sin ticket promedio con 0/1 pedido (con 1 repetía el
+              mismo número y se partía en dos líneas); con 2 o más,
+              «Hoy $1,465 MXN · 2 pedidos · ticket $732.50». */}
           <div style={{
             ...cardStyle, padding: '10px 14px', marginBottom: 10,
-            fontSize: 15, fontWeight: 900, color: T.text, textAlign: 'center',
+            fontSize: 'clamp(13px, 4.2vw, 15px)', fontWeight: 900,
+            color: T.text, textAlign: 'center',
+            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
           }}
           >
-            {summary.orders === 1
-              ? t('pedidos_resumen_hoy_uno', 'Hoy ${ventas} · 1 pedido · ticket ${ticket}', {
-                ventas: formatOrderMoney(summary.sales, currency),
-                ticket: formatOrderMoney(summary.averageTicket, currency),
-              })
-              : t('pedidos_resumen_hoy', 'Hoy ${ventas} · ${n} pedidos · ticket ${ticket}', {
-                ventas: formatOrderMoney(summary.sales, currency),
-                n: summary.orders,
-                ticket: formatOrderMoney(summary.averageTicket, currency),
-              })}
+            {buildTodayHeaderText(summary, {
+              currency,
+              labels: {
+                today: t('pedidos_corte_hoy_corto', 'Hoy'),
+                order: t('pedidos_pedido', 'pedido'),
+                orders: t('pedidos_pedidos', 'pedidos'),
+                ticket: t('pedidos_ticket_corto', 'ticket'),
+              },
+            })}
           </div>
 
           {/* Turno compacto: estado + Abrir/Cerrar + Ver corte en una
@@ -1316,6 +1592,48 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                 {t('pedidos_turno_ayer', 'Este turno quedó abierto desde un día anterior. Ciérralo para que el corte sea del día correcto.')}
               </div>
             )}
+            {/* Impresión automática: interruptor por negocio en este
+                dispositivo, apagado por defecto. Solo con este panel
+                abierto; el sistema puede pedir confirmación. */}
+            <div style={{
+              display: 'flex', alignItems: 'center', gap: 10,
+              marginTop: 10, paddingTop: 10, borderTop: `1px solid ${T.border}`,
+            }}
+            >
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 800, color: T.text }}>
+                  {t('pedidos_imprimir_auto', 'Imprimir automáticamente')}
+                </div>
+                <div style={{ fontSize: 12, color: T.sub, lineHeight: 1.4, marginTop: 2 }}>
+                  {t('pedidos_imprimir_auto_nota', 'Solo con este panel abierto. Tu teléfono o computadora puede pedir confirmación al imprimir; no es impresora Bluetooth directa.')}
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={autoPrintEnabled}
+                aria-label={t('pedidos_imprimir_auto', 'Imprimir automáticamente')}
+                onClick={toggleAutoPrint}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0,
+                  background: 'transparent', border: 'none', cursor: 'pointer',
+                  fontFamily: 'inherit', padding: '6px 0',
+                }}
+              >
+                <span style={{
+                  width: 44, height: 26, borderRadius: 999, position: 'relative', flexShrink: 0,
+                  background: autoPrintEnabled ? '#16A34A' : (dark ? '#3F3F46' : '#D4D4D8'),
+                }}
+                >
+                  <span style={{
+                    width: 20, height: 20, borderRadius: '50%', background: '#fff',
+                    position: 'absolute', top: 3, left: autoPrintEnabled ? 21 : 3,
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
+                  }}
+                  />
+                </span>
+              </button>
+            </div>
           </div>
 
           {/* Aviso de pedido nuevo: sale aunque el dueño esté en
@@ -1696,6 +2014,10 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                               `${week.byPayment[m].orders} · ${formatOrderMoney(week.byPayment[m].sales, currency)}`,
                             ]),
                         },
+                        {
+                          title: t('pedidos_corte_cobrado', 'Cobrado por forma de pago'),
+                          rows: collectedRows(week),
+                        },
                       ].map((group) => (
                         <div key={group.title} style={cardStyle}>
                           <div style={{
@@ -1797,6 +2119,10 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                       paymentLabel(m),
                       `${corte.byPayment[m].orders} · ${formatOrderMoney(corte.byPayment[m].sales, currency)}`,
                     ]),
+                },
+                {
+                  title: t('pedidos_corte_cobrado', 'Cobrado por forma de pago'),
+                  rows: collectedRows(corte),
                 },
               ].map((group) => (
                 <div key={group.title} style={cardStyle}>
@@ -2001,6 +2327,171 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
           )}
         </div>
       </div>
+
+      {/* Hoja de cobro (caja simple): total, forma de pago y cambio
+          en efectivo al instante. Tarjeta solo como registro manual
+          si el pedido ya venía así; sin terminal ni cobro en línea. */}
+      {cashOrder && (() => {
+        const cashCurrency = cashOrder.currency || currency;
+        const received = parseCashInput(cashReceivedInput);
+        const change = cashChange(cashOrder.total, received);
+        const cashValid = cashMethod !== 'efectivo' || change.valid;
+        const showCard = cashOrder.payment_method === 'tarjeta'
+          || cashOrder.paid_method === 'tarjeta';
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t('pedidos_cobrar_titulo', 'Cobrar pedido')}
+            style={{
+              position: 'fixed', inset: 0, zIndex: 9600,
+              background: 'rgba(0,0,0,0.45)',
+              display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+            }}
+            onClick={() => { if (!savingPaymentId) setCashOrder(null); }}
+          >
+            <div
+              style={{
+                width: '100%', maxWidth: 520, boxSizing: 'border-box',
+                background: T.white, color: T.text,
+                borderRadius: '20px 20px 0 0', padding: '20px 20px 28px',
+                maxHeight: '92vh', overflowY: 'auto',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+                <div>
+                  <div style={{ fontSize: 19, fontWeight: 900 }}>
+                    {t('pedidos_cobrar_titulo', 'Cobrar pedido')}
+                  </div>
+                  <div style={{ fontSize: 13.5, color: T.sub, marginTop: 3 }}>
+                    {cashOrder.customer_name || t('pedidos_cliente', 'Cliente')}
+                    {folioText(cashOrder) ? ` · ${folioText(cashOrder)}` : ''}
+                  </div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ fontSize: 12, fontWeight: 800, color: T.sub, textTransform: 'uppercase' }}>
+                    {t('pedidos_ticket_total', 'Total')}
+                  </div>
+                  <div style={{ fontSize: 24, fontWeight: 900 }}>
+                    {formatOrderMoney(cashOrder.total, cashCurrency)}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ fontSize: 13, fontWeight: 900, color: T.sub, textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 18 }}>
+                {t('pedidos_cobrar_forma', 'Forma de pago')}
+              </div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                {['efectivo', 'transferencia', ...(showCard ? ['tarjeta'] : [])].map((method) => (
+                  <button
+                    key={method}
+                    type="button"
+                    onClick={() => setCashMethod(method)}
+                    style={{
+                      ...chipStyle(cashMethod === method),
+                      padding: '10px 14px', fontSize: 14,
+                    }}
+                  >
+                    {method === 'tarjeta'
+                      ? t('pedidos_cobrar_tarjeta_manual', 'Tarjeta (registro manual, sin terminal)')
+                      : paymentLabel(method)}
+                  </button>
+                ))}
+              </div>
+
+              {cashMethod === 'efectivo' && (
+                <>
+                  <div style={{ fontSize: 15, fontWeight: 800, marginTop: 18 }}>
+                    {t('pedidos_cobrar_con_cuanto', '¿Con cuánto paga?')}
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => setCashReceivedInput(String(cashOrder.total ?? ''))}
+                      style={{ ...chipStyle(received === Number(cashOrder.total)), padding: '9px 14px', fontSize: 14 }}
+                    >
+                      {t('pedidos_cobrar_exacto', 'Exacto')}
+                    </button>
+                    {quickCashAmounts(cashOrder.total, cashCurrency).map((amount) => (
+                      <button
+                        key={amount}
+                        type="button"
+                        onClick={() => setCashReceivedInput(String(amount))}
+                        style={{ ...chipStyle(received === amount), padding: '9px 14px', fontSize: 14 }}
+                      >
+                        {`$${amount.toLocaleString('en-US')}`}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-label={t('pedidos_cobrar_con_cuanto', '¿Con cuánto paga?')}
+                    value={cashReceivedInput}
+                    onChange={(e) => setCashReceivedInput(e.target.value)}
+                    style={{
+                      width: '100%', boxSizing: 'border-box', marginTop: 12,
+                      padding: '13px 16px', borderRadius: 14,
+                      border: `1.5px solid ${change.valid ? T.border : '#DC2626'}`,
+                      background: T.white, color: T.text,
+                      fontSize: 18, fontWeight: 800, fontFamily: 'inherit', outline: 'none',
+                    }}
+                  />
+                  <div style={{
+                    fontSize: 17, fontWeight: 900, marginTop: 12,
+                    color: change.valid ? '#166534' : '#DC2626',
+                  }}
+                  >
+                    {change.valid
+                      ? `${t('pedidos_cobrar_cambio', 'Cambio')}: ${formatOrderMoney(change.change, cashCurrency)}`
+                      : change.missing !== null
+                        ? t('pedidos_cobrar_falta', 'Falta ${monto}', {
+                          monto: formatOrderMoney(change.missing, cashCurrency),
+                        })
+                        : t('pedidos_cobrar_con_cuanto', '¿Con cuánto paga?')}
+                  </div>
+                </>
+              )}
+
+              <button
+                type="button"
+                disabled={!cashValid || savingPaymentId === cashOrder.id}
+                onClick={confirmCashPayment}
+                style={{
+                  ...actionBtn(true), width: '100%', marginTop: 20,
+                  padding: '14px 10px', fontSize: 16,
+                  opacity: !cashValid || savingPaymentId === cashOrder.id ? 0.5 : 1,
+                }}
+              >
+                {t('pedidos_cobrar_confirmar', 'Confirmar pagado')}
+              </button>
+              {cashOrder.paid && (
+                <button
+                  type="button"
+                  disabled={savingPaymentId === cashOrder.id}
+                  onClick={() => unmarkPaid(cashOrder)}
+                  style={{
+                    ...actionBtn(false), width: '100%', marginTop: 8,
+                    color: '#DC2626',
+                    opacity: savingPaymentId === cashOrder.id ? 0.6 : 1,
+                  }}
+                >
+                  {t('pedidos_cobrar_desmarcar', 'Desmarcar pagado')}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={!!savingPaymentId}
+                onClick={() => setCashOrder(null)}
+                style={{ ...actionBtn(false), width: '100%', marginTop: 8 }}
+              >
+                {t('cerrar', 'Cerrar')}
+              </button>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

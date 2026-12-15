@@ -101,13 +101,31 @@ export const UI_STATUS_BY_DB = {
 // ?action=mis-pedidos valida el JWT y devuelve solo las filas con su marcador. Un pedido
 // de invitado no lleva marcador y no aparece en la cuenta de nadie.
 const ORDER_META_RE = /^\[citymap([^\]]*)\]\n?/;
-export function buildOrderMetaNote({ paymentMethod, orderType, currency, clientToken, customerUserId, deleted } = {}) {
+export function buildOrderMetaNote({
+  paymentMethod, orderType, currency, clientToken, customerUserId, deleted,
+  paid, paidMethod, cashReceived,
+} = {}) {
   const parts = [];
   if (paymentMethod) parts.push(`pago=${paymentMethod}`);
   if (orderType) parts.push(`tipo=${orderType}`);
   if (currency) parts.push(`moneda=${currency}`);
   if (clientToken) parts.push(`token=${clientToken}`);
   if (customerUserId) parts.push(`cliente=${customerUserId}`);
+  // Caja simple (15 dic 2026): la tabla real no tiene columna de
+  // pagado, así que el cobro vive en el mismo marcador, sin SQL.
+  // `pago=` sigue siendo la forma que eligió el cliente al pedir;
+  // `cobro=` es la forma REAL con la que el negocio cobró (pueden
+  // diferir) y `recibido=` el efectivo que entregó el cliente para
+  // derivar el cambio. Sin terminal ni cobro en línea: «tarjeta»
+  // aquí solo es registro manual de un cobro ya hecho fuera.
+  if (paid) {
+    parts.push('pagado=1');
+    if (paidMethod) parts.push(`cobro=${paidMethod}`);
+    if (paidMethod === 'efectivo' && cashReceived !== null && cashReceived !== undefined
+      && Number.isFinite(Number(cashReceived))) {
+      parts.push(`recibido=${Math.round(Number(cashReceived) * 100) / 100}`);
+    }
+  }
   // Borrado por el negocio cuando la RLS no permite DELETE (ver
   // deleteOwnerOrder): la fila queda oculta en panel/corte/badge/
   // clientes/Mis pedidos, sin contar en nada.
@@ -184,7 +202,64 @@ export function normalizeOrderRow(row) {
     // SQL (la columna no existe y PostgREST no la devuelve).
     folio: realOrderFolio(row),
     deleted: meta.borrado === '1',
+    // Caja: pagado es marca aparte del estado (un pedido puede
+    // estar entregado y pendiente, o pagado y en preparación).
+    paid: meta.pagado === '1',
+    paid_method: ['efectivo', 'transferencia', 'tarjeta'].includes(meta.cobro)
+      ? meta.cobro : null,
+    cash_received: meta.recibido !== undefined && Number.isFinite(Number(meta.recibido))
+      ? Math.round(Number(meta.recibido) * 100) / 100 : null,
     notes,
+  };
+}
+
+// Forma con la que se cobró de verdad: la del marcador `cobro=` y,
+// si un pagado viejo no la trae, la que el cliente eligió al pedir.
+export function collectedMethodOf(order) {
+  if (!order?.paid) return null;
+  if (['efectivo', 'transferencia', 'tarjeta'].includes(order.paid_method)) {
+    return order.paid_method;
+  }
+  if (['efectivo', 'transferencia', 'tarjeta'].includes(order.payment_method)) {
+    return order.payment_method;
+  }
+  return 'sin_pago';
+}
+
+const emptyCollectionBucket = () => ({ orders: 0, sales: 0 });
+
+// Cobrado vs pendiente por cobrar de un conjunto de pedidos (corte
+// diario/semanal): cancelados y borrados fuera, siempre. Lo cobrado
+// se desglosa por la forma REAL de cobro; lo pendiente es un solo
+// total (todavía no se sabe con qué pagarán).
+export function summarizeOrderCollection(orders = []) {
+  const collected = {
+    efectivo: emptyCollectionBucket(),
+    transferencia: emptyCollectionBucket(),
+    tarjeta: emptyCollectionBucket(),
+    sin_pago: emptyCollectionBucket(),
+  };
+  let collectedOrders = 0;
+  let collectedSales = 0;
+  let pendingCollectionOrders = 0;
+  let pendingCollectionSales = 0;
+  (orders || []).forEach((o) => {
+    if (!o || o.deleted || o.status === 'cancelado') return;
+    const total = Math.round((Number(o.total) || 0) * 100) / 100;
+    if (o.paid) {
+      const bucket = collected[collectedMethodOf(o)] || collected.sin_pago;
+      bucket.orders += 1;
+      bucket.sales = Math.round((bucket.sales + total) * 100) / 100;
+      collectedOrders += 1;
+      collectedSales = Math.round((collectedSales + total) * 100) / 100;
+    } else {
+      pendingCollectionOrders += 1;
+      pendingCollectionSales = Math.round((pendingCollectionSales + total) * 100) / 100;
+    }
+  });
+  return {
+    collected, collectedOrders, collectedSales,
+    pendingCollectionOrders, pendingCollectionSales,
   };
 }
 
@@ -452,6 +527,9 @@ export async function deleteOwnerOrder(db, order, now = new Date()) {
       clientToken: order.client_token || null,
       customerUserId: order.customer_user_id || null,
       deleted: true,
+      paid: !!order.paid,
+      paidMethod: order.paid_method || null,
+      cashReceived: order.cash_received ?? null,
     });
     const cleanNotes = cleanText(order.notes, 500);
     const rows = await db.patch(MENU_ORDERS_TABLE, order.id, {
@@ -482,6 +560,64 @@ export async function updateOrderStatus(db, order, nextStatus, now = new Date())
     ...order,
     ...(saved ? normalizeOrderRow(saved) : {}),
     status: nextStatus,
+    updated_at: stamp,
+  };
+}
+
+// Caja simple: marcar/desmarcar pagado reescribiendo SOLO el
+// marcador de notes (columna real) + updated_at, con el mismo
+// permiso UPDATE que cambiar estados. Se preserva todo el marcador
+// anterior (pago elegido, tipo, moneda, token, cliente) y las notas
+// del cliente. En efectivo, lo recibido no puede ser menor que el
+// total: eso no es un cobro completo y se rechaza antes de tocar
+// la base. Limitación honesta del marcador: si dos dispositivos
+// cobran el mismo pedido a la vez, gana el último guardado.
+export async function updateOrderPayment(db, order, {
+  paid = true, method = null, cashReceived = null,
+} = {}, now = new Date()) {
+  if (!order?.id) throw new Error('Pedido no válido');
+  const total = round2(order.total);
+  const safeMethod = ['efectivo', 'transferencia', 'tarjeta'].includes(method)
+    ? method : null;
+  if (paid && !safeMethod) throw new Error('Forma de pago no válida');
+  let safeReceived = null;
+  if (paid && safeMethod === 'efectivo') {
+    safeReceived = cashReceived === null || cashReceived === undefined
+      ? total : round2(cashReceived);
+    if (!Number.isFinite(safeReceived) || safeReceived < total) {
+      throw new Error('El efectivo recibido es menor que el total');
+    }
+  }
+  const meta = buildOrderMetaNote({
+    paymentMethod: order.payment_method || null,
+    orderType: order.order_type || null,
+    currency: order.currency || null,
+    clientToken: order.client_token || null,
+    customerUserId: order.customer_user_id || null,
+    deleted: !!order.deleted,
+    paid: !!paid,
+    paidMethod: paid ? safeMethod : null,
+    cashReceived: safeReceived,
+  });
+  const cleanNotes = cleanText(order.notes, 500);
+  const stamp = now.toISOString();
+  const rows = await db.patch(MENU_ORDERS_TABLE, order.id, {
+    notes: cleanNotes ? `${meta}\n${cleanNotes}` : meta,
+    updated_at: stamp,
+  });
+  const saved = Array.isArray(rows) ? rows[0] : rows;
+  const normalized = saved ? normalizeOrderRow(saved) : null;
+  // Si la fila que vuelve no trae el cobro pedido, no se anuncia
+  // guardado (mismo criterio que agotar productos).
+  if (normalized && normalized.paid !== !!paid) {
+    throw new Error('No se guardó el cobro');
+  }
+  return {
+    ...order,
+    ...(normalized || {}),
+    paid: !!paid,
+    paid_method: paid ? safeMethod : null,
+    cash_received: safeReceived,
     updated_at: stamp,
   };
 }
