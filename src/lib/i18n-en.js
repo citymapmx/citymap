@@ -1688,7 +1688,7 @@ export const EN_TRANSLATIONS = {
     "pedidos_estado_error": "The order could not be updated, try again",
     "volver": "Back",
     "pedidos_menu": "Menu",
-    "pedidos_menu_desc": "Mark a product as sold out and it will stop showing on your menu until you turn it back on.",
+    "pedidos_menu_desc": "Mark a product as sold out and it will show as \u201cSold out\u201d on your menu, with ordering disabled, until you turn it back on.",
     "pedidos_menu_agotado": "Sold out",
     "pedidos_menu_disponible": "Available",
     "pedidos_menu_buscar": "Search your menu",

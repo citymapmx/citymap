@@ -195,7 +195,7 @@ describe('esenciales: cableado', () => {
     expect(store).toContain('offHours={offHours || orderingBlocked}');
     expect(store).toContain('showOffHoursNotice={showBlockedNotice}');
     const modal = read('../components/store/ProductModal.jsx');
-    expect(modal).toContain('disabled={orderingBlocked}');
+    expect(modal).toContain('disabled={orderingBlocked || soldOut}');
     const cart = read('../components/store/CartDrawer.jsx');
     expect(cart).toContain('const closed = closedMessage();');
     // La guarda va antes de guardar al panel / abrir WhatsApp.

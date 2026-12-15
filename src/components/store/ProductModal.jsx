@@ -50,6 +50,9 @@ export default function ProductModal({ product, businessId, onClose, T, menuInte
   }, [limitNotice]);
 
   if (!product) return null;
+  // Agotado (14 dic 2026): la fila ya no abre este modal, pero si se
+  // llega por una promo o un estado viejo, tampoco se puede pedir.
+  const soldOut = product.is_available === false;
 
   // Collapse previous multi-select group if the user already made valid selections in it and moved to another group
   const collapsePreviousActiveGroupIfReady = (nextGroupId, currentSelections) => {
@@ -67,7 +70,7 @@ export default function ProductModal({ product, businessId, onClose, T, menuInte
   };
 
   const handleOptionChange = (opt, valueObj, isMultiple) => {
-    if (menuIntent === 'local') return;
+    if (menuIntent === 'local' || soldOut) return;
     const optionId = opt.id;
     const rules = getOptionRules(opt);
 
@@ -125,9 +128,8 @@ export default function ProductModal({ product, businessId, onClose, T, menuInte
   };
 
   const handleAdd = () => {
-    // Cerrado con horario publicado: no se agrega (el menú se ve,
-    // pero no se puede pedir hasta que abra).
-    if (orderingBlocked) return;
+    // Cerrado con horario publicado o producto agotado: no se agrega.
+    if (orderingBlocked || soldOut) return;
     // Validate all option groups (min and max rules)
     const errors = [];
     const invalidIds = [];
@@ -564,7 +566,7 @@ export default function ProductModal({ product, businessId, onClose, T, menuInte
         )}
 
         {/* Quantity */}
-        {menuIntent !== 'local' && (
+        {menuIntent !== 'local' && !soldOut && (
           <div style={{ padding: '16px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20 }}>
             <div style={{ fontSize: 14, fontWeight: 800, color: '#5A6872', letterSpacing: 0.5 }}>CANTIDAD</div>
             <div style={{ display: 'flex', alignItems: 'center', background: '#F5F6F8', borderRadius: 20, padding: 4 }}>
@@ -587,7 +589,12 @@ export default function ProductModal({ product, businessId, onClose, T, menuInte
           paddingBottom: 'max(14px, env(safe-area-inset-bottom))',
           zIndex: 10
         }}>
-          {orderingBlocked && (
+          {soldOut && (
+            <div role="status" style={{ fontSize: 14, fontWeight: 700, color: '#991B1B', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 12, padding: '10px 12px', marginBottom: 12, lineHeight: 1.45 }}>
+              {t('pedidos_menu_agotado', 'Agotado')}
+            </div>
+          )}
+          {orderingBlocked && !soldOut && (
             <div role="status" style={{ fontSize: 14, fontWeight: 700, color: '#92400E', background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 12, padding: '10px 12px', marginBottom: 12, lineHeight: 1.45 }}>
               {t('pedido_cerrado_titulo', 'Cerrado ahora, no se pueden hacer pedidos')}
               {closedStatusText ? `. ${closedStatusText}` : ''}
@@ -595,18 +602,18 @@ export default function ProductModal({ product, businessId, onClose, T, menuInte
           )}
           <button
             onClick={handleAdd}
-            disabled={orderingBlocked}
-            aria-disabled={orderingBlocked || undefined}
+            disabled={orderingBlocked || soldOut}
+            aria-disabled={orderingBlocked || soldOut || undefined}
             style={{
               width: '100%',
-              background: orderingBlocked ? '#A1A1AA' : '#18181B',
+              background: (orderingBlocked || soldOut) ? '#A1A1AA' : '#18181B',
               color: '#fff', 
               border: 'none', 
               borderRadius: 16, 
               padding: '16px 20px', 
               fontSize: 16, 
               fontWeight: 700, 
-              cursor: orderingBlocked ? 'not-allowed' : 'pointer',
+              cursor: (orderingBlocked || soldOut) ? 'not-allowed' : 'pointer',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
@@ -617,7 +624,7 @@ export default function ProductModal({ product, businessId, onClose, T, menuInte
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <Icon name="shopping-cart" size={20} color="#fff" />
-              <span>{orderingBlocked ? t('pedido_cerrado_corto', 'Cerrado ahora') : 'Agregar al carrito'}</span>
+              <span>{soldOut ? t('pedidos_menu_agotado', 'Agotado') : orderingBlocked ? t('pedido_cerrado_corto', 'Cerrado ahora') : 'Agregar al carrito'}</span>
             </div>
             <div style={{ fontSize: 16, fontWeight: 800 }}>
               {finalTotal > 0 

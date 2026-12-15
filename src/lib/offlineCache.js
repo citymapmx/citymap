@@ -302,6 +302,35 @@ export const saveMenuCategoryProducts = (bizId, categoryId, products, nowMs = Da
   return ok;
 };
 
+// Agotar/reactivar desde Pedidos (14 dic 2026, Barbarella): el dueño
+// marca Pasta Amatriciana agotada y su propio teléfono seguía
+// sirviendo el menú guardado (TTL 30 min) con el producto normal y
+// botón +. Al guardar se parchea SOLO ese producto en el árbol
+// guardado, sin tocar los sellos savedAt: el resto del menú no se
+// rejuvenece y revalida cuando le tocaba, pero este producto ya
+// pinta agotado al reabrir. Sin árbol guardado no hay nada que
+// parchear (la invalidación de React Query trae el dato fresco).
+export const updateMenuCacheProductAvailability = (bizId, productId, isAvailable) => {
+  if (!bizId || !productId) return false;
+  const tree = readMenuCache(bizId);
+  if (!tree) return false;
+  let changed = false;
+  const nextTree = tree.map((cat) => {
+    if (!Array.isArray(cat?.store_products)) return cat;
+    let catChanged = false;
+    const products = cat.store_products.map((product) => {
+      if (product?.id !== productId || product.is_available === isAvailable) return product;
+      catChanged = true;
+      return { ...product, is_available: isAvailable };
+    });
+    if (!catChanged) return cat;
+    changed = true;
+    return { ...cat, store_products: products };
+  });
+  if (!changed) return false;
+  return safeSetItem(`${OFFLINE_MENU_PREFIX}${bizId}`, JSON.stringify(nextTree));
+};
+
 // ── Entradas SWR del menú (opción B) ────────────────────────────────
 // Cada una devuelve { data, savedAt } o null si no hay nada guardado
 // que pintar. savedAt 0 = sin sello: se pinta y se revalida.
