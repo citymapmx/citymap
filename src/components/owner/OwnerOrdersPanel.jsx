@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import Icon from '../ui/Icon.jsx';
 import { sb } from '../../lib/supabase.js';
@@ -31,7 +32,9 @@ import {
   buildShiftSummaryText, closeOwnerShift, countPendingOrders,
   openOwnerShift, readOwnerShift, summarizeShiftOrders, writeOwnerShift,
 } from '../../lib/ownerShift.js';
-import { buildOrderTicketLines } from '../../lib/orderTicket.js';
+import {
+  buildOrderTicketLines, ORDER_TICKET_PRINT_CSS, TICKET_PRINT_BODY_CLASS,
+} from '../../lib/orderTicket.js';
 
 // Panel de pedidos y clientes del negocio (14 dic 2026, Jonathan):
 // vive en Mi Perfil → Mi Negocio y solo lo abre el dueño (o admin).
@@ -468,14 +471,55 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
   };
 
   // ── Ticket y borrado del pedido ────────────────────────────────
-  // Imprimir: se pinta el ticket en la vista @media print (58/80 mm)
-  // y se abre la hoja de imprimir del sistema. Sin Bluetooth/ESC-POS.
+  // Imprimir SOLO el ticket (14 dic 2026, Jonathan, Android): el
+  // ticket va por portal como hijo directo de document.body y,
+  // mientras dura la impresión, el body lleva cg-printing-ticket;
+  // el CSS @media print (orderTicket.js) oculta todo lo demás
+  // (#root con Mi Perfil, pie y navegación incluidos) y deja el
+  // ticket en negro sólido, una página. Sin Bluetooth/ESC-POS.
+  // La clase se quita en afterprint —nunca justo tras window.print(),
+  // porque en Android la vista previa se genera de forma asíncrona y
+  // quitarla antes puede regenerarla con toda la página— y con un
+  // respaldo largo por si afterprint no llega (WebView); en pantalla
+  // la clase no hace nada, solo actúa en @media print.
+  const printCleanupRef = useRef(null);
+  const finishPrintTicket = useCallback(() => {
+    if (printCleanupRef.current) {
+      window.removeEventListener('afterprint', printCleanupRef.current.onAfterPrint);
+      clearTimeout(printCleanupRef.current.timer);
+      printCleanupRef.current = null;
+    }
+    document.body.classList.remove(TICKET_PRINT_BODY_CLASS);
+    setTicketOrder(null);
+  }, []);
+  // Si el panel se cierra con la impresión en curso, no dejar la
+  // clase puesta en el body.
+  useEffect(() => () => {
+    if (printCleanupRef.current) {
+      window.removeEventListener('afterprint', printCleanupRef.current.onAfterPrint);
+      clearTimeout(printCleanupRef.current.timer);
+      printCleanupRef.current = null;
+    }
+    document.body.classList.remove(TICKET_PRINT_BODY_CLASS);
+  }, []);
+
   const printTicket = (order) => {
     setTicketOrder(order);
+    // Esperar a que React pinte el portal del ticket en el body.
     setTimeout(() => {
       try {
+        if (printCleanupRef.current) {
+          window.removeEventListener('afterprint', printCleanupRef.current.onAfterPrint);
+          clearTimeout(printCleanupRef.current.timer);
+        }
+        const onAfterPrint = () => finishPrintTicket();
+        const timer = setTimeout(finishPrintTicket, 5 * 60 * 1000);
+        printCleanupRef.current = { onAfterPrint, timer };
+        window.addEventListener('afterprint', onAfterPrint);
+        document.body.classList.add(TICKET_PRINT_BODY_CLASS);
         window.print();
       } catch {
+        finishPrintTicket();
         toast$?.(t('pedidos_ticket_error', 'No se pudo abrir la impresión, inténtalo de nuevo'));
       }
     }, 60);
@@ -861,29 +905,23 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
         background: dark ? '#18181B' : '#F4F4F5',
       }}
     >
-      {/* Ticket térmico 58/80 mm: oculto en pantalla; al imprimir
-          solo sale él, negro sobre blanco, sin navegación. */}
-      <style>{`
-        .cg-ticket-print { display: none; }
-        @media print {
-          @page { size: 80mm auto; margin: 4mm; }
-          .cg-owner-panel { position: static !important; overflow: visible !important; background: #fff !important; }
-          .cg-owner-panel-main { display: none !important; }
-          .cg-ticket-print {
-            display: block; width: 72mm; margin: 0 auto; color: #000;
-            background: #fff; font-family: ui-monospace, Menlo, monospace;
-            font-size: 12px; line-height: 1.45;
-          }
-        }
-      `}</style>
-      {ticketOrder && (
+      {/* Ticket térmico 58/80 mm: oculto en pantalla. Al imprimir,
+          el CSS oculta todo hijo del body que no sea el ticket
+          (la app entera, no solo este panel) y el ticket sale solo,
+          negro sólido sobre blanco, en una página. */}
+      <style>{ORDER_TICKET_PRINT_CSS}</style>
+      {/* Portal a document.body: el ticket tiene que ser hermano de
+          #root para que el CSS de impresión pueda ocultar la app y
+          dejar solo el ticket, venga el panel de Mi Perfil o de
+          admin. Dentro del panel salía al final de 3 páginas. */}
+      {ticketOrder && createPortal(
         <div className="cg-ticket-print" aria-hidden="true">
           {buildOrderTicketLines(ticketOrder, {
             bizName: biz?.name || '',
             currency: ticketOrder.currency || currency,
             lang, timeZone, labels: ticketLabels(ticketOrder),
           }).map((line, i) => (line.sep ? (
-            <div key={i} style={{ borderTop: '1px dashed #000', margin: '6px 0' }} />
+            <div key={i} style={{ borderTop: '1.5px dashed #000', margin: '6px 0' }} />
           ) : (
             <div
               key={i}
@@ -891,8 +929,11 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                 display: 'flex',
                 justifyContent: line.center ? 'center' : line.right ? 'space-between' : 'flex-start',
                 gap: 8, textAlign: line.center ? 'center' : 'left',
-                fontWeight: line.bold ? 800 : 400,
-                fontSize: line.big ? 16 : 12,
+                // Negro sólido y nítido: nada de peso 400 fino que
+                // en la vista previa de Android se veía pálido.
+                color: '#000',
+                fontWeight: line.bold ? 800 : 600,
+                fontSize: line.big ? 17 : 13,
                 wordBreak: 'break-word',
               }}
             >
@@ -900,7 +941,8 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
               {line.right && <span style={{ flexShrink: 0 }}>{line.right}</span>}
             </div>
           )))}
-        </div>
+        </div>,
+        document.body,
       )}
       <div className="cg-owner-panel-main" style={{ maxWidth: 640, margin: '0 auto', paddingBottom: 40 }}>
         <div style={{

@@ -70,6 +70,55 @@ export function buildOrderTicketLines(order, {
   return lines;
 }
 
+// Impresión SOLO del ticket (14 dic 2026, Jonathan, Android): la
+// primera versión (#765) solo ocultaba el interior del panel
+// (.cg-owner-panel-main), pero el panel vive junto a #root en el
+// body: Mi Perfil, el pie CITYMAP y la navegación inferior seguían
+// imprimiéndose (3 páginas) y el ticket salía al final, pequeño y
+// pálido. Arreglo: el ticket se monta con portal como hijo directo
+// de document.body y, solo mientras se imprime, el body lleva la
+// clase cg-printing-ticket; en @media print todo hijo del body que
+// no sea el ticket se oculta con display:none (sin alto residual,
+// sin páginas extra) y el ticket va en negro sólido sobre blanco,
+// con print-color-adjust exact para que Android/iOS no lo aclaren.
+export const TICKET_PRINT_BODY_CLASS = 'cg-printing-ticket';
+
+export const ORDER_TICKET_PRINT_CSS = `
+  .cg-ticket-print { display: none; }
+  @media print {
+    @page { size: 80mm auto; margin: 4mm; }
+    html:has(> body.${TICKET_PRINT_BODY_CLASS}) {
+      height: auto !important; min-height: 0 !important;
+      background: #fff !important; overflow: visible !important;
+    }
+    body.${TICKET_PRINT_BODY_CLASS} {
+      margin: 0 !important; padding: 0 !important;
+      height: auto !important; min-height: 0 !important;
+      background: #fff !important; overflow: visible !important;
+    }
+    body.${TICKET_PRINT_BODY_CLASS} > *:not(.cg-ticket-print) {
+      display: none !important;
+    }
+    body.${TICKET_PRINT_BODY_CLASS} .cg-ticket-print {
+      display: block !important; position: static !important;
+      width: 72mm; max-width: 100%; margin: 0 auto; padding: 0;
+      box-sizing: border-box; color: #000 !important;
+      background: #fff !important; opacity: 1 !important;
+      visibility: visible !important; transform: none !important;
+      filter: none !important;
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 13px; font-weight: 600; line-height: 1.45;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+    body.${TICKET_PRINT_BODY_CLASS} .cg-ticket-print * {
+      color: #000 !important; background: transparent !important;
+      opacity: 1 !important; visibility: visible !important;
+      text-shadow: none !important;
+      -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    }
+  }
+`;
+
 export function buildOrderTicketText(order, options = {}) {
   return buildOrderTicketLines(order, options)
     .map((line) => (line.sep
