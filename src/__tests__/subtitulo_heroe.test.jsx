@@ -4,22 +4,22 @@
 // - 8 dic 2026: saludo y subtítulo con la HORA LOCAL DE LA CIUDAD, no
 //   la del teléfono (captura de Barcelona).
 // - 14 dic 2026, noche (Jonathan: «Tiene toda la tarde esa frase,
-//   necesito que esté cambiando»): máximo 2 frases por ciudad por
-//   franja horaria, recomendación según la hora, alternando cada 6 s
-//   mientras la píldora está visible. Antes rotaba por día y un pool
-//   por clima pisaba la franja; el clima ya va junto al buscador y no
+//   necesito que esté cambiando» y «Yo diría que cada vez que entres
+//   al inicio»): máximo 2 frases por ciudad por franja horaria,
+//   recomendación según la hora, alternando en cada entrada al
+//   inicio y sin temporizador. Antes rotaba por día y un pool por
+//   clima pisaba la franja; el clima ya va junto al buscador y no
 //   elige la frase. La frase no es tocable.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   CITY_SUBTITLE_POOLS,
   HERO_SUBTITLE_POOLS,
-  HERO_SUBTITLE_ROTATION_MS,
   HERO_SUBTITLE_SLOTS,
   getHeroGreeting,
   getHeroSubtitle,
   heroSubtitleSlot,
-  pickRotated,
+  nextHeroSubtitleIndexOnEntry,
 } from '../lib/heroSubtitle.js';
 import { TRANSLATIONS } from '../lib/i18n.js';
 import { EN_TRANSLATIONS } from '../lib/i18n-en.js';
@@ -107,42 +107,44 @@ describe('de noche nunca se habla de desayuno ni de empezar el día', () => {
   });
 });
 
-describe('rotación frecuente: alterna cada 6 segundos, no por día', () => {
-  it('dentro del bloque de 6 s es estable; al siguiente, la otra frase', () => {
+describe('cambio al entrar al inicio, sin temporizador', () => {
+  it('sin entrar de nuevo la frase es estable: el tiempo solo no la cambia', () => {
     const base = at(13, 17, 0, 0);
     const primera = getHeroSubtitle(tEs, base, { citySlug: 'tepic' });
-    expect(getHeroSubtitle(tEs, new Date(base.getTime() + 1000), { citySlug: 'tepic' })).toBe(primera);
-    const segunda = getHeroSubtitle(tEs, new Date(base.getTime() + HERO_SUBTITLE_ROTATION_MS), { citySlug: 'tepic' });
-    expect(segunda).not.toBe(primera);
-    expect(CITY_SUBTITLE_POOLS.tepic.tarde.map((e) => e.es)).toContain(segunda);
-    expect(getHeroSubtitle(tEs, new Date(base.getTime() + 2 * HERO_SUBTITLE_ROTATION_MS), { citySlug: 'tepic' })).toBe(primera);
+    expect(getHeroSubtitle(tEs, new Date(base.getTime() + 6000), { citySlug: 'tepic' })).toBe(primera);
+    expect(getHeroSubtitle(tEs, new Date(base.getTime() + 90 * 60 * 1000), { citySlug: 'tepic' })).toBe(primera);
   });
 
-  it('en una tarde se ven las 2 frases de la franja, no una sola', () => {
-    const vistas = new Set();
-    for (let s = 0; s < 60; s += 6) {
-      vistas.add(getHeroSubtitle(tEs, new Date(at(13, 17).getTime() + s * 1000), { citySlug: 'guadalajara' }));
+  it('al re-entrar alterna entre las 2 de la franja, también tras recargar', () => {
+    const data = new Map();
+    const storage = {
+      getItem: (k) => (data.has(k) ? data.get(k) : null),
+      setItem: (k, v) => data.set(k, String(v)),
+    };
+    const entrada = () => getHeroSubtitle(tEs, at(13, 17), {
+      citySlug: 'tepic',
+      slot: 'tarde',
+      phraseIndex: nextHeroSubtitleIndexOnEntry({ citySlug: 'tepic', slot: 'tarde', storage }),
+    });
+    const vistas = [entrada(), entrada(), entrada()];
+    for (const frase of vistas) {
+      expect(CITY_SUBTITLE_POOLS.tepic.tarde.map((e) => e.es)).toContain(frase);
     }
-    expect(vistas.size).toBe(2);
+    expect(vistas[1]).not.toBe(vistas[0]);
+    expect(vistas[2]).toBe(vistas[0]);
   });
 
-  it('pickRotated alterna por bloque y tolera listas vacías', () => {
-    const pool = HERO_SUBTITLE_POOLS.tarde;
-    const base = at(13, 17);
-    expect(pickRotated(pool, new Date(base.getTime() + HERO_SUBTITLE_ROTATION_MS), 'x')).not.toBe(pickRotated(pool, base, 'x'));
-    expect(pickRotated([], base, 'x')).toBeNull();
-    expect(pickRotated(null, base, 'x')).toBeNull();
-  });
-
-  it('HomeHero alterna con intervalo solo visible, sin aleatorio ni frase tocable', () => {
+  it('HomeHero entra por isBackground, sin intervalo ni aleatorio ni frase tocable', () => {
     const src = read('../components/home/HomeHero.jsx');
     expect(src).toContain('getHeroSubtitle');
-    expect(src).toContain('HERO_SUBTITLE_ROTATION_MS');
-    expect(src).toContain('setInterval');
-    expect(src).toContain('IntersectionObserver');
+    expect(src).toContain('nextHeroSubtitleIndexOnEntry');
+    expect(src).toContain('isBackground');
+    expect(src).not.toContain('setInterval');
+    expect(src).not.toContain('HERO_SUBTITLE_ROTATION_MS');
     expect(src).toContain('pointerEvents: "none"');
     expect(src).not.toContain('Math.random');
     expect(src).not.toContain('home_hero_msg_');
+    expect(read('../views/HomeView.jsx')).toContain('isBackground={isBackground}');
   });
 });
 
@@ -237,6 +239,6 @@ describe('subtítulo en píldora negra translúcida, no tocable', () => {
     expect(src).toContain('boxSizing: "border-box"');
     expect(src).toContain('pointerEvents: "none"');
     expect(src).toContain('cursor: "default"');
-    expect(src).toMatch(/<p ref=\{pillRef\}/);
+    expect(src).toMatch(/<p style=\{\{ margin: "8px auto 0 auto"/);
   });
 });

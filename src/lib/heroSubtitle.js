@@ -16,15 +16,19 @@
 // franja + 2 por clima) y la rotación era por DÍA, por eso la misma
 // frase duraba toda la tarde.
 //
-// Rotación frecuente: las 2 frases de la franja se alternan cada
-// HERO_SUBTITLE_ROTATION_MS (6 s) mientras la píldora está visible
-// (HomeHero pausa el intervalo fuera de pantalla, en búsqueda y con
-// «Reducir movimiento»). El índice sale del reloj (bloque de 6 s) con
-// un desfase estable por ciudad+franja, sin aleatorio: al volver al
-// inicio en otro momento puede empezar por la otra frase, y en cada
-// render dentro del mismo bloque sale la misma. 6 s da tiempo a
-// leerla y se nota que cambia sin distraer; es un solo texto que
-// cambia, sin re-renders del resto del inicio.
+// Cambio al entrar (corrección de Jonathan la misma noche: «Yo
+// diría que cada vez que entres al inicio», no cada 6 segundos como
+// salió la primera versión): SIN temporizador, la frase no cambia
+// mientras se mira el inicio. Cada entrada alterna a la otra frase
+// de las 2 de la ciudad+franja: HomeHero detecta la entrada (primer
+// montaje y cada regreso al inicio keep-alive, que queda montado en
+// fondo al salir a otra sección o abrir una ficha) y pide el
+// siguiente índice con nextHeroSubtitleIndexOnEntry. La última frase
+// mostrada por ciudad+franja se guarda en localStorage, así la
+// alternancia sobrevive recargas y reaperturas y nunca se repite la
+// misma dos entradas seguidas en la misma ciudad+franja. Si cambia
+// la ciudad o la franja, manda el pool nuevo (también alternando
+// contra su última frase mostrada).
 //
 // El clima ya NO elige la frase (antes un pool por condición pisaba
 // la franja): el clima se lee junto al buscador y la frase es la
@@ -38,7 +42,9 @@
 import { resolveCityLocalParts } from './delDia.js';
 export const HERO_SUBTITLE_SLOTS = ['madrugada', 'manana', 'mediodia', 'tarde', 'noche'];
 export const HERO_SUBTITLE_MAX_LENGTH = 34;
-export const HERO_SUBTITLE_ROTATION_MS = 6000;
+// Última frase mostrada por ciudad+franja ({ 'guadalajara:tarde': 1 }),
+// para alternar en la siguiente entrada aunque se recargue la app.
+export const HERO_SUBTITLE_LAST_STORAGE_KEY = 'cg_hero_subtitle_last_v1';
 
 // Cada entrada es { key, es }: la clave i18n y el texto en español como
 // respaldo para t(key, fallback). Las traducciones en inglés viven en
@@ -177,42 +183,105 @@ export function normalizeCitySlug(slug) {
   return CITY_POOL_ALIASES[clean] || clean;
 }
 
-// Desfase estable por ciudad+franja: no todas las ciudades empiezan
-// por su frase nº 1 en el mismo bloque de 6 s.
+// Desfase estable por ciudad+franja para la PRIMERA frase (sin
+// historial guardado): no todas las ciudades empiezan por su frase
+// nº 1. Sin aleatorio y sin reloj: la misma llamada siempre da la
+// misma frase, así nada cambia solo mientras se mira el inicio.
 function seedOffset(text) {
   let hash = 0;
   for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
   return hash;
 }
 
-// Índice de rotación: bloque de HERO_SUBTITLE_ROTATION_MS del reloj.
-// Con 2 frases, cada bloque alterna a la otra; dentro del bloque, la
-// frase es estable en cada render.
-export function heroSubtitleRotationIndex(date, seedText) {
-  const time = date instanceof Date ? date.getTime() : Number(date);
-  const block = Number.isFinite(time) ? Math.floor(time / HERO_SUBTITLE_ROTATION_MS) : 0;
-  return block + seedOffset(seedText || '');
+// Franja de una fecha según la hora local de la ciudad (zona IANA u
+// offset del forecast; sin ninguno, la del dispositivo).
+export function heroSubtitleSlotAt(date = new Date(), { timezone, utcOffsetSeconds } = {}) {
+  return heroSubtitleSlot(resolveCityLocalParts({ timezone, utcOffsetSeconds }, date).hour);
 }
 
-export function pickRotated(list, date, seedText) {
-  if (!list || !list.length) return null;
-  const index = heroSubtitleRotationIndex(date, seedText);
-  return list[((index % list.length) + list.length) % list.length];
+// Pool de 2 frases de una ciudad+franja (el propio o el genérico).
+export function heroSubtitlePool(citySlug, slot) {
+  const slug = normalizeCitySlug(citySlug);
+  return CITY_SUBTITLE_POOLS[slug]?.[slot] || HERO_SUBTITLE_POOLS[slot] || HERO_SUBTITLE_POOLS.tarde;
+}
+
+// Clave de alternancia por ciudad+franja. Las ciudades sin pool
+// propio comparten frases genéricas, pero cada una alterna por su
+// cuenta: cambiar de ciudad no repite por culpa de la anterior.
+export function heroSubtitlePoolKey(citySlug, slot) {
+  return `${normalizeCitySlug(citySlug) || 'generica'}:${slot}`;
+}
+
+function defaultStorage() {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+// Respaldo en memoria de la sesión: si localStorage no está o falla
+// (modo privado, cuota), la alternancia sigue entre entradas de la
+// misma sesión; solo se pierde al recargar, sin romper nada.
+const memoryLastIndex = {};
+
+function readLastIndexMap(storage) {
+  try {
+    const parsed = JSON.parse(storage?.getItem(HERO_SUBTITLE_LAST_STORAGE_KEY) || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+// Siguiente frase al ENTRAR al inicio: la otra de las 2 de la
+// ciudad+franja, contra la última mostrada guardada. Se llama una
+// vez por entrada (HomeHero), nunca con temporizador. `storage` se
+// puede inyectar en tests; sin él manda localStorage + el respaldo
+// en memoria. Nunca lanza: sin guardado posible, alterna en memoria.
+export function nextHeroSubtitleIndexOnEntry({ citySlug, slot, storage } = {}) {
+  const pool = heroSubtitlePool(citySlug, slot);
+  if (pool.length <= 1) return 0;
+  const poolKey = heroSubtitlePoolKey(citySlug, slot);
+  const useMemory = storage === undefined;
+  const store = useMemory ? defaultStorage() : storage;
+  const saved = store ? readLastIndexMap(store) : {};
+  // En sesión manda la memoria (es lo último mostrado aunque el
+  // guardado haya fallado); al recargar, lo guardado.
+  const last = useMemory && Number.isInteger(memoryLastIndex[poolKey])
+    ? memoryLastIndex[poolKey]
+    : saved[poolKey];
+  const index = Number.isInteger(last)
+    ? (((last + 1) % pool.length) + pool.length) % pool.length
+    : seedOffset(poolKey) % pool.length;
+  if (useMemory) memoryLastIndex[poolKey] = index;
+  if (store) {
+    try {
+      store.setItem(HERO_SUBTITLE_LAST_STORAGE_KEY, JSON.stringify({ ...saved, [poolKey]: index }));
+    } catch {
+      // Sin cuota o en modo privado queda el respaldo en memoria.
+    }
+  }
+  return index;
 }
 
 // Subtítulo del héroe para una fecha/hora. `t` es la función de
 // traducción t(clave, respaldo). `opts`: { timezone, utcOffsetSeconds }
-// para la hora local de la ciudad y { citySlug } para las frases con
-// identidad de la ciudad. La franja sale de la hora local de la
-// ciudad y la frase alterna cada 6 s entre las 2 de esa franja (ver
-// arriba). `weather` y `cityName` se aceptan por compatibilidad con
-// la llamada de HomeHero, pero ya no eligen la frase: el clima va
-// junto al buscador y el nombre ya va en el saludo.
-export function getHeroSubtitle(t, date = new Date(), { timezone, utcOffsetSeconds, citySlug } = {}) {
-  const parts = resolveCityLocalParts({ timezone, utcOffsetSeconds }, date);
-  const slot = heroSubtitleSlot(parts.hour);
-  const slug = normalizeCitySlug(citySlug);
-  const pool = CITY_SUBTITLE_POOLS[slug]?.[slot] || HERO_SUBTITLE_POOLS[slot];
-  const entry = pickRotated(pool, date, `${slug || 'generica'}:${slot}`);
+// para la hora local de la ciudad, { citySlug } para las frases con
+// identidad de la ciudad, { slot } para fijar la franja ya resuelta
+// (HomeHero la suscribe por firma) y { phraseIndex } con el índice
+// elegido al entrar (nextHeroSubtitleIndexOnEntry). Sin phraseIndex
+// sale la frase semilla de la ciudad+franja, estable: el paso del
+// tiempo por sí solo nunca cambia la frase. `weather` y `cityName`
+// se aceptan por compatibilidad con la llamada de HomeHero, pero ya
+// no eligen la frase: el clima va junto al buscador y el nombre ya
+// va en el saludo.
+export function getHeroSubtitle(t, date = new Date(), { timezone, utcOffsetSeconds, citySlug, slot, phraseIndex } = {}) {
+  const resolvedSlot = HERO_SUBTITLE_SLOTS.includes(slot) ? slot : heroSubtitleSlotAt(date, { timezone, utcOffsetSeconds });
+  const pool = heroSubtitlePool(citySlug, resolvedSlot);
+  const index = Number.isFinite(phraseIndex)
+    ? ((Math.trunc(phraseIndex) % pool.length) + pool.length) % pool.length
+    : seedOffset(heroSubtitlePoolKey(citySlug, resolvedSlot)) % pool.length;
+  const entry = pool[index];
   return t(entry.key, entry.es);
 }

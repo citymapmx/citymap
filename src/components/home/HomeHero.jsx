@@ -9,7 +9,7 @@ import { SRCSET_CARD } from '../../lib/utils.js';
 import { Sk } from '../ui/Skeleton.jsx';
 import Icon from '../ui/Icon.jsx';
 import MiniRouletteWheel from './MiniRouletteWheel.jsx';
-import { getHeroGreeting, getHeroSubtitle, HERO_SUBTITLE_ROTATION_MS } from '../../lib/heroSubtitle.js';
+import { getHeroGreeting, getHeroSubtitle, heroSubtitlePoolKey, heroSubtitleSlotAt, nextHeroSubtitleIndexOnEntry } from '../../lib/heroSubtitle.js';
 import { hasHomeTopBar, HOME_TOP_BAR_HEIGHT } from '../../lib/homeTopBar.js';
 import WeatherWidget from './WeatherWidget.jsx';
 import useTimeStore from '../../store/useTimeStore.js';
@@ -53,7 +53,8 @@ export const HERO_PHOTO_DISSOLVE_HEIGHT = 84;
 export default memo(function HomeHero({
   dark, T, t, search, setSearch,
   locating, detectCity, userCoords, dbReady, cats, activeCat, setActiveCat,
-  activeCity, city, haptic, detectedTown, cities, onSurprise, navigate, cityImg
+  activeCity, city, haptic, detectedTown, cities, onSurprise, navigate, cityImg,
+  isBackground = false
 }) {
   const routerNavigate = useNavigate();
   // Hoja «Todas las categorías» del chip «Más» (variante 12, 6 dic
@@ -196,33 +197,61 @@ export default memo(function HomeHero({
   const greeting = useTimeStore(s => getHeroGreeting(t, s.now, { timezone: cityTimezone, utcOffsetSeconds: cityClock.utcOffsetSeconds }));
 
   // Frase de la píldora (14 dic 2026, noche, Jonathan: «Tiene toda la
-  // tarde esa frase, necesito que esté cambiando»): máximo 2 frases
-  // por ciudad por franja horaria, recomendación según la hora local
-  // de la ciudad (src/lib/heroSubtitle.js), alternando cada 6 s
-  // mientras la píldora está visible. Antes rotaba por día y la misma
-  // frase duraba toda la tarde. El intervalo es local a este
-  // componente: solo cambia el texto de la píldora, sin repintar el
-  // resto del inicio; se pausa fuera de pantalla, en búsqueda, con la
-  // app tapada y con «Reducir movimiento». El clima sigue llegando
-  // por onWeather pero ya no elige la frase (va junto al buscador).
-  const [phraseNow, setPhraseNow] = React.useState(() => new Date());
-  const contextMessage = getHeroSubtitle(t, phraseNow, { timezone: cityTimezone, utcOffsetSeconds: cityClock.utcOffsetSeconds, weather, citySlug: activeCity, cityName });
-  const pillRef = React.useRef(null);
-  const [pillVisible, setPillVisible] = React.useState(true);
-  useEffect(() => {
-    if (search || !pillRef.current || typeof IntersectionObserver === 'undefined') return undefined;
-    const observer = new IntersectionObserver((entries) => setPillVisible(entries[0].isIntersecting));
-    observer.observe(pillRef.current);
-    return () => observer.disconnect();
-  }, [search]);
-  useEffect(() => {
-    if (search || !pillVisible) return undefined;
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
-    const id = setInterval(() => { if (!document.hidden) setPhraseNow(new Date()); }, HERO_SUBTITLE_ROTATION_MS);
-    const onVisible = () => { if (!document.hidden) setPhraseNow(new Date()); };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVisible); };
-  }, [search, pillVisible]);
+  // tarde esa frase, necesito que esté cambiando» y, al ver la
+  // versión que alternaba cada 6 s, «Yo diría que cada vez que
+  // entres al inicio»): máximo 2 frases por ciudad por franja
+  // horaria, recomendación según la hora local de la ciudad
+  // (src/lib/heroSubtitle.js), SIN temporizador: la frase no cambia
+  // mientras se mira el inicio y alterna a la otra en cada entrada.
+  // La entrada se detecta con isBackground, la señal del keep-alive
+  // (AppRouter → HomeView → aquí): el inicio queda montado y oculto
+  // al salir a otra sección o abrir una ficha, así que «entrar» es
+  // el primer montaje visible y cada regreso isBackground
+  // true → false, no solo el arranque de la app. La última frase por
+  // ciudad+franja se guarda en localStorage (lib), así que también
+  // alterna tras recargar o reabrir y nunca se repite dos entradas
+  // seguidas. El clima sigue llegando por onWeather pero ya no elige
+  // la frase (va junto al buscador).
+  //
+  // La franja se suscribe por firma, como el saludo: el reloj de
+  // minuto solo repinta si la franja cambia de verdad (al cruzar de
+  // tarde a noche manda el pool nuevo, alternando contra su última
+  // frase). Cambiar de ciudad igual: pool nuevo, su siguiente frase.
+  const phraseSlot = useTimeStore(s => heroSubtitleSlotAt(s.now, { timezone: cityTimezone, utcOffsetSeconds: cityClock.utcOffsetSeconds }));
+  const phrasePoolKey = heroSubtitlePoolKey(activeCity, phraseSlot);
+  const [phrasePick, setPhrasePick] = React.useState(null);
+  const phraseEntryRef = React.useRef(null);
+  React.useLayoutEffect(() => {
+    if (isBackground) {
+      // Oculto en fondo: el próximo regreso es una entrada nueva,
+      // aunque sea a la misma ciudad+franja.
+      phraseEntryRef.current = null;
+      return;
+    }
+    // Una sola vez por entrada: el ref guarda la ciudad+franja ya
+    // atendida, así un re-render (o el doble efecto de StrictMode en
+    // desarrollo) no avanza dos veces. useLayoutEffect corre antes
+    // de pintar: al entrar ya se ve la frase nueva, sin parpadeo de
+    // la anterior ni salto de alto (la píldora es de una línea).
+    if (phraseEntryRef.current === phrasePoolKey) return;
+    phraseEntryRef.current = phrasePoolKey;
+    setPhrasePick({
+      poolKey: phrasePoolKey,
+      index: nextHeroSubtitleIndexOnEntry({ citySlug: activeCity, slot: phraseSlot }),
+    });
+  }, [isBackground, phrasePoolKey, activeCity, phraseSlot]);
+  const contextMessage = getHeroSubtitle(t, new Date(), {
+    timezone: cityTimezone,
+    utcOffsetSeconds: cityClock.utcOffsetSeconds,
+    weather,
+    citySlug: activeCity,
+    cityName,
+    slot: phraseSlot,
+    // Antes del efecto de entrada (primer pintado/SSR) manda la
+    // frase semilla estable de la lib; el efecto la sustituye antes
+    // de que se pinte en el navegador.
+    phraseIndex: phrasePick?.poolKey === phrasePoolKey ? phrasePick.index : undefined,
+  });
 
 
 
@@ -304,9 +333,10 @@ export default memo(function HomeHero({
                   animation: heroGradientFlow 8s ease-in-out 1;
                 }
 
-                /* Frase de la píldora al alternar cada 6 s: fundido
-                   suave de solo opacidad/transform, sin salto de
-                   alto (la píldora conserva su línea). */
+                /* Frase de la píldora al entrar al inicio: aparición
+                   suave de solo opacidad/transform, una vez por
+                   entrada y sin salto de alto (la píldora conserva
+                   su línea). Sin animación continua. */
                 .hero-subtitle-phrase {
                   display: inline-block;
                   animation: heroSubtitleFade 350ms ease both;
@@ -354,9 +384,10 @@ export default memo(function HomeHero({
                   plano, sin botón ni enlace, sin acción al tocarla y
                   sin apariencia de botón (pointerEvents none y cursor
                   normal); el toque la atraviesa como si no estuviera.
-                  La frase alterna cada 6 s entre las 2 de su franja
-                  con un fundido suave, sin salto de alto. */}
-              <p ref={pillRef} style={{ margin: "8px auto 0 auto", alignSelf: "center", maxWidth: "100%", boxSizing: "border-box", padding: "6px 14px", borderRadius: 999, background: "rgba(0,0,0,0.55)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", boxShadow: "0 2px 10px rgba(0,0,0,0.25)", fontSize: dissolvingPhoto ? "clamp(13px, 3.6vw, 14.5px)" : "clamp(13px, 3.6vw, 14px)", fontWeight: 600, lineHeight: 1.3, color: "#fff", textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none", cursor: "default", userSelect: "none", WebkitUserSelect: "none" }}>
+                  La frase alterna entre las 2 de su franja cada vez
+                  que se entra al inicio (sin temporizador), con una
+                  aparición suave y sin salto de alto. */}
+              <p style={{ margin: "8px auto 0 auto", alignSelf: "center", maxWidth: "100%", boxSizing: "border-box", padding: "6px 14px", borderRadius: 999, background: "rgba(0,0,0,0.55)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", boxShadow: "0 2px 10px rgba(0,0,0,0.25)", fontSize: dissolvingPhoto ? "clamp(13px, 3.6vw, 14.5px)" : "clamp(13px, 3.6vw, 14px)", fontWeight: 600, lineHeight: 1.3, color: "#fff", textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none", cursor: "default", userSelect: "none", WebkitUserSelect: "none" }}>
                 <span key={contextMessage} className="hero-subtitle-phrase">{contextMessage}</span>
               </p>
             </div>

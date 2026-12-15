@@ -5,16 +5,20 @@
 // tocable). Interpretación: máximo 2 frases por ciudad POR FRANJA
 // horaria (madrugada, mañana, mediodía, tarde, noche), no 2 en total,
 // para que la recomendación sea de su hora sin inflar el pool. Las 2
-// de la franja se alternan cada 6 s mientras la píldora está visible
-// (antes la rotación era por día: la misma frase toda la tarde). El
-// clima ya no elige la frase ni se nombra; sin el patrón «Algo X hoy».
+// de la franja se alternan cada vez que se entra al inicio
+// (corrección de Jonathan: «Yo diría que cada vez que entres al
+// inicio», no cada 6 segundos; antes la rotación era por día: la
+// misma frase toda la tarde). Sin temporizador: mirando el inicio la
+// frase no cambia sola. El clima ya no elige la frase ni se nombra;
+// sin el patrón «Algo X hoy».
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   CITY_SUBTITLE_POOLS,
+  HERO_SUBTITLE_LAST_STORAGE_KEY,
   HERO_SUBTITLE_POOLS,
-  HERO_SUBTITLE_ROTATION_MS,
   getHeroSubtitle,
+  nextHeroSubtitleIndexOnEntry,
   normalizeCitySlug,
 } from '../lib/heroSubtitle.js';
 import { TRANSLATIONS } from '../lib/i18n.js';
@@ -30,6 +34,16 @@ const CIUDADES = [
 ];
 const at = (day, hour, second = 0) => new Date(2026, 11, day, hour, 0, second);
 const poolEs = (slug, slot) => CITY_SUBTITLE_POOLS[slug][slot].map((e) => e.es);
+// localStorage falso: compartirlo entre llamadas simula entradas y
+// recargas/reaperturas de la app con el mismo guardado.
+const fakeStorage = () => {
+  const data = new Map();
+  return {
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => data.set(k, String(v)),
+    data,
+  };
+};
 const todasCiudad = CIUDADES.flatMap((slug) => SLOTS.flatMap((s) => CITY_SUBTITLE_POOLS[slug][s]));
 const todasGenericas = SLOTS.flatMap((s) => HERO_SUBTITLE_POOLS[s]);
 
@@ -161,31 +175,83 @@ describe('la frase depende de la ciudad y de la hora local', () => {
   });
 });
 
-describe('rotación frecuente: alterna cada 6 segundos', () => {
-  it('el intervalo es de 6 s y la frase cambia al siguiente bloque', () => {
-    expect(HERO_SUBTITLE_ROTATION_MS).toBe(6000);
+describe('cambio al entrar al inicio, sin temporizador', () => {
+  it('mirando el inicio la frase no cambia sola: ni a los 6 s ni a la hora', () => {
     const opts = { citySlug: 'guadalajara', cityName: 'Guadalajara' };
     const base = at(14, 17);
     const primera = getHeroSubtitle(tEs, base, opts);
-    // Dentro del mismo bloque de 6 s, estable en cada render.
-    expect(getHeroSubtitle(tEs, new Date(base.getTime() + 1000), opts)).toBe(primera);
-    // Al bloque siguiente, la otra frase de la franja (no dura la tarde).
-    const segunda = getHeroSubtitle(tEs, new Date(base.getTime() + HERO_SUBTITLE_ROTATION_MS), opts);
-    expect(segunda).not.toBe(primera);
-    expect(poolEs('guadalajara', 'tarde')).toContain(segunda);
-    // Y al siguiente vuelve a la primera: alterna entre las 2.
-    expect(getHeroSubtitle(tEs, new Date(base.getTime() + 2 * HERO_SUBTITLE_ROTATION_MS), opts)).toBe(primera);
+    expect(getHeroSubtitle(tEs, new Date(base.getTime() + 6000), opts)).toBe(primera);
+    expect(getHeroSubtitle(tEs, new Date(base.getTime() + 60 * 60 * 1000), opts)).toBe(primera);
+    // Sin intervalo de rotación en el hero ni en la lib.
+    const hero = read('../components/home/HomeHero.jsx');
+    expect(hero).not.toContain('setInterval');
+    expect(hero).not.toContain('HERO_SUBTITLE_ROTATION_MS');
+    expect(read('../lib/heroSubtitle.js')).not.toContain('HERO_SUBTITLE_ROTATION_MS');
   });
 
-  it('HomeHero alterna solo con la píldora visible y sin aleatorio', () => {
+  it('cada entrada alterna a la otra frase y nunca repite dos seguidas', () => {
+    const storage = fakeStorage();
+    const entrada = () => {
+      const phraseIndex = nextHeroSubtitleIndexOnEntry({ citySlug: 'guadalajara', slot: 'tarde', storage });
+      return getHeroSubtitle(tEs, at(14, 17), { citySlug: 'guadalajara', slot: 'tarde', phraseIndex });
+    };
+    const vistas = [entrada(), entrada(), entrada(), entrada()];
+    for (const frase of vistas) expect(poolEs('guadalajara', 'tarde')).toContain(frase);
+    expect(vistas[1]).not.toBe(vistas[0]);
+    expect(vistas[2]).toBe(vistas[0]);
+    expect(vistas[3]).toBe(vistas[1]);
+    // La última mostrada queda guardada por ciudad+franja.
+    const guardado = JSON.parse(storage.data.get(HERO_SUBTITLE_LAST_STORAGE_KEY));
+    expect(guardado['guadalajara:tarde']).toBe(poolEs('guadalajara', 'tarde').indexOf(vistas[3]));
+  });
+
+  it('al remontar/recargar con el mismo guardado sigue alternando', () => {
+    const storage = fakeStorage();
+    const antes = nextHeroSubtitleIndexOnEntry({ citySlug: 'tepic', slot: 'noche', storage });
+    // «Recarga»: otra llamada de entrada con el mismo localStorage.
+    const despues = nextHeroSubtitleIndexOnEntry({ citySlug: 'tepic', slot: 'noche', storage });
+    expect(despues).not.toBe(antes);
+    expect(nextHeroSubtitleIndexOnEntry({ citySlug: 'tepic', slot: 'noche', storage })).toBe(antes);
+  });
+
+  it('ciudad y franja nuevas usan su pool y alternan por su cuenta', () => {
+    const storage = fakeStorage();
+    const gdlTarde = nextHeroSubtitleIndexOnEntry({ citySlug: 'guadalajara', slot: 'tarde', storage });
+    // Otra ciudad no pisa el historial de Guadalajara...
+    nextHeroSubtitleIndexOnEntry({ citySlug: 'tepic', slot: 'tarde', storage });
+    expect(nextHeroSubtitleIndexOnEntry({ citySlug: 'guadalajara', slot: 'tarde', storage })).not.toBe(gdlTarde);
+    // ...ni otra franja de la misma ciudad.
+    const gdlNoche = nextHeroSubtitleIndexOnEntry({ citySlug: 'guadalajara', slot: 'noche', storage });
+    const fraseNoche = getHeroSubtitle(tEs, at(14, 20), { citySlug: 'guadalajara', slot: 'noche', phraseIndex: gdlNoche });
+    expect(poolEs('guadalajara', 'noche')).toContain(fraseNoche);
+    expect(nextHeroSubtitleIndexOnEntry({ citySlug: 'guadalajara', slot: 'noche', storage })).not.toBe(gdlNoche);
+  });
+
+  it('sin localStorage usable no rompe: devuelve un índice válido', () => {
+    const roto = {
+      getItem: () => { throw new Error('denegado'); },
+      setItem: () => { throw new Error('sin cuota'); },
+    };
+    expect([0, 1]).toContain(nextHeroSubtitleIndexOnEntry({ citySlug: 'madrid', slot: 'manana', storage: roto }));
+    expect([0, 1]).toContain(nextHeroSubtitleIndexOnEntry({ citySlug: 'madrid', slot: 'manana', storage: null }));
+  });
+
+  it('la entrada se detecta con isBackground del keep-alive, sin aleatorio', () => {
     const hero = read('../components/home/HomeHero.jsx');
     expect(hero).toContain('citySlug: activeCity');
-    expect(hero).toContain('HERO_SUBTITLE_ROTATION_MS');
-    expect(hero).toContain('setInterval');
-    expect(hero).toContain('IntersectionObserver');
+    expect(hero).toContain('isBackground = false');
+    expect(hero).toContain('nextHeroSubtitleIndexOnEntry({ citySlug: activeCity, slot: phraseSlot })');
+    expect(hero).toContain('React.useLayoutEffect');
+    expect(hero).toContain('phraseEntryRef.current = null');
     expect(hero).toContain('prefers-reduced-motion: reduce');
     expect(hero).toContain('whiteSpace: "nowrap"');
     expect(hero).not.toContain('Math.random');
+    // HomeView baja la señal del router (inicio montado en fondo al
+    // salir a otra sección o abrir una ficha; al volver, entrada).
+    const home = read('../views/HomeView.jsx');
+    expect(home).toContain('isBackground={isBackground}');
+    const router = read('../router/AppRouter.jsx');
+    expect(router).toContain('<HomeView isBackground={homeKeepAlive.background} />');
     // El clima sigue junto al buscador, fuera de la píldora.
     expect(hero).toContain('onCityClock={onCityClock} besideSearch');
     expect(hero.indexOf('DebouncedSearchBar initialValue')).toBeLessThan(hero.indexOf('<WeatherWidget'));
@@ -198,7 +264,7 @@ describe('rotación frecuente: alterna cada 6 segundos', () => {
     expect(hero).toContain('cursor: "default"');
     expect(hero).toContain('className="hero-subtitle-phrase"');
     // La píldora es un <p>, no un <button> ni un <a> con onClick.
-    expect(hero).toMatch(/<p ref=\{pillRef\}/);
+    expect(hero).toMatch(/<p style=\{\{ margin: "8px auto 0 auto"/);
     expect(hero).not.toMatch(/<button[^>]*hero-subtitle-phrase/);
     expect(hero).not.toMatch(/<a[^>]*hero-subtitle-phrase/);
   });
