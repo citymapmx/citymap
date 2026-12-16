@@ -8,6 +8,7 @@ import {
   shouldAutoplayClip,
 } from "../lib/placeClip.js";
 
+const placeClipSrc = readFileSync(new URL("../lib/placeClip.js", import.meta.url), "utf8");
 const detail = readFileSync(new URL("../views/DetailView.jsx", import.meta.url), "utf8");
 const clip = readFileSync(new URL("../components/detail/PlaceClip.jsx", import.meta.url), "utf8");
 const i18nEs = readFileSync(new URL("../lib/i18n.js", import.meta.url), "utf8");
@@ -88,6 +89,16 @@ describe("clip en el encabezado con autoplay (opción A)", () => {
     expect(i18nEn).toContain('"detalle_clip_reproducir": "Play clip of {nombre}"');
     expect(i18nEn).toContain('"detalle_clip_pausar": "Pause clip of {nombre}"');
     expect(clip).toContain("aria-label={playing ? pauseLabel : playLabel}");
+  });
+
+  it("receta de producción: nativo hasta 1080×810, sin bajar a 720", () => {
+    expect(placeClipSrc).toContain("1080×810");
+    expect(placeClipSrc).toContain("CRF 26 en 1080×810");
+    expect(placeClipSrc).toContain("hqdn3d=1.5:1.5:6:6");
+    // Fuente baja (Varadero, 360×640): denoise + sharpen, no escalar sin más.
+    expect(placeClipSrc).toContain("hqdn3d=2:2:8:8");
+    expect(placeClipSrc).not.toContain("tope ~300 KB");
+    expect(placeClipSrc).not.toContain("640×480");
   });
 
   it("la lista de tarjetas sigue solo con fotos, sin video", () => {

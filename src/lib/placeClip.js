@@ -11,14 +11,21 @@
 // encabezado con autoplay mudo fiable, así que se queda como embed
 // en la sección «Conoce el lugar» tras VER MENÚ, como en la #782.
 //
-// Regla de producción del clip (encabezado): 5–8 s, sin audio, sujeto
-// (letrero/fachada) centrado, tope ~300 KB. El encabezado mide el
-// ancho de la pantalla × 300 px (máx. 600 de ancho): en celular
-// (~390 px) es ≈13:10 y en pantallas anchas llega a 2:1, con
-// object-fit cover recortando lados o arriba/abajo según el caso.
-// Recorte recomendado: 640×480 (4:3), que en celular casi no pierde
-// nada; un 640×400 (16:10, como el de Barbarella) también sirve,
-// cover le recorta los lados en celular.
+// Regla de producción del clip (encabezado, afinada el 16 dic 2026
+// tras comparar variantes reales): 8 s, sin audio, recorte al centro
+// exacto del reel vertical sin la parte superior, 4:3. El encabezado
+// mide el ancho de la pantalla × 300 px: en celular (~390 px CSS,
+// ~1170 físicos) bajar la fuente a 720×540 se notaba suave, así que
+// se conserva la resolución nativa del recorte, hasta 1080×810.
+// Receta: descargar el mejor formato que dé Instagram, denoise ligero
+// (hqdn3d=1.5:1.5:6:6, la fuente ya viene comprimida), H.264 preset
+// slow, CRF 26 en 1080×810 y CRF 23 en 720×540 (con unsharp ligero
+// 0.5 solo en 720), faststart. Peso típico 0.9–2.2 MB: son pocos
+// negocios y solo carga en la ficha, Jonathan prefirió calidad.
+// Fuente baja (<720, p. ej. Varadero: Instagram solo da 360×640):
+// el techo lo pone la fuente; hqdn3d=2:2:8:8 + lanczos a 720×540 +
+// unsharp 0.7 + CRF 22 se ve mejor y pesa menos que escalar sin más.
+// Si se quiere más nitidez que eso, hace falta el video original.
 
 const PAID_PLANS = ['pro', 'elite', 'fideliza', 'premium', 'destacado'];
 
