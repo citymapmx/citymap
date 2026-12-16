@@ -415,11 +415,15 @@ export default function ExperienceShareCardSheet({ experience, onClose, onShareL
               marginTop: 8,
               // Resalta como botón de verdad (16 dic 2026,
               // Jonathan), igual que en la hoja de eventos:
-              // secundario neutro con borde, mismo alto y radio
+              // mismo alto y radio
               // que «Compartir imagen».
-              background: dark ? '#18181B' : '#F4F4F5',
-              color: dark ? '#FAFAFA' : '#18181B',
-              border: `1.5px solid ${dark ? '#52525B' : '#D4D4D8'}`,
+              // Color del reproductor de Apple Music (16 dic 2026,
+              // Jonathan: «Ponle el color que usamos para el
+              // reproductor de imusic»), el mismo #FA2D48 de la
+              // tarjeta «Música del artista», con texto blanco.
+              background: '#FA2D48',
+              color: '#FFFFFF',
+              border: 'none',
               borderRadius: 16,
               fontSize: 15,
               fontWeight: 800,

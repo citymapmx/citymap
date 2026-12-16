@@ -31,7 +31,7 @@ describe('compartir: sombras, fechas centradas y enlace', () => {
     expect(lib).toContain('ctx.fillText(String(game.dateLine).toUpperCase(), cx,');
   });
 
-  it('«Compartir enlace» resalta como botón secundario con borde', () => {
+  it('«Compartir enlace» resalta con el color del reproductor de Apple Music', () => {
     for (const rel of [
       '../components/EventShareCardSheet.jsx',
       '../components/ShareCardSheet.jsx',
@@ -40,7 +40,11 @@ describe('compartir: sombras, fechas centradas y enlace', () => {
       const src = read(rel);
       const idx = src.lastIndexOf('Compartir enlace');
       const before = src.slice(src.lastIndexOf('<button', idx), idx);
-      expect(before).toContain("border: `1.5px solid ${dark ? '#52525B' : '#D4D4D8'}`");
+      // #FA2D48: el rojo del reproductor de Apple Music que
+      // pidió Jonathan («el color que usamos para el reproductor
+      // de imusic»), con texto blanco, en las tres hojas.
+      expect(before).toContain("background: '#FA2D48'");
+      expect(before).toContain("color: '#FFFFFF'");
       expect(before).toContain('fontWeight: 800');
       expect(before).not.toContain("background: 'transparent'");
     }

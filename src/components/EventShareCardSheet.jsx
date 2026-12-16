@@ -792,11 +792,15 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
               marginTop: 8,
               // Resalta como botón de verdad (16 dic 2026,
               // Jonathan): antes era solo texto transparente bajo
-              // «Compartir imagen» y se perdía. Secundario neutro
-              // con borde, mismo alto y radio que el principal.
-              background: dark ? '#18181B' : '#F4F4F5',
-              color: dark ? '#FAFAFA' : '#18181B',
-              border: `1.5px solid ${dark ? '#52525B' : '#D4D4D8'}`,
+              // «Compartir imagen» y se perdía. Mismo alto y radio
+              // que el principal.
+              // Color del reproductor de Apple Music (16 dic 2026,
+              // Jonathan: «Ponle el color que usamos para el
+              // reproductor de imusic»), el mismo #FA2D48 de la
+              // tarjeta «Música del artista», con texto blanco.
+              background: '#FA2D48',
+              color: '#FFFFFF',
+              border: 'none',
               borderRadius: 16,
               fontSize: 15,
               fontWeight: 800,
