@@ -4,6 +4,7 @@ import { getEventPrice, getEventLinks, splitDescription } from '../../lib/eventD
 import { getEventCalendarUrl } from '../../lib/eventCalendar.js';
 import { isPrivateEvent } from '../../lib/privateEvents.js';
 import { isSportsEvent } from '../../lib/sportsEvent.js';
+import { countdownEvento } from '../../lib/countdownEvento.js';
 import { useTranslation } from '../../hooks/useTranslation.js';
 
 function dateLabel(value, options, locale = 'es-MX') {
@@ -22,8 +23,9 @@ function timeLabel(value, lang = 'es') {
 
 // Información del evento: fecha, lugar y entradas en una sola tarjeta,
 // sin etiquetas ("Cuándo", "Dónde") — el icono ya dice qué es cada dato.
-// La descripción ("Acerca del evento") va dentro de la tarjeta, como
-// primer bloque (PR #231, Jonathan 11 nov 2026), con texto blanco.
+// La descripción ("Acerca del evento") va dentro de la tarjeta, al
+// final: opción A (Jonathan, 16 dic 2026) fecha y lugar arriba,
+// descripción abajo, con píldora de cuenta atrás bajo el título.
 // La barra fija de boletos vive en EventTicketBar (exportada aquí abajo):
 // el modal la pinta como hija directa del wrapper del detalle, NO dentro
 // de esta tarjeta — dentro de aquí su bloque contenedor terminaba a mitad
@@ -44,7 +46,10 @@ export function EventTicketBar({ event, T, hideTickets = false, onShare = null }
   const { t } = useTranslation();
   const price = getEventPrice(event);
   const links = getEventLinks(event);
-  const showLinks = !hideTickets && links.length > 0;
+  // Opción A (Jonathan, 16 dic 2026): en eventos gratuitos no hay
+  // botón de entradas; las acciones útiles (Cómo llegar / Calendario)
+  // van en la tarjeta de datos.
+  const showLinks = !hideTickets && links.length > 0 && !price?.free;
   // Etiqueta del botón de entradas según la boletera (misma lógica de
   // antes) y botón reutilizable: el primero va lleno y junto al de
   // compartir; los demás, en borde, apilados debajo.
@@ -82,13 +87,13 @@ export function EventTicketBar({ event, T, hideTickets = false, onShare = null }
 // información `20px 20px 0 0`, el reproductor `0 0 20px 20px`). Sin
 // reproductor, la tarjeta lleva el radio completo (20, como antes)
 // y su sombra. La descripción («Acerca del evento») va dentro de la
-// tarjeta, como primer bloque, antes de la fecha.
+// tarjeta, al final, después de fecha/lugar (opción A, 16 dic 2026).
 export default function EventInformation({ event, associatedBiz, T, hideTickets = false, hidePriceRow = false, unified = false }) {
   const { t, lang } = useTranslation();
   const locale = lang === 'en' ? 'en-US' : 'es-MX';
   const price = getEventPrice(event);
   const links = getEventLinks(event);
-  const showLinks = !hideTickets && links.length > 0;
+  const showLinks = !hideTickets && links.length > 0 && !price?.free;
   const start = dateLabel(event.date, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }, locale);
   // El año del fin solo se repite si cambia de año: "vie, 20 de noviembre
   // de 2026 al 21 de noviembre" en vez de repetir "de 2026" y partirse mal.
@@ -134,6 +139,21 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
   // «Añadir a mi calendario»: enlace a Google Calendar con fecha, hora,
   // título y recinto reales del evento; null si la fecha no es válida.
   const calendarUrl = getEventCalendarUrl(event);
+  // Cuenta atrás honesta (opción A, Jonathan 16 dic 2026): solo días,
+  // sin inventar hora. Recurrentes no llevan (su fecha es el arranque
+  // de la serie); en curso (date <= hoy <= end_date) dice «Hoy».
+  const nowLocal = new Date();
+  const todayStr = `${nowLocal.getFullYear()}-${String(nowLocal.getMonth() + 1).padStart(2, '0')}-${String(nowLocal.getDate()).padStart(2, '0')}`;
+  const countdown = event.is_recurring ? null
+    : (event.date && event.end_date && event.date <= todayStr && todayStr <= event.end_date)
+      ? { kind: 'hoy', days: 0 }
+      : countdownEvento(event.date, todayStr);
+  const showCountdown = Boolean(countdown && ['hoy', 'manana', 'en_dias'].includes(countdown.kind));
+  const countdownLabel = !showCountdown ? '' : countdown.kind === 'hoy'
+    ? t("eventos_cuenta_hoy", "Hoy")
+    : countdown.kind === 'manana'
+      ? t("eventos_cuenta_manana", "Mañana")
+      : t("eventos_faltan_dias", "Faltan ${dias} días", { dias: countdown.days });
   const { lead, paragraphs } = splitDescription(event.description);
   const hasDescription = Boolean(lead || paragraphs.length > 0);
   const hasInfo = Boolean((start || times) || (venue || address || coordinates) || showPriceRow);
@@ -144,17 +164,10 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
   const iconStyle = { flexShrink: 0, marginTop: 2 };
   return <>
     {(hasInfo || hasDescription) && <div style={{ background: 'linear-gradient(180deg, #34383B 0%, #050505 100%)', borderRadius: unified ? '20px 20px 0 0' : 20, padding: '2px 16px', boxShadow: unified ? 'none' : T.shadow, marginBottom: unified ? 0 : (event.description || showLinks ? 22 : 0) }}>
-      {hasDescription && <section style={{ textAlign: 'left', padding: '14px 0 12px' }}><h2 style={{ margin: '0 0 8px', color: '#FFFFFF', fontSize: 17, fontWeight: 800 }}>{t("eventos_acerca", "Acerca del evento")}</h2>
-        {lead && <p style={{ margin: '0 0 10px', color: '#FFFFFF', fontSize: 16, lineHeight: 1.5, fontWeight: 700 }}>{lead}</p>}
-        {shownParagraphs.map((p, i) => (
-          <p key={i} style={{ margin: i === 0 ? 0 : '10px 0 0', color: 'rgba(255,255,255,0.75)', fontSize: 15, lineHeight: 1.5 }}>{p}</p>
-        ))}
-        {needsMore && (
-          <button onClick={() => setExpanded(v => !v)} style={{ marginTop: 10, padding: 0, background: 'none', border: 'none', color: '#FFFFFF', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
-            {expanded ? t("eventos_leer_menos", "Leer menos") : t("eventos_leer_mas", "Leer más")}
-          </button>
-        )}
-      </section>}
+      {showCountdown && <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '14px 0 4px', padding: '10px 14px', borderRadius: 9999, background: 'rgba(255,255,255,0.10)', border: '1px solid rgba(255,255,255,0.18)' }}>
+        <span style={{ flexShrink: 0, width: 34, height: 34, borderRadius: '50%', background: '#FFFFFF', color: '#18181B', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, fontWeight: 900 }}>{countdown.days}</span>
+        <span style={{ minWidth: 0, color: '#FFFFFF', fontSize: 15, fontWeight: 800, lineHeight: 1.3 }}>{countdownLabel}{(start || times) && <small style={{ display: 'block', color: 'rgba(255,255,255,0.75)', fontSize: 12, fontWeight: 600 }}>{[start, times || (!isSports ? t("eventos_hora_por_confirmar", "Hora por confirmar") : '')].filter(Boolean).join(' · ')}</small>}</span>
+      </div>}
       {(start || times) && <div style={rowStyle}>
         <Icon name="calendar" size={26} color="#FFFFFF" style={iconStyle} />
         <div style={{ minWidth: 0 }}>
@@ -183,6 +196,21 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
             En deportivos la fila ni se pinta sin precio (13 dic 2026). */}
         <div><p style={{ margin: 0, color: '#FFFFFF', fontSize: 15, lineHeight: 1.5, fontWeight: 650 }}>{price ? price.text : t("eventos_precio_no_publicado", "Precio no publicado")}</p></div>
       </div>}
+      {price?.free && (destination || calendarUrl) && <div style={{ display: 'flex', gap: 8, padding: '4px 0 14px' }}>
+        {destination && <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`} target="_blank" rel="noopener noreferrer" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 12, background: '#FFFFFF', color: '#18181B', textDecoration: 'none', fontSize: 15, fontWeight: 800 }}>{t("como_llegar", "Cómo llegar")}</a>}
+        {calendarUrl && <a href={calendarUrl} target="_blank" rel="noopener noreferrer" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 48, borderRadius: 12, border: '1px solid rgba(255,255,255,0.35)', color: '#FFFFFF', textDecoration: 'none', fontSize: 15, fontWeight: 800 }}><Icon name="calendar" size={16} color="#FFFFFF" />{t("eventos_calendario", "Calendario")}</a>}
+      </div>}
+      {hasDescription && <section style={{ textAlign: 'left', padding: '14px 0 12px', borderTop: '1px solid rgba(255,255,255,0.14)' }}><h2 style={{ margin: '0 0 8px', color: '#FFFFFF', fontSize: 17, fontWeight: 800 }}>{t("eventos_acerca", "Acerca del evento")}</h2>
+        {lead && <p style={{ margin: '0 0 10px', color: '#FFFFFF', fontSize: 16, lineHeight: 1.5, fontWeight: 700 }}>{lead}</p>}
+        {shownParagraphs.map((p, i) => (
+          <p key={i} style={{ margin: i === 0 ? 0 : '10px 0 0', color: 'rgba(255,255,255,0.75)', fontSize: 15, lineHeight: 1.5 }}>{p}</p>
+        ))}
+        {needsMore && (
+          <button onClick={() => setExpanded(v => !v)} style={{ marginTop: 10, padding: 0, background: 'none', border: 'none', color: '#FFFFFF', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+            {expanded ? t("eventos_leer_menos", "Leer menos") : t("eventos_leer_mas", "Leer más")}
+          </button>
+        )}
+      </section>}
     </div>}
   </>;
 }
