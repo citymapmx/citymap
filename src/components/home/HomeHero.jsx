@@ -46,7 +46,7 @@ const categoryIcon = (id) => CATEGORY_ICONS[(id || '').trim().toLowerCase()] || 
 // (14 dic 2026, Jonathan: la imagen que inicie abajo de la barra
 // superior, héroe más compacto): 210 px en vez de 280 y disolución
 // de 84 px (misma proporción, ~40% del alto), sin la línea aparte de
-// clima de 34 px (el clima va junto al buscador desde el 14 dic 2026).
+// clima de 34 px (desde el 16 dic 2026 el clima va en píldora bajo el título).
 export const HERO_PHOTO_HEIGHT = 210;
 export const HERO_PHOTO_DISSOLVE_HEIGHT = 84;
 
@@ -247,10 +247,10 @@ export default memo(function HomeHero({
           // Guadalajara de noche: «Quiero que esos textos estén
           // centrados»): el saludo hereda este
           // textAlign. Aplica igual con foto que se disuelve, sin
-          // foto y en claro/oscuro; el clima va junto al buscador
-          // (14 dic 2026), fuera de la píldora.
+          // foto y en claro/oscuro; el clima va en píldora bajo el
+          // título (16 dic 2026).
           return (
-            <div style={{ display: "flex", flexDirection: "column", justifyContent: dissolvingPhoto ? "flex-end" : "center", minHeight: dissolvingPhoto ? HERO_PHOTO_HEIGHT : undefined, boxSizing: "border-box", marginBottom: 0, paddingTop: 0, paddingBottom: dissolvingPhoto ? 12 : 0, paddingLeft: dissolvingPhoto ? 20 : 10, paddingRight: dissolvingPhoto ? 20 : 10, textAlign: "center", position: "relative", zIndex: 10 }}>
+            <div style={{ display: "flex", flexDirection: "column", justifyContent: dissolvingPhoto ? "flex-end" : "center", minHeight: dissolvingPhoto ? HERO_PHOTO_HEIGHT : undefined, boxSizing: "border-box", marginBottom: 0, paddingTop: 0, paddingBottom: dissolvingPhoto ? 6 : 0, paddingLeft: dissolvingPhoto ? 20 : 10, paddingRight: dissolvingPhoto ? 20 : 10, textAlign: "center", position: "relative", zIndex: 10 }}>
               {/* Con barra de cristal el logo vive en la barra;
                   el del hero solo sale cuando no hay barra, para
                   no duplicarlo. */}
@@ -295,6 +295,19 @@ export default memo(function HomeHero({
                 {greeting} <span className={hasBg ? undefined : "animated-city"}>{cityName}</span>
 
               </h1>
+              {/* Clima en píldora bajo el título (16 dic 2026,
+                  Jonathan: «Regresa el clima abajo del título pero
+                  dentro de una píldora» y «Un poco arriba»): pegada
+                  al saludo (6 px), centrada, con su alto reservado
+                  (36 px con el margen) desde el primer pintado para
+                  que el buscador no se mueva cuando llega. Solo sin
+                  búsqueda, como iba junto al buscador; sigue
+                  reportando la hora local de la ciudad para el
+                  saludo (onCityClock). Sin coords o sin internet el
+                  hueco queda vacío. */}
+              <div style={{ height: 36, marginTop: 6, display: "flex", alignItems: "flex-start", justifyContent: "center" }}>
+                <WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onCityClock={onCityClock} pill />
+              </div>
             </div>
           );
         })()}
@@ -324,9 +337,10 @@ export default memo(function HomeHero({
             pasa de 26 px a 39 px (el contenido del hero ya supera el
             `minHeight: 228`, que no se toca, y el desvanecido tampoco).
             Medido en el render real a 390 px, claro y oscuro.
-            14 dic 2026: la foto compacta mide 210 px y el clima va a
-            la derecha del buscador, sin píldora de frases; los márgenes del buscador no cambian (10 con
-            foto que se disuelve, 16 sin ella). */}
+            14 dic 2026: la foto compacta mide 210 px, sin píldora de
+            frases; los márgenes del buscador no cambian (10 con foto
+            que se disuelve, 16 sin ella). 16 dic 2026: el clima
+            regresa en píldora bajo el título, un poco arriba. */}
         {/* En búsqueda con barra el margen baja de 76 a 26: el padding
             superior del hero ya creció el alto de la barra (50 px), así
             el buscador queda en la misma posición absoluta de siempre. */}
@@ -388,28 +402,10 @@ export default memo(function HomeHero({
             <DebouncedSearchBar initialValue={search} onSearch={setSearch} dark={dark} />
         </div>
 
-        {/* Clima a la derecha del buscador (14 dic 2026, Jonathan:
-            fuera de la píldora del subtítulo, sin frases en el inicio). Va entre el buscador y la mini ruleta, solo
-            sin búsqueda (como la ruleta y como iba en la píldora:
-            en búsqueda el widget no se monta y el estado de clima y
-            hora local ya guardado se conserva). El hueco de 52 px se
-            reserva desde el primer pintado para que el buscador no
-            se encoja cuando el clima llega; sin coords o sin
-            internet queda vacío. overPhoto solo cuando el héroe va
-            sobre la foto sin disolver: con la foto que se disuelve
-            la fila queda sobre el fondo de la página y manda el
-            color del tema. Sigue reportando la hora local de la
-            ciudad para el saludo (onCityClock). */}
-        {!search && (
-          <div style={{ width: 52, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onCityClock={onCityClock} besideSearch overPhoto={!dissolvingPhoto && hasBg} />
-          </div>
-        )}
-
         {/* Botón «Sorpréndeme»: mini ruleta que gira despacio (opción 2 de
             `propuestas-boton-ruleta`, elegida por Jonathan el 6 dic 2026).
             El botón es el mismo de siempre (40×40, transparente, sin borde,
-            radio 12, a la derecha del clima con gap 6, solo sin búsqueda);
+            radio 12, a la derecha del buscador con gap 6, solo sin búsqueda);
             solo el dado se cambió por la rueda (`MiniRouletteWheel`, los
             8 colores del modal, 34×34, una vuelta cada 16 s, quieta con
             «Reducir movimiento»). Al tocar abre el mismo modal; la ruleta

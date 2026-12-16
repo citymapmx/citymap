@@ -1,8 +1,9 @@
 // Foto de ciudad que se disuelve (11 dic 2026, preview aprobada por
 // Jonathan): empieza completa debajo de la barra superior, sin velo
 // que la lave, y solo el tramo final se funde con el fondo real.
-// Compacta desde el 14 dic 2026 (210 px, disolución 84 px; el clima
-// va junto al buscador). Sin foto no se reserva el alto de la foto.
+// Compacta desde el 14 dic 2026 (210 px, disolución 84 px). Sin
+// frases desde el 16 dic 2026; el clima va en píldora bajo el título.
+// Sin foto no se reserva el alto de la foto.
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -54,13 +55,13 @@ describe('hero con foto que se disuelve abajo', () => {
     expect(html).toContain('-webkit-mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 84px), transparent 100%)');
     // El velo parejo anterior ya no lava la foto en este diseño.
     expect(html).not.toContain('rgba(0,0,0,0.48) 0%');
-    // Saludo centrado (11 dic 2026, Jonathan) con sombra fuerte y
-    // subtítulo blanco con sombra (opción A); buscador debajo.
+    // Saludo centrado (11 dic 2026, Jonathan) con sombra fuerte;
+    // hueco de la píldora del clima bajo el título y buscador debajo.
     expect(html).toContain('text-align:center');
     expect(html).not.toMatch(/padding-right:(20|10)px;text-align:left/);
     expect(html).toContain('text-shadow:0 2px 14px rgba(0,0,0,0.75), 0 1px 3px rgba(0,0,0,0.8)');
-    expect(html).toMatch(/background:rgba\(0,0,0,0\.55\).*color:#fff/);
-    expect(html).toContain('backdrop-filter:blur(6px)');
+    expect(html).toContain('height:36px;margin-top:6px');
+    expect(html).not.toContain('background:rgba(0,0,0,0.55)');
     expect(html).toContain('margin:10px 20px 8px');
   });
 
@@ -68,14 +69,14 @@ describe('hero con foto que se disuelve abajo', () => {
     const html = render({ dark: true, T: getT(true) });
     expect(html).toContain('mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 84px), transparent 100%)');
     expect(html).not.toContain('rgba(0,0,0,0.40) 0%');
-    expect(html).toMatch(/background:rgba\(0,0,0,0\.55\).*color:#fff/);
-    expect(html).toContain('backdrop-filter:blur(6px)');
+    expect(html).toContain('height:36px;margin-top:6px');
   });
 
-  it('el clima va a la derecha del buscador, fuera de la píldora', () => {
+  it('el clima va en píldora bajo el título, antes del buscador', () => {
     const hero = read('../components/home/HomeHero.jsx');
     const widget = read('../components/home/WeatherWidget.jsx');
-    expect(hero).toContain('onCityClock={onCityClock} besideSearch');
+    expect(hero).toContain('onCityClock={onCityClock} pill />');
+    expect(hero.indexOf('<WeatherWidget')).toBeLessThan(hero.indexOf('DebouncedSearchBar initialValue'));
     expect(hero).not.toContain('minHeight: dissolvingPhoto ? 34 : undefined');
     expect(widget).toContain('whiteSpace: "nowrap"');
     expect(widget).toContain('data-testid="weather-widget"');

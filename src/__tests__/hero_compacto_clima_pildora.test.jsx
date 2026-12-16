@@ -1,10 +1,8 @@
-// Extras del 14 dic 2026 (Jonathan):
-// 1. El clima va a la DERECHA del buscador, fuera de la píldora del
-//    subtítulo (entró a la píldora ese día y salió el mismo día para
-//    que la frase sea más larga), entre el buscador y la mini ruleta,
-//    con su hueco de 52 px reservado. La píldora conserva su aspecto:
-//    negra translúcida al 55%, blur ligero, texto blanco, una línea.
-// 2. La imagen del héroe inicia DEBAJO de la barra superior y el
+// Hero compacto (14 dic 2026) y clima en píldora bajo el título
+// (16 dic 2026, Jonathan: «Regresa el clima abajo del título pero
+// dentro de una píldora» y «Un poco arriba»): pegada al saludo, con
+// su alto reservado para que el buscador no se mueva al llegar.
+// 1. La imagen del héroe inicia DEBAJO de la barra superior y el
 //    héroe es más compacto: foto de 210 px (eran 280) que se
 //    disuelve en los últimos 84 px. Sin foto (Tepic) no se reserva
 //    ese alto: no queda hueco grande. Claro y oscuro igual.
@@ -74,9 +72,9 @@ describe('hero compacto: la foto inicia debajo de la barra superior', () => {
       expect(html).not.toContain('height:210px');
       expect(html).not.toContain('min-height:228px');
       expect(html).not.toContain('guadalajara.jpg');
-      // Saludo, píldora y buscador siguen ahí, centrados.
+      // Saludo, hueco del clima y buscador siguen ahí, centrados.
       expect(html).toContain('text-align:center');
-      expect(html).toMatch(/background:rgba\(0,0,0,0\.55\).*color:#fff/);
+      expect(html).toContain('height:36px;margin-top:6px');
     }
     expect(hero).toContain('search ? 228 : undefined');
   });
@@ -89,51 +87,41 @@ describe('hero compacto: la foto inicia debajo de la barra superior', () => {
   });
 });
 
-describe('clima a la derecha del buscador, fuera de la píldora', () => {
-  it('el widget se monta una sola vez, entre el buscador y la ruleta', () => {
+describe('clima en píldora bajo el título, un poco arriba', () => {
+  it('el widget se monta una sola vez, bajo el saludo y antes del buscador', () => {
     expect(hero.match(/<WeatherWidget/g)).toHaveLength(1);
-    expect(hero).toContain('onCityClock={onCityClock} besideSearch overPhoto={!dissolvingPhoto && hasBg} />');
-    const pillStart = hero.indexOf('background: "rgba(0,0,0,0.55)"');
-    const pillEnd = hero.indexOf('</p>', pillStart);
+    expect(hero).toContain('onCityClock={onCityClock} pill />');
     const widgetAt = hero.indexOf('<WeatherWidget');
-    expect(pillStart).toBeGreaterThan(-1);
-    // Fuera de la píldora: no está entre su fondo y su cierre.
-    expect(widgetAt).toBeGreaterThan(pillEnd);
-    // A la derecha del buscador y a la izquierda de la mini ruleta.
-    expect(hero.indexOf('DebouncedSearchBar initialValue')).toBeLessThan(widgetAt);
-    expect(widgetAt).toBeLessThan(hero.indexOf('<MiniRouletteWheel />'));
-    // Hueco reservado desde el primer pintado y solo sin búsqueda.
-    expect(hero).toContain("width: 52, flexShrink: 0");
-    expect(hero).toContain('{!search && (');
-    // Ya no hay línea de clima aparte ni su espacio reservado.
-    expect(hero).not.toContain('minHeight: dissolvingPhoto ? 34 : undefined');
+    expect(hero.indexOf('<h1')).toBeLessThan(widgetAt);
+    expect(widgetAt).toBeLessThan(hero.indexOf('DebouncedSearchBar initialValue'));
+    // Hueco reservado pegado al título (un poco arriba) y centrado.
+    expect(hero).toContain('height: 36, marginTop: 6');
+    expect(hero).toContain('justifyContent: "center"');
+    // Ya no va junto al buscador ni queda su hueco de 52 px.
+    expect(hero).not.toContain('besideSearch');
+    expect(hero).not.toContain('width: 52, flexShrink: 0');
   });
 
-  it('la píldora conserva su aspecto y la letra escala para una línea', () => {
+  it('el hueco se reserva en claro y oscuro y no hay píldora de frase', () => {
     for (const dark of [false, true]) {
       const html = render({ dark, T: getT(dark) });
-      expect(html).toContain('background:rgba(0,0,0,0.55)');
-      expect(html).toContain('backdrop-filter:blur(6px)');
-      expect(html).toContain('border-radius:999px');
-      expect(html).toContain('font-size:clamp(13px, 3.6vw, 14.5px)');
-      expect(html).toMatch(/background:rgba\(0,0,0,0\.55\).*color:#fff/);
+      expect(html).toContain('height:36px;margin-top:6px');
+      expect(html).not.toContain('background:rgba(0,0,0,0.55)');
     }
-    expect(hero).toContain('maxWidth: "100%"');
-    expect(hero).toContain('boxSizing: "border-box"');
   });
 
-  it('junto al buscador: emoji y grados sin separador, sin partirse', () => {
-    expect(widget).toContain('if (besideSearch) {');
+  it('en píldora: emoji y grados sin separador, sin partirse, superficie neutra', () => {
+    expect(widget).toContain('if (pill) {');
     expect(widget).toContain('whiteSpace: "nowrap"');
-    expect(widget).toContain('height: 40');
-    // Sin el separador «·» de cuando iba en la píldora.
+    expect(widget).toContain('height: 30');
+    expect(widget).toContain('borderRadius: 999');
+    expect(widget).toContain('backdropFilter: "blur(6px)"');
     expect(widget).not.toContain('· {condition.icon}');
     expect(widget).toContain('data-testid="weather-widget"');
     expect(widget).toContain('aria-label={`${temp}, ${condition.label}`}');
-    // Color del tema sobre el fondo; blanco con sombra sobre foto.
-    expect(widget).toContain('color: onPhoto || dark ? "#fff" : T.text');
+    expect(widget).toContain('color: dark ? "#FAFAFA" : "#18181B"');
     // Sin clima (sin coords o sin internet) no pinta nada: el hueco
-    // reservado junto al buscador queda vacío.
+    // reservado bajo el título queda vacío.
     expect(widget).toContain('if (!coords || !weather) return null;');
     expect(widget).toContain('if (temp === null) return null;');
   });

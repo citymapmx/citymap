@@ -1,8 +1,8 @@
 // Letras del hero con sombra fuerte (11 dic 2026, Jonathan con captura
 // de Tepic en claro: las letras no se notaban sobre la foto; eligió la
 // opción A «Sombra fuerte» del panel): saludo blanco con sombra oscura
-// fuerte, subtítulo blanco seminegrita con sombra, en claro y oscuro.
-// El clima sigue legible con el color del tema sobre la zona disuelta.
+// fuerte en claro y oscuro. Sin frases desde el 16 dic 2026; el clima
+// va en píldora compacta bajo el título, un poco arriba.
 // Foto, disolución, buscador y categorías intactos; sin foto no aplica.
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
@@ -39,16 +39,14 @@ function render(props = {}) {
 }
 
 const SALUDO_SOMBRA = 'text-shadow:0 2px 14px rgba(0,0,0,0.75), 0 1px 3px rgba(0,0,0,0.8)';
-const SUB_PILDORA = 'backdrop-filter:blur(6px)';
+const CLIMA_HUECO = 'height:36px;margin-top:6px';
 
 describe('hero: letras con sombra fuerte (opción A)', () => {
-  it('en claro: saludo y subtítulo blancos con sombra fuerte, sin subtítulo oscuro', () => {
+  it('en claro: saludo blanco con sombra fuerte y hueco del clima bajo el título', () => {
     const html = render({ dark: false });
     expect(html).toContain(SALUDO_SOMBRA);
-    expect(html).toContain(SUB_PILDORA);
-    // Subtítulo blanco seminegrita (antes #333333 y se perdía).
-    expect(html).toMatch(/background:rgba\(0,0,0,0\.55\).*color:#fff/);
-    expect(html).not.toContain('color:#333333');
+    expect(html).toContain(CLIMA_HUECO);
+    expect(html).not.toContain('background:rgba(0,0,0,0.55)');
     // Foto, disolución y buscador intactos.
     expect(html).toContain('mask-image:linear-gradient(180deg, #000 0%, #000 calc(100% - 84px), transparent 100%)');
     expect(html).toContain('height:210px');
@@ -56,30 +54,28 @@ describe('hero: letras con sombra fuerte (opción A)', () => {
     expect(html).toContain('text-align:center');
   });
 
-  it('en oscuro: misma sombra fuerte y subtítulo blanco', () => {
+  it('en oscuro: misma sombra fuerte y hueco del clima', () => {
     const html = render({ dark: true, T: getT(true) });
     expect(html).toContain(SALUDO_SOMBRA);
-    expect(html).toContain(SUB_PILDORA);
-    expect(html).toMatch(/background:rgba\(0,0,0,0\.55\).*color:#fff/);
-    expect(html).not.toContain('color:rgba(255,255,255,0.9)');
+    expect(html).toContain(CLIMA_HUECO);
   });
 
-  it('el clima va junto al buscador: color del tema, blanco sobre foto', () => {
+  it('el clima va en píldora bajo el título: superficie neutra claro/oscuro', () => {
     const hero = read('../components/home/HomeHero.jsx');
     const widget = read('../components/home/WeatherWidget.jsx');
-    expect(hero).toContain('onCityClock={onCityClock} besideSearch overPhoto={!dissolvingPhoto && hasBg}');
-    expect(hero).not.toContain('minHeight: dissolvingPhoto ? 34 : undefined');
-    // Sobre el fondo de la página manda el tema; sobre la foto sin
-    // disolver, blanco con sombra como el saludo.
-    expect(widget).toContain('color: onPhoto || dark ? "#fff" : T.text');
-    expect(widget).toContain('textShadow: onPhoto ? "0 1px 10px rgba(0,0,0,0.45)" : "none"');
+    expect(hero).toContain('onCityClock={onCityClock} pill />');
+    expect(hero.indexOf('<WeatherWidget')).toBeLessThan(hero.indexOf('DebouncedSearchBar initialValue'));
+    expect(widget).toContain('if (pill) {');
+    expect(widget).toContain('borderRadius: 999');
+    expect(widget).toContain('height: 30');
+    expect(widget).toContain('color: dark ? "#FAFAFA" : "#18181B"');
   });
 
   it('sin foto no truena ni lleva la sombra fuerte: hero como estaba', () => {
     const html = render({ dark: false, cityImg: null });
     expect(html).not.toContain('min-height:228px');
     expect(html).not.toContain(SALUDO_SOMBRA);
-    expect(html).toContain(SUB_PILDORA);
+    expect(html).toContain(CLIMA_HUECO);
     expect(html).not.toContain('color:#6B7280');
   });
 
