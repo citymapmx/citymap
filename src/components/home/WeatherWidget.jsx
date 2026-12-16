@@ -12,10 +12,9 @@
 // emoji y los grados. Sin tarjeta, sin la condición («Despejado») y
 // sin la línea de plan. La condición solo vive en el `aria-label`,
 // para el lector de pantalla. La tarjeta grande bajo las categorías
-// se quitó (misma fecha). El 14 dic 2026 entró a la píldora del
-// subtítulo y ese mismo día Jonathan lo sacó de ahí: va a la derecha
-// del buscador del inicio (`besideSearch`), fuera de la píldora y sin
-// separador, para que la frase de la píldora pueda ser más larga.
+// se quitó (misma fecha). El 16 dic 2026 Jonathan lo regresó abajo
+// del título del inicio, dentro de una píldora compacta y un poco
+// arriba (pegada al saludo, variante `pill`).
 //
 // El widget además alimenta el saludo y el subtítulo del héroe (8 dic
 // 2026): `onWeather({ temp, code })` para la recomendación según el
@@ -39,7 +38,7 @@ import {
   WEATHER_CACHE_TTL_MS,
 } from '../../lib/delDia.js';
 
-export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWeather, onCityClock, align = "center", overPhoto: overPhotoProp, besideSearch = false }) {
+export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWeather, onCityClock, align = "center", overPhoto: overPhotoProp, pill = false }) {
   const city = React.useMemo(
     () => (Array.isArray(cities) ? cities.find((c) => c.slug === activeCity) : undefined),
     [cities, activeCity],
@@ -180,17 +179,14 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWe
     typeof weather.temp === 'number' ? `${Math.round(weather.temp)}°` : null;
   if (temp === null) return null;
 
-  // A la derecha del buscador del inicio (14 dic 2026, Jonathan: fuera
-  // de la píldora del subtítulo): emoji y grados en una línea, sin
-  // separador ni fondo propio, a la altura del buscador y de la mini
-  // ruleta (40 px). El color sigue al tema (oscuro en claro, blanco en
-  // oscuro) porque la fila del buscador va sobre el fondo de la página;
-  // si el héroe va sobre la foto sin disolver, HomeHero pasa overPhoto
-  // y va blanco con sombra, como el saludo. Sin clima no pinta nada y
-  // el hueco reservado en HomeHero queda vacío, sin que el buscador se
-  // mueva cuando el clima llega.
-  if (besideSearch) {
-    const onPhoto = Boolean(overPhotoProp);
+  // Píldora bajo el título (16 dic 2026, Jonathan: «Regresa el clima
+  // abajo del título pero dentro de una píldora» y «Un poco arriba»):
+  // compacta, pegada al saludo, con la superficie neutra de la opción
+  // B para leerse sobre la foto que se disuelve y sobre el fondo en
+  // claro y oscuro. HomeHero reserva su alto desde el primer pintado
+  // para que el buscador no se mueva cuando el clima llega; sin clima
+  // no pinta nada y el hueco queda vacío.
+  if (pill) {
     return (
       <span
         data-testid="weather-widget"
@@ -200,15 +196,21 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWe
           display: "inline-flex",
           alignItems: "center",
           justifyContent: "center",
-          gap: 3,
-          height: 40,
+          gap: 4,
+          height: 30,
+          boxSizing: "border-box",
+          padding: "0 12px",
+          borderRadius: 999,
+          background: dark ? "rgba(24,24,27,0.72)" : "rgba(255,255,255,0.82)",
+          border: `1px solid ${dark ? "rgba(255,255,255,0.16)" : "rgba(24,24,27,0.10)"}`,
+          backdropFilter: "blur(6px)",
+          WebkitBackdropFilter: "blur(6px)",
           whiteSpace: "nowrap",
-          fontSize: 16,
+          fontSize: 15,
           fontWeight: 800,
           lineHeight: 1,
           letterSpacing: "-0.3px",
-          color: onPhoto || dark ? "#fff" : T.text,
-          textShadow: onPhoto ? "0 1px 10px rgba(0,0,0,0.45)" : "none",
+          color: dark ? "#FAFAFA" : "#18181B",
         }}
       >
         <span aria-hidden="true">{condition.icon}</span> {temp}

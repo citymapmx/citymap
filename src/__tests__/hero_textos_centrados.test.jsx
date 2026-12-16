@@ -1,8 +1,8 @@
 // Textos del hero centrados (11 dic 2026, Jonathan con captura de
 // Guadalajara de noche sobre la foto que se disuelve: «Quiero que
-// esos textos estén centrados»): saludo y subtítulo van al centro en
-// claro y oscuro, sin tocar foto ni disolución (el clima va junto al
-// buscador desde el 14 dic 2026, fuera de la píldora centrada).
+// esos textos estén centrados»): el saludo va al centro en claro y
+// oscuro, sin tocar foto ni disolución. Sin frases desde el 16 dic
+// 2026; el clima va en píldora centrada bajo el título, un poco arriba.
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -37,7 +37,7 @@ function render(props = {}) {
   );
 }
 
-describe('hero: saludo y subtítulo centrados', () => {
+describe('hero: saludo centrado y clima en píldora bajo el título', () => {
   it('con foto en claro: bloque de textos centrado, sin rastro de izquierda', () => {
     const html = render({ dark: false });
     expect(html).toContain('text-align:center');
@@ -51,13 +51,14 @@ describe('hero: saludo y subtítulo centrados', () => {
     const html = render({ dark: true, T: getT(true) });
     expect(html).toContain('text-align:center');
     expect(html).not.toMatch(/padding-right:(20|10)px;text-align:left/);
-    expect(html).toMatch(/background:rgba\(0,0,0,0\.55\).*color:#fff/);
+    // Hueco reservado de la píldora del clima, pegada al título.
+    expect(html).toContain('height:36px;margin-top:6px');
   });
 
-  it('el clima va fuera de la píldora centrada, junto al buscador', () => {
+  it('el clima va en píldora centrada bajo el título, antes del buscador', () => {
     const hero = read('../components/home/HomeHero.jsx');
-    expect(hero).toContain('onCityClock={onCityClock} besideSearch');
-    expect(hero.indexOf('DebouncedSearchBar initialValue')).toBeLessThan(hero.indexOf('<WeatherWidget'));
+    expect(hero).toContain('onCityClock={onCityClock} pill />');
+    expect(hero.indexOf('<WeatherWidget')).toBeLessThan(hero.indexOf('DebouncedSearchBar initialValue'));
     expect(hero).not.toContain('"left"');
     expect(hero).not.toContain('minHeight: dissolvingPhoto ? 34 : undefined');
   });

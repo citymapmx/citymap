@@ -353,18 +353,15 @@ describe('cableado «del día» en el inicio y el admin', () => {
     expect(src).not.toContain('top-searches-section');
   });
 
-  it('clima a la derecha del buscador (14 dic 2026): fuera de la píldora, entre buscador y ruleta; HomeView no lo monta', () => {
+  it('clima en píldora bajo el título (16 dic 2026), un poco arriba; HomeView no lo monta', () => {
     const view = read('../views/HomeView.jsx');
     expect(view).not.toContain('WeatherWidget');
     const hero = read('../components/home/HomeHero.jsx');
-    expect(hero).toContain('<WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} besideSearch overPhoto={!dissolvingPhoto && hasBg} />');
-    // Fuera de la píldora: el widget va después del buscador y antes
-    // de la mini ruleta, y la píldora (del fondo negro a su </p>) no
-    // lo contiene. Sin duplicarlo: una sola mención en el hero.
-    expect(hero.indexOf('DebouncedSearchBar initialValue')).toBeLessThan(hero.indexOf('<WeatherWidget'));
-    expect(hero.indexOf('<WeatherWidget')).toBeLessThan(hero.indexOf('<MiniRouletteWheel />'));
-    const pillStart = hero.indexOf('background: "rgba(0,0,0,0.55)"');
-    expect(hero.slice(pillStart, hero.indexOf('</p>', pillStart))).not.toContain('WeatherWidget');
+    expect(hero).toContain('<WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onCityClock={onCityClock} pill />');
+    // Bajo el saludo y antes del buscador; una sola mención en el hero.
+    expect(hero.indexOf('<h1')).toBeLessThan(hero.indexOf('<WeatherWidget'));
+    expect(hero.indexOf('<WeatherWidget')).toBeLessThan(hero.indexOf('DebouncedSearchBar initialValue'));
+    expect(hero).toContain('height: 36, marginTop: 6');
     expect(hero.match(/<WeatherWidget/g)).toHaveLength(1);
   });
 
