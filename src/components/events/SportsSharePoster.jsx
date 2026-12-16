@@ -265,7 +265,13 @@ export default function SportsSharePoster({ share, variant = 'share' }) {
                     <span style={{ fontSize: u(manyGames ? 3.2 : 3.4), fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.3cqw', color: '#f59e0b', textAlign: 'left' }}>
                       {game.label}
                     </span>
-                    <span style={{ fontSize: u(manyGames ? 3.8 : 4), fontWeight: 900, textTransform: 'uppercase' }}>
+                    {/* Fecha centrada en la fila (16 dic 2026,
+                        Jonathan: «centra las fechas»): columna
+                        central del grid 1fr/auto/1fr, centrada
+                        también en su celda, sin importar cuánto
+                        midan «Juego N» y la hora. El PNG ya la
+                        dibuja en el centro (cx). */}
+                    <span style={{ fontSize: u(manyGames ? 3.8 : 4), fontWeight: 900, textTransform: 'uppercase', textAlign: 'center', justifySelf: 'center' }}>
                       {game.dateLine}
                     </span>
                     <span style={{ fontSize: u(manyGames ? 3.8 : 4), fontWeight: 800, textAlign: 'right' }}>

@@ -604,8 +604,10 @@ describe('tarjeta para compartir el evento: cableado', () => {
     // el enlace (eso queda dentro): 2 en el modal (héroe y evento
     // pasado) + 1 en la barra fija de boletos (mejora 3, 11 nov 2026:
     // onShare junto a boletos, en EventTicketBar, una sola vez como
-    // hija directa del wrapper del modal).
-    expect(modal.match(/setShowShareCard\(true\)/g)?.length).toBe(3);
+    // hija directa del wrapper del modal) + 2 del botón Compartir de
+    // la tarjeta de información (público y pestaña del privado,
+    // 16 dic 2026, evento A sin duplicados).
+    expect(modal.match(/setShowShareCard\(true\)/g)?.length).toBe(5);
     expect(modal).toContain('<EventShareCardSheet event={evLocalized}');
     expect(modal).toContain('onShareLink={() => shareEvent()}');
     // shareEvent sigue existiendo para el «Compartir enlace».

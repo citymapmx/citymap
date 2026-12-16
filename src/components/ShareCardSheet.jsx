@@ -806,14 +806,18 @@ export default function ShareCardSheet({
             className="press"
             style={{
               width: '100%',
-              padding: 11,
-              marginTop: 4,
-              background: 'transparent',
+              padding: 13,
+              marginTop: 8,
+              // Resalta como botón de verdad (16 dic 2026,
+              // Jonathan), igual que en la hoja de eventos:
+              // secundario neutro con borde, mismo alto y radio
+              // que «Compartir imagen».
+              background: dark ? '#18181B' : '#F4F4F5',
               color: dark ? '#FAFAFA' : '#18181B',
-              border: 'none',
+              border: `1.5px solid ${dark ? '#52525B' : '#D4D4D8'}`,
               borderRadius: 16,
-              fontSize: 14,
-              fontWeight: 700,
+              fontSize: 15,
+              fontWeight: 800,
               cursor: 'pointer',
               fontFamily: 'inherit',
             }}
