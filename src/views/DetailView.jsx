@@ -359,6 +359,31 @@ export default function DetailView() {
     ShareCardSheet.preload();
   }, []);
 
+  // Scroll de la ficha (16 dic 2026, Jonathan: «quiero deslizar, solo
+  // se mueve la barra de la derecha pero no se mueve la tarjeta»). La
+  // ficha es una capa fija sobre la lista y no bloqueaba el scroll del
+  // documento: en iOS el gesto se lo quedaba la página de atrás —la
+  // barra se movía— y la ficha no bajaba. Mismo bloqueo que ya usa el
+  // detalle de evento (EventDetailModal): mientras la ficha está
+  // abierta, html/body no hacen scroll y el único que se desplaza es
+  // su contenedor interno. Al cerrarla se restaura el valor anterior,
+  // sin tocar la posición guardada de la lista.
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevOverscroll = body.style.overscrollBehavior;
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    body.style.overscrollBehavior = "none";
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      body.style.overscrollBehavior = prevOverscroll;
+    };
+  }, []);
+
   // El menú se precarga al abrir la ficha (hallazgo #5, nov 2026): la ruta
   // /:ciudad/:slug/menu es lazy (MenuView en AppRouter) y sin esto al tocar
   // «VER MENÚ» primero hay que descargar su chunk. S7: BusinessStore ya
@@ -572,7 +597,7 @@ export default function DetailView() {
     >
       <div 
         onClick={e => e.stopPropagation()}
-        style={{ width: "100%", maxWidth: 600, height: "100%", overflowY: "auto", overflowX: "hidden", background: dBg, position: "relative", boxShadow: "0 0 40px rgba(0,0,0,0.1)" }}
+        style={{ width: "100%", maxWidth: 600, flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch", touchAction: "pan-y", background: dBg, position: "relative", boxShadow: "0 0 40px rgba(0,0,0,0.1)" }}
       >
         {/* Header Image Full Bleed */}
             <div style={{ height: hasHero ? (isElite ? "40vh" : 300) : 64, position: "relative", background: dark ? "#27272A" : "#E4E4E7", overflow: "hidden", flexShrink: 0 }}>
