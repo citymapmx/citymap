@@ -101,6 +101,7 @@ export default memo(function HomeHero({
 
   const heroRef = React.useRef(null);
   const bgImgRef = React.useRef(null);
+  const bgDriftRef = React.useRef(null);
   const contentRef = React.useRef(null);
 
   // Idea 8 de motion.dev: parallax suave en el hero de ciudad. Al bajar,
@@ -143,6 +144,7 @@ export default memo(function HomeHero({
     if (typeof IntersectionObserver !== 'undefined') {
       observer = new IntersectionObserver((entries) => {
         heroVisible = entries[0].isIntersecting;
+        if (bgDriftRef.current) bgDriftRef.current.style.animationPlayState = heroVisible ? '' : 'paused';
         if (heroVisible) update();
       });
       observer.observe(heroEl);
@@ -274,7 +276,16 @@ export default memo(function HomeHero({
       {hasBg && (
         <div aria-hidden="true" style={{ position: "absolute", top: dissolvingPhoto ? `calc(env(safe-area-inset-top, 0px) + ${HOME_TOP_BAR_HEIGHT}px)` : 0, left: 0, right: 0, height: dissolvingPhoto ? HERO_PHOTO_HEIGHT : "100%", overflow: "hidden", zIndex: 0, maskImage: dissolvingPhoto ? `linear-gradient(180deg, #000 0%, #000 calc(100% - ${HERO_PHOTO_DISSOLVE_HEIGHT}px), transparent 100%)` : "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)", WebkitMaskImage: dissolvingPhoto ? `linear-gradient(180deg, #000 0%, #000 calc(100% - ${HERO_PHOTO_DISSOLVE_HEIGHT}px), transparent 100%)` : "linear-gradient(180deg, #000 0%, #000 50%, transparent 100%)" }}>
           <div ref={bgImgRef} style={{ position: "absolute", left: 0, right: 0, top: "-12%", height: "124%" }}>
-            <OptimizedImage src={cityImg} alt="" widthRequest={800} priority srcSetWidths={SRCSET_CARD} sizes="100vw" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+            {/* Foto que se mueve suave, opción A (16 dic 2026, elección
+                de Jonathan en las previews reales): paneo/zoom lento
+                tipo Ken Burns sobre la misma foto de la ciudad, sin
+                video ni peso extra. Va en una capa interior para no
+                pelear con el parallax de scroll del contenedor
+                (bgImgRef). Se pausa fuera de pantalla y con el inicio
+                en fondo (keep-alive); con reducir movimiento no anima. */}
+            <div ref={bgDriftRef} className="hero-photo-drift" style={{ position: "absolute", inset: 0, animationPlayState: isBackground ? "paused" : undefined }}>
+              <OptimizedImage src={cityImg} alt="" widthRequest={800} priority srcSetWidths={SRCSET_CARD} sizes="100vw" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+            </div>
           </div>
           {/* Sin velo en el diseño nuevo: la foto se ve tal cual y el
               saludo lleva sombra; la píldora del subtítulo queda

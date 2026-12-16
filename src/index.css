@@ -618,3 +618,28 @@ iframe[id^="credential_picker"] {
   -webkit-animation: none !important;
   animation: none !important;
 }
+
+/* ── Foto del héroe que se mueve suave, opción A (16 dic 2026) ──
+   Elección de Jonathan en las previews reales: paneo/zoom lento tipo
+   Ken Burns sobre la foto de la ciudad del inicio, sin video ni peso
+   extra (1 foto + CSS). Alterna ida y vuelta en 18 s para que nunca
+   salte; solo transform, sin mover layout ni texto. La capa interior
+   no pelea con el parallax de scroll del contenedor. Se pausa fuera
+   de pantalla / en fondo (HomeHero) y con "reducir movimiento" no
+   anima. La escala parte de 1.04 para que el paneo nunca deje ver un
+   borde de la foto. */
+.hero-photo-drift {
+  -webkit-animation: hero-photo-drift 18s ease-in-out infinite alternate;
+  animation: hero-photo-drift 18s ease-in-out infinite alternate;
+}
+@-webkit-keyframes hero-photo-drift {
+  from { -webkit-transform: scale(1.04) translate3d(-0.8%, 0, 0); transform: scale(1.04) translate3d(-0.8%, 0, 0); }
+  to { -webkit-transform: scale(1.10) translate3d(0.8%, -1.2%, 0); transform: scale(1.10) translate3d(0.8%, -1.2%, 0); }
+}
+@keyframes hero-photo-drift {
+  from { -webkit-transform: scale(1.04) translate3d(-0.8%, 0, 0); transform: scale(1.04) translate3d(-0.8%, 0, 0); }
+  to { -webkit-transform: scale(1.10) translate3d(0.8%, -1.2%, 0); transform: scale(1.10) translate3d(0.8%, -1.2%, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-photo-drift { -webkit-animation: none; animation: none; }
+}
