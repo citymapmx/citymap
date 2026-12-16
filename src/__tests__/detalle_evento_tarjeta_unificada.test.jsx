@@ -102,7 +102,7 @@ describe('tarjeta unificada del detalle del evento', () => {
     // tarjeta de información va unificada en cuanto la búsqueda terminó.
     expect(modalSrc).toContain('unified={Boolean(musicQuery)}');
     // La pestaña de detalles del evento privado no lleva reproductor.
-    expect(modalSrc).toContain("{privateTab === 'detalles' && <EventInformation event={evLocalized} associatedBiz={associatedBiz} T={T} hideTickets={false} hidePriceRow={Boolean(topPriceLabel)} />}");
+    expect(modalSrc).toContain("{privateTab === 'detalles' && <EventInformation event={evLocalized} associatedBiz={associatedBiz} T={T} hideTickets={false} hidePriceRow={Boolean(topPriceLabel)} onShare={() => setShowShareCard(true)} />}");
   });
 
   it('el reproductor es la mitad inferior: rojo original, esquinas superiores cuadradas e inferiores redondeadas', () => {

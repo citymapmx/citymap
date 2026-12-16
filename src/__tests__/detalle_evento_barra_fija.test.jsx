@@ -106,7 +106,8 @@ describe('detalle de evento: barra fija, calendario y compartir', () => {
     // Después de «Ver todos los eventos» (última sección del contenido):
     // hija directa del wrapper, no dentro de EventInformation.
     expect(src.indexOf('<EventTicketBar')).toBeGreaterThan(src.indexOf('eventos_ver_todos'));
-    expect(src).not.toMatch(/<EventInformation[^>]*onShare/);
+    // Opción A sin duplicados (16 dic 2026): EventInformation sí recibe onShare para el botón Compartir en gratuitos.
+    expect(src).toMatch(/<EventInformation[^>]*onShare/);
   });
 
   it('EventInformation ya no pinta la barra (es del modal)', () => {

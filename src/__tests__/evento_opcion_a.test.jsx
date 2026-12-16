@@ -9,7 +9,7 @@ const day = (offset) => { const d = new Date(); d.setDate(d.getDate()+offset);
 const posada = { title:'Posada Navideña — Puerta Negra', date: day(2), venue_name:'Puerta Negra Cantina Mexicana',
   venue_address:'Av. Insurgentes 542, Tepic, Nay.', description:'Posada al estilo vaquero.', price_type:'free', price:0,
   booking_config:{ enabled:true, type:'external', externalLinks:[{platform:'comprar_entradas',url:'https://tickets.example.com/x'}] } };
-const render = (ev) => renderToStaticMarkup(<EventInformation event={ev} T={T} hidePriceRow />);
+const render = (ev) => renderToStaticMarkup(<EventInformation event={ev} T={T} hidePriceRow onShare={() => {}} />);
 
 // Opción A (Jonathan, 16 dic 2026): póster completo (sin cambio),
 // cuenta atrás en píldora, fecha y lugar arriba, descripción abajo,
@@ -22,11 +22,16 @@ describe('evento opción A', () => {
     expect(html.indexOf('Faltan 2 días')).toBeLessThan(html.indexOf('Puerta Negra Cantina Mexicana'));
     expect(html.indexOf('Puerta Negra Cantina Mexicana')).toBeLessThan(html.indexOf('Acerca del evento'));
   });
-  it('gratuito: sin barra de entradas, con Cómo llegar y Calendario', () => {
+  it('gratuito sin duplicados: un Cómo llegar, Compartir y sin botón Calendario', () => {
     expect(renderToStaticMarkup(<EventTicketBar event={posada} T={T} onShare={()=>{}} />)).not.toContain('Consultar entradas');
     const html = render(posada);
-    expect(html).toContain('Cómo llegar');
-    expect(html).toContain('Calendario');
+    expect(html.match(/Cómo llegar/g)).toHaveLength(1);
+    expect(html).toContain('Compartir');
+    expect(html).not.toContain('>Calendario<');
+    expect(html).toContain('Añadir a mi calendario');
+    // La fecha completa aparece una sola vez (no dentro de la cuenta atrás)
+    const fecha = html.match(/de diciembre de|de enero de|de febrero de|de marzo de|de abril de|de mayo de|de junio de|de julio de|de agosto de|de septiembre de|de octubre de|de noviembre de/g) || [];
+    expect(fecha).toHaveLength(1);
   });
   it('de pago conserva Comprar boletos; hoy/mañana y pasado sin cuenta atrás', () => {
     const paid = { ...posada, price_type:'paid', price:500 };

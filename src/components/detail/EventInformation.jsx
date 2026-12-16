@@ -47,7 +47,7 @@ export function EventTicketBar({ event, T, hideTickets = false, onShare = null }
   const price = getEventPrice(event);
   const links = getEventLinks(event);
   // Opción A (Jonathan, 16 dic 2026): en eventos gratuitos no hay
-  // botón de entradas; las acciones útiles (Cómo llegar / Calendario)
+  // botón de entradas; las acciones útiles (Cómo llegar / Compartir)
   // van en la tarjeta de datos.
   const showLinks = !hideTickets && links.length > 0 && !price?.free;
   // Etiqueta del botón de entradas según la boletera (misma lógica de
@@ -88,7 +88,7 @@ export function EventTicketBar({ event, T, hideTickets = false, onShare = null }
 // reproductor, la tarjeta lleva el radio completo (20, como antes)
 // y su sombra. La descripción («Acerca del evento») va dentro de la
 // tarjeta, al final, después de fecha/lugar (opción A, 16 dic 2026).
-export default function EventInformation({ event, associatedBiz, T, hideTickets = false, hidePriceRow = false, unified = false }) {
+export default function EventInformation({ event, associatedBiz, T, hideTickets = false, hidePriceRow = false, unified = false, onShare = null }) {
   const { t, lang } = useTranslation();
   const locale = lang === 'en' ? 'en-US' : 'es-MX';
   const price = getEventPrice(event);
@@ -166,7 +166,7 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
     {(hasInfo || hasDescription) && <div style={{ background: 'linear-gradient(180deg, #34383B 0%, #050505 100%)', borderRadius: unified ? '20px 20px 0 0' : 20, padding: '2px 16px', boxShadow: unified ? 'none' : T.shadow, marginBottom: unified ? 0 : (event.description || showLinks ? 22 : 0) }}>
       {showCountdown && <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '14px 0 4px', padding: '10px 14px', borderRadius: 9999, background: 'rgba(255,255,255,0.10)', border: '1px solid rgba(255,255,255,0.18)' }}>
         <span style={{ flexShrink: 0, width: 34, height: 34, borderRadius: '50%', background: '#FFFFFF', color: '#18181B', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, fontWeight: 900 }}>{countdown.days}</span>
-        <span style={{ minWidth: 0, color: '#FFFFFF', fontSize: 15, fontWeight: 800, lineHeight: 1.3 }}>{countdownLabel}{(start || times) && <small style={{ display: 'block', color: 'rgba(255,255,255,0.75)', fontSize: 12, fontWeight: 600 }}>{[start, times || (!isSports ? t("eventos_hora_por_confirmar", "Hora por confirmar") : '')].filter(Boolean).join(' · ')}</small>}</span>
+        <span style={{ minWidth: 0, color: '#FFFFFF', fontSize: 15, fontWeight: 800, lineHeight: 1.3 }}>{countdownLabel}</span>
       </div>}
       {(start || times) && <div style={rowStyle}>
         <Icon name="calendar" size={26} color="#FFFFFF" style={iconStyle} />
@@ -186,7 +186,7 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
         <div style={{ minWidth: 0 }}>
           {showVenueLine && <p style={{ margin: 0, color: '#FFFFFF', fontWeight: 650, fontSize: 15, lineHeight: 1.5 }}>{venue}</p>}
           {address && <p style={{ margin: showVenueLine ? '3px 0 0' : 0, color: 'rgba(255,255,255,0.75)', fontSize: 14, lineHeight: 1.5 }}>{address}</p>}
-          <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 36, marginTop: 2, color: '#FFFFFF', fontSize: 13, fontWeight: 600, textUnderlineOffset: 3 }}>{t("como_llegar", "Cómo llegar")} ↗</a>
+          {!price?.free && <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 36, marginTop: 2, color: '#FFFFFF', fontSize: 13, fontWeight: 600, textUnderlineOffset: 3 }}>{t("como_llegar", "Cómo llegar")} ↗</a>}
         </div>
       </div>}
       {showPriceRow && <div style={rowStyle}>
@@ -196,9 +196,9 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
             En deportivos la fila ni se pinta sin precio (13 dic 2026). */}
         <div><p style={{ margin: 0, color: '#FFFFFF', fontSize: 15, lineHeight: 1.5, fontWeight: 650 }}>{price ? price.text : t("eventos_precio_no_publicado", "Precio no publicado")}</p></div>
       </div>}
-      {price?.free && (destination || calendarUrl) && <div style={{ display: 'flex', gap: 8, padding: '4px 0 14px' }}>
+      {price?.free && (destination || onShare) && <div style={{ display: 'flex', gap: 8, padding: '4px 0 14px' }}>
         {destination && <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`} target="_blank" rel="noopener noreferrer" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 12, background: '#FFFFFF', color: '#18181B', textDecoration: 'none', fontSize: 15, fontWeight: 800 }}>{t("como_llegar", "Cómo llegar")}</a>}
-        {calendarUrl && <a href={calendarUrl} target="_blank" rel="noopener noreferrer" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 48, borderRadius: 12, border: '1px solid rgba(255,255,255,0.35)', color: '#FFFFFF', textDecoration: 'none', fontSize: 15, fontWeight: 800 }}><Icon name="calendar" size={16} color="#FFFFFF" />{t("eventos_calendario", "Calendario")}</a>}
+        {onShare && <button type="button" onClick={onShare} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 48, borderRadius: 12, border: '1px solid rgba(255,255,255,0.35)', background: 'transparent', color: '#FFFFFF', fontSize: 15, fontWeight: 800, fontFamily: 'inherit', cursor: 'pointer' }}><Icon name="share" size={16} color="#FFFFFF" />{t("compartir", "Compartir")}</button>}
       </div>}
       {hasDescription && <section style={{ textAlign: 'left', padding: '14px 0 12px', borderTop: '1px solid rgba(255,255,255,0.14)' }}><h2 style={{ margin: '0 0 8px', color: '#FFFFFF', fontSize: 17, fontWeight: 800 }}>{t("eventos_acerca", "Acerca del evento")}</h2>
         {lead && <p style={{ margin: '0 0 10px', color: '#FFFFFF', fontSize: 16, lineHeight: 1.5, fontWeight: 700 }}>{lead}</p>}
