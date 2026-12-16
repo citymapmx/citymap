@@ -89,11 +89,11 @@ describe('buscador del hero en modo claro (opción B neutra)', () => {
     expect(light).not.toContain('#111827');
   });
 
-  it('la mini ruleta, el subtítulo y el comportamiento de búsqueda no se tocaron', () => {
+  it('la mini ruleta y la búsqueda siguen; ya no hay frases en el inicio', () => {
     expect(heroSrc).not.toContain('🎲');
     expect(heroSrc).toContain('MiniRouletteWheel');
-    expect(heroSrc).toContain('getHeroSubtitle');
-    expect(heroSrc).toContain('contextMessage');
+    expect(heroSrc).not.toContain('getHeroSubtitle');
+    expect(heroSrc).not.toContain('contextMessage');
     expect(barSrc).toContain('}, 300)');
     expect(barSrc).toContain("event.key === 'Enter'");
     expect(barSrc).toContain('SEARCH_HINT_KEYS');

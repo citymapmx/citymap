@@ -9,7 +9,7 @@ import { SRCSET_CARD } from '../../lib/utils.js';
 import { Sk } from '../ui/Skeleton.jsx';
 import Icon from '../ui/Icon.jsx';
 import MiniRouletteWheel from './MiniRouletteWheel.jsx';
-import { getHeroGreeting, getHeroSubtitle, heroSubtitlePoolKey, heroSubtitleSlotAt, nextHeroSubtitleIndexOnEntry } from '../../lib/heroSubtitle.js';
+import { getHeroGreeting } from '../../lib/heroGreeting.js';
 import { hasHomeTopBar, HOME_TOP_BAR_HEIGHT } from '../../lib/homeTopBar.js';
 import WeatherWidget from './WeatherWidget.jsx';
 import useTimeStore from '../../store/useTimeStore.js';
@@ -171,14 +171,13 @@ export default memo(function HomeHero({
   }, [hasBg]);
 
   // Hora local de la ciudad (8 dic 2026, reporte de Jonathan con captura
-  // de Barcelona): el saludo y el subtítulo usan la hora de la ciudad que
+  // de Barcelona): el saludo usa la hora de la ciudad que
   // se muestra, no la del teléfono. Fuente de la zona horaria, en orden:
   // `cities.timezone` en base (solo 6 de 40 ciudades la traen) → zona
   // geocodificada (caché 30 días, la reporta el widget) → utc_offset_seconds
   // del forecast → hora del dispositivo. El saludo NO espera al fetch del
   // clima: con la zona en caché ya es la de la ciudad desde el primer
   // pintado; en la primera visita se corrige al llegar el geocoding.
-  const [weather, setWeather] = React.useState(null);
   const [cityClock, setCityClock] = React.useState({ timezone: null, utcOffsetSeconds: null });
   const cityTimezone = city?.timezone || cityClock.timezone || null;
   const onCityClock = React.useCallback((patch) => {
@@ -188,72 +187,12 @@ export default memo(function HomeHero({
       return next;
     });
   }, []);
-  const onWeather = React.useCallback((w) => {
-    setWeather((prev) => (prev && prev.temp === w.temp && prev.code === w.code ? prev : w));
-  }, []);
 
   // Saludo por firma (11 dic 2026, tanda 3, hallazgo 8): el hero ya
   // no recibe `now` (cambiaba cada minuto y lo repintaba entero); se
   // suscribe al texto resultante y solo se repinta si el saludo
   // cambia de verdad.
   const greeting = useTimeStore(s => getHeroGreeting(t, s.now, { timezone: cityTimezone, utcOffsetSeconds: cityClock.utcOffsetSeconds }));
-
-  // Frase de la píldora (14 dic 2026, noche, Jonathan: «Tiene toda la
-  // tarde esa frase, necesito que esté cambiando» y, al ver la
-  // versión que alternaba cada 6 s, «Yo diría que cada vez que
-  // entres al inicio»): máximo 2 frases por ciudad por franja
-  // horaria, recomendación según la hora local de la ciudad
-  // (src/lib/heroSubtitle.js), SIN temporizador: la frase no cambia
-  // mientras se mira el inicio y alterna a la otra en cada entrada.
-  // La entrada se detecta con isBackground, la señal del keep-alive
-  // (AppRouter → HomeView → aquí): el inicio queda montado y oculto
-  // al salir a otra sección o abrir una ficha, así que «entrar» es
-  // el primer montaje visible y cada regreso isBackground
-  // true → false, no solo el arranque de la app. La última frase por
-  // ciudad+franja se guarda en localStorage (lib), así que también
-  // alterna tras recargar o reabrir y nunca se repite dos entradas
-  // seguidas. El clima sigue llegando por onWeather pero ya no elige
-  // la frase (va junto al buscador).
-  //
-  // La franja se suscribe por firma, como el saludo: el reloj de
-  // minuto solo repinta si la franja cambia de verdad (al cruzar de
-  // tarde a noche manda el pool nuevo, alternando contra su última
-  // frase). Cambiar de ciudad igual: pool nuevo, su siguiente frase.
-  const phraseSlot = useTimeStore(s => heroSubtitleSlotAt(s.now, { timezone: cityTimezone, utcOffsetSeconds: cityClock.utcOffsetSeconds }));
-  const phrasePoolKey = heroSubtitlePoolKey(activeCity, phraseSlot);
-  const [phrasePick, setPhrasePick] = React.useState(null);
-  const phraseEntryRef = React.useRef(null);
-  React.useLayoutEffect(() => {
-    if (isBackground) {
-      // Oculto en fondo: el próximo regreso es una entrada nueva,
-      // aunque sea a la misma ciudad+franja.
-      phraseEntryRef.current = null;
-      return;
-    }
-    // Una sola vez por entrada: el ref guarda la ciudad+franja ya
-    // atendida, así un re-render (o el doble efecto de StrictMode en
-    // desarrollo) no avanza dos veces. useLayoutEffect corre antes
-    // de pintar: al entrar ya se ve la frase nueva, sin parpadeo de
-    // la anterior ni salto de alto (la píldora es de una línea).
-    if (phraseEntryRef.current === phrasePoolKey) return;
-    phraseEntryRef.current = phrasePoolKey;
-    setPhrasePick({
-      poolKey: phrasePoolKey,
-      index: nextHeroSubtitleIndexOnEntry({ citySlug: activeCity, slot: phraseSlot }),
-    });
-  }, [isBackground, phrasePoolKey, activeCity, phraseSlot]);
-  const contextMessage = getHeroSubtitle(t, new Date(), {
-    timezone: cityTimezone,
-    utcOffsetSeconds: cityClock.utcOffsetSeconds,
-    weather,
-    citySlug: activeCity,
-    cityName,
-    slot: phraseSlot,
-    // Antes del efecto de entrada (primer pintado/SSR) manda la
-    // frase semilla estable de la lib; el efecto la sustituye antes
-    // de que se pinte en el navegador.
-    phraseIndex: phrasePick?.poolKey === phrasePoolKey ? phrasePick.index : undefined,
-  });
 
 
 
@@ -306,7 +245,7 @@ export default memo(function HomeHero({
         {!search && (() => {
           // Textos centrados (11 dic 2026, Jonathan con captura de
           // Guadalajara de noche: «Quiero que esos textos estén
-          // centrados»): saludo y píldora del subtítulo heredan este
+          // centrados»): el saludo hereda este
           // textAlign. Aplica igual con foto que se disuelve, sin
           // foto y en claro/oscuro; el clima va junto al buscador
           // (14 dic 2026), fuera de la píldora.
@@ -344,63 +283,18 @@ export default memo(function HomeHero({
                   animation: heroGradientFlow 8s ease-in-out 1;
                 }
 
-                /* Frase de la píldora al entrar al inicio: aparición
-                   suave de solo opacidad/transform, una vez por
-                   entrada y sin salto de alto (la píldora conserva
-                   su línea). Sin animación continua. */
-                .hero-subtitle-phrase {
-                  display: inline-block;
-                  animation: heroSubtitleFade 350ms ease both;
-                }
-                @keyframes heroSubtitleFade {
-                  from { opacity: 0; transform: translateY(2px); }
-                  to { opacity: 1; transform: translateY(0); }
-                }
-                @media (prefers-reduced-motion: reduce) {
-                  .hero-subtitle-phrase { animation: none; }
-                }
                 
               `}</style>
               {/* Letras con sombra fuerte (11 dic 2026, Jonathan con
                   captura de Tepic en claro: las letras no se notaban
                   sobre la foto; eligió la opción A «Sombra fuerte» del
                   panel): saludo blanco con sombra oscura fuerte y
-                  subtítulo blanco seminegrita con sombra, en claro y
-                  oscuro. Antes el subtítulo iba oscuro en claro y se
-                  perdía sobre la foto. Buscador y categorías
+                  Buscador y categorías
                   intactos; sin foto no aplica la sombra. */}
               <h1 className="text-focus-in" style={{ fontFamily: "'Montserrat', sans-serif", fontSize: dissolvingPhoto ? "clamp(26px, 7vw, 30px)" : "clamp(22px, 5.5vw, 28px)", fontWeight: 800, lineHeight: dissolvingPhoto ? 1.08 : 1.1, margin: 0, letterSpacing: "-0.5px", color: (dark || hasBg) ? "#fff" : T.text, textShadow: dissolvingPhoto ? "0 2px 14px rgba(0,0,0,0.75), 0 1px 3px rgba(0,0,0,0.8)" : undefined }}>
                 {greeting} <span className={hasBg ? undefined : "animated-city"}>{cityName}</span>
 
               </h1>
-              {/* Píldora negra translúcida (12 dic 2026, Jonathan con
-                  captura de Tepic: «El subtítulo enciérralo en una
-                  píldora negra para que resalte»; aceptó la variante
-                  translúcida): fondo negro al 55% con ligero
-                  desenfoque, texto blanco, centrada, en claro y
-                  oscuro. maxWidth 100% + boxSizing para que nunca
-                  se salga de pantalla.
-                  Clima fuera de la píldora (14 dic 2026, Jonathan):
-                  entró a la píldora ese día y salió el mismo día a
-                  la derecha del buscador (ver Fila 3), para que la
-                  frase pueda ser más larga. Las frases dependen de
-                  la ciudad (identidad local por franja horaria; las
-                  genéricas «Algo X hoy» no le gustaron) y miden
-                  máximo 34 caracteres en ES e inglés (ver
-                  heroSubtitle.js). La píldora es nowrap con
-                  ellipsis de seguridad, para que la frase nunca se
-                  parta en dos líneas ni se salga de pantalla, ni con
-                  la letra grande del sistema.
-                  Frase NO tocable (14 dic 2026, Jonathan): es texto
-                  plano, sin botón ni enlace, sin acción al tocarla y
-                  sin apariencia de botón (pointerEvents none y cursor
-                  normal); el toque la atraviesa como si no estuviera.
-                  La frase alterna entre las 2 de su franja cada vez
-                  que se entra al inicio (sin temporizador), con una
-                  aparición suave y sin salto de alto. */}
-              <p style={{ margin: "8px auto 0 auto", alignSelf: "center", maxWidth: "100%", boxSizing: "border-box", padding: "6px 14px", borderRadius: 999, background: "rgba(0,0,0,0.55)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", boxShadow: "0 2px 10px rgba(0,0,0,0.25)", fontSize: dissolvingPhoto ? "clamp(13px, 3.6vw, 14.5px)" : "clamp(13px, 3.6vw, 14px)", fontWeight: 600, lineHeight: 1.3, color: "#fff", textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none", cursor: "default", userSelect: "none", WebkitUserSelect: "none" }}>
-                <span key={contextMessage} className="hero-subtitle-phrase">{contextMessage}</span>
-              </p>
             </div>
           );
         })()}
@@ -408,7 +302,7 @@ export default memo(function HomeHero({
         {/* ── Fila 3: Search Bar ──
             5 dic 2026 (Jonathan, captura en claro): demasiado aire entre
             el buscador y la fila de categorías — hueco medido en el
-            render real a 390 px: 72,6 px del fondo de la píldora al tope
+            render real a 390 px: 72,6 px del fondo del saludo al tope
             de la fila (93,6 px hasta el icono de la categoría). TODO el
             hueco era holgura del hero por debajo del buscador: el hero
             mide 228 px por `minHeight` y el buscador terminaba en
@@ -425,14 +319,13 @@ export default memo(function HomeHero({
             8 dic 2026 (Jonathan, captura de Vancouver): con el clima
             (opción A) entre el subtítulo y el buscador, ese mismo
             `marginTop: 38` deja 38 px de aire entre la línea «☀️ N°» y
-            la píldora. Se recorta a 16 px (−58%): el hueco
+            el buscador. Se recorta a 16 px (−58%): el hueco
             clima→buscador queda en 16 px y el de buscador→categorías
             pasa de 26 px a 39 px (el contenido del hero ya supera el
             `minHeight: 228`, que no se toca, y el desvanecido tampoco).
             Medido en el render real a 390 px, claro y oscuro.
             14 dic 2026: la foto compacta mide 210 px y el clima va a
-            la derecha del buscador, fuera de la píldora del
-            subtítulo; los márgenes del buscador no cambian (10 con
+            la derecha del buscador, sin píldora de frases; los márgenes del buscador no cambian (10 con
             foto que se disuelve, 16 sin ella). */}
         {/* En búsqueda con barra el margen baja de 76 a 26: el padding
             superior del hero ya creció el alto de la barra (50 px), así
@@ -496,8 +389,7 @@ export default memo(function HomeHero({
         </div>
 
         {/* Clima a la derecha del buscador (14 dic 2026, Jonathan:
-            fuera de la píldora del subtítulo, para que su frase sea
-            más larga). Va entre el buscador y la mini ruleta, solo
+            fuera de la píldora del subtítulo, sin frases en el inicio). Va entre el buscador y la mini ruleta, solo
             sin búsqueda (como la ruleta y como iba en la píldora:
             en búsqueda el widget no se monta y el estado de clima y
             hora local ya guardado se conserva). El hueco de 52 px se
@@ -507,11 +399,10 @@ export default memo(function HomeHero({
             sobre la foto sin disolver: con la foto que se disuelve
             la fila queda sobre el fondo de la página y manda el
             color del tema. Sigue reportando la hora local de la
-            ciudad para el saludo y la frase (onCityClock); el clima
-            ya no elige la frase. */}
+            ciudad para el saludo (onCityClock). */}
         {!search && (
           <div style={{ width: 52, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onWeather={onWeather} onCityClock={onCityClock} besideSearch overPhoto={!dissolvingPhoto && hasBg} />
+            <WeatherWidget cities={cities} activeCity={activeCity} dark={dark} hasBg={hasBg} T={T} onCityClock={onCityClock} besideSearch overPhoto={!dissolvingPhoto && hasBg} />
           </div>
         )}
 
