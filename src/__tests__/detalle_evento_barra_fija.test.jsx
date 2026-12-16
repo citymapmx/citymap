@@ -87,12 +87,9 @@ describe('detalle de evento: barra fija, calendario y compartir', () => {
     expect(html).not.toContain('calendar.google.com');
   });
 
-  it('evento gratis: la barra lleva el botón sin precio (el precio queda en la tarjeta de información)', () => {
+  it('evento gratis: sin barra de entradas (opción A, 16 dic 2026)', () => {
     const html = renderBar({ ...baseEvent, price_type: 'gratis', price: 0 });
-    expect(html).not.toContain('Entrada gratuita');
-    // Gratis: el botón dice «Consultar entradas» (no «Comprar boletos»).
-    expect(html).toContain('Consultar entradas');
-    expect(html).toContain('ticketmaster.com.mx/evento');
+    expect(html).toBe('');
     expect(renderInfo({ ...baseEvent, price_type: 'gratis', price: 0 })).toContain('Entrada gratuita');
   });
 

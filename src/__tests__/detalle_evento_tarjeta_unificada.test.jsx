@@ -27,7 +27,8 @@ const render = (props = {}) => renderToStaticMarkup(<EventInformation event={eve
 // #34383B → #050505, reproductor con su rojo original, las 4
 // esquinas redondeadas (PR #231: la información lleva `20px 20px
 // 0 0` con reproductor y el radio completo sin él). La descripción
-// («Acerca del evento») va DENTRO de la tarjeta negra, arriba.
+// («Acerca del evento») va DENTRO de la tarjeta negra, al final
+// (opción A, 16 dic 2026: fecha y lugar arriba, descripción abajo).
 describe('tarjeta unificada del detalle del evento', () => {
   it('la tarjeta de información lleva el degradado #34383B → #050505', () => {
     expect(infoSrc).toContain("linear-gradient(180deg, #34383B 0%, #050505 100%)");
@@ -71,11 +72,11 @@ describe('tarjeta unificada del detalle del evento', () => {
     expect(html).toContain('Añadir a mi calendario');
     expect(html).toContain('Cómo llegar');
     expect(html).toContain('Entrada: $500 MXN');
-    // La descripción va DENTRO de la tarjeta negra, arriba del
-    // todo (PR #231): después del degradado y antes de la fecha,
-    // con el título en blanco.
-    expect(html.indexOf('Acerca del evento')).toBeGreaterThan(html.indexOf('linear-gradient(180deg, #34383B'));
-    expect(html.indexOf('Acerca del evento')).toBeLessThan(html.indexOf('11 de noviembre de 2026'));
+    // La descripción va DENTRO de la tarjeta negra, al final
+    // (opción A, Jonathan 16 dic 2026): fecha y lugar arriba,
+    // descripción abajo, con el título en blanco.
+    expect(html.indexOf('Acerca del evento')).toBeGreaterThan(html.indexOf('11 de noviembre de 2026'));
+    expect(html.indexOf('Acerca del evento')).toBeGreaterThan(html.indexOf('Teatro Diana'));
     expect(html).toContain('color:#FFFFFF;font-size:17px;font-weight:800">Acerca del evento</h2>');
     expect(html).toContain('Concierto de Andrés Calamaro.');
   });
