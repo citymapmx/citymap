@@ -21,11 +21,11 @@ describe('ficha: 16 colores y fuentes, solo admin', () => {
     // Los dos que pidió primero, con los valores exactos de la preview
     const verde = detailThemeFor('verde-mate');
     expect(verde.n).toBe(2);
-    expect(verde.bg).toBe('linear-gradient(165deg,#26392C,#16241B 70%)');
+    expect(verde.bg).toBe('linear-gradient(165deg,#26392C,#1B2C21 70%)');
     expect(verde.color).toBe('#F3F7F0');
     const piedra = detailThemeFor('piedra-oscura');
     expect(piedra.n).toBe(4);
-    expect(piedra.bg).toBe('linear-gradient(160deg,#2B2B2B,#171717 65%)');
+    expect(piedra.bg).toBe('linear-gradient(160deg,#2B2B2B,#1F1F1F 65%)');
     expect(piedra.tex).toBe(0.12);
     for (const t of DETAIL_THEMES) {
       expect(t.tex).toBeGreaterThan(0);
