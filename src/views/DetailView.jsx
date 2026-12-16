@@ -18,7 +18,7 @@ import VerifiedBadge from '../components/ui/VerifiedBadge.jsx';
 import ReviewAvatar from '../components/ReviewAvatar.jsx';
 import TikTokBlock from '../components/detail/TikTokBlock.jsx';
 import PlaceClip from '../components/detail/PlaceClip.jsx';
-import { isDirectClipUrl, clipSectionApplies } from '../lib/placeClip.js';
+import { headerClipApplies, embedSectionApplies } from '../lib/placeClip.js';
 import GalleryLayout from '../components/detail/GalleryLayout.jsx';
 import TeamUpcomingGames from '../components/detail/JaguaresGames.jsx';
 import { upcomingTeamGames } from '../lib/teamGames.js';
@@ -525,6 +525,13 @@ export default function DetailView() {
   // sola vez para el src (fallback 1200×900, sin tocar) y el srcset
   // 400/800/1200. Sin `loading` (eager: es la imagen LCP).
   const heroUrl = business.photos?.find(photo => photo?.url)?.url || business.banner_url || business.logo_url;
+  // Clip nativo en el encabezado (opción A, 15 dic 2026): plan de
+  // pago con video_url directo (.mp4/.webm) ocupa el espacio de la
+  // foto grande con autoplay mudo al abrir; la foto queda de
+  // respaldo/poster. Sin foto pero con clip, el encabezado igual
+  // sale a su alto completo.
+  const headerClip = headerClipApplies(business.plan, business.video_url);
+  const hasHero = Boolean(business.banner_url || business.photos?.[0]?.url || business.logo_url || headerClip);
   const isElite = false; // Desactivado por petición del usuario
           const dText = T.text;
           const dSub = T.sub;
@@ -558,8 +565,17 @@ export default function DetailView() {
         style={{ width: "100%", maxWidth: 600, height: "100%", overflowY: "auto", overflowX: "hidden", background: T.bg, position: "relative", boxShadow: "0 0 40px rgba(0,0,0,0.1)" }}
       >
         {/* Header Image Full Bleed */}
-            <div style={{ height: (business.banner_url || business.photos?.[0]?.url || business.logo_url) ? (isElite ? "40vh" : 300) : 64, position: "relative", background: dark ? "#27272A" : "#E4E4E7", overflow: "hidden", flexShrink: 0 }}>
-              {(business.banner_url || business.photos?.[0]?.url || business.logo_url) && <img src={getThumbUrl(heroUrl, 1200, 900)} srcSet={getThumbSrcSet(heroUrl, SRCSET_BANNER, 900)} sizes="(max-width: 600px) 100vw, 600px" decoding="async" alt={t('detalle_foto_de', 'Foto de {nombre}').replace('{nombre}', business.name)} style={{ width: "100%", height: "100%", objectFit: "cover", backgroundColor: "transparent" }} />}
+            <div style={{ height: hasHero ? (isElite ? "40vh" : 300) : 64, position: "relative", background: dark ? "#27272A" : "#E4E4E7", overflow: "hidden", flexShrink: 0 }}>
+              {headerClip ? (
+                <PlaceClip
+                  src={business.video_url}
+                  poster={heroUrl ? getThumbUrl(heroUrl, 1200, 900) : undefined}
+                  posterSrcSet={heroUrl ? getThumbSrcSet(heroUrl, SRCSET_BANNER, 900) : undefined}
+                  posterSizes="(max-width: 600px) 100vw, 600px"
+                  playLabel={t('detalle_clip_reproducir', 'Reproducir clip de {nombre}').replace('{nombre}', business.name)}
+                  pauseLabel={t('detalle_clip_pausar', 'Pausar clip de {nombre}').replace('{nombre}', business.name)}
+                />
+              ) : hasHero && <img src={getThumbUrl(heroUrl, 1200, 900)} srcSet={getThumbSrcSet(heroUrl, SRCSET_BANNER, 900)} sizes="(max-width: 600px) 100vw, 600px" decoding="async" alt={t('detalle_foto_de', 'Foto de {nombre}').replace('{nombre}', business.name)} style={{ width: "100%", height: "100%", objectFit: "cover", backgroundColor: "transparent" }} />}
               {isElite && <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "50%", background: "linear-gradient(to top, #111111 0%, rgba(17,17,17,0) 100%)" }} />}
               <div style={{ position: "absolute", top: safeAreaTop(12), left: 16, right: 16, display: "flex", justifyContent: "space-between", alignItems: "center", zIndex: 20 }}>
                 <button aria-label={t('comun_volver', 'Volver')} className="press" onClick={() => {
@@ -601,7 +617,7 @@ export default function DetailView() {
             </div>
 
             {/* White Card Overlapping */}
-            <div style={{ background: dBg, borderRadius: (business.banner_url || business.photos?.[0]?.url || business.logo_url) ? (isElite ? "0" : "20px 20px 0 0") : 0, marginTop: (business.banner_url || business.photos?.[0]?.url || business.logo_url) ? (isElite ? -40 : -20) : 0, position: "relative", padding: "16px 16px 0", zIndex: 30 }}>
+            <div style={{ background: dBg, borderRadius: hasHero ? (isElite ? "0" : "20px 20px 0 0") : 0, marginTop: hasHero ? (isElite ? -40 : -20) : 0, position: "relative", padding: "16px 16px 0", zIndex: 30 }}>
               
               {business.logo_url && (["premium", "elite", "fideliza", "pro", "destacado"].includes(business.plan)) && (
                 <div style={{ position: "absolute", top: -48, left: 16, width: 96, height: 96, borderRadius: "50%", background: "#fff", border: "1px solid rgba(0,0,0,0.06)", boxShadow: "0 6px 16px rgba(0,0,0,0.12)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 40, padding: 3, boxSizing: "border-box", overflow: "hidden" }}>
@@ -888,13 +904,13 @@ export default function DetailView() {
             )}
           </div>
 
-          {/* «Conoce el lugar» (opción D, 15 dic 2026): clip del
-              establecimiento en bloque ancho tras VER MENÚ y antes
-              de la galería, solo planes de pago. Archivo directo
-              (.mp4/.webm en video_url) se reproduce nativo y ligero
-              (PlaceClip); YouTube/TikTok/Instagram quedan como embed
-              bajo el mismo título. La lista sigue solo con fotos. */}
-          {clipSectionApplies(business.plan, business.video_url) && (isDirectClipUrl(business.video_url) || asyncEmbedUrl) && (() => {
+          {/* «Conoce el lugar»: solo embeds YouTube/TikTok/Instagram,
+              que no pueden ir de encabezado con autoplay mudo fiable;
+              quedan tras VER MENÚ y antes de la galería, solo planes
+              de pago, como en la #782. El clip nativo (.mp4/.webm)
+              ya va en el encabezado (opción A) y no se duplica aquí.
+              La lista sigue solo con fotos. */}
+          {embedSectionApplies(business.plan, business.video_url) && asyncEmbedUrl && (() => {
             let embedData = { type: 'iframe', url: asyncEmbedUrl };
             if (asyncEmbedUrl?.startsWith("{")) {
               try { embedData = JSON.parse(asyncEmbedUrl); } catch(e){ /* ignore */ }
@@ -902,9 +918,7 @@ export default function DetailView() {
             return (
               <div style={{ padding: "20px 20px 0" }}>
                 <div className="text-base" style={{ fontWeight: 800, color: dText, marginBottom: 12 }}>{t('detalle_conoce_lugar', 'Conoce el lugar')}</div>
-                {isDirectClipUrl(business.video_url) ? (
-                  <PlaceClip src={business.video_url} poster={heroUrl} label={t('detalle_conoce_lugar', 'Conoce el lugar')} />
-                ) : embedData.type === 'tiktok' ? (
+                {embedData.type === 'tiktok' ? (
                   <TikTokBlock url={embedData.url} videoId={embedData.id} />
                 ) : (
                   <div style={{ position: "relative", paddingBottom: "56.25%", height: 0, overflow: "hidden", borderRadius: 16, background: isElite ? "rgba(255,255,255,0.05)" : "#E4E4E7" }}>

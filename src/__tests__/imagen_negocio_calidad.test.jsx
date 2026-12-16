@@ -66,8 +66,10 @@ describe('imagen del negocio al abrirlo (popup del mapa)', () => {
     expect(src).toContain('getThumbSrcSet(heroUrl, SRCSET_BANNER, 900)');
     expect(src).toContain('sizes="(max-width: 600px) 100vw, 600px"');
     expect(src).toContain('SRCSET_BANNER');
-    // Sin loading: el hero es la imagen LCP, sigue eager.
-    const heroTag = src.slice(src.indexOf('getThumbUrl(heroUrl, 1200, 900)')).split('/>')[0];
+    // Sin loading: el hero es la imagen LCP, sigue eager. (Con clip
+    // en el encabezado, la misma foto 1200×900 va de poster/respaldo
+    // en PlaceClip; el <img> de siempre sigue para fichas sin clip.)
+    const heroTag = src.slice(src.indexOf('<img src={getThumbUrl(heroUrl, 1200, 900)}')).split('/>')[0];
     expect(heroTag).not.toContain('loading=');
     expect(heroTag).toContain('decoding="async"');
   });
