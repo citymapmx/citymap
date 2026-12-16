@@ -54,11 +54,12 @@ describe('modo claro: aurora pastel con el mismo movimiento que la oscura', () =
     expect(src).toMatch(/translateX\(20%\)/);
   });
 
-  it('la clara se monta en los dos puntos donde va la oscura, y la oscura sigue igual', () => {
+  it('la clara YA NO se monta (15 dic 2026, Jonathan: sin aurora en claro) y la oscura sigue igual', () => {
     const darkMounts = [...app.matchAll(/\{dark && <CosmicBackground( paused=\{auroraCovered\})? \/>\}/g)];
     expect(darkMounts.length).toBe(2);
     const lightMounts = [...app.matchAll(/\{!dark && <CosmicBackground light( paused=\{auroraCovered\})? \/>\}/g)];
-    expect(lightMounts.length).toBe(2);
+    expect(lightMounts.length).toBe(0);
+    expect(app).not.toContain('<CosmicBackground light');
   });
 
   it('la clara pinta transparente (sin fondo oscuro) y la oscura conserva su base', () => {

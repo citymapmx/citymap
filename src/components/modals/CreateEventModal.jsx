@@ -6,7 +6,7 @@ import { useUIStore } from '../../store/useUIStore';
 import { sb } from '../../lib/supabase';
 import { getT, EVENT_CATEGORIES } from '../../lib/constants';
 import { createSlug, randomToken, normalizeWhatsapp, isValidWhatsapp } from '../../lib/utils';
-import { privateEventUrl } from '../../lib/privateEvents.js';
+import { privateEventUrl, PRIVATE_EVENTS_UI_ENABLED } from '../../lib/privateEvents.js';
 import { isSportsCategory } from '../../lib/sportsEvent.js';
 import { EVENT_IMAGE_OPTIMIZE } from '../../lib/imageOptimize.js';
 import Icon from '../ui/Icon';
@@ -40,7 +40,11 @@ export default function CreateEventModal({ showCreateEvent, setShowCreateEvent }
   const [step, setStep] = useState(1);
   const [showManualAddr, setShowManualAddr] = useState(false);
   const [createEvForm, setCreateEvForm] = useState(EMPTY_FORM);
-  const [isPrivate, setIsPrivate] = useState(false);
+  const [isPrivateChoice, setIsPrivate] = useState(false);
+  // Con la UI de privados oculta (PRIVATE_EVENTS_UI_ENABLED en false)
+  // todo evento nuevo nace público y pendiente de aprobación, aunque
+  // quedara una elección vieja en el estado.
+  const isPrivate = PRIVATE_EVENTS_UI_ENABLED && isPrivateChoice;
   const [createdPrivate, setCreatedPrivate] = useState(null);
 
   // El autocompletado de Google solo existe en el paso 2 (ahí se renderiza
@@ -212,6 +216,7 @@ export default function CreateEventModal({ showCreateEvent, setShowCreateEvent }
                 {createEvForm.img_url && <img src={createEvForm.img_url} alt="" style={{ width: "100%", height: 110, objectFit: "cover", borderRadius: 10, marginTop: 8 }} loading="lazy" />}
               </div>
               <div><div className="text-xs" style={labelStyle}>{t('modal_titulo', 'Título')}</div><input className="inp" placeholder={t('modal_placeholder_nombre_evento', 'Nombre del evento')} value={createEvForm.title} onChange={e => setCreateEvForm(f => ({ ...f, title: e.target.value }))} /></div>
+              {PRIVATE_EVENTS_UI_ENABLED && (
               <div style={{ display: "flex", alignItems: "center", gap: 10, background: T.greenL, borderRadius: 12, padding: "10px 12px" }}>
                 <div style={{ flex: 1, textAlign: "left" }}>
                   <div style={{ fontSize: 14, fontWeight: 800, color: T.text }}>{t('modal_evento_privado', '🔒 Evento privado')}</div>
@@ -221,6 +226,7 @@ export default function CreateEventModal({ showCreateEvent, setShowCreateEvent }
                   <span style={{ position: "absolute", top: 3, left: 3, transform: isPrivate ? "translateX(20px)" : "translateX(0px)", width: 22, height: 22, borderRadius: "50%", background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,.3)", transition: "transform .15s ease" }} />
                 </button>
               </div>
+              )}
               <div style={{ display: "flex", alignItems: "center", gap: 10, background: dark ? "rgba(245,158,11,0.14)" : "#FEF3C7", borderRadius: 12, padding: "10px 12px" }}>
                 <div style={{ flex: 1, textAlign: "left" }}>
                   <div style={{ fontSize: 14, fontWeight: 800, color: T.text }}>⚽ Evento deportivo</div>

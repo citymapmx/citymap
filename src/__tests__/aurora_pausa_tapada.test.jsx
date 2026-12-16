@@ -61,7 +61,7 @@ describe('aurora que pausa tapada', () => {
   it('App pasa paused solo a la montura principal; onboarding sigue visible', () => {
     const app = read('../App.jsx');
     expect(app).toContain('{dark && <CosmicBackground paused={auroraCovered} />}');
-    expect(app).toContain('{!dark && <CosmicBackground light paused={auroraCovered} />}');
+    expect(app).not.toContain('<CosmicBackground light'); // sin aurora en claro (15 dic 2026)
     expect(app).toContain('isAuroraCovered({ pathname: location.pathname, isWorld: IS_WORLD, mapFullScreen, hasSelectedEvent: Boolean(selectedEvent) })');
   });
 });

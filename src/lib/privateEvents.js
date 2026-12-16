@@ -4,6 +4,16 @@ import { eventUrl } from './eventUrls.js';
 // El enlace secreto ES la URL: el slug lleva un sufijo aleatorio y el evento
 // nunca sale en listas, buscador ni sitemap (ver isListedEvent).
 
+// UI de eventos privados OCULTA (15 dic 2026, Jonathan: «Oculta lo de
+// los eventos privados»): no se ofrece crearlos (sin interruptor en
+// Crear evento) ni se lista «Mis eventos privados» en Mi Perfil.
+// Reversible: ponerlo en true devuelve ambos controles tal cual.
+// NO se toca nada de datos ni de privacidad: los eventos privados ya
+// creados siguen abriéndose con su enlace secreto (detalle, chat y
+// RSVP intactos) y siguen fuera de listas, buscador, muro, mapa y
+// sitemap (isListedEvent y los filtros visibility !== 'private').
+export const PRIVATE_EVENTS_UI_ENABLED = false;
+
 export function isPrivateEvent(event) {
   return event?.visibility === 'private';
 }

@@ -220,7 +220,7 @@ describe('aurora fija también en Mi Perfil', () => {
   it('es la misma aurora global del inicio, congelada sin gastar', () => {
     const app = read('../App.jsx');
     expect(app).toContain('{dark && <CosmicBackground paused={auroraCovered} />}');
-    expect(app).toContain('{!dark && <CosmicBackground light paused={auroraCovered} />}');
+    expect(app).not.toContain('<CosmicBackground light'); // sin aurora en claro (15 dic 2026); la oscura sigue
     const cosmic = read('../components/ui/CosmicBackground.jsx');
     expect(cosmic).toContain('const animationPlayState = "paused";');
     expect(cosmic).toContain('filter: blur(36px)');
