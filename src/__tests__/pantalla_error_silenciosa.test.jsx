@@ -79,19 +79,21 @@ describe('pantalla de error silenciosa (12 dic 2026, A + D)', () => {
     expect(window.location.reload).not.toHaveBeenCalled();
   });
 
-  it('sin conexión no reintenta ni recarga: aviso mínimo', () => {
+  it('sin conexión no recarga y nunca muestra tarjeta: solo puntos', () => {
     setup({ online: false });
     const boundary = new ErrorBoundary({ resetKey: '/eventos', children: null });
     boundary.setState = update => { boundary.state = { ...boundary.state, ...update }; };
     const error = new TypeError('Importing a module script failed.');
     boundary.state = { ...boundary.state, ...ErrorBoundary.getDerivedStateFromError(error) };
     boundary.componentDidCatch(error, {});
-    expect(boundary.state.retrying).toBe(false);
-    expect(boundary.state.exhausted).toBe(true);
+    expect(boundary.state.retrying).toBe(true);
+    expect(boundary.state.exhausted).toBe(false);
     const html = renderToStaticMarkup(
       <LoadFailureView error={error} onRetry={() => {}} />,
     );
-    expect(html).toContain('Sin conexión');
+    expect(html).toContain('three-dots-dot');
+    expect(html).not.toContain('Sin conexión');
+    expect(html).not.toContain('No pudimos cargar');
     expect(html).not.toContain('<button');
     expect(window.location.reload).not.toHaveBeenCalled();
   });
