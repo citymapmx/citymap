@@ -71,7 +71,7 @@ export function claimAutoRecovery(error) {
 // ventana queda solo para el fallo de arranque (main.jsx), donde no
 // hay nada montado que remontar. La caché de datos vive en
 // localStorage y no se toca.
-export const LOAD_FAILURE_AUTO_RETRY_DELAYS_MS = [600, 1500, 3500, 7000];
+export const LOAD_FAILURE_AUTO_RETRY_DELAYS_MS = [600, 1500, 3500, 7000, 15000, 30000];
 export const LOAD_FAILURE_IN_PLACE_RETRY_DELAYS_MS = LOAD_FAILURE_AUTO_RETRY_DELAYS_MS;
 export const LOAD_FAILURE_AUTO_RETRY_WINDOW_MS = 5 * 60 * 1000;
 const LOAD_FAILURE_AUTO_RETRY_KEY = 'load_failure_auto_retry_attempts';
@@ -84,23 +84,36 @@ function recentAutoRetryAttempts(now = Date.now()) {
   } catch { return null; }
 }
 
-export function canAutoRetryLoadFailure(error, now = Date.now()) {
-  if (!error || !isOnline()) return false;
-  const attempts = recentAutoRetryAttempts(now);
-  return attempts !== null && attempts.length < LOAD_FAILURE_AUTO_RETRY_DELAYS_MS.length;
+// 16 dic 2026, Jonathan: «Nunca esa pantalla». Ya no hay tope que
+// desemboque en la tarjeta «No pudimos cargar esta sección»: el
+// reintento sigue siempre, con espera creciente hasta 30 s. Con
+// despliegues frecuentes el tope de 4 por 5 min se agotaba y la
+// tarjeta salía aunque el servidor ya estuviera bien.
+export function canAutoRetryLoadFailure(error) {
+  return Boolean(error) && isOnline();
 }
 
-// Reclama un reintento y devuelve {attempt, delayMs} (attempt 1-based)
-// o null si ya se agotaron / no hay conexión / no hay sessionStorage.
+// Reclama un reintento y devuelve {attempt, delayMs} (attempt 1-based).
+// Solo devuelve null sin conexión (ahí se espera al evento 'online');
+// ni el tope ni un sessionStorage bloqueado detienen la recuperación.
 export function claimAutoRetryLoadFailure(error, now = Date.now()) {
   if (!error || !isOnline()) return null;
-  const attempts = recentAutoRetryAttempts(now);
-  if (attempts === null || attempts.length >= LOAD_FAILURE_AUTO_RETRY_DELAYS_MS.length) return null;
+  const attempts = recentAutoRetryAttempts(now) || [];
   try {
     sessionStorage.setItem(LOAD_FAILURE_AUTO_RETRY_KEY, JSON.stringify([...attempts, now]));
-  } catch { return null; }
+  } catch { /* sin registro igual se reintenta, con espera larga */ }
   const attempt = attempts.length + 1;
-  return { attempt, delayMs: LOAD_FAILURE_AUTO_RETRY_DELAYS_MS[attempt - 1] };
+  const delayMs = LOAD_FAILURE_AUTO_RETRY_DELAYS_MS[
+    Math.min(attempt - 1, LOAD_FAILURE_AUTO_RETRY_DELAYS_MS.length - 1)
+  ];
+  return { attempt, delayMs };
+}
+
+// Espera del reintento en el lugar (ErrorBoundary): misma escalera,
+// sin tope de intentos; el último escalón (30 s) se repite.
+export function inPlaceRetryDelayMs(attempt) {
+  const index = Math.min(Math.max(attempt - 1, 0), LOAD_FAILURE_AUTO_RETRY_DELAYS_MS.length - 1);
+  return LOAD_FAILURE_AUTO_RETRY_DELAYS_MS[index];
 }
 
 // ¿Hay contenido del inicio guardado en este dispositivo? Es la misma

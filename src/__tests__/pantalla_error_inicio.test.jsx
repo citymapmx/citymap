@@ -64,12 +64,15 @@ describe('pantalla de error del inicio (11 dic 2026)', () => {
     expect(isLoadTimeoutError(error)).toBe(true);
     expect(isTransientLoadError(error)).toBe(true);
     const html = renderToStaticMarkup(<LoadFailureView error={error} />);
-    expect(html).toContain('La carga está tardando');
-    expect(html).toContain('Tu conexión sigue activa');
+    // 16 dic 2026, «Nunca esa pantalla»: ni timeout ni chunk muestran
+    // tarjeta; solo los tres puntos mientras se reintenta solo.
+    expect(html).toContain('three-dots-dot');
+    expect(html).not.toContain('La carga está tardando');
+    expect(html).not.toContain('No pudimos cargar');
     expect(html).not.toContain('Comprueba tu conexión');
   });
 
-  it('el reintento automático tiene espera y tope anti-bucle', () => {
+  it('el reintento automático tiene espera creciente y nunca se agota', () => {
     setup();
     const error = new Error('boom');
     const now = Date.now();
@@ -78,8 +81,11 @@ describe('pantalla de error del inicio (11 dic 2026)', () => {
     expect(claimAutoRetryLoadFailure(error, now + 1000)).toEqual({ attempt: 2, delayMs: 1500 });
     expect(claimAutoRetryLoadFailure(error, now + 3000)).toEqual({ attempt: 3, delayMs: 3500 });
     expect(claimAutoRetryLoadFailure(error, now + 7000)).toEqual({ attempt: 4, delayMs: 7000 });
-    expect(claimAutoRetryLoadFailure(error, now + 15000)).toBeNull();
-    expect(canAutoRetryLoadFailure(error, now + 15000)).toBe(false);
+    // Sin tope (16 dic 2026): sigue reintentando, espera hasta 30 s.
+    expect(claimAutoRetryLoadFailure(error, now + 15000)).toEqual({ attempt: 5, delayMs: 15000 });
+    expect(claimAutoRetryLoadFailure(error, now + 30000)).toEqual({ attempt: 6, delayMs: 30000 });
+    expect(claimAutoRetryLoadFailure(error, now + 60000)).toEqual({ attempt: 7, delayMs: 30000 });
+    expect(canAutoRetryLoadFailure(error, now + 60000)).toBe(true);
     // Pasada la ventana vuelve a haber reintento: un despliegue nuevo
     // horas después no queda castigado por el fallo de la mañana.
     expect(canAutoRetryLoadFailure(error, now + LOAD_FAILURE_AUTO_RETRY_WINDOW_MS + 1)).toBe(true);
@@ -111,30 +117,25 @@ describe('pantalla de error del inicio (11 dic 2026)', () => {
     expect(html).not.toContain('Reintentar</button>');
   });
 
-  it('agotados los reintentos sí se muestra la pantalla final, sobria y opaca', () => {
+  it('tras muchos reintentos sigue sin pantalla final: solo los tres puntos', () => {
     setup();
     const error = new Error('boom');
-    claimAutoRetryLoadFailure(error);
-    claimAutoRetryLoadFailure(error);
-    claimAutoRetryLoadFailure(error);
-    claimAutoRetryLoadFailure(error);
+    for (let i = 0; i < 10; i += 1) claimAutoRetryLoadFailure(error);
     const html = renderToStaticMarkup(<LoadFailureView error={error} autoRetry />);
-    expect(html).toContain('Algo salió mal');
-    expect(html).toContain('Ocurrió un problema al mostrar esta sección');
-    expect(html).not.toContain('Comprueba tu conexión');
-    expect(html).toContain('Reintentar');
-    // Fondo opaco del tema (sin aurora lavada detrás) y tarjeta.
-    expect(html).toContain('background:#FFFFFF');
-    expect(html).toContain('border-radius:24px');
+    expect(html).toContain('three-dots-dot');
+    expect(html).not.toContain('Algo salió mal');
+    expect(html).not.toContain('No pudimos cargar');
+    expect(html).not.toContain('Reintentar</button>');
+    expect(html).not.toContain('border-radius:24px');
   });
 
-  it('en oscuro usa el fondo y la tarjeta del tema oscuro', () => {
+  it('en oscuro usa el fondo del tema oscuro, sin tarjeta ni logo', () => {
     setup();
     ui.dark = true;
     const html = renderToStaticMarkup(<LoadFailureView error={new Error('boom')} fullPage />);
     expect(html).toContain('background:#18181B');
-    expect(html).toContain('background:#27272A');
-    expect(html).toContain('/logo-brand.png');
+    expect(html).toContain('three-dots-dot');
+    expect(html).not.toContain('/logo-brand.png');
   });
 
   it('el boundary se reinicia al cambiar de ruta', () => {

@@ -21,7 +21,7 @@ describe('offline load recovery',()=>{
     setup();expect(isChunkError(networkError)).toBe(true);expect(canAutoRecover(networkError)).toBe(false);
     expect(ErrorBoundary.getDerivedStateFromError(networkError).autoReloading).toBe(false);
     const html=renderToStaticMarkup(<LoadFailureView error={networkError}/>);
-    expect(html).toContain('No pudimos cargar esta sección');expect(html).not.toContain('nueva versión');expect(html).not.toContain('Actualizando');
+    expect(html).toContain('three-dots-dot');expect(html).not.toContain('No pudimos cargar');expect(html).not.toContain('nueva versión');expect(html).not.toContain('Actualizando');
   });
   it('keeps caches, workers and the page intact without a connection',async()=>{
     const {win,nav,session}=setup(false);
@@ -30,19 +30,19 @@ describe('offline load recovery',()=>{
     expect(win.caches.keys).not.toHaveBeenCalled();expect(win.caches.delete).not.toHaveBeenCalled();
     expect(nav.serviceWorker.getRegistrations).not.toHaveBeenCalled();expect(win.location.reload).not.toHaveBeenCalled();expect(session.clear).not.toHaveBeenCalled();
   });
-  it('shows a sober centered offline card with no futile reload button (rediseño 11 dic 2026)',()=>{
+  it('never shows the error card offline: only loading dots (16 dic 2026)',()=>{
     setup(false);
     const html=renderToStaticMarkup(<LoadFailureView error={networkError} fullPage/>);
-    expect(html).toContain('Sin conexión');expect(html).toContain('Vuelve sola cuando tengas internet.');
+    expect(html).toContain('three-dots-dot');expect(html).not.toContain('Sin conexión');expect(html).not.toContain('No pudimos cargar');
     expect(html).not.toContain('Esperando conexión');expect(html).not.toContain('disabled');expect(html).not.toContain('<button');
     expect(html).toContain('align-items:center');
     const htmlSection=renderToStaticMarkup(<LoadFailureView error={networkError}/>);
     expect(htmlSection).toContain('calc(100dvh - 190px)');
   });
-  it('shows a solid retry button once the connection is back, without blaming it',()=>{
+  it('never shows a retry button or card once the connection is back',()=>{
     setup(true);
     const html=renderToStaticMarkup(<LoadFailureView error={networkError}/>);
-    expect(html).toContain('Reintentar');expect(html).toContain('min-height:46px');expect(html).toContain('border-radius:999px');
+    expect(html).toContain('three-dots-dot');expect(html).not.toContain('Reintentar');expect(html).not.toContain('<button');
     expect(html).not.toContain('Comprueba tu conexión');
   });
   it('retries an ordinary load failure without clearing stored data',()=>{
