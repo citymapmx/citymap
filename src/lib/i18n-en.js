@@ -1082,6 +1082,7 @@ export const EN_TRANSLATIONS = {
     "detalle_estas_participando": "You're in!",
     "detalle_este_lugar": "this place",
     "detalle_estoy_local": "I'm at the place",
+    "detalle_conoce_lugar": "See the place",
     "detalle_evento": "event",
     "detalle_eventos": "events",
     "detalle_expirado": "Expired",

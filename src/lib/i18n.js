@@ -1063,6 +1063,7 @@ export const TRANSLATIONS = {
     "detalle_estas_participando": "¡Estás participando!",
     "detalle_este_lugar": "este lugar",
     "detalle_estoy_local": "Estoy en el local",
+    "detalle_conoce_lugar": "Conoce el lugar",
     "detalle_evento": "evento",
     "detalle_eventos": "eventos",
     "detalle_expirado": "Expirado",

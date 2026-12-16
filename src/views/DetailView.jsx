@@ -17,6 +17,8 @@ import BusinessMapPreview from '../components/detail/BusinessMapPreview.jsx';
 import VerifiedBadge from '../components/ui/VerifiedBadge.jsx';
 import ReviewAvatar from '../components/ReviewAvatar.jsx';
 import TikTokBlock from '../components/detail/TikTokBlock.jsx';
+import PlaceClip from '../components/detail/PlaceClip.jsx';
+import { isDirectClipUrl, clipSectionApplies } from '../lib/placeClip.js';
 import GalleryLayout from '../components/detail/GalleryLayout.jsx';
 import TeamUpcomingGames from '../components/detail/JaguaresGames.jsx';
 import { upcomingTeamGames } from '../lib/teamGames.js';
@@ -886,22 +888,32 @@ export default function DetailView() {
             )}
           </div>
 
-          {/* Video Promocional (Premium) */}
-          {asyncEmbedUrl && (() => {
+          {/* «Conoce el lugar» (opción D, 15 dic 2026): clip del
+              establecimiento en bloque ancho tras VER MENÚ y antes
+              de la galería, solo planes de pago. Archivo directo
+              (.mp4/.webm en video_url) se reproduce nativo y ligero
+              (PlaceClip); YouTube/TikTok/Instagram quedan como embed
+              bajo el mismo título. La lista sigue solo con fotos. */}
+          {clipSectionApplies(business.plan, business.video_url) && (isDirectClipUrl(business.video_url) || asyncEmbedUrl) && (() => {
             let embedData = { type: 'iframe', url: asyncEmbedUrl };
-            if (asyncEmbedUrl.startsWith("{")) {
+            if (asyncEmbedUrl?.startsWith("{")) {
               try { embedData = JSON.parse(asyncEmbedUrl); } catch(e){ /* ignore */ }
             }
             return (
-              <div style={{ padding: "8px 20px 0" }}>
-                {embedData.type === 'tiktok' ? (
+              <div style={{ padding: "20px 20px 0" }}>
+                <div className="text-base" style={{ fontWeight: 800, color: dText, marginBottom: 12 }}>{t('detalle_conoce_lugar', 'Conoce el lugar')}</div>
+                {isDirectClipUrl(business.video_url) ? (
+                  <PlaceClip src={business.video_url} poster={heroUrl} label={t('detalle_conoce_lugar', 'Conoce el lugar')} />
+                ) : embedData.type === 'tiktok' ? (
                   <TikTokBlock url={embedData.url} videoId={embedData.id} />
                 ) : (
                   <div style={{ position: "relative", paddingBottom: "56.25%", height: 0, overflow: "hidden", borderRadius: 16, background: isElite ? "rgba(255,255,255,0.05)" : "#E4E4E7" }}>
-                    <iframe 
-                      src={embedData.url} 
+                    <iframe
+                      src={embedData.url}
+                      title={t('detalle_conoce_lugar', 'Conoce el lugar')}
+                      loading="lazy"
                       style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", border: "none", borderRadius: 16 }}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                       allowFullScreen
                     />
                   </div>
