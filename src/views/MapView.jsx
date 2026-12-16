@@ -21,6 +21,7 @@ import Icon from "../components/ui/Icon.jsx";
 import { useTranslation } from "../hooks/useTranslation.js";
 import { prefersReducedMotion } from "../lib/smoothScroll.js";
 import { safeAreaTop } from "../lib/safeArea.js";
+import { displayRating, formatReviewCount, shouldShowRating } from "../lib/googleRatings.js";
 
 // Aplica una alternativa de transporte a un routeInfo (5 dic 2026):
 // distancia, duración, pasos y resumen de esa alternativa (ya vienen
@@ -68,6 +69,7 @@ export default function MapView({ isBackground = false }) {
   const loadNearbyBusinesses = useDataStore(s => s.loadNearbyBusinesses);
   const cities = useDataStore(s => s.cities);
   const mapPins = useDataStore(s => s.mapPins);
+  const googleRatings = useDataStore(s => s.googleRatings);
 
 
   const user = useAuthStore(s => s.user);
@@ -1816,13 +1818,24 @@ export default function MapView({ isBackground = false }) {
                 <div style={{ fontFamily: FONT_BIZ, fontWeight: 900, fontSize: 18, color: navT.text, lineHeight: 1.1, marginBottom: 2, textAlign: "left" }}>{mapPin.name}</div>
                 <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", minWidth: 0 }}>
                   {!getScheduleStatus(mapPin, isOpen(mapPin)).hidden && <span style={{ fontSize: 11, color: getScheduleStatus(mapPin, isOpen(mapPin)).color, fontWeight: 700, whiteSpace: "nowrap" }}>{t(getScheduleStatus(mapPin, isOpen(mapPin)).text)}</span>}
-                  {mapPin.review_count > 0 && (<>
-                    <span style={{ fontSize: 11, color: navT.sub, opacity: 0.4 }}>•</span>
-                    {/* Rating con un decimal, como la lista cercana
-                        (E18, 30 nov 2026): antes salía el valor crudo
-                        («4.5», «4.5000000001» o «4,5» según el origen). */}
-                    <span style={{ fontSize: 11, color: navT.sub, fontWeight: 600, whiteSpace: "nowrap" }}>⭐ {(() => { const r = parseFloat(String(mapPin.rating).replace(",", ".")); return Number.isFinite(r) ? r.toFixed(1) : mapPin.rating; })()}</span>
-                  </>)}
+                  {(() => {
+                    // Mismo rating que tarjeta y ficha (auditoría 15
+                    // dic 2026, P1-5): displayRating (Google en caché
+                    // solo en planes de pago, si no el propio) +
+                    // shouldShowRating, que oculta el «5.0 (1)»
+                    // engañoso que el mapa sí pintaba en crudo.
+                    const disp = displayRating(mapPin, googleRatings);
+                    if (!shouldShowRating(disp)) return null;
+                    return (<>
+                      <span style={{ fontSize: 11, color: navT.sub, opacity: 0.4 }}>•</span>
+                      <span style={{ fontSize: 11, color: navT.sub, fontWeight: 600, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 3 }}>
+                        ⭐ {disp.rating.toFixed(1)} ({formatReviewCount(disp.count)})
+                        {disp.source === "google" && (
+                          <img src="/googlelogo.svg" alt="Google" style={{ width: 11, height: 11, objectFit: "contain" }} />
+                        )}
+                      </span>
+                    </>);
+                  })()}
                 </div>
 
                 {mapPin.address && (

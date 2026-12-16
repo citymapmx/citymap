@@ -7,6 +7,7 @@ import LoyaltyWhatsAppButton from './LoyaltyWhatsAppButton.jsx';
 import LoyaltyMemberDetail from './LoyaltyMemberDetail.jsx';
 import LoyaltyConfirmSheet from './LoyaltyConfirmSheet.jsx';
 import { safeAreaTop } from '../../lib/safeArea.js';
+import { walletAuthHeaders } from '../../lib/walletClient.js';
 import {
   loadBizRewardEvents,
   loadMemberStampEvents,
@@ -231,10 +232,12 @@ export default function LoyaltyDesigner({ business, onClose, T }) {
         createdBy: ownerId,
       });
       
-      fetch("/api/wallet-update", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ member_id: memberId, stamps: newStamps, stamps_required: stampsRequired })
-      }).catch(e => console.error(e));
+      // JWT + solo member_id: el servidor lee los sellos de la base
+      // (seguridad 15 dic 2026).
+      walletAuthHeaders().then((authHeaders) => fetch("/api/wallet-update", {
+        method: "POST", headers: { "Content-Type": "application/json", ...authHeaders },
+        body: JSON.stringify({ member_id: memberId })
+      })).catch(e => console.error(e));
 
       setMembers(prev => prev.map(m => m.id === memberId ? {...m, stamps: newStamps, last_stamp_at: new Date().toISOString()} : m));
       
@@ -279,10 +282,12 @@ export default function LoyaltyDesigner({ business, onClose, T }) {
         createdBy: ownerId,
       });
 
-      fetch("/api/wallet-update", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ member_id: memberId, stamps: newStamps, stamps_required: config.stamps_required })
-      }).catch(e => console.error(e));
+      // JWT + solo member_id: el servidor lee los sellos de la base
+      // (seguridad 15 dic 2026).
+      walletAuthHeaders().then((authHeaders) => fetch("/api/wallet-update", {
+        method: "POST", headers: { "Content-Type": "application/json", ...authHeaders },
+        body: JSON.stringify({ member_id: memberId })
+      })).catch(e => console.error(e));
 
       setMembers(prev => prev.map(m => m.id === memberId ? {...m, stamps: newStamps} : m));
       setStats(s => ({ ...s, totalStamps: s.totalStamps - 1 }));

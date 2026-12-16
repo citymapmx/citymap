@@ -366,7 +366,12 @@ describe('análisis del mapa: E18 vuelo de flyToLocation cancelable y rating con
   });
 
   it('el rating de la tarjeta de negocio lleva un decimal, como la lista cercana', () => {
-    expect(mapSrc).toContain('parseFloat(String(mapPin.rating).replace(",", "."))');
-    expect(mapSrc).toContain('.toFixed(1)');
+    // 15 dic 2026 (P1-5): ya no el rating interno crudo; el mismo
+    // displayRating + shouldShowRating de tarjeta/ficha (oculta el
+    // «5.0 (1)»), con un decimal.
+    expect(mapSrc).toContain('displayRating(mapPin, googleRatings)');
+    expect(mapSrc).toContain('shouldShowRating(disp)');
+    expect(mapSrc).toContain('disp.rating.toFixed(1)');
+    expect(mapSrc).not.toContain('mapPin.review_count > 0');
   });
 });
