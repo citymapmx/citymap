@@ -186,7 +186,8 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
         <div style={{ minWidth: 0 }}>
           {showVenueLine && <p style={{ margin: 0, color: '#FFFFFF', fontWeight: 650, fontSize: 15, lineHeight: 1.5 }}>{venue}</p>}
           {address && <p style={{ margin: showVenueLine ? '3px 0 0' : 0, color: 'rgba(255,255,255,0.75)', fontSize: 14, lineHeight: 1.5 }}>{address}</p>}
-          {!price?.free && <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 36, marginTop: 2, color: '#FFFFFF', fontSize: 13, fontWeight: 600, textUnderlineOffset: 3 }}>{t("como_llegar", "Cómo llegar")} ↗</a>}
+          {/* Sin enlace «Cómo llegar ↗» bajo la dirección (Jonathan,
+              16 dic 2026): duplicaba el botón de abajo. */}
         </div>
       </div>}
       {showPriceRow && <div style={rowStyle}>
@@ -196,7 +197,11 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
             En deportivos la fila ni se pinta sin precio (13 dic 2026). */}
         <div><p style={{ margin: 0, color: '#FFFFFF', fontSize: 15, lineHeight: 1.5, fontWeight: 650 }}>{price ? price.text : t("eventos_precio_no_publicado", "Precio no publicado")}</p></div>
       </div>}
-      {price?.free && (destination || onShare) && <div style={{ display: 'flex', gap: 8, padding: '4px 0 14px' }}>
+      {/* Botones Cómo llegar / Compartir en TODOS los eventos, también
+          de pago y sin precio publicado (Jonathan, 16 dic 2026: en el
+          de béisbol no salían; solo salían en gratuitos). La barra fija
+          de abajo sigue con Comprar boletos / Consultar entradas. */}
+      {(destination || onShare) && <div style={{ display: 'flex', gap: 8, padding: '4px 0 14px' }}>
         {destination && <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`} target="_blank" rel="noopener noreferrer" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 12, background: '#FFFFFF', color: '#18181B', textDecoration: 'none', fontSize: 15, fontWeight: 800 }}>{t("como_llegar", "Cómo llegar")}</a>}
         {onShare && <button type="button" onClick={onShare} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 48, borderRadius: 12, border: '1px solid rgba(255,255,255,0.35)', background: 'transparent', color: '#FFFFFF', fontSize: 15, fontWeight: 800, fontFamily: 'inherit', cursor: 'pointer' }}><Icon name="share" size={16} color="#FFFFFF" />{t("compartir", "Compartir")}</button>}
       </div>}

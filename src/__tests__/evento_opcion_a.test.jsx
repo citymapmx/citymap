@@ -36,6 +36,16 @@ describe('evento opción A', () => {
   it('de pago conserva Comprar boletos; hoy/mañana y pasado sin cuenta atrás', () => {
     const paid = { ...posada, price_type:'paid', price:500 };
     expect(renderToStaticMarkup(<EventTicketBar event={paid} T={T} />)).toContain('Comprar boletos');
+    // Botones también en de pago (Jonathan, 16 dic 2026, captura del
+    // béisbol: no salían) y sin el enlace duplicado bajo la dirección.
+    const paidHtml = render(paid);
+    expect(paidHtml.match(/Cómo llegar/g)).toHaveLength(1);
+    expect(paidHtml).not.toContain('Cómo llegar ↗');
+    expect(paidHtml).toContain('Compartir');
+    // Y sin precio publicado (Consultar entradas abajo) igual.
+    const noPrice = { ...posada, price_type:undefined, price:undefined };
+    expect(render(noPrice).match(/Cómo llegar/g)).toHaveLength(1);
+    expect(render(noPrice)).toContain('Compartir');
     expect(render({ ...posada, date: day(0) })).toContain('>Hoy<');
     expect(render({ ...posada, date: day(1) })).toContain('Mañana');
     expect(render({ ...posada, date: day(-3) })).not.toContain('Faltan');
