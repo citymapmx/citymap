@@ -55,6 +55,24 @@ describe.each([['Vite', GalleryLayout], ['Next', NextGalleryLayout]])('%s 2x2 ph
     expect(img).toMatch(/1200w/);
     expect(img).toContain('sizes="(max-width: 600px) 100vw, 800px"');
   });
+  it('con 3 fotos la tercera se hace horizontal a todo el ancho (Donatella, 16 dic 2026: quedaba sola con el hueco a la derecha)', () => {
+    const html=renderToStaticMarkup(<Layout photos={photos.slice(0, 3)} T={T} bizName="Donatella" setShowGallery={()=>{}}/>);
+    expect(html.match(/<img /g)).toHaveLength(3);
+    // Solo la tercera lleva wide-photo; las dos de arriba quedan cuadradas.
+    expect(html.match(/class="business-photo-button wide-photo"/g)).toHaveLength(1);
+    expect(html.match(/class="business-photo-button"/g)).toHaveLength(2);
+    expect(html).toContain('.business-photo-button.wide-photo { grid-column: 1 / -1; aspect-ratio: 2 / 1; }');
+    // La horizontal pide miniatura de ancho completo, no la de media columna.
+    const imgs=[...html.matchAll(/<img[^>]+>/g)].map(match => match[0]);
+    expect(imgs[2]).toMatch(/1200w/);
+    expect(imgs[2]).toContain('sizes="(max-width: 600px) 100vw, 800px"');
+    expect(imgs[0]).toContain('sizes="(max-width: 600px) 50vw, 400px"');
+    // Con 2 o 4 fotos no hay horizontal: la parrilla ya es simétrica.
+    for (const count of [2, 4]) {
+      const other=renderToStaticMarkup(<Layout photos={photos.slice(0, count)} T={T} bizName="KAVA" setShowGallery={()=>{}}/>);
+      expect(other).not.toContain('class="business-photo-button wide-photo"');
+    }
+  });
   it('shows a "+N more photos" veil button on the fourth cell when there are more than four photos', () => {
     const setShowGallery = vi.fn();
     const html=renderToStaticMarkup(<Layout photos={photos} T={T} bizName="KAVA" setShowGallery={setShowGallery}/>);

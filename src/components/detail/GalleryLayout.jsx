@@ -25,6 +25,11 @@ export default function GalleryLayout({ photos, T, setShowGallery, bizName }) {
       <style>{`
         .business-photo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         .business-photo-grid.single-photo { grid-template-columns: 1fr; }
+        /* Con 3 fotos la tercera quedaba sola a la izquierda y el hueco
+           de la derecha rompía la simetría (Donatella, 16 dic 2026):
+           se hace horizontal a todo el ancho, con la misma altura que
+           las dos cuadradas de arriba (ancho doble, aspect 2/1). */
+        .business-photo-button.wide-photo { grid-column: 1 / -1; aspect-ratio: 2 / 1; }
         .business-photo-button {
           display: block; position: relative; width: 100%; padding: 0; margin: 0;
           border: 0; border-radius: 14px; overflow: hidden; cursor: pointer;
@@ -44,24 +49,25 @@ export default function GalleryLayout({ photos, T, setShowGallery, bizName }) {
           // 3x se estiraba ~3x (se veía suave antes de abrirla, nítida al
           // abrir el visor, que ya carga a 1200 px). Con srcset el navegador
           // elige 800w en retina para las baldosas de 2 columnas y hasta
-          // 1200w para la foto única a ancho completo; el src queda en 400
+          // 1200w para la foto única y la horizontal de 3, a ancho completo; el src queda en 400
           // para que un teléfono 1x no descargue de más.
           const isSingle = items.length === 1;
+          const isWide = items.length === 3 && position === 2;
           return (
             <button
               key={`${url}-${index}`}
               type="button"
-              className="business-photo-button"
+              className={`business-photo-button${isWide ? ' wide-photo' : ''}`}
               aria-label={isMoreCell
                 ? t('detalle_mas_fotos', '+{n} fotos más').replace('{n}', items.length - 4)
                 : t('detalle_abrir_foto', 'Abrir foto {n} de {lugar}').replace('{n}', index + 1).replace('{lugar}', bizName || t('detalle_la_galeria', 'la galería'))}
               onClick={() => setShowGallery(isMoreCell ? items[0].index : index)}
             >
               <img
-                src={getThumbUrl(url, isSingle ? 800 : 400)}
+                src={getThumbUrl(url, isSingle || isWide ? 800 : 400)}
                 crossOrigin={photoCrossOrigin(url)}
-                srcSet={getThumbSrcSet(url, isSingle ? [400, 800, 1200] : SRCSET_CARD)}
-                sizes={isSingle ? '(max-width: 600px) 100vw, 800px' : '(max-width: 600px) 50vw, 400px'}
+                srcSet={getThumbSrcSet(url, isSingle || isWide ? [400, 800, 1200] : SRCSET_CARD)}
+                sizes={isSingle || isWide ? '(max-width: 600px) 100vw, 800px' : '(max-width: 600px) 50vw, 400px'}
                 alt={(typeof photo === 'object' && (photo.alt || photo.label)) || t('detalle_foto_numero', 'Foto {n} de {lugar}').replace('{n}', index + 1).replace('{lugar}', bizName || t('detalle_este_lugar', 'este lugar'))}
                 width={photo?.width || undefined}
                 height={photo?.height || undefined}
