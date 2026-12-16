@@ -46,7 +46,17 @@ describe('evento opción A', () => {
     const noPrice = { ...posada, price_type:undefined, price:undefined };
     expect(render(noPrice).match(/Cómo llegar/g)).toHaveLength(1);
     expect(render(noPrice)).toContain('Compartir');
-    expect(render({ ...posada, date: day(0) })).toContain('>Hoy<');
+    // Cuando es hoy no va el círculo con «0» ni la píldora ancha vacía
+    // (Jonathan, 16 dic 2026, captura de Navidalia): píldora compacta
+    // con punto verde y texto según el caso.
+    const hoy = render({ ...posada, date: day(0) });
+    expect(hoy).toContain('¡Es hoy!');
+    expect(hoy).not.toContain('>0<');
+    expect(hoy).toContain('display:inline-flex');
+    expect(render({ ...posada, date: day(0), end_date: day(5) })).toContain('Empieza hoy');
+    const enCurso = render({ ...posada, date: day(-12), end_date: day(14) });
+    expect(enCurso).toContain('En curso · Hoy');
+    expect(enCurso).not.toContain('>0<');
     expect(render({ ...posada, date: day(1) })).toContain('Mañana');
     expect(render({ ...posada, date: day(-3) })).not.toContain('Faltan');
     expect(render({ ...posada, is_recurring:true })).not.toContain('Faltan 2 días');

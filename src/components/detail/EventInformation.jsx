@@ -149,8 +149,19 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
       ? { kind: 'hoy', days: 0 }
       : countdownEvento(event.date, todayStr);
   const showCountdown = Boolean(countdown && ['hoy', 'manana', 'en_dias'].includes(countdown.kind));
-  const countdownLabel = !showCountdown ? '' : countdown.kind === 'hoy'
-    ? t("eventos_cuenta_hoy", "Hoy")
+  // Cuando es hoy no va el círculo con el número (Jonathan, 16 dic
+  // 2026, captura de Navidalia: «0 Hoy» en una píldora ancha y vacía
+  // se veía raro). En su lugar, punto verde y texto según el caso:
+  // un solo día «¡Es hoy!», empieza hoy y sigue «Empieza hoy», y ya
+  // en curso (empezó antes y hoy sigue) «En curso · Hoy».
+  const isToday = showCountdown && countdown.kind === 'hoy';
+  const todayLabel = event.date && event.date < todayStr
+    ? t("eventos_cuenta_en_curso_hoy", "En curso · Hoy")
+    : event.end_date && event.end_date > todayStr
+      ? t("eventos_cuenta_empieza_hoy", "Empieza hoy")
+      : t("eventos_cuenta_hoy", "¡Es hoy!");
+  const countdownLabel = !showCountdown ? '' : isToday
+    ? todayLabel
     : countdown.kind === 'manana'
       ? t("eventos_cuenta_manana", "Mañana")
       : t("eventos_faltan_dias", "Faltan ${dias} días", { dias: countdown.days });
@@ -164,8 +175,10 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
   const iconStyle = { flexShrink: 0, marginTop: 2 };
   return <>
     {(hasInfo || hasDescription) && <div style={{ background: 'linear-gradient(180deg, #34383B 0%, #050505 100%)', borderRadius: unified ? '20px 20px 0 0' : 20, padding: '2px 16px', boxShadow: unified ? 'none' : T.shadow, marginBottom: unified ? 0 : (event.description || showLinks ? 22 : 0) }}>
-      {showCountdown && <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '14px 0 4px', padding: '10px 14px', borderRadius: 9999, background: 'rgba(255,255,255,0.10)', border: '1px solid rgba(255,255,255,0.18)' }}>
-        <span style={{ flexShrink: 0, width: 34, height: 34, borderRadius: '50%', background: '#FFFFFF', color: '#18181B', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, fontWeight: 900 }}>{countdown.days}</span>
+      {showCountdown && <div style={{ display: 'inline-flex', alignItems: 'center', gap: isToday ? 8 : 12, maxWidth: '100%', boxSizing: 'border-box', margin: '14px 0 4px', padding: isToday ? '8px 14px' : '10px 14px', borderRadius: 9999, background: 'rgba(255,255,255,0.10)', border: '1px solid rgba(255,255,255,0.18)' }}>
+        {isToday
+          ? <span aria-hidden="true" style={{ flexShrink: 0, width: 9, height: 9, borderRadius: '50%', background: '#22C55E', boxShadow: '0 0 0 3px rgba(34,197,94,0.25)' }} />
+          : <span style={{ flexShrink: 0, width: 34, height: 34, borderRadius: '50%', background: '#FFFFFF', color: '#18181B', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, fontWeight: 900 }}>{countdown.days}</span>}
         <span style={{ minWidth: 0, color: '#FFFFFF', fontSize: 15, fontWeight: 800, lineHeight: 1.3 }}>{countdownLabel}</span>
       </div>}
       {(start || times) && <div style={rowStyle}>
