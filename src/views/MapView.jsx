@@ -6,7 +6,7 @@ import { FONT_BIZ } from "../lib/constants.js";
 import { getThumbUrl, getThumbSrcSet, photoCrossOrigin, getScheduleStatus, isNear, getKm, isOpenNow, iconFile, categoryEmoji, bizEmoji } from "../lib/utils";
 import { ROUTE_MODES, getRouteMode, formatRouteDistance, formatRouteDuration, formatArrivalTime, formatTransfers, transitLineChip, transitVehicleIcon, groupTransitSegments, transitSegmentDisplay } from "../lib/route.js";
 import { updateNavigation, splitStepInstruction, bearingFromAnchor, routeStartBearing, resolveNavHeading, NAV_GPS_FRESH_MS, NAV_OFF_ROUTE_FIXES, NAV_BAD_FIX_ACCURACY_METERS, NAV_LOW_ACCURACY_RECOVER_FIXES, nextOffRouteStreak } from "../lib/navigation.js";
-import { speakManeuver, stopNavVoice, speechSupported, maneuverSpeechText, createSpokenTracker, primeNavVoices } from "../lib/navVoice.js";
+import { speakManeuver, stopNavVoice, speechSupported, maneuverSpeechText, createSpokenTracker, createManeuverSpeechTracker, primeNavVoices } from "../lib/navVoice.js";
 import { snapNavPosition } from "../lib/navSmoothing.js";
 import { watchCompass, requestCompassPermission, headingDelta } from "../lib/compass.js";
 import { isGeolocationAvailable, watchGeolocation } from "../lib/geolocationSource.js";
@@ -736,12 +736,17 @@ export default function MapView({ isBackground = false }) {
   const navRemainingSeconds = navProgress?.remainingSeconds ?? routeInfo?.durationSeconds;
   const navArrivalTime = formatArrivalTime(navRemainingSeconds, navNowMs);
   // Voz: lee la maniobra siguiente cuando cambia de paso (30 nov
-  // 2026). La locución anterior se cancela al cambiar (speakManeuver)
+  // 2026) y vuelve a leerla con la distancia actualizada al cruzar
+  // los umbrales de acercamiento (16 dic 2026, Jonathan: «en el audio
+  // me dice la distancia mal» — solo hablaba al empezar el paso y la
+  // distancia oída quedaba vieja mientras la barra bajaba a 42 m).
+  // La locución anterior se cancela al cambiar (speakManeuver)
   // y al salir de navegación (stopNavigation) o silenciar; los metros
   // que faltan son los del paso actual, que es la distancia hasta esa
-  // maniobra. Solo se habla cuando cambia el paso o se reactiva la
-  // voz: el progreso cambia en cada fix de GPS, pero no está en las
-  // dependencias. SIN limpieza que cancele (5 dic 2026, Jonathan: la
+  // maniobra. El efecto corre en cada fix (los metros van en las
+  // dependencias), pero el rastreador solo deja hablar en paso nuevo
+  // o umbral cruzado: sin eso serían avisos en cada fix. SIN limpieza
+  // que cancele (5 dic 2026, Jonathan: la
   // voz se cortaba a media frase): al recalcular, navNextStep pasa por
   // null y el efecto vuelve a correr; cancelar ahí cortaba la locución
   // en curso y al volver el paso se releía desde el principio, y si el
@@ -750,7 +755,7 @@ export default function MapView({ isBackground = false }) {
   // paso tras un recálculo no se relee. Al salir o silenciar, el
   // efecto sí calla la voz y olvida lo leído (abajo).
   const autoSpeechTrackerRef = useRef(null);
-  if (autoSpeechTrackerRef.current == null) autoSpeechTrackerRef.current = createSpokenTracker();
+  if (autoSpeechTrackerRef.current == null) autoSpeechTrackerRef.current = createManeuverSpeechTracker();
   const transitSpeechTrackerRef = useRef(null);
   if (transitSpeechTrackerRef.current == null) transitSpeechTrackerRef.current = createSpokenTracker();
   useEffect(() => {
@@ -775,11 +780,17 @@ export default function MapView({ isBackground = false }) {
     });
     if (!text) return;
     // Clave del paso, no del texto leído: el texto lleva los metros
-    // y cambia en cada fix sin cambiar de paso.
-    const toSpeak = autoSpeechTrackerRef.current.next(`${navProgress?.stepIndex ?? 0}:${navNextStep.text}`, text);
-    if (toSpeak) speakManeuver(text);
+    // y cambia en cada fix sin cambiar de paso. Los metros van aparte
+    // para que el rastreador re-anuncie solo al cruzar un umbral
+    // (200/100/50 m…) con la distancia de ese momento.
+    const toSpeak = autoSpeechTrackerRef.current.next(
+      `${navProgress?.stepIndex ?? 0}:${navNextStep.text}`,
+      text,
+      navProgress?.metersToTurn,
+    );
+    if (toSpeak) speakManeuver(toSpeak);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [navActive, navVoiceOn, isBackground, navNextStep?.text, navProgress?.stepIndex]);
+  }, [navActive, navVoiceOn, isBackground, navNextStep?.text, navProgress?.stepIndex, navProgress?.metersToTurn]);
   // Voz en transporte (propuesta 1): lee el tramo al cambiar —
   // «Camina hasta Del Ladrillero», «Sube al C41-V1 dirección
   // Chulavista». Sin limpieza que cancele, como en Auto (ver arriba):

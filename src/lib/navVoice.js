@@ -189,18 +189,87 @@ export function voiceMissingForLang(langTag, win, env) {
   }
 }
 
+// Distancia hablada como la de la barra azul: metros por debajo de
+// 1 km y kilómetros con un decimal desde ahí (16 dic 2026, Jonathan:
+// «en el audio me dice la distancia mal» — la barra decía 42 m y la
+// voz la distancia de cuando empezó el paso, porque solo hablaba al
+// cambiar de paso y nunca actualizaba al acercarse).
+export function spokenDistance(metersToTurn) {
+  if (!Number.isFinite(metersToTurn)) return "";
+  const meters = Math.max(0, Math.round(metersToTurn));
+  if (meters < 1000) return `${meters} ${meters === 1 ? "metro" : "metros"}`;
+  const km = Math.round(meters / 100) / 10;
+  const label = km.toFixed(1).replace(".", ",").replace(/,0$/, "");
+  return `${label} ${km === 1 ? "kilómetro" : "kilómetros"}`;
+}
+
 // Texto que se lee para una maniobra: la instrucción real del paso
-// (acción + calle, ya partidas) y los metros que faltan para girar.
+// (acción + calle, ya partidas) y la distancia que falta para girar.
 // Nunca se inventa nada: si no hay calle o no hay distancia, esa
-// parte se omite. Sin acción no hay nada que leer.
+// parte se omite. Sin acción no hay nada que leer. La acción partida
+// por `splitStepInstruction` ya puede traer su preposición al final
+// («Gira a la izquierda en» + «Río Tamazula»): se respeta esa y no se
+// agrega otro «en», que la voz leía «en en Río Tamazula».
 export function maneuverSpeechText({ action = "", street = "", metersToTurn = null } = {}) {
   const a = String(action || "").trim();
   if (!a) return "";
   const s = String(street || "").trim();
-  const meters = Number.isFinite(metersToTurn) ? Math.max(0, Math.round(metersToTurn)) : null;
-  const where = s ? ` en ${s}` : "";
-  const when = meters != null ? `, en ${meters} ${meters === 1 ? "metro" : "metros"}` : "";
+  const hasPrep = / (en|por|hacia|onto|on|toward|towards|to|at|sur|vers|auf|in|em|para)$/i.test(a);
+  const where = s ? `${hasPrep ? " " : " en "}${s}` : "";
+  const dist = spokenDistance(metersToTurn);
+  const when = dist ? `, en ${dist}` : "";
   return `${a}${where}${when}`;
+}
+
+// Umbrales de aviso al acercarse a la maniobra (16 dic 2026): la voz
+// anuncia al entrar al paso y vuelve a anunciar con la distancia YA
+// actualizada al cruzar cada umbral, como Google Maps. Sin esto, en
+// un paso largo a pie la única locución decía la distancia del
+// principio y la barra ya iba en 42 m: la distancia oída no era la
+// de ese momento.
+export const NAV_SPEECH_THRESHOLDS_METERS = [2000, 1000, 500, 200, 100, 50];
+// No repetir un aviso si la distancia apenas cambió desde el último
+// (entrar al paso a 55 m y cruzar los 50 a los pocos pasos): el aviso
+// espera a que la diferencia sea real.
+export const NAV_SPEECH_MIN_DIFF_METERS = 15;
+
+// Rastreador de maniobras habladas con distancia viva: anuncia la
+// maniobra nueva y re-anuncia la misma solo al cruzar un umbral hacia
+// abajo con diferencia real. El jitter del GPS alrededor de un
+// umbral (49 → 52 → 48) no repite, porque se compara contra la
+// distancia del último aviso, no contra el fix anterior; un
+// recálculo que devuelve la misma maniobra tampoco la relee si la
+// distancia no cruzó umbral nuevo. `next(clave, texto, metros)`
+// devuelve el texto a leer o null. La clave es la identidad del paso
+// (`índice:texto`), como antes.
+export function createManeuverSpeechTracker() {
+  let lastKey = null;
+  let lastAnnouncedMeters = null;
+  return {
+    next(key, text, metersToTurn) {
+      const k = String(key ?? "").trim();
+      const clean = String(text ?? "").trim();
+      if (!k || !clean) return null;
+      const meters = Number.isFinite(metersToTurn) ? Math.max(0, metersToTurn) : null;
+      if (k !== lastKey) {
+        lastKey = k;
+        lastAnnouncedMeters = meters;
+        return clean;
+      }
+      if (meters == null || lastAnnouncedMeters == null) return null;
+      const crossed = NAV_SPEECH_THRESHOLDS_METERS.some(
+        (t) => lastAnnouncedMeters > t && meters <= t,
+      );
+      if (!crossed) return null;
+      if (lastAnnouncedMeters - meters < NAV_SPEECH_MIN_DIFF_METERS) return null;
+      lastAnnouncedMeters = meters;
+      return clean;
+    },
+    reset() {
+      lastKey = null;
+      lastAnnouncedMeters = null;
+    },
+  };
 }
 
 // Rastreador de lo ya leído en navegación (5 dic 2026, Jonathan: la
