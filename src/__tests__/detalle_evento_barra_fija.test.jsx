@@ -87,13 +87,41 @@ describe('detalle de evento: barra fija, calendario y compartir', () => {
     expect(html).not.toContain('calendar.google.com');
   });
 
-  it('evento gratis: la barra lleva el botón sin precio (el precio queda en la tarjeta de información)', () => {
+  it('evento gratis: no hay barra ni botón de entradas, aunque traiga enlace', () => {
+    // Jonathan, 16 dic 2026 (Posada Navideña — Puerta Negra, entrada
+    // gratuita): «Consultar entradas» sobra si no hay nada que comprar.
     const html = renderBar({ ...baseEvent, price_type: 'gratis', price: 0 });
-    expect(html).not.toContain('Entrada gratuita');
-    // Gratis: el botón dice «Consultar entradas» (no «Comprar boletos»).
+    expect(html).toBe('');
+    expect(html).not.toContain('Consultar entradas');
+    expect(html).not.toContain('ticketmaster.com.mx/evento');
+    // El precio gratuito sí se sigue diciendo en la tarjeta.
+    expect(renderInfo({ ...baseEvent, price_type: 'gratis', price: 0 })).toContain('Entrada gratuita');
+  });
+
+  it('precio 0 sin price_type también es gratuito: sin barra', () => {
+    const { price_type, ...sinTipo } = baseEvent;
+    expect(renderBar({ ...sinTipo, price: 0 })).toBe('');
+    expect(renderBar({ ...sinTipo, price: '0.00' })).toBe('');
+  });
+
+  it('gratis con enlace de WhatsApp tampoco pinta la barra', () => {
+    const html = renderBar({
+      ...baseEvent,
+      price_type: 'gratis',
+      price: 0,
+      booking_config: {
+        enabled: true,
+        type: 'external',
+        externalLinks: [{ platform: 'whatsapp', url: 'https://wa.me/523221234567' }],
+      },
+    });
+    expect(html).toBe('');
+  });
+
+  it('sin precio publicado el botón se queda: ahí sí hay que consultar', () => {
+    const html = renderBar({ ...baseEvent, price_type: 'paid', price: null });
     expect(html).toContain('Consultar entradas');
     expect(html).toContain('ticketmaster.com.mx/evento');
-    expect(renderInfo({ ...baseEvent, price_type: 'gratis', price: 0 })).toContain('Entrada gratuita');
   });
 
   it('sin precio ni boletos no hay barra fija', () => {
