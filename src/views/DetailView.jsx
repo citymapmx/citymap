@@ -19,7 +19,7 @@ import ReviewAvatar from '../components/ReviewAvatar.jsx';
 import TikTokBlock from '../components/detail/TikTokBlock.jsx';
 import PlaceClip from '../components/detail/PlaceClip.jsx';
 import { headerClipApplies, embedSectionApplies } from '../lib/placeClip.js';
-import { detailThemeFor, detailFontFor, detailThemeBackground } from '../lib/detailThemes.js';
+import { detailThemeFor, detailFontFor, detailThemeBackground, detailThemeNoise } from '../lib/detailThemes.js';
 import GalleryLayout from '../components/detail/GalleryLayout.jsx';
 import TeamUpcomingGames from '../components/detail/JaguaresGames.jsx';
 import { upcomingTeamGames } from '../lib/teamGames.js';
@@ -597,7 +597,11 @@ export default function DetailView() {
     >
       <div 
         onClick={e => e.stopPropagation()}
-        style={{ width: "100%", maxWidth: 600, flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch", touchAction: "pan-y", background: dBg, position: "relative", boxShadow: "0 0 40px rgba(0,0,0,0.1)" }}
+        // Con color de ficha, el grano sigue aquí sobre el sólido:
+        // la tarjeta superior trae degradado+grano y termina en ese
+        // mismo sólido, así no se marca costura tras «VER MENÚ»
+        // (16 dic 2026, Donatella). Sin color, fondo como hoy.
+        style={{ width: "100%", maxWidth: 600, flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch", touchAction: "pan-y", background: detailTheme ? detailThemeNoise(detailTheme) : dBg, backgroundColor: dBg, backgroundBlendMode: detailTheme ? "overlay" : undefined, position: "relative", boxShadow: "0 0 40px rgba(0,0,0,0.1)" }}
       >
         {/* Header Image Full Bleed */}
             <div style={{ height: hasHero ? (isElite ? "40vh" : 300) : 64, position: "relative", background: dark ? "#27272A" : "#E4E4E7", overflow: "hidden", flexShrink: 0 }}>
