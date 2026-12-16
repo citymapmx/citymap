@@ -18,6 +18,10 @@ describe('evento opción A', () => {
   it('cuenta atrás honesta en días y orden fecha/lugar antes que descripción', () => {
     const html = render(posada);
     expect(html).toContain('Faltan 2 días');
+    // Sin círculo con el número: no se repite (Jonathan, 16 dic 2026,
+    // captura América vs León: «38 / Faltan 38 días»).
+    expect(html).not.toContain('>2<');
+    expect(html.match(/Faltan 2 días/g)).toHaveLength(1);
     expect(html).toContain('Hora por confirmar');
     expect(html.indexOf('Faltan 2 días')).toBeLessThan(html.indexOf('Puerta Negra Cantina Mexicana'));
     expect(html.indexOf('Puerta Negra Cantina Mexicana')).toBeLessThan(html.indexOf('Acerca del evento'));
@@ -57,8 +61,19 @@ describe('evento opción A', () => {
     const enCurso = render({ ...posada, date: day(-12), end_date: day(14) });
     expect(enCurso).toContain('En curso · Hoy');
     expect(enCurso).not.toContain('>0<');
-    expect(render({ ...posada, date: day(1) })).toContain('Mañana');
+    const manana = render({ ...posada, date: day(1) });
+    expect(manana).toContain('Mañana');
+    expect(manana).not.toContain('>1<');
     expect(render({ ...posada, date: day(-3) })).not.toContain('Faltan');
     expect(render({ ...posada, is_recurring:true })).not.toContain('Faltan 2 días');
+  });
+  it('la hora con peso visual: blanco, negrita y más grande que la fecha', () => {
+    // Jonathan, 16 dic 2026 (captura América vs León): la hora en
+    // gris chico «no se nota».
+    const html = render({ ...posada, date: day(38), time: '19:00' });
+    expect(html).toContain('Faltan 38 días');
+    expect(html).not.toContain('>38<');
+    expect(html).toContain('7:00 p. m.');
+    expect(html).toMatch(/color:#FFFFFF;font-size:17px;line-height:1\.4;font-weight:850[^>]*>7:00 p\. m\.</);
   });
 });
