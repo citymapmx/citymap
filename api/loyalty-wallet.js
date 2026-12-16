@@ -1,3 +1,4 @@
+/* global process, Buffer */
 import jwt from 'jsonwebtoken';
 import { PKPass } from 'passkit-generator';
 import { loyaltyBgFirstColor } from '../src/lib/loyaltyColorStyles.js';
@@ -7,6 +8,22 @@ import {
   applePassFileName,
   buildApplePassJson,
 } from '../src/lib/applePass.js';
+import {
+  authorizeWalletRequest,
+  createApplePassToken,
+  fetchLoyaltyContext,
+  loyaltyPassData,
+  verifyApplePassToken,
+} from '../src/lib/walletAuth.js';
+
+// Seguridad (auditoría 15 dic 2026, P1-1): antes este endpoint
+// aceptaba member_id + sellos del body/query sin autenticación y
+// cualquiera con el QR podía generarse un pase con sellos inflados.
+// Ahora Google Wallet y el token de Apple exigen JWT de sesión
+// (miembro, dueño/equipo o admin), la URL GET del pase de Apple
+// lleva un token corto firmado (5 min) en vez del JWT, y TODOS los
+// datos del pase (sellos, meta, premio, colores, logo) se leen de
+// la base: lo que mande el cliente se ignora.
 
 // CORS helper
 function cors(res) {
@@ -95,9 +112,17 @@ function getAppleConfig() {
 // acepta PNG/JPEG en los pases (no WebP): si el logo es WebP o la
 // descarga falla, se devuelve null y el pase sale sin logo.
 async function fetchPassImage(url) {
-  if (!url || !/^https?:\/\//.test(url)) return null;
+  // Solo https público: el logo sale de la base, pero una URL interna
+  // o privada en loyalty_cards no debe convertir esto en SSRF.
+  let parsed;
+  try { parsed = new URL(url); } catch { return null; }
+  const host = parsed.hostname.toLowerCase();
+  if (parsed.protocol !== 'https:' || host === 'localhost' || host.endsWith('.local')
+      || /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.|\[?::1\]?)/.test(host)) {
+    return null;
+  }
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    const res = await fetch(parsed.href, { signal: AbortSignal.timeout(5000), redirect: 'error' });
     if (!res.ok) return null;
     const type = (res.headers.get('content-type') || '').toLowerCase();
     if (!type.startsWith('image/png') && !type.startsWith('image/jpeg')) return null;
@@ -109,41 +134,27 @@ async function fetchPassImage(url) {
   }
 }
 
-async function handleApplePass(req, res, params) {
+// Pase de Apple ya autorizado: `pass` viene de la base
+// (loyaltyPassData), nunca del body/query.
+async function sendApplePass(res, pass) {
   const config = getAppleConfig();
-
-  // ?check=1: la app pregunta si Apple Wallet ya está configurado
-  // antes de abrir el pase, para avisar en claro en vez de fallar.
-  if (params.check === '1' || params.check === true) {
-    return res.status(200).json({ configured: config.configured });
-  }
-
   if (!config.configured) {
     return res.status(503).json({
       error: 'Apple Wallet aún no está configurado',
       code: 'APPLE_WALLET_NOT_CONFIGURED',
     });
   }
-
-  const { biz_id, biz_slug, biz_name, logo_url, bg_color, text_color,
-          primary_color, reward_text, stamps, stamps_required,
-          member_id, member_name } = params || {};
-
-  if (!biz_id || !member_id) {
-    return res.status(400).json({ error: 'Faltan biz_id o member_id' });
-  }
-
   try {
     const passJson = buildApplePassJson({
-      biz_name,
-      member_id,
-      member_name,
-      stamps: Number(stamps) || 0,
-      stamps_required: Number(stamps_required) || 5,
-      reward_text,
-      bg_color,
-      text_color,
-      primary_color,
+      biz_name: pass.bizName,
+      member_id: pass.memberId,
+      member_name: pass.memberName,
+      stamps: pass.stamps,
+      stamps_required: pass.stampsRequired,
+      reward_text: pass.rewardText,
+      bg_color: pass.bgColor,
+      text_color: pass.textColor,
+      primary_color: pass.primaryColor,
       passTypeIdentifier: config.passTypeIdentifier,
       teamIdentifier: config.teamIdentifier,
     });
@@ -155,33 +166,85 @@ async function handleApplePass(req, res, params) {
     };
 
     // Logo del negocio (PNG/JPEG): se usa como logo.png y como icono.
-    const logoBuf = await fetchPassImage(logo_url);
+    const logoBuf = await fetchPassImage(pass.logoUrl);
     if (logoBuf) {
       buffers['logo.png'] = logoBuf;
       buffers['icon.png'] = logoBuf;
       buffers['icon@2x.png'] = logoBuf;
     }
 
-    const pass = new PKPass(buffers, {
+    const pkpass = new PKPass(buffers, {
       wwdr: config.wwdr,
       signerCert: config.signerCert,
       signerKey: config.signerKey,
       ...(config.signerKeyPassphrase
         ? { signerKeyPassphrase: config.signerKeyPassphrase }
         : {}),
-    });
-
-    const pkpass = pass.getAsBuffer();
+    }).getAsBuffer();
     res.setHeader('Content-Type', 'application/vnd.apple.pkpass');
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="${applePassFileName(biz_slug || biz_id)}"`,
+      `attachment; filename="${applePassFileName(pass.bizSlug || pass.bizId)}"`,
     );
     return res.status(200).send(pkpass);
   } catch (err) {
     console.error('Apple Wallet error:', err);
     return res.status(500).json({ error: err.message });
   }
+}
+
+async function handleApplePass(req, res, params) {
+  const config = getAppleConfig();
+
+  // ?check=1: la app pregunta si Apple Wallet ya está configurado
+  // antes de abrir el pase, para avisar en claro en vez de fallar.
+  // Solo devuelve un booleano, sin datos: puede seguir sin auth.
+  if (params.check === '1' || params.check === true) {
+    return res.status(200).json({ configured: config.configured });
+  }
+
+  if (!config.configured) {
+    return res.status(503).json({
+      error: 'Apple Wallet aún no está configurado',
+      code: 'APPLE_WALLET_NOT_CONFIGURED',
+    });
+  }
+
+  // GET (URL que abre iOS): exige el token corto firmado que el
+  // cliente pidió antes con su JWT. El member_id de la URL debe ser
+  // el del token; sin token válido no hay pase.
+  if (req.method === 'GET') {
+    const tokenMemberId = verifyApplePassToken(params.wt);
+    if (!tokenMemberId || (params.member_id && params.member_id !== tokenMemberId)) {
+      return res.status(401).json({ error: 'No autorizado: enlace del pase no válido o vencido' });
+    }
+    const context = await fetchLoyaltyContext(tokenMemberId);
+    if (!context) return res.status(404).json({ error: 'Membresía no encontrada' });
+    return sendApplePass(res, loyaltyPassData(context));
+  }
+
+  // POST con JWT de sesión: { format: 'apple', action: 'token' }
+  // devuelve la URL GET firmada para abrir en iOS; sin action
+  // devuelve el .pkpass directo.
+  const { member_id, biz_id, action } = params || {};
+  if (!member_id) return res.status(400).json({ error: 'Falta member_id' });
+  const auth = await authorizeWalletRequest(req, member_id);
+  if (auth.error) return res.status(auth.status).json({ error: auth.error });
+  const pass = loyaltyPassData(auth.context);
+  if (biz_id && pass.bizId && biz_id !== pass.bizId) {
+    return res.status(403).json({ error: 'La tarjeta no pertenece a ese negocio' });
+  }
+  if (action === 'token') {
+    const wt = createApplePassToken(pass.memberId);
+    if (!wt) {
+      return res.status(500).json({ error: 'Falta configurar el secreto del pase de Apple Wallet' });
+    }
+    const host = req.headers?.['x-forwarded-host'] || req.headers?.host || 'citymap.mx';
+    const proto = req.headers?.['x-forwarded-proto'] || 'https';
+    const url = `${proto}://${host}/api/loyalty-wallet?format=apple&member_id=${encodeURIComponent(pass.memberId)}&wt=${encodeURIComponent(wt)}`;
+    return res.status(200).json({ url });
+  }
+  return sendApplePass(res, pass);
 }
 
 export default async function handler(req, res) {
@@ -199,6 +262,23 @@ export default async function handler(req, res) {
 
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
 
+  // Google Wallet: JWT de sesión obligatorio y datos de la base.
+  // Del body solo se acepta member_id (y biz_id como comprobación);
+  // sellos/colores/premio que mande el cliente se ignoran.
+  const { biz_id, member_id } = req.body || {};
+  if (!member_id) {
+    return res.status(400).json({ error: 'Falta member_id' });
+  }
+  const auth = await authorizeWalletRequest(req, member_id);
+  if (auth.error) return res.status(auth.status).json({ error: auth.error });
+  const pass = loyaltyPassData(auth.context);
+  if (biz_id && pass.bizId && biz_id !== pass.bizId) {
+    return res.status(403).json({ error: 'La tarjeta no pertenece a ese negocio' });
+  }
+  if (!pass.bizId) {
+    return res.status(404).json({ error: 'Negocio de la tarjeta no encontrado' });
+  }
+
   // ── Leer credenciales desde variables de entorno ──
   const ISSUER_ID = process.env.GOOGLE_WALLET_ISSUER_ID;
   const SA_EMAIL  = process.env.GOOGLE_WALLET_SA_EMAIL;
@@ -208,33 +288,29 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Faltan variables de entorno de Google Wallet' });
   }
 
-  const { biz_id, biz_name, logo_url, bg_color, text_color, primary_color,
-          reward_text, stamps, stamps_required, member_id, member_name } = req.body || {};
-
-  if (!biz_id || !member_id) {
-    return res.status(400).json({ error: 'Faltan biz_id o member_id' });
-  }
-
   // Google Wallet solo acepta un hex sólido: de un fondo con degradado
   // se usa su primera parada (el fondo plano viejo llega tal cual).
-  const walletBgColor = bg_color ? loyaltyBgFirstColor(bg_color) : '#000000';
+  const walletBgColor = pass.bgColor ? loyaltyBgFirstColor(pass.bgColor) : '#000000';
+  const logoUri = pass.logoUrl && /^https:\/\//.test(pass.logoUrl)
+    ? pass.logoUrl
+    : 'https://citymap.mx/logo.png';
 
   try {
-    const CLASS_ID  = `${ISSUER_ID}.loyalty_${biz_id.replace(/-/g, '')}`;
-    const OBJECT_ID = `${ISSUER_ID}.member_${member_id.replace(/-/g, '')}`;
+    const CLASS_ID  = `${ISSUER_ID}.loyalty_${pass.bizId.replace(/-/g, '')}`;
+    const OBJECT_ID = `${ISSUER_ID}.member_${pass.memberId.replace(/-/g, '')}`;
 
     // ── 1. Clase del pase (define la plantilla visual) ──
     const loyaltyClass = {
       id: CLASS_ID,
       issuerName: 'CityMap',
       reviewStatus: 'UNDER_REVIEW',
-      programName: biz_name || 'Programa de Lealtad',
+      programName: pass.bizName,
       programLogo: {
-        sourceUri: { uri: logo_url || 'https://citymap.mx/logo.png' },
-        contentDescription: { defaultValue: { language: 'es', value: biz_name || 'Logo' } }
+        sourceUri: { uri: logoUri },
+        contentDescription: { defaultValue: { language: 'es', value: pass.bizName || 'Logo' } }
       },
       hexBackgroundColor: walletBgColor,
-      rewardsTier: reward_text || 'Tarjeta de Lealtad',
+      rewardsTier: pass.rewardText || 'Tarjeta de Lealtad',
       rewardsTierLabel: 'Premio',
       accountNameLabel: 'Cliente',
       accountIdLabel: 'ID',
@@ -245,24 +321,24 @@ export default async function handler(req, res) {
       id: OBJECT_ID,
       classId: CLASS_ID,
       state: 'ACTIVE',
-      accountName: member_name || 'Cliente',
-      accountId: member_id,
+      accountName: pass.memberName,
+      accountId: pass.memberId,
       loyaltyPoints: {
-        label: `Sellos (meta: ${stamps_required || 5})`,
+        label: `Sellos (meta: ${pass.stampsRequired})`,
         balance: {
-          string: `${stamps || 0} / ${stamps_required || 5}`,
+          string: `${pass.stamps} / ${pass.stampsRequired}`,
         },
       },
       hexBackgroundColor: walletBgColor,
       barcode: {
         type: 'QR_CODE',
-        value: `https://citymap.mx/scan/${member_id}`,
-        alternateText: member_id,
+        value: `https://citymap.mx/scan/${pass.memberId}`,
+        alternateText: pass.memberId,
       },
       textModulesData: [
         {
           header: 'Premio al completar',
-          body: reward_text || '—',
+          body: pass.rewardText || '—',
           id: 'reward',
         },
       ],

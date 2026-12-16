@@ -892,6 +892,10 @@ export const EN_TRANSLATIONS = {
     "menu_soporte_legal": "Support & Legal",
     "menu_tagline": "Your local guide to discovering the best of the city. Find amazing places, events and experiences near you.",
     "menu_terminos_condiciones": "Terms and conditions",
+    "menu_no_encontrado_titulo": "Menu not found",
+    "menu_negocio_no_encontrado": "Business not found",
+    "menu_no_encontrado": "Not found",
+    "menu_volver_inicio": "Back to home",
 
     // Fase 1 inglés — Tarjetas de negocio
     "card_contactar_whatsapp": "Contact on WhatsApp",

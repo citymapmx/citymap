@@ -12,6 +12,7 @@ import { Helmet } from 'react-helmet-async';
 import { useUIStore } from '../store/useUIStore.js';
 import { useDataStore } from '../store/useDataStore.js';
 import { buildCityPath } from '../lib/domain.js';
+import { useTranslation } from '../hooks/useTranslation.js';
 import { useQuery, useQueries, useQueryClient } from '@tanstack/react-query';
 import {
   readBizCacheEntry,
@@ -49,6 +50,7 @@ const MENU_QUERY_RETRY = 2;
 const MENU_RETRY_DELAY = (attempt) => Math.min(1000 * 2 ** attempt, 4000);
 
 export default function MenuView({ T, dark, navigate: propNavigate }) {
+  const { t } = useTranslation();
   const { city, slug } = useParams();
   const cities = useDataStore(s => s.cities);
   const setSelected = useUIStore(s => s.setSelected);
@@ -295,11 +297,16 @@ export default function MenuView({ T, dark, navigate: propNavigate }) {
   if (error || !biz) {
     return <div style={{ minHeight: '100vh', background: dark ? '#18181B' : '#F4F4F5', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: dark ? '#FAFAFA' : '#18181B' }}>
       <Helmet>
-        <title>Menú no encontrado - CityMap</title>
+        <title>{t('menu_no_encontrado_titulo', 'Menú no encontrado')} - CityMap</title>
       </Helmet>
       <Icon name="store" size={48} color={dark ? '#3F3F46' : '#D4D4D8'} />
-      <h3 style={{ marginTop: 16 }}>{error || "No encontrado"}</h3>
-      <button onClick={() => navigate('/')} style={{ marginTop: 16, padding: '10px 20px', background: T.green, color: '#fff', border: 'none', borderRadius: 20, fontWeight: 700, cursor: 'pointer' }}>Volver al inicio</button>
+      <h3 style={{ marginTop: 16 }}>{error ? t('menu_negocio_no_encontrado', 'Negocio no encontrado') : t('menu_no_encontrado', 'No encontrado')}</h3>
+      {/* Botón invisible en oscuro (auditoría 15 dic 2026): con los
+          colores neutros B, T.green en oscuro es #FAFAFA y el texto
+          blanco no se veía. El texto va en T.bg, como .btn-g de
+          App.jsx: grafito sobre claro en oscuro, claro sobre
+          grafito en claro. */}
+      <button onClick={() => navigate('/')} style={{ marginTop: 16, padding: '10px 20px', background: T.green, color: T.bg, border: 'none', borderRadius: 20, fontWeight: 700, cursor: 'pointer' }}>{t('menu_volver_inicio', 'Volver al inicio')}</button>
     </div>;
   }
 

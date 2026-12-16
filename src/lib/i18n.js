@@ -873,6 +873,10 @@ export const TRANSLATIONS = {
     "menu_soporte_legal": "Soporte y Legal",
     "menu_tagline": "Tu guía local para descubrir lo mejor de la ciudad. Encuentra lugares increíbles, eventos y experiencias cerca de ti.",
     "menu_terminos_condiciones": "Términos y condiciones",
+    "menu_no_encontrado_titulo": "Menú no encontrado",
+    "menu_negocio_no_encontrado": "Negocio no encontrado",
+    "menu_no_encontrado": "No encontrado",
+    "menu_volver_inicio": "Volver al inicio",
 
     // Fase 1 inglés — Tarjetas de negocio
     "card_contactar_whatsapp": "Contactar por WhatsApp",

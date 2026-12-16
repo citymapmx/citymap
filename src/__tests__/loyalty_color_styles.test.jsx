@@ -326,7 +326,8 @@ describe('Tarjetas viejas con fondo plano siguen funcionando', () => {
 
     // El pase de Google Wallet recibe un hex (primera parada), nunca el degradado.
     const walletApi = read('../../api/loyalty-wallet.js');
-    expect(walletApi).toContain("loyaltyBgFirstColor(bg_color)");
+    // 15 dic 2026: el color sale de la base (pass.bgColor), no del body.
+    expect(walletApi).toContain("loyaltyBgFirstColor(pass.bgColor)");
     expect(walletApi).toContain("hexBackgroundColor: walletBgColor");
   });
 });

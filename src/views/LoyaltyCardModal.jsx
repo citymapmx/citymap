@@ -8,6 +8,7 @@ import { loyaltyBgFirstColor } from '../lib/loyaltyColorStyles.js';
 import { normalizeWhatsApp } from '../lib/loyaltyWhatsapp.js';
 import { clearPrefetchedLoyaltyEntries } from '../lib/loyaltyMemberships.js';
 import { sb } from '../lib/supabase.js';
+import { walletAuthHeaders } from '../lib/walletClient.js';
 
 // El detalle de la tarjeta es un overlay fixed que debe cubrir TODA
 // la ventana y centrarse en la pantalla visible: se monta con
@@ -107,22 +108,12 @@ export default function LoyaltyCardModal({ open, onClose, member, card, biz, use
     if (!currentMember || !card || !biz) return;
     setWalletLoading(true);
     try {
+      // JWT de sesión + solo member_id: el servidor lee sellos y
+      // datos del pase de la base (seguridad 15 dic 2026).
       const res = await fetch('/api/loyalty-wallet', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          biz_id: biz.id,
-          biz_name: biz.name,
-          logo_url: card.logo_url,
-          bg_color: card.bg_color,
-          text_color: card.text_color,
-          primary_color: card.primary_color,
-          reward_text: card.reward_text,
-          stamps: currentMember.stamps,
-          stamps_required: card.stamps_required,
-          member_id: currentMember.id,
-          member_name: currentMember.name || currentMember.email || 'Cliente',
-        }),
+        headers: { 'Content-Type': 'application/json', ...(await walletAuthHeaders()) },
+        body: JSON.stringify({ biz_id: biz.id, member_id: currentMember.id }),
       });
       const data = await res.json();
       if (data.url) {
@@ -147,26 +138,29 @@ export default function LoyaltyCardModal({ open, onClose, member, card, biz, use
     try {
       const params = new URLSearchParams({
         format: 'apple',
-        biz_id: biz.id,
-        biz_slug: biz.slug || biz.id,
-        biz_name: biz.name,
-        logo_url: card.logo_url || '',
-        bg_color: card.bg_color || '',
-        text_color: card.text_color || '',
-        primary_color: card.primary_color || '',
-        reward_text: card.reward_text || '',
-        stamps: String(currentMember.stamps || 0),
-        stamps_required: String(card.stamps_required || 5),
         member_id: currentMember.id,
-        member_name: currentMember.name || currentMember.email || 'Cliente',
       });
-      const url = `/api/loyalty-wallet?${params.toString()}`;
-      const check = await fetch(`${url}&check=1`);
-      if (!check.ok) {
-        const data = await check.json().catch(() => ({}));
-        alert(data.error || 'Apple Wallet aún no está configurado');
+      const checkUrl = `/api/loyalty-wallet?${params.toString()}`;
+      const check = await fetch(`${checkUrl}&check=1`);
+      const checkData = await check.json().catch(() => ({}));
+      if (!check.ok || checkData.configured === false) {
+        alert(checkData.error || 'Apple Wallet aún no está configurado');
         return;
       }
+      // La URL GET del pase lleva un token corto firmado que se pide
+      // con el JWT de sesión (iOS no puede mandar el header al abrir
+      // la hoja de Wallet); los sellos salen de la base.
+      const tokenRes = await fetch('/api/loyalty-wallet', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await walletAuthHeaders()) },
+        body: JSON.stringify({ format: 'apple', action: 'token', biz_id: biz.id, member_id: currentMember.id }),
+      });
+      const tokenData = await tokenRes.json().catch(() => ({}));
+      if (!tokenRes.ok || !tokenData.url) {
+        alert(tokenData.error || 'Apple Wallet aún no está configurado');
+        return;
+      }
+      const url = tokenData.url;
       if (window.location.origin.includes('capacitor') || window.location.origin.includes('localhost')) {
         const { Browser } = await import('@capacitor/browser');
         await Browser.open({ url });

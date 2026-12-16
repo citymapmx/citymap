@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { sb } from '../lib/supabase.js';
 import Icon from '../components/ui/Icon.jsx';
 import { logStampEvent } from '../lib/loyaltyStampHistory.js';
+import { walletAuthHeaders } from '../lib/walletClient.js';
 import ConfettiLogro from '../components/ConfettiLogro.jsx';
 import TrofeoLogro from '../components/TrofeoLogro.jsx';
 
@@ -146,11 +147,12 @@ export default function ScanView({ user, T, dark, setShowAuth }) {
         createdBy: user?.id || null,
       });
       
-      // Actualizar Google Wallet
-      fetch("/api/wallet-update", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ member_id: member.id, stamps: newStamps, stamps_required: stampsRequired })
-      }).catch(e => console.error(e));
+      // Actualizar Google Wallet (JWT + solo member_id: el servidor
+      // lee los sellos de la base, seguridad 15 dic 2026)
+      walletAuthHeaders().then((authHeaders) => fetch("/api/wallet-update", {
+        method: "POST", headers: { "Content-Type": "application/json", ...authHeaders },
+        body: JSON.stringify({ member_id: member.id })
+      })).catch(e => console.error(e));
 
       setMember(prev => ({ ...prev, stamps: newStamps, last_stamp_at: new Date().toISOString() }));
       

@@ -203,17 +203,30 @@ export default defineConfig({
             }
           },
           {
-            // Supabase API requests: NetworkFirst to always get fresh data (fixes stale data bugs after edits)
-            urlPattern: /^https:\/\/dpkjxhjkzdlkvyotoeai\.supabase\.co\/rest\/v1\/.*/i,
+            // Supabase REST, SOLO tablas públicas (auditoría 15 dic
+            // 2026, P1-3): antes se cacheaba TODA la REST 7 días con
+            // clave = URL e ignorando Authorization, así que pedidos
+            // del panel/perfil podían persistir y servirse tras
+            // cerrar sesión o cambiar de cuenta en el mismo teléfono.
+            // Allowlist de contenido público (negocios, eventos,
+            // ciudades, menú, reseñas, ratings Google en caché,
+            // tarjetas de lealtad): menu_orders, reservations,
+            // profiles, notifications, loyalty_members, favoritos,
+            // mensajes, analítica y demás tablas privadas NUNCA
+            // entran a la caché del SW. Solo GET y solo 200 legible
+            // (sin opacas). El nombre v2 abandona la caché vieja
+            // 'supabase-api-cache', que ya no se sirve.
+            urlPattern: /^https:\/\/dpkjxhjkzdlkvyotoeai\.supabase\.co\/rest\/v1\/(?:businesses|events|cities|categories|city_categories|experiences|store_categories|reviews|google_ratings_cache|loyalty_cards|banners|promos|public_profiles|mercadolibre_products)(?:\?|$)/i,
             handler: 'NetworkFirst',
+            method: 'GET',
             options: {
               // Igual que arriba: datos guardados a los 8 s en vez de
               // esperar a una red que no responde.
               networkTimeoutSeconds: 8,
-              cacheName: 'supabase-api-cache',
+              cacheName: 'supabase-public-cache-v2',
               expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 7 }, // Cache for 7 days
               cacheableResponse: {
-                statuses: [0, 200]
+                statuses: [200]
               }
             }
           },

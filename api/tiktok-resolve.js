@@ -75,13 +75,60 @@ async function handleAppleMusic(req, res) {
   }
 }
 
+// Seguridad (auditoría 15 dic 2026, P1-2, SSRF): antes se hacía
+// fetch(url) con la URL del cliente sin allowlist ni timeout: el
+// servidor pedía cualquier URL interna/externa que le mandaran.
+// Ahora solo https de *.tiktok.com (vm/vt/www/m/tiktok.com), cada
+// redirección se valida igual (manual, máximo 5) y todo con timeout.
+export function isAllowedTikTokUrl(value) {
+  let parsed;
+  try { parsed = new URL(value); } catch { return false; }
+  const host = parsed.hostname.toLowerCase();
+  return parsed.protocol === 'https:'
+    && (host === 'tiktok.com' || host.endsWith('.tiktok.com'));
+}
+
+const TIKTOK_TIMEOUT_MS = 8000;
+const TIKTOK_MAX_REDIRECTS = 5;
+
+async function resolveTikTokUrl(initialUrl) {
+  let current = initialUrl;
+  for (let hop = 0; hop <= TIKTOK_MAX_REDIRECTS; hop += 1) {
+    if (!isAllowedTikTokUrl(current)) return null;
+    const response = await fetch(current, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(TIKTOK_TIMEOUT_MS),
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+      }
+    });
+    const status = response.status || 200;
+    if (status >= 300 && status < 400) {
+      const location = response.headers?.get?.('location');
+      if (!location) return null;
+      // Location puede ser relativa: se resuelve contra la actual y
+      // el siguiente salto vuelve a pasar la allowlist.
+      current = new URL(location, current).href;
+      continue;
+    }
+    // URL final: la que reporta fetch si siguió algo por su cuenta,
+    // o la actual. También debe ser de TikTok para extraer el id.
+    const finalUrl = response.url || current;
+    return isAllowedTikTokUrl(finalUrl) ? finalUrl : null;
+  }
+  return null;
+}
+
 export default async function handler(req, res) {
   // Configurar CORS
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  
+
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
+  }
+  if (req.method !== 'GET') {
+    return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
   // Opción C del reproductor: búsqueda de canciones con caché en servidor.
@@ -91,19 +138,18 @@ export default async function handler(req, res) {
 
   const { url } = req.query;
   if (!url) return res.status(400).json({ error: 'Missing url parameter' });
+  if (!isAllowedTikTokUrl(url)) {
+    return res.status(400).json({ error: 'Invalid url parameter' });
+  }
 
   try {
-    // Realizamos la petición para seguir las redirecciones de vm.tiktok.com o similares
-    const response = await fetch(url, { 
-      redirect: 'follow',
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-      }
-    });
-    
-    // La URL final después de la redirección
-    const finalUrl = response.url;
-    
+    // Seguimos las redirecciones de vm.tiktok.com o similares,
+    // validando cada salto contra la allowlist.
+    const finalUrl = await resolveTikTokUrl(url);
+    if (!finalUrl) {
+      return res.status(400).json({ error: 'Could not extract ID from the redirected URL' });
+    }
+
     // Extraer el ID del video
     const match = finalUrl.match(/video\/(\d+)/);
     if (match && match[1]) {
