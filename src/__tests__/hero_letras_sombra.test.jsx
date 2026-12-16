@@ -60,7 +60,7 @@ describe('hero: letras con sombra fuerte (opción A)', () => {
     expect(html).toContain(CLIMA_HUECO);
   });
 
-  it('el clima va en píldora bajo el título: superficie neutra claro/oscuro', () => {
+  it('el clima va en píldora bajo el título: oscura también en claro', () => {
     const hero = read('../components/home/HomeHero.jsx');
     const widget = read('../components/home/WeatherWidget.jsx');
     expect(hero).toContain('onCityClock={onCityClock} pill />');
@@ -68,7 +68,9 @@ describe('hero: letras con sombra fuerte (opción A)', () => {
     expect(widget).toContain('if (pill) {');
     expect(widget).toContain('borderRadius: 999');
     expect(widget).toContain('height: 30');
-    expect(widget).toContain('color: dark ? "#FAFAFA" : "#18181B"');
+    // Oscura siempre, también en modo claro (16 dic 2026).
+    expect(widget).toContain('background: "rgba(24,24,27,0.72)"');
+    expect(widget).toContain('color: "#FAFAFA"');
   });
 
   it('sin foto no truena ni lleva la sombra fuerte: hero como estaba', () => {
