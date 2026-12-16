@@ -30,6 +30,18 @@
 // la ciudad o la franja, manda el pool nuevo (también alternando
 // contra su última frase mostrada).
 //
+// 16 dic 2026, madrugada (Jonathan, con captura de Zapopan: los
+// subtítulos no le convencían; pidió cosas del horario tipo «Hoy el
+// clima es perfecto para una pizza», «Buen momento para iniciar con
+// un café», «Noche perfecta para tacos», «que realmente sean muchas
+// y de acuerdo al lugar: chilaquiles no se comen en el extranjero»):
+// el pool de cada ciudad+franja ya no son 2 frases, son decenas. A
+// las 2 de identidad de abajo se suma el banco amplio de
+// heroSubtitlePhrases.js (plantillas de horario × antojos propios de
+// la ciudad o su región), y cada entrada al inicio avanza a la
+// siguiente sin repetir dos seguidas. Máximo 40 caracteres para que
+// quepan frases como «Buen momento para un café en Chapultepec».
+//
 // El clima ya NO elige la frase (antes un pool por condición pisaba
 // la franja): el clima se lee junto al buscador y la frase es la
 // recomendación según la hora, sin nombrar la condición ni el patrón
@@ -40,8 +52,9 @@
 // frases_pildora_por_ciudad y pildora_una_linea_ruleta_sin_sombra lo
 // verifican.
 import { resolveCityLocalParts } from './delDia.js';
+import { generatedHeroSubtitles } from './heroSubtitlePhrases.js';
 export const HERO_SUBTITLE_SLOTS = ['madrugada', 'manana', 'mediodia', 'tarde', 'noche'];
-export const HERO_SUBTITLE_MAX_LENGTH = 34;
+export const HERO_SUBTITLE_MAX_LENGTH = 40;
 // Última frase mostrada por ciudad+franja ({ 'guadalajara:tarde': 1 }),
 // para alternar en la siguiente entrada aunque se recargue la app.
 export const HERO_SUBTITLE_LAST_STORAGE_KEY = 'cg_hero_subtitle_last_v1';
@@ -199,10 +212,24 @@ export function heroSubtitleSlotAt(date = new Date(), { timezone, utcOffsetSecon
   return heroSubtitleSlot(resolveCityLocalParts({ timezone, utcOffsetSeconds }, date).hour);
 }
 
-// Pool de 2 frases de una ciudad+franja (el propio o el genérico).
+// Pool amplio de una ciudad+franja: las 2 frases de identidad (o
+// las genéricas) + las generadas del banco por ciudad/región. Se
+// cachea por ciudad+franja para que el índice guardado siempre
+// apunte a la misma frase entre entradas.
+const expandedPoolCache = new Map();
 export function heroSubtitlePool(citySlug, slot) {
   const slug = normalizeCitySlug(citySlug);
-  return CITY_SUBTITLE_POOLS[slug]?.[slot] || HERO_SUBTITLE_POOLS[slot] || HERO_SUBTITLE_POOLS.tarde;
+  const cacheKey = `${slug || 'generica'}:${slot}`;
+  if (!expandedPoolCache.has(cacheKey)) {
+    // Con banco propio o regional mandan las frases del lugar; las
+    // genéricas solo quedan para cuando no hay ciudad activa.
+    const base = CITY_SUBTITLE_POOLS[slug]?.[slot]
+      || (slug ? [] : HERO_SUBTITLE_POOLS[slot] || HERO_SUBTITLE_POOLS.tarde);
+    const generated = generatedHeroSubtitles(slug, slot, HERO_SUBTITLE_MAX_LENGTH)
+      .filter((entry) => !base.some((b) => b.es === entry.es));
+    expandedPoolCache.set(cacheKey, [...base, ...generated]);
+  }
+  return expandedPoolCache.get(cacheKey);
 }
 
 // Clave de alternancia por ciudad+franja. Las ciudades sin pool
@@ -234,7 +261,7 @@ function readLastIndexMap(storage) {
   }
 }
 
-// Siguiente frase al ENTRAR al inicio: la otra de las 2 de la
+// Siguiente frase al ENTRAR al inicio: la siguiente del pool amplio de la
 // ciudad+franja, contra la última mostrada guardada. Se llama una
 // vez por entrada (HomeHero), nunca con temporizador. `storage` se
 // puede inyectar en tests; sin él manda localStorage + el respaldo
@@ -283,5 +310,9 @@ export function getHeroSubtitle(t, date = new Date(), { timezone, utcOffsetSecon
     ? ((Math.trunc(phraseIndex) % pool.length) + pool.length) % pool.length
     : seedOffset(heroSubtitlePoolKey(citySlug, resolvedSlot)) % pool.length;
   const entry = pool[index];
+  // Las frases generadas traen su inglés en la propia entrada (no
+  // viven en los diccionarios i18n): si el idioma activo es inglés
+  // —el saludo «¡Buen» sale «Good»— manda entry.en.
+  if (entry.en) return t('home_saludo_buen', '¡Buen') === 'Good' ? entry.en : entry.es;
   return t(entry.key, entry.es);
 }

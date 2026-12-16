@@ -18,6 +18,7 @@ import {
   HERO_SUBTITLE_LAST_STORAGE_KEY,
   HERO_SUBTITLE_POOLS,
   getHeroSubtitle,
+  heroSubtitlePool,
   nextHeroSubtitleIndexOnEntry,
   normalizeCitySlug,
 } from '../lib/heroSubtitle.js';
@@ -33,7 +34,7 @@ const CIUDADES = [
   'ciudad-de-mexico', 'monterrey', 'madrid', 'tlaquepaque', 'barcelona',
 ];
 const at = (day, hour, second = 0) => new Date(2026, 11, day, hour, 0, second);
-const poolEs = (slug, slot) => CITY_SUBTITLE_POOLS[slug][slot].map((e) => e.es);
+const poolEs = (slug, slot) => heroSubtitlePool(slug, slot).map((e) => e.es);
 // localStorage falso: compartirlo entre llamadas simula entradas y
 // recargas/reaperturas de la app con el mismo guardado.
 const fakeStorage = () => {
@@ -47,13 +48,35 @@ const fakeStorage = () => {
 const todasCiudad = CIUDADES.flatMap((slug) => SLOTS.flatMap((s) => CITY_SUBTITLE_POOLS[slug][s]));
 const todasGenericas = SLOTS.flatMap((s) => HERO_SUBTITLE_POOLS[s]);
 
-describe('máximo 2 frases por ciudad por franja horaria', () => {
-  it('cada ciudad principal: exactamente 2 por franja, 10 en total, sin pool de clima', () => {
+describe('muchas frases por ciudad por franja horaria (16 dic 2026)', () => {
+  it('cada ciudad principal: decenas por franja, sin pool de clima', () => {
     for (const slug of CIUDADES) {
       expect(Object.keys(CITY_SUBTITLE_POOLS[slug]).sort()).toEqual([...SLOTS].sort());
-      for (const slot of SLOTS) expect(CITY_SUBTITLE_POOLS[slug][slot], `${slug}/${slot}`).toHaveLength(2);
+      for (const slot of SLOTS) {
+        // 2 de identidad + banco amplio de horario × antojo local.
+        expect(heroSubtitlePool(slug, slot).length, `${slug}/${slot}`).toBeGreaterThanOrEqual(16);
+      }
     }
     expect(todasCiudad).toHaveLength(9 * 10);
+  });
+
+  it('estilo horario y acorde al lugar: chilaquiles no salen en el extranjero', () => {
+    const todo = (slug) => SLOTS.flatMap((slot) => poolEs(slug, slot)).join(' | ');
+    // Estilo que pidió Jonathan: «Noche perfecta para…», «Buen
+    // momento para…», «Hoy se antoja…».
+    expect(todo('zapopan')).toMatch(/Noche perfecta para/);
+    expect(todo('guadalajara')).toMatch(/Buen momento para/);
+    expect(todo('ciudad-de-mexico')).toMatch(/Hoy se antoja/);
+    expect(poolEs('ciudad-de-mexico', 'manana').join(' | ')).toMatch(/chilaquiles/i);
+    for (const slug of ['paris', 'tokio', 'madrid', 'barcelona', 'new-york', 'londres', 'bogota', 'buenos-aires']) {
+      expect(todo(slug).toLowerCase(), slug).not.toMatch(/chilaquiles|birria|torta ahogada/);
+    }
+    expect(todo('paris')).toMatch(/croissant/i);
+    expect(todo('tokio')).toMatch(/ramen/i);
+    expect(todo('bogota')).toMatch(/arepas/i);
+    // Ciudad mexicana sin banco propio: región México, con chilaquiles.
+    expect(poolEs('merida', 'manana').join(' | ')).toMatch(/chilaquiles/i);
+    expect(heroSubtitlePool('merida', 'manana').length).toBeGreaterThanOrEqual(16);
   });
 
   it('genéricas acordes a la página: 2 por franja, 10 en total', () => {
@@ -112,14 +135,14 @@ describe('máximo 2 frases por ciudad por franja horaria', () => {
   });
 });
 
-describe('una sola línea: máximo 34 caracteres en ES e inglés', () => {
+describe('una sola línea: máximo 40 caracteres en ES e inglés', () => {
   it('todas las frases caben en la píldora y están en ES e inglés', () => {
     for (const { key, es } of [...todasCiudad, ...todasGenericas]) {
-      expect(es.length, `${key} ES: ${es}`).toBeLessThanOrEqual(34);
+      expect(es.length, `${key} ES: ${es}`).toBeLessThanOrEqual(40);
       expect(TRANSLATIONS.es[key], key).toBe(es);
       const en = EN_TRANSLATIONS[key];
       expect(en, key).toBeTruthy();
-      expect(en.length, `${key} EN: ${en}`).toBeLessThanOrEqual(34);
+      expect(en.length, `${key} EN: ${en}`).toBeLessThanOrEqual(40);
       expect(en).not.toBe(es);
       expect(en.toLowerCase()).not.toMatch(/^(rain|cold|heat)\b/);
     }
@@ -160,17 +183,16 @@ describe('la frase depende de la ciudad y de la hora local', () => {
 
   it('en inglés la frase de ciudad sale del pool en inglés', () => {
     const en = getHeroSubtitle(tEn, at(14, 13), { citySlug: 'madrid', cityName: 'Madrid' });
-    expect(CITY_SUBTITLE_POOLS.madrid.mediodia.map((e) => EN_TRANSLATIONS[e.key])).toContain(en);
-    expect(en.length).toBeLessThanOrEqual(34);
+    expect(heroSubtitlePool('madrid', 'mediodia').map((e) => e.en || EN_TRANSLATIONS[e.key])).toContain(en);
+    expect(en.length).toBeLessThanOrEqual(40);
   });
 
-  it('ciudad sin pool propio y sin ciudad: genéricas de la franja, sin {city}', () => {
+  it('ciudad sin banco propio usa su región; sin ciudad, genéricas, sin {city}', () => {
     for (const [hour, slot] of [[8, 'manana'], [13, 'mediodia'], [17, 'tarde'], [20, 'noche'], [1, 'madrugada']]) {
-      const genericas = HERO_SUBTITLE_POOLS[slot].map((e) => e.es);
       const merida = getHeroSubtitle(tEs, at(14, hour), { citySlug: 'merida', cityName: 'Mérida' });
-      expect(genericas).toContain(merida);
+      expect(poolEs('merida', slot)).toContain(merida);
       expect(merida).not.toContain('{city}');
-      expect(genericas).toContain(getHeroSubtitle(tEs, at(14, hour)));
+      expect(heroSubtitlePool('', slot).map((e) => e.es)).toContain(getHeroSubtitle(tEs, at(14, hour)));
     }
   });
 });
@@ -189,7 +211,7 @@ describe('cambio al entrar al inicio, sin temporizador', () => {
     expect(read('../lib/heroSubtitle.js')).not.toContain('HERO_SUBTITLE_ROTATION_MS');
   });
 
-  it('cada entrada alterna a la otra frase y nunca repite dos seguidas', () => {
+  it('cada entrada avanza a otra frase y nunca repite dos seguidas', () => {
     const storage = fakeStorage();
     const entrada = () => {
       const phraseIndex = nextHeroSubtitleIndexOnEntry({ citySlug: 'guadalajara', slot: 'tarde', storage });
@@ -197,9 +219,7 @@ describe('cambio al entrar al inicio, sin temporizador', () => {
     };
     const vistas = [entrada(), entrada(), entrada(), entrada()];
     for (const frase of vistas) expect(poolEs('guadalajara', 'tarde')).toContain(frase);
-    expect(vistas[1]).not.toBe(vistas[0]);
-    expect(vistas[2]).toBe(vistas[0]);
-    expect(vistas[3]).toBe(vistas[1]);
+    expect(new Set(vistas).size).toBe(4);
     // La última mostrada queda guardada por ciudad+franja.
     const guardado = JSON.parse(storage.data.get(HERO_SUBTITLE_LAST_STORAGE_KEY));
     expect(guardado['guadalajara:tarde']).toBe(poolEs('guadalajara', 'tarde').indexOf(vistas[3]));
@@ -211,7 +231,9 @@ describe('cambio al entrar al inicio, sin temporizador', () => {
     // «Recarga»: otra llamada de entrada con el mismo localStorage.
     const despues = nextHeroSubtitleIndexOnEntry({ citySlug: 'tepic', slot: 'noche', storage });
     expect(despues).not.toBe(antes);
-    expect(nextHeroSubtitleIndexOnEntry({ citySlug: 'tepic', slot: 'noche', storage })).toBe(antes);
+    const tercera = nextHeroSubtitleIndexOnEntry({ citySlug: 'tepic', slot: 'noche', storage });
+    expect(tercera).not.toBe(despues);
+    expect(tercera).not.toBe(antes);
   });
 
   it('ciudad y franja nuevas usan su pool y alternan por su cuenta', () => {
@@ -232,8 +254,13 @@ describe('cambio al entrar al inicio, sin temporizador', () => {
       getItem: () => { throw new Error('denegado'); },
       setItem: () => { throw new Error('sin cuota'); },
     };
-    expect([0, 1]).toContain(nextHeroSubtitleIndexOnEntry({ citySlug: 'madrid', slot: 'manana', storage: roto }));
-    expect([0, 1]).toContain(nextHeroSubtitleIndexOnEntry({ citySlug: 'madrid', slot: 'manana', storage: null }));
+    const total = heroSubtitlePool('madrid', 'manana').length;
+    const idxRoto = nextHeroSubtitleIndexOnEntry({ citySlug: 'madrid', slot: 'manana', storage: roto });
+    const idxNulo = nextHeroSubtitleIndexOnEntry({ citySlug: 'madrid', slot: 'manana', storage: null });
+    expect(idxRoto).toBeGreaterThanOrEqual(0);
+    expect(idxRoto).toBeLessThan(total);
+    expect(idxNulo).toBeGreaterThanOrEqual(0);
+    expect(idxNulo).toBeLessThan(total);
   });
 
   it('la entrada se detecta con isBackground del keep-alive, sin aleatorio', () => {

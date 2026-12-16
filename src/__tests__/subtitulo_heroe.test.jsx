@@ -18,6 +18,7 @@ import {
   HERO_SUBTITLE_SLOTS,
   getHeroGreeting,
   getHeroSubtitle,
+  heroSubtitlePool,
   heroSubtitleSlot,
   nextHeroSubtitleIndexOnEntry,
 } from '../lib/heroSubtitle.js';
@@ -88,7 +89,7 @@ describe('de noche nunca se habla de desayuno ni de empezar el día', () => {
   });
 
   it('a las 17:49 la frase es de tarde, no de noche (8 dic 2026)', () => {
-    const tarde = HERO_SUBTITLE_POOLS.tarde.map((e) => e.es);
+    const tarde = heroSubtitlePool('', 'tarde').map((e) => e.es);
     for (let day = 9; day <= 15; day++) {
       expect(tarde).toContain(getHeroSubtitle(tEs, at(day, 17, 49)));
     }
@@ -115,7 +116,7 @@ describe('cambio al entrar al inicio, sin temporizador', () => {
     expect(getHeroSubtitle(tEs, new Date(base.getTime() + 90 * 60 * 1000), { citySlug: 'tepic' })).toBe(primera);
   });
 
-  it('al re-entrar alterna entre las 2 de la franja, también tras recargar', () => {
+  it('al re-entrar avanza entre las muchas de la franja, también tras recargar', () => {
     const data = new Map();
     const storage = {
       getItem: (k) => (data.has(k) ? data.get(k) : null),
@@ -128,10 +129,9 @@ describe('cambio al entrar al inicio, sin temporizador', () => {
     });
     const vistas = [entrada(), entrada(), entrada()];
     for (const frase of vistas) {
-      expect(CITY_SUBTITLE_POOLS.tepic.tarde.map((e) => e.es)).toContain(frase);
+      expect(heroSubtitlePool('tepic', 'tarde').map((e) => e.es)).toContain(frase);
     }
-    expect(vistas[1]).not.toBe(vistas[0]);
-    expect(vistas[2]).toBe(vistas[0]);
+    expect(new Set(vistas).size).toBe(3);
   });
 
   it('HomeHero entra por isBackground, sin intervalo ni aleatorio ni frase tocable', () => {
@@ -151,7 +151,7 @@ describe('cambio al entrar al inicio, sin temporizador', () => {
 describe('subtítulo en inglés cuando el idioma activo es inglés', () => {
   it('con t en inglés, la frase sale en inglés, no el respaldo en español', () => {
     const frase = getHeroSubtitle(tEn, new Date(2026, 11, 8, 20, 56));
-    expect(HERO_SUBTITLE_POOLS.noche.map((e) => EN_TRANSLATIONS[e.key])).toContain(frase);
+    expect(heroSubtitlePool('', 'noche').map((e) => e.en || EN_TRANSLATIONS[e.key])).toContain(frase);
     expect(HERO_SUBTITLE_POOLS.noche.map((e) => e.es)).not.toContain(frase);
   });
 
@@ -176,8 +176,8 @@ describe('saludo y subtítulo con la hora local de la ciudad (8 dic 2026)', () =
   it('Barcelona de madrugada vs Guadalajara de noche, mismo reloj del dispositivo', () => {
     const bcn = getHeroSubtitle(tEs, instant, { timezone: 'Europe/Madrid' });
     const gdl = getHeroSubtitle(tEs, instant, { timezone: 'America/Mexico_City' });
-    expect(HERO_SUBTITLE_POOLS.madrugada.map((e) => e.es)).toContain(bcn);
-    expect(HERO_SUBTITLE_POOLS.noche.map((e) => e.es)).toContain(gdl);
+    expect(heroSubtitlePool('', 'madrugada').map((e) => e.es)).toContain(bcn);
+    expect(heroSubtitlePool('', 'noche').map((e) => e.es)).toContain(gdl);
     expect(bcn).not.toBe(gdl);
   });
 
@@ -195,7 +195,7 @@ describe('saludo y subtítulo con la hora local de la ciudad (8 dic 2026)', () =
 
   it('el offset UTC del forecast también resuelve la hora (sin zona IANA)', () => {
     const bcn = getHeroSubtitle(tEs, instant, { utcOffsetSeconds: 3600 });
-    expect(HERO_SUBTITLE_POOLS.madrugada.map((e) => e.es)).toContain(bcn);
+    expect(heroSubtitlePool('', 'madrugada').map((e) => e.es)).toContain(bcn);
     expect(getHeroGreeting(tEs, instant, { utcOffsetSeconds: 3600 })).toBe('¡Linda noche!');
   });
 

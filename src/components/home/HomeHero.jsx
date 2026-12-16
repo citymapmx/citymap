@@ -201,10 +201,10 @@ export default memo(function HomeHero({
   // Frase de la píldora (14 dic 2026, noche, Jonathan: «Tiene toda la
   // tarde esa frase, necesito que esté cambiando» y, al ver la
   // versión que alternaba cada 6 s, «Yo diría que cada vez que
-  // entres al inicio»): máximo 2 frases por ciudad por franja
-  // horaria, recomendación según la hora local de la ciudad
+  // entres al inicio»): frases por ciudad por franja horaria,
+  // recomendación según la hora local de la ciudad
   // (src/lib/heroSubtitle.js), SIN temporizador: la frase no cambia
-  // mientras se mira el inicio y alterna a la otra en cada entrada.
+  // mientras se mira el inicio y avanza a la siguiente en cada entrada.
   // La entrada se detecta con isBackground, la señal del keep-alive
   // (AppRouter → HomeView → aquí): el inicio queda montado y oculto
   // al salir a otra sección o abrir una ficha, así que «entrar» es
@@ -386,7 +386,7 @@ export default memo(function HomeHero({
                   frase pueda ser más larga. Las frases dependen de
                   la ciudad (identidad local por franja horaria; las
                   genéricas «Algo X hoy» no le gustaron) y miden
-                  máximo 34 caracteres en ES e inglés (ver
+                  máximo 40 caracteres en ES e inglés (ver
                   heroSubtitle.js). La píldora es nowrap con
                   ellipsis de seguridad, para que la frase nunca se
                   parta en dos líneas ni se salga de pantalla, ni con
@@ -395,7 +395,7 @@ export default memo(function HomeHero({
                   plano, sin botón ni enlace, sin acción al tocarla y
                   sin apariencia de botón (pointerEvents none y cursor
                   normal); el toque la atraviesa como si no estuviera.
-                  La frase alterna entre las 2 de su franja cada vez
+                  La frase avanza entre las muchas de su franja cada vez
                   que se entra al inicio (sin temporizador), con una
                   aparición suave y sin salto de alto. */}
               <p style={{ margin: "8px auto 0 auto", alignSelf: "center", maxWidth: "100%", boxSizing: "border-box", padding: "6px 14px", borderRadius: 999, background: "rgba(0,0,0,0.55)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", boxShadow: "0 2px 10px rgba(0,0,0,0.25)", fontSize: dissolvingPhoto ? "clamp(13px, 3.6vw, 14.5px)" : "clamp(13px, 3.6vw, 14px)", fontWeight: 600, lineHeight: 1.3, color: "#fff", textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", pointerEvents: "none", cursor: "default", userSelect: "none", WebkitUserSelect: "none" }}>
