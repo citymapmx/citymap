@@ -2175,7 +2175,6 @@ useEffect(() => {
       <AppContext.Provider value={appContextValue}>
         <div style={{ fontFamily: "'DM Sans',system-ui,sans-serif", background: "transparent", minHeight: "100vh", width: "100%", position: "relative", transition: "background .3s" }}>
           {dark && <CosmicBackground />}
-          {!dark && <CosmicBackground light />}
           <Suspense fallback={<LoaderFallback />}>
             <OnboardingModal 
               T={T} 
@@ -2215,14 +2214,13 @@ useEffect(() => {
       )}
       <CityArrivalSplash enabled={!requireCitySelection && (((isHomePath(location.pathname) || isSectionCityPath(location.pathname)) && location.pathname !== '/') || bootingToSavedCity)} waitingForCity={requireCitySelection} citySlug={activeCity} cityName={cities.find(c=>c.slug===activeCity)?.name || ''} ready={dbReady && mapPinsCity===activeCity && initialBizCount!==null && homeCoreCity===activeCity && !bootingToSavedCity} error={(dbError || businessListError || homeCoreError) && !homeCacheAvailable} />
 
-      {/* Contenedores transparentes en AMBOS modos (3 dic 2026, aurora
-          clara): la aurora —oscura y clara— vive detrás, en zIndex 0, y
-          solo se ve si estos contenedores no la tapan con T.bg. En claro
-          no cambia nada visual: T.bg (#FFFFFF) es igual al --bg del body
-          (#fff). */}
+      {/* Contenedores transparentes: en oscuro dejan ver la aurora
+          (CosmicBackground, zIndex 0, intacta). En claro ya NO hay
+          aurora (15 dic 2026, Jonathan: «quita la aurora del modo
+          claro»): se ve el fondo neutro B #F4F4F5 del body, limpio.
+          La variante clara de CosmicBackground ya no se monta. */}
       <div style={{ fontFamily: "'DM Sans',system-ui,sans-serif", background: "transparent", minHeight: "100vh", width: "100%", position: "relative", transition: "background .3s" }}>
         {dark && <CosmicBackground paused={auroraCovered} />}
-        {!dark && <CosmicBackground light paused={auroraCovered} />}
         {/* Main app container */}
         <div style={{ width: "100%", margin: "0 auto", minHeight: "100vh", position: "relative", background: "transparent" }}>
         <style>{css}</style>

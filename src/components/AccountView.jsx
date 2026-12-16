@@ -43,7 +43,7 @@ const MyOrdersPanel = lazyWithTimeout(() => import('./MyOrdersPanel.jsx'));
 const HerramientasPanel = lazyWithTimeout(() => import('./HerramientasPanel.jsx'));
 import ProfileLoyaltyCarousel from './loyalty/ProfileLoyaltyCarousel.jsx';
 import { useTranslation } from '../hooks/useTranslation.js';
-import { privateEventUrl, isPrivateEventHost, deletePrivateEvent, PRIVATE_EVENT_DELETED_EVENT } from '../lib/privateEvents.js';
+import { privateEventUrl, isPrivateEventHost, deletePrivateEvent, PRIVATE_EVENT_DELETED_EVENT, PRIVATE_EVENTS_UI_ENABLED } from '../lib/privateEvents.js';
 import { safeAreaTop } from '../lib/safeArea.js';
 import CheckConfirmacion from './CheckConfirmacion.jsx';
 import NotificationSettings from './NotificationSettings.jsx';
@@ -190,9 +190,11 @@ export default function AccountView({
   }, [user]);
 
   // Mis eventos privados (no salen en el store: se leen directo por dueño).
+  // Sección oculta desde el 15 dic 2026 (PRIVATE_EVENTS_UI_ENABLED):
+  // ni se lee la lista ni se pinta; los eventos existentes no se tocan.
   const [myPrivateEvents, setMyPrivateEvents] = useState([]);
   useEffect(() => {
-    if (!user) return;
+    if (!user || !PRIVATE_EVENTS_UI_ENABLED) return;
     sb.get("events", `?user_id=eq.${user.id}&visibility=eq.private&order=date.desc&limit=20`).then(res => {
       if (Array.isArray(res)) setMyPrivateEvents(res);
     }).catch(() => {});
@@ -444,13 +446,10 @@ export default function AccountView({
   );
 
   return (
-    // Aurora fija también en Mi Perfil (14 dic 2026, Jonathan): la
-    // raíz y el encabezado dejan de tapar con T.white opaco la
-    // aurora global de App (CosmicBackground, fija con
-    // animation-play-state: paused desde la #744, mismos colores/
-    // forma/blur que el inicio). Como HomeView: fondo transparente
-    // en claro y oscuro; las tarjetas y modales conservan su
-    // superficie T.white.
+    // Fondo transparente: en oscuro deja ver la aurora global fija de
+    // App (CosmicBackground); en claro ya no hay aurora (15 dic 2026,
+    // Jonathan) y se ve el gris suave neutro #F4F4F5 del body. Las
+    // tarjetas y modales conservan su superficie T.white.
     <div style={{ paddingBottom: 84, background: "transparent", minHeight: "100vh", ...viewStyle }}>
       {user ? (<>
 
@@ -786,7 +785,7 @@ export default function AccountView({
 
 
         {/* ── MIS EVENTOS PRIVADOS ── */}
-        {myPrivateEvents.length > 0 && (
+        {PRIVATE_EVENTS_UI_ENABLED && myPrivateEvents.length > 0 && (
           <div style={{ padding: "16px 16px 0" }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: T.sub, marginBottom: 10, textTransform: "uppercase", letterSpacing: 0.5 }}>{t("cuenta_mis_eventos_privados", "Mis eventos privados")}</div>
             {myPrivateEvents.map(ev => (

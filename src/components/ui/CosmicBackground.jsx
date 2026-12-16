@@ -19,6 +19,11 @@
 // fase que ya tenía al cargar, sin cambiar forma ni colores. La
 // prop `paused` (aurora tapada, 11 dic) se sigue aceptando por
 // compatibilidad con App, pero ya no cambia nada: siempre fija.
+// SIN AURORA EN CLARO (15 dic 2026, Jonathan): App ya no monta la
+// variante `light`; el modo claro queda en el gris suave neutro
+// #F4F4F5 limpio. La variante clara se conserva sin montar (reversible
+// volviendo a montarla en App) y la oscura no cambia en nada: mismos
+// colores («Está bien así»), posiciones, blur y fase.
 // Opción B neutra (15 dic 2026): la base oscura pasa del azul casi
 // negro anterior al grafito #18181B de la preview; las 5 manchas
 // conservan color, alfa, posición, blur y fase exacta, así que la
