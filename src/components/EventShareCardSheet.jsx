@@ -568,7 +568,16 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
                       height: Math.round(slide.layout.height * slide.scale),
                       borderRadius: 20,
                       overflow: 'hidden',
-                      boxShadow: '0 10px 30px rgba(0,0,0,0.25)',
+                      // Sin sombra (16 dic 2026, Jonathan: «Se ven
+                      // raras esas sombras»): el hueco del carrusel
+                      // mide lo mismo de ancho que la tarjeta y es
+                      // más alto que Post, así que la sombra se
+                      // recortaba en los lados y solo se veían dos
+                      // franjas grises arriba y abajo. Borde fino
+                      // neutro en su lugar, también para la tarjeta
+                      // clara sobre la hoja blanca.
+                      border: `1px solid ${dark ? '#3F3F46' : '#E4E4E7'}`,
+                      boxSizing: 'border-box',
                       background: '#0B0B0B',
                     }}
                   >
@@ -779,14 +788,18 @@ export default function EventShareCardSheet({ event, onClose, onShareLink }) {
             className="press"
             style={{
               width: '100%',
-              padding: 11,
-              marginTop: 4,
-              background: 'transparent',
+              padding: 13,
+              marginTop: 8,
+              // Resalta como botón de verdad (16 dic 2026,
+              // Jonathan): antes era solo texto transparente bajo
+              // «Compartir imagen» y se perdía. Secundario neutro
+              // con borde, mismo alto y radio que el principal.
+              background: dark ? '#18181B' : '#F4F4F5',
               color: dark ? '#FAFAFA' : '#18181B',
-              border: 'none',
+              border: `1.5px solid ${dark ? '#52525B' : '#D4D4D8'}`,
               borderRadius: 16,
-              fontSize: 14,
-              fontWeight: 700,
+              fontSize: 15,
+              fontWeight: 800,
               cursor: 'pointer',
               fontFamily: 'inherit',
             }}
