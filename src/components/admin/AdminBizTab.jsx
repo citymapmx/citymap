@@ -13,6 +13,7 @@ import { normalizeSchedule } from '../../lib/scheduleFormat.js';
 import { useGMaps } from "../GMap.jsx";
 import CheckConfirmacion from '../CheckConfirmacion.jsx';
 import { canReceivePanelOrders } from '../../lib/menuOrders.js';
+import { DETAIL_THEMES, DETAIL_FONTS, detailThemeBackground } from '../../lib/detailThemes.js';
 import { lazyWithTimeout } from '../../lib/lazyWithTimeout.js';
 import ErrorBoundary from '../ErrorBoundary.jsx';
 
@@ -91,18 +92,22 @@ export default function AdminBizTab({
         banner_url: bizForm.banner_url || null,
         mercado_libre_nickname: bizForm.mercado_libre_nickname || null,
         booking_config: bizForm.booking_config || null,
-        subcategory: bizForm.subcategory ? String(bizForm.subcategory).trim() : null
+        subcategory: bizForm.subcategory ? String(bizForm.subcategory).trim() : null,
+        // Color y fuente de la ficha: solo admin (este formulario).
+        // El del dueño no los trae ni los pisa al guardar.
+        detail_theme: bizForm.detail_theme || null,
+        detail_font: bizForm.detail_font || null
       };
 
       try {
         if (bizForm._new) await sb.post("businesses", payload);
         else await sb.patch("businesses", bizForm.id, payload);
       } catch (postErr) {
-        if (postErr?.message?.includes("subcategory")) {
-          const { subcategory: _, ...fallbackPayload } = payload;
+        if (/subcategory|detail_theme|detail_font/.test(postErr?.message || "")) {
+          const { subcategory: _s, detail_theme: _t, detail_font: _f, ...fallbackPayload } = payload;
           if (bizForm._new) await sb.post("businesses", fallbackPayload);
           else await sb.patch("businesses", bizForm.id, fallbackPayload);
-          if (onToast) onToast("Guardado sin subcategoría (Ejecuta scripts/sql/add_subcategory_column.sql en Supabase)");
+          if (onToast) onToast("Guardado sin color/fuente de ficha (Ejecuta scripts/sql/add_detail_theme_font_columns.sql en Supabase)");
           setBizForm(null);
           fetchBiz(0, false);
           return;
@@ -463,6 +468,45 @@ export default function AdminBizTab({
         </div>
       </div>
       
+      {/* Color y fuente de la ficha (16 dic 2026): SOLO admin.
+          Los 16 colores numerados de la preview, con textura sutil,
+          y las fuentes del nombre/títulos. Sin elegir = como hoy. */}
+      <div style={{ background: "#fff", borderRadius: 14, padding: 16, boxShadow: "0 2px 8px rgba(0,0,0,.05)" }}>
+        <div className="text-sm" style={{ fontWeight: 800, color: "#18181B", marginBottom: 4 }}>Color de la ficha (solo admin)</div>
+        <div className="text-xs" style={{ color: "#71717A", marginBottom: 12 }}>Se aplica a toda la hoja de la ficha, en claro y oscuro. El negocio no lo puede cambiar.</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: 8 }}>
+          <button type="button" onClick={() => setBizForm(f => ({ ...f, detail_theme: null }))} style={{ display: "flex", alignItems: "center", gap: 9, padding: "9px 11px", borderRadius: 12, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700, textAlign: "left", background: !bizForm.detail_theme ? "#18181B" : "#fff", color: !bizForm.detail_theme ? "#FAFAFA" : "#18181B", border: `1.5px solid ${!bizForm.detail_theme ? "#18181B" : "#E4E4E7"}` }}>
+            <span style={{ width: 26, height: 26, borderRadius: 8, flexShrink: 0, background: "linear-gradient(135deg,#F4F4F5 50%,#18181B 50%)", border: "1px solid rgba(0,0,0,.15)" }} />
+            Sin color (actual)
+          </button>
+          {DETAIL_THEMES.map(th => {
+            const activo = bizForm.detail_theme === th.id;
+            return (
+              <button key={th.id} type="button" onClick={() => setBizForm(f => ({ ...f, detail_theme: th.id }))} style={{ display: "flex", alignItems: "center", gap: 9, padding: "9px 11px", borderRadius: 12, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700, textAlign: "left", background: activo ? "#18181B" : "#fff", color: activo ? "#FAFAFA" : "#18181B", border: `1.5px solid ${activo ? "#18181B" : "#E4E4E7"}` }}>
+                <span style={{ width: 26, height: 26, borderRadius: 8, flexShrink: 0, background: detailThemeBackground(th), backgroundBlendMode: "overlay", border: "1px solid rgba(0,0,0,.15)" }} />
+                {th.n} · {th.nombre}
+              </button>
+            );
+          })}
+        </div>
+        <div className="text-sm" style={{ fontWeight: 800, color: "#18181B", margin: "18px 0 4px" }}>Fuente del nombre y títulos (solo admin)</div>
+        <div className="text-xs" style={{ color: "#71717A", marginBottom: 12 }}>La descripción y el resto se quedan en la fuente normal para que se lean bien.</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: 8 }}>
+          <button type="button" onClick={() => setBizForm(f => ({ ...f, detail_font: null }))} style={{ padding: "9px 11px", borderRadius: 12, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 700, textAlign: "left", background: !bizForm.detail_font ? "#18181B" : "#fff", color: !bizForm.detail_font ? "#FAFAFA" : "#18181B", border: `1.5px solid ${!bizForm.detail_font ? "#18181B" : "#E4E4E7"}` }}>
+            Sin fuente (actual)
+          </button>
+          {DETAIL_FONTS.map(fo => {
+            const activo = bizForm.detail_font === fo.id;
+            return (
+              <button key={fo.id} type="button" onClick={() => setBizForm(f => ({ ...f, detail_font: fo.id }))} style={{ padding: "9px 11px", borderRadius: 12, cursor: "pointer", fontSize: 13, fontWeight: 700, textAlign: "left", background: activo ? "#18181B" : "#fff", color: activo ? "#FAFAFA" : "#18181B", border: `1.5px solid ${activo ? "#18181B" : "#E4E4E7"}` }}>
+                <span style={{ fontFamily: fo.stack, fontSize: 17, display: "block", lineHeight: 1.25 }}>{bizForm.name || "Donatella"}</span>
+                <span style={{ fontFamily: "inherit", fontSize: 11, opacity: .7 }}>{fo.n} · {fo.nombre}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Location */}
       <div style={{ background: "#fff", borderRadius: 14, padding: 16, boxShadow: "0 2px 8px rgba(0,0,0,.05)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>

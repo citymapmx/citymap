@@ -19,6 +19,7 @@ import ReviewAvatar from '../components/ReviewAvatar.jsx';
 import TikTokBlock from '../components/detail/TikTokBlock.jsx';
 import PlaceClip from '../components/detail/PlaceClip.jsx';
 import { headerClipApplies, embedSectionApplies } from '../lib/placeClip.js';
+import { detailThemeFor, detailFontFor, detailThemeBackground } from '../lib/detailThemes.js';
 import GalleryLayout from '../components/detail/GalleryLayout.jsx';
 import TeamUpcomingGames from '../components/detail/JaguaresGames.jsx';
 import { upcomingTeamGames } from '../lib/teamGames.js';
@@ -533,11 +534,20 @@ export default function DetailView() {
   const headerClip = headerClipApplies(business.plan, business.video_url);
   const hasHero = Boolean(business.banner_url || business.photos?.[0]?.url || business.logo_url || headerClip);
   const isElite = false; // Desactivado por petición del usuario
-          const dText = T.text;
-          const dSub = T.sub;
-          const dBg = T.bg;
-          const dCard = T.white;
-          const dIconBg = T.iconBg;
+          // Color y fuente de la ficha (16 dic 2026): solo el admin
+          // los asigna por negocio (detail_theme/detail_font). Con
+          // color, la hoja se pinta mate con textura sutil y texto
+          // acorde en claro y oscuro por igual, como la preview de
+          // los 16 colores; sin color, todo exacto como hoy.
+          const detailTheme = detailThemeFor(business.detail_theme);
+          const detailFont = detailFontFor(business.detail_font);
+          const sheetDark = detailTheme ? detailTheme.dark : dark;
+          const dT = detailTheme ? { ...T, bg: detailTheme.solid, white: detailTheme.card, card: detailTheme.card, text: detailTheme.color, sub: detailTheme.sub, border: detailTheme.border, green: detailTheme.color, iconBg: detailTheme.card } : T;
+          const dText = dT.text;
+          const dSub = dT.sub;
+          const dBg = dT.bg;
+          const dCard = dT.white;
+          const dIconBg = dT.iconBg;
           
   return (
     <m.div className="business-detail"
@@ -545,7 +555,7 @@ export default function DetailView() {
       animate={{ scale: 1, opacity: 1 }}
       exit={{ scale: 0.96, opacity: 0 }}
       transition={{ type: "spring", damping: 25, stiffness: 350 }}
-      style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 9999, background: T.bg, display: "flex", flexDirection: "column", alignItems: "center" }}
+      style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 9999, background: dBg, display: "flex", flexDirection: "column", alignItems: "center", ...(detailFont ? { "--heading": detailFont.stack } : {}) }}
       onClick={(e) => {
                   // Solo se cierra al tocar el fondo del detalle: los clics
                   // de los modales renderizados con portal (p. ej. la
@@ -562,7 +572,7 @@ export default function DetailView() {
     >
       <div 
         onClick={e => e.stopPropagation()}
-        style={{ width: "100%", maxWidth: 600, height: "100%", overflowY: "auto", overflowX: "hidden", background: T.bg, position: "relative", boxShadow: "0 0 40px rgba(0,0,0,0.1)" }}
+        style={{ width: "100%", maxWidth: 600, height: "100%", overflowY: "auto", overflowX: "hidden", background: dBg, position: "relative", boxShadow: "0 0 40px rgba(0,0,0,0.1)" }}
       >
         {/* Header Image Full Bleed */}
             <div style={{ height: hasHero ? (isElite ? "40vh" : 300) : 64, position: "relative", background: dark ? "#27272A" : "#E4E4E7", overflow: "hidden", flexShrink: 0 }}>
@@ -617,7 +627,7 @@ export default function DetailView() {
             </div>
 
             {/* White Card Overlapping */}
-            <div style={{ background: dBg, borderRadius: hasHero ? (isElite ? "0" : "20px 20px 0 0") : 0, marginTop: hasHero ? (isElite ? -40 : -20) : 0, position: "relative", padding: "16px 16px 0", zIndex: 30 }}>
+            <div style={{ background: detailTheme ? detailThemeBackground(detailTheme) : dBg, backgroundBlendMode: detailTheme ? "overlay" : undefined, borderRadius: hasHero ? (isElite ? "0" : "20px 20px 0 0") : 0, marginTop: hasHero ? (isElite ? -40 : -20) : 0, position: "relative", padding: "16px 16px 0", zIndex: 30 }}>
               
               {business.logo_url && (["premium", "elite", "fideliza", "pro", "destacado"].includes(business.plan)) && (
                 <div style={{ position: "absolute", top: -48, left: 16, width: 96, height: 96, borderRadius: "50%", background: "#fff", border: "1px solid rgba(0,0,0,0.06)", boxShadow: "0 6px 16px rgba(0,0,0,0.12)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 40, padding: 3, boxSizing: "border-box", overflow: "hidden" }}>
@@ -727,16 +737,16 @@ export default function DetailView() {
             <div style={{ display: (business.phone || (business.whatsapp && isPaidPlanKey(business.plan)) || (!business.hide_location && business.address && business.address.trim() !== '')) ? "flex" : "none", gap: 8, padding: "0" }}>
               {(business.phone) && <m.button whileTap={{ scale: 0.95 }} className="press" onClick={() => callPhone(business, null)} style={{ flex: "1 1 0", minWidth: 0, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 0", background: "transparent", border: "none", cursor: "pointer", fontFamily: "inherit" }}>
                 <Icon name="phone" size={20} color={dText} />
-                <span style={{ fontSize: 13, fontWeight: 600, color: dark ? "#E4E4E7" : "#3F3F46" }}>{t('detalle_llamar', 'Llamar')}</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: sheetDark ? "#E4E4E7" : "#3F3F46" }}>{t('detalle_llamar', 'Llamar')}</span>
               </m.button>}
               
               {(business.whatsapp && isPaidPlanKey(business.plan)) && <m.button whileTap={{ scale: 0.95 }} className="press" onClick={() => goWhatsApp(business, null)} style={{ flex: "1 1 0", minWidth: 0, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 0", background: "transparent", border: "none", cursor: "pointer", fontFamily: "inherit" }}>
                 <Icon name="whatsapp" size={20} color={dText} />
-                <span style={{ fontSize: 13, fontWeight: 600, color: dark ? "#E4E4E7" : "#3F3F46" }}>WhatsApp</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: sheetDark ? "#E4E4E7" : "#3F3F46" }}>WhatsApp</span>
               </m.button>}
               {(!business.hide_location && business.address && business.address.trim() !== '') && <m.button whileTap={{ scale: 0.95 }} className="press" onClick={() => goDir(business, null)} style={{ flex: "1 1 0", minWidth: 0, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "8px 0", background: "transparent", border: "none", cursor: "pointer", fontFamily: "inherit" }}>
                 <Icon name="map-pin" size={20} color={dText} />
-                <span style={{ fontSize: 13, fontWeight: 600, color: dark ? "#E4E4E7" : "#3F3F46" }}>{t('detalle_ubicacion', 'Ubicación')}</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: sheetDark ? "#E4E4E7" : "#3F3F46" }}>{t('detalle_ubicacion', 'Ubicación')}</span>
               </m.button>}
             </div>
 
@@ -755,7 +765,7 @@ export default function DetailView() {
                   style={{ 
                     flex: "1 1 140px", minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
                     padding: "12px 10px", borderRadius: 14, 
-                    background: dark ? "#000000" : "#111827", 
+                    background: sheetDark ? "#000000" : "#111827", 
                     color: "#FACC15", border: "none", cursor: "pointer", fontFamily: "inherit",
                     boxShadow: "0 4px 12px rgba(0,0,0,0.15)"
                   }}
@@ -818,7 +828,7 @@ export default function DetailView() {
                     } else if(isCatalog) {
                       navigate(`${menuUrl}?intent=delivery`);
                     } else setShowIntentModal(true);
-                  }} style={{ flex: "1 1 140px", minWidth: 0, background: dark ? "#FAFAFA" : "#18181B", border: "none", borderRadius: 14, padding: "12px 10px", color: dark ? "#18181B" : "#F4F4F5", fontSize: 13, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, transition: "all 0.2s", letterSpacing: -0.2 }}>
+                  }} style={{ flex: "1 1 140px", minWidth: 0, background: detailTheme ? detailTheme.btn : (sheetDark ? "#FAFAFA" : "#18181B"), border: "none", borderRadius: 14, padding: "12px 10px", color: detailTheme ? detailTheme.btnColor : (sheetDark ? "#18181B" : "#F4F4F5"), fontSize: 13, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, transition: "all 0.2s", letterSpacing: -0.2 }}>
                   {isCatalog?<Icon name="grid" size={16} color="currentColor" />:(<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path><path d="M7 2v20"></path><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"></path></svg>)}
                   <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{isCatalog ? t('detalle_ver_catalogo', 'VER CATÁLOGO') : t('detalle_ver_menu', 'VER MENÚ')}</span>
                 </m.button>
@@ -873,7 +883,7 @@ export default function DetailView() {
                     const prefix = getPrefix(l.platform);
                     return (
                       <div style={{ display: "flex", justifyContent: "center", padding: "0 20px" }}>
-                        <button className="press" onClick={() => openLink(l.url)} style={{ width: "100%", background: dark ? "#27272A" : "#FFFFFF", border: `1px solid ${dark ? "#3F3F46" : "#E4E4E7"}`, borderRadius: 16, padding: "14px", color: dark ? "#FAFAFA" : "#18181B", fontSize: 15, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, boxShadow: dark ? "none" : "0 2px 12px rgba(0,0,0,0.04)" }}>
+                        <button className="press" onClick={() => openLink(l.url)} style={{ width: "100%", background: sheetDark ? "#27272A" : "#FFFFFF", border: `1px solid ${sheetDark ? "#3F3F46" : "#E4E4E7"}`, borderRadius: 16, padding: "14px", color: sheetDark ? "#FAFAFA" : "#18181B", fontSize: 15, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, boxShadow: sheetDark ? "none" : "0 2px 12px rgba(0,0,0,0.04)" }}>
                           {renderIcon(s, 22)} {prefix ? prefix + ' ' : ''}{s.label}
                         </button>
                       </div>
@@ -890,7 +900,7 @@ export default function DetailView() {
                           if (url && !url.startsWith('http') && !url.startsWith('wa.me')) url = 'https://' + url;
                           
                           return (
-                            <button key={i} className="press" onClick={() => window.open(url, '_blank', 'noopener,noreferrer')} style={{ background: dark ? "#27272A" : "#FFFFFF", border: `1px solid ${dark ? "#3F3F46" : "#E4E4E7"}`, borderRadius: 14, padding: "12px 10px", color: dark ? "#FAFAFA" : "#18181B", fontSize: 13, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, boxShadow: dark ? "none" : "0 2px 8px rgba(0,0,0,0.03)" }}>
+                            <button key={i} className="press" onClick={() => window.open(url, '_blank', 'noopener,noreferrer')} style={{ background: sheetDark ? "#27272A" : "#FFFFFF", border: `1px solid ${sheetDark ? "#3F3F46" : "#E4E4E7"}`, borderRadius: 14, padding: "12px 10px", color: sheetDark ? "#FAFAFA" : "#18181B", fontSize: 13, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, boxShadow: sheetDark ? "none" : "0 2px 8px rgba(0,0,0,0.03)" }}>
                               {renderIcon(s, 18)} 
                               <span style={{ lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.label}</span>
                             </button>
@@ -939,13 +949,13 @@ export default function DetailView() {
           {/* Próximos partidos del equipo (13 dic 2026, Jonathan:
               A · con pósters): solo si el negocio es un equipo del
               registro con partidos de local futuros. */}
-          <TeamUpcomingGames business={business} T={T} events={events} onEventTap={handleEventTap} />
+          <TeamUpcomingGames business={business} T={dT} events={events} onEventTap={handleEventTap} />
 
           {/* Fotos */}
           {business.photos?.length > 1 && (
             <GalleryLayout 
               photos={business.photos.slice(1)} 
-              T={T} 
+              T={dT} 
               setShowGallery={setShowGallery} 
               bizName={business.name}
             />
@@ -955,7 +965,7 @@ export default function DetailView() {
                         dejaba el BusinessStore incrustado — el menú en la
                         ficha nunca se veía y pedía ~272 KB al montar.
                         CartStrip lee useCart sin pedir categorías. */}
-          {["premium", "elite", "fideliza"].includes(business.plan) && <CartStrip business={business} T={T} /> }
+          {["premium", "elite", "fideliza"].includes(business.plan) && <CartStrip business={business} T={dT} /> }
 
           {/* PRODUCTOS AFILIADOS */}
           {Array.isArray(business.affiliate_products) && business.affiliate_products.length > 0 && (
@@ -963,14 +973,14 @@ export default function DetailView() {
               <div className="text-base" style={{ fontWeight: 800, color: dText, marginBottom: 12, padding: "0 20px" }}>{t('detalle_productos_recomendados', 'Productos Recomendados')}</div>
               <div style={{ display: "flex", gap: 12, overflowX: "auto", padding: "0 20px 10px", scrollSnapType: "x mandatory" }} className="no-scrollbar scroll-fade-x">
                 {business.affiliate_products.map((ap, i) => (
-                  <a key={i} href={ap.url} target="_blank" rel="noreferrer" style={{ flexShrink: 0, width: 140, background: T.white, borderRadius: 12, overflow: "hidden", textDecoration: "none", border: `1px solid ${T.border}`, scrollSnapAlign: "start", display: "flex", flexDirection: "column", boxShadow: "0 2px 10px rgba(0,0,0,0.05)" }}>
-                    <div style={{ width: "100%", height: 140, background: T.bg, position: "relative" }}>
+                  <a key={i} href={ap.url} target="_blank" rel="noreferrer" style={{ flexShrink: 0, width: 140, background: dT.white, borderRadius: 12, overflow: "hidden", textDecoration: "none", border: `1px solid ${dT.border}`, scrollSnapAlign: "start", display: "flex", flexDirection: "column", boxShadow: "0 2px 10px rgba(0,0,0,0.05)" }}>
+                    <div style={{ width: "100%", height: 140, background: dT.bg, position: "relative" }}>
                       {ap.image ? <img src={ap.image} alt={ap.title} style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>...</div>}
                       <div style={{ position: "absolute", bottom: 6, left: 6, background: "rgba(0,0,0,0.7)", color: "#fff", padding: "2px 6px", borderRadius: 6, fontSize: 11, fontWeight: 800, backdropFilter: "blur(4px)" }}>{ap.price}</div>
                     </div>
                     <div style={{ padding: "8px 10px", flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: T.text, lineHeight: 1.2, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", textAlign: "center" }}>{ap.title}</div>
-                      <div style={{ fontSize: 10, color: T.green, fontWeight: 800, marginTop: 4, display: "flex", alignItems: "center", justifyContent: "center", gap: 2 }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: dT.text, lineHeight: 1.2, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", textAlign: "center" }}>{ap.title}</div>
+                      <div style={{ fontSize: 10, color: dT.green, fontWeight: 800, marginTop: 4, display: "flex", alignItems: "center", justifyContent: "center", gap: 2 }}>
                          {t('detalle_ver_producto', 'Ver producto')}
                       </div>
                     </div>
@@ -1022,8 +1032,8 @@ export default function DetailView() {
                     bizName={business.name} 
                     isClaimed={!!claimedAt}
                     uniqueCode={uniqueCode}
-                    dark={dark} 
-                    T={T}
+                    dark={sheetDark} 
+                    T={dT}
                     onClaimClick={(e) => {
                       if (!user) { setShowAuth(true); toast$(t('detalle_inicia_reclamar', 'Inicia sesión para reclamar')); return; }
                       if (!claimedAt) {
@@ -1086,14 +1096,14 @@ export default function DetailView() {
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
                   <div className="text-base" style={{ fontWeight: 800, color: dText, letterSpacing: "-0.5px" }}>{isCatalog ? t('detalle_catalogo', 'Catálogo') : t('detalle_menu', 'Menú')}</div>
                   {!isSinglePdf && menuUrls.length > 2 && (
-                    <div onClick={() => setShowMenuGallery(true)} style={{ fontSize: 13, fontWeight: 700, color: T.green, cursor: "pointer" }}>{t('detalle_ver_todo', 'Ver todo')}</div>
+                    <div onClick={() => setShowMenuGallery(true)} style={{ fontSize: 13, fontWeight: 700, color: dT.green, cursor: "pointer" }}>{t('detalle_ver_todo', 'Ver todo')}</div>
                   )}
                 </div>
 
                 {!isSinglePdf && (
                   <div style={{ display: "flex", gap: 12, overflowX: "auto", paddingBottom: 10, scrollSnapType: "x mandatory" }} className="no-scrollbar scroll-fade-x">
                     {menuUrls.slice(0, 3).map((url, i) => (
-                      <div key={i} onClick={() => setShowMenuGallery(true)} style={{ flexShrink: 0, width: 140, height: 180, borderRadius: 12, overflow: "hidden", background: "transparent", scrollSnapAlign: "start", cursor: "pointer", border: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : T.border}`, position: "relative" }}>
+                      <div key={i} onClick={() => setShowMenuGallery(true)} style={{ flexShrink: 0, width: 140, height: 180, borderRadius: 12, overflow: "hidden", background: "transparent", scrollSnapAlign: "start", cursor: "pointer", border: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : dT.border}`, position: "relative" }}>
                         <img src={getThumbUrl(url, 400, 600)} style={{ width: "100%", height: "100%", objectFit: "cover" }} alt={isCatalog ? t('detalle_catalogo', 'Catálogo') : t('detalle_menu', 'Menú')} />
                         {i === 2 && menuUrls.length > 3 && (
                           <div className="text-base" style={{ position: "absolute", inset: 0, background: "rgba(0, 0, 0, 0.5)", display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 800 }}>
@@ -1105,9 +1115,9 @@ export default function DetailView() {
                   </div>
                 )}
 
-                <button aria-label={isCatalog ? t('detalle_ver_catalogo_min', 'Ver catálogo') : t('detalle_ver_menu_min', 'Ver menú')} onClick={() => isSinglePdf ? window.open(menuUrls[0], '_blank') : setShowMenuGallery(true)} style={{ width: '100%', padding: '12px 16px', borderRadius: 14, background: dark ? '#27272A' : '#18181B', border: 'none', color: '#FFFFFF', fontSize: 14, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', marginTop: isSinglePdf ? 0 : 8, boxShadow: '0 4px 12px rgba(0,0,0,0.1)', fontFamily: "inherit" }}>
-                  <div style={{ width: 32, height: 32, borderRadius: '50%', background: dark ? '#FAFAFA' : '#111111', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    <Icon name="file" size={16} color={dark ? '#111111' : '#ffffff'} />
+                <button aria-label={isCatalog ? t('detalle_ver_catalogo_min', 'Ver catálogo') : t('detalle_ver_menu_min', 'Ver menú')} onClick={() => isSinglePdf ? window.open(menuUrls[0], '_blank') : setShowMenuGallery(true)} style={{ width: '100%', padding: '12px 16px', borderRadius: 14, background: sheetDark ? '#27272A' : '#18181B', border: 'none', color: '#FFFFFF', fontSize: 14, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', marginTop: isSinglePdf ? 0 : 8, boxShadow: '0 4px 12px rgba(0,0,0,0.1)', fontFamily: "inherit" }}>
+                  <div style={{ width: 32, height: 32, borderRadius: '50%', background: sheetDark ? '#FAFAFA' : '#111111', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <Icon name="file" size={16} color={sheetDark ? '#111111' : '#ffffff'} />
                   </div>
                   <span className="text-sm" style={{ fontWeight: 800, color: "#ffffff" }}>
                     {isSinglePdf ? t('detalle_abrir_pdf', 'Abrir {tipo} en PDF').replace('{tipo}', isCatalog ? t('detalle_catalogo_min', 'catálogo') : t('detalle_menu_min', 'menú')) : t('detalle_ver_completo', 'Ver {tipo} completo ({n} hojas)').replace('{tipo}', isCatalog ? t('detalle_catalogo_min', 'catálogo') : t('detalle_menu_min', 'menú')).replace('{n}', menuUrls.length)}
@@ -1118,7 +1128,7 @@ export default function DetailView() {
           })()}
 
           {/* Mercado Libre */}
-          <MercadoLibreShowcase nickname={business.mercado_libre_nickname} bizName={business.name} dText={dText} dSub={dSub} T={T} />
+          <MercadoLibreShowcase nickname={business.mercado_libre_nickname} bizName={business.name} dText={dText} dSub={dSub} T={dT} />
 
           {/* Redes Sociales */}
           {((business.instagram || business.social_links?.instagram) || (business.facebook || business.social_links?.facebook) || (business.tiktok || business.social_links?.tiktok) || (business.social_links?.youtube) || (business.website || business.social_links?.website)) && <div style={{ padding: "12px 20px 0", textAlign: "center" }}>
@@ -1196,10 +1206,10 @@ export default function DetailView() {
           {/* Location & Schedule Native Style */}
           <div style={{ display: "flex", flexDirection: "column", padding: "0 20px" }}>
             
-            <BusinessHours business={business} T={T} text={dText} sub={dSub} border={isElite ? "rgba(255,255,255,0.1)" : T.border} timeZone={window.CITY_TZ} />
+            <BusinessHours business={business} T={dT} text={dText} sub={dSub} border={isElite ? "rgba(255,255,255,0.1)" : dT.border} timeZone={window.CITY_TZ} />
 
             {/* Ubicación Row */}
-            {(!business.hide_location && business.address && business.address.trim() !== '') && <div style={{ padding: "20px 0", borderBottom: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : T.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+            {(!business.hide_location && business.address && business.address.trim() !== '') && <div style={{ padding: "20px 0", borderBottom: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : dT.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, minWidth: 0, textAlign: "left" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                   <Icon name="map-pin" size={22} color={dText} />
@@ -1228,7 +1238,7 @@ export default function DetailView() {
                       preview seguía sin mostrarse porque el estado no se
                       reseteaba. La key por negocio remonta el componente
                       al cambiar de ficha y resetea loaded/failed/logo. */}
-                  <BusinessMapPreview key={business?.id || business?.slug} business={business} cats={cats} T={T} onOpenMap={() => { setMapPin(business); setMapFullScreen(true); navigate("map"); }} />
+                  <BusinessMapPreview key={business?.id || business?.slug} business={business} cats={cats} T={dT} onOpenMap={() => { setMapPin(business); setMapFullScreen(true); navigate("map"); }} />
                 </div>
               </div>
 
@@ -1255,9 +1265,9 @@ export default function DetailView() {
                   <img src="/googlelogo.svg" alt="" style={{ width: 20, height: 20, objectFit: "contain" }} />
                   <span className="business-section-title" style={{ color: dText }}>{t('detalle_resenas_google', 'Reseñas en Google')}</span>
                 </div>
-                <div style={{ width: 72, height: 14, borderRadius: 7, background: T.border }} />
+                <div style={{ width: 72, height: 14, borderRadius: 7, background: dT.border }} />
               </div>
-              <div style={{ background: isElite ? dCard : T.card, borderRadius: 16, padding: "16px", border: "none", display: "flex", flexDirection: "column", gap: 16 }}>
+              <div style={{ background: isElite ? dCard : dT.card, borderRadius: 16, padding: "16px", border: "none", display: "flex", flexDirection: "column", gap: 16 }}>
                 {/* Fila esqueleto con la MISMA geometría que GoogleReviewItem
                     (medido a 390 px: fila real 148 px): cabecera 41 px
                     (avatar 32 + nombre/fecha) + texto 4 líneas a 15 px
@@ -1269,25 +1279,25 @@ export default function DetailView() {
                     <div>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", height: 41, marginBottom: 8 }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}>
-                          <div style={{ width: 32, height: 32, borderRadius: "50%", background: T.border, flexShrink: 0 }} />
+                          <div style={{ width: 32, height: 32, borderRadius: "50%", background: dT.border, flexShrink: 0 }} />
                           <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                            <div style={{ width: 110, height: 14, borderRadius: 6, background: T.border }} />
-                            <div style={{ width: 70, height: 12, borderRadius: 6, background: T.border }} />
+                            <div style={{ width: 110, height: 14, borderRadius: 6, background: dT.border }} />
+                            <div style={{ width: 70, height: 12, borderRadius: 6, background: dT.border }} />
                           </div>
                         </div>
-                        <div style={{ width: 60, height: 12, borderRadius: 6, background: T.border }} />
+                        <div style={{ width: 60, height: 12, borderRadius: 6, background: dT.border }} />
                       </div>
                       <div style={{ display: "flex", flexDirection: "column", gap: 13 }}>
-                        <div style={{ width: "100%", height: 14, borderRadius: 6, background: T.border }} />
-                        <div style={{ width: "96%", height: 14, borderRadius: 6, background: T.border }} />
-                        <div style={{ width: "88%", height: 14, borderRadius: 6, background: T.border }} />
-                        <div style={{ width: "60%", height: 14, borderRadius: 6, background: T.border }} />
+                        <div style={{ width: "100%", height: 14, borderRadius: 6, background: dT.border }} />
+                        <div style={{ width: "96%", height: 14, borderRadius: 6, background: dT.border }} />
+                        <div style={{ width: "88%", height: 14, borderRadius: 6, background: dT.border }} />
+                        <div style={{ width: "60%", height: 14, borderRadius: 6, background: dT.border }} />
                       </div>
                     </div>
-                    {i < 2 && <div style={{ height: 1, background: T.border }} />}
+                    {i < 2 && <div style={{ height: 1, background: dT.border }} />}
                   </React.Fragment>
                 ))}
-                <div style={{ width: "100%", height: 44, borderRadius: 12, background: T.border, opacity: 0.6 }} />
+                <div style={{ width: "100%", height: 44, borderRadius: 12, background: dT.border, opacity: 0.6 }} />
               </div>
             </div>
           )}
@@ -1302,7 +1312,7 @@ export default function DetailView() {
                 </div>
                 <div className="text-sm" style={{ fontWeight: 700, color: dSub }}>{googleData.rating} ★ {t('detalle_num_resenas', '({n} reseñas)').replace('{n}', googleData.count)}</div>
               </div>
-              <div style={{ background: isElite ? dCard : T.card, borderRadius: 16, padding: "16px", border: "none", display: "flex", flexDirection: "column", gap: 16 }}>
+              <div style={{ background: isElite ? dCard : dT.card, borderRadius: 16, padding: "16px", border: "none", display: "flex", flexDirection: "column", gap: 16 }}>
                 {googleData.reviews.slice(0, 3).map((r, i) => (
                   <GoogleReviewItem 
                     key={i} 
@@ -1310,12 +1320,12 @@ export default function DetailView() {
                     isElite={isElite} 
                     dText={dText} 
                     dSub={dSub} 
-                    T={T} 
+                    T={dT} 
                     isLast={i === Math.min(googleData.reviews.length, 3) - 1} 
                   />
                 ))}
                 
-                <a href={`https://search.google.com/local/reviews?placeid=${business.social_links.google_place_id}`} target="_blank" rel="noreferrer" style={{ width: "100%", padding: "12px", background: "transparent", border: `1.5px solid ${isElite ? "rgba(255,255,255,0.1)" : T.border}`, borderRadius: 12, fontSize: 13, fontWeight: 700, color: dText, cursor: "pointer", marginTop: 4, display: "block", textAlign: "center", textDecoration: "none", boxSizing: "border-box" }}>
+                <a href={`https://search.google.com/local/reviews?placeid=${business.social_links.google_place_id}`} target="_blank" rel="noreferrer" style={{ width: "100%", padding: "12px", background: "transparent", border: `1.5px solid ${isElite ? "rgba(255,255,255,0.1)" : dT.border}`, borderRadius: 12, fontSize: 13, fontWeight: 700, color: dText, cursor: "pointer", marginTop: 4, display: "block", textAlign: "center", textDecoration: "none", boxSizing: "border-box" }}>
                   {t('detalle_leer_todas_google', 'Leer todas en Google Maps')}
                 </a>
               </div>
@@ -1324,7 +1334,7 @@ export default function DetailView() {
 
           {/* Reseñas Internas */}
           <div style={{ padding: "12px 20px 84px", marginBottom: 20 }}>
-            <div style={{ padding: "20px 0", borderBottom: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : T.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, marginBottom: 20 }}>
+            <div style={{ padding: "20px 0", borderBottom: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : dT.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, marginBottom: 20 }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 12, color: dText }}>
                   <Icon name="star_f" size={22} color={dText} />
@@ -1337,19 +1347,19 @@ export default function DetailView() {
               </button>
             </div>
 
-            {showReview && <div style={{ background: dBg, borderRadius: 12, padding: 14, marginBottom: 16, border: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : T.border}` }}>
-              <div style={{ display: "flex", gap: 4, marginBottom: 10 }}>{[1, 2, 3, 4, 5].map(s => <button key={s} onClick={() => setReviewStar(s)} style={{ background: "none", border: "none", cursor: "pointer", padding: 2 }}><Icon name={s <= reviewStar ? "star_f" : "star"} size={24} color={s <= reviewStar ? T.text : T.sub} style={{ marginTop: -2 }} /></button>)}</div>
+            {showReview && <div style={{ background: dBg, borderRadius: 12, padding: 14, marginBottom: 16, border: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : dT.border}` }}>
+              <div style={{ display: "flex", gap: 4, marginBottom: 10 }}>{[1, 2, 3, 4, 5].map(s => <button key={s} onClick={() => setReviewStar(s)} style={{ background: "none", border: "none", cursor: "pointer", padding: 2 }}><Icon name={s <= reviewStar ? "star_f" : "star"} size={24} color={s <= reviewStar ? dT.text : dT.sub} style={{ marginTop: -2 }} /></button>)}</div>
               <textarea className="inp" rows={3} style={{ resize: "none", marginBottom: 10 }} placeholder={t('detalle_placeholder_experiencia', 'Comparte tu experiencia…')} defaultValue={reviewTextRef.current} onChange={e => { reviewTextRef.current = e.target.value; }} />
               
               {reviewImgFile && (
-                <div style={{ position: "relative", width: 80, height: 80, marginBottom: 10, borderRadius: 8, overflow: "hidden", border: `1px solid ${T.border}` }}>
+                <div style={{ position: "relative", width: 80, height: 80, marginBottom: 10, borderRadius: 8, overflow: "hidden", border: `1px solid ${dT.border}` }}>
                   <img src={URL.createObjectURL(reviewImgFile)} alt="Preview" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                   <button aria-label={t('detalle_quitar_foto', 'Quitar foto')} onClick={() => setReviewImgFile(null)} style={{ position: "absolute", top: 4, right: 4, background: "rgba(0,0,0,0.6)", color: "#fff", border: "none", borderRadius: "50%", width: 20, height: 20, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><Icon name="x" size={10} color="#fff" /></button>
                 </div>
               )}
               
               <div style={{ display: "flex", gap: 10 }}>
-                <label style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 44, height: 44, borderRadius: 12, background: isElite ? "rgba(255,255,255,0.1)" : T.bg, border: `1px dashed ${T.border}`, cursor: "pointer", flexShrink: 0 }}>
+                <label style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 44, height: 44, borderRadius: 12, background: isElite ? "rgba(255,255,255,0.1)" : dT.bg, border: `1px dashed ${dT.border}`, cursor: "pointer", flexShrink: 0 }}>
                   <input type="file" accept="image/*" hidden onChange={e => { if(e.target.files[0]) setReviewImgFile(e.target.files[0]); }} />
                   <Icon name="camera" size={20} color={dSub} />
                 </label>
@@ -1358,7 +1368,7 @@ export default function DetailView() {
                 </button>
               </div>
             </div>}
-            {reviews.slice(0, showAllReviews ? reviews.length : 3).map((r, i) => <div key={i} style={{ padding: "16px 0", borderBottom: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : T.border}` }}>
+            {reviews.slice(0, showAllReviews ? reviews.length : 3).map((r, i) => <div key={i} style={{ padding: "16px 0", borderBottom: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : dT.border}` }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <ReviewAvatar avatarUrl={r.avatar_url} userInit={r.user_init} userColor={r.user_color} />
@@ -1387,17 +1397,17 @@ export default function DetailView() {
                           console.error(err);
                         }
                       } 
-                    }} style={{ background: "none", border: "none", color: T.red, fontSize: 11, fontWeight: 700, cursor: "pointer", padding: 0 }}>{t('detalle_eliminar', 'Eliminar')}</button>}
+                    }} style={{ background: "none", border: "none", color: dT.red, fontSize: 11, fontWeight: 700, cursor: "pointer", padding: 0 }}>{t('detalle_eliminar', 'Eliminar')}</button>}
                 </div>
               </div>
               <p className="text-sm" style={{ color: dText, lineHeight: 1.6, marginTop: 10, marginBottom: r.img_url ? 10 : 12 }}>{r.text}</p>
               {r.img_url && (
-                <div style={{ marginBottom: 12, borderRadius: 12, overflow: "hidden", border: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : T.border}`, width: "100%", maxWidth: 300, background: isElite ? "transparent" : "#f5f5f5" }}>
+                <div style={{ marginBottom: 12, borderRadius: 12, overflow: "hidden", border: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : dT.border}`, width: "100%", maxWidth: 300, background: isElite ? "transparent" : "#f5f5f5" }}>
                   <img src={getThumbUrl(r.img_url, 800, 800)} alt={t('detalle_foto_resena', 'Foto de la reseña')} loading="lazy" style={{ width: "100%", height: "auto", display: "block", maxHeight: 300, objectFit: "cover" }} />
                 </div>
               )}
               <div style={{ display: "flex", gap: 10 }}>
-                <button className="press" onClick={() => toggleLikeReview(r)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 12px", border: `1px solid ${r.liked_by?.includes(user?.id) ? "#000" : (isElite ? "rgba(255,255,255,0.1)" : T.border)}`, borderRadius: 20, background: r.liked_by?.includes(user?.id) ? "#000" : dCard, color: r.liked_by?.includes(user?.id) ? "#fff" : dSub, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
+                <button className="press" onClick={() => toggleLikeReview(r)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 12px", border: `1px solid ${r.liked_by?.includes(user?.id) ? "#000" : (isElite ? "rgba(255,255,255,0.1)" : dT.border)}`, borderRadius: 20, background: r.liked_by?.includes(user?.id) ? "#000" : dCard, color: r.liked_by?.includes(user?.id) ? "#fff" : dSub, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill={r.liked_by?.includes(user?.id) ? "#fff" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg> {t('detalle_util', 'Útil ({n})').replace('{n}', r.liked_by?.length || 0)}
                 </button>
               </div>
@@ -1407,16 +1417,16 @@ export default function DetailView() {
               <button 
                 className="press" 
                 onClick={() => setShowAllReviews(!showAllReviews)} 
-                style={{ width: "100%", padding: "14px", background: isElite ? "rgba(255,255,255,0.05)" : T.bg, border: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : T.border}`, borderRadius: 12, fontSize: 14, fontWeight: 700, color: dText, cursor: "pointer", marginTop: 16, fontFamily: "inherit" }}
+                style={{ width: "100%", padding: "14px", background: isElite ? "rgba(255,255,255,0.05)" : dT.bg, border: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : dT.border}`, borderRadius: 12, fontSize: 14, fontWeight: 700, color: dText, cursor: "pointer", marginTop: 16, fontFamily: "inherit" }}
               >
                 {showAllReviews ? t('detalle_mostrar_menos', 'Mostrar menos') : t('detalle_ver_todas_resenas', 'Ver todas las reseñas ({n})').replace('{n}', reviews.length)}
               </button>
             )}
             
             {!business.user_id && (
-              <div style={{ marginTop: 24, paddingTop: 24, borderTop: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : T.border}`, textAlign: "center" }}>
+              <div style={{ marginTop: 24, paddingTop: 24, borderTop: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : dT.border}`, textAlign: "center" }}>
                 <div className="text-sm" style={{ color: dSub, marginBottom: 12 }}>{t('detalle_dueno_pregunta', '¿Eres el dueño o administrador de {nombre}?').replace('{nombre}', business.name)}</div>
-                <m.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="press" onClick={() => { if(!user){ setShowAuth(true); toast$(t('detalle_inicia_reclamar_negocio', 'Inicia sesión para reclamar este negocio')); return; } setClaimBiz(business); }} style={{ padding: "10px 20px", background: isElite ? dCard : T.white, border: `1.5px solid ${isElite ? "rgba(255,255,255,0.2)" : T.border}`, borderRadius: 20, fontSize: 13, fontWeight: 700, color: dText, cursor: "pointer", fontFamily: "inherit", boxShadow: isElite ? "none" : T.shadow, outline: 'none' }}>{t('detalle_reclamar_negocio', 'Reclamar este negocio')}</m.button>
+                <m.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }} className="press" onClick={() => { if(!user){ setShowAuth(true); toast$(t('detalle_inicia_reclamar_negocio', 'Inicia sesión para reclamar este negocio')); return; } setClaimBiz(business); }} style={{ padding: "10px 20px", background: isElite ? dCard : dT.white, border: `1.5px solid ${isElite ? "rgba(255,255,255,0.2)" : dT.border}`, borderRadius: 20, fontSize: 13, fontWeight: 700, color: dText, cursor: "pointer", fontFamily: "inherit", boxShadow: isElite ? "none" : dT.shadow, outline: 'none' }}>{t('detalle_reclamar_negocio', 'Reclamar este negocio')}</m.button>
               </div>
             )}
           </div>
