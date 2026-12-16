@@ -1407,7 +1407,7 @@ export default function DetailView() {
                   </div>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
-                  <StarRow n={r.stars} size={14} />
+                  <StarRow n={r.stars} size={14} color={dText} emptyColor={dSub} />
                   {(isAdmin || user?.id === r.user_id) && <button onClick={async () => { 
                       if (window.confirm(t('detalle_confirmar_eliminar_resena', '¿Seguro que deseas eliminar esta reseña?'))) {
                         try {

@@ -26,7 +26,7 @@ export default function GoogleReviewItem({ r, isElite, dText, dSub, T, isLast })
             </div>
           </div>
           <div style={{ display: "flex", alignItems: "flex-end", flexDirection: "column" }}>
-            <StarRow n={r.rating} size={12} />
+            <StarRow n={r.rating} size={12} color={dText} emptyColor={dSub} />
           </div>
         </div>
         <div className="text-sm" style={{ color: dText, fontSize:15, fontWeight:400, lineHeight: 1.65, textAlign: "left", overflowWrap:"anywhere" }}>
