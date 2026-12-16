@@ -44,7 +44,10 @@ export function EventTicketBar({ event, T, hideTickets = false, onShare = null }
   const { t } = useTranslation();
   const price = getEventPrice(event);
   const links = getEventLinks(event);
-  const showLinks = !hideTickets && links.length > 0;
+  // Entrada gratuita (Jonathan, 16 dic 2026): no hay entradas que
+  // consultar, así que la barra fija no se pinta aunque el evento
+  // traiga un enlace guardado. El compartir sigue arriba, sobre la foto.
+  const showLinks = !hideTickets && !price?.free && links.length > 0;
   // Etiqueta del botón de entradas según la boletera (misma lógica de
   // antes) y botón reutilizable: el primero va lleno y junto al de
   // compartir; los demás, en borde, apilados debajo.
@@ -88,7 +91,7 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
   const locale = lang === 'en' ? 'en-US' : 'es-MX';
   const price = getEventPrice(event);
   const links = getEventLinks(event);
-  const showLinks = !hideTickets && links.length > 0;
+  const showLinks = !hideTickets && !price?.free && links.length > 0;
   const start = dateLabel(event.date, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }, locale);
   // El año del fin solo se repite si cambia de año: "vie, 20 de noviembre
   // de 2026 al 21 de noviembre" en vez de repetir "de 2026" y partirse mal.
