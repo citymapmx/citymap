@@ -110,7 +110,7 @@ describe('clima en píldora bajo el título, un poco arriba', () => {
     }
   });
 
-  it('en píldora: emoji y grados sin separador, sin partirse, superficie neutra', () => {
+  it('en píldora: emoji y grados sin separador, sin partirse, oscura también en claro', () => {
     expect(widget).toContain('if (pill) {');
     expect(widget).toContain('whiteSpace: "nowrap"');
     expect(widget).toContain('height: 30');
@@ -119,7 +119,14 @@ describe('clima en píldora bajo el título, un poco arriba', () => {
     expect(widget).not.toContain('· {condition.icon}');
     expect(widget).toContain('data-testid="weather-widget"');
     expect(widget).toContain('aria-label={`${temp}, ${condition.label}`}');
-    expect(widget).toContain('color: dark ? "#FAFAFA" : "#18181B"');
+    // Oscura siempre (16 dic 2026, Jonathan: «La píldora del clima en
+    // modo claro también la quiero oscura»): grafito translúcido y
+    // texto claro sin depender de `dark`; ya no hay píldora blanca.
+    expect(widget).toContain('background: "rgba(24,24,27,0.72)"');
+    expect(widget).toContain('border: "1px solid rgba(255,255,255,0.16)"');
+    expect(widget).toContain('color: "#FAFAFA"');
+    expect(widget).not.toContain('rgba(255,255,255,0.82)');
+    expect(widget).not.toContain('dark ? "#FAFAFA" : "#18181B"');
     // Sin clima (sin coords o sin internet) no pinta nada: el hueco
     // reservado bajo el título queda vacío.
     expect(widget).toContain('if (!coords || !weather) return null;');

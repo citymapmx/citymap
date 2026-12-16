@@ -181,11 +181,13 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWe
 
   // Píldora bajo el título (16 dic 2026, Jonathan: «Regresa el clima
   // abajo del título pero dentro de una píldora» y «Un poco arriba»):
-  // compacta, pegada al saludo, con la superficie neutra de la opción
-  // B para leerse sobre la foto que se disuelve y sobre el fondo en
-  // claro y oscuro. HomeHero reserva su alto desde el primer pintado
-  // para que el buscador no se mueva cuando el clima llega; sin clima
-  // no pinta nada y el hueco queda vacío.
+  // compacta, pegada al saludo. Oscura siempre, también en modo claro
+  // (16 dic 2026, Jonathan: «La píldora del clima en modo claro
+  // también la quiero oscura»): grafito translúcido con texto claro,
+  // igual que en modo oscuro, para leerse sobre la foto que se
+  // disuelve y sobre el fondo claro. HomeHero reserva su alto desde
+  // el primer pintado para que el buscador no se mueva cuando el
+  // clima llega; sin clima no pinta nada y el hueco queda vacío.
   if (pill) {
     return (
       <span
@@ -201,8 +203,8 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWe
           boxSizing: "border-box",
           padding: "0 12px",
           borderRadius: 999,
-          background: dark ? "rgba(24,24,27,0.72)" : "rgba(255,255,255,0.82)",
-          border: `1px solid ${dark ? "rgba(255,255,255,0.16)" : "rgba(24,24,27,0.10)"}`,
+          background: "rgba(24,24,27,0.72)",
+          border: "1px solid rgba(255,255,255,0.16)",
           backdropFilter: "blur(6px)",
           WebkitBackdropFilter: "blur(6px)",
           whiteSpace: "nowrap",
@@ -210,7 +212,7 @@ export default function WeatherWidget({ cities, activeCity, dark, hasBg, T, onWe
           fontWeight: 800,
           lineHeight: 1,
           letterSpacing: "-0.3px",
-          color: dark ? "#FAFAFA" : "#18181B",
+          color: "#FAFAFA",
         }}
       >
         <span aria-hidden="true">{condition.icon}</span> {temp}
