@@ -7,8 +7,9 @@
 // de Jaguares de Nayarit (perfil Fideliza en Tepic, verificado por
 // PostgREST el 13 dic 2026) traen `biz_id` NULL, y ligarlos por SQL
 // exigiría el editor de Supabase. En código es seguro y general: un
-// negocio cuyo nombre (o slug) es un equipo del registro deportivo
-// (SPORTS_TEAMS) muestra los partidos futuros de Deportes donde ese
+// perfil deportivo (categoría «unidad deportiva») cuyo nombre (o
+// slug) es un equipo del registro deportivo (SPORTS_TEAMS) muestra
+// los partidos futuros de Deportes donde ese
 // equipo es LOCAL según el título («Local vs Visitante — Liga»), más
 // los que ya traigan su `biz_id` si algún día se ligan en base. Solo
 // futuros (la serie en curso cuenta hasta su end_date), ordenados
@@ -21,13 +22,28 @@ import {
   SPORTS_TEAMS,
 } from './sportsEvent.js';
 
+// Categorías de perfil deportivo (equipo o estadio) en base. Sin
+// esta compuerta, un restaurante cuyo slug termina en el nombre de
+// una ciudad-equipo («monterrey-casa-prime-monterrey») se confundía
+// con el equipo Monterrey y heredaba su calendario (17 dic 2026,
+// Jonathan). Jaguares de Nayarit y los estadios en base traen
+// «unidad deportiva».
+const SPORTS_PROFILE_CATEGORIES = new Set([
+  'unidad deportiva',
+  'deportes',
+  'canchas',
+]);
+
 // Equipo del registro que corresponde a este negocio, o null si el
-// negocio no es un equipo (la sección ni se pinta). Empareja por
-// nombre exacto normalizado contra el nombre y los alias del equipo,
-// o por slug que termina en el slug del equipo (p. ej.
-// «tepic-jaguares-de-nayarit»).
+// negocio no es un equipo (la sección ni se pinta). Primero exige
+// categoría deportiva; después empareja por nombre exacto
+// normalizado contra el nombre y los alias del equipo, o por slug
+// que termina en el slug del equipo (p. ej.
+// «tepic-jaguares-de-nayarit» o «zapopan-estadio-charros-de-jalisco»).
 export function teamForBusiness(business) {
   if (!business) return null;
+  const category = normalizeSportsText(business.category);
+  if (!SPORTS_PROFILE_CATEGORIES.has(category)) return null;
   const name = normalizeSportsText(business.name);
   const slug = String(business.slug || '').toLowerCase();
   return (

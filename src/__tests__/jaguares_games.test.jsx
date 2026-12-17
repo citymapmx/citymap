@@ -16,7 +16,7 @@ describe('Vite próximos partidos en el perfil',()=>{
     event_category:'Deportes',biz_id:null,status:'approved',
   }];
   it('shows upcoming home games with posters only on the Jaguares profile',()=>{
-    const html=renderToStaticMarkup(<TeamUpcomingGames business={{slug:'tepic-jaguares-de-nayarit',name:'Jaguares de Nayarit'}} T={T} events={events} onEventTap={()=>{}}/>);
+    const html=renderToStaticMarkup(<TeamUpcomingGames business={{slug:'tepic-jaguares-de-nayarit',name:'Jaguares de Nayarit',category:'unidad deportiva'}} T={T} events={events} onEventTap={()=>{}}/>);
     expect(html).toContain('Próximos partidos');
     expect(html).toContain('data-sports-poster');
     expect(html).toContain('href="https://jaguaresdenayarit.com/rol-de-juego/"');
@@ -28,7 +28,7 @@ describe('Vite próximos partidos en el perfil',()=>{
     expect(renderToStaticMarkup(<TeamUpcomingGames business={{slug:'kava',name:'KAVA'}} T={T} events={events} onEventTap={()=>{}}/>)).toBe('');
   });
   it('supports the profile before its slug has loaded',()=>{
-    expect(renderToStaticMarkup(<TeamUpcomingGames business={{name:'Jaguares de Nayarit'}} T={T} events={events} onEventTap={()=>{}}/>)).toContain('Próximos partidos');
+    expect(renderToStaticMarkup(<TeamUpcomingGames business={{name:'Jaguares de Nayarit',category:'unidad deportiva'}} T={T} events={events} onEventTap={()=>{}}/>)).toContain('Próximos partidos');
   });
 });
 describe('Next Jaguares calendar module',()=>{
