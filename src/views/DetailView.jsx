@@ -109,6 +109,8 @@ export default function DetailView() {
   const setReviews = useDataStore(s => s.setReviews);
   const globalFavCounts = useDataStore(s => s.globalFavCounts);
   const googleRatings = useDataStore(s => s.googleRatings);
+  const loadGoogleRatings = useDataStore(s => s.loadGoogleRatings);
+  const mergeGoogleRating = useDataStore(s => s.mergeGoogleRating);
   const raffles = useDataStore(s => s.raffles);
   const setRaffles = useDataStore(s => s.setRaffles);
 
@@ -445,6 +447,21 @@ export default function DetailView() {
     }
   };
 
+  // Encabezado automático (17 dic 2026, caso Qin Gran Plaza): negocio
+  // de pago con place_id y sin entrada en el mapa de Google guardado
+  // en el teléfono (fila nueva tras una tanda de reseñas) → re-leer
+  // google_ratings_cache una vez por negocio, sin esperar el TTL de
+  // 7 días. Así arriba sale «4.4 en Google · 1,291 reseñas» igual que
+  // abajo, sin copiar el dato a businesses.rating/review_count.
+  const googleRatingMissingRef = useRef(null);
+  const hasGoogleRatingEntry = !!(business?.id && googleRatings?.[business.id]);
+  useEffect(() => {
+    if (!eligibleForGoogleReviews || !business?.id || hasGoogleRatingEntry) return;
+    if (googleRatingMissingRef.current === business.id) return;
+    googleRatingMissingRef.current = business.id;
+    loadGoogleRatings(true);
+  }, [eligibleForGoogleReviews, business?.id, hasGoogleRatingEntry, loadGoogleRatings]);
+
   useEffect(() => {
     // Reseñas de Google (textos) solo en negocios de pago (regla 12 nov
     // 2026): en gratuitos ni se piden a la API de Maps (también gastan
@@ -465,9 +482,14 @@ export default function DetailView() {
     // La guarda `alive` evita pintar reseñas del negocio anterior si
     // la ficha cambió mientras la petición estaba en vuelo.
     let alive = true;
+    const bizIdForGoogle = business?.id;
     fetchGooglePlaceReviews(googlePlaceId)
       .then((data) => {
-        if (alive && data) setGoogleData(data);
+        if (!alive || !data) return;
+        setGoogleData(data);
+        // El rating/conteo en vivo alimenta encabezado y tarjetas en
+        // la misma visita (ver mergeGoogleRating en el store).
+        mergeGoogleRating(bizIdForGoogle, data.rating, data.count);
       })
       .finally(() => {
         if (!alive) return;
@@ -475,7 +497,7 @@ export default function DetailView() {
         setGoogleReviewsSettled(true);
       });
     return () => { alive = false; };
-  }, [mapsOk, googlePlaceId, showGoogleReviews]);
+  }, [mapsOk, googlePlaceId, showGoogleReviews, business?.id, mergeGoogleRating]);
 
   // Reseñas por vía directa al abrir la ficha (única fuente): la
   // consulta embebida fullBusiness a veces falla, tarda o no se
