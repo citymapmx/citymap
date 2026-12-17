@@ -72,7 +72,7 @@ describe('S6: skeleton y colapso silencioso', () => {
     expect(detail).not.toContain('No se pudo cargar');
   });
 
-  it('el fallo marca el getDetails como resuelto para que el skeleton no se quede colgado', () => {
+  it('el fallo marca la petición de reseñas como resuelta para que el skeleton no se quede colgado', () => {
     expect(detail).toContain('setGoogleReviewsSettled(true);');
   });
 });
@@ -83,16 +83,16 @@ describe('S6: sin reseñas viejas al cambiar de negocio (R4)', () => {
   it('googleData se resetea a null durante el render cuando cambia el place_id', () => {
     expect(detail).toContain('if (googlePlaceId !== googlePlaceIdRendered) {');
     expect(detail).toContain('setGoogleData(null);');
-    // El reset ocurre antes de que el efecto pida el getDetails nuevo.
+    // El reset ocurre antes de que el efecto pida las reseñas nuevas.
     const resetIdx = detail.indexOf('setGooglePlaceIdRendered(googlePlaceId);');
-    const detailsIdx = detail.indexOf('service.getDetails({');
+    const detailsIdx = detail.indexOf('fetchGooglePlaceReviews(googlePlaceId)');
     expect(resetIdx).toBeGreaterThan(-1);
     expect(detailsIdx).toBeGreaterThan(-1);
     expect(resetIdx).toBeLessThan(detailsIdx);
   });
 
-  it('el getDetails del negocio nuevo usa el place_id actual, no el viejo', () => {
-    expect(detail).toContain('placeId: googlePlaceId,');
+  it('la petición del negocio nuevo usa el place_id actual, no el viejo', () => {
+    expect(detail).toContain('fetchGooglePlaceReviews(googlePlaceId)');
     expect(detail).toContain('}, [mapsOk, googlePlaceId, showGoogleReviews]);');
   });
 });
