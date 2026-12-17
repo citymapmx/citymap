@@ -14,8 +14,8 @@ import { buildEventShareCardData } from '../lib/eventShareCard.js';
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 describe('plantilla deportiva póster centrado B', () => {
-  it('reconoce los 163 equipos con escudo propio verificado (Premier League agregada el 14 dic)', () => {
-    expect(SPORTS_TEAMS).toHaveLength(163);
+  it('reconoce los 164 equipos con escudo propio verificado (Premier League agregada el 14 dic)', () => {
+    expect(SPORTS_TEAMS).toHaveLength(164);
     for (const team of SPORTS_TEAMS) {
       expect(team.crestUrl).toBe(
         `https://dpkjxhjkzdlkvyotoeai.supabase.co/storage/v1/object/public/media/cityguide/escudos/${team.crestFile || team.slug}.webp`,

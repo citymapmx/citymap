@@ -34,8 +34,8 @@ const PREMIER = [
 ];
 
 describe('escudos Premier League: registro', () => {
-  it('los 19 están registrados con su asset en escudos/ (163 en total)', () => {
-    expect(SPORTS_TEAMS.length).toBe(163);
+  it('los 19 están registrados con su asset en escudos/ (164 en total)', () => {
+    expect(SPORTS_TEAMS.length).toBe(164);
     for (const slug of PREMIER) {
       const team = SPORTS_TEAMS.find((t) => t.slug === slug);
       expect(team, slug).toBeTruthy();
