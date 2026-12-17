@@ -31,6 +31,7 @@ import { useNavigate, useNavigationType, useLocation } from "react-router-dom";
 
 import { m, AnimatePresence } from "framer-motion";
 import { displayRating, businessShowsGoogleRating, formatReviewCount, shouldShowRating } from '../lib/googleRatings.js';
+import { fetchGooglePlaceReviews } from '../lib/googlePlaceReviews.js';
 import { useAppContext } from "../context/AppContext";
 import { useUIStore } from "../store/useUIStore.js";
 import { useDataStore } from "../store/useDataStore.js";
@@ -278,7 +279,7 @@ export default function DetailView() {
   const googleReviewsSentinelRef = useRef(null);
   // Al cambiar de negocio (place_id distinto), las reseñas viejas no
   // deben quedarse bajo el nombre nuevo ni un fotograma (defecto
-  // preexistente: el getDetails del negocio nuevo tarda ~1 s y la
+  // preexistente: la petición de reseñas del negocio nuevo tarda ~1 s y la
   // deferencia alarga esa ventana). Reset DURANTE el render (patrón
   // «adjusting state during render» de React): el componente vuelve a
   // renderizar antes de pintar, así que nunca se ve el texto viejo.
@@ -295,7 +296,7 @@ export default function DetailView() {
   // div interno con overflowY auto, pero el observador con root por
   // defecto (viewport) dispara igual porque la sección se desplaza
   // dentro del viewport al hacer scroll (verificado en render real,
-  // R8). rootMargin ~700 px por abajo: los 426 KB + getDetails tienen
+  // R8). rootMargin ~700 px por abajo: los 426 KB + la petición tienen
   // tiempo de resolverse antes de que el usuario llegue a la sección.
   // Sin IntersectionObserver (navegador viejo): cargar al montar solo
   // si se cumple la puerta 1 (comportamiento actual restringido a
@@ -457,27 +458,23 @@ export default function DetailView() {
     setGoogleReviewsSettled(false);
     if (!mapsOk || !googlePlaceId || !showGoogleReviews) return;
     setGoogleReviewsLoading(true);
-    try {
-      const service = new window.google.maps.places.PlacesService(document.createElement('div'));
-      service.getDetails({
-        placeId: googlePlaceId,
-        fields: ['name', 'rating', 'reviews', 'user_ratings_total']
-      }, (place, status) => {
+    // Clase Place nueva (17 dic 2026, caso Donatella): PlacesService
+    // ya no existe en el canal weekly y la sección nunca aparecía.
+    // fetchGooglePlaceReviews nunca lanza; si devuelve null (fallo de
+    // red/cuota o sin datos) la sección colapsa en silencio como hoy.
+    // La guarda `alive` evita pintar reseñas del negocio anterior si
+    // la ficha cambió mientras la petición estaba en vuelo.
+    let alive = true;
+    fetchGooglePlaceReviews(googlePlaceId)
+      .then((data) => {
+        if (alive && data) setGoogleData(data);
+      })
+      .finally(() => {
+        if (!alive) return;
         setGoogleReviewsLoading(false);
         setGoogleReviewsSettled(true);
-        if (status === window.google.maps.places.PlacesServiceStatus.OK && place) {
-          setGoogleData({
-            rating: place.rating,
-            count: place.user_ratings_total,
-            reviews: place.reviews || []
-          });
-        }
       });
-    } catch (e) {
-      console.error("Error fetching Google Reviews:", e);
-      setGoogleReviewsLoading(false);
-      setGoogleReviewsSettled(true);
-    }
+    return () => { alive = false; };
   }, [mapsOk, googlePlaceId, showGoogleReviews]);
 
   // Reseñas por vía directa al abrir la ficha (única fuente): la
@@ -1290,7 +1287,7 @@ export default function DetailView() {
             <div ref={googleReviewsSentinelRef} aria-hidden="true" style={{ height: 1 }} />
           )}
 
-          {/* Skeleton S6: mientras el script + getDetails están en vuelo
+          {/* Skeleton S6: mientras el script + la petición de reseñas están en vuelo
               tras el disparo del centinela, la cáscara reserva la altura
               de la sección (cabecera + 3 reseñas + botón) para que al
               llegar el contenido no empuje las reseñas internas. Si el
