@@ -76,7 +76,8 @@ describe('cableado en la ficha', () => {
 
   it('la respuesta de un negocio anterior no se pinta en el nuevo', () => {
     expect(detail).toContain('let alive = true;');
-    expect(detail).toContain('if (alive && data) setGoogleData(data);');
+    expect(detail).toContain('if (!alive || !data) return;');
+    expect(detail).toContain('setGoogleData(data);');
     expect(detail).toContain('return () => { alive = false; };');
   });
 });

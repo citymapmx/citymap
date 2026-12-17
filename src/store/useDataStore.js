@@ -298,15 +298,22 @@ export const useDataStore = create((set, get) => ({
   // (el refresco del servidor es mensual).
   googleRatings: readCachedGoogleRatings()?.ratings || {},
   googleRatingsLoaded: false,
-  loadGoogleRatings: async () => {
-    if (get().googleRatingsLoaded || googleRatingsInFlight) return googleRatingsInFlight;
+  // force (17 dic 2026, caso Qin Gran Plaza): la ficha de un negocio de
+  // pago con place_id pero SIN entrada en el mapa guardado re-lee la
+  // tabla aunque el guardado del teléfono siga «fresco» (<7 días). Sin
+  // esto, una fila nueva en google_ratings_cache (tanda de reseñas)
+  // tardaba hasta 7 días en llegar al encabezado y las tarjetas,
+  // aunque abajo la sección en vivo ya mostrara «4.4 ★ (1,291)».
+  loadGoogleRatings: async (force = false) => {
+    if (googleRatingsInFlight) return googleRatingsInFlight;
+    if (get().googleRatingsLoaded && !force) return undefined;
     // Lo guardado en el teléfono manda primero: si está dentro del
     // TTL de 7 días no se pide nada a la red en este arranque.
     const cached = readCachedGoogleRatings();
     if (cached && Object.keys(get().googleRatings).length === 0 && Object.keys(cached.ratings).length > 0) {
       set({ googleRatings: cached.ratings });
     }
-    if (cached && isSavedAtFresh(cached.savedAt, Date.now(), GOOGLE_RATINGS_CACHE_TTL_MS)) {
+    if (!force && cached && isSavedAtFresh(cached.savedAt, Date.now(), GOOGLE_RATINGS_CACHE_TTL_MS)) {
       set({ googleRatingsLoaded: true });
       return undefined;
     }
@@ -337,6 +344,24 @@ export const useDataStore = create((set, get) => ({
       }
     })();
     return googleRatingsInFlight;
+  },
+  // Dato en vivo de la sección «Reseñas en Google» (rating + conteo que
+  // ya se pidieron para los textos): alimenta el mismo mapa que leen
+  // encabezado y tarjetas, para que arriba deje de decir «Sin reseñas
+  // aún» en la misma visita aunque la fila aún no esté en el guardado
+  // del teléfono. No copia nada a businesses ni toca reseñas propias.
+  // Se persiste conservando el savedAt original: fusionar un negocio
+  // no debe extender el TTL de 7 días del resto del mapa.
+  mergeGoogleRating: (businessId, rating, count) => {
+    const r = rating == null || rating === '' ? NaN : Number(rating);
+    const c = Number(count);
+    if (!businessId || !Number.isFinite(r) || r <= 0 || r > 5 || !Number.isFinite(c) || c <= 0) return;
+    const prev = get().googleRatings[businessId];
+    if (prev && Number(prev.rating) === r && Number(prev.count) === c) return;
+    const map = { ...get().googleRatings, [businessId]: { rating: r, count: c, expiresAt: prev?.expiresAt || null } };
+    set({ googleRatings: map });
+    const cached = readCachedGoogleRatings();
+    writeCachedGoogleRatings(map, undefined, cached?.savedAt || Date.now());
   },
   refreshCities: async (force = false) => {
     if(citiesRefreshPromise) return citiesRefreshPromise;
