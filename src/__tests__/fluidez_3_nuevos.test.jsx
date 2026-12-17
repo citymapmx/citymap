@@ -126,7 +126,9 @@ describe('N2 Antojos: los memos dependen de la hora y el GPS', () => {
     // estados abierto/cerrado (openSig) en vez de `now` cada minuto.
     expect(src).toContain('const h = nowHour;');
     expect(src).not.toContain('new Date().getHours()');
-    expect(src).toContain('[mapPins, timeBasedBiz, activeCity, nowHour, openSig, userCoords]');
+    // 16 dic 2026: además depende de que el pool completo esté listo
+    // (timeFullPoolReady/timeListWaiting) para no pintar con el corto.
+    expect(src).toContain('[mapPins, timeBasedBiz, activeCity, nowHour, openSig, userCoords, timeFullPoolReady, timeListWaiting]');
   });
 
   it('antojosGroups depende de la firma de abiertos y userCoords', () => {

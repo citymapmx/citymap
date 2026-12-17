@@ -16,6 +16,12 @@
 // ya no está (cerró, salió de la zona, cambió la ciudad/franja). La
 // primera pintura manda durante la visita, igual que el orden del
 // carrusel de menús. Sin ids previos devuelve la lista tal cual.
+//
+// Corrección 16 dic 2026 (Jonathan: «Para cerrar el día» puro Qin):
+// la lista por horario ya no pinta ni registra lo del pool corto de
+// respaldo — espera la ciudad completa con esqueleto — porque ese
+// pool viene ordenado por plan (16 de 20 eran Qin) y congelarlo
+// dejaba la fila dominada por una cadena. Ver HomeView.
 
 // items con los ids previos primero (en su orden, solo los que siguen
 // presentes) y el resto detrás en el orden entrante; corta a `limit`.

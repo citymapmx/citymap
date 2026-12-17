@@ -4,33 +4,23 @@ import { createSlug, getThumbUrl, getThumbSrcSet, SRCSET_CARD, photoCrossOrigin 
 import { EXPERIENCIAS_AUTOPLAY_MS, EXPERIENCIAS_RESUME_AFTER_MS, nextExperienciasIndex } from "../../lib/experienciasCarousel.js";
 import { useTranslation } from "../../hooks/useTranslation.js";
 import { localizedTitle } from "../../lib/i18nContent.js";
+import { pickDailyExperiences } from "../../lib/timeBasedLists.js";
 import { useTouchTapList } from "../../lib/touchTap.js";
 import { useInViewport } from "../../hooks/useInViewport.js";
 
 export default memo(function TopImperdibles({ experiences, T, city }) {
   const { t, lang } = useTranslation();
   const navigate = useNavigate();
-  // Get top 5 sorted by likes
-  // Seed-based random shuffle changing every 24 hours
-  const top5 = React.useMemo(() => {
-    if (!experiences) return [];
-
-    const d = new Date();
-    const seed = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-
-    const simpleHash = (str) => {
-      let hash = 0;
-      for (let i = 0; i < str.length; i++) {
-        hash = (hash << 5) - hash + str.charCodeAt(i);
-        hash |= 0;
-      }
-      return hash;
-    };
-
-    return [...experiences].sort((a, b) => {
-      return simpleHash(a.id + seed) - simpleHash(b.id + seed);
-    }).slice(0, 5);
-  }, [experiences]);
+  // 5 experiencias del día, rotando cada día (16 dic 2026, Jonathan:
+  // siempre salía el mismo tour primero). Antes la semilla del día se
+  // pegaba al final del id en un hash simple y el orden casi no se
+  // movía entre días; ahora usa el revoltijo con semilla de
+  // timeBasedLists (seededRand), que sí rota a diario y es estable
+  // todo el día. Ver pickDailyExperiences.
+  const top5 = React.useMemo(
+    () => pickDailyExperiences(experiences, new Date(), 5),
+    [experiences],
+  );
 
   const count = top5.length;
   const trackRef = useRef(null);

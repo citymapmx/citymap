@@ -15,7 +15,7 @@ import { getThumbUrl, getCategoryDescription, haptic, getScheduleStatus, isOpenN
 import { filterNearbyByActiveCity } from "../lib/nearby.js";
 import { shouldShowCityEmptyState, shouldShowCategoryEmptyState } from "../lib/cityEmptyState.js";
 import { getAvailableSubcats } from "../lib/businessSubcats.js";
-import { getTimeSlot, spotForSlot, isFoodSpot, seededRand, shuffleBySeed } from "../lib/timeBasedLists.js";
+import { getTimeSlot, spotForSlot, isFoodSpot, seededRand, selectTimeList } from "../lib/timeBasedLists.js";
 import { deriveAntojos } from "../lib/antojos.js";
 import { stabilizeByIds, stabilizeAntojoGroups, snapshotAntojoGroups } from "../lib/stableSectionList.js";
 import AntojosSection from "../components/home/AntojosSection.jsx";
@@ -98,6 +98,7 @@ export default function HomeView({ isBackground }) {
   const experiences = useDataStore(s => s.experiences);
   const mapPins = useDataStore(s => s.mapPins);
   const timeBasedBiz = useDataStore(s => s.timeBasedBiz);
+  const timeBasedBizCity = useDataStore(s => s.timeBasedBizCity);
   const pinsLoading = useDataStore(s => s.initialBizCount === null);
 
   // Semilla aleatoria por carga de la app: cada visita mezcla distinto las
@@ -325,6 +326,26 @@ export default function HomeView({ isBackground }) {
   const stableTimeRef = React.useRef({ key: null, ids: [] });
   const stableAntojosRef = React.useRef({ key: null, value: null });
 
+  // Lista por horario sin la trampa del pool corto (16 dic 2026,
+  // Jonathan: «Para cerrar el día» salía puro Qin). El pool de
+  // respaldo (mapPins, 20 ordenados por plan) pintaba primero y
+  // stabilizeByIds congelaba esos 8 aunque llegara la ciudad
+  // completa. Ahora la sección espera el pool completo de la ciudad
+  // activa con su esqueleto (reserva el mismo espacio, sin salto) y
+  // solo pinta una vez, ya revuelta entre todos los candidatos. Si
+  // el pool completo tarda demasiado (red lenta o fallo), a los 6 s
+  // se pinta con el respaldo SIN registrarlo como estable: cuando
+  // el completo llegue, se revuelve una sola vez entre todos.
+  const timeFullPoolReady = timeBasedBizCity === activeCity;
+  const [timePoolFallbackCity, setTimePoolFallbackCity] = React.useState(null);
+  React.useEffect(() => {
+    if (!activeCity || timeFullPoolReady) return undefined;
+    const timer = setTimeout(() => setTimePoolFallbackCity(activeCity), 6000);
+    return () => clearTimeout(timer);
+  }, [activeCity, timeFullPoolReady]);
+  const timePoolFallback = !timeFullPoolReady && timePoolFallbackCity === activeCity;
+  const timeListWaiting = !timeFullPoolReady && !timePoolFallback;
+
   const timeBasedListsMemo = React.useMemo(() => {
     // La franja sale de la hora (nowHour) y el «abierto ahora» de la
     // firma de estados (openSig): se re-evalúan al cambiar la hora o
@@ -332,9 +353,14 @@ export default function HomeView({ isBackground }) {
     const h = nowHour;
     const { key: slotKey, title: listTitle } = getTimeSlot(h);
 
-    // El pool es la lista por horario (todos los negocios de la ciudad, sin
-    // ordenar por plan); mientras carga, se usa mapPins como respaldo.
-    const pool = timeBasedBiz.length > 0 ? timeBasedBiz : mapPins;
+    // El pool es la ciudad completa (sin ordenar por plan). Mientras
+    // no llega, la sección no pinta con el respaldo corto (16 dic
+    // 2026: ese pool viene ordenado por plan y congelaba puros Qin);
+    // solo tras la espera larga se usa mapPins, sin estabilizar.
+    if (timeListWaiting) {
+      return { listTitle, slotKey, timeList: [], sportsList: [], showActiva: h >= 6 && h < 18 };
+    }
+    const pool = timeFullPoolReady ? timeBasedBiz : mapPins;
 
     // Franja según la hora + abiertos ahora (según su horario).
     let timeList = pool.filter(b => {
@@ -347,13 +373,17 @@ export default function HomeView({ isBackground }) {
       timeList = pool.filter(b => isNear(b, userCoords, activeCity) && isFoodSpot(b) && getMinutesToClose(b) > 0);
     }
 
-    // Sin plan: todos los negocios compiten en igualdad; orden aleatorio
-    // con la semilla de esta carga y solo 8 en pantalla. Lo ya pintado
-    // en esta ciudad+franja se queda aunque el pool crezca (parpadeos).
+    // Sin plan: todos compiten en igualdad; orden aleatorio con la
+    // semilla de esta carga, tope de 2 tarjetas por marca y solo 8
+    // en pantalla. Lo pintado desde el pool completo se queda en
+    // esta ciudad+franja (parpadeos); lo del respaldo tardío no se
+    // registra, para revolver una vez al llegar el pool completo.
     const stableKey = `${activeCity}|${slotKey}`;
     timeList = stabilizeByIds(
-      stableTimeRef.current.key === stableKey ? stableTimeRef.current.ids : [],
-      shuffleBySeed(timeList, timeListSeedRef.current),
+      timeFullPoolReady && stableTimeRef.current.key === stableKey ? stableTimeRef.current.ids : [],
+      // 24 candidatos con tope por marca: stabilizeByIds corta a 8 y
+      // si algo pintado cierra, el hueco se rellena de esta reserva.
+      selectTimeList(timeList, timeListSeedRef.current, 24),
       8,
     );
 
@@ -367,7 +397,7 @@ export default function HomeView({ isBackground }) {
 
     return { listTitle, slotKey, timeList, sportsList, showActiva };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- openSig es el disparador: al abrir/cerrar un negocio se re-evalúa el «abierto ahora»
-  }, [mapPins, timeBasedBiz, activeCity, nowHour, openSig, userCoords]);
+  }, [mapPins, timeBasedBiz, activeCity, nowHour, openSig, userCoords, timeFullPoolReady, timeListWaiting]);
 
   // «¿Qué se te antoja?» — mismo pool que las listas por horario
   // (toda la ciudad, respaldo mapPins) y mismo «abierto ahora» de la
@@ -384,14 +414,17 @@ export default function HomeView({ isBackground }) {
   }, [mapPins, timeBasedBiz, activeCity, isOpen, openSig, userCoords]);
 
   // Registrar lo pintado para que la siguiente oleada no lo intercambie.
+  // Solo desde el pool completo: lo pintado con el respaldo tardío no
+  // se registra, para que al llegar la ciudad completa se revuelva
+  // una sola vez entre todos los candidatos (16 dic 2026, puro Qin).
   React.useEffect(() => {
-    if (timeBasedListsMemo.timeList.length > 0) {
+    if (timeFullPoolReady && timeBasedListsMemo.timeList.length > 0) {
       stableTimeRef.current = {
         key: `${activeCity}|${timeBasedListsMemo.slotKey}`,
         ids: timeBasedListsMemo.timeList.map((b) => b.id),
       };
     }
-  }, [timeBasedListsMemo, activeCity]);
+  }, [timeBasedListsMemo, activeCity, timeFullPoolReady]);
   React.useEffect(() => {
     if (antojosGroups.length > 0) {
       stableAntojosRef.current = { key: activeCity, value: snapshotAntojoGroups(antojosGroups) };
@@ -631,7 +664,7 @@ export default function HomeView({ isBackground }) {
           {!search && activeCat === "explorar" && <div id="explorar-section">
             {(() => {
               const { slotKey, timeList } = timeBasedListsMemo;
-              if (timeList.length === 0) return (pinsLoading || !dbReady) ? <TimeListSk dark={dark} /> : null;
+              if (timeList.length === 0) return (pinsLoading || !dbReady || timeListWaiting) ? <TimeListSk dark={dark} /> : null;
               // El título viene de lib/timeBasedLists.js (fuera de esta fase):
               // se traduce aquí por su clave de franja horaria.
               const timeTitle = slotKey === "night" ? t("home_para_cerrar_dia", "Para cerrar el día") : slotKey === "lunch" ? t("home_hora_comer", "Hora de comer") : t("home_para_iniciar_dia", "Para iniciar el día");
