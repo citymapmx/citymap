@@ -76,6 +76,43 @@ function sportsShareForDetail(ev, sportsPoster, cityName, price, priceAmount) {
   });
 }
 
+// Miniatura de las listas de próximos eventos de la ficha («Más
+// eventos» y, en eventos pasados, «Próximos eventos»): la foto
+// manda; sin foto, un evento deportivo pinta el mini póster con
+// escudos igual que en lista/ficha (Jonathan, 17 dic 2026: los
+// partidos de «Más eventos en Guadalupe» salían con el icono gris
+// de calendario porque aquí solo se miraba img_url/img y nunca se
+// llamaba sportsPosterForEvent). Sin foto y sin póster deportivo
+// se conserva el respaldo de siempre: icono de calendario.
+export function UpcomingEventThumb({ event, size = 72, T }) {
+  const thumb = event?.img_url || event?.img;
+  if (thumb) {
+    return (
+      <img
+        src={getThumbUrl(thumb, 200)}
+        alt=""
+        style={{ width: size, height: size, borderRadius: 12, objectFit: 'cover', background: T.border, flexShrink: 0 }}
+      />
+    );
+  }
+  const sportsPoster = sportsPosterForEvent(event);
+  if (sportsPoster) {
+    return (
+      <div
+        data-upcoming-sports-thumb=""
+        style={{ width: size, height: size, borderRadius: 12, overflow: 'hidden', flexShrink: 0 }}
+      >
+        <SportsEventPoster poster={sportsPoster} variant="mini" />
+      </div>
+    );
+  }
+  return (
+    <div style={{ width: size, height: size, borderRadius: 12, background: T.border, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+      <Icon name="calendar" size={24} color={T.sub} />
+    </div>
+  );
+}
+
 export default function EventDetailModal() {
   const { t, lang } = useTranslation();
   const { selectedEvent, setSelectedEvent, activeCity, dark, toast$ } = useUIStore();
@@ -546,16 +583,9 @@ export default function EventDetailModal() {
                   <div style={{ margin: '0 0 24px 0' }}>
                     <div style={{ fontSize: 18, fontWeight: 800, color: T.text, marginBottom: 4 }}>{t("eventos_proximos", "Próximos eventos")}{cityName ? <> {t("eventos_en", "en")} {cityName}</> : ''}</div>
                     {upcoming.map(u => {
-                      const thumb = u.img_url || u.img;
                       return (
                         <div key={u.id} onClick={() => setSelectedEvent(u)} className="press" style={{ display: 'flex', gap: 12, padding: '12px 0', borderTop: `1px solid ${T.border}`, cursor: 'pointer', alignItems: 'center' }}>
-                          {thumb ? (
-                            <img src={getThumbUrl(thumb, 200)} alt="" style={{ width: 56, height: 56, borderRadius: 12, objectFit: 'cover', backgroundColor: T.border, flexShrink: 0 }} />
-                          ) : (
-                            <div style={{ width: 56, height: 56, borderRadius: 12, background: T.border, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                              <Icon name="calendar" size={24} color={T.sub} />
-                            </div>
-                          )}
+                          <UpcomingEventThumb event={u} size={56} T={T} />
                           <div style={{ flex: 1, textAlign: 'left', minWidth: 0 }}>
                             <div style={{ fontSize: 15, fontWeight: 800, color: T.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{localizedTitle(u, lang)}</div>
                             <div style={{ fontSize: 13, color: T.sub }}>{formatEventCardDate(u, { today: todayLocal, lang })}{u.venue_name ? ` · ${u.venue_name}` : ''}</div>
@@ -707,16 +737,9 @@ export default function EventDetailModal() {
                     <div style={{ fontSize: 18, fontWeight: 800, color: T.text, marginBottom: 12, padding: '0 16px' }}>{t("eventos_mas_eventos", "Más eventos")}{cityName ? <> {t("eventos_en", "en")} {cityName}</> : ''}</div>
                     <div className="scroll-fade-x" style={{ display: 'flex', gap: 12, overflowX: 'auto', padding: '0 16px 8px', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' }}>
                       {upcoming.map(u => {
-                        const thumb = u.img_url || u.img;
                         return (
                           <div key={u.id} onClick={() => setSelectedEvent(u)} className="press" style={{ flex: '0 0 248px', display: 'flex', gap: 12, padding: 12, border: `1px solid ${T.border}`, borderRadius: 16, background: T.white, cursor: 'pointer', alignItems: 'center' }}>
-                            {thumb ? (
-                              <img src={getThumbUrl(thumb, 200)} alt="" style={{ width: 72, height: 72, borderRadius: 12, objectFit: 'cover', background: T.border, flexShrink: 0 }} />
-                            ) : (
-                              <div style={{ width: 72, height: 72, borderRadius: 12, background: T.border, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                <Icon name="calendar" size={24} color={T.sub} />
-                              </div>
-                            )}
+                            <UpcomingEventThumb event={u} size={72} T={T} />
                             <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
                               <div style={{ fontSize: 15, fontWeight: 800, color: T.text, lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{localizedTitle(u, lang)}</div>
                               <div style={{ fontSize: 13, color: T.sub, marginTop: 4 }}>{formatEventCardDate(u, { today: todayLocal, lang })}</div>
