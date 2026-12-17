@@ -237,24 +237,26 @@ describe('DetailView: la ficha carga reseñas por vía directa (bypass 17 Nov 20
     expect(src).not.toContain('setReviews(await dbService.enrichReviewsWithAvatars(revs))');
     // Mientras cargan, el subtítulo no dice «Sé el primero».
     expect(src).toContain('reviewsLoading');
-    expect(src).toContain('reviews.length > 0 || reviewsLoading');
+    expect(src).toContain('bizReviews.length > 0 || reviewsLoading');
     // Un reintento cubre un fallo transitorio de red.
     expect(src).toContain('setTimeout(() => load(1), 2000)');
   });
 
-  it('useAppSEO solo limpia al cambiar de negocio, nunca en cada render', () => {
+  it('useAppSEO ya no limpia las reseñas: la ficha acota por biz_id (16 dic 2026, Mantela)', () => {
     const src = read('../hooks/useAppSEO.js');
-    expect(src).toContain('prevSelectedIdRef');
-    expect(src).toContain('prevSelectedIdRef.current !== selected.id');
-    // El wipe viejo: en cada ejecución del efecto mientras !_fullFetched.
+    // El wipe corría después de pintar y ocultaba la lista ya visible.
+    expect(src).not.toContain('setReviews([])');
+    expect(src).not.toContain('prevSelectedIdRef');
     expect(src).not.toContain('if (!selected._fullFetched) {');
+    // El JSON-LD sigue filtrando por dueño.
+    expect(src).toContain('r?.biz_id === selected.id');
   });
 
   it('no queda otro camino que guarde reseñas crudas: cada setReviews del repo es enriquecido, mapeo/filtro sobre la lista ya enriquecida, o vaciado', () => {
     for (const file of ['../views/DetailView.jsx', '../App.jsx', '../hooks/useAppSEO.js']) {
       const src = read(file);
       const calls = [...src.matchAll(/setReviews\(([^;]*)\);?/gs)].map(m => m[1].trim());
-      expect(calls.length).toBeGreaterThan(0);
+      if (file !== '../hooks/useAppSEO.js') expect(calls.length).toBeGreaterThan(0);
       for (const call of calls) {
         const ok =
           call.includes('enrichReviewsWithAvatars') ||

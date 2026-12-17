@@ -6,6 +6,7 @@ import { Helmet } from 'react-helmet-async';
 import Icon from './ui/Icon';
 import AppDownloadBadges from './AppDownloadBadges.jsx';
 import ReviewAvatar from './ReviewAvatar.jsx';
+import { reviewsForExperience } from '../lib/reviewScope.js';
 import StarRow from './ui/StarRow';
 import { useAppContext } from '../context/AppContext';
 import { useAuthStore } from '../store/useAuthStore';
@@ -203,8 +204,11 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
   // Valoración real de las reseñas internas: promedio de estrellas de
   // quienes ya dejaron reseña. Si no hay reseñas, no se pinta ninguna
   // estrella (nunca «0 de 5 estrellas»).
-  const reviewAvg = reviews.length > 0
-    ? reviews.reduce((sum, r) => sum + (Number(r?.stars) || 0), 0) / reviews.length
+  // Solo reseñas de ESTA experiencia: la lista del store es global y
+  // se comparte con la ficha de negocio (reviewScope.js, 16 dic 2026).
+  const expReviews = reviewsForExperience(reviews, exp?.id);
+  const reviewAvg = expReviews.length > 0
+    ? expReviews.reduce((sum, r) => sum + (Number(r?.stars) || 0), 0) / expReviews.length
     : 0;
   const { setSelected } = useUIStore(useShallow(s => ({ setSelected: s.setSelected })));
   const { user, setShowAuth } = useAuthStore(useShallow(s => ({ user: s.user, setShowAuth: s.setShowAuth })));
@@ -816,7 +820,7 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
               <div style={{ width: 48, height: 48, background: "#fff", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, boxShadow: "0 2px 8px rgba(0,0,0,0.06)" }}><img src="/estrella.svg" alt={t("revista_estrella", "Estrella")} style={{ width: 24, height: 24, objectFit: "contain" }} /></div>
               <div>
                 {reviewAvg > 0 && <StarRow n={reviewAvg} size={16} />}
-                <div className="text-xs" style={{ color: T.sub, marginTop: 4 }}>{reviews.length > 0 ? t("revista_comparte_experiencia", "Comparte tu experiencia") : t("revista_primero_resena", "Sé el primero en dejar reseña")}</div>
+                <div className="text-xs" style={{ color: T.sub, marginTop: 4 }}>{expReviews.length > 0 ? t("revista_comparte_experiencia", "Comparte tu experiencia") : t("revista_primero_resena", "Sé el primero en dejar reseña")}</div>
               </div>
             </div>
             <button className="press" onClick={() => { if (!user) { setShowAuth(true); return; } setShowReview(v => !v); }} style={{ padding: "10px 16px", border: "1px solid #111", borderRadius: 10, fontSize: 12, fontWeight: 700, color: "#111", background: "#fff", cursor: "pointer", fontFamily: "inherit" }}>{t("revista_escribir_resena", "Escribir reseña")}</button>
@@ -844,7 +848,7 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
             </div>
           </div>}
           
-          {reviews.slice(0, showAllReviews ? reviews.length : 3).map((r, i) => <div key={i} style={{ padding: "16px 0", borderBottom: `1px solid ${T.border}` }}>
+          {expReviews.slice(0, showAllReviews ? expReviews.length : 3).map((r, i) => <div key={i} style={{ padding: "16px 0", borderBottom: `1px solid ${T.border}` }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <ReviewAvatar avatarUrl={r.avatar_url} userInit={r.user_init} userColor={r.user_color} />
@@ -881,13 +885,13 @@ export default function ExperienceViewer({ exp, T, dark, onClose }) {
             </div>
           </div>)}
           
-          {reviews.length > 3 && (
+          {expReviews.length > 3 && (
             <button 
               className="press" 
               onClick={() => setShowAllReviews(!showAllReviews)} 
               style={{ width: "100%", padding: "14px", background: T.bg, border: `1px solid ${T.border}`, borderRadius: 12, fontSize: 14, fontWeight: 700, color: T.text, cursor: "pointer", marginTop: 16, fontFamily: "inherit" }}
             >
-              {showAllReviews ? t("revista_mostrar_menos", "Mostrar menos") : t("revista_ver_todas_resenas", `Ver todas las reseñas (${reviews.length})`, {count: reviews.length})}
+              {showAllReviews ? t("revista_mostrar_menos", "Mostrar menos") : t("revista_ver_todas_resenas", `Ver todas las reseñas (${expReviews.length})`, {count: expReviews.length})}
             </button>
           )}
         </div>
