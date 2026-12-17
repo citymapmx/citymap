@@ -45,6 +45,79 @@ export default function AdminBizTab({
   const [showCheck, setShowCheck] = useState(false);
   const gok = useGMaps();
 
+  // Reseñas de Google ACOTADAS a la lista filtrada (15 dic 2026): los
+  // botones globales se quitaron el 10 dic porque Google cobró. Este
+  // botón solo se habilita con 1–20 negocios filtrados (la lista se
+  // pagina de 5 en 5, así que el conteo sale de una consulta ligera
+  // con los mismos filtros, limit 21 para saber si pasa de 20) y manda
+  // esos ids como business_ids: el endpoint solo consulta Google por
+  // ellos. Ej.: buscar «Qin» deja 16 y quedan todos de una vez.
+  const [googleTargets, setGoogleTargets] = useState(null); // null = contando
+  const [googleRunning, setGoogleRunning] = useState(false);
+  const [googleProgress, setGoogleProgress] = useState("");
+  const [googleSummary, setGoogleSummary] = useState(null);
+
+  const bizFilterParams = () => {
+    let params = "status=not.in.(pending,needs_changes)";
+    if (bizCityFilter !== "all") params += `&city_slug=eq.${bizCityFilter}`;
+    if (bizTypeFilter === "biz") params += `&is_place=eq.false`;
+    if (bizTypeFilter === "place") params += `&is_place=eq.true`;
+    if (bizSearch) params += `&name=ilike.*${encodeURIComponent(bizSearch)}*`;
+    return params;
+  };
+
+  const resenasGoogleFiltrados = async () => {
+    if (googleRunning || !googleTargets || googleTargets.length < 1 || googleTargets.length > 20) return;
+    const ids = googleTargets.map((b) => b.id);
+    if (!window.confirm(`Se consultará Google solo por los ${ids.length} negocios filtrados (nadie más): primero se busca el Place ID de los que no lo tienen y luego su calificación y número de reseñas. Solo entran los aprobados con plan de pago. ¿Continuar?`)) return;
+    setGoogleRunning(true);
+    setGoogleSummary(null);
+    const postGoogle = async (url) => {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${sb._token || ""}` },
+        body: JSON.stringify({ business_ids: ids }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    };
+    try {
+      setGoogleProgress("Buscando Place IDs en Google…");
+      const placeIds = await postGoogle("/api/actualizar-calificaciones-google?action=completar-place-ids");
+      setGoogleProgress("Actualizando calificaciones de Google…");
+      const refresh = await postGoogle("/api/actualizar-calificaciones-google");
+      const ambiguous = placeIds.ambiguous || [];
+      const failed = [...(placeIds.failed || []), ...(refresh.failed || [])];
+      const updated = refresh.updatedItems || [];
+      // Saltados de ambos pasos sin repetir y sin pisar a los que ya
+      // salen como ambiguos, fallidos o actualizados (un ambiguo sin
+      // Place ID también vendría como «sin-place-id» del refresco).
+      const yaReportados = new Set([...ambiguous, ...failed, ...updated].map((x) => x.business_id));
+      const skipped = [];
+      [...(placeIds.skipped || []), ...(refresh.skipped || [])].forEach((s) => {
+        if (yaReportados.has(s.business_id)) return;
+        yaReportados.add(s.business_id);
+        skipped.push(s);
+      });
+      const summary = {
+        updated,
+        placeIdsFilled: placeIds.updated || [],
+        ambiguous,
+        sinCalificacion: refresh.sinCalificacionItems || [],
+        failed,
+        skipped,
+      };
+      setGoogleSummary(summary);
+      if (onToast) onToast(`Reseñas de Google: ${summary.updated.length} actualizadas, ${summary.ambiguous.length} ambiguos/sin coincidencia, ${summary.failed.length} errores.`);
+    } catch (e) {
+      if (onToast) onToast("Error: " + e.message);
+    } finally {
+      setGoogleRunning(false);
+      setGoogleProgress("");
+    }
+  };
+
   const geo = () => { if (!gok || !bizForm?.address) return; new window.google.maps.Geocoder().geocode({ address: bizForm.address }, (r, s) => { if (s === "OK") { const l = r[0].geometry.location; setBizForm(f => ({ ...f, lat: l.lat(), lng: l.lng() })); } }); };
 
   const saveBiz = async () => {
@@ -148,12 +221,7 @@ export default function AdminBizTab({
   const fetchBiz = async (pageNum = 0, append = false) => {
     setLoadingList(true);
     try {
-      let query = `?status=not.in.(pending,needs_changes)&order=created_at.desc&limit=${PER_PAGE}&offset=${pageNum * PER_PAGE}`;
-      
-      if (bizCityFilter !== "all") query += `&city_slug=eq.${bizCityFilter}`;
-      if (bizTypeFilter === "biz") query += `&is_place=eq.false`;
-      if (bizTypeFilter === "place") query += `&is_place=eq.true`;
-      if (bizSearch) query += `&name=ilike.*${encodeURIComponent(bizSearch)}*`;
+      const query = `?${bizFilterParams()}&order=created_at.desc&limit=${PER_PAGE}&offset=${pageNum * PER_PAGE}`;
 
       const results = await sb.get("businesses", query);
       
@@ -190,14 +258,44 @@ export default function AdminBizTab({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bizSearch, bizCityFilter, bizTypeFilter]);
 
+  // Conteo de filtrados para el botón de reseñas: mismos filtros que la
+  // lista, solo id+nombre y limit 21 (con 21 ya se sabe que pasa de 20
+  // y el botón se deshabilita). Mientras cuenta, googleTargets es null
+  // y el botón queda deshabilitado: nunca se manda una lista vieja.
+  useEffect(() => {
+    let alive = true;
+    setGoogleTargets(null);
+    const t = setTimeout(() => {
+      sb.get("businesses", `?select=id,name&${bizFilterParams()}&order=created_at.desc&limit=21`)
+        .then((rows) => { if (alive) setGoogleTargets(Array.isArray(rows) ? rows : []); })
+        .catch(() => { if (alive) setGoogleTargets([]); });
+    }, 400);
+    return () => { alive = false; clearTimeout(t); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bizSearch, bizCityFilter, bizTypeFilter]);
+
+  const googleReasonLabel = {
+    "sin-candidatos": "sin coincidencia en Google",
+    "nombre-no-coincide": "el nombre no coincide",
+    "distancia": "queda lejos de la dirección",
+    "sin-datos-para-verificar": "sin datos para verificar",
+    "direccion-no-coincide": "la dirección no coincide",
+    "ya-tiene-place-id": "ya tenía Place ID",
+    "no-aprobado": "no aprobado",
+    "plan-gratuito": "plan gratuito",
+    "sin-place-id": "sin Place ID",
+    "no-encontrado": "no encontrado",
+  };
+  const googleEnabled = !googleRunning && !!googleTargets && googleTargets.length >= 1 && googleTargets.length <= 20;
+
   return (
     <>
       {!bizForm && <div>
         {/* ─ MENÚ DEL DÍA (8 dic 2026, idea 4) ─ */}
         <DailySpecialForm data={data} onToast={onToast} />
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 8 }}>
           <span className="text-sm" style={{ fontWeight: 600, color: "#71717A" }}>Listado de negocios</span>
-
+          <button onClick={resenasGoogleFiltrados} disabled={!googleEnabled} title="Busca el Place ID y actualiza la calificación de Google solo de los negocios filtrados (1 a 20); ningún otro negocio se consulta" style={{ background: "#fff", color: googleEnabled ? "#1A7A5E" : "#9CA3AF", border: `1.5px solid ${googleEnabled ? "#1A7A5E" : "#E4E8E4"}`, borderRadius: 10, padding: "9px 14px", fontWeight: 700, fontSize: 13, cursor: googleRunning ? "wait" : googleEnabled ? "pointer" : "not-allowed", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 5, opacity: googleEnabled || googleRunning ? 1 : 0.7 }}><Icon name="star" size={14} color={googleEnabled ? "#1A7A5E" : "#9CA3AF"} /> {googleRunning ? "Consultando a Google…" : `Reseñas Google (filtrados${googleTargets ? `: ${googleTargets.length > 20 ? "20+" : googleTargets.length}` : ""})`}</button>
         </div>
 
         <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
@@ -215,6 +313,43 @@ export default function AdminBizTab({
             {data.cities.map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
           </select>
         </div>
+
+        {googleTargets && googleTargets.length > 20 && (
+          <div className="text-sm" style={{ color: "#5A6872", marginBottom: 12 }}>Hay más de 20 negocios con estos filtros: afina la búsqueda hasta dejar 1–20 para consultar sus reseñas de Google.</div>
+        )}
+        {googleRunning && googleProgress && (
+          <div className="text-sm" style={{ background: "#EAF4F0", borderRadius: 10, padding: "10px 14px", marginBottom: 12, color: "#1A7A5E", fontWeight: 600 }}>{googleProgress}</div>
+        )}
+        {googleSummary && (
+          <div style={{ background: "#fff", borderRadius: 12, padding: "12px 14px", marginBottom: 12, boxShadow: "0 2px 8px rgba(0,0,0,.05)" }}>
+            <div className="text-sm" style={{ fontWeight: 800, color: "#0F1A14", marginBottom: 4 }}>Reseñas de Google (filtrados): {googleSummary.updated.length} actualizadas · {googleSummary.placeIdsFilled.length} Place IDs llenados · {googleSummary.ambiguous.length} ambiguos/sin coincidencia · {googleSummary.failed.length} errores</div>
+            {googleSummary.updated.length > 0 && (
+              <div className="text-sm" style={{ color: "#5A6872", lineHeight: 1.5 }}>
+                Actualizadas: {googleSummary.updated.map((u) => `${u.name} ${u.rating} (${u.review_count})`).join(", ")}.
+              </div>
+            )}
+            {googleSummary.ambiguous.length > 0 && (
+              <div className="text-sm" style={{ color: "#92400E", lineHeight: 1.5, marginTop: 6 }}>
+                Ambiguos/sin coincidencia (no se escribió nada, revisar a mano): {googleSummary.ambiguous.map((a) => `${a.name} (${googleReasonLabel[a.reason] || a.reason})`).join("; ")}.
+              </div>
+            )}
+            {googleSummary.sinCalificacion.length > 0 && (
+              <div className="text-sm" style={{ color: "#5A6872", lineHeight: 1.5, marginTop: 6 }}>
+                Sin calificación en Google (no se escribió nada): {googleSummary.sinCalificacion.map((s) => s.name).join(", ")}.
+              </div>
+            )}
+            {googleSummary.skipped.length > 0 && (
+              <div className="text-sm" style={{ color: "#5A6872", lineHeight: 1.5, marginTop: 6 }}>
+                Saltados: {googleSummary.skipped.map((s) => `${s.name} (${googleReasonLabel[s.reason] || s.reason})`).join("; ")}.
+              </div>
+            )}
+            {googleSummary.failed.length > 0 && (
+              <div className="text-sm" style={{ color: "#D94F3D", lineHeight: 1.5, marginTop: 6 }}>
+                Errores: {googleSummary.failed.map((f) => `${f.name} (${f.error})`).join("; ")}.
+              </div>
+            )}
+          </div>
+        )}
 
         {(() => {
           const filtered = localBiz;
