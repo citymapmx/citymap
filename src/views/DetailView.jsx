@@ -16,6 +16,7 @@ import GoogleReviewItem from '../components/detail/GoogleReviewItem.jsx';
 import BusinessMapPreview from '../components/detail/BusinessMapPreview.jsx';
 import VerifiedBadge from '../components/ui/VerifiedBadge.jsx';
 import ReviewAvatar from '../components/ReviewAvatar.jsx';
+import { reviewsForBusiness } from '../lib/reviewScope.js';
 import TikTokBlock from '../components/detail/TikTokBlock.jsx';
 import PlaceClip from '../components/detail/PlaceClip.jsx';
 import { headerClipApplies, embedSectionApplies } from '../lib/placeClip.js';
@@ -118,6 +119,13 @@ export default function DetailView() {
   
   const { viewStyle, selected, setView, setFade, navigate, T, favIds, toggleFav, goWhatsApp, goDir, doShare, setReviewStar, setShowReview, biz, showGallery, setShowGallery, callPhone, setMapPin, setShowMenuGallery, goWeb, trackEvent, setSelectedEvent, handleEventTap, showReview, reviewStar, reviewTextRef, postReview, isAdmin, setBiz, setSelected, toggleLikeReview, setClaimBiz, reviewImgFile, setReviewImgFile, reviewImgLoading, city, cats } = ctx;
   const isOpen = (b) => isOpenNow(b, city?.timezone || "America/Mexico_City");
+  // Reseñas propias SOLO de este negocio (16 dic 2026, caso Mantela):
+  // la lista del store es global y sobrevive al cerrar la ficha; sin
+  // acotar se pintaba lo guardado y la limpieza de useAppSEO lo
+  // borraba al instante («se vieron y se ocultaron»), o se colaban
+  // las del negocio anterior. Acotadas por biz_id, lo del mismo
+  // negocio se ve al instante y no desaparece.
+  const bizReviews = reviewsForBusiness(reviews, selected?.id);
 
   // F2-P1 (4 dic 2026): la consulta completa del negocio se define
   // aquí arriba para que el objeto resuelto (`business`) esté
@@ -704,10 +712,10 @@ export default function DetailView() {
                         // Google; si no, el conteo propio de CityMap (o el
                         // promedio de las reseñas locales si aún no hay).
                         const disp = displayRating(business, googleRatings);
-                        const rCount = shouldShowRating(disp) ? disp.count : (disp.source === "google" ? 0 : (reviews.length >= 2 ? reviews.length : 0));
+                        const rCount = shouldShowRating(disp) ? disp.count : (disp.source === "google" ? 0 : (bizReviews.length >= 2 ? bizReviews.length : 0));
                         const rRating = shouldShowRating(disp)
                             ? disp.rating.toFixed(1)
-                            : (reviews.length >= 2 ? (reviews.reduce((acc, r) => acc + (r.stars || 0), 0) / reviews.length).toFixed(1) : 0);
+                            : (bizReviews.length >= 2 ? (bizReviews.reduce((acc, r) => acc + (r.stars || 0), 0) / bizReviews.length).toFixed(1) : 0);
 
                         if (rCount > 0) {
                           // Rango de precios (28 nov 2026): «★ 4.7 (1,234) · $$».
@@ -1369,7 +1377,7 @@ export default function DetailView() {
                   <Icon name="star_f" size={22} color={dText} />
                   <span className="text-base" style={{ fontWeight: 700 }}>{t('detalle_resenas', 'Reseñas')}</span>
                 </div>
-                <div className="text-sm" style={{ color: dSub, lineHeight: 1.5, paddingLeft: 34 }}>{reviews.length > 0 || reviewsLoading ? t('detalle_comparte_experiencia', 'Comparte tu experiencia') : t('detalle_primero_resena', 'Sé el primero en dejar reseña')}</div>
+                <div className="text-sm" style={{ color: dSub, lineHeight: 1.5, paddingLeft: 34 }}>{bizReviews.length > 0 || reviewsLoading ? t('detalle_comparte_experiencia', 'Comparte tu experiencia') : t('detalle_primero_resena', 'Sé el primero en dejar reseña')}</div>
               </div>
               <button aria-label={t('detalle_escribir_resena', 'Escribir reseña')} className="press" onClick={() => { if (!user) { setShowAuth(true); return; } setShowReview(v => !v); }} style={{ width: 44, height: 44, borderRadius: "50%", background: "transparent", border: "none", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, cursor: "pointer" }}>
                 <Icon name="edit" size={20} color={dText} />
@@ -1397,7 +1405,7 @@ export default function DetailView() {
                 </button>
               </div>
             </div>}
-            {reviews.slice(0, showAllReviews ? reviews.length : 3).map((r, i) => <div key={i} style={{ padding: "16px 0", borderBottom: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : dT.border}` }}>
+            {bizReviews.slice(0, showAllReviews ? bizReviews.length : 3).map((r, i) => <div key={i} style={{ padding: "16px 0", borderBottom: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : dT.border}` }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <ReviewAvatar avatarUrl={r.avatar_url} userInit={r.user_init} userColor={r.user_color} />
@@ -1413,7 +1421,7 @@ export default function DetailView() {
                         try {
                           await dbService.deleteReview(r.id); 
                           // Update cache
-                          const rem = reviews.filter(x => x.id !== r.id);
+                          const rem = bizReviews.filter(x => x.id !== r.id);
                           setReviews(rem);
                           const count = rem.length;
                           const avg = count > 0 ? Math.round((rem.reduce((s, x) => s + (x.stars || 0), 0) / count) * 10) / 10 : 0;
@@ -1442,13 +1450,13 @@ export default function DetailView() {
               </div>
             </div>)}
             
-            {reviews.length > 3 && (
+            {bizReviews.length > 3 && (
               <button 
                 className="press" 
                 onClick={() => setShowAllReviews(!showAllReviews)} 
                 style={{ width: "100%", padding: "14px", background: isElite ? "rgba(255,255,255,0.05)" : dT.bg, border: `1px solid ${isElite ? "rgba(255,255,255,0.1)" : dT.border}`, borderRadius: 12, fontSize: 14, fontWeight: 700, color: dText, cursor: "pointer", marginTop: 16, fontFamily: "inherit" }}
               >
-                {showAllReviews ? t('detalle_mostrar_menos', 'Mostrar menos') : t('detalle_ver_todas_resenas', 'Ver todas las reseñas ({n})').replace('{n}', reviews.length)}
+                {showAllReviews ? t('detalle_mostrar_menos', 'Mostrar menos') : t('detalle_ver_todas_resenas', 'Ver todas las reseñas ({n})').replace('{n}', bizReviews.length)}
               </button>
             )}
             
