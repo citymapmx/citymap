@@ -35,9 +35,14 @@ const TEAMS = [
   { slug: 'santos-laguna', name: 'Santos Laguna', color: '#0a5c2e', aliases: ['santos laguna', 'santos'] },
   { slug: 'toluca', name: 'Toluca', color: '#8f0a24', aliases: ['toluca'] },
   { slug: 'tijuana', name: 'Tijuana', color: '#7a1020', aliases: ['tijuana', 'xolos'] },
-  { slug: 'america', name: 'América', color: '#8a6d00', aliases: ['america', 'club america'] },
+  { slug: 'america', name: 'América', color: '#8a6d00', aliases: ['america', 'club america', 'america femenil', 'club america femenil'] },
   { slug: 'cruz-azul', name: 'Cruz Azul', color: '#123a6d', aliases: ['cruz azul'] },
   { slug: 'monterrey', name: 'Monterrey', color: '#102a52', aliases: ['monterrey', 'rayados'] },
+  // Liga MX Femenil (17 dic 2026): Rayadas tiene escudo propio (brochazos
+  // albiazules con 4 estrellas, distinto al de Rayados); verificado
+  // visualmente sobre fondo oscuro y HEAD 200 en Storage. América y
+  // Pumas femeniles comparten el escudo del club (alias arriba/abajo).
+  { slug: 'rayadas', name: 'Rayadas', color: '#102a52', aliases: ['rayadas', 'rayadas de monterrey', 'monterrey femenil', 'cf monterrey femenil', 'club de futbol monterrey femenil'] },
   { slug: 'fc-juarez', name: 'FC Juárez', color: '#14532d', aliases: ['fc juarez', 'juarez'] },
   { slug: 'charros-de-jalisco', name: 'Charros de Jalisco', color: '#003da5', aliases: ['charros de jalisco', 'charros'] },
   { slug: 'jaguares-de-nayarit', name: 'Jaguares de Nayarit', color: '#0b2a52', aliases: ['jaguares de nayarit', 'jaguares'], crestFile: 'jaguares-de-nayarit-v2' },
@@ -58,7 +63,7 @@ const TEAMS = [
   // Liga MX Clausura 2027 + Tomateros (LMP) (escudos verificados visualmente 13 dic 2026).
   { slug: 'queretaro', name: 'Querétaro', color: '#123a6d', aliases: ['queretaro', 'gallos blancos'] },
   { slug: 'atlante', name: 'Atlante', color: '#123a6d', aliases: ['atlante', 'potros de hierro'] },
-  { slug: 'pumas', name: 'Pumas', color: '#102a52', aliases: ['pumas', 'pumas unam', 'club universidad nacional', 'universidad nacional'] },
+  { slug: 'pumas', name: 'Pumas', color: '#102a52', aliases: ['pumas', 'pumas unam', 'club universidad nacional', 'universidad nacional', 'pumas femenil', 'pumas unam femenil'] },
   { slug: 'tigres', name: 'Tigres', color: '#8a6d00', aliases: ['tigres', 'tigres uanl', 'club tigres'] },
   { slug: 'tomateros-de-culiacan', name: 'Tomateros de Culiacán', color: '#7a1020', aliases: ['tomateros de culiacan', 'tomateros'] },
   { slug: 'capitanes-cdmx', name: 'Capitanes CDMX', color: '#102a52', aliases: ['capitanes cdmx', 'capitanes', 'mexico city capitanes', 'capitanes de la ciudad de mexico'] },

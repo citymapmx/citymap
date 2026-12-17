@@ -46,7 +46,7 @@ const PARTIDOS_REALES = [
 
 describe('escudos de todos los equipos (13 dic 2026)', () => {
   it('registro completo sin slugs ni alias duplicados, todo con escudo en Storage', () => {
-    expect(SPORTS_TEAMS.length).toBe(163);
+    expect(SPORTS_TEAMS.length).toBe(164);
     const slugs = SPORTS_TEAMS.map((t) => t.slug);
     expect(new Set(slugs).size).toBe(slugs.length);
     const aliasOwner = new Map();
