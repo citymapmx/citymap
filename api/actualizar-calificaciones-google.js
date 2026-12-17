@@ -13,16 +13,27 @@
 // limpiar-imagenes-pasadas). Llave de Google: GOOGLE_PLACES_API_KEY
 // (llave de servidor restringida a Places API, en Vercel).
 //
-// Refresco también desde el panel de admin (botón «Actualizar reseñas
-// de Google»): el mismo refresco acepta el JWT de un admin (verificado
-// contra Supabase Auth, igual que completar-place-ids) y soporta
-// offset+limit para procesar por tandas. Los place_id se recortan y
+// Refresco también desde el panel de admin (botón acotado a los
+// filtrados, ver abajo): el mismo refresco acepta el JWT de un admin
+// (verificado contra Supabase Auth, igual que completar-place-ids) y
+// soporta offset+limit para procesar por tandas. Los place_id se recortan y
 // los que no empiezan por «ChIJ» se saltan sin llamar a Google.
 // ?action=completar-place-ids llena el google_place_id de los negocios
 // aprobados que no lo tienen, con Text Search de Places API (New) y
 // verificación de nombre + distancia/dirección (ver src/lib/placeIdMatch.js).
 // Auth de esta acción: JWT del admin (NO CRON_SECRET), verificado contra
 // Supabase Auth. Costo: Text Search ~$32 por cada 1,000 llamadas.
+//
+// Modo ACOTADO (15 dic 2026): ambas acciones aceptan body.business_ids
+// (arreglo de 1 a 20 ids). Con business_ids solo se consultan esos
+// negocios (siguen exigiendo approved + plan de pago) y el refresco
+// acotado NO borra el caché vencido global: el upsert sobrescribe las
+// filas de esos negocios y las demás no se tocan. Sin business_ids el
+// comportamiento global es el de siempre (cron mensual incluido). Un
+// business_ids presente pero inválido (vacío, más de 20, no arreglo)
+// devuelve 400: nunca cae al modo global por accidente. Lo usa el botón
+// «Reseñas Google (filtrados)» del admin: Jonathan filtra (p. ej.
+// «Qin», 16 sucursales) y solo se consulta Google por esos.
 
 import { acceptPlaceCandidate, buildPlaceSearchQuery } from '../src/lib/placeIdMatch.js';
 
@@ -33,6 +44,7 @@ const CACHE_TTL_DAYS = 30;
 const CONCURRENCY = 10;
 const PLACE_IDS_BATCH = 20;
 const PLACE_IDS_CONCURRENCY = 5;
+const MAX_SCOPED_IDS = 20;
 const ADMIN_EMAIL = 'admin@cityguide.com';
 
 // Solo los planes de pago muestran reseñas de Google (decisión 12 Nov
@@ -41,6 +53,53 @@ const ADMIN_EMAIL = 'admin@cityguide.com';
 // viejos y el webhook escribe los nuevos. Un plan null, 'free' u otro
 // se trata como gratuito y se salta sin gastar llamadas a Places.
 const isPaidPlan = (plan) => ['destacado', 'premium', 'pro', 'elite', 'fideliza'].includes(plan);
+
+// business_ids del modo acotado: ausente/null = modo global (null).
+// Presente pero inválido = error 400, NUNCA global: un arreglo vacío o
+// gigante no debe convertirse en «todos» y gastar llamadas a Google.
+function parseBusinessIds(body) {
+  if (!body || body.business_ids === undefined || body.business_ids === null) return { ids: null };
+  const raw = body.business_ids;
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_SCOPED_IDS) {
+    return { error: `business_ids debe ser un arreglo de 1 a ${MAX_SCOPED_IDS} ids` };
+  }
+  const ids = [];
+  for (const value of raw) {
+    const id = typeof value === 'string' ? value.trim() : '';
+    if (!/^[A-Za-z0-9_-]+$/.test(id)) return { error: 'business_ids trae un id inválido' };
+    if (!ids.includes(id)) ids.push(id);
+  }
+  return { ids };
+}
+
+// Filas de businesses: en modo global, todos los aprobados paginando
+// como siempre; en acotado, una sola consulta por id (sin filtro de
+// status, para poder reportar los no aprobados en `skipped`) y un
+// segundo filtro en JS por si la respuesta trajera algo de más.
+async function fetchBusinessRows({ supabaseUrl, headers, select, scopedIds }) {
+  if (scopedIds) {
+    const r = await fetch(`${supabaseUrl}/rest/v1/businesses?select=${select}&id=in.(${scopedIds.join(',')})&limit=${MAX_SCOPED_IDS}`, { headers });
+    if (!r.ok) throw new Error(`PostgREST businesses: HTTP ${r.status}`);
+    const wanted = new Set(scopedIds);
+    return (await r.json()).filter((b) => wanted.has(b.id));
+  }
+  const rows = [];
+  for (let offset = 0; ; offset += 1000) {
+    const r = await fetch(`${supabaseUrl}/rest/v1/businesses?select=${select}&status=eq.approved&order=id.asc&limit=1000&offset=${offset}`, { headers });
+    if (!r.ok) throw new Error(`PostgREST businesses: HTTP ${r.status}`);
+    const batch = await r.json();
+    rows.push(...batch);
+    if (batch.length < 1000) break;
+  }
+  return rows;
+}
+
+// En acotado: ids pedidos que no están en la base (para el resumen).
+const missingScoped = (scopedIds, rows) => {
+  const found = new Set(rows.map((b) => b.id));
+  return scopedIds.filter((id) => !found.has(id))
+    .map((id) => ({ business_id: id, name: id, reason: 'no-encontrado' }));
+};
 
 const shiftDays = (iso, days) => {
   const d = new Date(iso);
@@ -81,6 +140,9 @@ async function handleCompletarPlaceIds(req, res) {
     return res.status(admin.status || 401).json({ error: admin.status === 403 ? 'Forbidden: se requiere administrador' : 'Unauthorized' });
   }
 
+  const scoped = parseBusinessIds(req.body);
+  if (scoped.error) return res.status(400).json({ error: scoped.error });
+
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const supabaseUrl = process.env.VITE_SUPABASE_URL || SUPABASE_URL;
   if (!serviceRoleKey) return res.status(500).json({ error: 'Supabase env vars missing' });
@@ -96,20 +158,28 @@ async function handleCompletarPlaceIds(req, res) {
   const headers = { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` };
 
   try {
-    // 1. Negocios aprobados sin google_place_id + mapa de ciudades.
-    const rows = [];
-    for (let offset = 0; ; offset += 1000) {
-      const r = await fetch(`${supabaseUrl}/rest/v1/businesses?select=id,name,plan,address,lat,lng,city_slug,social_links&status=eq.approved&order=id.asc&limit=1000&offset=${offset}`, { headers });
-      if (!r.ok) throw new Error(`PostgREST businesses: HTTP ${r.status}`);
-      const batch = await r.json();
-      rows.push(...batch);
-      if (batch.length < 1000) break;
-    }
-    // Solo Destacado/Premium: los gratuitos sin place_id quedan fuera de
-    // without/remaining/targets (el loop del botón del admin termina
-    // igual). skippedFree = gratuitos sin place_id excluidos de la corrida.
-    const skippedFree = rows.filter((b) => !(b.social_links?.google_place_id || '').trim() && !isPaidPlan(b.plan)).length;
-    const without = rows.filter((b) => !(b.social_links?.google_place_id || '').trim() && isPaidPlan(b.plan));
+    // 1. Negocios sin google_place_id + mapa de ciudades. Global: todos
+    // los aprobados. Acotado: solo los business_ids pedidos.
+    const rows = await fetchBusinessRows({
+      supabaseUrl, headers, scopedIds: scoped.ids,
+      select: 'id,name,plan,status,address,lat,lng,city_slug,social_links',
+    });
+    const approvedRows = scoped.ids ? rows.filter((b) => b.status === 'approved') : rows;
+    // Solo planes de pago: los gratuitos sin place_id quedan fuera de
+    // without/remaining/targets. skippedFree = gratuitos sin place_id
+    // excluidos de la corrida. En acotado, `skipped` nombra a los
+    // pedidos que no entran (no encontrado, no aprobado o gratuito sin
+    // place_id); los que ya tienen place_id no van aquí: los refresca
+    // el paso siguiente.
+    const skippedFree = approvedRows.filter((b) => !(b.social_links?.google_place_id || '').trim() && !isPaidPlan(b.plan)).length;
+    const skipped = scoped.ids ? [
+      ...missingScoped(scoped.ids, rows),
+      ...rows.filter((b) => b.status !== 'approved')
+        .map((b) => ({ business_id: b.id, name: b.name || b.id, reason: 'no-aprobado' })),
+      ...approvedRows.filter((b) => !(b.social_links?.google_place_id || '').trim() && !isPaidPlan(b.plan))
+        .map((b) => ({ business_id: b.id, name: b.name || b.id, reason: 'plan-gratuito' })),
+    ] : null;
+    const without = approvedRows.filter((b) => !(b.social_links?.google_place_id || '').trim() && isPaidPlan(b.plan));
     const remainingBefore = without.length;
     // exclude_ids: negocios ya intentados en tandas anteriores de esta
     // corrida (los ambiguos no se vuelven a consultar a Google).
@@ -127,6 +197,7 @@ async function handleCompletarPlaceIds(req, res) {
     if (dry) {
       return res.status(200).json({
         ok: true, dry: true, remaining: remainingBefore, skippedFree,
+        ...(scoped.ids ? { scoped: true, skipped } : {}),
         wouldProcess: targets.map((t) => ({ business_id: t.id, name: t.name, city_slug: t.city_slug })),
       });
     }
@@ -199,6 +270,7 @@ async function handleCompletarPlaceIds(req, res) {
     const alreadyFilled = ambiguous.filter((a) => a.reason === 'ya-tiene-place-id').length;
     return res.status(200).json({
       ok: true, processed: targets.length, updated, ambiguous, failed, skippedFree,
+      ...(scoped.ids ? { scoped: true, skipped } : {}),
       remaining: remainingBefore - updated.length - alreadyFilled,
     });
   } catch (err) {
@@ -231,6 +303,9 @@ export default async function handler(req, res) {
     }
   }
 
+  const scoped = parseBusinessIds(req.body);
+  if (scoped.error) return res.status(400).json({ error: scoped.error });
+
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const supabaseUrl = process.env.VITE_SUPABASE_URL || SUPABASE_URL;
   if (!serviceRoleKey) return res.status(500).json({ error: 'Supabase env vars missing' });
@@ -244,15 +319,13 @@ export default async function handler(req, res) {
   const headers = { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` };
 
   try {
-    // 1. Negocios aprobados con place_id de Google.
-    const rows = [];
-    for (let page = 0; ; page += 1000) {
-      const r = await fetch(`${supabaseUrl}/rest/v1/businesses?select=id,name,plan,social_links&status=eq.approved&order=id.asc&limit=1000&offset=${page}`, { headers });
-      if (!r.ok) throw new Error(`PostgREST businesses: HTTP ${r.status}`);
-      const batch = await r.json();
-      rows.push(...batch);
-      if (batch.length < 1000) break;
-    }
+    // 1. Negocios con place_id de Google. Global: todos los aprobados.
+    // Acotado: solo los business_ids pedidos (máx. 20).
+    const rows = await fetchBusinessRows({
+      supabaseUrl, headers, scopedIds: scoped.ids,
+      select: 'id,name,plan,status,social_links',
+    });
+    const approvedRows = scoped.ids ? rows.filter((b) => b.status === 'approved') : rows;
     // place_id recortado; los que no empiezan por «ChIJ» no son IDs de
     // Google (hay strings CID y blancos en la base) y se saltan sin gastar
     // llamadas, contándolos como fallidos en la tanda que les toque.
@@ -261,25 +334,43 @@ export default async function handler(req, res) {
     // remaining ni processed, para que el loop del botón del admin
     // termine igual. skippedFree = negocios aprobados con place_id
     // saltados por ser gratuitos (plan 'free', null u otro).
-    const withPlaceIdAll = rows
+    const withPlaceIdAll = approvedRows
       .map(b => ({ id: b.id, name: b.name || '', plan: b.plan, placeId: (b.social_links?.google_place_id || '').trim() || null }))
       .filter(t => t.placeId);
     const skippedFree = withPlaceIdAll.filter(t => !isPaidPlan(t.plan)).length;
     const withPlaceId = withPlaceIdAll.filter(t => isPaidPlan(t.plan));
-    const targets = withPlaceId.slice(offset, offset + limit);
-    const remaining = Math.max(0, withPlaceId.length - offset - targets.length);
+    // Acotado: entran todos los elegibles pedidos (offset/limit no
+    // recortan: ya son máx. 20). Global: tandas por offset+limit.
+    const targets = scoped.ids ? withPlaceId : withPlaceId.slice(offset, offset + limit);
+    const remaining = scoped.ids ? 0 : Math.max(0, withPlaceId.length - offset - targets.length);
+    // En acotado, `skipped` nombra a los pedidos que no se refrescan:
+    // no encontrado, no aprobado, sin place_id o plan gratuito.
+    const skipped = scoped.ids ? [
+      ...missingScoped(scoped.ids, rows),
+      ...rows.flatMap((b) => {
+        const placeId = (b.social_links?.google_place_id || '').trim();
+        if (b.status !== 'approved') return [{ business_id: b.id, name: b.name || b.id, reason: 'no-aprobado' }];
+        if (!placeId) return [{ business_id: b.id, name: b.name || b.id, reason: 'sin-place-id' }];
+        if (!isPaidPlan(b.plan)) return [{ business_id: b.id, name: b.name || b.id, reason: 'plan-gratuito' }];
+        return [];
+      }),
+    ] : null;
 
     if (dry) {
-      return res.status(200).json({ ok: true, dry: true, checked: rows.length, withPlaceId: withPlaceId.length, skippedFree, offset, remaining, wouldRefresh: targets.map(t => t.id) });
+      return res.status(200).json({ ok: true, dry: true, checked: rows.length, withPlaceId: withPlaceId.length, skippedFree, offset: scoped.ids ? 0 : offset, remaining, ...(scoped.ids ? { scoped: true, skipped } : {}), wouldRefresh: targets.map(t => t.id) });
     }
 
-    // 2. Borrar filas vencidas (el caché nunca guarda datos de más de 30 días).
+    // 2. Borrar filas vencidas (el caché nunca guarda datos de más de
+    // 30 días). SOLO en global: el refresco acotado no toca el caché de
+    // los demás negocios; su upsert sobrescribe a los pedidos.
     let deletedExpired = 0;
     const nowIso = new Date().toISOString();
-    const del = await fetch(`${supabaseUrl}/rest/v1/google_ratings_cache?expires_at=lt.${encodeURIComponent(nowIso)}`, { method: 'DELETE', headers });
-    if (del.ok) {
-      const deleted = await del.json().catch(() => []);
-      deletedExpired = Array.isArray(deleted) ? deleted.length : 0;
+    if (!scoped.ids) {
+      const del = await fetch(`${supabaseUrl}/rest/v1/google_ratings_cache?expires_at=lt.${encodeURIComponent(nowIso)}`, { method: 'DELETE', headers });
+      if (del.ok) {
+        const deleted = await del.json().catch(() => []);
+        deletedExpired = Array.isArray(deleted) ? deleted.length : 0;
+      }
     }
 
     // 3. Pedir rating + conteo a Places API (New), 10 llamadas a la vez.
@@ -326,7 +417,7 @@ export default async function handler(req, res) {
       if (!up.ok) throw new Error(`PostgREST upsert google_ratings_cache: HTTP ${up.status}`);
     }
 
-    return res.status(200).json({ ok: true, dry: false, checked: rows.length, withPlaceId: withPlaceId.length, skippedFree, offset, remaining, processed: targets.length, updated: updated.length, updatedItems, sinCalificacion: sinCalificacion.length, sinCalificacionItems: sinCalificacion, failed, deletedExpired });
+    return res.status(200).json({ ok: true, dry: false, checked: rows.length, withPlaceId: withPlaceId.length, skippedFree, offset: scoped.ids ? 0 : offset, remaining, processed: targets.length, updated: updated.length, updatedItems, sinCalificacion: sinCalificacion.length, sinCalificacionItems: sinCalificacion, failed, deletedExpired, ...(scoped.ids ? { scoped: true, skipped } : {}) });
   } catch (err) {
     console.error('actualizar-calificaciones-google error:', err);
     return res.status(500).json({ ok: false, error: String(err?.message || err) });
