@@ -24,6 +24,7 @@ const JAGUARES = {
   name: 'Jaguares de Nayarit ',
   slug: 'tepic-jaguares-de-nayarit',
   city_slug: 'tepic',
+  category: 'unidad deportiva',
   plan: 'fideliza',
 };
 
@@ -66,9 +67,66 @@ describe('próximos partidos: emparejamiento equipo ↔ perfil', () => {
     expect(upcomingTeamGames([SERIE_YAQUIS], { name: 'KAVA', slug: 'tepic-kava' })).toEqual([]);
   });
 
-  it('empareja también solo por slug o solo por nombre', () => {
-    expect(teamForBusiness({ slug: 'tepic-jaguares-de-nayarit' }).slug).toBe('jaguares-de-nayarit');
-    expect(teamForBusiness({ name: 'Jaguares de Nayarit' }).slug).toBe('jaguares-de-nayarit');
+  it('empareja también solo por slug o solo por nombre, con categoría deportiva', () => {
+    expect(
+      teamForBusiness({ slug: 'tepic-jaguares-de-nayarit', category: 'unidad deportiva' }).slug,
+    ).toBe('jaguares-de-nayarit');
+    expect(
+      teamForBusiness({ name: 'Jaguares de Nayarit', category: 'unidad deportiva' }).slug,
+    ).toBe('jaguares-de-nayarit');
+  });
+
+  it('un restaurante cuyo slug termina en ciudad-equipo no hereda el calendario', () => {
+    // Caso real 17 dic 2026: Casa Prime Monterrey (restaurantes,
+    // Carnes y Parrilla) mostraba los partidos de Monterrey porque
+    // su slug termina en «-monterrey», igual que el equipo. El museo
+    // MARCO caía en la misma trampa.
+    const casaPrime = {
+      name: 'Casa Prime Monterrey',
+      slug: 'monterrey-casa-prime-monterrey',
+      city_slug: 'monterrey',
+      category: 'restaurantes',
+      subcategory: 'Carnes y Parrilla',
+      plan: 'free',
+    };
+    const marco = {
+      name: 'Museo de Arte Contemporáneo de Monterrey (MARCO)',
+      slug: 'monterrey-museo-de-arte-contemporaneo-de-monterrey',
+      city_slug: 'monterrey',
+      category: 'lugares',
+      subcategory: 'Museo',
+      plan: 'free',
+    };
+    const partidoMonterrey = {
+      id: 'ev-monterrey-atlas',
+      title: 'Monterrey vs Atlas — Clausura 2027',
+      date: '2027-01-16',
+      time: '19:00',
+      venue_name: 'Estadio BBVA',
+      city_slug: 'guadalupe',
+      event_category: 'Deportes',
+      biz_id: null,
+      status: 'approved',
+    };
+    expect(teamForBusiness(casaPrime)).toBeNull();
+    expect(teamForBusiness(marco)).toBeNull();
+    expect(upcomingTeamGames([partidoMonterrey], casaPrime, { today: '2026-12-17' })).toEqual([]);
+    const html = renderToStaticMarkup(
+      <TeamUpcomingGames business={casaPrime} T={{ text: '#111', sub: '#666' }} events={[partidoMonterrey]} onEventTap={() => {}} />,
+    );
+    expect(html).toBe('');
+  });
+
+  it('un estadio con el equipo en el slug conserva su calendario', () => {
+    const estadioCharros = {
+      name: 'Estadio Charros de Jalisco',
+      slug: 'zapopan-estadio-charros-de-jalisco',
+      city_slug: 'zapopan',
+      category: 'unidad deportiva',
+      subcategory: 'Estadio',
+      plan: 'free',
+    };
+    expect(teamForBusiness(estadioCharros).slug).toBe('charros-de-jalisco');
   });
 });
 
@@ -147,7 +205,7 @@ describe('próximos partidos: la sección en la ficha', () => {
 
   it('cableado: la ficha la monta con eventos y tap al partido; la Agenda no duplica', () => {
     const detail = read('../views/DetailView.jsx');
-    expect(detail).toContain('<TeamUpcomingGames business={business} T={T} events={events} onEventTap={handleEventTap} />');
+    expect(detail).toContain('<TeamUpcomingGames business={business} T={dT} events={events} onEventTap={handleEventTap} />');
     expect(detail).toContain('!teamGameIds.has(e.id)');
     const section = read('../components/detail/JaguaresGames.jsx');
     expect(section).not.toContain('/api/jaguares-games');
