@@ -68,17 +68,23 @@ describe('visor de Instagram dentro de la galería (17 dic 2026, Marié)', () =>
     expect(html).toContain('<iframe');
     expect(html).toContain('src="https://www.instagram.com/p/DhECqnvPwkI/embed/"');
     expect(html).toContain('aspect-ratio:9 / 16');
-    // Recorte del marco blanco de Instagram: contenedor con overflow
-    // oculto que aprovecha casi todo el alto del visor (solo reserva
-    // miniaturas) e iframe más alto en proporción a su ancho
-    // (115cqw de pie + 56 px de encabezado) desplazado -56 px, así
-    // encabezado y pie completo quedan fuera a cualquier ancho.
+    // Recorte del marco blanco de Instagram: contenedor 9:16 con
+    // overflow oculto que aprovecha casi todo el alto del visor
+    // (solo reserva miniaturas) e iframe ABSOLUTO, fuera del flujo,
+    // para que no empuje la altura del contenedor (aspect-ratio es
+    // altura preferida, no cerrada: con el iframe en flujo el pie
+    // blanco seguía completo en el iPhone de Jonathan, 18 dic).
+    // Alto del iframe = encabezado 56 px + video (100 % del alto
+    // del contenedor) + pie ~115 % del ancho = 64,6875 % del alto
+    // en 9:16; top -56 px deja encabezado y pie fuera. Sin cqw.
     expect(html).toContain('data-testid="instagram-embed-crop"');
     expect(html).toContain('overflow:hidden');
     expect(html).toContain('width:min(100%, calc((100dvh - 96px) * 0.5625))');
-    expect(html).toContain('container-type:inline-size');
-    expect(html).toContain('height:calc(100% + 56px + 115cqw)');
-    expect(html).toContain('transform:translateY(-56px)');
+    expect(html).not.toContain('container-type');
+    expect(html).not.toContain('cqw');
+    expect(html).toContain('position:absolute');
+    expect(html).toContain('top:-56px');
+    expect(html).toContain('height:calc(164.6875% + 56px)');
     expect(html).toContain('1 / 3'); // contador: video + 2 fotos
   });
 
