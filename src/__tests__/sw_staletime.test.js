@@ -143,7 +143,7 @@ describe('MenuView: staleTime del menú subido (5 → 30 min)', () => {
   // siendo 30 min / 60 min.
   it('las consultas del menú usan los nuevos valores', () => {
     const src = readSource('../../src/views/MenuView.jsx');
-    expect(src.match(/staleTime: MENU_STALE_TIME/g)).toHaveLength(5);
+    expect(src.match(/staleTime: MENU_STALE_TIME/g)).toHaveLength(4);
     expect(src.match(/gcTime: MENU_GC_TIME/g)).toHaveLength(4);
     expect(src).not.toContain('staleTime: 5 * 60 * 1000');
   });
@@ -152,9 +152,9 @@ describe('MenuView: staleTime del menú subido (5 → 30 min)', () => {
     const main = readSource('../../src/main.jsx');
     expect(main).toContain('staleTime: 5 * 60 * 1000');
     const detail = readSource('../../src/views/DetailView.jsx');
-    // Opción B: el dato de red en sesión conserva 5 min; la ficha
-    // guardada en el teléfono revalida pasado 1 h.
-    expect(detail).toContain('BIZ_DETAIL_CACHE_TTL_MS : 5 * 60 * 1000');
+    // Caso Tela (18 dic 2026): la ficha revalida a 1 min, guardada
+    // o en sesión; el global de las demás consultas sigue en 5 min.
+    expect(detail).toContain('staleTime: BIZ_DETAIL_CACHE_TTL_MS,');
   });
 
   it('DetailView: loyaltyDetail 15 min y hasMenu 30 min (ficha lenta S4.3)', () => {
@@ -163,9 +163,8 @@ describe('MenuView: staleTime del menú subido (5 → 30 min)', () => {
     expect(detail).toContain('HAS_MENU_STALE_TIME = 30 * 60 * 1000');
     expect(detail).toContain('staleTime: LOYALTY_DETAIL_STALE_TIME');
     expect(detail).toContain('staleTime: HAS_MENU_STALE_TIME');
-    // fullBusiness: 5 min para el dato de red en sesión y 1 h para
-    // la ficha guardada en el teléfono (opción B).
-    expect(detail).toContain('BIZ_DETAIL_CACHE_TTL_MS : 5 * 60 * 1000');
+    // fullBusiness: revalidación a 1 min (caso Tela).
+    expect(detail).toContain('staleTime: BIZ_DETAIL_CACHE_TTL_MS,');
   });
 });
 

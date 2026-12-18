@@ -24,8 +24,17 @@ export const CACHE_TTL_MS = 72 * 60 * 60 * 1000;
 // - Ciudad completa (cityPins): 6 h. Trae horario/plan/foto de toda
 //   la ciudad (cientos de KB); dentro de 6 h no se re-descarga, y
 //   pasado el TTL se pinta lo guardado y se refresca en silencio.
-// - Ficha del negocio: 1 h desde que se guardó en el teléfono. Es
-//   una fila; pasado el TTL se pinta la guardada y se revalida.
+// - Ficha del negocio: 1 min desde que se guardó en el teléfono
+//   (18 dic 2026, caso Tela: con 1 h un cambio de foto/logo tardaba
+//   hasta una hora en verse y parecía que no se había guardado).
+//   La copia guardada se pinta SIEMPRE al instante, tenga la edad
+//   que tenga; este TTL solo es la ventana anti-repetición: dentro
+//   del minuto no se vuelve a pedir (ir y volver rápido no gasta
+//   red), pasado el minuto se revalida por detrás sin pantalla de
+//   carga y la ficha se actualiza sola si algo cambió. Es una sola
+//   fila (~1,4 KB), así que revalidar seguido no pesa ni en el
+//   Motorola: 1 petición chica por apertura con copia de más de
+//   1 min, 0 si se reabre dentro del minuto.
 // - Menú (nombres, productos por categoría y promos): 30 min, el
 //   mismo staleTime que ya tenía en sesión. Los precios se pintan
 //   guardados y se revalidan por detrás pasado ese rato.
@@ -37,7 +46,7 @@ export const CACHE_TTL_MS = 72 * 60 * 60 * 1000;
 //   refrescos de Google; leer la tabla cada arranque era desperdicio.
 //   Pasados 7 días se pinta lo guardado y se re-lee la tabla detrás.
 export const CITY_PINS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-export const BIZ_DETAIL_CACHE_TTL_MS = 60 * 60 * 1000;
+export const BIZ_DETAIL_CACHE_TTL_MS = 60 * 1000;
 export const MENU_CACHE_TTL_MS = 30 * 60 * 1000;
 export const MENU_PRICE_RANGES_REVALIDATE_MS = 24 * 60 * 60 * 1000;
 export const GOOGLE_RATINGS_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;

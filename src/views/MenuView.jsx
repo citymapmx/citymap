@@ -23,6 +23,7 @@ import {
   readMenuCategoryProductsEntries,
   readCachedMenuPromotionsEntry,
 } from '../lib/offlineCache.js';
+import { BIZ_DETAIL_CACHE_TTL_MS } from '../lib/cacheTtl.js';
 
 // Caché del menú (hallazgo #5, nov 2026): el contenido del menú (negocio +
 // categorías/productos) casi no cambia, así que una segunda visita al menú
@@ -102,7 +103,10 @@ export default function MenuView({ T, dark, navigate: propNavigate }) {
       saveBizCache(businessData.id, businessData);
       return businessData;
     },
-    staleTime: MENU_STALE_TIME,
+    // La fila del negocio (tema/logo/nombre) revalida como la ficha:
+    // 1 min (18 dic 2026, caso Tela), no los 30 min del contenido
+    // del menú, que sigue en MENU_STALE_TIME en sus consultas.
+    staleTime: BIZ_DETAIL_CACHE_TTL_MS,
     gcTime: MENU_GC_TIME,
   });
 

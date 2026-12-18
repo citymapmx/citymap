@@ -144,10 +144,15 @@ export default function DetailView() {
   // Opción B (13 dic 2026): la última ficha guardada en el teléfono
   // se pinta al instante (initialData fusionada con la fila de la
   // tarjeta, que manda en nombre/foto/plan) y se revalida por detrás
-  // solo si se guardó hace más de 1 h (BIZ_DETAIL_CACHE_TTL_MS); el
-  // dato ya traído de red en la sesión conserva su staleTime de
-  // 5 min. Sin ficha guardada, todo como siempre: se pinta la fila
-  // de la lista y la consulta completa por detrás.
+  // si se guardó hace más de 1 min (BIZ_DETAIL_CACHE_TTL_MS, bajado
+  // de 1 h el 18 dic 2026, caso Tela: un cambio de foto/logo debe
+  // verse al reabrir, no una hora después). El dato ya traído de
+  // red en la sesión usa la misma ventana de 1 min: volver a la
+  // ficha enseguida no repite la petición, y pasado el minuto una
+  // sola fila (~1,4 KB) se refresca sin pantalla de carga ni salto
+  // (si nada cambió, se pinta lo mismo; el clip conserva su src).
+  // Sin ficha guardada, todo como siempre: se pinta la fila de la
+  // lista y la consulta completa por detrás.
   const selectedId = selected?.id;
   const cachedBizEntry = useMemo(
     () => (selectedId ? readBizCacheEntry(selectedId) : null),
@@ -174,7 +179,7 @@ export default function DetailView() {
       : undefined,
     initialDataUpdatedAt: cachedBizEntry ? cachedBizEntry.savedAt : undefined,
     enabled: !!selected?.id && !selected?._fullFetched,
-    staleTime: (query) => (query.state.data?._cacheSavedAt ? BIZ_DETAIL_CACHE_TTL_MS : 5 * 60 * 1000),
+    staleTime: BIZ_DETAIL_CACHE_TTL_MS,
   });
 
   // F2-P1: la ficha se pinta desde los datos de la consulta, no solo
@@ -1011,10 +1016,13 @@ export default function DetailView() {
 
           {/* Galería: fotos y, si el negocio de pago tiene reel de
               Instagram guardado, su video como primera celda con play
-              que se reproduce en el visor (17 dic 2026). */}
+              que se reproduce en el visor (17 dic 2026). La portada
+              no se repite abajo (18 dic 2026, caso Tela): con una
+              sola foto y sin video no hay elementos y la sección
+              «Galería de fotos» no se muestra. */}
           {(() => {
             const galleryItems = buildGalleryItems(business);
-            return galleryItems.length > 0 && (business.photos?.length > 1 || galleryItems[0]?.type === 'instagram') ? (
+            return galleryItems.length > 0 ? (
               <GalleryLayout
                 photos={galleryItems}
                 T={dT}

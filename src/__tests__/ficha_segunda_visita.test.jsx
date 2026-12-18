@@ -91,9 +91,10 @@ describe('F2-P1: la ficha se pinta desde los datos de la consulta', () => {
     expect(src).toContain("queryKey: ['fullBusiness', selected?.id]");
   });
 
-  it('la ventana en sesión sigue en 5 min; lo guardado en el teléfono vale 1 h (opción B)', () => {
+  it('revalidación a 1 min tanto para lo guardado como en sesión (caso Tela)', () => {
     const src = read('../views/DetailView.jsx');
-    expect(src).toContain('query.state.data?._cacheSavedAt ? BIZ_DETAIL_CACHE_TTL_MS : 5 * 60 * 1000');
+    expect(src).toContain('staleTime: BIZ_DETAIL_CACHE_TTL_MS,');
+    expect(src).not.toContain('_cacheSavedAt ? BIZ_DETAIL_CACHE_TTL_MS : 5 * 60 * 1000');
   });
 
   it('googlePlaceId sale del objeto resuelto, no de la fila parcial', () => {

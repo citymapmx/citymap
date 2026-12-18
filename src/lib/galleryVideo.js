@@ -22,11 +22,15 @@ const PAID_PLANS = ['pro', 'elite', 'fideliza', 'premium', 'destacado'];
 // Acepta /reel/, /reels/, /p/ y /tv/ con o sin www, con query o
 // fragmento. Cualquier otra cosa (perfil, otra red, texto) da null:
 // la galería queda como siempre, sin romperse.
-export function instagramEmbedUrl(url) {
+export function instagramReelCode(url) {
   if (!url || typeof url !== 'string') return null;
   const match = url.trim().match(/instagram\.com\/(?:reel|reels|p|tv)\/([A-Za-z0-9_-]+)/i);
-  if (!match) return null;
-  return `https://www.instagram.com/p/${match[1]}/embed/`;
+  return match ? match[1] : null;
+}
+
+export function instagramEmbedUrl(url) {
+  const code = instagramReelCode(url);
+  return code ? `https://www.instagram.com/p/${code}/embed/` : null;
 }
 
 export function galleryVideoApplies(plan, url) {
@@ -34,14 +38,20 @@ export function galleryVideoApplies(plan, url) {
 }
 
 // Elementos de la galería de la ficha: el video de Instagram primero
-// (si aplica) y luego las fotos de galería (todas menos la portada,
-// como ya se hacía). La miniatura del video es la primera foto del
-// negocio; sin foto, la celda sale con fondo y play. Este mismo
-// arreglo alimenta la parrilla y el visor, para que índices,
-// contador y miniaturas coincidan.
+// (si aplica) y luego las fotos de galería (todas menos la portada).
+// La portada nunca se repite abajo: con una sola foto (caso Tela,
+// 18 dic 2026) la galería queda solo con la celda de video si lo
+// hay, y sin video no hay elementos y la sección no se muestra.
+// La miniatura del video es la portada real del reel guardada en
+// social_links.instagram_reel_thumbnail_url (18 dic 2026, elección
+// de Jonathan: no repetir la primera foto); solo si no hay portada
+// guardada se cae a la primera foto, y sin foto la celda sale con
+// fondo y play. Este mismo arreglo alimenta la
+// parrilla y el visor, para que índices, contador y miniaturas
+// coincidan.
 export function buildGalleryItems(business) {
   const photos = Array.isArray(business?.photos) ? business.photos : [];
-  const galleryPhotos = photos.length > 1 ? photos.slice(1) : photos;
+  const galleryPhotos = photos.slice(1);
   const items = galleryPhotos
     .map((photo, index) => {
       const url = typeof photo === 'string' ? photo : photo?.url;
@@ -52,7 +62,9 @@ export function buildGalleryItems(business) {
   const reelUrl = instagramEmbedUrl(nuevo) ? nuevo : business?.video_url;
   if (galleryVideoApplies(business?.plan, reelUrl)) {
     const cover = photos.find(photo => (typeof photo === 'string' ? photo : photo?.url));
-    const coverUrl = typeof cover === 'string' ? cover : cover?.url;
+    const storedThumb = business?.social_links?.instagram_reel_thumbnail_url;
+    const coverUrl = (typeof storedThumb === 'string' && storedThumb)
+      || (typeof cover === 'string' ? cover : cover?.url);
     items.unshift({
       type: 'instagram',
       url: coverUrl || null,
