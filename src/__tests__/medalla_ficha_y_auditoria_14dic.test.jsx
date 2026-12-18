@@ -63,7 +63,7 @@ describe('medalla de ranking/nivel: fuera de todas las superficies', () => {
     const detail = read('../views/DetailView.jsx');
     expect(detail).not.toContain('gamification');
     expect(detail).toContain('<VerifiedBadge size={22}');
-    expect(detail).toContain('displayRating(business, googleRatings)');
+    expect(detail).toContain('displayRating(business, googleRatings, bizReviews)');
     expect(detail).toContain('<SaveHeartButton');
   });
 

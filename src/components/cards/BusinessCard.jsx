@@ -79,9 +79,10 @@ const renderFavoriteButton = (isFav, onClick, showPlus, overlay = false, T, icon
 
 const renderRatingRow = (b, realFavs, hideReviews, hideFavs, T, starStyle = {}, textStyle = {}, googleRatings = null) => {
   if (hideReviews) return null;
-  // Con dato en caché (aunque vencido, decisión 13 dic 2026) se muestra
-  // el conteo de Google con su G; si no hay, el conteo propio de
-  // CityMap (displayRating decide). Sin ninguno, estrellas vacías.
+  // Prioridad a Google: con dato en caché (aunque vencido, decisión
+  // 13 dic 2026) se muestra su conteo con la G; si no hay, el conteo
+  // propio etiquetado CityMap, aunque sea una sola reseña (18 dic
+  // 2026, caso Beto Romano). Sin ninguno, estrellas vacías.
   const disp = displayRating(b, googleRatings);
   // Rango de precios (28 nov 2026): «★ 4.7 (1,234) · $$». Solo si el
   // negocio trae un rango válido; sin price no se pinta nada.
@@ -98,8 +99,10 @@ const renderRatingRow = (b, realFavs, hideReviews, hideFavs, T, starStyle = {}, 
               : "N/A"}
           </span>
           <span style={{ fontSize: 12, color: T.sub, fontWeight: 700, ...textStyle }}>({formatReviewCount(disp.count)})</span>
-          {disp.source === "google" && (
+          {disp.source === "google" ? (
             <img src="/googlelogo.svg" alt="Google" style={{ width: 12, height: 12, objectFit: "contain" }} />
+          ) : (
+            <span style={{ fontSize: 12, color: T.sub, fontWeight: 700, ...textStyle }}>CityMap</span>
           )}
           {/* Sin conteo del corazón (2 dic 2026, Jonathan, propuesta 4):
           casi ningún negocio tiene favoritos y el «♡ 1» se veía vacío;

@@ -79,27 +79,54 @@ export function businessShowsGoogleRating(biz) {
   return GOOGLE_REVIEWS_PLANS.includes(biz?.plan);
 }
 
-// La tarjeta y la ficha muestran el conteo de Google cuando el negocio
-// es de pago y hay un dato en caché; si no lo hay (sin place_id, sin
-// refresco aún o plan gratuito), usan el conteo propio de CityMap.
-// Decisión 13 dic 2026 (Jonathan, caso Barbarella): el caché venció el
-// 10 dic y las tarjetas salieron con estrellas vacías teniendo el dato
-// en base (4.5 · 4,569); se sigue mostrando ese último dato cacheado,
-// etiquetado como Google, sin refrescar (el refresco cobra). El
-// JSON-LD sí sigue exigiendo caché vigente (googleAggregateRating).
-// Las reseñas propias de CityMap se conservan siempre: esto solo
-// cambia el número que se muestra.
-export function displayRating(biz, googleMap) {
+// La tarjeta y la ficha dan prioridad al conteo de Google cuando el
+// negocio es de pago y hay un dato real en caché; si no lo hay (sin
+// place_id, sin refresco aún o plan gratuito), usan el conteo propio
+// de CityMap. Decisión 13 dic 2026 (Jonathan, caso Barbarella): el
+// caché venció el 10 dic y las tarjetas salieron con estrellas vacías
+// teniendo el dato en base (4.5 · 4,569); se sigue mostrando ese
+// último dato cacheado, etiquetado como Google, sin refrescar (el
+// refresco cobra). El JSON-LD sí sigue exigiendo caché vigente
+// (googleAggregateRating). Las reseñas propias de CityMap se conservan
+// siempre: esto solo cambia el número que se muestra.
+//
+// En la ficha se pueden pasar las reseñas CityMap ya cargadas de ese
+// negocio: si el agregado guardado en businesses.rating/review_count
+// quedó viejo, el promedio sale de esas filas reales. Nunca se suma
+// el agregado con las filas (serían las mismas reseñas contadas dos
+// veces) y una misma fila repetida por id cuenta una sola vez.
+export function displayRating(biz, googleMap, citymapReviews = null) {
   const g = businessShowsGoogleRating(biz) && biz?.id ? googleMap?.[biz.id] : null;
   const gRating = g?.rating == null || g.rating === '' ? NaN : Number(g.rating);
   const gCount = Number(g?.count ?? g?.review_count);
   if (Number.isFinite(gRating) && gRating > 0 && gRating <= 5 && Number.isFinite(gCount) && gCount > 0) {
     return { rating: gRating, count: gCount, source: "google" };
   }
+
+  if (Array.isArray(citymapReviews) && citymapReviews.length > 0) {
+    const seen = new Set();
+    let sum = 0;
+    let count = 0;
+    for (const review of citymapReviews) {
+      const stars = Number(review?.stars);
+      if (!Number.isFinite(stars) || stars <= 0 || stars > 5) continue;
+      if (review?.id) {
+        if (seen.has(review.id)) continue;
+        seen.add(review.id);
+      }
+      sum += stars;
+      count += 1;
+    }
+    if (count > 0) {
+      return { rating: sum / count, count, source: "citymap" };
+    }
+  }
+
   const rating = parseFloat(String(biz?.rating ?? "").replace(",", "."));
+  const count = Number(biz?.review_count);
   return {
-    rating: Number.isNaN(rating) ? null : rating,
-    count: Number(biz?.review_count) || 0,
+    rating: Number.isFinite(rating) && rating > 0 && rating <= 5 ? rating : null,
+    count: Number.isFinite(count) && count > 0 ? count : 0,
     source: "citymap",
   };
 }
@@ -149,11 +176,14 @@ export function rankTopRated(businesses, googleMap, minReviews = TOP_RATED_MIN_R
   return picked.slice(0, 10).map(({ biz }) => biz);
 }
 
-// ¿Se muestran estrellas? Con 0–1 reseñas propias el «5.0 (1)» se lee
-// como calificación consolidada y engaña (321 negocios así en la
-// auditoría del 12 dic). El dato de Google sí se muestra tal cual.
+// ¿Se muestran estrellas? Decisión 18 dic 2026 (Jonathan, caso Beto
+// Romano): si no hay Google pero sí una reseña CityMap, arriba se
+// muestra «★ 5.0 en CityMap · 1 reseña»; esconderla dejaba «Sin
+// reseñas aún» y estrellas vacías aunque la reseña sí existía. Esto
+// sustituye la regla anterior de ocultar 0–1 reseñas propias. Sin
+// ninguna reseña real, o con un promedio inválido, no se muestra.
 export function shouldShowRating(disp) {
   if (!disp || disp.rating == null || !(disp.count > 0)) return false;
-  if (disp.source === "google") return true;
-  return disp.count >= 2;
+  const rating = Number(disp.rating);
+  return Number.isFinite(rating) && rating > 0 && rating <= 5;
 }
