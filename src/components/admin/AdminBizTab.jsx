@@ -527,7 +527,7 @@ export default function AdminBizTab({
                       </div>
                     </div>
                   </div>
-                  <FI label="Video Promocional (YouTube/TikTok)" field="video_url" src={bizForm} set={setBizForm} ph="https://youtube.com/watch?v=..." />
+                  <FI label="Video Promocional (Instagram va en la galería; YouTube/TikTok en Conoce el lugar; .mp4 en el encabezado)" field="video_url" src={bizForm} set={setBizForm} ph="https://www.instagram.com/reel/..." />
                 </>
               ) : (
                 <div>

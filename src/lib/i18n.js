@@ -986,6 +986,8 @@ export const TRANSLATIONS = {
     "detalle_galeria_foto_n_de_total": "Foto ${n} de ${total}",
     "detalle_galeria_foto_siguiente": "Foto siguiente",
     "detalle_galeria_fotos": "Galería de fotos",
+    "detalle_abrir_video_instagram": "Ver video de Instagram de {lugar}",
+    "detalle_video_instagram": "Video de Instagram",
     "detalle_galeria_pagina": "Página ${n}",
     "detalle_haz_pedido_en": "Haz tu pedido en",
     "detalle_horario": "Horario",

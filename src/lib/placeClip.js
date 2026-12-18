@@ -52,11 +52,15 @@ export function headerClipApplies(plan, url) {
   return clipSectionApplies(plan, url) && isDirectClipUrl(url);
 }
 
-// Embed (YouTube/TikTok/Instagram) en la sección «Conoce el lugar»:
-// plan de pago + video que NO es archivo directo (el directo ya va
-// en el encabezado, sin duplicarlo en la sección).
+// Embed (YouTube/TikTok) en la sección «Conoce el lugar»: plan de
+// pago + video que NO es archivo directo (el directo ya va en el
+// encabezado, sin duplicarlo en la sección). Instagram ya no va
+// aquí: desde el 17 dic 2026 el reel del campo «Video Promocional»
+// se muestra dentro de la galería (galleryVideo.js), sin sección
+// aparte ni duplicado.
 export function embedSectionApplies(plan, url) {
-  return clipSectionApplies(plan, url) && !isDirectClipUrl(url);
+  return clipSectionApplies(plan, url) && !isDirectClipUrl(url)
+    && !/instagram\.com\/(?:reel|reels|p|tv)\//i.test(url || '');
 }
 
 // No descargar ni reproducir solo cuando la conexión es lenta, hay
