@@ -22,6 +22,7 @@ import PlaceClip from '../components/detail/PlaceClip.jsx';
 import { headerClipApplies, embedSectionApplies } from '../lib/placeClip.js';
 import { detailThemeFor, detailFontFor, detailThemeBackground, detailThemeNoise } from '../lib/detailThemes.js';
 import GalleryLayout from '../components/detail/GalleryLayout.jsx';
+import { buildGalleryItems } from '../lib/galleryVideo.js';
 import TeamUpcomingGames from '../components/detail/JaguaresGames.jsx';
 import { upcomingTeamGames } from '../lib/teamGames.js';
 import { sb } from '../lib/supabase.js';
@@ -1007,15 +1008,20 @@ export default function DetailView() {
               registro con partidos de local futuros. */}
           <TeamUpcomingGames business={business} T={dT} events={events} onEventTap={handleEventTap} />
 
-          {/* Fotos */}
-          {business.photos?.length > 1 && (
-            <GalleryLayout 
-              photos={business.photos.slice(1)} 
-              T={dT} 
-              setShowGallery={setShowGallery} 
-              bizName={business.name}
-            />
-          )}
+          {/* Galería: fotos y, si el negocio de pago tiene reel de
+              Instagram guardado, su video como primera celda con play
+              que se reproduce en el visor (17 dic 2026). */}
+          {(() => {
+            const galleryItems = buildGalleryItems(business);
+            return galleryItems.length > 0 && (business.photos?.length > 1 || galleryItems[0]?.type === 'instagram') ? (
+              <GalleryLayout
+                photos={galleryItems}
+                T={dT}
+                setShowGallery={setShowGallery}
+                bizName={business.name}
+              />
+            ) : null;
+          })()}
 
                     {/* Franja del carrito (Sólo Premium, S7): lo único que
                         dejaba el BusinessStore incrustado — el menú en la

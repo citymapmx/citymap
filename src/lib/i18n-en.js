@@ -1005,6 +1005,8 @@ export const EN_TRANSLATIONS = {
     "detalle_galeria_foto_n_de_total": "Photo ${n} of ${total}",
     "detalle_galeria_foto_siguiente": "Next photo",
     "detalle_galeria_fotos": "Photo gallery",
+    "detalle_abrir_video_instagram": "Watch Instagram video of {lugar}",
+    "detalle_video_instagram": "Instagram video",
     "detalle_galeria_pagina": "Page ${n}",
     "detalle_haz_pedido_en": "Order from",
     "detalle_horario": "Hours",

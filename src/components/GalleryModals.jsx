@@ -4,6 +4,7 @@ import { useUIStore } from '../store/useUIStore.js';
 import { useTranslation } from '../hooks/useTranslation.js';
 import { useShallow } from 'zustand/react/shallow';
 import { parseMenuUrls } from '../lib/utils.js';
+import { buildGalleryItems } from '../lib/galleryVideo.js';
 
 const Gallery = lazy(() => import('./Gallery.jsx'));
 
@@ -15,7 +16,7 @@ export default function GalleryModals() {
     <>
       {/* Fullscreen Gallery Modal */}
       {showGallery !== false && (selected || selectedEvent) && (() => {
-        const galleryPhotos = selectedEvent && (selectedEvent.img_url || selectedEvent.img) ? [{ url: selectedEvent.img_url || selectedEvent.img, label: t('detalle_galeria_evento', 'Evento') }] : (selected?.photos?.length > 1 ? selected.photos.slice(1) : selected?.photos || []);
+        const galleryPhotos = selectedEvent && (selectedEvent.img_url || selectedEvent.img) ? [{ url: selectedEvent.img_url || selectedEvent.img, label: t('detalle_galeria_evento', 'Evento') }] : buildGalleryItems(selected);
         if (galleryPhotos.length === 0) return null;
         const initialIdx = typeof showGallery === "number" ? showGallery : 0;
         return <div style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 999999, background: "#000000", display: "flex", flexDirection: "column" }}>

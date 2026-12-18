@@ -44,7 +44,13 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
 
   const raw = photos?.[i] || photos?.[0];
   const p = typeof raw === 'string' ? { url: raw } : raw;
-  const loaded = loadedUrl === p?.url;
+  // Video de Instagram en la galería (17 dic 2026): cuenta como un
+  // elemento más; su iframe oficial carga solo cuando el visor llega
+  // a él (al tocar su celda o deslizar hasta él) y se desmonta al
+  // pasar a una foto, así se pausa solo. Sin autoplay de galería
+  // cuando hay video: no debe saltar a la foto a mitad del reel.
+  const isVideo = p?.type === 'instagram' && Boolean(p?.embedUrl);
+  const loaded = isVideo || loadedUrl === p?.url;
   const total = photos?.length || 0;
   const markManual = () => setManualPauseUntil(Date.now() + MANUAL_PAUSE_MS);
   const prev = () => { markManual(); setI(x => (x - 1 + total) % total); };
@@ -56,7 +62,7 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
   const photoUrl = p?.url;
   useEffect(() => {
     const outgoing = shownRef.current;
-    if (outgoing && photoUrl && outgoing !== photoUrl) setPrevUrl(outgoing);
+    if (outgoing && photoUrl && outgoing !== photoUrl && !isVideo) setPrevUrl(outgoing);
     shownRef.current = photoUrl;
   }, [photoUrl]);
   useEffect(() => {
@@ -76,7 +82,8 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
   // Avance automático cada 3 s. Depende de `i`: cada cambio de foto
   // reinicia el conteo; si el cambio fue manual, el siguiente avance
   // espera a que pase la pausa de 9 s desde el toque.
-  const canAutoplay = autoplay && total > 1 && !reduceMotion && !paused;
+  const hasVideo = (photos || []).some(ph => ph?.type === 'instagram');
+  const canAutoplay = autoplay && !hasVideo && total > 1 && !reduceMotion && !paused;
   useEffect(() => {
     if (!canAutoplay) return;
     const delay = Math.max(AUTOPLAY_MS, manualPauseUntil - Date.now());
@@ -84,7 +91,7 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
     return () => window.clearTimeout(t);
   }, [canAutoplay, i, total, manualPauseUntil]);
 
-  if (!p?.url) return (
+  if (!p?.url && !isVideo) return (
     <div style={{ height: h, background: bg, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12 }}>
       <Icon name="image" size={44} color="#283028" />
       <span style={{ fontSize: 13, color: "#8A9E96" }}>{translate('detalle_sin_fotografias', 'Sin fotografías')}</span>
@@ -117,6 +124,19 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
             style={{ position: "absolute", inset: 0, width: "100%", maxWidth: "none", height: "100%", objectFit: fit, objectPosition: "center", display: "block" }}
           />
         )}
+        {isVideo ? (
+          <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#000" }}>
+            <iframe
+              key={p.embedUrl}
+              src={p.embedUrl}
+              title={translate('detalle_video_instagram', 'Video de Instagram')}
+              loading="lazy"
+              style={{ width: "min(100%, calc((100dvh - 180px) * 0.5625))", height: "100%", maxHeight: "calc(100dvh - 180px)", aspectRatio: "9 / 16", border: "none", borderRadius: 12, background: "#000" }}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          </div>
+        ) : (
         <img
           key={p.url}
           src={isFullscreen ? p.url : getThumbUrl(p.url, 1200, 1000, fit)}
@@ -125,6 +145,7 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
           onLoad={() => setLoadedUrl(p.url)}
           style={{ width: "100%", maxWidth: "none", height: "100%", objectFit: fit, objectPosition: "center", display: "block", position: prevUrl ? "relative" : "static", opacity: loaded ? 1 : 0, transition: "opacity 0.6s ease-out" }}
         />
+        )}
 
         </div>
 
@@ -140,7 +161,7 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
           </button>
         </>}
         {/* Swipe */}
-        {total > 1 && <div style={{ position: "absolute", inset: 0, zIndex: 5 }} onTouchStart={e => e.currentTarget._sx = e.touches[0].clientX} onTouchEnd={e => { const dx = e.changedTouches[0].clientX - (e.currentTarget._sx || 0); if (Math.abs(dx) > 40) { dx < 0 ? next() : prev(); } }} />}
+        {total > 1 && !isVideo && <div style={{ position: "absolute", inset: 0, zIndex: 5 }} onTouchStart={e => e.currentTarget._sx = e.touches[0].clientX} onTouchEnd={e => { const dx = e.changedTouches[0].clientX - (e.currentTarget._sx || 0); if (Math.abs(dx) > 40) { dx < 0 ? next() : prev(); } }} />}
         {/* Puntos indicadores (demo #13): la foto activa es la píldora
             ancha; tocar un punto salta a esa foto y reinicia el conteo. */}
         {total > 1 && (
@@ -187,14 +208,22 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
                 opacity: j === i ? 1 : 0.75,
                 transition: "border-color 0.2s ease, opacity 0.2s ease",
                 background: "#222",
+                position: "relative",
               }}
             >
-              <img
-                src={getThumbUrl(typeof ph === "string" ? ph : ph.url, 120, 120, "cover")}
-                alt=""
-                loading="lazy"
-                style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-              />
+              {(typeof ph === "string" ? ph : ph.url) && (
+                <img
+                  src={getThumbUrl(typeof ph === "string" ? ph : ph.url, 120, 120, "cover")}
+                  alt=""
+                  loading="lazy"
+                  style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                />
+              )}
+              {ph?.type === 'instagram' && (
+                <span aria-hidden="true" style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.3)", color: "#fff" }}>
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
+                </span>
+              )}
             </div>
           ))}
         </div>
