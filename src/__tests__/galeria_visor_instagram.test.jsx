@@ -88,7 +88,7 @@ describe('visor de Instagram dentro de la galería (17 dic 2026, Marié)', () =>
     // para no encimarse con las miniaturas.
     expect(html).toContain('data-testid="instagram-embed-crop"');
     expect(html).toContain('overflow:hidden');
-    expect(html).toContain('width:min(100%, calc((100dvh - 190px) * 0.704))');
+    expect(html).toContain('width:min(100%, calc((100dvh - 130px) * 0.704))');
     expect(html).not.toContain('container-type');
     expect(html).not.toContain('cqw');
     expect(html).toContain('position:absolute');

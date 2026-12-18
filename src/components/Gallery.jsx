@@ -178,12 +178,16 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
              modo que su alto es 338 x escala y el pie empieza
              justo en su borde inferior, fuera, a cualquier
              escala. En pantallas más bajas el ancho se limita
-             por el alto disponible ((100dvh - 190px) x 238/338)
+             por el alto disponible ((100dvh - 130px) x 238/338)
              para no encimarse con las miniaturas, y el pie sigue
-             fuera. Cerrar, contador y flechas van encima (z 10),
+             fuera. La reserva es de solo 130 px (miniaturas 90 +
+             puntos y aire): en la app nativa el alto útil es
+             menor que en Safari y con 190 px de reserva el límite
+             por alto achicaba el video («en la app se ve todavía
+             más alejado», 18 dic). Cerrar, contador y flechas van encima (z 10),
              como sobre las fotos. */
           <div style={{ width: "100%", height: "100%", display: "flex", alignItems: isFullscreen ? "flex-start" : "center", justifyContent: "center", background: "#000" }}>
-            <div ref={cropRef} data-testid="instagram-embed-crop" style={{ width: "min(100%, calc((100dvh - 190px) * 0.704))", maxHeight: "100%", aspectRatio: "238 / 338", overflow: "hidden", background: "#000", position: "relative", marginTop: isFullscreen ? -84 : 0, flexShrink: 0 }}>
+            <div ref={cropRef} data-testid="instagram-embed-crop" style={{ width: "min(100%, calc((100dvh - 130px) * 0.704))", maxHeight: "100%", aspectRatio: "238 / 338", overflow: "hidden", background: "#000", position: "relative", marginTop: isFullscreen ? -84 : 0, flexShrink: 0 }}>
               <iframe
                 key={p.embedUrl}
                 src={p.embedUrl}
