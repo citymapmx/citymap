@@ -125,25 +125,33 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
           />
         )}
         {isVideo ? (
-          /* Recorte del marco de Instagram (17 dic 2026, captura SSAM):
-             el embed oficial trae encabezado con usuario/«Ver perfil»
-             (~56 px) y pie con «Ver más en Instagram», corazones y
-             Me gusta (~160 px); con el iframe a 9:16 el video quedaba
-             chico en el centro sobre blanco. El contenedor 9:16 con
-             overflow oculto muestra solo la zona del video: el iframe
-             se hace 216 px más alto (56 + 160) y se desplaza -56 px,
-             así encabezado y pie quedan fuera y el video llena el
-             visor. Los controles de reproducción/sonido viven dentro
-             de la zona del video, no en el marco recortado. */
-          <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#000" }}>
-            <div data-testid="instagram-embed-crop" style={{ width: "min(100%, calc((100dvh - 180px) * 0.5625))", maxHeight: "calc(100dvh - 180px)", aspectRatio: "9 / 16", overflow: "hidden", borderRadius: 12, background: "#000", position: "relative" }}>
+          /* Recorte del marco de Instagram (17 dic 2026, capturas de
+             Jonathan): el embed oficial trae encabezado con usuario/
+             «Ver perfil» (~56 px) y un pie blanco mucho más alto de
+             lo estimado: «Ver más en Instagram», corazones, Me gusta
+             y «Agrega un comentario…» suman ~1,1 veces el ancho del
+             iframe (en su captura, ~300 px de pie a 277 px de ancho;
+             con el recorte fijo de 160 px el pie seguía completo y
+             el embed achicaba el video para caber). Por eso el alto
+             extra del iframe es proporcional al ancho del contenedor
+             (115cqw de pie + 56 px de encabezado) y se desplaza
+             -56 px: encabezado y pie quedan fuera a cualquier ancho
+             y el video ocupa todo el contenedor 9:16. El contenedor
+             aprovecha casi todo el alto del visor (solo reserva las
+             miniaturas; sube sobre el hueco del botón cerrar, que
+             queda encima) para que el video se vea grande y sin
+             márgenes negros laterales grandes. Los controles de
+             reproducción/sonido viven dentro de la zona del video,
+             no en el marco recortado. */
+          <div style={{ width: "100%", height: "100%", display: "flex", alignItems: isFullscreen ? "flex-start" : "center", justifyContent: "center", background: "#000" }}>
+            <div data-testid="instagram-embed-crop" style={{ width: "min(100%, calc((100dvh - 96px) * 0.5625))", maxHeight: "calc(100dvh - 96px)", aspectRatio: "9 / 16", overflow: "hidden", borderRadius: 12, background: "#000", position: "relative", marginTop: isFullscreen ? -84 : 0, containerType: "inline-size" }}>
               <iframe
                 key={p.embedUrl}
                 src={p.embedUrl}
                 title={translate('detalle_video_instagram', 'Video de Instagram')}
                 loading="lazy"
                 scrolling="no"
-                style={{ width: "100%", height: "calc(100% + 216px)", border: "none", background: "#000", display: "block", transform: "translateY(-56px)" }}
+                style={{ width: "100%", height: "calc(100% + 56px + 115cqw)", border: "none", background: "#000", display: "block", transform: "translateY(-56px)" }}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
               />
