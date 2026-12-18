@@ -4,15 +4,17 @@
 // el visor de pantalla completa de la galería, sin salir de CityMap
 // y sin sección aparte.
 //
-// Reusa el campo que Jonathan ya conoce en Admin, «Video
-// Promocional» (video_url): si ahí hay un reel/post de Instagram,
-// va dentro de la galería en vez de la sección «Conoce el lugar»
-// (aclaración 17 dic 2026). Sin campo nuevo ni migración. Solo
+// Dos campos en Admin (opción A, 17 dic 2026): «Video Promocional»
+// (video_url) para el clip .mp4 del encabezado y YouTube/TikTok en
+// «Conoce el lugar», y «Reel de Instagram (galería)» guardado en
+// social_links.instagram_reel_url (JSONB existente, mismo patrón que
+// google_place_id: sin migración ni paso SQL). Así clip de
+// encabezado y reel de galería conviven. Compatibilidad: si el
+// campo nuevo está vacío pero video_url trae un reel de Instagram
+// (lo cargado con la #813), sigue mostrándose en la galería. Solo
 // planes de pago, como el resto de video en la ficha. El iframe
 // oficial carga solo cuando el visor llega a ese elemento (al tocar
-// la celda); antes, cero peso. Un clip nativo .mp4 sigue en el
-// encabezado y YouTube/TikTok siguen en «Conoce el lugar»: con un
-// solo campo, encabezado y reel de galería no conviven todavía.
+// la celda); antes, cero peso.
 
 const PAID_PLANS = ['pro', 'elite', 'fideliza', 'premium', 'destacado'];
 
@@ -46,7 +48,8 @@ export function buildGalleryItems(business) {
       return url ? { type: 'photo', url, alt: photo?.alt, label: photo?.label, width: photo?.width, height: photo?.height, photoIndex: index } : null;
     })
     .filter(Boolean);
-  const reelUrl = business?.video_url;
+  const nuevo = business?.social_links?.instagram_reel_url;
+  const reelUrl = instagramEmbedUrl(nuevo) ? nuevo : business?.video_url;
   if (galleryVideoApplies(business?.plan, reelUrl)) {
     const cover = photos.find(photo => (typeof photo === 'string' ? photo : photo?.url));
     const coverUrl = typeof cover === 'string' ? cover : cover?.url;

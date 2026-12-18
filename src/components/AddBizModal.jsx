@@ -231,6 +231,7 @@ export default function AddBizModal({
         tags: typeof addBizForm.tags === "string" ? addBizForm.tags.split(",").map(t => t.trim()).filter(Boolean) : addBizForm.tags,
         schedule: addBizForm.schedule || {},
         social_links: {
+          ...(existingBiz?.social_links || {}),
           facebook: addBizForm.facebook || null,
           instagram: addBizForm.instagram || null,
           tiktok: addBizForm.tiktok || null

@@ -158,9 +158,9 @@ describe('AdminBizTab: sin los 3 botones que Jonathan no usa', () => {
     expect(src).not.toContain('_new: true');
   });
 
-  it('el formulario de Menú del día sigue con su botón de guardar', () => {
-    expect(src).toContain('DailySpecialForm');
+  it('sin tarjeta de Menú del día (quitada 17 dic 2026); el listado sigue', () => {
+    expect(src).not.toContain('DailySpecialForm');
+    expect(src).not.toContain('Guardar especial de hoy');
     expect(src).toContain('Listado de negocios');
-    expect(read('../components/admin/DailySpecialForm.jsx')).toContain('Guardar especial de hoy');
   });
 });

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import GalleryLayout from '../components/detail/GalleryLayout.jsx';
 import Gallery from '../components/Gallery.jsx';
 import { instagramEmbedUrl, galleryVideoApplies, buildGalleryItems } from '../lib/galleryVideo.js';
-import { embedSectionApplies } from '../lib/placeClip.js';
+import { embedSectionApplies, headerClipApplies } from '../lib/placeClip.js';
 
 const T = { text: '#111', sub: '#666', border: '#ddd' };
 const photos = [0, 1, 2].map(i => ({ url: `https://example.supabase.co/storage/v1/object/public/media/photo-${i}.jpg` }));
@@ -85,14 +85,40 @@ describe('visor de Instagram dentro de la galería (17 dic 2026, Marié)', () =>
     expect(embedSectionApplies('fideliza', 'https://youtube.com/watch?v=x')).toBe(true);
   });
 
-  it('cableado: ficha y visor usan los mismos elementos; Admin reusa «Video Promocional»', () => {
+  it('dos campos conviven: clip .mp4 arriba y reel nuevo en galería', () => {
+    const b = biz({ video_url: 'https://x/clip.mp4', social_links: { instagram_reel_url: reel } });
+    expect(headerClipApplies(b.plan, b.video_url)).toBe(true);
+    const items = buildGalleryItems(b);
+    expect(items[0].type).toBe('instagram');
+    expect(items[0].embedUrl).toBe('https://www.instagram.com/p/DhECqnvPwkI/embed/');
+  });
+
+  it('compatibilidad #813: campo nuevo vacío y reel en video_url sigue en galería', () => {
+    for (const social_links of [undefined, {}, { instagram_reel_url: '' }, { instagram_reel_url: null }]) {
+      expect(buildGalleryItems(biz({ social_links }))[0].type).toBe('instagram');
+    }
+    // El campo nuevo manda sobre un reel viejo en video_url.
+    const otro = 'https://www.instagram.com/reel/OTRO123/';
+    expect(buildGalleryItems(biz({ social_links: { instagram_reel_url: otro } }))[0].embedUrl)
+      .toBe('https://www.instagram.com/p/OTRO123/embed/');
+    // Free con campo nuevo tampoco gana visor.
+    expect(buildGalleryItems(biz({ plan: 'free', video_url: null, social_links: { instagram_reel_url: reel } }))
+      .some(i => i.type === 'instagram')).toBe(false);
+  });
+
+  it('cableado: ficha y visor usan los mismos elementos; Admin tiene los dos campos', () => {
     const detail = fs.readFileSync(new URL('../views/DetailView.jsx', import.meta.url), 'utf8');
     const modals = fs.readFileSync(new URL('../components/GalleryModals.jsx', import.meta.url), 'utf8');
     const admin = fs.readFileSync(new URL('../components/admin/AdminBizTab.jsx', import.meta.url), 'utf8');
     expect(detail).toContain('buildGalleryItems(business)');
     expect(modals).toContain('buildGalleryItems(selected)');
-    expect(admin).toContain('Video Promocional (Instagram va en la galería');
+    expect(admin).toContain('Video Promocional (.mp4 va en el encabezado; YouTube/TikTok en Conoce el lugar)');
     expect(admin).toContain('field="video_url"');
-    expect(admin).not.toContain('instagram_reel_url');
+    expect(admin).toContain('Reel de Instagram (galería)');
+    expect(admin).toContain('social_links: { ...f.social_links, instagram_reel_url:');
+    expect(admin).toContain('social_links: bizForm.social_links || {}');
+    expect(admin).not.toContain('DailySpecialForm');
+    const add = fs.readFileSync(new URL('../components/AddBizModal.jsx', import.meta.url), 'utf8');
+    expect(add).toContain('...(existingBiz?.social_links || {})');
   });
 });

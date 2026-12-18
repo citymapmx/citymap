@@ -7,7 +7,6 @@ import BookingManager from '../BookingManager';
 import FI from './FI';
 import { PLAN_META } from '../../lib/constants';
 import { sb, cloudDeleteBatch } from '../../lib/supabase';
-import DailySpecialForm from './DailySpecialForm.jsx';
 import { createSlug } from "../../lib/utils";
 import { normalizeSchedule } from '../../lib/scheduleFormat.js';
 import { useGMaps } from "../GMap.jsx";
@@ -291,8 +290,6 @@ export default function AdminBizTab({
   return (
     <>
       {!bizForm && <div>
-        {/* ─ MENÚ DEL DÍA (8 dic 2026, idea 4) ─ */}
-        <DailySpecialForm data={data} onToast={onToast} />
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 8 }}>
           <span className="text-sm" style={{ fontWeight: 600, color: "#71717A" }}>Listado de negocios</span>
           <button onClick={resenasGoogleFiltrados} disabled={!googleEnabled} title="Busca el Place ID y actualiza la calificación de Google solo de los negocios filtrados (1 a 20); ningún otro negocio se consulta" style={{ background: "#fff", color: googleEnabled ? "#1A7A5E" : "#9CA3AF", border: `1.5px solid ${googleEnabled ? "#1A7A5E" : "#E4E8E4"}`, borderRadius: 10, padding: "9px 14px", fontWeight: 700, fontSize: 13, cursor: googleRunning ? "wait" : googleEnabled ? "pointer" : "not-allowed", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 5, opacity: googleEnabled || googleRunning ? 1 : 0.7 }}><Icon name="star" size={14} color={googleEnabled ? "#1A7A5E" : "#9CA3AF"} /> {googleRunning ? "Consultando a Google…" : `Reseñas Google (filtrados${googleTargets ? `: ${googleTargets.length > 20 ? "20+" : googleTargets.length}` : ""})`}</button>
@@ -527,7 +524,12 @@ export default function AdminBizTab({
                       </div>
                     </div>
                   </div>
-                  <FI label="Video Promocional (Instagram va en la galería; YouTube/TikTok en Conoce el lugar; .mp4 en el encabezado)" field="video_url" src={bizForm} set={setBizForm} ph="https://www.instagram.com/reel/..." />
+                  <FI label="Video Promocional (.mp4 va en el encabezado; YouTube/TikTok en Conoce el lugar)" field="video_url" src={bizForm} set={setBizForm} ph="https://.../clip.mp4" />
+                  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                    <label className="text-xs" style={{ fontWeight: 700, color: "#71717A", textTransform: "uppercase", letterSpacing: .8 }}>Reel de Instagram (galería)</label>
+                    <input type="text" value={bizForm.social_links?.instagram_reel_url || ""} placeholder="https://www.instagram.com/reel/..." onChange={e => setBizForm(f => ({ ...f, social_links: { ...f.social_links, instagram_reel_url: e.target.value.trim() || null } }))} style={{ padding: "11px 14px", border: "1.5px solid #E4E4E7", borderRadius: 10, fontSize: 16, color: "#18181B", background: "#fff", fontFamily: "inherit", width: "100%", boxSizing: "border-box" }} />
+                    <span className="text-xs" style={{ color: "#9CA3AF" }}>Se muestra dentro de la galería de fotos y convive con el clip del encabezado.</span>
+                  </div>
                 </>
               ) : (
                 <div>

@@ -64,13 +64,10 @@ describe('desperdicio tanda 2: red y batería', () => {
     expect(chat).toContain('if (likesSig !== likesSigRef.current)');
   });
 
-  it('menú del día: ciudad filtrada en servidor y consulta deduplicada', () => {
-    const specials = read('../components/home/DailySpecialsSection.jsx');
-    expect(specials).toContain('businesses.city_slug=eq.');
-    expect(specials).toContain('businesses!inner');
-    expect(specials).toContain('inFlightSpecials');
-    // El filtro en cliente se queda como red de seguridad.
-    expect(specials).toContain('r.business.city_slug === activeCity');
+  it('menú del día quitado (17 dic 2026): el inicio ya no lo consulta', () => {
+    const home = read('../views/HomeView.jsx');
+    expect(home).not.toContain('DailySpecialsSection');
+    expect(home).not.toContain('daily_specials');
   });
 
   it('pollings con tope: GIS y token OAuth no corren para siempre', () => {
