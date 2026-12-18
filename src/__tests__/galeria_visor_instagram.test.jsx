@@ -68,6 +68,13 @@ describe('visor de Instagram dentro de la galería (17 dic 2026, Marié)', () =>
     expect(html).toContain('<iframe');
     expect(html).toContain('src="https://www.instagram.com/p/DhECqnvPwkI/embed/"');
     expect(html).toContain('aspect-ratio:9 / 16');
+    // Recorte del marco blanco de Instagram: contenedor con overflow
+    // oculto, iframe 216 px más alto desplazado -56 px (encabezado y
+    // pie fuera, video grande).
+    expect(html).toContain('data-testid="instagram-embed-crop"');
+    expect(html).toContain('overflow:hidden');
+    expect(html).toContain('height:calc(100% + 216px)');
+    expect(html).toContain('transform:translateY(-56px)');
     expect(html).toContain('1 / 3'); // contador: video + 2 fotos
   });
 

@@ -125,16 +125,29 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
           />
         )}
         {isVideo ? (
+          /* Recorte del marco de Instagram (17 dic 2026, captura SSAM):
+             el embed oficial trae encabezado con usuario/«Ver perfil»
+             (~56 px) y pie con «Ver más en Instagram», corazones y
+             Me gusta (~160 px); con el iframe a 9:16 el video quedaba
+             chico en el centro sobre blanco. El contenedor 9:16 con
+             overflow oculto muestra solo la zona del video: el iframe
+             se hace 216 px más alto (56 + 160) y se desplaza -56 px,
+             así encabezado y pie quedan fuera y el video llena el
+             visor. Los controles de reproducción/sonido viven dentro
+             de la zona del video, no en el marco recortado. */
           <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#000" }}>
-            <iframe
-              key={p.embedUrl}
-              src={p.embedUrl}
-              title={translate('detalle_video_instagram', 'Video de Instagram')}
-              loading="lazy"
-              style={{ width: "min(100%, calc((100dvh - 180px) * 0.5625))", height: "100%", maxHeight: "calc(100dvh - 180px)", aspectRatio: "9 / 16", border: "none", borderRadius: 12, background: "#000" }}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-            />
+            <div data-testid="instagram-embed-crop" style={{ width: "min(100%, calc((100dvh - 180px) * 0.5625))", maxHeight: "calc(100dvh - 180px)", aspectRatio: "9 / 16", overflow: "hidden", borderRadius: 12, background: "#000", position: "relative" }}>
+              <iframe
+                key={p.embedUrl}
+                src={p.embedUrl}
+                title={translate('detalle_video_instagram', 'Video de Instagram')}
+                loading="lazy"
+                scrolling="no"
+                style={{ width: "100%", height: "calc(100% + 216px)", border: "none", background: "#000", display: "block", transform: "translateY(-56px)" }}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
           </div>
         ) : (
         <img
