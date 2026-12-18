@@ -132,11 +132,21 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
              y «Agrega un comentario…» suman ~1,1 veces el ancho del
              iframe (en su captura, ~300 px de pie a 277 px de ancho;
              con el recorte fijo de 160 px el pie seguía completo y
-             el embed achicaba el video para caber). Por eso el alto
-             extra del iframe es proporcional al ancho del contenedor
-             (115cqw de pie + 56 px de encabezado) y se desplaza
-             -56 px: encabezado y pie quedan fuera a cualquier ancho
-             y el video ocupa todo el contenedor 9:16. El contenedor
+             el embed achicaba el video para caber). El arreglo
+             proporcional con cqw tampoco funcionó en su iPhone
+             (captura 12:03, 18 dic): el video sí se amplió pero el
+             pie seguía completo, porque el iframe en flujo normal
+             empuja la altura del contenedor — aspect-ratio solo da
+             la altura preferida, no una cerrada, y overflow hidden
+             no impide que la caja crezca con su contenido — así que
+             el pie cabía dentro de la caja crecida. Por eso el
+             iframe va en posición absoluta, fuera del flujo: el
+             contenedor 9:16 manda y el iframe, más alto que él
+             (encabezado 56 px + video + pie de ~115 % del ancho,
+             que en un contenedor 9:16 equivale a 64,6875 % de su
+             altura), se desplaza -56 px y encabezado y pie quedan
+             fuera sí o sí, sin depender de cqw/container queries.
+             El contenedor
              aprovecha casi todo el alto del visor (solo reserva las
              miniaturas; sube sobre el hueco del botón cerrar, que
              queda encima) para que el video se vea grande y sin
@@ -144,14 +154,14 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
              reproducción/sonido viven dentro de la zona del video,
              no en el marco recortado. */
           <div style={{ width: "100%", height: "100%", display: "flex", alignItems: isFullscreen ? "flex-start" : "center", justifyContent: "center", background: "#000" }}>
-            <div data-testid="instagram-embed-crop" style={{ width: "min(100%, calc((100dvh - 96px) * 0.5625))", maxHeight: "calc(100dvh - 96px)", aspectRatio: "9 / 16", overflow: "hidden", borderRadius: 12, background: "#000", position: "relative", marginTop: isFullscreen ? -84 : 0, containerType: "inline-size" }}>
+            <div data-testid="instagram-embed-crop" style={{ width: "min(100%, calc((100dvh - 96px) * 0.5625))", maxHeight: "calc(100dvh - 96px)", aspectRatio: "9 / 16", overflow: "hidden", borderRadius: 12, background: "#000", position: "relative", marginTop: isFullscreen ? -84 : 0, flexShrink: 0 }}>
               <iframe
                 key={p.embedUrl}
                 src={p.embedUrl}
                 title={translate('detalle_video_instagram', 'Video de Instagram')}
                 loading="lazy"
                 scrolling="no"
-                style={{ width: "100%", height: "calc(100% + 56px + 115cqw)", border: "none", background: "#000", display: "block", transform: "translateY(-56px)" }}
+                style={{ position: "absolute", left: 0, top: -56, width: "100%", height: "calc(164.6875% + 56px)", border: "none", background: "#000", display: "block" }}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
               />
