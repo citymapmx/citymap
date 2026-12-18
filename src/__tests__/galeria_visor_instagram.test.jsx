@@ -88,7 +88,13 @@ describe('visor de Instagram dentro de la galería (17 dic 2026, Marié)', () =>
     // para no encimarse con las miniaturas.
     expect(html).toContain('data-testid="instagram-embed-crop"');
     expect(html).toContain('overflow:hidden');
-    expect(html).toContain('width:min(100%, calc((100dvh - 130px) * 0.704))');
+    expect(html).toContain('width:min(100%, calc((100dvh - 207px) * 0.704))');
+    // Alineado con las fotos (capturas 18 dic): foto en y=179 CSS,
+    // video en y=90 por el marginTop -84 que subía sobre el margen
+    // superior de 90 px del visor. Sin desplazamiento negativo y
+    // con 5 px, el video empieza a la misma altura que la foto.
+    expect(html).toContain('margin-top:5px');
+    expect(html).not.toContain('margin-top:-84px');
     expect(html).not.toContain('container-type');
     expect(html).not.toContain('cqw');
     expect(html).toContain('position:absolute');

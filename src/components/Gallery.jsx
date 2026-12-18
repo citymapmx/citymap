@@ -178,16 +178,22 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
              modo que su alto es 338 x escala y el pie empieza
              justo en su borde inferior, fuera, a cualquier
              escala. En pantallas más bajas el ancho se limita
-             por el alto disponible ((100dvh - 130px) x 238/338)
+             por el alto disponible ((100dvh - 207px) x 238/338)
              para no encimarse con las miniaturas, y el pie sigue
-             fuera. La reserva es de solo 130 px (miniaturas 90 +
-             puntos y aire): en la app nativa el alto útil es
-             menor que en Safari y con 190 px de reserva el límite
-             por alto achicaba el video («en la app se ve todavía
-             más alejado», 18 dic). Cerrar, contador y flechas van encima (z 10),
+             fuera. La reserva cubre el margen superior del visor
+             (90 px), las miniaturas (88 px), los puntos y aire.
+             Alineación con las fotos (capturas 18 dic, iPhone
+             390x844): la foto empieza en y=179 CSS y el video
+             empezaba en y=90, pegado arriba bajo el botón X,
+             porque el contenedor subía con marginTop -84 sobre
+             el margen superior de 90 px del visor. Sin ese
+             desplazamiento negativo y con 5 px extra, el video
+             empieza en y=179, a la misma altura que la foto, y
+             termina en y=733, antes de las miniaturas (y=766).
+             Cerrar, contador y flechas van encima (z 10),
              como sobre las fotos. */
           <div style={{ width: "100%", height: "100%", display: "flex", alignItems: isFullscreen ? "flex-start" : "center", justifyContent: "center", background: "#000" }}>
-            <div ref={cropRef} data-testid="instagram-embed-crop" style={{ width: "min(100%, calc((100dvh - 130px) * 0.704))", maxHeight: "100%", aspectRatio: "238 / 338", overflow: "hidden", background: "#000", position: "relative", marginTop: isFullscreen ? -84 : 0, flexShrink: 0 }}>
+            <div ref={cropRef} data-testid="instagram-embed-crop" style={{ width: "min(100%, calc((100dvh - 207px) * 0.704))", maxHeight: "100%", aspectRatio: "238 / 338", overflow: "hidden", background: "#000", position: "relative", marginTop: isFullscreen ? 5 : 0, flexShrink: 0 }}>
               <iframe
                 key={p.embedUrl}
                 src={p.embedUrl}
