@@ -144,12 +144,18 @@ const pin = (id, city = 'tepic') => ({
 });
 
 describe('TTL por sección (opción B)', () => {
-  it('ciudad 6 h, ficha 1 h, menú 30 min, precios 24 h, ratings 7 días', () => {
+  it('ciudad 6 h, ficha 1 min, menú 30 min, precios 24 h, ratings 7 días', () => {
     expect(CITY_PINS_CACHE_TTL_MS).toBe(6 * H);
-    expect(BIZ_DETAIL_CACHE_TTL_MS).toBe(1 * H);
+    expect(BIZ_DETAIL_CACHE_TTL_MS).toBe(60 * 1000);
     expect(MENU_CACHE_TTL_MS).toBe(30 * 60 * 1000);
     expect(MENU_PRICE_RANGES_REVALIDATE_MS).toBe(24 * H);
     expect(GOOGLE_RATINGS_CACHE_TTL_MS).toBe(7 * 24 * H);
+  });
+
+  it('caso Tela: ficha guardada hace 2 min revalida al abrir; hace 30 s no repite', () => {
+    const now = Date.now();
+    expect(isSavedAtFresh(now - 2 * 60 * 1000, now, BIZ_DETAIL_CACHE_TTL_MS)).toBe(false);
+    expect(isSavedAtFresh(now - 30 * 1000, now, BIZ_DETAIL_CACHE_TTL_MS)).toBe(true);
   });
 
   it('sin sello no hay frescura; sello futuro lejano tampoco', () => {
@@ -471,7 +477,7 @@ describe('precios del carrusel: no revalidar la consulta cara sin necesidad', ()
 });
 
 describe('cableado SWR: ficha, menú y enlace directo pintan lo guardado', () => {
-  it('DetailView: initialData de la ficha guardada con su sello y TTL 1 h', () => {
+  it('DetailView: initialData de la ficha guardada con su sello y revalidación a 1 min', () => {
     const src = read('../views/DetailView.jsx');
     expect(src).toContain('readBizCacheEntry(selectedId)');
     expect(src).toContain('mergeCachedBusiness(selected, cachedBizEntry.data)');

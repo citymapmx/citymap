@@ -828,9 +828,12 @@ useEffect(() => {
           try {
             // Opción B (13 dic 2026): si la ficha ya está guardada en
             // el teléfono, se pinta al instante sin esperar a la red
-            // (sin pantalla de carga teniendo datos). Fresca (<1 h)
-            // ni se pide; vieja se refresca por detrás sin bloquear
-            // el arranque, y si la red falla se queda lo guardado.
+            // (sin pantalla de carga teniendo datos). Fresca (<1 min,
+            // ventana anti-repetición desde el 18 dic 2026, caso
+            // Tela) ni se pide; con más de 1 min se refresca por
+            // detrás sin bloquear el arranque y la ficha se actualiza
+            // sola si cambió foto/logo/horario, y si la red falla se
+            // queda lo guardado.
             const deepCity = initialParams.current.citySlugIsDefault ? null : initialParams.current.citySlug;
             const shortSlug = deepCity && urlB.startsWith(`${deepCity}-`) ? urlB.slice(deepCity.length + 1) : null;
             const cachedEntry = isUUID

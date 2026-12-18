@@ -44,6 +44,49 @@ describe('visor de Instagram dentro de la galería (17 dic 2026, Marié)', () =>
     }
   });
 
+  it('una sola foto con video: la galería queda solo con la celda de video (caso Tela)', () => {
+    const items = buildGalleryItems(biz({ photos: [photos[0]] }));
+    expect(items).toHaveLength(1);
+    expect(items[0].type).toBe('instagram');
+    expect(items[0].url).toBe(photos[0].url); // miniatura: la portada
+    // La parrilla muestra una sola celda, con play, sin repetir la foto.
+    const html = renderToStaticMarkup(
+      <GalleryLayout photos={items} T={T} bizName="Tela" setShowGallery={() => {}} />,
+    );
+    expect(html.match(/class="business-photo-button"/g)).toHaveLength(1);
+    expect(html).toContain('business-photo-play');
+    // Y el visor abre en el video, sin contador de un segundo
+    // elemento que ya no existe.
+    const viewer = renderToStaticMarkup(
+      <Gallery photos={items} initialIndex={0} h="100dvh" fit="contain" />,
+    );
+    expect(viewer).toContain('<iframe');
+    expect(viewer).not.toContain('1 / 2');
+  });
+
+  it('miniatura: la portada real guardada del reel manda sobre la primera foto', () => {
+    const thumb = 'https://example.supabase.co/storage/v1/object/public/media/cityguide/reel-portadas/tepic-tela-DfVXNatSUD8.webp';
+    const items = buildGalleryItems(biz({
+      photos: [photos[0]],
+      social_links: { instagram_reel_url: reel, instagram_reel_thumbnail_url: thumb },
+    }));
+    expect(items).toHaveLength(1);
+    expect(items[0].url).toBe(thumb);
+    // Sin portada guardada, respaldo a la primera foto.
+    const sinThumb = buildGalleryItems(biz({ photos: [photos[0]] }));
+    expect(sinThumb[0].url).toBe(photos[0].url);
+  });
+
+  it('una sola foto sin video: sin elementos, la sección no se muestra', () => {
+    expect(buildGalleryItems(biz({ photos: [photos[0]], video_url: null }))).toEqual([]);
+    expect(buildGalleryItems(biz({ photos: [], video_url: null }))).toEqual([]);
+  });
+
+  it('dos fotos: la portada no se repite y la segunda sí sale, como antes', () => {
+    const items = buildGalleryItems(biz({ photos: photos.slice(0, 2), video_url: null }));
+    expect(items.map(i => i.url)).toEqual([photos[1].url]);
+  });
+
   it('primera celda de la parrilla con play, sin iframe hasta tocar', () => {
     const html = renderToStaticMarkup(
       <GalleryLayout photos={buildGalleryItems(biz())} T={T} bizName="Marié Restaurante" setShowGallery={() => {}} />,
@@ -154,7 +197,11 @@ describe('visor de Instagram dentro de la galería (17 dic 2026, Marié)', () =>
     expect(admin).toContain('field="video_url"');
     expect(admin).toContain('Reel de Instagram (galería)');
     expect(admin).toContain('social_links: { ...f.social_links, instagram_reel_url:');
-    expect(admin).toContain('social_links: bizForm.social_links || {}');
+    // Al guardar se obtiene la portada real del reel y se sube a
+    // Storage; el payload lleva socialLinks ya con la miniatura.
+    expect(admin).toContain('social_links: socialLinks,');
+    expect(admin).toContain('instagram_reel_thumbnail_url');
+    expect(admin).toContain('action=instagram-thumb');
     expect(admin).not.toContain('DailySpecialForm');
     const add = fs.readFileSync(new URL('../components/AddBizModal.jsx', import.meta.url), 'utf8');
     expect(add).toContain('...(existingBiz?.social_links || {})');

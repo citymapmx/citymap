@@ -6,7 +6,8 @@ import MenuManager from '../MenuManager';
 import BookingManager from '../BookingManager';
 import FI from './FI';
 import { PLAN_META } from '../../lib/constants';
-import { sb, cloudDeleteBatch } from '../../lib/supabase';
+import { sb, cloudDeleteBatch, cloudUpload } from '../../lib/supabase';
+import { instagramReelCode } from '../../lib/galleryVideo.js';
 import { createSlug } from "../../lib/utils";
 import { normalizeSchedule } from '../../lib/scheduleFormat.js';
 import { useGMaps } from "../GMap.jsx";
@@ -152,6 +153,40 @@ export default function AdminBizTab({
         return isNaN(num) ? null : num;
       };
 
+      // Portada real del reel de galería (18 dic 2026): si hay reel
+      // y su portada guardada no es de ese código, se obtiene la
+      // imagen real, se sube a Storage (la URL firmada de Instagram
+      // caduca, no se guarda tal cual) y queda en
+      // social_links.instagram_reel_thumbnail_url. Todo con red de
+      // seguridad: si algo falla, se guarda igual y la miniatura
+      // cae a la primera foto como antes. Sin reel, se limpia.
+      const socialLinks = { ...(bizForm.social_links || {}) };
+      const reelCode = instagramReelCode(socialLinks.instagram_reel_url);
+      if (!reelCode) {
+        socialLinks.instagram_reel_thumbnail_url = null;
+        socialLinks.instagram_reel_thumbnail_code = null;
+      } else if (socialLinks.instagram_reel_thumbnail_code !== reelCode || !socialLinks.instagram_reel_thumbnail_url) {
+        try {
+          const apiBase = window.location.hostname === 'citymap.mx' || window.location.hostname === 'www.citymap.mx' ? '' : 'https://citymap.mx';
+          const thumbRes = await fetch(`${apiBase}/api/tiktok-resolve?action=instagram-thumb&code=${encodeURIComponent(reelCode)}`);
+          const thumbData = thumbRes.ok ? await thumbRes.json() : null;
+          if (thumbData?.thumbnailUrl) {
+            const imgRes = await fetch(thumbData.thumbnailUrl);
+            if (imgRes.ok) {
+              const blob = await imgRes.blob();
+              if (blob.size > 0 && blob.type.startsWith('image/')) {
+                const ext = blob.type.includes('png') ? 'png' : 'jpg';
+                const file = new File([blob], `reel-portada-${reelCode}.${ext}`, { type: blob.type });
+                socialLinks.instagram_reel_thumbnail_url = await cloudUpload(file, () => {}, 'cityguide/reel-portadas');
+                socialLinks.instagram_reel_thumbnail_code = reelCode;
+              }
+            }
+          }
+        } catch {
+          // Sin portada: la galería usa la primera foto, como antes.
+        }
+      }
+
       const payload = {
         category: bizForm.category, name: bizForm.name, slug: newSlug, emoji: bizForm.emoji || null,
         type: bizForm.type, tagline: bizForm.tagline, schedule: normalizedSchedule, address: bizForm.address,
@@ -159,7 +194,7 @@ export default function AdminBizTab({
         whatsapp: bizForm.whatsapp, website: bizForm.website, video_url: bizForm.video_url || null,
         logo_url: bizForm.logo_url || null, hours: bizForm.hours, tags, description: bizForm.description,
         open: bizForm.open, plan: bizForm.plan || "free",
-        status: bizForm.status || "pending", photos: bizForm.photos || [], social_links: bizForm.social_links || {},
+        status: bizForm.status || "pending", photos: bizForm.photos || [], social_links: socialLinks,
         menu_pdf_url: bizForm.menu_pdf_url || null, hide_location: bizForm.hide_location || false,
         banner_url: bizForm.banner_url || null,
         mercado_libre_nickname: bizForm.mercado_libre_nickname || null,
@@ -528,7 +563,7 @@ export default function AdminBizTab({
                   <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                     <label className="text-xs" style={{ fontWeight: 700, color: "#71717A", textTransform: "uppercase", letterSpacing: .8 }}>Reel de Instagram (galería)</label>
                     <input type="text" value={bizForm.social_links?.instagram_reel_url || ""} placeholder="https://www.instagram.com/reel/..." onChange={e => setBizForm(f => ({ ...f, social_links: { ...f.social_links, instagram_reel_url: e.target.value.trim() || null } }))} style={{ padding: "11px 14px", border: "1.5px solid #E4E4E7", borderRadius: 10, fontSize: 16, color: "#18181B", background: "#fff", fontFamily: "inherit", width: "100%", boxSizing: "border-box" }} />
-                    <span className="text-xs" style={{ color: "#9CA3AF" }}>Se muestra dentro de la galería de fotos y convive con el clip del encabezado.</span>
+                    <span className="text-xs" style={{ color: "#9CA3AF" }}>Se muestra dentro de la galería de fotos y convive con el clip del encabezado. Al guardar se obtiene la portada real del reel para la miniatura.</span>
                   </div>
                 </>
               ) : (
