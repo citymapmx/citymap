@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import Icon from "./ui/Icon.jsx";
 import { getThumbUrl } from "../lib/utils.js";
 import { prefersReducedMotion } from "../lib/smoothScroll.js";
@@ -31,6 +31,14 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
   const [prevUrl, setPrevUrl] = useState(null);
   const shownRef = useRef(null);
   const thumbsRef = useRef(null);
+  // Escala del embed de Instagram según el ancho real del visor
+  // (ver geometría medida abajo): el contenido del reel mide
+  // ~238 px dentro del iframe de 340, así que escala = ancho/238
+  // lo hace llenar el visor como las fotos. 1,64 es el valor de
+  // un iPhone de 390 px, para que el primer pintado ya nazca
+  // cerca; ResizeObserver lo deja exacto en cada pantalla.
+  const cropRef = useRef(null);
+  const [embedScale, setEmbedScale] = useState(1.64);
   const isFullscreen = h === "100dvh";
   const reduceMotion = prefersReducedMotion();
 
@@ -50,6 +58,21 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
   // pasar a una foto, así se pausa solo. Sin autoplay de galería
   // cuando hay video: no debe saltar a la foto a mitad del reel.
   const isVideo = p?.type === 'instagram' && Boolean(p?.embedUrl);
+  // Mide el contenedor del recorte y escala el embed para que el
+  // contenido del reel (~238 px internos) llene su ancho.
+  useLayoutEffect(() => {
+    if (!isVideo || !cropRef.current) return;
+    const el = cropRef.current;
+    const apply = () => {
+      const w = el.getBoundingClientRect().width;
+      if (w > 0) setEmbedScale(w / 238);
+    };
+    apply();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(apply);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isVideo]);
   const loaded = isVideo || loadedUrl === p?.url;
   const total = photos?.length || 0;
   const markManual = () => setManualPauseUntil(Date.now() + MANUAL_PAUSE_MS);
@@ -141,26 +164,33 @@ export default function Gallery({ photos, h = 320, fit = "cover", bg = "#111", i
              #816; «sigue igual» tras #816). La salida es replicar
              la geometría medida y escalarla: iframe fijo de
              340x1100 px (mismo ancho y alto holgado de la captura,
-             para que Instagram pinte igual), escalado 1,3x con
-             transform (no altera el layout interno), desplazado
-             -73 px (encabezado de 56 px x 1,3). El área de video
-             queda de 338 x 1,3 = 439 px de alto y el contenedor
-             mide exactamente eso (340x439, aspect-ratio
-             340 / 439): el pie empieza en el borde inferior del
-             contenedor y queda fuera. El video se ve de ~309 px
-             de ancho en vez de 238. En pantallas más bajas el
-             ancho se limita por el alto disponible y el pie sigue
-             fuera (se recorta algo de abajo del video, nunca se
-             ve el marco). */
+             para que Instagram pinte igual), escalado con
+             transform (no altera el layout interno) y desplazado
+             hacia arriba el encabezado de 56 px ya escalado.
+             #817 escaló 1,3x y el marco blanco desapareció
+             («Excelente», captura Donatella), pero el video quedó
+             de ~309 px con márgenes negros y Jonathan pidió la
+             medida de las fotos. Ahora la escala se mide del
+             ancho real del contenedor: escala = ancho / 238 (el
+             contenido interno del reel), así el video llena todo
+             el ancho del visor. El contenedor guarda la
+             proporción del área de video medida (238 / 338), de
+             modo que su alto es 338 x escala y el pie empieza
+             justo en su borde inferior, fuera, a cualquier
+             escala. En pantallas más bajas el ancho se limita
+             por el alto disponible ((100dvh - 190px) x 238/338)
+             para no encimarse con las miniaturas, y el pie sigue
+             fuera. Cerrar, contador y flechas van encima (z 10),
+             como sobre las fotos. */
           <div style={{ width: "100%", height: "100%", display: "flex", alignItems: isFullscreen ? "flex-start" : "center", justifyContent: "center", background: "#000" }}>
-            <div data-testid="instagram-embed-crop" style={{ width: "min(100%, 340px, calc((100dvh - 190px) * 0.775))", maxHeight: "100%", aspectRatio: "340 / 439", overflow: "hidden", borderRadius: 12, background: "#000", position: "relative", marginTop: isFullscreen ? -84 : 0, flexShrink: 0 }}>
+            <div ref={cropRef} data-testid="instagram-embed-crop" style={{ width: "min(100%, calc((100dvh - 190px) * 0.704))", maxHeight: "100%", aspectRatio: "238 / 338", overflow: "hidden", background: "#000", position: "relative", marginTop: isFullscreen ? -84 : 0, flexShrink: 0 }}>
               <iframe
                 key={p.embedUrl}
                 src={p.embedUrl}
                 title={translate('detalle_video_instagram', 'Video de Instagram')}
                 loading="lazy"
                 scrolling="no"
-                style={{ position: "absolute", left: "50%", top: -73, width: 340, height: 1100, marginLeft: -170, transform: "scale(1.3)", transformOrigin: "top center", border: "none", background: "#000", display: "block" }}
+                style={{ position: "absolute", left: "50%", top: Math.round(-56 * embedScale), width: 340, height: 1100, marginLeft: -170, transform: `scale(${embedScale})`, transformOrigin: "top center", border: "none", background: "#000", display: "block" }}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
               />
