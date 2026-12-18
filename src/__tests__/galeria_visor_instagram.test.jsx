@@ -67,24 +67,26 @@ describe('visor de Instagram dentro de la galería (17 dic 2026, Marié)', () =>
     );
     expect(html).toContain('<iframe');
     expect(html).toContain('src="https://www.instagram.com/p/DhECqnvPwkI/embed/"');
-    expect(html).toContain('aspect-ratio:9 / 16');
-    // Recorte del marco blanco de Instagram: contenedor 9:16 con
-    // overflow oculto que aprovecha casi todo el alto del visor
-    // (solo reserva miniaturas) e iframe ABSOLUTO, fuera del flujo,
-    // para que no empuje la altura del contenedor (aspect-ratio es
-    // altura preferida, no cerrada: con el iframe en flujo el pie
-    // blanco seguía completo en el iPhone de Jonathan, 18 dic).
-    // Alto del iframe = encabezado 56 px + video (100 % del alto
-    // del contenedor) + pie ~115 % del ancho = 64,6875 % del alto
-    // en 9:16; top -56 px deja encabezado y pie fuera. Sin cqw.
+    expect(html).toContain('aspect-ratio:340 / 439');
+    // Recorte del marco blanco, geometría medida en las capturas
+    // del iPhone de Jonathan (18 dic): el embed limita su área de
+    // video a ~338 px de alto con el iframe a 339 px de ancho, no
+    // a 9:16 del contenedor; el pie empieza a los 338 px y por
+    // eso caía dentro del contenedor 9:16 de 519-603 px en #814,
+    // #815 y #816. Se replica esa geometría (iframe fijo
+    // 340x1100) escalada 1,3x: encabezado 56x1,3=73 px fuera por
+    // arriba, área de video 338x1,3=439 px = alto exacto del
+    // contenedor 340x439, pie fuera por abajo.
     expect(html).toContain('data-testid="instagram-embed-crop"');
     expect(html).toContain('overflow:hidden');
-    expect(html).toContain('width:min(100%, calc((100dvh - 96px) * 0.5625))');
+    expect(html).toContain('width:min(100%, 340px, calc((100dvh - 190px) * 0.775))');
     expect(html).not.toContain('container-type');
     expect(html).not.toContain('cqw');
     expect(html).toContain('position:absolute');
-    expect(html).toContain('top:-56px');
-    expect(html).toContain('height:calc(164.6875% + 56px)');
+    expect(html).toContain('top:-73px');
+    expect(html).toContain('width:340px');
+    expect(html).toContain('height:1100px');
+    expect(html).toContain('transform:scale(1.3)');
     expect(html).toContain('1 / 3'); // contador: video + 2 fotos
   });
 
