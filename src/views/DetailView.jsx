@@ -728,14 +728,13 @@ export default function DetailView() {
 
                     <div className="press" onClick={() => { if (!user) { setShowAuth(true); return; } setShowReview(true); }} style={{ display: "flex", alignItems: "center", gap: 4, cursor: "pointer" }}>
                       {(() => {
-                        // Con dato vigente en caché se muestra el conteo de
-                        // Google; si no, el conteo propio de CityMap (o el
-                        // promedio de las reseñas locales si aún no hay).
-                        const disp = displayRating(business, googleRatings);
-                        const rCount = shouldShowRating(disp) ? disp.count : (disp.source === "google" ? 0 : (bizReviews.length >= 2 ? bizReviews.length : 0));
-                        const rRating = shouldShowRating(disp)
-                            ? disp.rating.toFixed(1)
-                            : (bizReviews.length >= 2 ? (bizReviews.reduce((acc, r) => acc + (r.stars || 0), 0) / bizReviews.length).toFixed(1) : 0);
+                        // Prioridad a Google; si no hay dato Google, el
+                        // promedio CityMap sale de las reseñas reales ya
+                        // cargadas o del agregado guardado, sin sumar
+                        // ambos. Una sola reseña sí se muestra arriba.
+                        const disp = displayRating(business, googleRatings, bizReviews);
+                        const rCount = shouldShowRating(disp) ? disp.count : 0;
+                        const rRating = shouldShowRating(disp) ? disp.rating.toFixed(1) : 0;
 
                         if (rCount > 0) {
                           // Rango de precios (28 nov 2026): «★ 4.7 (1,234) · $$».
@@ -750,9 +749,11 @@ export default function DetailView() {
                                 // Dato de Google (caché en base), etiquetado
                                 // como tal: «4.5 ★ en Google · 4,569 reseñas»,
                                 // nunca como reseñas propias de CityMap.
-                                <span className="text-xs" style={{ color: dSub }}>{t('detalle_google_conteo', 'en Google · {n} reseñas').replace('{n}', formatReviewCount(rCount))}</span>
+                                <span className="text-xs" style={{ color: dSub }}>{t(rCount === 1 ? 'detalle_google_conteo_uno' : 'detalle_google_conteo', rCount === 1 ? 'en Google · {n} reseña' : 'en Google · {n} reseñas').replace('{n}', formatReviewCount(rCount))}</span>
                               ) : (
-                                <span className="text-xs" style={{ color: dSub }}>({formatReviewCount(rCount)})</span>
+                                // Respaldo CityMap también etiquetado:
+                                // «5.0 ★ en CityMap · 1 reseña».
+                                <span className="text-xs" style={{ color: dSub }}>{t(rCount === 1 ? 'detalle_citymap_conteo_uno' : 'detalle_citymap_conteo', rCount === 1 ? 'en CityMap · {n} reseña' : 'en CityMap · {n} reseñas').replace('{n}', formatReviewCount(rCount))}</span>
                               )}
                               {priceLabel && (
                                 <>

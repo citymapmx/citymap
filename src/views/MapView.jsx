@@ -1830,19 +1830,19 @@ export default function MapView({ isBackground = false }) {
                 <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", minWidth: 0 }}>
                   {!getScheduleStatus(mapPin, isOpen(mapPin)).hidden && <span style={{ fontSize: 11, color: getScheduleStatus(mapPin, isOpen(mapPin)).color, fontWeight: 700, whiteSpace: "nowrap" }}>{t(getScheduleStatus(mapPin, isOpen(mapPin)).text)}</span>}
                   {(() => {
-                    // Mismo rating que tarjeta y ficha (auditoría 15
-                    // dic 2026, P1-5): displayRating (Google en caché
-                    // solo en planes de pago, si no el propio) +
-                    // shouldShowRating, que oculta el «5.0 (1)»
-                    // engañoso que el mapa sí pintaba en crudo.
+                    // Mismo rating que tarjeta y ficha: prioridad a
+                    // Google en caché en planes de pago; si no hay, el
+                    // propio etiquetado CityMap, aunque sea 1 reseña.
                     const disp = displayRating(mapPin, googleRatings);
                     if (!shouldShowRating(disp)) return null;
                     return (<>
                       <span style={{ fontSize: 11, color: navT.sub, opacity: 0.4 }}>•</span>
                       <span style={{ fontSize: 11, color: navT.sub, fontWeight: 600, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 3 }}>
                         ⭐ {disp.rating.toFixed(1)} ({formatReviewCount(disp.count)})
-                        {disp.source === "google" && (
+                        {disp.source === "google" ? (
                           <img src="/googlelogo.svg" alt="Google" style={{ width: 11, height: 11, objectFit: "contain" }} />
+                        ) : (
+                          <span>CityMap</span>
                         )}
                       </span>
                     </>);

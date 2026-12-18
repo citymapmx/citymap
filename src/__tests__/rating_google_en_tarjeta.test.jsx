@@ -8,7 +8,7 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 // Google y ponlo en la reseña porque aparecen vacíos». Causa: el caché
 // de Google venció el 10 dic y el store lo filtraba por expires_at,
 // así que tarjeta y ficha caían al conteo propio (5.0 con 1 reseña,
-// oculto por la regla de 0–1) y salían estrellas vacías / «Sin
+// oculto por la regla anterior de 0–1) y salían estrellas vacías / «Sin
 // reseñas aún» teniendo el dato en base (4.5 · 4,569).
 describe('rating de Google cacheado en tarjeta y ficha', () => {
   const barbarella = { id: 'biz-1', plan: 'fideliza', rating: 5.0, review_count: 1 };
@@ -20,16 +20,16 @@ describe('rating de Google cacheado en tarjeta y ficha', () => {
     expect(shouldShowRating(disp)).toBe(true);
   });
 
-  it('sin dato en caché se queda como ahora: 0–1 reseñas propias no se muestran', () => {
+  it('sin dato Google muestra la reseña propia CityMap, aunque sea una', () => {
     const disp = displayRating(barbarella, {});
-    expect(disp.source).toBe('citymap');
-    expect(shouldShowRating(disp)).toBe(false);
+    expect(disp).toEqual({ rating: 5.0, count: 1, source: 'citymap' });
+    expect(shouldShowRating(disp)).toBe(true);
   });
 
-  it('plan gratuito no muestra el dato de Google aunque haya caché', () => {
+  it('plan gratuito no muestra el dato de Google aunque haya caché; usa CityMap', () => {
     const disp = displayRating({ ...barbarella, plan: 'free' }, cacheVencido);
-    expect(disp.source).toBe('citymap');
-    expect(shouldShowRating(disp)).toBe(false);
+    expect(disp).toEqual({ rating: 5.0, count: 1, source: 'citymap' });
+    expect(shouldShowRating(disp)).toBe(true);
   });
 
   it('caché inválido (rating fuera de rango o conteo 0) no se muestra como Google', () => {
@@ -51,7 +51,8 @@ describe('rating de Google cacheado en tarjeta y ficha', () => {
 
   it('la ficha etiqueta el dato como Google y la tarjeta lleva su G', () => {
     const detail = read('../views/DetailView.jsx');
-    expect(detail).toContain("t('detalle_google_conteo', 'en Google · {n} reseñas')");
+    expect(detail).toContain("'detalle_google_conteo'");
+    expect(detail).toContain("'en Google · {n} reseñas'");
     expect(read('../lib/i18n.js')).toContain('"detalle_google_conteo": "en Google · {n} reseñas"');
     expect(read('../lib/i18n-en.js')).toContain('"detalle_google_conteo": "on Google · {n} reviews"');
     const card = read('../components/cards/BusinessCard.jsx');

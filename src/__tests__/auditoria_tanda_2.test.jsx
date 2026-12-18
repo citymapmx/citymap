@@ -44,8 +44,8 @@ describe('auditoría 12 dic · tanda 2', () => {
     expect(parts.minutes).toBe(23 * 60 + 30);
   });
 
-  it('rating: sin estrellas con 0–1 reseñas propias; Google tal cual', () => {
-    expect(shouldShowRating(displayRating({ rating: 5, review_count: 1 }, null))).toBe(false);
+  it('rating: una reseña CityMap sí se muestra; sin reseñas no; Google tal cual', () => {
+    expect(shouldShowRating(displayRating({ rating: 5, review_count: 1 }, null))).toBe(true);
     expect(shouldShowRating(displayRating({ rating: 5, review_count: 0 }, null))).toBe(false);
     expect(shouldShowRating(displayRating({ rating: 4.5, review_count: 2 }, null))).toBe(true);
     expect(shouldShowRating({ rating: 5, count: 1, source: 'google' })).toBe(true);
@@ -53,7 +53,7 @@ describe('auditoría 12 dic · tanda 2', () => {
     // 14 dic 2026: ese literal vivía en el cálculo de la medalla
     // de nivel junto al nombre, ya quitada; el rating de la ficha
     // sigue saliendo de displayRating/shouldShowRating.
-    expect(detail).toContain('const disp = displayRating(business, googleRatings)');
+    expect(detail).toContain('const disp = displayRating(business, googleRatings, bizReviews)');
     expect(detail).toContain('shouldShowRating(disp)');
     expect(detail).not.toContain('getBizTier');
     expect(detail).not.toContain('business.reviews_count');
