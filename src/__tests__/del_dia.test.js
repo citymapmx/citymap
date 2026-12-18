@@ -343,10 +343,9 @@ describe('menú del día: filtro por fecha de hoy', () => {
 });
 
 describe('cableado «del día» en el inicio y el admin', () => {
-  it('HomeView monta solo el menú del día bajo el hero, solo en explorar y sin búsqueda', () => {
+  it('HomeView ya no monta el menú del día (quitado 17 dic 2026)', () => {
     const src = read('../views/HomeView.jsx');
-    expect(src).toContain('DailySpecialsSection');
-    expect(src).toContain('<DailySpecialsSection activeCity={activeCity}');
+    expect(src).not.toContain('DailySpecialsSection');
     // «Lo más buscado hoy» se quitó el 9 dic 2026: ya no se monta ni se
     // menciona en el inicio.
     expect(src).not.toContain('TopSearchesSection');
@@ -396,47 +395,10 @@ describe('cableado «del día» en el inicio y el admin', () => {
     expect(wall).not.toContain('citySlug=');
   });
 
-  it('la pestaña de negocios del admin monta el formulario del menú del día', () => {
+  it('Admin sin tarjeta de menú del día; datos en base intactos', () => {
     const biz = read('../components/admin/AdminBizTab.jsx');
-    expect(biz).toContain("import DailySpecialForm from './DailySpecialForm.jsx';");
-    expect(biz).toContain('<DailySpecialForm data={data} onToast={onToast} />');
-    const form = read('../components/admin/DailySpecialForm.jsx');
-    expect(form).toContain('sb.post(\'daily_specials\'');
-    expect(form).toContain('isPaidPlan(b.plan)');
-    expect(form).toContain('if (!res || !res[0])');
-  });
-
-  it('el menú del día se oculta solo si la tabla no existe (catch → lista vacía)', () => {
-    const specials = read('../components/home/DailySpecialsSection.jsx');
-    expect(specials).toContain('.catch(() => {');
-    expect(specials).toContain('if (!specials || specials.length === 0) return null;');
+    expect(biz).not.toContain('DailySpecialForm');
+    expect(biz).not.toContain('daily_specials');
   });
 });
 
-import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import DailySpecialForm from '../components/admin/DailySpecialForm.jsx';
-
-describe('formulario del menú del día en el admin', () => {
-  const data = {
-    biz: [
-      { id: 'b1', name: 'SSAM Comida Coreana', plan: 'fideliza', status: 'approved' },
-      { id: 'b2', name: 'Qin Chapultepec', plan: 'pro', status: 'approved' },
-      { id: 'b3', name: 'Taquería Gratis', plan: 'free', status: 'approved' },
-      { id: 'b4', name: 'Pendiente Pago', plan: 'elite', status: 'pending' },
-    ],
-  };
-
-  it('lista solo negocios con plan de pago y aprobados', () => {
-    const html = renderToStaticMarkup(
-      React.createElement(DailySpecialForm, { data, onToast: () => {} }),
-    );
-    expect(html).toContain('Menú del día');
-    expect(html).toContain('SSAM Comida Coreana');
-    expect(html).toContain('Qin Chapultepec');
-    expect(html).not.toContain('Taquería Gratis');
-    expect(html).not.toContain('Pendiente Pago');
-    expect(html).toContain('Platillo');
-    expect(html).toContain('Guardar especial de hoy');
-  });
-});
