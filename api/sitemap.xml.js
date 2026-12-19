@@ -131,7 +131,9 @@ export default async function handler(req) {
     // se listan en su sitemap.
     const staticPages = ['/', '/mapa', '/eventos', '/revista', '/about', '/privacy', '/terms'];
     if (!isWorld) staticPages.push('/tours', '/negocios');
-    staticPages.forEach(path => add(path));
+    // La portada declara su imagen principal en el sitemap de imágenes;
+    // el resto de páginas estáticas no tiene foto propia que declarar.
+    staticPages.forEach(path => add(path, path === '/' ? [`${origin}/og-image.png`] : [], undefined, path === '/' ? 'CityMap' : undefined));
     const categories = CATEGORY_SLUGS;
     for (const city of cities.filter(city => allowedCity(city.slug))) {
       const norm = normalizeCitySlug(city.slug);
@@ -139,10 +141,10 @@ export default async function handler(req) {
       // Solo categorías con negocios en esa ciudad: las vacías eran
       // URLs muertas en el sitemap (24 en ciudades chicas).
       categories.forEach(category => {
-        if (catMod.has(`${norm}|${category}`)) add(`${cityPath(city.slug)}/${category}`, [], catMod.get(`${norm}|${category}`));
+        if (catMod.has(`${norm}|${category}`)) add(`${cityPath(city.slug)}/${category}`, city.bg_image ? [city.bg_image] : [], catMod.get(`${norm}|${category}`), city.name);
       });
-      add(`/eventos/${norm}`, [], eventMod.get(norm));
-      add(`/revista/${norm}`);
+      add(`/eventos/${norm}`, city.bg_image ? [city.bg_image] : [], eventMod.get(norm), city.name);
+      add(`/revista/${norm}`, city.bg_image ? [city.bg_image] : [], cityMod.get(norm), city.name);
     }
     for (const business of businesses) {
       const city = business.city_slug || 'tepic';

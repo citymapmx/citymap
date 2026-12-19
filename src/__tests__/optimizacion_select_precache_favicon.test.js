@@ -132,8 +132,11 @@ describe('optimización 4: favicon sin duplicar', () => {
     expect(html).not.toContain('href="/favicon.png"');
     expect(html).not.toContain('href="/apple-icon.png"');
     expect(html).not.toContain('href="/apple-touch-icon.png"');
-    expect(html).toContain('<link rel="apple-touch-icon" href="/icon-192.png" />');
-    expect(html).toContain('<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />');
+    // 18 dic 2026: el favicon es el pin sobre blanco redondeado
+    // (favicon-192.png, generado en el build), el logotipo que
+    // Jonathan quiere en Google; sigue sin duplicar archivos.
+    expect(html).toContain('<link rel="apple-touch-icon" href="/favicon-192.png" />');
+    expect(html).toContain('<link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />');
   });
 
   it('el manifest sigue declarando el icono de 512 px para instalar la PWA', () => {
