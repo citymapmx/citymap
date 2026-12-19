@@ -496,6 +496,7 @@ export const EN_TRANSLATIONS = {
     "eventos_escribe_nombre_participar": "Write your name to join in",
     "eventos_evento": "event",
     "eventos_eventos": "events",
+    "eventos_varios_dias": "Multi-day",
     "eventos_explora_nuevos": "Explore new events",
     "eventos_explora_proximos": "Explore upcoming events.",
     "eventos_fecha": "Date",

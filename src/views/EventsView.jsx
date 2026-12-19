@@ -1,4 +1,4 @@
-import { eventCalendarDay, isListedEvent, formatEventCardDate, showEventCardDatePill, matchesDateFilter, matchesEventSearch, groupEventsByMonth, eventCoversDay, monthLabel } from '../lib/eventListing.js';
+import { eventCalendarDay, isListedEvent, formatEventCardDate, showEventCardDatePill, matchesDateFilter, matchesEventSearch, groupEventsByMonth, eventCoversDay, monthLabel, partitionEventsTodayMultiDay } from '../lib/eventListing.js';
 import { matchesPriceFilter, priceSortValue, getEventPrice, formatEventTime12h } from '../lib/eventDetails.js';
 import { CITY_TZ } from '../lib/constants.js';
 import React, { useState, useMemo, useEffect } from "react";
@@ -222,26 +222,51 @@ export default function EventsView({ isBackground } = {}) {
     return list;
   }, [visibleEvents, eventCategoryFilter, dateFilter, customDate, searchQuery, priceFilter, sortBy, todayLocal]);
 
+  // Hoy primero + carrusel de varios días (18 dic 2026, Jonathan,
+  // opción A): en la vista por defecto (sin buscador, filtros ni orden
+  // por precio) los eventos de hoy van primero en la parrilla normal y
+  // los de varios días juntos en un carrusel deslizable, para que la
+  // temporada (Navidalia, Cascanueces…) no tape a los de hoy. Con
+  // cualquier filtro activo la lista se queda como siempre, agrupada
+  // por mes. Regla sin duplicados: un evento de varios días que cubre
+  // hoy va SOLO al carrusel; un recurrente «Cada semana» nunca va al
+  // carrusel (si hoy es su día, va en Hoy; si no, en su mes).
+  const isDefaultLayout = searchQuery.trim() === "" && dateFilter === "todos" && eventCategoryFilter === "Todos" && priceFilter === "todos" && sortBy === "fecha";
+  const partitioned = useMemo(
+    () => (isDefaultLayout ? partitionEventsTodayMultiDay(filteredEvents, todayLocal) : null),
+    [isDefaultLayout, filteredEvents, todayLocal]
+  );
+  const todayEvents = partitioned?.today ?? [];
+  const multiDayEvents = partitioned?.multiDay ?? [];
+  const restEvents = partitioned?.rest ?? filteredEvents;
+  const hasSpecialSections = todayEvents.length > 0 || multiDayEvents.length > 0;
+
   // Lote recién cargado con "Ver más eventos": id → posición dentro del
   // lote (la lista se agrupa por mes y no hay un índice global en el
   // render; la posición da el retraso escalonado y el tope de tarjetas
   // animadas). SOLO puede vivir aquí, después de filteredEvents: el
   // useMemo lee filteredEvents en su arreglo de dependencias, y antes de
   // su const es zona muerta temporal (ReferenceError al montar → "Algo
-  // salió mal", PR #136).
+  // salió mal", PR #136). La paginación corre sobre el resto (tras Hoy
+  // y el carrusel), que siempre se muestran completos.
   const newBatchIndexById = useMemo(
-    () => (newBatchFrom === null ? null : new Map(filteredEvents.slice(newBatchFrom, visibleCount).map((ev, i) => [ev.id, i]))),
-    [newBatchFrom, filteredEvents, visibleCount]
+    () => (newBatchFrom === null ? null : new Map(restEvents.slice(newBatchFrom, visibleCount).map((ev, i) => [ev.id, i]))),
+    [newBatchFrom, restEvents, visibleCount]
   );
 
   // Al cambiar cualquier filtro se vuelve a mostrar desde los primeros 20.
   useEffect(() => { setVisibleCount(PAGE_SIZE); setNewBatchFrom(null); }, [searchQuery, eventCategoryFilter, dateFilter, customDate, priceFilter, sortBy]);
 
-  // Solo se renderizan los primeros visibleCount; el resto llega con "Ver más".
-  const renderedEvents = useMemo(() => filteredEvents.slice(0, visibleCount), [filteredEvents, visibleCount]);
-  // Secciones por mes de lo ya cargado, y totales por mes del filtro completo.
+  // Solo se renderizan los primeros visibleCount del resto; lo demás
+  // llega con "Ver más".
+  const renderedEvents = useMemo(() => restEvents.slice(0, visibleCount), [restEvents, visibleCount]);
+  const displayedEvents = useMemo(
+    () => [...todayEvents, ...multiDayEvents, ...renderedEvents],
+    [todayEvents, multiDayEvents, renderedEvents]
+  );
+  // Secciones por mes de lo ya cargado, y totales por mes del resto completo.
   const monthGroups = useMemo(() => groupEventsByMonth(renderedEvents, { today: todayLocal }), [renderedEvents, todayLocal]);
-  const allMonthGroups = useMemo(() => groupEventsByMonth(filteredEvents, { today: todayLocal }), [filteredEvents, todayLocal]);
+  const allMonthGroups = useMemo(() => groupEventsByMonth(restEvents, { today: todayLocal }), [restEvents, todayLocal]);
   const monthTotal = useMemo(() => new Map(allMonthGroups.map(g => [g.key, g.events.length])), [allMonthGroups]);
 
   // Cascada del lote inicial (demo #2 de "15 animaciones"): al entrar,
@@ -253,19 +278,19 @@ export default function EventsView({ isBackground } = {}) {
   const [cascadeActive, setCascadeActive] = useState(false);
   const cascadeStartedRef = React.useRef(false);
   useEffect(() => {
-    if (cascadeStartedRef.current || renderedEvents.length === 0) return;
+    if (cascadeStartedRef.current || displayedEvents.length === 0) return;
     cascadeStartedRef.current = true;
     setCascadeActive(true);
     const t = window.setTimeout(() => setCascadeActive(false), CASCADE_WINDOW_MS);
     return () => window.clearTimeout(t);
-  }, [renderedEvents.length]);
+  }, [displayedEvents.length]);
   // Id → retraso de entrada del lote inicial (solo las 20 primeras).
-  // Se declara DESPUÉS de renderedEvents: su useMemo lo lee (lección del
+  // Se declara DESPUÉS de displayedEvents: su useMemo lo lee (lección del
   // PR #137: leer una variable antes de su const tumbó /eventos).
   const cascadeDelayById = useMemo(() => {
     if (!cascadeActive) return null;
-    return new Map(renderedEvents.slice(0, PAGE_SIZE).map((ev, i) => [ev.id, cascadeDelayS(i)]));
-  }, [cascadeActive, renderedEvents]);
+    return new Map(displayedEvents.slice(0, PAGE_SIZE).map((ev, i) => [ev.id, cascadeDelayS(i)]));
+  }, [cascadeActive, displayedEvents]);
 
   // Brillo de tarjetas pausado fuera de pantalla (11 dic 2026,
   // auditoría de desperdicio): .card-shine barría cada 7,5 s en las
@@ -283,7 +308,7 @@ export default function EventsView({ isBackground } = {}) {
     }, { threshold: 0 });
     root.querySelectorAll('.card-shine').forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [monthGroups, dark]);
+  }, [monthGroups, todayEvents, multiDayEvents, dark]);
 
   const hasActiveFilters = searchQuery.trim() !== "" || dateFilter !== "todos" || eventCategoryFilter !== "Todos" || priceFilter !== "todos" || sortBy !== "fecha";
   const activeFilterCount = (dateFilter !== "todos" ? 1 : 0) + (eventCategoryFilter !== "Todos" ? 1 : 0) + (priceFilter !== "todos" ? 1 : 0) + (sortBy !== "fecha" ? 1 : 0);
@@ -376,7 +401,7 @@ export default function EventsView({ isBackground } = {}) {
 
   // Idea 2 de motion.dev: al cambiar de categoría, las tarjetas se
   // deslizan a su nuevo lugar y las nuevas entran con un fundido.
-  const registerFlip = useFlipList(renderedEvents.map((ev) => ev.id).join(','));
+  const registerFlip = useFlipList(displayedEvents.map((ev) => ev.id).join(','));
 
   // Guardar/quitar evento: delega en toggleSaveEvent (App.jsx), el mismo
   // que usan el muro global y el detalle del evento. Además de actualizar
@@ -475,6 +500,141 @@ export default function EventsView({ isBackground } = {}) {
         <button onClick={applySheet} className="press" style={{ width: "100%", minHeight: 52, background: T.green, color: dark ? "#18181B" : "#FFFFFF", border: "none", borderRadius: 9999, fontSize: 17, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>{t("eventos_mostrar_eventos", "Mostrar eventos")}</button>
         <button onClick={() => { clearFilters(); setSheetOpen(false); }} style={{ display: "block", margin: "14px auto 0", border: "none", background: "transparent", color: T.sub, fontSize: 15, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>{t("eventos_limpiar_filtros", "Limpiar filtros")}</button>
       </div>
+    </div>
+  );
+
+
+  // Tarjeta de evento compartida por la parrilla de hoy, el carrusel
+  // de varios días y los grupos por mes: mismo estilo, corazón de
+  // guardar, píldoras (fecha rango / «Cada semana»), escudos
+  // deportivos, precio y hora en los tres sitios.
+  const renderEventCard = (ev, index, cardStyle) => {
+                  const isSaved = savedEventIds.includes(ev.id);
+                  const imgSrc = ev.img_url || ev.img;
+                  const sportsPoster = sportsPosterForEvent(ev);
+                  const price = getEventPrice(ev);
+                  const timeText = formatEventTime12h(ev.time, lang);
+
+                  return (
+                    <article key={ev.id} data-event-id={ev.id} ref={registerFlip(ev.id)} style={{ minWidth: 0, position:'relative', borderRadius:18, overflow:'hidden', ...cardStyle }}>
+                      {/* Las primeras tarjetas del lote recién cargado con
+                          "Ver más eventos" bajan a su sitio escalonadas por
+                          fila (load-more-in, rejilla de 2) y el lote inicial
+                          entra en cascada (cascade-in). La
+                          clase va en este envoltorio interior, nunca en
+                          el <article>: FLIP (registerFlip) escribe
+                          transform inline en el artículo y la animación
+                          con fill both lo taparía para siempre. El
+                          corazón va dentro para que toda la tarjeta anime
+                          como una sola pieza. */}
+                      <div className={newBatchIndexById?.has(ev.id) && newBatchIndexById.get(ev.id) < LOAD_MORE_ANIMATED_MAX ? 'load-more-in' : cascadeDelayById?.has(ev.id) ? 'cascade-in' : undefined} style={{ position: 'relative', ...(newBatchIndexById?.has(ev.id) && newBatchIndexById.get(ev.id) < LOAD_MORE_ANIMATED_MAX ? { animationDelay: `${loadMoreDelayS(newBatchIndexById.get(ev.id), 2)}s` } : cascadeDelayById?.has(ev.id) ? { animationDelay: `${cascadeDelayById.get(ev.id)}s` } : {}) }}>
+                      <button type="button" {...tapFor(ev.id, () => handleEventTap(ev))} aria-label={`${localizedTitle(ev, lang) || 'Evento'}. ${fmtCardDate(ev)}`} className={"event-list-card" + (!dark ? " card-shine" : "")} style={{ display:'block', width:'100%', textAlign:'left', border:0, padding:0, background:'transparent', color:T.text, cursor:'pointer', fontFamily:'inherit' }}>
+                        <div style={{ aspectRatio:'5 / 7', position:'relative', overflow:'hidden', background:dark ? '#27272A' : '#edf0f4' }}>
+                          {/* La foto LLENA la tarjeta (cover, PR #153): sin
+                              bandas ni fondo difuminado. Un póster vertical
+                              apenas recorta en la tarjeta 5:7; una foto
+                              apaisada recorta los lados, que es lo que
+                              pidió Jonathan (la regla del PR #132 — contain
+                              + fondo difuminado — queda anulada). */}
+                          {imgSrc ? (
+                            <OptimizedImage src={imgSrc} alt={localizedTitle(ev, lang) || 'Evento'} widthRequest={600} priority={index < 2} srcSetWidths={SRCSET_CARD} sizes="(max-width: 640px) 50vw, 300px" style={{ position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover', zIndex:1 }} />
+                           ) : sportsPoster ? <SportsEventPoster poster={sportsPoster} /> : <EventPosterFallback title={localizedTitle(ev, lang) || 'Evento'} radius={0} />}
+                          {/* Píldora de fecha y, si el evento es recurrente,
+                              la píldora «Cada semana» con el MISMO estilo
+                              (fondo oscuro semitransparente, texto blanco,
+                              12 px): una fila arriba a la izquierda sobre
+                              la foto. Sin píldora de fecha (3 dic 2026,
+                              Jonathan) en recurrentes semanales — queda
+                              solo «Cada semana» — ni en eventos de varias
+                              fechas que empezaron en un mes pasado
+                              (showEventCardDatePill): la fecha sigue en
+                              el aria-label de la tarjeta. La fila termina
+                              en right:56 para no meterse debajo del corazón
+                              de Guardar (44 px + 6 de margen + 6 de
+                              separación): si las dos píldoras no caben en
+                              una línea, la segunda baja entera a la
+                              siguiente (flexWrap) y ninguna se parte ni se
+                              encoge (nowrap + flexShrink 0) — antes el
+                              corazón tapaba la píldora y se leía «Cada /
+                              semana». */}
+                          <div style={{ position:'absolute', top:8, left:8, right:56, zIndex:2, display:'flex', gap:6, flexWrap:'wrap' }}>
+                            {showEventCardDatePill(ev, todayLocal) && <div style={{ borderRadius:999, padding:'4px 10px', fontSize:12, fontWeight:700, background:'rgba(0,0,0,0.55)', color:'#FFFFFF', flexShrink:0, whiteSpace:'nowrap' }}>{fmtCardDate(ev)}</div>}
+                            {ev.is_recurring && <div style={{ borderRadius:999, padding:'4px 10px', fontSize:12, fontWeight:700, background:'rgba(0,0,0,0.55)', color:'#FFFFFF', flexShrink:0, whiteSpace:'nowrap' }}>{t('evento_cada_semana', 'Cada semana')}</div>}
+                          </div>
+                        </div>
+                        {/* R1+R2 (UX 26 nov 2026): la tarjeta ya no es solo
+                            foto — título, lugar, hora y precio debajo, para
+                            hojear la cartelera sin abrir ficha por ficha.
+                            Sin precio publicado: «Precio no publicado» (el
+                            evento sigue fuera de los filtros de precio, como
+                            antes); sin hora: «Hora por confirmar».
+                            Deportivo (Jonathan, 13 dic 2026): sin hora o
+                            sin precio no se pone nada de eso; la línea
+                            lleva solo lo que sí hay y si no hay ninguno
+                            de los dos, ni la línea va. */}
+                        <div style={{ padding: '10px 12px 12px', textAlign: 'left' }}>
+                          <div style={{ fontSize: 14, fontWeight: 800, lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{localizedTitle(ev, lang) || 'Evento'}</div>
+                          {ev.venue_name && <div style={{ marginTop: 3, fontSize: 12.5, color: T.sub, lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ev.venue_name}</div>}
+                          {(() => {
+                            const isSports = isSportsEvent(ev);
+                            const priceLabel = price ? price.text : (isSports ? '' : t("eventos_precio_no_publicado", "Precio no publicado"));
+                            const timeLabel = timeText || (isSports ? '' : t("eventos_hora_por_confirmar", "Hora por confirmar"));
+                            if (!priceLabel && !timeLabel) return null;
+                            return (
+                              <div style={{ marginTop: 3, fontSize: 12.5, lineHeight: 1.3, color: T.sub }}>
+                                {priceLabel && <span style={{ fontWeight: 800, color: T.text }}>{priceLabel}</span>}
+                                {priceLabel && timeLabel ? ' · ' : null}
+                                {timeLabel || null}
+                              </div>
+                            );
+                          })()}
+                        </div>
+                      </button>
+                      <SaveHeartButton
+                        isFav={isSaved}
+                        onToggle={e => handleToggleSaveEvent(ev, e)}
+                        size={25}
+                        overlay
+                        ariaLabel={isSaved ? t("eventos_quitar_guardados", "Quitar evento de guardados") : t("eventos_guardar_evento", "Guardar evento")}
+                        buttonStyle={{ position: 'absolute', top: 6, right: 6, width: 44, height: 44, display: 'grid', placeItems: 'center', cursor: 'pointer', zIndex: 2, filter: 'none' }}
+                      />
+                      </div>
+                    </article>
+                  );
+  };
+
+  const createEventButton = user ? (
+    <button
+      onClick={() => setShowCreateEvent(true)}
+      style={{
+        background: T.green,
+        border: "none",
+        color: dark ? "#18181B" : "#FFFFFF",
+        fontSize: 13,
+        fontWeight: 800,
+        cursor: "pointer",
+        display: "flex",
+        alignItems: "center",
+        gap: 6,
+        padding: "10px 16px",
+        borderRadius: 9999,
+        fontFamily: "inherit",
+        boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
+        flexShrink: 0
+      }}
+    >
+      <Icon name="plus" size={14} color={dark ? "#18181B" : "#FFFFFF"} />
+      {t("crear_evento", "Crear evento")}
+    </button>
+  ) : null;
+
+  const renderSectionHeader = (title, count, showCreate) => (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10 }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 8, minWidth: 0 }}>
+        <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: T.text, fontFamily: "var(--heading)", letterSpacing: "-0.3px" }}>{title}</h3>
+        <span style={{ fontSize: 13, fontWeight: 600, color: T.sub }}>{count} {count === 1 ? t("eventos_evento", "evento") : t("eventos_eventos", "eventos")}</span>
+      </div>
+      {showCreate && createEventButton}
     </div>
   );
 
@@ -668,6 +828,34 @@ export default function EventsView({ isBackground } = {}) {
               )
             ) : (
               <div ref={eventListRef} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+                {todayEvents.length > 0 && (
+                  <div>
+                    {renderSectionHeader(t("eventos_filtro_hoy", "Hoy"), todayEvents.length, true)}
+                    <div className="event-list-grid" style={{
+                      display: "grid",
+                      gridTemplateColumns: "var(--event-grid-columns, repeat(2, minmax(0, 1fr)))",
+                      gap: 12
+                    }}>
+                      {todayEvents.map((ev, index) => renderEventCard(ev, index))}
+                    </div>
+                  </div>
+                )}
+                {multiDayEvents.length > 0 && (
+                  <div>
+                    {renderSectionHeader(t("eventos_varios_dias", "Varios días"), multiDayEvents.length, todayEvents.length === 0)}
+                    {/* Carrusel deslizable: tarjetas del mismo estilo,
+                        snap suave y asomo de la siguiente. Sin
+                        animaciones propias: solo scroll nativo. */}
+                    <div
+                      data-testid="eventos-varios-dias-carrusel"
+                      aria-label={t("eventos_varios_dias", "Varios días")}
+                      className="no-scrollbar"
+                      style={{ display: "flex", gap: 12, overflowX: "auto", scrollSnapType: "x mandatory", scrollPadding: "0 20px", WebkitOverflowScrolling: "touch", scrollbarWidth: "none", margin: "0 -20px", padding: "0 20px 4px" }}
+                    >
+                      {multiDayEvents.map((ev, index) => renderEventCard(ev, todayEvents.length + index, { flex: "0 0 min(46vw, 190px)", scrollSnapAlign: "start" }))}
+                    </div>
+                  </div>
+                )}
                 {monthGroups.map((group, monthIndex) => (
                   <div key={group.key} id={`mes-${group.key}`} data-shine-group="" style={{ scrollMarginTop: "calc(50px + env(safe-area-inset-top, 0px) + 12px)" }}>
                     {/* Si el lote nuevo abre un mes nuevo, su encabezado
@@ -683,136 +871,20 @@ export default function EventsView({ isBackground } = {}) {
                           antes vivía en la fila del encabezado «Próximos
                           eventos en {ciudad}», que se quitó. Sin sesión
                           no aparece, igual que antes. */}
-                      {user && monthIndex === 0 && (
-                        <button
-                          onClick={() => setShowCreateEvent(true)}
-                          style={{
-                            background: T.green,
-                            border: "none",
-                            color: dark ? "#18181B" : "#FFFFFF",
-                            fontSize: 13,
-                            fontWeight: 800,
-                            cursor: "pointer",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 6,
-                            padding: "10px 16px",
-                            borderRadius: 9999,
-                            fontFamily: "inherit",
-                            boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
-                            flexShrink: 0
-                          }}
-                        >
-                          <Icon name="plus" size={14} color={dark ? "#18181B" : "#FFFFFF"} />
-                          {t("crear_evento", "Crear evento")}
-                        </button>
-                      )}
+                      {user && monthIndex === 0 && !hasSpecialSections && createEventButton}
                     </div>
                     <div className="event-list-grid" style={{
                       display: "grid",
                       gridTemplateColumns: "var(--event-grid-columns, repeat(2, minmax(0, 1fr)))",
                       gap: 12
                     }}>
-                      {group.events.map((ev, index) => {
-                  const isSaved = savedEventIds.includes(ev.id);
-                  const imgSrc = ev.img_url || ev.img;
-                  const sportsPoster = sportsPosterForEvent(ev);
-                  const price = getEventPrice(ev);
-                  const timeText = formatEventTime12h(ev.time, lang);
-
-                  return (
-                    <article key={ev.id} data-event-id={ev.id} ref={registerFlip(ev.id)} style={{ minWidth: 0, position:'relative', borderRadius:18, overflow:'hidden' }}>
-                      {/* Las primeras tarjetas del lote recién cargado con
-                          "Ver más eventos" bajan a su sitio escalonadas por
-                          fila (load-more-in, rejilla de 2) y el lote inicial
-                          entra en cascada (cascade-in). La
-                          clase va en este envoltorio interior, nunca en
-                          el <article>: FLIP (registerFlip) escribe
-                          transform inline en el artículo y la animación
-                          con fill both lo taparía para siempre. El
-                          corazón va dentro para que toda la tarjeta anime
-                          como una sola pieza. */}
-                      <div className={newBatchIndexById?.has(ev.id) && newBatchIndexById.get(ev.id) < LOAD_MORE_ANIMATED_MAX ? 'load-more-in' : cascadeDelayById?.has(ev.id) ? 'cascade-in' : undefined} style={{ position: 'relative', ...(newBatchIndexById?.has(ev.id) && newBatchIndexById.get(ev.id) < LOAD_MORE_ANIMATED_MAX ? { animationDelay: `${loadMoreDelayS(newBatchIndexById.get(ev.id), 2)}s` } : cascadeDelayById?.has(ev.id) ? { animationDelay: `${cascadeDelayById.get(ev.id)}s` } : {}) }}>
-                      <button type="button" {...tapFor(ev.id, () => handleEventTap(ev))} aria-label={`${localizedTitle(ev, lang) || 'Evento'}. ${fmtCardDate(ev)}`} className={"event-list-card" + (!dark ? " card-shine" : "")} style={{ display:'block', width:'100%', textAlign:'left', border:0, padding:0, background:'transparent', color:T.text, cursor:'pointer', fontFamily:'inherit' }}>
-                        <div style={{ aspectRatio:'5 / 7', position:'relative', overflow:'hidden', background:dark ? '#27272A' : '#edf0f4' }}>
-                          {/* La foto LLENA la tarjeta (cover, PR #153): sin
-                              bandas ni fondo difuminado. Un póster vertical
-                              apenas recorta en la tarjeta 5:7; una foto
-                              apaisada recorta los lados, que es lo que
-                              pidió Jonathan (la regla del PR #132 — contain
-                              + fondo difuminado — queda anulada). */}
-                          {imgSrc ? (
-                            <OptimizedImage src={imgSrc} alt={localizedTitle(ev, lang) || 'Evento'} widthRequest={600} priority={index < 2} srcSetWidths={SRCSET_CARD} sizes="(max-width: 640px) 50vw, 300px" style={{ position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover', zIndex:1 }} />
-                           ) : sportsPoster ? <SportsEventPoster poster={sportsPoster} /> : <EventPosterFallback title={localizedTitle(ev, lang) || 'Evento'} radius={0} />}
-                          {/* Píldora de fecha y, si el evento es recurrente,
-                              la píldora «Cada semana» con el MISMO estilo
-                              (fondo oscuro semitransparente, texto blanco,
-                              12 px): una fila arriba a la izquierda sobre
-                              la foto. Sin píldora de fecha (3 dic 2026,
-                              Jonathan) en recurrentes semanales — queda
-                              solo «Cada semana» — ni en eventos de varias
-                              fechas que empezaron en un mes pasado
-                              (showEventCardDatePill): la fecha sigue en
-                              el aria-label de la tarjeta. La fila termina
-                              en right:56 para no meterse debajo del corazón
-                              de Guardar (44 px + 6 de margen + 6 de
-                              separación): si las dos píldoras no caben en
-                              una línea, la segunda baja entera a la
-                              siguiente (flexWrap) y ninguna se parte ni se
-                              encoge (nowrap + flexShrink 0) — antes el
-                              corazón tapaba la píldora y se leía «Cada /
-                              semana». */}
-                          <div style={{ position:'absolute', top:8, left:8, right:56, zIndex:2, display:'flex', gap:6, flexWrap:'wrap' }}>
-                            {showEventCardDatePill(ev, todayLocal) && <div style={{ borderRadius:999, padding:'4px 10px', fontSize:12, fontWeight:700, background:'rgba(0,0,0,0.55)', color:'#FFFFFF', flexShrink:0, whiteSpace:'nowrap' }}>{fmtCardDate(ev)}</div>}
-                            {ev.is_recurring && <div style={{ borderRadius:999, padding:'4px 10px', fontSize:12, fontWeight:700, background:'rgba(0,0,0,0.55)', color:'#FFFFFF', flexShrink:0, whiteSpace:'nowrap' }}>{t('evento_cada_semana', 'Cada semana')}</div>}
-                          </div>
-                        </div>
-                        {/* R1+R2 (UX 26 nov 2026): la tarjeta ya no es solo
-                            foto — título, lugar, hora y precio debajo, para
-                            hojear la cartelera sin abrir ficha por ficha.
-                            Sin precio publicado: «Precio no publicado» (el
-                            evento sigue fuera de los filtros de precio, como
-                            antes); sin hora: «Hora por confirmar».
-                            Deportivo (Jonathan, 13 dic 2026): sin hora o
-                            sin precio no se pone nada de eso; la línea
-                            lleva solo lo que sí hay y si no hay ninguno
-                            de los dos, ni la línea va. */}
-                        <div style={{ padding: '10px 12px 12px', textAlign: 'left' }}>
-                          <div style={{ fontSize: 14, fontWeight: 800, lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{localizedTitle(ev, lang) || 'Evento'}</div>
-                          {ev.venue_name && <div style={{ marginTop: 3, fontSize: 12.5, color: T.sub, lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ev.venue_name}</div>}
-                          {(() => {
-                            const isSports = isSportsEvent(ev);
-                            const priceLabel = price ? price.text : (isSports ? '' : t("eventos_precio_no_publicado", "Precio no publicado"));
-                            const timeLabel = timeText || (isSports ? '' : t("eventos_hora_por_confirmar", "Hora por confirmar"));
-                            if (!priceLabel && !timeLabel) return null;
-                            return (
-                              <div style={{ marginTop: 3, fontSize: 12.5, lineHeight: 1.3, color: T.sub }}>
-                                {priceLabel && <span style={{ fontWeight: 800, color: T.text }}>{priceLabel}</span>}
-                                {priceLabel && timeLabel ? ' · ' : null}
-                                {timeLabel || null}
-                              </div>
-                            );
-                          })()}
-                        </div>
-                      </button>
-                      <SaveHeartButton
-                        isFav={isSaved}
-                        onToggle={e => handleToggleSaveEvent(ev, e)}
-                        size={25}
-                        overlay
-                        ariaLabel={isSaved ? t("eventos_quitar_guardados", "Quitar evento de guardados") : t("eventos_guardar_evento", "Guardar evento")}
-                        buttonStyle={{ position: 'absolute', top: 6, right: 6, width: 44, height: 44, display: 'grid', placeItems: 'center', cursor: 'pointer', zIndex: 2, filter: 'none' }}
-                      />
-                      </div>
-                    </article>
-                  );
-                      })}
+                      {group.events.map((ev, index) => renderEventCard(ev, index + todayEvents.length + multiDayEvents.length))}
                     </div>
                   </div>
                 ))}
-                {filteredEvents.length > visibleCount && (
-                  <button onClick={() => { haptic(); pendingEventScrollRef.current = filteredEvents[visibleCount]?.id ?? null; setNewBatchFrom(visibleCount); setVisibleCount(c => c + PAGE_SIZE); }} className="press" style={{ width: "100%", minHeight: 48, background: T.green, color: dark ? "#18181B" : "#FFFFFF", border: "none", borderRadius: 12, fontSize: 16, fontWeight: 800, textTransform: "uppercase", letterSpacing: 0.5, cursor: "pointer", fontFamily: "inherit" }}>
-                    {t("eventos_ver_mas_eventos", "Ver más eventos")} ({filteredEvents.length - visibleCount} {t("eventos_restantes", "restantes")})
+                {restEvents.length > visibleCount && (
+                  <button onClick={() => { haptic(); pendingEventScrollRef.current = restEvents[visibleCount]?.id ?? null; setNewBatchFrom(visibleCount); setVisibleCount(c => c + PAGE_SIZE); }} className="press" style={{ width: "100%", minHeight: 48, background: T.green, color: dark ? "#18181B" : "#FFFFFF", border: "none", borderRadius: 12, fontSize: 16, fontWeight: 800, textTransform: "uppercase", letterSpacing: 0.5, cursor: "pointer", fontFamily: "inherit" }}>
+                    {t("eventos_ver_mas_eventos", "Ver más eventos")} ({restEvents.length - visibleCount} {t("eventos_restantes", "restantes")})
                   </button>
                 )}
               </div>

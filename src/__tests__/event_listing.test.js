@@ -253,6 +253,6 @@ describe('píldora de fecha de la lista de Eventos (3 dic 2026, Jonathan)', () =
     expect(src).toContain("evento_cada_semana");
     expect(src).toContain('aria-label={`${localizedTitle(ev, lang) || \'Evento\'}. ${fmtCardDate(ev)}`}');
     expect(src).toContain('groupEventsByMonth(renderedEvents, { today: todayLocal })');
-    expect(src).toContain('groupEventsByMonth(filteredEvents, { today: todayLocal })');
+    expect(src).toContain('groupEventsByMonth(restEvents, { today: todayLocal })');
   });
 });
