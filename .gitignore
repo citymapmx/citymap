@@ -32,3 +32,6 @@ android/app/src/main/res/raw/citymap_alert.mp3
 
 # Caché local de vitest (TMPDIR)
 .tmp/
+
+# Icono ficha Play: se genera en build:android
+android/play-store-icon-512.png
