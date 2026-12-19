@@ -172,3 +172,15 @@ export function eventNotificationImage(ev) {
   if (!ev) return null;
   return httpsImageUrl(ev.img_url) || httpsImageUrl(ev.img);
 }
+
+// Imagen de un tour/experiencia para un aviso: foto principal de la
+// galería (gallery[0], string u objeto {url}); si no, image_url/cover.
+export function experienceNotificationImage(exp) {
+  if (!exp) return null;
+  const first = Array.isArray(exp.gallery)
+    ? exp.gallery.find((g) => (typeof g === 'string' ? g : g?.url))
+    : null;
+  return httpsImageUrl(typeof first === 'string' ? first : first?.url)
+    || httpsImageUrl(exp.image_url)
+    || httpsImageUrl(exp.cover_url);
+}
