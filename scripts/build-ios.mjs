@@ -30,6 +30,11 @@ for (const key of ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_GMAPS_KE
     throw new Error(`Falta una configuración pública válida para ${key}. Revisa .env.local.`);
   }
 }
+// Iconos iOS (iPad 152/167 incluidos) generados desde el pin maestro:
+// el binario no vive en el repo y sin ellos App Store rechaza la subida.
+const icons = spawnSync('node', ['scripts/generar-iconos-ios.mjs'], { cwd: root, env, stdio: 'inherit' });
+if (icons.error) throw icons.error;
+if (icons.status !== 0) process.exit(icons.status || 1);
 for (const args of [['run', 'build'], ['exec', '--', 'cap', 'sync', 'ios']]) {
   const result = spawnSync('npm', args, { cwd: root, env, stdio: 'inherit' });
   if (result.error) throw result.error;
