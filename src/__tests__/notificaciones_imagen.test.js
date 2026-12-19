@@ -3,8 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   businessNotificationImage,
   eventNotificationImage,
+  experienceNotificationImage,
   httpsImageUrl,
 } from '../lib/notifications.js';
+import { buildApnsPayload } from '../lib/apns.js';
 
 const LOGO = 'https://cdn.example.com/logo.png';
 const BANNER = 'https://cdn.example.com/banner.png';
@@ -114,5 +116,52 @@ describe('imagen del aviso: cableado (fuente)', () => {
     const api = fs.readFileSync(new URL('../../api/send-notification.js', import.meta.url), 'utf8');
     expect(api).toContain('img_url,img');
     expect(api).toContain('...(item.imageUrl ? { imageUrl: item.imageUrl } : {})');
+  });
+});
+
+describe('imagen del aviso: tour (foto principal de la galería)', () => {
+  it('gallery[0] string u objeto; sin galería, image_url', () => {
+    expect(experienceNotificationImage({ gallery: [PHOTO, BANNER] })).toBe(PHOTO);
+    expect(experienceNotificationImage({ gallery: [{ url: PHOTO }] })).toBe(PHOTO);
+    expect(experienceNotificationImage({ gallery: [], image_url: BANNER })).toBe(BANNER);
+    expect(experienceNotificationImage({ gallery: ['http://x/y.jpg'] })).toBeNull();
+    expect(experienceNotificationImage({})).toBeNull();
+    expect(experienceNotificationImage(null)).toBeNull();
+  });
+});
+
+describe('imagen del aviso: payload APNs iOS', () => {
+  it('con imagen lleva mutable-content e image_url para la extensión', () => {
+    const payload = buildApnsPayload({ title: 'T', body: 'B', deepLink: 'https://citymap.mx/x', imageUrl: PHOTO });
+    expect(payload.aps['mutable-content']).toBe(1);
+    expect(payload.image_url).toBe(PHOTO);
+    expect(payload.deepLink).toBe('https://citymap.mx/x');
+  });
+  it('sin imagen va como siempre (fallback sin imagen)', () => {
+    const payload = buildApnsPayload({ title: 'T', body: 'B' });
+    expect(payload.aps).not.toHaveProperty('mutable-content');
+    expect(payload).not.toHaveProperty('image_url');
+  });
+  it('el servidor pasa la imagen a APNs y Android FCM ya la lleva', () => {
+    const api = fs.readFileSync(new URL('../../api/send-notification.js', import.meta.url), 'utf8');
+    expect(api).toContain('imageUrl: image, config: apnsConfig');
+    expect(api).toContain('notification: { title, body, ...(image ? { imageUrl: image } : {}) }');
+  });
+  it('Admin: destino tour con su foto principal', () => {
+    const admin = fs.readFileSync(new URL('../components/AdminPanel.jsx', import.meta.url), 'utf8');
+    expect(admin).toContain('experienceNotificationImage(selectedItem)');
+    expect(admin).toContain('sb.get("experiences", "?select=id,title,slug,city_slug,gallery');
+    expect(admin).toContain('["tour", "Un tour"]');
+  });
+  it('extensión iOS registrada en el proyecto con fallback sin imagen', () => {
+    const pbx = fs.readFileSync(new URL('../../ios/App/App.xcodeproj/project.pbxproj', import.meta.url), 'utf8');
+    expect(pbx).toContain('NotificationServiceExtension.appex in Embed App Extensions');
+    expect(pbx).toContain('mx.citymap.app.NotificationServiceExtension');
+    const swift = fs.readFileSync(new URL('../../ios/App/NotificationServiceExtension/NotificationService.swift', import.meta.url), 'utf8');
+    expect(swift).toContain('UNNotificationServiceExtension');
+    expect(swift).toContain('image_url');
+    expect(swift).toContain('serviceExtensionTimeWillExpire');
+    const plist = fs.readFileSync(new URL('../../ios/App/NotificationServiceExtension/Info.plist', import.meta.url), 'utf8');
+    expect(plist).toContain('com.apple.usernotifications.service');
   });
 });

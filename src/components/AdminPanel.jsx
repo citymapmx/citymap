@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { sb, cloudDeleteBatch, cloudListAllFiles } from "../lib/supabase.js";
-import { buildEditBizDeepLink, businessNotificationImage, changeRequestTitle, changeRequestBody, eventNotificationImage, isDuplicateChangeRequest } from "../lib/notifications.js";
+import { buildEditBizDeepLink, businessNotificationImage, changeRequestTitle, changeRequestBody, eventNotificationImage, experienceNotificationImage, isDuplicateChangeRequest } from "../lib/notifications.js";
 import { PLAN_META } from "../lib/constants.js";
 import { getThumbUrl, whatsappLink } from "../lib/utils.js";
 import Icon from "./ui/Icon.jsx";
@@ -869,10 +869,11 @@ function PushTab({ T, onToast }) {
   const [body, setBody] = useState("");
   const [imgUrl, setImgUrl] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [deepLinkType, setDeepLinkType] = useState("none"); // "none" | "biz" | "event"
+  const [deepLinkType, setDeepLinkType] = useState("none"); // "none" | "biz" | "event" | "tour"
   const [search, setSearch] = useState("");
   const [allBiz, setAllBiz] = useState([]);
   const [allEvents, setAllEvents] = useState([]);
+  const [allTours, setAllTours] = useState([]);
   const [selectedItem, setSelectedItem] = useState(null);
   const [showDropdown, setShowDropdown] = useState(false);
   const [targetCity, setTargetCity] = useState("");
@@ -891,8 +892,12 @@ function PushTab({ T, onToast }) {
         .then(data => setAllBiz(data || []));
     } else if (deepLinkType === "event") {
       sb.get("events", "?select=id,title,img_url,img&limit=200")
-         
+
         .then(data => setAllEvents(data || []));
+    } else if (deepLinkType === "tour") {
+      sb.get("experiences", "?select=id,title,slug,city_slug,gallery&status=eq.approved&active=eq.true&limit=500")
+
+        .then(data => setAllTours(data || []));
     }
      
     setSelectedItem(null);
@@ -906,13 +911,15 @@ function PushTab({ T, onToast }) {
     sb.get("cities", "?select=slug,name&order=name.asc").then(data => setCities(data || []));
   }, []);
 
-  const items = deepLinkType === "biz" 
+  const items = deepLinkType === "biz"
     ? allBiz.filter(b => b.name?.toLowerCase().includes(search.toLowerCase()))
-    : allEvents.filter(e => e.title?.toLowerCase().includes(search.toLowerCase()));
+    : deepLinkType === "tour"
+      ? allTours.filter(e => e.title?.toLowerCase().includes(search.toLowerCase()))
+      : allEvents.filter(e => e.title?.toLowerCase().includes(search.toLowerCase()));
 
   const handleSend = async (testSelf = false) => {
     if (!testSelf && (!title || !body)) return onToast("Faltan campos");
-    if (deepLinkType !== "none" && !selectedItem) return onToast("Selecciona un negocio o evento destino");
+    if (deepLinkType !== "none" && !selectedItem) return onToast("Selecciona un negocio, evento o tour destino");
     if (!window.confirm(testSelf ? "Enviar una prueba solo a los dispositivos vinculados a tu cuenta de administrador?" : targetCity ? `Enviar esta notificación a los dispositivos de ${targetCity}?` : "Enviar esta notificación a todos los dispositivos suscritos?")) return;
     
     setLoading(true);
@@ -923,6 +930,8 @@ function PushTab({ T, onToast }) {
         deepLink = `https://citymap.mx/${selectedItem.city_slug}/${selectedItem.slug}`;
       } else if (deepLinkType === "event" && selectedItem) {
         deepLink = `https://citymap.mx/evento/${selectedItem.id}`;
+      } else if (deepLinkType === "tour" && selectedItem) {
+        deepLink = `https://citymap.mx/revista/${selectedItem.city_slug}/${selectedItem.slug}`;
       }
       // Imagen del destino (negocio: logo/banner/foto; evento: póster) cuando
       // el admin no subió una manual: el aviso lleva la imagen del negocio
@@ -931,7 +940,9 @@ function PushTab({ T, onToast }) {
         ? businessNotificationImage(selectedItem)
         : deepLinkType === "event"
           ? eventNotificationImage(selectedItem)
-          : null;
+          : deepLinkType === "tour"
+            ? experienceNotificationImage(selectedItem)
+            : null;
 
       const res = await fetch("https://citymap.mx/api/send-notification", {
         method: "POST",
@@ -1022,7 +1033,7 @@ function PushTab({ T, onToast }) {
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <label className="text-xs" style={{ fontWeight: 700, color: LT.sub, textTransform: "uppercase" }}>Al tocar la notificación, abrir… (opcional)</label>
         <div style={{ display: "flex", gap: 8 }}>
-          {[["none", "Solo la app"], ["biz", "Un negocio"], ["event", "Un evento"]].map(([val, lbl]) => (
+          {[["none", "Solo la app"], ["biz", "Un negocio"], ["event", "Un evento"], ["tour", "Un tour"]].map(([val, lbl]) => (
             <button key={val} onClick={() => setDeepLinkType(val)} style={{ flex: 1, padding: "10px 8px", borderRadius: 10, border: "2px solid " + (deepLinkType === val ? LT.green : LT.border), background: deepLinkType === val ? LT.green + "18" : LT.white, color: deepLinkType === val ? LT.green : LT.sub, fontWeight: 700, fontSize: 12, cursor: "pointer", transition: "all 0.2s" }}>
               {lbl}
             </button>
@@ -1036,7 +1047,7 @@ function PushTab({ T, onToast }) {
               value={selectedItem ? (selectedItem.name || selectedItem.title) : search}
               onChange={e => { setSearch(e.target.value); setSelectedItem(null); setShowDropdown(true); }}
               onFocus={() => setShowDropdown(true)}
-              placeholder={deepLinkType === "biz" ? "Buscar negocio..." : "Buscar evento..."}
+              placeholder={deepLinkType === "biz" ? "Buscar negocio..." : deepLinkType === "tour" ? "Buscar tour..." : "Buscar evento..."}
               style={{ width: "100%", padding: "12px 14px", borderRadius: 10, border: "1px solid " + (selectedItem ? LT.green : LT.border), outline: "none", fontSize: 14, fontFamily: "inherit", background: LT.white, color: LT.text, boxSizing: "border-box" }}
             />
             {showDropdown && !selectedItem && items.length > 0 && (

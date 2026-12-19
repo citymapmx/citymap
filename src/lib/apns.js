@@ -63,9 +63,16 @@ function getApnsJwt(config) {
   return token;
 }
 
-export function buildApnsPayload({ title, body, deepLink }) {
+export function buildApnsPayload({ title, body, deepLink, imageUrl }) {
   const payload = { aps: { alert: { title, body }, sound: 'default' } };
   if (deepLink) payload.deepLink = deepLink;
+  // Imagen del negocio/evento/tour: mutable-content despierta la
+  // Notification Service Extension, que descarga image_url y la adjunta.
+  // Sin imagen el payload va como siempre (fallback sin imagen).
+  if (imageUrl) {
+    payload.aps['mutable-content'] = 1;
+    payload.image_url = imageUrl;
+  }
   return payload;
 }
 
@@ -125,11 +132,11 @@ export function isInvalidApnsToken({ status, reason }) {
   return status === 400 && (reason === 'BadDeviceToken' || reason === 'Unregistered');
 }
 
-export async function sendApnsTokens({ tokens, title, body, deepLink, config, requestFn = apnsRequest }) {
+export async function sendApnsTokens({ tokens, title, body, deepLink, imageUrl, config, requestFn = apnsRequest }) {
   const result = { successCount: 0, failureCount: 0, invalidTokens: [] };
   if (!tokens?.length) return result;
   const jwt = getApnsJwt(config);
-  const payload = buildApnsPayload({ title, body, deepLink });
+  const payload = buildApnsPayload({ title, body, deepLink, imageUrl });
   for (let i = 0; i < tokens.length; i += APNS_MAX_CONCURRENCY) {
     const chunk = tokens.slice(i, i + APNS_MAX_CONCURRENCY);
     const outcomes = await Promise.all(chunk.map(async (token) => {

@@ -640,7 +640,7 @@ export default async function handler(req, res) {
         console.warn(`APNs no configurado: se omiten ${iosTokens.length} tokens iOS (faltan APNS_KEY, APNS_KEY_ID o APNS_TEAM_ID en Vercel)`);
         apnsSkipped = iosTokens.length;
       } else {
-        const apnsResult = await sendApnsTokens({ tokens: iosTokens, title, body, deepLink: link, config: apnsConfig });
+        const apnsResult = await sendApnsTokens({ tokens: iosTokens, title, body, deepLink: link, imageUrl: image, config: apnsConfig });
         apnsSuccessCount = apnsResult.successCount;
         apnsFailureCount = apnsResult.failureCount;
         invalidTokens.push(...apnsResult.invalidTokens);
