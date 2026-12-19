@@ -40,6 +40,7 @@
 // planes de pago con logo_url) va centrado a caballo sobre el borde
 // inferior de la foto, con anillo blanco; si no hay logo o no carga, la
 // tarjeta queda igual que en el #143.
+import { Capacitor } from '@capacitor/core';
 import qrcode from 'qrcode-generator';
 import { CAT_EMOJI, createSlug, getThumbUrl, cleanCityPrefix } from './utils.js';
 import { formatReviewCount } from './googleRatings.js';
@@ -1025,10 +1026,18 @@ export function generateMenuQrDataUrl(url) {
   }
 }
 
-// ¿Puede este navegador compartir archivos con el menú del sistema?
-// Se comprueba con un archivo vacío para no crear la imagen antes de
-// saberlo; si algo falla, se asume que no y se descarga el PNG.
+// ¿Corre dentro de la app nativa? En la WebView Android
+// navigator.canShare({files}) es false y <a download> se traga en
+// silencio, así que compartir va por plugins nativos.
+export function isNativeApp() {
+  try { return Capacitor.isNativePlatform(); } catch { return false; }
+}
+
+// ¿Puede compartir archivos con el menú del sistema? En la app nativa
+// siempre: va por @capacitor/share. En web se comprueba con un archivo
+// vacío; si algo falla, se asume que no y se descarga el PNG.
 export function canShareImageFiles() {
+  if (isNativeApp()) return true;
   try {
     if (typeof navigator === 'undefined' || typeof navigator.canShare !== 'function') return false;
     return navigator.canShare({
@@ -2728,6 +2737,10 @@ export async function exportShareCardPng(data, format, styleId = 'glass', opts =
 // desde su galería). En web no se puede publicar directo a Instagram:
 // por eso el botón dice «Compartir» o «Descargar imagen».
 export async function shareOrDownloadPng(blob, filename) {
+  if (isNativeApp()) {
+    await shareNativePng(blob, filename);
+    return 'shared';
+  }
   const file = new File([blob], filename, { type: 'image/png' });
   if (canShareImageFiles()) {
     await navigator.share({ files: [file] });
@@ -2742,4 +2755,35 @@ export async function shareOrDownloadPng(blob, filename) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
   return 'downloaded';
+}
+
+async function blobToBase64(blob) {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+  }
+  return btoa(binary);
+}
+
+// PNG a Cache con Filesystem y hoja nativa con Share; temporal borrado
+// después. Cancelar («Share canceled») se traduce a AbortError, como web.
+async function shareNativePng(blob, filename) {
+  const { Filesystem, Directory } = await import('@capacitor/filesystem');
+  const { Share } = await import('@capacitor/share');
+  const data = await blobToBase64(blob);
+  const saved = await Filesystem.writeFile({ path: filename, data, directory: Directory.Cache });
+  try {
+    await Share.share({ files: [saved.uri], dialogTitle: 'Compartir imagen' });
+  } catch (e) {
+    if (String(e?.message || '').toLowerCase().includes('cancel')) {
+      const abort = new Error('Share canceled');
+      abort.name = 'AbortError';
+      throw abort;
+    }
+    throw e;
+  } finally {
+    try { await Filesystem.deleteFile({ path: filename, directory: Directory.Cache }); } catch { /* caché */ }
+  }
 }
