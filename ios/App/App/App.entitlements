@@ -13,5 +13,7 @@
 		<string>applinks:citymap.world</string>
 		<string>applinks:www.citymap.world</string>
 	</array>
+	<key>aps-environment</key>
+	<string>development</string>
 </dict>
 </plist>
