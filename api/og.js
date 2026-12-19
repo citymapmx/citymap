@@ -19,6 +19,16 @@ function isBot(ua = "") {
   return BOTS.some(b => l.includes(b));
 }
 
+// Favicon para buscadores (18 dic 2026): Googlebot no recibe index.html,
+// recibe ESTE HTML prerenderizado (middleware), y sin link rel="icon"
+// Google mostraba el globo genérico junto a citymap.mx. El icono es el
+// pin oficial, cuadrado 192x192 (múltiplo de 48) en PNG, más el
+// /favicon.ico de respaldo en la raíz. Rutas relativas: sirven igual
+// en citymap.mx y citymap.world.
+const FAVICON_LINKS = '<link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png"/>'
+  + '<link rel="icon" type="image/x-icon" sizes="192x192" href="/favicon.ico"/>'
+  + '<link rel="apple-touch-icon" href="/favicon-192.png"/>';
+
 function esc(s = "") {
   return String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 }
@@ -43,7 +53,7 @@ const CAT_SEO = {
 // no debe devolver la home con 200 — Google lo lee como "soft 404" y no
 // lo saca del índice. El middleware ya pasa los 404 de og con noindex.
 function notFoundHtml(title = "Página no encontrada") {
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>404 — ${esc(title)} | CityMap</title></head><body style="font-family:system-ui,sans-serif;text-align:center;padding:20vh 24px"><h1>404</h1><p>${esc(title)}</p><p><a href="/">Ir al inicio</a></p></body></html>`;
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8">${FAVICON_LINKS}<meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>404 — ${esc(title)} | CityMap</title></head><body style="font-family:system-ui,sans-serif;text-align:center;padding:20vh 24px"><h1>404</h1><p>${esc(title)}</p><p><a href="/">Ir al inicio</a></p></body></html>`;
 }
 
 function notFoundResponse(title) {
@@ -60,6 +70,7 @@ function renderCategoryPage({ title, desc, label, cityName, canonicalUrl, img, l
 <html lang="es" prefix="og: https://ogp.me/ns#">
 <head>
 <meta charset="UTF-8"/>
+${FAVICON_LINKS}
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}"/>
 <link rel="canonical" href="${canonicalUrl}"/>
@@ -631,6 +642,7 @@ export default async function handler(req) {
 <html lang="es" prefix="og: https://ogp.me/ns#">
 <head>
 <meta charset="UTF-8"/>
+${FAVICON_LINKS}
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}"/>
 <link rel="canonical" href="${BASE_URL}"/>
@@ -718,6 +730,7 @@ ${homeCityLinks}
 <html lang="es" prefix="og: https://ogp.me/ns#">
 <head>
 <meta charset="UTF-8"/>
+${FAVICON_LINKS}
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}"/>
 <link rel="canonical" href="${BASE_URL}${cityPath}"/>
@@ -923,6 +936,7 @@ ${categoryLinks}
 <html lang="es" prefix="og: https://ogp.me/ns#">
 <head>
 <meta charset="UTF-8"/>
+${FAVICON_LINKS}
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}"/>
 <link rel="canonical" href="${canonicalUrl}"/>
@@ -1346,6 +1360,7 @@ ${bodyExtra}
 <html lang="es" prefix="og: https://ogp.me/ns#">
 <head>
 <meta charset="UTF-8"/>
+${FAVICON_LINKS}
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>${name.includes("CityMap") ? name : `${name} — ${SITE_NAME}`}</title>
 <meta name="description" content="${fullDesc}"/>
