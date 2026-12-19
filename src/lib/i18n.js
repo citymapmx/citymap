@@ -477,6 +477,7 @@ export const TRANSLATIONS = {
     "eventos_escribe_nombre_participar": "Escribe tu nombre para participar",
     "eventos_evento": "evento",
     "eventos_eventos": "eventos",
+    "eventos_varios_dias": "Varios días",
     "eventos_explora_nuevos": "Explora nuevos eventos",
     "eventos_explora_proximos": "Explora los próximos eventos.",
     "eventos_fecha": "Fecha",

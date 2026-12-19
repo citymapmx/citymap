@@ -25,18 +25,19 @@ describe('eventos: sin título «Próximos eventos» y botón Crear en el mes', 
     expect(view).toContain('eventos_orden_fecha');
   });
 
-  it('el botón «Crear evento» vive en el encabezado del primer mes', () => {
-    // El botón está dentro del map de meses, a la derecha del título
-    // del mes y su contador (fila con space-between), con el mismo
-    // estilo de píldora y el mismo onClick que tenía arriba.
-    expect(monthBlock).toContain('crear_evento');
-    expect(monthBlock).toContain('setShowCreateEvent(true)');
-    expect(monthBlock).toContain('justifyContent: "space-between"');
-    expect(monthBlock).toContain('background: T.green');
-    expect(monthBlock).toContain('borderRadius: 9999');
-    expect(monthBlock).toContain('name="plus"');
-    // Solo hay un botón que abre el modal de crear evento en toda la
-    // vista: el del primer mes.
+  it('el botón «Crear evento» vive en el encabezado de la primera sección', () => {
+    // 18 dic 2026 (Hoy primero + carrusel): el botón es un elemento
+    // compartido que sale en la primera sección visible — Hoy, si no
+    // el carrusel de varios días, si no el primer mes — a la derecha
+    // del título y su contador, con el mismo estilo de píldora.
+    expect(view).toContain('const createEventButton = user ? (');
+    expect(view).toContain('crear_evento');
+    expect(view).toContain('justifyContent: "space-between"');
+    expect(view).toContain('background: T.green');
+    expect(view).toContain('borderRadius: 9999');
+    expect(view).toContain('name="plus"');
+    expect(monthBlock).toContain('!hasSpecialSections && createEventButton');
+    // Solo hay un botón que abre el modal de crear evento en toda la vista.
     expect(view.match(/setShowCreateEvent\(true\)/g)).toHaveLength(1);
   });
 

@@ -419,3 +419,44 @@ export function calendarDayMarks(events, year, month, isFreeEvent) {
   });
   return marks;
 }
+
+// ── Hoy primero + carrusel de varios días (18 dic 2026, Jonathan) ──
+
+// ¿Evento de varios días? Rango real date→end_date, sin contar el
+// recurrente semanal: su rango es el serial completo (p. ej. Martes de
+// Glamour 17 nov–12 ene) y su tarjeta dice «Cada semana», no es un
+// evento de temporada.
+export function isMultiDayEvent(event) {
+  if (!event || event.is_recurring) return false;
+  const start = dateOnly(event.date);
+  const end = dateOnly(event.end_date);
+  return Boolean(start && end && end > start);
+}
+
+// Parte la lista de Eventos en { today, multiDay, rest } sin duplicar:
+// - multiDay: varios días (aunque cubran hoy, van SOLO al carrusel),
+//   primero los que ya están en curso por fecha de término (los que
+//   acaban antes, antes) y luego los que aún no empiezan por inicio.
+// - today: ocurren hoy y no son de varios días (incluye el recurrente
+//   en su día), en el orden de entrada (fecha/hora).
+// - rest: todo lo demás (futuros de un día, recurrentes en otro día,
+//   sin fecha), en el orden de entrada, para agrupar por mes.
+export function partitionEventsTodayMultiDay(events, today) {
+  const todayList = [];
+  const multiDay = [];
+  const rest = [];
+  (events || []).forEach(ev => {
+    if (isMultiDayEvent(ev)) multiDay.push(ev);
+    else if (isEventToday(ev, today)) todayList.push(ev);
+    else rest.push(ev);
+  });
+  const ongoing = ev => today && dateOnly(ev.date) <= today;
+  multiDay.sort((a, b) => {
+    const oa = ongoing(a) ? 0 : 1;
+    const ob = ongoing(b) ? 0 : 1;
+    if (oa !== ob) return oa - ob;
+    if (oa === 0) return String(a.end_date).localeCompare(String(b.end_date)) || String(a.date).localeCompare(String(b.date));
+    return String(a.date).localeCompare(String(b.date)) || String(a.time || '').localeCompare(String(b.time || ''));
+  });
+  return { today: todayList, multiDay, rest };
+}
