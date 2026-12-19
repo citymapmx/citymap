@@ -14,11 +14,34 @@ export function usePushNotifications() {
     // el mensaje). Se crea en cada arranque: si ya existe no hace nada.
     ensurePushAlertChannel();
 
-    PushNotifications.checkPermissions().then(result => {
-      if (result.receive === 'granted') {
-        PushNotifications.register();
+    // Al iniciar sesión: si el permiso ya está concedido se registra el
+    // token (ahora sí hay sesión para guardarlo); si nunca se ha pedido,
+    // se pide UNA sola vez por usuario en esta instalación. Si lo deniega,
+    // no se insiste: queda Ajustes de notificaciones como vía manual.
+    let lastUserId = null;
+    const onSession = async (user) => {
+      if (!user?.id || user.id === lastUserId) return;
+      lastUserId = user.id;
+      try {
+        const result = await PushNotifications.checkPermissions();
+        if (result.receive === 'granted') {
+          PushNotifications.register();
+          return;
+        }
+        if (result.receive !== 'prompt' && result.receive !== 'prompt-with-rationale') return;
+        const askedKey = `cg_push_prompt_asked_${user.id}`;
+        if (localStorage.getItem(askedKey)) return;
+        localStorage.setItem(askedKey, '1');
+        const requested = await PushNotifications.requestPermissions();
+        if (requested.receive === 'granted') {
+          PushNotifications.register();
+        }
+      } catch (err) {
+        console.error('Push permission error:', err);
       }
-    });
+    };
+    onSession(useAuthStore.getState().user);
+    const unsubAuth = useAuthStore.subscribe((state) => onSession(state.user));
 
     const regListener = PushNotifications.addListener('registration', async (token) => {
       // Siempre guardamos el token localmente, sin importar si hay sesión
@@ -74,6 +97,7 @@ export function usePushNotifications() {
     });
 
     return () => {
+      unsubAuth();
       regListener.then(listener => listener.remove());
       errListener.then(listener => listener.remove());
       recvListener.then(listener => listener.remove());
