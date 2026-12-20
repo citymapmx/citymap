@@ -15,6 +15,7 @@ import {
   buildMenuOrderPayload, isValidCustomerPhone, newClientOrderToken, submitMenuOrder,
 } from '../../lib/menuOrders.js';
 import { orderingStatus } from '../../lib/orderSchedule.js';
+import { notifyOrder } from '../../lib/orderNotifications.js';
 import { CITY_TZ } from '../../lib/constants.js';
 
 export default function CartDrawer({ business }) {
@@ -161,6 +162,14 @@ export default function CartDrawer({ business }) {
         orderCountedRef.current = true;
         sb.post("analytics", { biz_id: business.id, event_type: "menu_order", city_slug: business.city_slug || 'all' }).catch(() => {});
       }
+      // Push al dueño (20 dic 2026): el pedido ya se guardó; el aviso
+      // nace en el servidor y nunca bloquea la confirmación.
+      await notifyOrder({
+        bizId: business.id,
+        clientToken: clientTokenRef.current,
+        clientPhone: customerPhone,
+        token: sb._token || null,
+      });
       setShowPanelSent(true);
       return;
     }
@@ -184,6 +193,20 @@ export default function CartDrawer({ business }) {
       .catch(() => ({ ok: false }));
     setSubmitting(false);
     if (!panelResult.ok) setPanelSaveFailed(true);
+    // Push al dueño ANTES de abrir WhatsApp, con keepalive: en iOS al
+    // salir a WhatsApp la app se suspende y un aviso posterior puede
+    // no salir nunca. No se espera la respuesta para no gastar la
+    // activación transitoria del toque; si falla queda en consola y
+    // el pedido ya está guardado.
+    if (panelResult.ok) {
+      notifyOrder({
+        bizId: business.id,
+        clientToken: clientTokenRef.current,
+        clientPhone: customerPhone,
+        token: sb._token || null,
+        keepalive: true,
+      });
+    }
     const finalAddress = references.trim() ? `${address.trim()} (Ref: ${references.trim()})` : address.trim();
     const message = buildWhatsAppMessage(items, business, customerName, orderType, finalAddress, generalNotes, paymentMethod, currency);
     const encoded = encodeURIComponent(message);
