@@ -159,7 +159,7 @@ describe('sin secreto admin en el bundle', () => {
   });
 });
 
-describe('api/ai-menu: JWT de admin verificado (ADMIN_SECRET solo respaldo)', () => {
+describe('api/ai-menu: solo JWT de admin verificado (secreto viejo fuera)', () => {
   const invoke = async (headers, body = {}) => {
     const res = {
       statusCode: 200,
@@ -203,10 +203,9 @@ describe('api/ai-menu: JWT de admin verificado (ADMIN_SECRET solo respaldo)', ()
     expect((await invoke({ authorization: 'Bearer ' + 'test-jwt' })).status).toBe(401);
   });
 
-  it('ADMIN_SECRET server-side sigue aceptándose como respaldo temporal', async () => {
+  it('el secreto viejo ya no autoriza (tanda A 20 dic 2026)', async () => {
     mockAuth(null, null);
-    expect((await invoke({ authorization: 'Bearer ' + 'test-server-' + 'secret' })).status).toBe(400);
-    expect(fetch).not.toHaveBeenCalled();
+    expect((await invoke({ authorization: 'Bearer ' + 'test-server-' + 'secret' })).status).toBe(401);
   });
 
   it('JWT con profiles.role=admin autoriza', async () => {

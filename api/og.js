@@ -385,7 +385,7 @@ function cityLinksHtml(cities, origin, isWorld) {
 // puede venir vacío. Los privados no se listan (igual que el sitemap).
 async function getEventsListing(city, origin, allowedCities = null) {
   try {
-    const query = new URLSearchParams({ status: 'eq.approved', select: 'id,slug,title,date,end_date,is_recurring,venue_name,city_slug,visibility', order: 'date.asc', limit: '500' });
+    const query = new URLSearchParams({ status: 'eq.approved', active: 'eq.true', select: 'id,slug,title,date,end_date,is_recurring,venue_name,city_slug,visibility,active', order: 'date.asc', limit: '500' });
     const response = await fetch(`${SUPABASE_URL}/rest/v1/events?${query}`, {
       headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}` }
     });
@@ -394,7 +394,7 @@ async function getEventsListing(city, origin, allowedCities = null) {
     if (!Array.isArray(rows)) return '';
     const today = todayStr();
     const upcoming = rows.filter(ev => {
-      if (ev.visibility === 'private') return false;
+      if (ev.visibility === 'private' || ev.active === false) return false;
       // R3 (UX 26 nov 2026): los recurrentes no salen en «Próximos
       // eventos» — igual que la rueda de la app (PR #474), que ya los
       // excluye. Su fecha de inicio es vieja y su end_date lejano, así
@@ -486,7 +486,7 @@ async function getBiz(id, city) {
     }
 
     let r = await fetch(
-      `${SUPABASE_URL}/rest/v1/businesses?${q}&select=id,slug,name,tagline,description,address,rating,review_count,category,photos,city_slug,schedule,lat,lng,plan`,
+      `${SUPABASE_URL}/rest/v1/businesses?${q}&select=id,slug,name,tagline,description,address,rating,review_count,category,photos,city_slug,schedule,lat,lng,plan,status`,
       { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}` } }
     );
     if (!r.ok) return null;
@@ -495,7 +495,7 @@ async function getBiz(id, city) {
       const searchName = id.split("-").join("%25");
       const cityFilter = (city && !RESERVED_SLUGS.has(city.toLowerCase())) ? `&city_slug=eq.${encodeURIComponent(city)}` : "";
       r = await fetch(
-        `${SUPABASE_URL}/rest/v1/businesses?name=ilike.*${searchName}*${cityFilter}&select=id,slug,name,tagline,description,address,rating,review_count,category,photos,city_slug,schedule,lat,lng,plan`,
+        `${SUPABASE_URL}/rest/v1/businesses?name=ilike.*${searchName}*${cityFilter}&select=id,slug,name,tagline,description,address,rating,review_count,category,photos,city_slug,schedule,lat,lng,plan,status`,
         { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}` } }
       );
       if (r.ok) d = await r.json();
@@ -523,7 +523,7 @@ async function getEv(id, city) {
     }
 
     let r = await fetch(
-      `${SUPABASE_URL}/rest/v1/events?${q}&select=id,slug,title,description,date,time,end_date,end_time,price,price_type,website,status,venue_name,venue_address,lat,lng,img_url,img,event_category,city_slug`,
+      `${SUPABASE_URL}/rest/v1/events?${q}&select=id,slug,title,description,date,time,end_date,end_time,price,price_type,website,status,venue_name,venue_address,lat,lng,img_url,img,event_category,city_slug,visibility,active`,
       { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}` } }
     );
     if (!r.ok) return null;
@@ -531,7 +531,7 @@ async function getEv(id, city) {
     if (!d?.[0] && !isUUID && !q.startsWith("id=")) {
       const searchName = id.split("-").join("%25");
       r = await fetch(
-        `${SUPABASE_URL}/rest/v1/events?title=ilike.*${searchName}*&select=id,slug,title,description,date,time,end_date,end_time,price,price_type,website,status,venue_name,venue_address,lat,lng,img_url,img,event_category,city_slug`,
+        `${SUPABASE_URL}/rest/v1/events?title=ilike.*${searchName}*&select=id,slug,title,description,date,time,end_date,end_time,price,price_type,website,status,venue_name,venue_address,lat,lng,img_url,img,event_category,city_slug,visibility,active`,
         { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}` } }
       );
       if (r.ok) d = await r.json();
@@ -548,7 +548,7 @@ async function getExp(id, city) {
     
     if (isUUID) {
       const r = await fetch(
-        `${SUPABASE_URL}/rest/v1/experiences?id=eq.${id}&select=id,slug,title,description,gallery,city_slug,activity_type,price,duration,booking_config`,
+        `${SUPABASE_URL}/rest/v1/experiences?id=eq.${id}&select=id,slug,title,description,gallery,city_slug,activity_type,price,duration,booking_config,status,active`,
         { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}` } }
       );
       if (!r.ok) return null;
@@ -557,7 +557,7 @@ async function getExp(id, city) {
     }
     
     let r = await fetch(
-      `${SUPABASE_URL}/rest/v1/experiences?slug=ilike.*${encodeURIComponent(id)}*&select=id,slug,title,description,gallery,city_slug,activity_type,price,duration,booking_config&limit=1`,
+      `${SUPABASE_URL}/rest/v1/experiences?slug=ilike.*${encodeURIComponent(id)}*&select=id,slug,title,description,gallery,city_slug,activity_type,price,duration,booking_config,status,active&limit=1`,
       { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}` } }
     );
     if (r.ok) {
@@ -567,7 +567,7 @@ async function getExp(id, city) {
     
     const searchName = id.replace(/-/g, '%25');
     r = await fetch(
-      `${SUPABASE_URL}/rest/v1/experiences?title=ilike.*${searchName}*&select=id,slug,title,description,gallery,city_slug,activity_type,price,duration,booking_config&limit=1`,
+      `${SUPABASE_URL}/rest/v1/experiences?title=ilike.*${searchName}*&select=id,slug,title,description,gallery,city_slug,activity_type,price,duration,booking_config,status,active&limit=1`,
       { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}` } }
     );
     if (r.ok) {
@@ -1054,7 +1054,7 @@ ${bodyExtra}
     }
 
     const biz = await getBiz(id, city);
-    if (!biz) {
+    if (!biz || biz.status !== 'approved') {
       return notFoundResponse("Negocio no encontrado");
     }
     bizData = biz;
@@ -1120,7 +1120,9 @@ ${bodyExtra}
     linkHref = canonicalUrl;
   } else if (evId) {
     const ev = await getEv(evId, city);
-    if (!ev) {
+    // Privado/inactivo/no aprobado: 404 para bots. El enlace secreto
+    // humano no pasa por og (middleware), así que no se rompe.
+    if (!ev || ev.visibility === 'private' || ev.status !== 'approved' || ev.active === false) {
       return notFoundResponse("Evento no encontrado");
     }
     evData = ev;
@@ -1138,7 +1140,7 @@ ${bodyExtra}
     linkHref = canonicalUrl;
   } else if (expId) {
     const exp = await getExp(expId, city);
-    if (!exp) {
+    if (!exp || exp.status !== 'approved' || exp.active === false) {
       return notFoundResponse("Artículo no encontrado");
     }
     expData = exp;

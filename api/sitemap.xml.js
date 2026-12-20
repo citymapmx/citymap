@@ -35,9 +35,9 @@ export default async function handler(req) {
     }
     const [businesses, events, cities, experiences, storeCategories] = await Promise.all([
       rows('businesses', 'status=eq.approved&select=slug,id,city_slug,category,updated_at,logo_url,photos,name,plan'),
-      rows('events', 'status=eq.approved&select=slug,id,city_slug,updated_at,img_url,img,title,date,end_date'),
+      rows('events', 'status=eq.approved&active=eq.true&visibility=neq.private&select=slug,id,city_slug,updated_at,img_url,img,title,date,end_date,visibility,active'),
       rows('cities', 'select=id,slug,name,country_code,bg_image,created_at'),
-      rows('experiences', 'status=eq.approved&select=slug,id,city_slug,updated_at,gallery,title'),
+      rows('experiences', 'status=eq.approved&active=eq.true&select=slug,id,city_slug,updated_at,gallery,title'),
       // Solo el business_id: saber qué negocios tienen menú real para
       // listar su /menu (ver abajo). Paginado por rows() como el resto
       // (store_categories ya pasó de 1.000 filas).
@@ -85,7 +85,7 @@ export default async function handler(req) {
       const start = dayOf(event.date);
       return Boolean(start) && start < today;
     };
-    const liveEvents = events.filter(event => belongs(event.city_slug) && event.visibility !== 'private' && !isEventEnded(event));
+    const liveEvents = events.filter(event => belongs(event.city_slug) && event.visibility !== 'private' && event.active !== false && !isEventEnded(event));
     // lastmod real para ciudades y categorías, que no tienen updated_at
     // propio: la última actualización de su contenido (negocios, eventos
     // y experiencias de esa ciudad; para categorías, negocios de esa

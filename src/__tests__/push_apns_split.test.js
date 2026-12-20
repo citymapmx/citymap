@@ -9,8 +9,9 @@ vi.mock('../lib/apns.js', () => ({
 import handler from '../../api/send-notification.js';
 
 async function invoke(body) {
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ id: 'admin-1', app_metadata: { isAdmin: true } }) });
   const res = { statusCode: 200, setHeader: vi.fn(), status(code) { this.statusCode = code; return this; }, json(data) { this.data = data; return this; } };
-  await handler({ method: 'POST', headers: {}, body: { secret: 'server-secret', title: 'Prueba', body: 'Mensaje', ...body } }, res);
+  await handler({ method: 'POST', headers: { authorization: 'Bearer test-jwt' }, body: { title: 'Prueba', body: 'Mensaje', ...body } }, res);
   return res;
 }
 
@@ -38,7 +39,7 @@ describe('iOS tokens go to APNs, never to FCM', () => {
     mocks.sendApns.mockResolvedValue({ successCount: 1, failureCount: 0, invalidTokens: [] });
     const result = await invoke({});
     expect(result.statusCode).toBe(200);
-    expect(fetch.mock.calls[0][0]).toContain('select=token,user_id,platform');
+    expect(fetch.mock.calls[1][0]).toContain('select=token,user_id,platform');
     expect(mocks.send.mock.calls).toHaveLength(1);
     expect(mocks.send.mock.calls[0][0].tokens).toEqual(['and-1', 'web-1', 'old-1']);
     expect(mocks.sendApns.mock.calls).toHaveLength(1);

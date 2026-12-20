@@ -24,15 +24,13 @@ export async function OPTIONS() {
 export async function POST(req) {
   try {
     const body = await req.json();
-    const { title, body: msgBody, deepLink, imageUrl, secret, user_id, type = 'system', target_city } = body;
+    const { title, body: msgBody, deepLink, imageUrl, user_id, type = 'system', target_city } = body;
 
     const authHeader = req.headers.get('authorization');
     const jwtToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
 
     let isAuthorized = false;
-    if (secret && secret === process.env.ADMIN_SECRET) {
-      isAuthorized = true;
-    } else if (jwtToken) {
+    if (jwtToken) {
       try {
         const supabaseUrl = process.env.VITE_SUPABASE_URL;
         const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;

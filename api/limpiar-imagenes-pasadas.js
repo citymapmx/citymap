@@ -47,8 +47,8 @@ export default async function handler(req, res) {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) return res.status(500).json({ error: 'CRON_SECRET no configurado' });
   const auth = req.headers['authorization'] || '';
-  const bodySecret = req.body?.secret;
-  if (auth !== `Bearer ${cronSecret}` && bodySecret !== cronSecret) {
+  // Tanda A: el secreto del cron solo viaja por cabecera, nunca en el cuerpo.
+  if (auth !== `Bearer ${cronSecret}`) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 

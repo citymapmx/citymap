@@ -227,10 +227,6 @@ beforeEach(async () => {
     if (u.includes('/auth/v1/user')) {
       return authUser ? { ok: true, json: async () => authUser } : { ok: false, json: async () => ({}) };
     }
-    if (u.includes('/api/send-notification')) {
-      sendCalls.push({ url: u, body: JSON.parse(opts?.body || '{}') });
-      return { ok: true, json: async () => ({ successCount: 1 }) };
-    }
     if (u.includes('/rest/v1/events')) return { ok: true, json: async () => mockEvents };
     if (u.includes('/rest/v1/event_rsvps')) {
       if (mockRsvpFail) return { ok: false, status: 400, json: async () => ({}) };
@@ -240,6 +236,11 @@ beforeEach(async () => {
     // autores del chat se distingue por select=user_id.
     if (u.includes('/rest/v1/event_messages') && u.includes('select=user_id')) return { ok: true, json: async () => mockChatRows };
     if (u.includes('/rest/v1/event_messages')) return { ok: true, json: async () => mockMessage };
+    if (u.includes('/rest/v1/notifications') && opts?.method === 'POST') {
+      const rows = JSON.parse(opts?.body || '[]');
+      for (const row of rows) sendCalls.push({ url: u, body: row });
+      return { ok: true, json: async () => [] };
+    }
     if (u.includes('/rest/v1/notifications')) return { ok: true, json: async () => mockDupNotifs };
     if (u.includes('/rest/v1/push_tokens')) return { ok: true, json: async () => [] };
     throw new Error(`unexpected fetch ${url}`);
@@ -267,9 +268,7 @@ describe('aviso chat: modo aviso de chat en api/send-notification.js', () => {
         title: 'Darío en Posada 2026',
         body: 'Si iré que llevo !',
         type: 'chat',
-        deepLink: DEEP_LINK,
-        imageUrl: 'https://cdn.example.com/posada.jpg',
-        secret: 'test-admin-secret',
+        deep_link: ABSOLUTE_LINK,
       });
     }
   });

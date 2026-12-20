@@ -85,8 +85,8 @@ describe.each(endpoints)('%s notification authorization', (_name, invoke) => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('preserves the existing server secret authentication path', async () => {
-    expect((await invoke({}, { secret: 'test-server-secret' })).status).toBe(400);
+  it('the old server secret no longer authorizes (tanda A)', async () => {
+    expect((await invoke({}, { secret: 'test-server-secret' })).status).toBe(401);
     expect(fetch).not.toHaveBeenCalled();
   });
 

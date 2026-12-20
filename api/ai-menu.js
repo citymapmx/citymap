@@ -9,11 +9,10 @@ const SUPABASE_URL_FALLBACK = 'https://dpkjxhjkzdlkvyotoeai.supabase.co';
 // app_metadata.isAdmin, o si su correo confirmado está en ADMIN_EMAILS
 // o entre los correos admin de src/lib/adminAccess.js (isAdminUser).
 // user_metadata nunca autoriza (lo edita el propio usuario).
-// ADMIN_SECRET server-side queda solo como respaldo temporal; ya no
-// viaja en el bundle del cliente.
+// Tanda A 20 dic 2026: ADMIN_SECRET ya no autoriza (su valor viejo
+// circuló en el bundle como VITE_ADMIN_SECRET); solo JWT de admin.
 async function isAuthorizedAdmin(token) {
   if (!token) return false;
-  if (process.env.ADMIN_SECRET && token === process.env.ADMIN_SECRET) return true;
   const supabaseUrl = (process.env.VITE_SUPABASE_URL || SUPABASE_URL_FALLBACK).replace(/\/$/, '');
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const apikey = serviceRoleKey || process.env.VITE_SUPABASE_ANON_KEY;
@@ -57,8 +56,7 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  // Admin Auth: JWT de sesión de admin verificado (o ADMIN_SECRET
-  // server-side como respaldo temporal).
+  // Admin Auth: solo JWT de sesión de admin verificado.
   const authHeader = req.headers['authorization'] || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
   if (!(await isAuthorizedAdmin(token))) {

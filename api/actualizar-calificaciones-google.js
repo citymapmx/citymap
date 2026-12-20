@@ -294,8 +294,8 @@ export default async function handler(req, res) {
   // (botón del panel). El cron sigue funcionando exactamente igual.
   const cronSecret = process.env.CRON_SECRET;
   const auth = req.headers['authorization'] || '';
-  const bodySecret = req.body?.secret;
-  const isCron = Boolean(cronSecret) && (auth === `Bearer ${cronSecret}` || bodySecret === cronSecret);
+  // Tanda A: el secreto del cron solo viaja por cabecera, nunca en el cuerpo.
+  const isCron = Boolean(cronSecret) && auth === `Bearer ${cronSecret}`;
   if (!isCron) {
     const admin = await requireAdmin(req);
     if (!admin.ok) {
