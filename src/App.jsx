@@ -148,7 +148,7 @@ import { preloadCityHeroImage, preloadDetailHeroImage, preloadEventPosterImage }
 import { resolveCityHeroImage } from './lib/cityHeroImages.js';
 import { shouldHoldSplashForSavedCity } from './lib/savedCityBoot.js';
 import { isBootFastPathReady } from './lib/bootGate.js';
-import { shouldSkipCityLoadOnRoot } from './lib/arranque.js';
+import { shouldSkipCityLoadOnRoot, shouldLoadCityOnNavigate } from './lib/arranque.js';
 const NON_HOME_PREFIXES = ['/mapa', '/eventos', '/explorar', '/explorer', '/mis-planes', '/revista', '/experiencias', '/tours', '/negocios', '/planes', '/favoritos', '/cuenta', '/itinerarios', '/itinerario', '/plan', '/about', '/privacy', '/terms', '/admin_notifs', '/user_notifs', '/manage', '/stats', '/precios', '/lealtad', '/wallet', '/scan', '/login', '/reservar', '/herramientas', '/mipanel'];
 
 function isHomePath(pathname) {
@@ -1225,7 +1225,13 @@ useEffect(() => {
       // '/es/madrid' y nunca igualaba a '/madrid', y con el store vacío
       // el find fallaba para todas las ciudades.
       const citySlug = cityHomeSlugFromPath(v, IS_WORLD);
-      if (citySlug && citySlug !== activeCity) {
+      // Aunque ya sea la activa hay que cargar si sus datos nunca se
+      // pidieron: en "/" sin ciudad guardada la activa es la de por
+      // defecto y su carga se saltó (A9); tocar esa ciudad en el muro
+      // abría su ruta sin datos y el splash nunca salía (19 dic 2026).
+      // setActiveCity también la persiste: ya es elección explícita.
+      const { homeCoreCity, homeCoreError } = useDataStore.getState();
+      if (shouldLoadCityOnNavigate({ citySlug, activeCity, homeCoreCity, homeCoreError })) {
         setActiveCity(citySlug);
         loadData(citySlug);
       }
