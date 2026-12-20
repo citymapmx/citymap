@@ -14,6 +14,21 @@ export function shouldSkipCityLoadOnRoot({ citySlugIsDefault, pathname, hasDeepL
   return Boolean(citySlugIsDefault) && pathname === '/' && !hasDeepLink;
 }
 
+// Al tocar una ciudad del muro global (navigate('/<ciudad>')) hay que
+// cargar sus datos aunque ya sea la ciudad activa en memoria: en "/"
+// sin ciudad guardada la activa es la de por defecto
+// (guadalajara/parís) y su carga se saltó a propósito (A9, arriba),
+// así que tocar justo esa ciudad cambiaba la URL sin pedir datos y el
+// splash «Preparando {ciudad}» nunca salía (homeCoreCity jamás se
+// fijaba): la ciudad abría pero no cargaba nada (19 dic 2026). Solo se
+// ahorra la carga cuando esa misma ciudad ya está lista y sin error;
+// si la oleada va en vuelo, loadData deduplica por ciudad.
+export function shouldLoadCityOnNavigate({ citySlug, activeCity, homeCoreCity, homeCoreError }) {
+  if (!citySlug) return false;
+  if (citySlug !== activeCity) return true;
+  return homeCoreCity !== citySlug || Boolean(homeCoreError);
+}
+
 // A11 — Popularidad por ciudad («Explora por ciudad»): 80 HEAD por
 // montaje del muro, sin caché. Los conteos solo ordenan la lista, así
 // que un dato de hace horas es suficiente: se guardan 6 h en
