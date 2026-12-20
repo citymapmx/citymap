@@ -1095,7 +1095,7 @@ useEffect(() => {
         else if (v === "privacy") navigate("privacy");
         else if (v === "terms") navigate("terms");
         else if (v === "admin") navigate("admin");
-        else if (v === "owner_dashboard") navigate("owner_dashboard");
+        else if (v === "owner_dashboard") { /* DO NOTHING: AppRouter monta /manage/<negocio> y la vista resuelve el negocio en frío; navegar aquí caía en la ciudad/inicio. */ }
         else if (v === "cuenta") navigate("account");
         else if (v === "favoritos") navigate("favs");
         else if (v === "precios") navigate("/negocios"); // /precios redirige a /negocios (la página de planes)
