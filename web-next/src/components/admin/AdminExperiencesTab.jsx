@@ -172,7 +172,7 @@ export default function AdminExperiencesTab({
                   try {
                     const res = await fetch("https://hook.us1.make.com/w8q3945v43u05z2eox54t1953255p8n1", {
                       method: "POST",
-                      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${import.meta.env.VITE_ADMIN_SECRET}` },
+                      headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({ title: expForm.title, planType: expForm.activity_type || "experiencia" })
                     });
                     if (!res.ok) throw new Error("Error en la IA");

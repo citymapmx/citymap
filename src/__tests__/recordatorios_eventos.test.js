@@ -242,12 +242,13 @@ beforeEach(async () => {
     if (u.includes('/auth/v1/user')) {
       return authUser ? { ok: true, json: async () => authUser } : { ok: false, json: async () => ({}) };
     }
-    if (u.includes('/api/send-notification')) {
-      sendCalls.push({ url: u, body: JSON.parse(opts?.body || '{}') });
-      return { ok: true, json: async () => ({ successCount: 1 }) };
-    }
     if (u.includes('/rest/v1/events')) return { ok: true, json: async () => mockEvents };
     if (u.includes('/rest/v1/event_favorites')) return { ok: true, json: async () => mockFavs };
+    if (u.includes('/rest/v1/notifications') && opts?.method === 'POST') {
+      const rows = JSON.parse(opts?.body || '[]');
+      for (const row of rows) sendCalls.push({ url: u, body: row });
+      return { ok: true, json: async () => [] };
+    }
     if (u.includes('/rest/v1/notifications')) return { ok: true, json: async () => mockNotifs };
     if (u.includes('/rest/v1/push_tokens')) return { ok: true, json: async () => [] };
     throw new Error(`unexpected fetch ${url}`);
@@ -272,7 +273,7 @@ describe('recordatorios: modo recordatorios en api/send-notification.js', () => 
     expect(res.body.plan[0].deepLink).toBe('/evento/guadalajara/andres-calamaro');
     expect(sendCalls).toHaveLength(0);
   });
-  it('ejecución real: manda el aviso por send-notification con type reminder', async () => {
+  it('ejecución real: manda el aviso directo (deliverPush) con type reminder, sin secreto', async () => {
     const res = makeRes();
     await handler(req({ method: 'POST', auth: true }), res);
     expect(res.statusCode).toBe(200);
@@ -284,24 +285,17 @@ describe('recordatorios: modo recordatorios en api/send-notification.js', () => 
       body: 'Hoy a las 9:00 p. m. en el Teatro Diana. ¡Ya casi!',
       type: 'reminder',
       user_id: USER_A,
-      deepLink: '/evento/guadalajara/andres-calamaro',
-      secret: 'test-admin-secret',
+      deep_link: 'https://citymap.mx/evento/guadalajara/andres-calamaro',
     });
   });
-  it('ejecución real: el POST interno incluye imageUrl con el póster del evento', async () => {
+  it('ejecución real: con póster el aviso sale igual (la imagen va al push, no a la bandeja)', async () => {
     mockEvents = [{ ...CALAMARO, img_url: 'https://cdn.example.com/poster.jpg' }];
     const res = makeRes();
     await handler(req({ method: 'POST', auth: true }), res);
     expect(res.statusCode).toBe(200);
+    expect(res.body.sent).toHaveLength(1);
     expect(sendCalls).toHaveLength(1);
-    expect(sendCalls[0].body.imageUrl).toBe('https://cdn.example.com/poster.jpg');
-  });
-  it('ejecución real: sin imagen del evento el POST no lleva imageUrl', async () => {
-    const res = makeRes();
-    await handler(req({ method: 'POST', auth: true }), res);
-    expect(res.statusCode).toBe(200);
-    expect(sendCalls).toHaveLength(1);
-    expect(sendCalls[0].body).not.toHaveProperty('imageUrl');
+    expect(sendCalls[0].body).not.toHaveProperty('secret');
   });
   it('dry run: el plan muestra la imagen del evento', async () => {
     mockEvents = [{ ...CALAMARO, img_url: 'https://cdn.example.com/poster.jpg' }];
@@ -347,12 +341,11 @@ describe('recordatorios: modo recordatorios en api/send-notification.js', () => 
     expect(res.body.sent).toHaveLength(1);
     expect(sendCalls).toHaveLength(1);
   });
-  it('disparo manual con ADMIN_SECRET + bandera (sin secreto del cron)', async () => {
+  it('el secreto viejo ya no autoriza el disparo manual (tanda A)', async () => {
     const res = makeRes();
     await handler(req({ method: 'POST', dry: true, body: { secret: 'test-admin-secret', recordatorios: true } }), res);
-    expect(res.statusCode).toBe(200);
-    expect(res.body.dry).toBe(true);
-    expect(res.body.reminders).toBe(1);
+    expect(res.statusCode).toBe(401);
+    expect(sendCalls).toHaveLength(0);
   });
   it('disparo manual con JWT de admin + bandera en query', async () => {
     const res = makeRes();
@@ -376,9 +369,9 @@ describe('recordatorios: modo recordatorios en api/send-notification.js', () => 
     await handler(req({ method: 'GET', jwt: true }), res);
     expect(res.statusCode).toBe(405);
   });
-  it('el envío normal sigue igual sin la bandera', async () => {
+  it('el envío normal con JWT de admin sigue igual sin la bandera', async () => {
     const res = makeRes();
-    await handler(req({ method: 'POST', body: { secret: 'test-admin-secret', title: 'Hola', body: 'Mundo' } }), res);
+    await handler(req({ method: 'POST', jwt: true, body: { title: 'Hola', body: 'Mundo' } }), res);
     expect(res.statusCode).toBe(200);
     expect(res.body.successCount).toBe(0);
     expect(res.body.message).toContain('No hay tokens registrados');

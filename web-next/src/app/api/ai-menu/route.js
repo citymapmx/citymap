@@ -9,9 +9,26 @@ export async function OPTIONS() {
 }
 
 export async function POST(req) {
+  // Solo JWT de admin verificado (tanda A 20 dic 2026: el secreto viejo
+  // ya no autoriza; mismo patrón que send-notification).
   const authHeader = req.headers.get('authorization');
-  const secret = authHeader?.replace('Bearer ', '');
-  if (!secret || secret !== process.env.ADMIN_SECRET)
+  const jwtToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  let isAuthorized = false;
+  if (jwtToken) {
+    try {
+      const supabaseUrl = process.env.VITE_SUPABASE_URL;
+      const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+        headers: { apikey: serviceRoleKey, Authorization: `Bearer ${jwtToken}` },
+      });
+      const userData = await userRes.json();
+      const adminEmails = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
+      const isListedAdmin = Boolean(userData?.email_confirmed_at && userData?.email && adminEmails.includes(userData.email.toLowerCase()));
+      const isManagedAdmin = userData?.app_metadata?.isAdmin === true;
+      if (userRes.ok && userData?.id && (isListedAdmin || isManagedAdmin)) isAuthorized = true;
+    } catch { /* JWT inválido */ }
+  }
+  if (!isAuthorized)
     return Response.json({ error: 'No autorizado' }, { status: 401, headers: CORS });
 
   if (!process.env.GEMINI_API_KEY)

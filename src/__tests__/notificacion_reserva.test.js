@@ -237,14 +237,16 @@ beforeEach(async () => {
     if (u.includes('/auth/v1/user')) {
       return authUser ? { ok: true, json: async () => authUser } : { ok: false, json: async () => ({}) };
     }
-    if (u.includes('/api/send-notification')) {
-      sendCalls.push({ url: u, body: JSON.parse(opts?.body || '{}') });
-      return { ok: true, json: async () => ({ successCount: 1 }) };
-    }
     if (u.includes('/rest/v1/reservations')) return { ok: true, json: async () => mockReservation };
     if (u.includes('/rest/v1/businesses')) return { ok: true, json: async () => mockBiz };
     if (u.includes('/rest/v1/profiles')) return { ok: true, json: async () => mockAdminProfiles };
+    if (u.includes('/rest/v1/notifications') && opts?.method === 'POST') {
+      const rows = JSON.parse(opts?.body || '[]');
+      for (const row of rows) sendCalls.push({ url: u, body: row });
+      return { ok: true, json: async () => [] };
+    }
     if (u.includes('/rest/v1/notifications')) return { ok: true, json: async () => mockDupNotifs };
+    if (u.includes('/rest/v1/push_tokens')) return { ok: true, json: async () => [] };
     throw new Error(`unexpected fetch ${url}`);
   }));
   handler = (await import('../../api/send-notification.js')).default;
@@ -266,9 +268,7 @@ describe('aviso reserva: modo aviso de reserva en api/send-notification.js', () 
         title: 'Nueva reservación pendiente',
         body: 'Ana ha solicitado una reserva en Eduardo Barber para el vie 13 nov 2026 a las 6:00 p. m. (Corte).',
         type: 'booking',
-        deepLink: DEEP_LINK,
-        imageUrl: 'https://cdn.example.com/kava.jpg',
-        secret: 'test-admin-secret',
+        deep_link: ABSOLUTE_LINK,
       });
     }
   });

@@ -80,6 +80,7 @@ vi.mock('firebase-admin/messaging', () => ({
 import handler from '../../api/send-notification.js';
 
 async function invoke(body) {
+  fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ id: 'admin-1', app_metadata: { isAdmin: true } }) });
   const res = {
     statusCode: 200,
     setHeader: vi.fn(),
@@ -88,8 +89,8 @@ async function invoke(body) {
   };
   await handler({
     method: 'POST',
-    headers: {},
-    body: { secret: 'server-secret', title: 'Prueba', body: 'Mensaje', ...body },
+    headers: { authorization: 'Bearer test-jwt' },
+    body: { title: 'Prueba', body: 'Mensaje', ...body },
   }, res);
   return res;
 }

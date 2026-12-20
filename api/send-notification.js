@@ -23,13 +23,16 @@ if (!getApps().length) {
 // permite máx. 12 Serverless Functions y el endpoint aparte era la 13ª, por
 // eso falló el despliegue de producción del #213. El modo recordatorios vive
 // aquí: el cron de Vercel (vercel.json) llama con GET + Authorization:
-// Bearer <CRON_SECRET>; el disparo manual usa ADMIN_SECRET o JWT de admin +
+// Bearer <CRON_SECRET>; el disparo manual usa JWT de admin +
 // bandera explícita (body {recordatorios: true} o query ?recordatorios=1).
+// Tanda A 20 dic 2026: ADMIN_SECRET ya no autoriza nada (su valor viejo
+// circuló en el bundle como VITE_ADMIN_SECRET). Los avisos internos
+// (recordatorios/chat/reserva) llaman deliverPush() directo, sin
+// secreto en el cuerpo ni llamada HTTP a sí mismo.
 // El escaneo reutiliza la lógica pura de src/lib/recordatoriosEventos.js y
 // manda cada aviso por este mismo endpoint (que guarda la copia en la
 // bandeja y envía el push por FCM).
 const SUPABASE_URL_FALLBACK = 'https://dpkjxhjkzdlkvyotoeai.supabase.co';
-const SEND_URL = `${process.env.PUBLIC_URL || 'https://citymap.mx'}/api/send-notification`;
 
 // Escaneo de recordatorios: eventos de hoy (status approved), usuarios que
 // los guardaron en event_favorites, aviso por este mismo endpoint.
@@ -44,7 +47,6 @@ async function runReminders(req, res) {
 
   const dry = query.dry === '1' || reqBody.dry === true;
   const today = todayInMexicoCity();
-  const adminSecret = process.env.ADMIN_SECRET;
 
   try {
     // 1. Eventos de hoy aprobados.
@@ -88,21 +90,15 @@ async function runReminders(req, res) {
     if (dry) {
       return res.status(200).json({ ok: true, dry: true, today, events: events.length, reminders: plan.length, plan, sent: [], failed: [], skipped });
     }
-    if (!adminSecret) return res.status(500).json({ error: 'ADMIN_SECRET no configurado' });
 
-    // 4. Mandar cada aviso por este mismo endpoint (que guarda la copia en la
+    // 4. Mandar cada aviso con deliverPush directo (guarda la copia en la
     // bandeja y envía el push). Un fallo no frena los demás.
     const sent = [];
     const failed = [];
     for (const item of plan) {
       try {
-        const r = await fetch(SEND_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title: item.title, body: item.body, type: 'reminder', user_id: item.userId, deepLink: item.deepLink, ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}), secret: adminSecret }),
-        });
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(data?.error || `HTTP ${r.status}`);
+        const { status, data } = await deliverPush({ title: item.title, body: item.body, type: 'reminder', user_id: item.userId, deepLink: item.deepLink, ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}) });
+        if (status < 200 || status >= 300) throw new Error(data?.error || `HTTP ${status}`);
         sent.push({ eventId: item.eventId, userId: item.userId, successCount: data.successCount ?? null });
       } catch (err) {
         failed.push({ eventId: item.eventId, userId: item.userId, error: String(err?.message || err) });
@@ -141,7 +137,6 @@ async function runChatMessage(req, res, senderId) {
   const supabaseUrl = process.env.VITE_SUPABASE_URL || SUPABASE_URL_FALLBACK;
   if (!serviceRoleKey) return res.status(500).json({ error: 'Supabase env vars missing' });
   const headers = { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` };
-  const adminSecret = process.env.ADMIN_SECRET;
 
   try {
     // 1. Evento (título, enlace e imagen del aviso; anfitrión).
@@ -188,7 +183,6 @@ async function runChatMessage(req, res, senderId) {
     if (recipientIds.length === 0) {
       return res.status(200).json({ ok: true, sent: [], failed: [], skipped: 0 });
     }
-    if (!adminSecret) return res.status(500).json({ error: 'ADMIN_SECRET no configurado' });
 
     // 4. Anti-duplicados: el mismo aviso en los últimos 5 minutos no se
     // vuelve a mandar a ese participante (reenvío o doble toque).
@@ -212,13 +206,8 @@ async function runChatMessage(req, res, senderId) {
     for (const userId of recipientIds) {
       if (already.has(userId)) { skipped++; continue; }
       try {
-        const r = await fetch(SEND_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title: built.title, body: built.body, type: 'chat', user_id: userId, deepLink: built.deepLink, ...(built.imageUrl ? { imageUrl: built.imageUrl } : {}), secret: adminSecret }),
-        });
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(data?.error || `HTTP ${r.status}`);
+        const { status, data } = await deliverPush({ title: built.title, body: built.body, type: 'chat', user_id: userId, deepLink: built.deepLink, ...(built.imageUrl ? { imageUrl: built.imageUrl } : {}) });
+        if (status < 200 || status >= 300) throw new Error(data?.error || `HTTP ${status}`);
         sent.push({ eventId, userId, successCount: data.successCount ?? null });
       } catch (err) {
         failed.push({ eventId, userId, error: String(err?.message || err) });
@@ -303,7 +292,6 @@ async function runBookingNotification(req, res, callerId) {
   const supabaseUrl = process.env.VITE_SUPABASE_URL || SUPABASE_URL_FALLBACK;
   if (!serviceRoleKey) return res.status(500).json({ error: 'Supabase env vars missing' });
   const headers = { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` };
-  const adminSecret = process.env.ADMIN_SECRET;
 
   try {
     // 1. La reserva exacta, de la base. Por id si el cliente lo trae (el
@@ -364,7 +352,6 @@ async function runBookingNotification(req, res, callerId) {
     if (recipientIds.length === 0) {
       return res.status(200).json({ ok: true, sent: [], failed: [], skipped: 0 });
     }
-    if (!adminSecret) return res.status(500).json({ error: 'ADMIN_SECRET no configurado' });
 
     // 6. Anti-duplicados: el mismo aviso en los últimos 30 minutos no se
     // vuelve a mandar a ese destinatario (reenvío o doble toque).
@@ -376,7 +363,7 @@ async function runBookingNotification(req, res, callerId) {
     );
     const dupRows = dupRes.ok ? (await dupRes.json()) || [] : [];
 
-    // 7. Mandar cada aviso por este mismo endpoint (que guarda la copia
+    // 7. Mandar cada aviso con deliverPush directo (guarda la copia
     // en la bandeja y envía el push). Un fallo no frena los demás.
     const sent = [];
     const failed = [];
@@ -384,13 +371,8 @@ async function runBookingNotification(req, res, callerId) {
     for (const userId of recipientIds) {
       if (isDuplicateBookingNotification(dupRows, userId, absoluteLink, built.body, since)) { skipped++; continue; }
       try {
-        const r = await fetch(SEND_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title: built.title, body: built.body, type: BOOKING_NOTIFICATION_TYPE, user_id: userId, deepLink: built.deepLink, ...(built.imageUrl ? { imageUrl: built.imageUrl } : {}), secret: adminSecret }),
-        });
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(data?.error || `HTTP ${r.status}`);
+        const { status, data } = await deliverPush({ title: built.title, body: built.body, type: BOOKING_NOTIFICATION_TYPE, user_id: userId, deepLink: built.deepLink, ...(built.imageUrl ? { imageUrl: built.imageUrl } : {}) });
+        if (status < 200 || status >= 300) throw new Error(data?.error || `HTTP ${status}`);
         sent.push({ reservationId: reservation.id, userId, successCount: data.successCount ?? null });
       } catch (err) {
         failed.push({ reservationId: reservation.id, userId, error: String(err?.message || err) });
@@ -403,120 +385,30 @@ async function runBookingNotification(req, res, callerId) {
   }
 }
 
-export default async function handler(req, res) {
-  // CORS Headers
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-
-  // Handle preflight OPTIONS request
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
-  }
-
-  const reqBody = req.body || {};
-  const query = req.query || {};
-  const cronSecret = process.env.CRON_SECRET;
-  const authHeader = req.headers['authorization'] || '';
-  const jwtToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
-  const bodySecret = reqBody.secret;
-  // El cron de Vercel manda Authorization: Bearer <CRON_SECRET> (también se
-  // acepta el secreto en el cuerpo, como en limpiar-imagenes-pasadas.js).
-  const isCron = Boolean(cronSecret && (authHeader === `Bearer ${cronSecret}` || bodySecret === cronSecret));
-  const wantsReminders = reqBody.recordatorios === true || query.recordatorios === '1';
-
-  // El cron de Vercel llama con GET; el envío normal solo acepta POST
-  // (el GET con autenticación válida pero sin modo recordatorios cae en 405
-  // más abajo, tras la autenticación).
-  if (req.method !== 'POST' && req.method !== 'GET') {
-    return res.status(405).json({ error: 'Method Not Allowed' });
-  }
-
+// Envío real del push (bandeja + FCM/APNs). Lo llaman el handler tras
+// verificar JWT de admin y los modos internos (recordatorios, chat,
+// reserva) ya verificados en servidor: ningún secreto viaja en el
+// cuerpo ni se hace llamada HTTP a sí mismo.
+async function deliverPush(reqBody, authenticatedUserId = null) {
   try {
-    // Proteger el endpoint — acepta ADMIN_SECRET o JWT de usuario autenticado
-    let isAuthorized = false;
-    let authenticatedUserId = null;
-    // Cualquier JWT válido identifica al remitente (no solo admins): el modo
-    // de aviso de chat lo usa para verificar pertenencia al evento.
-    let verifiedUserId = null;
-
-    if (bodySecret && bodySecret === process.env.ADMIN_SECRET) {
-      // Autenticación clásica con secret (retro-compatible)
-      isAuthorized = true;
-    } else if (jwtToken && jwtToken !== cronSecret) {
-      // Autenticación moderna: verificar JWT con Supabase
-      try {
-        const supabaseUrl = process.env.VITE_SUPABASE_URL;
-        const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-        const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
-          headers: { 'apikey': serviceRoleKey, 'Authorization': `Bearer ${jwtToken}` }
-        });
-        const userData = await userRes.json();
-        // Solo administradores autorizados por el servidor
-        // Only server-managed metadata or a verified allowlisted email can grant access.
-        // user_metadata is editable by the user and must never authorize an admin.
-        const adminEmails = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
-        const isListedAdmin = Boolean(userData?.email_confirmed_at && userData?.email && adminEmails.includes(userData.email.toLowerCase()));
-        const isManagedAdmin = userData?.app_metadata?.isAdmin === true;
-        if (userRes.ok && userData?.id) {
-          verifiedUserId = userData.id;
-          if (isListedAdmin || isManagedAdmin) {
-            isAuthorized = true;
-            authenticatedUserId = userData.id;
-          }
-        }
-      } catch { /* JWT inválido */ }
-    }
-
-    // Modo recordatorios: el cron lo distingue por CRON_SECRET; el disparo
-    // manual, por ADMIN_SECRET o JWT de admin + bandera explícita.
-    if (isCron || (isAuthorized && wantsReminders)) {
-      return runReminders(req, res);
-    }
-
-    // Modo aviso de chat: cualquier usuario autenticado puede dispararlo,
-    // solo para un mensaje que él mismo escribió en ese evento. runChatMessage
-    // verifica el mensaje y la pertenencia antes de avisar a los demás.
-    const wantsChatMessage = reqBody.chatMensaje === true;
-    if (wantsChatMessage) {
-      return runChatMessage(req, res, verifiedUserId);
-    }
-
-    // Modo aviso de reserva: lo dispara quien reservó tras confirmar con
-    // secure_reserve (con su JWT si tiene sesión, o sin él si fue
-    // invitado). runBookingNotification verifica la reserva en la base
-    // antes de avisar al dueño y a los admins.
-    const wantsBooking = reqBody.reserva === true;
-    if (wantsBooking) {
-      return runBookingNotification(req, res, verifiedUserId);
-    }
-
-    if (!isAuthorized) {
-      return res.status(401).json({ error: 'Unauthorized' });
-    }
-
-    if (req.method !== 'POST') {
-      return res.status(405).json({ error: 'Method Not Allowed' });
-    }
-
     const { title, body, deepLink, user_id: requestedUserId, test_self = false, imageUrl, type = 'system', target_city } = reqBody;
 
-    if (test_self && !authenticatedUserId) return res.status(401).json({ error: "La prueba requiere una sesión de administrador" });
+    if (test_self && !authenticatedUserId) return { status: 401, data: { error: 'La prueba requiere una sesión de administrador' } };
     const user_id = test_self ? authenticatedUserId : requestedUserId;
 
     if (!title || !body) {
-      return res.status(400).json({ error: 'Faltan campos: title y body son requeridos' });
+      return { status: 400, data: { error: 'Faltan campos: title y body son requeridos' } };
     }
 
     if (!getApps().length) {
-      return res.status(500).json({ error: 'Firebase Admin no está inicializado' });
+      return { status: 500, data: { error: 'Firebase Admin no está inicializado' } };
     }
 
     const supabaseUrl = process.env.VITE_SUPABASE_URL;
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
     if (!supabaseUrl || !serviceRoleKey) {
-      return res.status(500).json({ error: 'Supabase env vars missing' });
+      return { status: 500, data: { error: 'Supabase env vars missing' } };
     }
 
     const safeUrl = (value, base) => {
@@ -524,9 +416,9 @@ export default async function handler(req, res) {
       try { const url = new URL(value, base); return url.protocol === 'https:' ? url.href : undefined; } catch { return undefined; }
     };
     const link = safeUrl(deepLink, "https://citymap.mx");
-    if (deepLink && (!link || !['citymap.mx', 'www.citymap.mx', 'citymap.world', 'www.citymap.world'].includes(new URL(link).hostname))) return res.status(400).json({ error: 'El destino debe ser una URL HTTPS de CityMap' });
+    if (deepLink && (!link || !['citymap.mx', 'www.citymap.mx', 'citymap.world', 'www.citymap.world'].includes(new URL(link).hostname))) return { status: 400, data: { error: 'El destino debe ser una URL HTTPS de CityMap' } };
     const image = safeUrl(imageUrl);
-    if (imageUrl && !image) return res.status(400).json({ error: 'La imagen debe usar HTTPS' });
+    if (imageUrl && !image) return { status: 400, data: { error: 'La imagen debe usar HTTPS' } };
 
     // 1. Fetch push tokens (con su user_id para la bandeja de notificaciones
     // y su platform para separar el envío: iOS va directo a APNs).
@@ -587,7 +479,7 @@ export default async function handler(req, res) {
     }
 
     if (tokens.length === 0) {
-      return res.status(200).json({ message: 'No hay tokens registrados para enviar push', successCount: 0, failureCount: 0 });
+      return { status: 200, data: { message: 'No hay tokens registrados para enviar push', successCount: 0, failureCount: 0 } };
     }
 
     // 3. Enviar los tokens no-iOS en lotes de 500 (límite de FCM)
@@ -662,7 +554,7 @@ export default async function handler(req, res) {
       });
     }
 
-    return res.status(200).json({
+    return { status: 200, data: {
       success: true,
       successCount,
       failureCount,
@@ -671,8 +563,108 @@ export default async function handler(req, res) {
       apnsSkipped,
       invalidTokensCleaned: invalidTokens.length,
       message: `Notificaciones enviadas: ${successCount} exitosas, ${failureCount} fallidas`
-    });
+    } };
+  } catch (err) {
+    console.error('Send push error:', err);
+    return { status: 500, data: { error: err.message } };
+  }
+}
 
+export default async function handler(req, res) {
+  // CORS Headers
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+
+  // Handle preflight OPTIONS request
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+
+  const reqBody = req.body || {};
+  const query = req.query || {};
+  const cronSecret = process.env.CRON_SECRET;
+  const authHeader = req.headers['authorization'] || '';
+  const jwtToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  // El cron de Vercel manda Authorization: Bearer <CRON_SECRET>, solo
+  // por header: ningún secreto se acepta en el cuerpo.
+  const isCron = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
+  const wantsReminders = reqBody.recordatorios === true || query.recordatorios === '1';
+
+  // El cron de Vercel llama con GET; el envío normal solo acepta POST
+  // (el GET con autenticación válida pero sin modo recordatorios cae en 405
+  // más abajo, tras la autenticación).
+  if (req.method !== 'POST' && req.method !== 'GET') {
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+
+  try {
+    // Proteger el endpoint — solo JWT de admin verificado (el secreto
+    // viejo ya no autoriza: tanda A 20 dic 2026).
+    let isAuthorized = false;
+    let authenticatedUserId = null;
+    // Cualquier JWT válido identifica al remitente (no solo admins): el modo
+    // de aviso de chat lo usa para verificar pertenencia al evento.
+    let verifiedUserId = null;
+
+    if (jwtToken && jwtToken !== cronSecret) {
+      // Autenticación moderna: verificar JWT con Supabase
+      try {
+        const supabaseUrl = process.env.VITE_SUPABASE_URL;
+        const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+          headers: { 'apikey': serviceRoleKey, 'Authorization': `Bearer ${jwtToken}` }
+        });
+        const userData = await userRes.json();
+        // Solo administradores autorizados por el servidor
+        // Only server-managed metadata or a verified allowlisted email can grant access.
+        // user_metadata is editable by the user and must never authorize an admin.
+        const adminEmails = (process.env.ADMIN_EMAILS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
+        const isListedAdmin = Boolean(userData?.email_confirmed_at && userData?.email && adminEmails.includes(userData.email.toLowerCase()));
+        const isManagedAdmin = userData?.app_metadata?.isAdmin === true;
+        if (userRes.ok && userData?.id) {
+          verifiedUserId = userData.id;
+          if (isListedAdmin || isManagedAdmin) {
+            isAuthorized = true;
+            authenticatedUserId = userData.id;
+          }
+        }
+      } catch { /* JWT inválido */ }
+    }
+
+    // Modo recordatorios: el cron lo distingue por CRON_SECRET; el disparo
+    // manual, por JWT de admin + bandera explícita.
+    if (isCron || (isAuthorized && wantsReminders)) {
+      return runReminders(req, res);
+    }
+
+    // Modo aviso de chat: cualquier usuario autenticado puede dispararlo,
+    // solo para un mensaje que él mismo escribió en ese evento. runChatMessage
+    // verifica el mensaje y la pertenencia antes de avisar a los demás.
+    const wantsChatMessage = reqBody.chatMensaje === true;
+    if (wantsChatMessage) {
+      return runChatMessage(req, res, verifiedUserId);
+    }
+
+    // Modo aviso de reserva: lo dispara quien reservó tras confirmar con
+    // secure_reserve (con su JWT si tiene sesión, o sin él si fue
+    // invitado). runBookingNotification verifica la reserva en la base
+    // antes de avisar al dueño y a los admins.
+    const wantsBooking = reqBody.reserva === true;
+    if (wantsBooking) {
+      return runBookingNotification(req, res, verifiedUserId);
+    }
+
+    if (!isAuthorized) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    if (req.method !== 'POST') {
+      return res.status(405).json({ error: 'Method Not Allowed' });
+    }
+
+    const result = await deliverPush(reqBody, authenticatedUserId);
+    return res.status(result.status).json(result.data);
   } catch (err) {
     console.error("Send push error:", err);
     return res.status(500).json({ error: err.message });
