@@ -5,8 +5,8 @@
 --
 -- ORDEN SEGURO:
 --   1. Corre primero el bloque de VERIFICACIÓN (solo lectura) y guarda
---      la salida: políticas actuales de loyalty_members, experiences y
---      storage.objects, y conteos anon antes del cambio.
+--      la salida: políticas actuales, tipo de businesses.team_members,
+--      existencia del roster private.city_widget_admins y conteos.
 --   2. Aplica el bloque LOYALTY (cierra la lectura pública de nombre/
 --      email/WhatsApp de miembros; hoy 2 filas).
 --   3. Aplica EXPERIENCES y BUCKET solo si la verificación muestra
@@ -14,13 +14,17 @@
 --      no toques nada y anótalo.
 --   4. Re-verifica: conteo anon de loyalty_members debe dar 0 y el
 --      flujo real (unirse a una tarjeta, escanear un sello como dueño/
---      equipo, ver miembros en el diseñador) debe seguir funcionando.
+--      equipo, ver miembros en el diseñador, pase Wallet) debe seguir.
 --
--- Admin en RLS = profiles.role='admin' O app_metadata.isAdmin O correo
--- admin conocido (mismo criterio que src/lib/adminAccess.js +
--- admin@cityguide.com). Dueño/equipo = businesses.owner_id o
--- team_members (se compara vía to_jsonb para servir igual si la
--- columna es uuid[], text[] o jsonb).
+-- Admin en RLS = app_metadata.isAdmin o roster privado
+-- private.city_widget_admins. NO profiles.role (el propio usuario
+-- puede parchear su perfil) y NO correo suelto. Si el roster no
+-- existe en producción, quitar esa rama de la función y fijar
+-- isAdmin en Auth para cada admin antes de aplicar.
+-- Dueño = businesses.owner_id O businesses.user_id (negocios con
+-- owner_id null llevan user_id). Equipo = team_members contiene el
+-- uid; se compara vía to_jsonb para servir igual si la columna es
+-- uuid[], text[] o jsonb (confirmar tipo en la verificación).
 
 -- ────────────────────────────────────────────────────────────────────
 -- VERIFICACIÓN (solo lectura, correr antes y guardar la salida)
@@ -34,8 +38,23 @@
 -- select relname, relrowsecurity from pg_class
 --  where relname in ('loyalty_members', 'experiences');
 --
+-- select data_type, udt_name from information_schema.columns
+--  where table_name = 'businesses' and column_name = 'team_members';
+--
+-- select grantee, privilege_type from information_schema.role_table_grants
+--  where table_name = 'loyalty_members';
+--
+-- select to_regclass('private.city_widget_admins') as roster_admin;
+-- -- y que el roster contiene a todos los admin que usan Admin/Wallet.
+--
 -- select id, name, public, file_size_limit, allowed_mime_types
 --   from storage.buckets where id = 'media';
+--
+-- -- Solo antes de EXPERIENCES: el trigger que recalcula rating de
+-- -- tours debe ser security definer o el cierre a solo-admin lo rompe.
+-- select p.proname, p.prosecdef from pg_proc p
+--  join pg_trigger t on t.tgfoid = p.oid
+--  where t.tgrelid = 'public.experiences'::regclass;
 
 -- ────────────────────────────────────────────────────────────────────
 -- LOYALTY_MEMBERS: cerrar lectura/escritura pública (SEG-01)
@@ -44,8 +63,19 @@
 --   · dueño/equipo con sesión: lista miembros, escanea sellos (UPDATE),
 --     edita/borra miembros en el diseñador
 --   · servidor (wallet, borrar cuenta): service_role, salta RLS
--- Ningún flujo legítimo usa anon.
+-- Ningún flujo legítimo usa anon. El esquema versionado
+-- (scripts/sql/loyalty_schema.sql) ya cerraba anon: en producción hay
+-- una política permisiva posterior no versionada o RLS desactivada.
 -- ────────────────────────────────────────────────────────────────────
+create or replace function private.is_citymap_admin()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce((auth.jwt() -> 'app_metadata' ->> 'isAdmin') = 'true', false)
+      or exists (select 1 from private.city_widget_admins a
+                  where a.user_id = auth.uid());
+$$;
+revoke all on function private.is_citymap_admin() from public, anon;
+grant execute on function private.is_citymap_admin() to authenticated;
+
 alter table public.loyalty_members enable row level security;
 
 -- Fuera cualquier política permisiva anterior (la que dejaba leer a anon).
@@ -60,7 +90,10 @@ begin
   end loop;
 end $$;
 
-create policy "Miembro dueno equipo o admin ve loyalty_members"
+revoke all on public.loyalty_members from anon;
+grant select, insert, update, delete on public.loyalty_members to authenticated;
+
+create policy "Miembro personal o admin ve loyalty_members"
   on public.loyalty_members for select
   to authenticated
   using (
@@ -68,61 +101,50 @@ create policy "Miembro dueno equipo o admin ve loyalty_members"
     or exists (
       select 1 from public.businesses b
        where b.id = biz_id
-         and (b.owner_id = auth.uid()
+         and (b.owner_id = auth.uid() or b.user_id = auth.uid()
               or to_jsonb(b.team_members) @> to_jsonb(auth.uid()::text))
     )
-    or exists (
-      select 1 from public.profiles p
-       where p.id = auth.uid() and p.role = 'admin'
-    )
-    or coalesce((auth.jwt() -> 'app_metadata' ->> 'isAdmin')::boolean, false)
-    or lower(coalesce(auth.jwt() ->> 'email', '')) in
-       ('soporte@citymap.mx', 'mendozadaniel1999@gmail.com', 'admin@cityguide.com')
+    or private.is_citymap_admin()
   );
 
--- Alta: solo uno mismo y con 0 sellos (nadie se regala sellos al unirse).
+-- Alta: solo uno mismo, con 0 sellos y tarjeta de ese mismo negocio.
 create policy "Cliente se une a loyalty_members"
   on public.loyalty_members for insert
   to authenticated
-  with check (user_id = auth.uid() and coalesce(stamps, 0) = 0);
+  with check (
+    user_id = auth.uid()
+    and coalesce(stamps, 0) = 0
+    and exists (
+      select 1 from public.loyalty_cards c
+       where c.id = card_id and c.biz_id = biz_id
+    )
+  );
 
--- Sellos/edición: dueño/equipo/admin (escaneo y diseñador).
-create policy "Dueno equipo o admin actualiza loyalty_members"
+-- Sellos/edición: personal del negocio o admin (escaneo y diseñador).
+create policy "Personal o admin actualiza loyalty_members"
   on public.loyalty_members for update
   to authenticated
   using (
     exists (
       select 1 from public.businesses b
        where b.id = biz_id
-         and (b.owner_id = auth.uid()
+         and (b.owner_id = auth.uid() or b.user_id = auth.uid()
               or to_jsonb(b.team_members) @> to_jsonb(auth.uid()::text))
     )
-    or exists (
-      select 1 from public.profiles p
-       where p.id = auth.uid() and p.role = 'admin'
-    )
-    or coalesce((auth.jwt() -> 'app_metadata' ->> 'isAdmin')::boolean, false)
-    or lower(coalesce(auth.jwt() ->> 'email', '')) in
-       ('soporte@citymap.mx', 'mendozadaniel1999@gmail.com', 'admin@cityguide.com')
+    or private.is_citymap_admin()
   )
   with check (
     exists (
       select 1 from public.businesses b
        where b.id = biz_id
-         and (b.owner_id = auth.uid()
+         and (b.owner_id = auth.uid() or b.user_id = auth.uid()
               or to_jsonb(b.team_members) @> to_jsonb(auth.uid()::text))
     )
-    or exists (
-      select 1 from public.profiles p
-       where p.id = auth.uid() and p.role = 'admin'
-    )
-    or coalesce((auth.jwt() -> 'app_metadata' ->> 'isAdmin')::boolean, false)
-    or lower(coalesce(auth.jwt() ->> 'email', '')) in
-       ('soporte@citymap.mx', 'mendozadaniel1999@gmail.com', 'admin@cityguide.com')
+    or private.is_citymap_admin()
   );
 
--- Borrado: dueño/equipo/admin, o el propio miembro (salirse).
-create policy "Dueno equipo admin o el miembro borra loyalty_members"
+-- Borrado: personal/admin, o el propio miembro (salirse).
+create policy "Personal admin o el miembro borra loyalty_members"
   on public.loyalty_members for delete
   to authenticated
   using (
@@ -130,27 +152,18 @@ create policy "Dueno equipo admin o el miembro borra loyalty_members"
     or exists (
       select 1 from public.businesses b
        where b.id = biz_id
-         and (b.owner_id = auth.uid()
+         and (b.owner_id = auth.uid() or b.user_id = auth.uid()
               or to_jsonb(b.team_members) @> to_jsonb(auth.uid()::text))
     )
-    or exists (
-      select 1 from public.profiles p
-       where p.id = auth.uid() and p.role = 'admin'
-    )
-    or coalesce((auth.jwt() -> 'app_metadata' ->> 'isAdmin')::boolean, false)
-    or lower(coalesce(auth.jwt() ->> 'email', '')) in
-       ('soporte@citymap.mx', 'mendozadaniel1999@gmail.com', 'admin@cityguide.com')
+    or private.is_citymap_admin()
   );
 
 -- ────────────────────────────────────────────────────────────────────
 -- EXPERIENCES: escritura solo admin (SEG-05) — aplicar SOLO si la
 -- verificación muestra INSERT/UPDATE/DELETE para anon/public o para
--- cualquier authenticated. El cliente ya no escribe experiences fuera
--- de Admin (AdminExperiencesTab). La lectura pública aprobada+activa
--- se conserva; admin lee todo (pendientes en el panel).
--- OJO: si Jonathan edita tours con una cuenta que no es admin según
--- el criterio de arriba, este bloque le bloquearía el guardado:
--- confirmar la cuenta antes de aplicar.
+-- cualquier authenticated, Y el trigger de rating es security
+-- definer. El cliente ya no escribe experiences fuera de Admin.
+-- Lectura: aprobada (pública) o admin (pendientes en el panel).
 -- ────────────────────────────────────────────────────────────────────
 -- alter table public.experiences enable row level security;
 --
@@ -165,44 +178,40 @@ create policy "Dueno equipo admin o el miembro borra loyalty_members"
 --   end loop;
 -- end $$;
 --
--- create policy "Experiences publicas aprobadas y activas"
+-- create policy "Experiences aprobadas o admin"
 --   on public.experiences for select
---   using (
---     (status = 'approved' and active = true)
---     or exists (select 1 from public.profiles p
---                 where p.id = auth.uid() and p.role = 'admin')
---     or coalesce((auth.jwt() -> 'app_metadata' ->> 'isAdmin')::boolean, false)
---     or lower(coalesce(auth.jwt() ->> 'email', '')) in
---        ('soporte@citymap.mx', 'mendozadaniel1999@gmail.com', 'admin@cityguide.com')
---   );
+--   to anon, authenticated
+--   using (status = 'approved' or private.is_citymap_admin());
 --
--- create policy "Solo admin escribe experiences"
---   on public.experiences for all
+-- create policy "Solo admin crea experiences"
+--   on public.experiences for insert
 --   to authenticated
---   using (
---     exists (select 1 from public.profiles p
---              where p.id = auth.uid() and p.role = 'admin')
---     or coalesce((auth.jwt() -> 'app_metadata' ->> 'isAdmin')::boolean, false)
---     or lower(coalesce(auth.jwt() ->> 'email', '')) in
---        ('soporte@citymap.mx', 'mendozadaniel1999@gmail.com', 'admin@cityguide.com')
---   )
---   with check (
---     exists (select 1 from public.profiles p
---              where p.id = auth.uid() and p.role = 'admin')
---     or coalesce((auth.jwt() -> 'app_metadata' ->> 'isAdmin')::boolean, false)
---     or lower(coalesce(auth.jwt() ->> 'email', '')) in
---        ('soporte@citymap.mx', 'mendozadaniel1999@gmail.com', 'admin@cityguide.com')
---   );
+--   with check (private.is_citymap_admin());
+--
+-- create policy "Solo admin actualiza experiences"
+--   on public.experiences for update
+--   to authenticated
+--   using (private.is_citymap_admin())
+--   with check (private.is_citymap_admin());
+--
+-- create policy "Solo admin borra experiences"
+--   on public.experiences for delete
+--   to authenticated
+--   using (private.is_citymap_admin());
 
 -- ────────────────────────────────────────────────────────────────────
 -- BUCKET media (SEG-08) — aplicar SOLO si la verificación muestra
--- INSERT/UPDATE/DELETE anon/public en storage.objects para 'media'.
--- Lectura pública se conserva (las fotos se sirven por URL pública).
--- Subidas/borrados legítimos son con sesión (Admin, dueño, itinerario).
+-- escritura anon/public en storage.objects para 'media', borrando
+-- antes esas políticas permisivas. Las fotos se sirven por URL
+-- pública (bucket público: la descarga no necesita SELECT); listar
+-- solo lo hace el dashboard admin. Subir/borrar legítimo es con
+-- sesión (Admin, dueño quitando fotos, cliente con cuenta); ningún
+-- flujo invitado sube archivos.
 -- ────────────────────────────────────────────────────────────────────
--- create policy "media lectura publica"
+-- create policy "media lista solo admin"
 --   on storage.objects for select
---   using (bucket_id = 'media');
+--   to authenticated
+--   using (bucket_id = 'media' and private.is_citymap_admin());
 --
 -- create policy "media escritura con sesion"
 --   on storage.objects for insert
@@ -219,5 +228,3 @@ create policy "Dueno equipo admin o el miembro borra loyalty_members"
 --   on storage.objects for delete
 --   to authenticated
 --   using (bucket_id = 'media');
--- (Antes de crearlas, borrar las políticas permisivas que la
--- verificación haya mostrado para escritura anon/public en 'media'.)
