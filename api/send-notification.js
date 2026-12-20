@@ -4,6 +4,8 @@ import { getMessaging } from 'firebase-admin/messaging';
 import { buildReminderPlan, countReminderPairs, todayInMexicoCity } from '../src/lib/recordatoriosEventos.js';
 import { buildChatMessage, chatRecipients, CHAT_MESSAGE_DEDUP_MINUTES } from '../src/lib/chatNotifications.js';
 import { buildBookingMessage, bookingRecipients, isDuplicateBookingNotification, BOOKING_NOTIFICATION_TYPE, BOOKING_NOTIFICATION_FRESH_MINUTES, BOOKING_NOTIFICATION_DEDUP_MINUTES } from '../src/lib/bookingNotifications.js';
+import { buildOrderMessage, countRecentOrderNotifications, isDuplicateOrderNotification, normalizeOrderPhoneDigits, orderRecipients, ORDER_NOTIFICATION_DEDUP_MINUTES, ORDER_NOTIFICATION_FRESH_MINUTES, ORDER_NOTIFICATION_HOURLY_CAP, ORDER_NOTIFICATION_TYPE } from '../src/lib/orderNotifications.js';
+import { parseOrderMetaNote } from '../src/lib/menuOrders.js';
 import { PUSH_ALERT_CHANNEL_ID, PUSH_ALERT_SOUND_NAME } from '../src/lib/pushAlertChannel.js';
 import { getApnsConfig, sendApnsTokens } from '../src/lib/apns.js';
 
@@ -385,6 +387,138 @@ async function runBookingNotification(req, res, callerId) {
   }
 }
 
+// Aviso de pedido nuevo al dueño (20 dic 2026, Jonathan). El cliente
+// lo dispara tras guardar el pedido en menu_orders, con su JWT si
+// tiene sesión (o sin él si fue invitado). El servidor verifica el
+// pedido en la base — nunca confía en el cuerpo que manda el
+// cliente — y avisa al dueño reclamado (o a los admins si el negocio
+// no tiene dueño) por este mismo endpoint, con imagen del negocio y
+// enlace a /mipanel. Sin función nueva: vive aquí, como reserva/chat.
+async function runOrderNotification(req, res, callerId) {
+  const reqBody = req.body || {};
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method Not Allowed' });
+  }
+  const { bizId, clientToken, clientPhone } = reqBody;
+  const isUuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
+  const phoneDigits = normalizeOrderPhoneDigits(clientPhone);
+  if (!isUuid(bizId)) {
+    return res.status(400).json({ error: 'Falta el negocio del pedido' });
+  }
+  if (clientToken && !isUuid(clientToken)) {
+    return res.status(400).json({ error: 'clientToken inválido' });
+  }
+  if (!phoneDigits) {
+    return res.status(400).json({ error: 'Falta el teléfono del pedido' });
+  }
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const supabaseUrl = process.env.VITE_SUPABASE_URL || SUPABASE_URL_FALLBACK;
+  if (!serviceRoleKey) return res.status(500).json({ error: 'Supabase env vars missing' });
+  const headers = { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` };
+
+  try {
+    // 1. El pedido exacto, de la base: los recientes del negocio y se
+    // filtra en código por token de cliente (marcador de notes) y
+    // teléfono. Sin token (navegador viejo sin randomUUID) basta el
+    // teléfono del pedido más reciente.
+    const r = await fetch(
+      `${supabaseUrl}/rest/v1/menu_orders?select=id,biz_id,customer_phone,total,order_type,notes,status,folio,created_at&biz_id=eq.${bizId}&order=created_at.desc&limit=20`,
+      { headers },
+    );
+    if (!r.ok) throw new Error(`PostgREST menu_orders: HTTP ${r.status}`);
+    const rows = (await r.json()) || [];
+    const order = rows.find((row) => {
+      if (normalizeOrderPhoneDigits(row?.customer_phone) !== phoneDigits) return false;
+      if (!clientToken) return true;
+      return parseOrderMetaNote(row?.notes).meta.token === clientToken;
+    }) || null;
+    if (!order) return res.status(404).json({ error: 'Pedido no encontrado' });
+
+    // 2. Solo pedidos nuevos y recientes: entregado/cancelado o viejo
+    // no avisa (así un pedido viejo no se reutiliza para avisar de
+    // más). Los estados viejos en preparación/listo cuentan como
+    // nuevo, igual que en el panel.
+    if (!['new', 'confirmed', 'preparing', 'ready'].includes(order.status)) {
+      return res.status(400).json({ error: 'El pedido ya no está nuevo' });
+    }
+    const createdAt = new Date(order.created_at).getTime();
+    if (!Number.isFinite(createdAt) || Date.now() - createdAt > ORDER_NOTIFICATION_FRESH_MINUTES * 60000) {
+      return res.status(400).json({ error: 'El pedido ya no es reciente' });
+    }
+
+    // 3. Identidad: si el pedido trae usuario en el marcador, quien
+    // dispara debe ser ese usuario (JWT verificado arriba); si fue
+    // invitado, el teléfono ya coincidió al buscar la fila. El dueño
+    // que pide en su propio negocio SÍ recibe su aviso (a diferencia
+    // de reservas): es su prueba y su pedido real.
+    const { meta } = parseOrderMetaNote(order.notes);
+    if (meta.cliente && callerId !== meta.cliente) {
+      return res.status(403).json({ error: 'No eres quien hizo este pedido' });
+    }
+
+    // 4. El negocio (dueño) y el mensaje, armados desde la base.
+    const bizRes = await fetch(`${supabaseUrl}/rest/v1/businesses?select=id,name,slug,owner_id,user_id,logo_url,banner_url,photos&id=eq.${order.biz_id}`, { headers });
+    if (!bizRes.ok) throw new Error(`PostgREST businesses: HTTP ${bizRes.status}`);
+    const business = (await bizRes.json())?.[0];
+    if (!business) return res.status(404).json({ error: 'Negocio no encontrado' });
+    const built = buildOrderMessage({ order, business });
+    if (!built) return res.status(400).json({ error: 'No se pudo armar el aviso' });
+
+    // 5. Destinatarios: dueño reclamado; sin dueño, admins. Si la
+    // resolución de admins falla y hay dueño, el aviso sale igual.
+    const ownerId = business.owner_id || business.user_id || null;
+    let adminIds = [];
+    if (!ownerId) {
+      try {
+        adminIds = await resolveAdminUserIds({ serviceRoleKey, supabaseUrl });
+      } catch (err) {
+        console.warn('aviso pedido: no se pudieron resolver los admins', String(err?.message || err));
+      }
+    }
+    const recipientIds = orderRecipients({ ownerId, adminIds });
+    if (recipientIds.length === 0) {
+      return res.status(200).json({ ok: true, sent: [], failed: [], skipped: 0 });
+    }
+
+    // 6. Anti-duplicados y tope por hora, desde la bandeja: el mismo
+    // aviso en 30 min no se repite a ese destinatario, y un negocio
+    // no avisa más de ORDER_NOTIFICATION_HOURLY_CAP pedidos por hora.
+    const since = new Date(Date.now() - ORDER_NOTIFICATION_DEDUP_MINUTES * 60000).toISOString();
+    const sinceHour = new Date(Date.now() - 60 * 60000).toISOString();
+    const absoluteLink = `https://citymap.mx${built.deepLink}`;
+    const dupRes = await fetch(
+      `${supabaseUrl}/rest/v1/notifications?select=user_id,title,body,type,deep_link,created_at&type=eq.${ORDER_NOTIFICATION_TYPE}&title=eq.${encodeURIComponent(built.title)}&created_at=gte.${sinceHour}&limit=1000`,
+      { headers },
+    );
+    const recentRows = dupRes.ok ? (await dupRes.json()) || [] : [];
+    const alreadyCounted = isDuplicateOrderNotification(recentRows, recipientIds[0], absoluteLink, built.body, since)
+      || recentRows.some((n) => n?.body === built.body && n?.deep_link === absoluteLink);
+    if (!alreadyCounted && countRecentOrderNotifications(recentRows, built.title, sinceHour) >= ORDER_NOTIFICATION_HOURLY_CAP) {
+      return res.status(200).json({ ok: true, sent: [], failed: [], skipped: recipientIds.length, capped: true });
+    }
+
+    // 7. Mandar cada aviso con deliverPush directo (guarda la copia
+    // en la bandeja y envía el push). Un fallo no frena los demás.
+    const sent = [];
+    const failed = [];
+    let skipped = 0;
+    for (const userId of recipientIds) {
+      if (isDuplicateOrderNotification(recentRows, userId, absoluteLink, built.body, since)) { skipped++; continue; }
+      try {
+        const { status, data } = await deliverPush({ title: built.title, body: built.body, type: ORDER_NOTIFICATION_TYPE, user_id: userId, deepLink: built.deepLink, ...(built.imageUrl ? { imageUrl: built.imageUrl } : {}) });
+        if (status < 200 || status >= 300) throw new Error(data?.error || `HTTP ${status}`);
+        sent.push({ orderId: order.id, userId, successCount: data.successCount ?? null });
+      } catch (err) {
+        failed.push({ orderId: order.id, userId, error: String(err?.message || err) });
+      }
+    }
+    return res.status(200).json({ ok: true, sent, failed, skipped });
+  } catch (err) {
+    console.error('aviso pedido error:', err);
+    return res.status(500).json({ ok: false, error: String(err?.message || err) });
+  }
+}
+
 // Envío real del push (bandeja + FCM/APNs). Lo llaman el handler tras
 // verificar JWT de admin y los modos internos (recordatorios, chat,
 // reserva) ya verificados en servidor: ningún secreto viaja en el
@@ -653,6 +787,15 @@ export default async function handler(req, res) {
     const wantsBooking = reqBody.reserva === true;
     if (wantsBooking) {
       return runBookingNotification(req, res, verifiedUserId);
+    }
+
+    // Modo aviso de pedido: lo dispara quien pidió tras guardar el
+    // pedido en menu_orders (con su JWT si tiene sesión, o sin él si
+    // fue invitado). runOrderNotification verifica el pedido en la
+    // base antes de avisar al dueño (o a los admins sin dueño).
+    const wantsOrder = reqBody.pedido === true;
+    if (wantsOrder) {
+      return runOrderNotification(req, res, verifiedUserId);
     }
 
     if (!isAuthorized) {
