@@ -132,7 +132,8 @@ describe('pedidos al panel: payload', () => {
       status: 'nuevo', order_type: 'dinein', payment_method: 'transferencia',
       currency: 'USD', client_token: 'tok-9', notes: 'Mesa para 4',
     });
-    expect(normalizeOrderRow({ status: 'preparing', notes: null }).status).toBe('nuevo');
+    expect(normalizeOrderRow({ status: 'preparing', notes: null }).status).toBe('en_preparacion');
+    expect(normalizeOrderRow({ status: 'ready', notes: null }).status).toBe('listo');
     expect(normalizeOrderRow({ status: 'delivered', notes: null }).status).toBe('entregado');
     expect(normalizeOrderRow({ status: 'cancelled', notes: null }).status).toBe('cancelado');
     expect(normalizeOrderRow({ status: 'confirmed', notes: null }).status).toBe('nuevo');
@@ -261,7 +262,7 @@ describe('pedidos al panel: guardado y degradado sin tabla', () => {
     await expect(countNewOrders(db, 'biz-1')).resolves.toBe(2);
     expect(db.get).toHaveBeenCalledWith(
       'menu_orders',
-      '?biz_id=eq.biz-1&status=in.(new,preparing,ready,confirmed)&select=id,notes&limit=300',
+      '?biz_id=eq.biz-1&status=in.(new,confirmed)&select=id,notes&limit=300',
     );
   });
 
@@ -272,13 +273,14 @@ describe('pedidos al panel: guardado y degradado sin tabla', () => {
 });
 
 describe('pedidos al panel: estados', () => {
-  it('nuevo → entregado, sin pasos intermedios; entregado/cancelado no se mueven', () => {
-    expect(canTransitionOrder('nuevo', 'en_preparacion')).toBe(false);
+  it('flujo de cocina nuevo → preparando → listo → entregado; sin saltos', () => {
+    expect(canTransitionOrder('nuevo', 'en_preparacion')).toBe(true);
     expect(canTransitionOrder('nuevo', 'listo')).toBe(false);
-    expect(canTransitionOrder('nuevo', 'entregado')).toBe(true);
+    expect(canTransitionOrder('nuevo', 'entregado')).toBe(false);
     expect(canTransitionOrder('nuevo', 'cancelado')).toBe(true);
-    // Viejo en preparación/listo: solo entregar o cancelar.
-    expect(canTransitionOrder('en_preparacion', 'entregado')).toBe(true);
+    expect(canTransitionOrder('en_preparacion', 'listo')).toBe(true);
+    expect(canTransitionOrder('en_preparacion', 'entregado')).toBe(false);
+    expect(canTransitionOrder('listo', 'entregado')).toBe(true);
     expect(canTransitionOrder('listo', 'cancelado')).toBe(true);
     expect(canTransitionOrder('entregado', 'nuevo')).toBe(false);
     expect(canTransitionOrder('cancelado', 'entregado')).toBe(false);
@@ -286,7 +288,7 @@ describe('pedidos al panel: estados', () => {
 
   it('actualiza estado con sello y rechaza transición inválida sin tocar la base', async () => {
     const db = { patch: vi.fn(async (table, id, body) => [{ id, ...body }]) };
-    const order = { id: 'o1', status: 'nuevo' };
+    const order = { id: 'o1', status: 'listo' };
     const saved = await updateOrderStatus(db, order, 'entregado', new Date('2026-12-14T18:00:00Z'));
     expect(saved.status).toBe('entregado');
     // Solo columnas reales: status en inglés, sin status_updated_at

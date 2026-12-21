@@ -21,10 +21,9 @@ import {
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
-// Flujo visible Nuevo → Entregado (15 dic 2026): activo es solo
-// Nuevo. Un pedido viejo en preparación/listo se lee como Nuevo
-// (visibleOrderStatus) y sigue activo, sin perderse.
-export const ACTIVE_ORDER_STATUSES = ['nuevo'];
+// Flujo de cocina (20 dic 2026): activo es Nuevo, Preparando o
+// Listo; entregado/cancelado ya cerraron.
+export const ACTIVE_ORDER_STATUSES = ['nuevo', 'en_preparacion', 'listo'];
 export const isActiveOrder = (order) => !!order && !order.deleted
   && ACTIVE_ORDER_STATUSES.includes(visibleOrderStatus(order.status));
 
@@ -60,7 +59,7 @@ export const orderDateKey = (order, timeZone = null) => (
 
 // ── Día limpio ───────────────────────────────────────────────────
 // Vista del día: pedidos de hoy (día de la ciudad) en cualquier
-// estado + pendientes (nuevos, incluidos viejos en preparación/listo) de días
+// estado + activos (nuevo/preparando/listo) de días
 // anteriores arrastrados. Entregados/cancelados de ayer NO salen
 // aquí: viven en el historial. Nada se borra.
 export function dayViewOrders(orders = [], { now = new Date(), timeZone = null } = {}) {
@@ -90,7 +89,7 @@ export function carriedDaysAgo(order, { now = new Date(), timeZone = null } = {}
 // nuevo al más viejo como historial. Con filtro de estado activo la
 // lista es la cola de ese estado; «todos» pone activos primero.
 export function selectDayOrders(orders = [], {
-  filter = 'nuevo', now = new Date(), timeZone = null,
+  filter = 'activos', now = new Date(), timeZone = null,
 } = {}) {
   const day = dayViewOrders(orders, { now, timeZone });
   const byOldest = (a, b) => createdMs(a) - createdMs(b);
@@ -99,6 +98,12 @@ export function selectDayOrders(orders = [], {
     const active = day.filter(isActiveOrder).sort(byOldest);
     const done = day.filter((o) => !isActiveOrder(o)).sort(byNewest);
     return [...active, ...done];
+  }
+  // «Activos» agrupa la cocina completa (nuevo + preparando +
+  // listo) en cola del más viejo al más nuevo: es la vista de
+  // trabajo, sin esconder un paso tras otro filtro.
+  if (filter === 'activos') {
+    return day.filter(isActiveOrder).sort(byOldest);
   }
   const rows = day.filter((o) => visibleOrderStatus(o.status) === filter);
   return rows.sort(ACTIVE_ORDER_STATUSES.includes(filter) ? byOldest : byNewest);

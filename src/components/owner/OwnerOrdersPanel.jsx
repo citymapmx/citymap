@@ -19,6 +19,7 @@ import {
   formatOrderTime,
   groupCustomers,
   isMissingOrdersTableError,
+  NEXT_ORDER_STATUS,
   orderFolioDisplay,
   OWNER_ORDERS_HISTORY_LIMIT,
   OWNER_ORDERS_LIMIT,
@@ -53,8 +54,8 @@ import { buildOwnerPanelUrl } from '../../lib/ownerPanelLink.js';
 // Panel de administración del negocio (14 dic 2026, Jonathan):
 // vive en Mi Perfil → Mi Negocio y en citymap.mx/mipanel, y solo lo
 // abre el dueño (o admin). Copia lo útil de WEED DEM BOYZ — pedidos
-// guardados con estados Nuevo → Entregado (15 dic 2026, sin «En
-// preparación» ni «Listo»), historial y resumen del día — adaptado
+// guardados con flujo de cocina Nuevo → Preparando → Listo →
+// Entregado (20 dic 2026, opción A de Jonathan), historial y resumen del día — adaptado
 // a muchos negocios: la RLS de menu_orders solo deja leer los
 // pedidos de ESTE negocio a su dueño. «Clientes» ya no es píldora
 // dentro del panel (15 dic 2026): queda como acceso separado en
@@ -89,6 +90,8 @@ import { buildOwnerPanelUrl } from '../../lib/ownerPanelLink.js';
 // píldora «Corte» (turno/hoy/semana) y el historial en la suya.
 const STATUS_STYLE = {
   nuevo: { bg: '#FEF3C7', color: '#92400E', border: '#FDE68A' },
+  en_preparacion: { bg: '#DBEAFE', color: '#1D4ED8', border: '#BFDBFE' },
+  listo: { bg: '#EDE9FE', color: '#6D28D9', border: '#DDD6FE' },
   entregado: { bg: '#DCFCE7', color: '#166534', border: '#BBF7D0' },
   cancelado: { bg: '#FEE2E2', color: '#991B1B', border: '#FECACA' },
 };
@@ -108,10 +111,10 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
   const [tab, setTab] = useState(
     initialTab === 'clientes' ? 'clientes' : initialTab === 'menu' ? 'menu' : 'pedidos',
   );
-  // Abrir en «Nuevo» (14 dic 2026, tanda A): al entrar a Pedidos se
-  // ve lo que falta atender, no lo que ya pasó. Un pedido viejo en
-  // preparación/listo se lee como Nuevo y sale aquí mismo.
-  const [filter, setFilter] = useState('nuevo');
+  // Abrir en «Activos» (20 dic 2026, flujo de cocina): al entrar a
+  // Pedidos se ve toda la cocina por atender (nuevo + preparando +
+  // listo), no lo que ya pasó ni un solo paso escondido.
+  const [filter, setFilter] = useState('activos');
   // Mi Negocio → Clientes: acceso separado, no una píldora del
   // panel (15 dic 2026, Jonathan). En ese modo no van título del
   // panel, turno, encabezado de hoy ni píldoras: solo Clientes.
@@ -170,6 +173,8 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     );
   }
   // Caja simple: hoja de cobro del pedido elegido.
+  const [printSettingsOpen, setPrintSettingsOpen] = useState(false);
+  const [menuOrderId, setMenuOrderId] = useState(null);
   const [cashOrder, setCashOrder] = useState(null);
   const [cashMethod, setCashMethod] = useState('efectivo');
   const [cashReceivedInput, setCashReceivedInput] = useState('');
@@ -303,7 +308,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     setHistoryOrders(null);
     setHistoryError(false);
     setWeekOffset(0);
-    setFilter('nuevo');
+    setFilter('activos');
     setCashOrder(null);
     // Otro negocio: su interruptor de impresión y detección desde
     // cero, para no avisar ni imprimir pedidos viejos de ese negocio
@@ -565,6 +570,8 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     const visible = visibleOrderStatus(status);
     return t(`pedidos_estado_${visible}`, {
       nuevo: 'Nuevo',
+      en_preparacion: 'Preparando',
+      listo: 'Listo',
       entregado: 'Entregado',
       cancelado: 'Cancelado',
     }[visible] || visible);
@@ -754,6 +761,8 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
     averageTicket: t('pedidos_ticket_promedio', 'Ticket promedio'),
     byStatus: t('pedidos_corte_por_estado', 'Por estado'),
     nuevo: statusLabel('nuevo'),
+    en_preparacion: statusLabel('en_preparacion'),
+    listo: statusLabel('listo'),
     entregado: statusLabel('entregado'),
     cancelado: statusLabel('cancelado'),
     notInSales: t('pedidos_corte_cancelados_nota', 'Los cancelados no cuentan en ventas.'),
@@ -1066,10 +1075,35 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                 {' · '}{orderTypeLabel(order.order_type)}
                 {order.payment_method ? <>{' · '}{paymentLabel(order.payment_method)}</> : null}
               </div>
-              <div style={{ fontSize: 13, color: T.sub, marginTop: 2 }}>
+              <div style={{ fontSize: 13, color: T.sub, marginTop: 2, lineHeight: 1.45 }}>
                 {itemCount} {itemCount === 1 ? t('pedidos_articulo', 'artículo') : t('pedidos_articulos', 'artículos')}
                 {order.customer_phone ? ` · ${order.customer_phone}` : ''}
                 {folioText(order) ? ` · ${folioText(order)}` : ''}
+              </div>
+              {/* Una sola píldora (la de estado, a la derecha): pago,
+                  tiempo de espera y arrastre van como texto, sin
+                  apretar la tarjeta (20 dic 2026, Jonathan). */}
+              <div style={{ fontSize: 13, color: T.sub, marginTop: 2, lineHeight: 1.45 }}>
+                {visibleOrderStatus(order.status) !== 'cancelado' && (
+                  <span style={{ fontWeight: 800, color: order.paid ? '#166534' : '#92400E' }}>
+                    {order.paid
+                      ? t('pedidos_pagado', 'Pagado')
+                      : t('pedidos_corte_pendiente_cobrar', 'Pendiente por cobrar')}
+                  </span>
+                )}
+                {timer && (
+                  <span style={{ fontWeight: 800, color: timerStyle.color }}>
+                    {visibleOrderStatus(order.status) !== 'cancelado' ? ' · ' : ''}
+                    {elapsedLabel(timer.minutes)}
+                  </span>
+                )}
+                {carried !== null && (
+                  <span style={{ fontWeight: 800, color: '#991B1B' }}>
+                    {' · '}{carried === 1
+                      ? t('pedidos_de_ayer', 'De ayer')
+                      : t('pedidos_de_hace_dias', 'De hace ${n} días', { n: carried })}
+                  </span>
+                )}
               </div>
             </div>
             <div style={{ textAlign: 'right', flexShrink: 0 }}>
@@ -1084,43 +1118,6 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
               >
                 {statusLabel(order.status)}
               </span>
-              {visibleOrderStatus(order.status) !== 'cancelado' && (
-                <span style={{
-                  display: 'inline-block', marginTop: 6, marginLeft: 6, padding: '3px 10px',
-                  borderRadius: 999, fontSize: 11, fontWeight: 900,
-                  background: order.paid ? '#DCFCE7' : '#FFFBEB',
-                  color: order.paid ? '#166534' : '#92400E',
-                  border: `1px solid ${order.paid ? '#BBF7D0' : '#FDE68A'}`,
-                }}
-                >
-                  {order.paid
-                    ? t('pedidos_pagado', 'Pagado')
-                    : t('pedidos_pendiente_pago', 'Pendiente')}
-                </span>
-              )}
-              {timer && (
-                <span style={{
-                  display: 'inline-block', marginTop: 6, marginLeft: 6, padding: '3px 10px',
-                  borderRadius: 999, fontSize: 11, fontWeight: 900,
-                  background: timerStyle.bg, color: timerStyle.color,
-                  border: `1px solid ${timerStyle.border}`,
-                }}
-                >
-                  {elapsedLabel(timer.minutes)}
-                </span>
-              )}
-              {carried !== null && (
-                <span style={{
-                  display: 'inline-block', marginTop: 6, marginLeft: 6, padding: '3px 10px',
-                  borderRadius: 999, fontSize: 11, fontWeight: 900,
-                  background: '#FEE2E2', color: '#991B1B', border: '1px solid #FECACA',
-                }}
-                >
-                  {carried === 1
-                    ? t('pedidos_de_ayer', 'De ayer')
-                    : formatOrderDateTime(order.created_at, { lang, timeZone })}
-                </span>
-              )}
             </div>
           </div>
         </button>
@@ -1180,15 +1177,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                         {t('pedidos_cobrar_desmarcar', 'Desmarcar pagado')}
                       </button>
                     </>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => openCashSheet(order)}
-                      style={{ ...actionBtn(true), fontSize: 14, padding: '11px 10px' }}
-                    >
-                      {t('pedidos_cobrar', 'Cobrar')} · {formatOrderMoney(order.total, order.currency || currency)}
-                    </button>
-                  )}
+                  ) : null}
                 </div>
               </>
             )}
@@ -1215,36 +1204,78 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
           </div>
         )}
 
-        {(canTransitionOrder(order.status, 'entregado')
-          || canTransitionOrder(order.status, 'cancelado')) && (
-          <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-            {canTransitionOrder(order.status, 'entregado') && (
-              <button
-                type="button"
-                disabled={savingId === order.id}
-                onClick={() => changeStatus(order, 'entregado')}
-                style={{ ...actionBtn(true), opacity: savingId === order.id ? 0.6 : 1 }}
-              >
-                {t('pedidos_marcar_entregado', 'Entregado')}
-              </button>
-            )}
-            {canTransitionOrder(order.status, 'cancelado') && (
-              <button
-                type="button"
-                disabled={savingId === order.id}
-                onClick={() => changeStatus(order, 'cancelado')}
-                style={{
-                  padding: '11px 12px', borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit',
-                  fontSize: 14, fontWeight: 800, border: `1px solid ${T.border}`,
-                  background: 'transparent', color: '#DC2626',
-                  opacity: savingId === order.id ? 0.6 : 1,
+        {(() => {
+          const visible = visibleOrderStatus(order.status);
+          const next = NEXT_ORDER_STATUS[visible];
+          const nextLabel = next === 'en_preparacion'
+            ? t('pedidos_aceptar_preparar', 'Aceptar y preparar')
+            : next === 'listo'
+              ? t('pedidos_marcar_listo', 'Marcar listo')
+              : t('pedidos_marcar_entregado', 'Entregado');
+          const canCancel = canTransitionOrder(visible, 'cancelado');
+          if (!next && !canCancel) return null;
+          return (
+            <div style={{ marginTop: 14 }}>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+                {next && (
+                  <button
+                    type="button"
+                    disabled={savingId === order.id}
+                    onClick={() => changeStatus(order, next)}
+                    style={{ ...actionBtn(true), opacity: savingId === order.id ? 0.6 : 1 }}
+                  >
+                    {nextLabel}
+                  </button>
+                )}
+                {!order.paid && visible !== 'cancelado' && (
+                  <button
+                    type="button"
+                    onClick={() => openCashSheet(order)}
+                    style={{ ...actionBtn(false), flex: '0 0 auto', padding: '11px 14px' }}
+                  >
+                    {t('pedidos_cobrar', 'Cobrar')}
+                  </button>
+                )}
+                {canCancel && (
+                  <button
+                    type="button"
+                    aria-label={t('pedidos_opciones', 'Opciones del pedido')}
+                    aria-expanded={menuOrderId === order.id}
+                    onClick={() => setMenuOrderId(menuOrderId === order.id ? null : order.id)}
+                    style={{
+                      width: 44, borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit',
+                      border: `1px solid ${T.border}`, background: 'transparent', color: T.text,
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+                    }}
+                  >
+                    <Icon name="more_horizontal" size={20} color={T.text} />
+                  </button>
+                )}
+              </div>
+              {canCancel && menuOrderId === order.id && (
+                <div style={{
+                  marginTop: 8, border: `1px solid ${T.border}`, borderRadius: 12,
+                  overflow: 'hidden', background: T.white,
                 }}
-              >
-                {t('pedidos_cancelar', 'Cancelar')}
-              </button>
-            )}
-          </div>
-        )}
+                >
+                  <button
+                    type="button"
+                    disabled={savingId === order.id}
+                    onClick={() => { setMenuOrderId(null); changeStatus(order, 'cancelado'); }}
+                    style={{
+                      width: '100%', padding: '12px 14px', border: 'none', cursor: 'pointer',
+                      background: 'transparent', color: '#DC2626', fontFamily: 'inherit',
+                      fontSize: 14, fontWeight: 800, textAlign: 'left',
+                      opacity: savingId === order.id ? 0.6 : 1,
+                    }}
+                  >
+                    {t('pedidos_cancelar_pedido', 'Cancelar pedido')}
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
     );
   };
@@ -1513,6 +1544,28 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
             <Icon name="share" size={18} color={T.text} />
           </button>
           )}
+          {!customersOnly && (
+          <button
+            type="button"
+            aria-label={t('pedidos_imprimir_auto', 'Imprimir automáticamente')}
+            onClick={() => setPrintSettingsOpen(true)}
+            style={{
+              width: 36, height: 36, borderRadius: '50%', background: T.white,
+              border: `1px solid ${autoPrintEnabled ? '#16A34A' : T.border}`, cursor: 'pointer',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+              position: 'relative',
+            }}
+          >
+            <Icon name="printer" size={18} color={autoPrintEnabled ? '#16A34A' : T.text} />
+            {autoPrintEnabled && (
+              <span style={{
+                position: 'absolute', top: 2, right: 2, width: 8, height: 8,
+                borderRadius: '50%', background: '#16A34A',
+              }}
+              />
+            )}
+          </button>
+          )}
           <button
             type="button"
             aria-label={t('pedidos_actualizar', 'Actualizar')}
@@ -1617,48 +1670,6 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                 {t('pedidos_turno_ayer', 'Este turno quedó abierto desde un día anterior. Ciérralo para que el corte sea del día correcto.')}
               </div>
             )}
-            {/* Impresión automática: interruptor por negocio en este
-                dispositivo, apagado por defecto. Solo con este panel
-                abierto; el sistema puede pedir confirmación. */}
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: 10,
-              marginTop: 10, paddingTop: 10, borderTop: `1px solid ${T.border}`,
-            }}
-            >
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 14, fontWeight: 800, color: T.text }}>
-                  {t('pedidos_imprimir_auto', 'Imprimir automáticamente')}
-                </div>
-                <div style={{ fontSize: 12, color: T.sub, lineHeight: 1.4, marginTop: 2 }}>
-                  {t('pedidos_imprimir_auto_nota', 'Solo con este panel abierto. Tu teléfono o computadora puede pedir confirmación al imprimir; no es impresora Bluetooth directa.')}
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={autoPrintEnabled}
-                aria-label={t('pedidos_imprimir_auto', 'Imprimir automáticamente')}
-                onClick={toggleAutoPrint}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0,
-                  background: 'transparent', border: 'none', cursor: 'pointer',
-                  fontFamily: 'inherit', padding: '6px 0',
-                }}
-              >
-                <span style={{
-                  width: 44, height: 26, borderRadius: 999, position: 'relative', flexShrink: 0,
-                  background: autoPrintEnabled ? '#16A34A' : (dark ? '#3F3F46' : '#D4D4D8'),
-                }}
-                >
-                  <span style={{
-                    width: 20, height: 20, borderRadius: '50%', background: '#fff',
-                    position: 'absolute', top: 3, left: autoPrintEnabled ? 21 : 3,
-                    boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
-                  }}
-                  />
-                </span>
-              </button>
-            </div>
           </div>
 
           {/* Aviso de pedido nuevo: sale aunque el dueño esté en
@@ -1710,7 +1721,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, marginBottom: 14 }}>
             <button
               type="button"
-              onClick={() => { setTab('pedidos'); setFilter('nuevo'); }}
+              onClick={() => { setTab('pedidos'); setFilter('activos'); }}
               style={{ ...chipStyle(tab === 'pedidos'), padding: '8px 2px', fontSize: 12 }}
             >
               {t('pedidos_titulo', 'Pedidos')}{counts.nuevo > 0 ? ` (${counts.nuevo})` : ''}
@@ -1759,18 +1770,21 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
 
           {!loading && !missingTable && !loadError && tab === 'pedidos' && (
             <>
-              {/* Filtros desde Nuevo (15 dic 2026, Jonathan): la fila
-                  empieza en Nuevo visible al abrir, sin scroll
-                  horizontal que lo deje fuera a la izquierda. Orden:
-                  Nuevo, Entregado, Cancelado, Todos. Abrir
-                  predeterminado en Nuevo (filter inicial). */}
+              {/* Filtros del flujo de cocina (20 dic 2026, Jonathan):
+                  Activos agrupa nuevo+preparando+listo y es la vista
+                  al abrir; cada paso también tiene su filtro. Fila
+                  desplazable para que quepan sin apretar el texto. */}
               <div style={{
-                display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)',
-                gap: 6, paddingBottom: 12,
+                display: 'flex', gap: 6, paddingBottom: 12,
+                overflowX: 'auto', WebkitOverflowScrolling: 'touch',
+                scrollbarWidth: 'none',
               }}
               >
                 {[
+                  ['activos', `${t('pedidos_activos', 'Activos')} (${counts.nuevo + counts.en_preparacion + counts.listo})`],
                   ['nuevo', `${statusLabel('nuevo')} (${counts.nuevo})`],
+                  ['en_preparacion', `${statusLabel('en_preparacion')} (${counts.en_preparacion})`],
+                  ['listo', `${statusLabel('listo')} (${counts.listo})`],
                   ['entregado', `${statusLabel('entregado')} (${counts.entregado})`],
                   ['cancelado', `${statusLabel('cancelado')} (${counts.cancelado})`],
                   ['todos', t('pedidos_todos', 'Todos')],
@@ -1779,7 +1793,7 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                     key={value}
                     type="button"
                     onClick={() => setFilter(value)}
-                    style={{ ...chipStyle(filter === value), padding: '8px 2px', fontSize: 12 }}
+                    style={{ ...chipStyle(filter === value), padding: '8px 12px', fontSize: 12, flexShrink: 0 }}
                   >
                     {label}
                   </button>
@@ -2098,6 +2112,8 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
                   title: t('pedidos_corte_por_estado', 'Por estado'),
                   rows: [
                     [statusLabel('nuevo'), String(corte.byStatus.nuevo)],
+                    [statusLabel('en_preparacion'), String(corte.byStatus.en_preparacion)],
+                    [statusLabel('listo'), String(corte.byStatus.listo)],
                     [statusLabel('entregado'), String(corte.byStatus.entregado)],
                     [statusLabel('cancelado'), `${corte.cancelledOrders} · ${formatOrderMoney(corte.cancelledSales, currency)}`],
                   ],
@@ -2329,6 +2345,75 @@ export default function OwnerOrdersPanel({ biz, T, dark = false, toast$, initial
       {/* Hoja de cobro (caja simple): total, forma de pago y cambio
           en efectivo al instante. Tarjeta solo como registro manual
           si el pedido ya venía así; sin terminal ni cobro en línea. */}
+      {/* Ajuste de impresión automática (20 dic 2026, Jonathan):
+          salió de la pantalla principal; vive en el icono de
+          impresora de arriba y abre esta hojita. La preferencia
+          persiste por negocio en este dispositivo, igual que antes,
+          y solo imprime con este panel abierto. */}
+      {printSettingsOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('pedidos_imprimir_auto', 'Imprimir automáticamente')}
+          onClick={() => setPrintSettingsOpen(false)}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(0,0,0,0.45)',
+            display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%', maxWidth: 640, background: T.white, color: T.text,
+              borderRadius: '20px 20px 0 0', padding: '20px 20px 28px',
+              boxSizing: 'border-box',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Icon name="printer" size={22} color={T.text} />
+              <div style={{ flex: 1, fontSize: 17, fontWeight: 900 }}>
+                {t('pedidos_imprimir_auto', 'Imprimir automáticamente')}
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={autoPrintEnabled}
+                aria-label={t('pedidos_imprimir_auto', 'Imprimir automáticamente')}
+                onClick={toggleAutoPrint}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', flexShrink: 0,
+                  background: 'transparent', border: 'none', cursor: 'pointer',
+                  fontFamily: 'inherit', padding: '6px 0',
+                }}
+              >
+                <span style={{
+                  width: 44, height: 26, borderRadius: 999, position: 'relative', flexShrink: 0,
+                  background: autoPrintEnabled ? '#16A34A' : (dark ? '#3F3F46' : '#D4D4D8'),
+                }}
+                >
+                  <span style={{
+                    width: 20, height: 20, borderRadius: '50%', background: '#fff',
+                    position: 'absolute', top: 3, left: autoPrintEnabled ? 21 : 3,
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.25)',
+                  }}
+                  />
+                </span>
+              </button>
+            </div>
+            <div style={{ fontSize: 13.5, color: T.sub, lineHeight: 1.5, marginTop: 10 }}>
+              {t('pedidos_imprimir_auto_nota', 'Solo con este panel abierto. Tu teléfono o computadora puede pedir confirmación al imprimir; no es impresora Bluetooth directa.')}
+            </div>
+            <button
+              type="button"
+              onClick={() => setPrintSettingsOpen(false)}
+              style={{ ...actionBtn(false), width: '100%', marginTop: 18 }}
+            >
+              {t('cerrar', 'Cerrar')}
+            </button>
+          </div>
+        </div>
+      )}
+
       {cashOrder && (() => {
         const cashCurrency = cashOrder.currency || currency;
         const received = parseCashInput(cashReceivedInput);

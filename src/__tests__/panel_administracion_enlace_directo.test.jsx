@@ -204,9 +204,9 @@ describe('enlace general /mipanel al Panel de administración', () => {
     const account = read('../components/AccountView.jsx');
     expect(account).toContain("setOrdersTab('clientes'); setOrdersBiz(b)");
     expect(account).toContain('initialTab={ordersTab}');
-    // Sin acciones de pasos intermedios.
-    expect(panel).not.toContain('pedidos_marcar_preparacion');
-    expect(panel).not.toContain('pedidos_marcar_listo');
-    expect(panel).toContain("changeStatus(order, 'entregado')");
+    // Flujo de cocina (20 dic 2026): siguiente paso grande.
+    expect(panel).toContain('pedidos_aceptar_preparar');
+    expect(panel).toContain('pedidos_marcar_listo');
+    expect(panel).toContain('changeStatus(order, next)');
   });
 });

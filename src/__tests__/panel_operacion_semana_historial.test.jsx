@@ -23,7 +23,7 @@ const order = (over) => ({
   items: [], created_at: '2026-12-14T18:00:00Z', ...over,
 });
 
-describe('A1 · abrir en Nuevo y cola de activos (KDS)', () => {
+describe('A1 · abrir en Activos y cola de cocina (KDS)', () => {
   const orders = [
     order({ id: 'nuevo-tarde', status: 'nuevo', created_at: '2026-12-14T20:00:00Z' }),
     order({ id: 'nuevo-temprano', status: 'nuevo', created_at: '2026-12-14T18:00:00Z' }),
@@ -32,13 +32,17 @@ describe('A1 · abrir en Nuevo y cola de activos (KDS)', () => {
     order({ id: 'entregado', status: 'entregado', created_at: '2026-12-14T19:00:00Z' }),
   ];
 
-  it('el filtro Nuevo trae nuevos y viejos en preparación/listo, del más viejo al más nuevo', () => {
-    // 15 dic 2026: sin pasos intermedios, un pedido viejo en
-    // preparación/listo sigue sin entregar y sale en Nuevo.
-    const rows = selectDayOrders(orders, { filter: 'nuevo', now: NOW, timeZone: TZ });
+  it('Activos agrupa nuevo+preparando+listo en cola; cada paso filtra solo', () => {
+    const rows = selectDayOrders(orders, { filter: 'activos', now: NOW, timeZone: TZ });
     expect(rows.map((o) => o.id)).toEqual([
       'listo', 'prep', 'nuevo-temprano', 'nuevo-tarde',
     ]);
+    expect(selectDayOrders(orders, { filter: 'nuevo', now: NOW, timeZone: TZ })
+      .map((o) => o.id)).toEqual(['nuevo-temprano', 'nuevo-tarde']);
+    expect(selectDayOrders(orders, { filter: 'en_preparacion', now: NOW, timeZone: TZ })
+      .map((o) => o.id)).toEqual(['prep']);
+    expect(selectDayOrders(orders, { filter: 'listo', now: NOW, timeZone: TZ })
+      .map((o) => o.id)).toEqual(['listo']);
   });
 
   it('Todos: activos primero en cola KDS y luego entregados recientes', () => {
@@ -48,24 +52,26 @@ describe('A1 · abrir en Nuevo y cola de activos (KDS)', () => {
     ]);
   });
 
-  it('el panel abre en Nuevo, filtros Nuevo/Entregado/Cancelado/Todos sin scroll', () => {
+  it('el panel abre en Activos, filtros de cocina desplazables en orden', () => {
     const panel = read('../components/owner/OwnerOrdersPanel.jsx');
-    expect(panel).toContain("useState('nuevo')");
-    expect(panel).toContain("setTab('pedidos'); setFilter('nuevo')");
-    // Filtros desde Nuevo visible (15 dic 2026, Jonathan): rejilla
-    // de 4, sin overflowX que deje Nuevo fuera a la izquierda.
-    expect(panel).toContain("gridTemplateColumns: 'repeat(4, 1fr)',\n                gap: 6, paddingBottom: 12");
-    const nuevoIdx = panel.indexOf("['nuevo', `${statusLabel('nuevo')} (${counts.nuevo})`]");
-    const entregadoIdx = panel.indexOf("['entregado', `${statusLabel('entregado')} (${counts.entregado})`]");
-    const canceladoIdx = panel.indexOf("['cancelado', `${statusLabel('cancelado')} (${counts.cancelado})`]");
-    const todosIdx = panel.indexOf("['todos', t('pedidos_todos', 'Todos')]");
-    expect(nuevoIdx).toBeGreaterThan(-1);
-    expect(entregadoIdx).toBeGreaterThan(nuevoIdx);
+    expect(panel).toContain("useState('activos')");
+    expect(panel).toContain("setTab('pedidos'); setFilter('activos')");
+    expect(panel).toContain("overflowX: 'auto'");
+    const idx = (txt) => panel.indexOf(txt);
+    const activosIdx = idx("['activos',");
+    const nuevoIdx = idx("['nuevo', `${statusLabel('nuevo')} (${counts.nuevo})`]");
+    const prepIdx = idx("['en_preparacion', `${statusLabel('en_preparacion')} (${counts.en_preparacion})`]");
+    const listoIdx = idx("['listo', `${statusLabel('listo')} (${counts.listo})`]");
+    const entregadoIdx = idx("['entregado', `${statusLabel('entregado')} (${counts.entregado})`]");
+    const canceladoIdx = idx("['cancelado', `${statusLabel('cancelado')} (${counts.cancelado})`]");
+    const todosIdx = idx("['todos', t('pedidos_todos', 'Todos')]");
+    expect(activosIdx).toBeGreaterThan(-1);
+    expect(nuevoIdx).toBeGreaterThan(activosIdx);
+    expect(prepIdx).toBeGreaterThan(nuevoIdx);
+    expect(listoIdx).toBeGreaterThan(prepIdx);
+    expect(entregadoIdx).toBeGreaterThan(listoIdx);
     expect(canceladoIdx).toBeGreaterThan(entregadoIdx);
     expect(todosIdx).toBeGreaterThan(canceladoIdx);
-    expect(panel).not.toContain('pedidos_sin_nuevos_preparacion');
-    expect(panel).not.toContain("['en_preparacion'");
-    expect(panel).not.toContain("['listo',");
   });
 });
 
@@ -99,9 +105,9 @@ describe('A2 · día limpio con arrastre de pendientes', () => {
 
   it('conteos del día no incluyen lo cerrado de ayer; el resumen arranca en cero', () => {
     const counts = countDayOrdersByStatus(orders, { now: NOW, timeZone: TZ });
-    // Los arrastrados en preparación/listo cuentan como Nuevo.
+    // Cada arrastrado cuenta en su paso de cocina.
     expect(counts).toMatchObject({
-      nuevo: 3, en_preparacion: 0, listo: 0, entregado: 1, cancelado: 0, total: 4,
+      nuevo: 1, en_preparacion: 1, listo: 1, entregado: 1, cancelado: 0, total: 4,
     });
     // Al día siguiente, sin pedidos de ese día, el resumen es cero
     // aunque ayer hubiera ventas (nada se borra: va al historial).
@@ -143,8 +149,8 @@ describe('A3 · cronómetro por pedido activo', () => {
       minutes: 20, bucket: 'rojo', unattended: true,
     });
     const prep = order({ id: 'p', status: 'en_preparacion', created_at: '2026-12-14T20:40:00Z' });
-    // Viejo en preparación = Nuevo sin atender: sí se marca.
-    expect(orderTimerInfo(prep, NOW).unattended).toBe(true);
+    // Preparando ya fue atendido: lleva cronómetro, sin marca de sin atender.
+    expect(orderTimerInfo(prep, NOW)).toMatchObject({ minutes: 20, unattended: false });
     const entregado = order({ id: 'e', status: 'entregado', created_at: '2026-12-14T18:00:00Z' });
     expect(orderTimerInfo(entregado, NOW)).toBeNull();
   });
@@ -166,60 +172,95 @@ describe('A4 · encabezado compacto', () => {
   });
 });
 
-describe('A5 · flujo simple Nuevo → Entregado (15 dic 2026, Jonathan)', () => {
-  it('sin pasos intermedios: Nuevo → Entregado/Cancelado y nada más', () => {
-    expect(canTransitionOrder('nuevo', 'entregado')).toBe(true);
-    expect(canTransitionOrder('nuevo', 'cancelado')).toBe(true);
-    expect(canTransitionOrder('nuevo', 'en_preparacion')).toBe(false);
-    expect(canTransitionOrder('nuevo', 'listo')).toBe(false);
-    expect(canTransitionOrder('en_preparacion', 'listo')).toBe(false);
-    // Un pedido viejo en preparación/listo solo puede entregarse o cancelarse.
-    expect(canTransitionOrder('en_preparacion', 'entregado')).toBe(true);
+describe('A5 · flujo completo de cocina (20 dic 2026, Jonathan opción A)', () => {
+  it('Nuevo → Preparando → Listo → Entregado, cancelar en cada paso, sin saltos', () => {
+    expect(canTransitionOrder('nuevo', 'en_preparacion')).toBe(true);
+    expect(canTransitionOrder('en_preparacion', 'listo')).toBe(true);
     expect(canTransitionOrder('listo', 'entregado')).toBe(true);
-    expect(canTransitionOrder('listo', 'cancelado')).toBe(true);
+    expect(canTransitionOrder('nuevo', 'listo')).toBe(false);
+    expect(canTransitionOrder('nuevo', 'entregado')).toBe(false);
+    expect(canTransitionOrder('en_preparacion', 'entregado')).toBe(false);
+    ['nuevo', 'en_preparacion', 'listo'].forEach((st) => {
+      expect(canTransitionOrder(st, 'cancelado')).toBe(true);
+    });
     expect(canTransitionOrder('entregado', 'nuevo')).toBe(false);
     expect(canTransitionOrder('cancelado', 'entregado')).toBe(false);
   });
 
-  it('un pedido viejo preparing/ready se lee como Nuevo, sin perderse', async () => {
-    expect(normalizeOrderRow({ status: 'ready', notes: null }).status).toBe('nuevo');
-    expect(normalizeOrderRow({ status: 'preparing', notes: null }).status).toBe('nuevo');
+  it('preparing/ready de base se leen Preparando/Listo y se escriben igual, sin SQL', async () => {
+    expect(normalizeOrderRow({ status: 'ready', notes: null }).status).toBe('listo');
+    expect(normalizeOrderRow({ status: 'preparing', notes: null }).status).toBe('en_preparacion');
     expect(normalizeOrderRow({ status: 'confirmed', notes: null }).status).toBe('nuevo');
     const db = { patch: vi.fn(async (table, id, body) => [{ id, ...body }]) };
     const saved = await updateOrderStatus(
-      db, { id: 'o1', status: 'nuevo' }, 'entregado', NOW,
+      db, { id: 'o1', status: 'nuevo' }, 'en_preparacion', NOW,
     );
-    expect(saved.status).toBe('entregado');
+    expect(saved.status).toBe('en_preparacion');
     expect(db.patch).toHaveBeenCalledWith('menu_orders', 'o1', {
-      status: 'delivered', updated_at: NOW.toISOString(),
+      status: 'preparing', updated_at: NOW.toISOString(),
+    });
+    const saved2 = await updateOrderStatus(
+      db, { id: 'o1', status: 'en_preparacion' }, 'listo', NOW,
+    );
+    expect(saved2.status).toBe('listo');
+    expect(db.patch).toHaveBeenLastCalledWith('menu_orders', 'o1', {
+      status: 'ready', updated_at: NOW.toISOString(),
     });
   });
 
-  it('pendientes al cerrar y corte cuentan el viejo como Nuevo; sin filas intermedias', () => {
+  it('pendientes al cerrar y corte cuentan cada paso; texto con Preparando/Listos', () => {
     const orders = [
       order({ id: 'a', status: 'listo' }),
       order({ id: 'b', status: 'nuevo' }),
+      order({ id: 'd', status: 'en_preparacion' }),
       order({ id: 'c', status: 'entregado' }),
     ];
-    expect(countPendingOrders(orders)).toBe(2);
+    expect(countPendingOrders(orders)).toBe(3);
     const corte = summarizeShiftOrders(orders, { shift: null, now: NOW, timeZone: TZ });
-    expect(corte.byStatus).toMatchObject({ nuevo: 2, en_preparacion: 0, listo: 0, entregado: 1 });
-    expect(corte.pendingOrders).toBe(2);
+    expect(corte.byStatus).toMatchObject({
+      nuevo: 1, en_preparacion: 1, listo: 1, entregado: 1,
+    });
+    expect(corte.pendingOrders).toBe(3);
     const text = buildShiftSummaryText(corte, { labels: {} });
-    expect(text).toContain('Nuevos: 2');
-    expect(text).not.toContain('En preparación');
-    expect(text).not.toContain('Listos:');
+    expect(text).toContain('Nuevos: 1');
+    expect(text).toContain('Preparando: 1');
+    expect(text).toContain('Listos: 1');
     const panel = read('../components/owner/OwnerOrdersPanel.jsx');
-    expect(panel).not.toContain("statusLabel('en_preparacion')");
-    expect(panel).not.toContain("statusLabel('listo')");
+    expect(panel).toContain("statusLabel('en_preparacion')");
+    expect(panel).toContain("statusLabel('listo')");
     expect(panel).toContain('counts.nuevo > 0');
   });
 
-  it('el cliente ve «Nuevo» en Mis pedidos para un pedido viejo, sin «Listo»', () => {
+  it('tarjeta: una píldora, botón siguiente paso, cobrar aparte, cancelar en tres puntos', () => {
+    const panel = read('../components/owner/OwnerOrdersPanel.jsx');
+    expect(panel).toContain('NEXT_ORDER_STATUS');
+    expect(panel).toContain('pedidos_aceptar_preparar');
+    expect(panel).toContain('pedidos_marcar_listo');
+    expect(panel).toContain('pedidos_marcar_entregado');
+    expect(panel).toContain('more_horizontal');
+    expect(panel).toContain('pedidos_cancelar_pedido');
+    expect(panel).toContain("t('pedidos_cobrar', 'Cobrar')");
+    // Pago/tiempo ya no son píldoras: van como texto en la tarjeta.
+    expect(panel).not.toContain("t('pedidos_pendiente_pago', 'Pendiente')");
+  });
+
+  it('imprimir automático vive en icono + hojita, no en la pantalla principal', () => {
+    const panel = read('../components/owner/OwnerOrdersPanel.jsx');
+    expect(panel).toContain('name="printer"');
+    expect(panel).toContain('printSettingsOpen');
+    expect(panel).toContain('pedidos_imprimir_auto_nota');
+    // El bloque grande ya no está dentro de la tarjeta de turno:
+    // el interruptor solo aparece en la hojita (un role=switch de
+    // impresión) y la preferencia sigue en toggleAutoPrint.
+    expect(panel.match(/aria-label=\{t\('pedidos_imprimir_auto'/g)).toHaveLength(3);
+    expect(panel).toContain('toggleAutoPrint');
+  });
+
+  it('el cliente ve Preparando/Listo en Mis pedidos', () => {
     const mine = read('../components/MyOrdersPanel.jsx');
     expect(mine).toContain('visibleOrderStatus');
-    expect(mine).not.toContain("listo: 'Listo'");
-    expect(mine).not.toContain('en_preparacion');
+    expect(mine).toContain("listo: 'Listo'");
+    expect(mine).toContain("en_preparacion: 'Preparando'");
   });
 });
 
@@ -287,7 +328,7 @@ describe('B6/B8 · registro semanal, top productos y horas pico', () => {
     expect(week.byType.delivery).toEqual({ orders: 2, sales: 400 });
     expect(week.byPayment.efectivo).toEqual({ orders: 2, sales: 500 });
     expect(week.byPayment.tarjeta).toEqual({ orders: 1, sales: 100 });
-    expect(week.byStatus).toMatchObject({ nuevo: 1, listo: 0, entregado: 3, cancelado: 1 });
+    expect(week.byStatus).toMatchObject({ nuevo: 0, listo: 1, entregado: 3, cancelado: 1 });
   });
 
   it('top productos y horas pico de pedidos reales (cancelado fuera)', () => {
@@ -401,12 +442,13 @@ describe('textos ES/EN de la tanda A+B', () => {
       expect(es).toContain(`"${key}"`);
       expect(en).toContain(`"${key}"`);
     });
-    // Sin pasos intermedios (15 dic 2026): esas claves ya no existen.
+    // Flujo de cocina (20 dic 2026): claves de pasos y acciones.
     ['pedidos_estado_en_preparacion', 'pedidos_estado_listo',
-      'pedidos_marcar_preparacion', 'pedidos_marcar_listo',
+      'pedidos_activos', 'pedidos_aceptar_preparar', 'pedidos_marcar_listo',
+      'pedidos_opciones', 'pedidos_cancelar_pedido', 'pedidos_de_hace_dias',
     ].forEach((key) => {
-      expect(es).not.toContain(`"${key}"`);
-      expect(en).not.toContain(`"${key}"`);
+      expect(es).toContain(`"${key}"`);
+      expect(en).toContain(`"${key}"`);
     });
   });
 });
