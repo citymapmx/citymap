@@ -259,11 +259,12 @@ describe('corte por forma de pago: cobrado y pendiente', () => {
     expect(text).toContain('Pendiente por cobrar: 1 · $150 MXN');
   });
 
-  it('el panel muestra Cobrar, píldora y grupo de caja en el corte', () => {
+  it('el panel muestra Cobrar, pago en texto y grupo de caja en el corte', () => {
     const panel = read('../components/owner/OwnerOrdersPanel.jsx');
     expect(panel).toContain('pedidos_cobrar');
     expect(panel).toContain('pedidos_pagado');
-    expect(panel).toContain('pedidos_pendiente_pago');
+    expect(panel).toContain('pedidos_corte_pendiente_cobrar');
+    expect(panel).not.toContain('pedidos_pendiente_pago');
     expect(panel).toContain('pedidos_corte_cobrado');
     expect(panel).toContain('collectedRows(week)');
     expect(panel).toContain('collectedRows(corte)');

@@ -6,7 +6,7 @@
 // Presencia (pro) sigue siendo menú de solo lectura, como hoy.
 //
 // Estructura copiada de WEED DEM BOYZ (pedido guardado, estados
-// nuevo → entregado (15 dic 2026; antes en preparación/listo), historial,
+// nuevo → preparando → listo → entregado (20 dic 2026), historial,
 // clientes derivados de los pedidos), adaptada a muchos negocios:
 // cada fila lleva biz_id y la RLS de la tabla solo deja leerla al
 // dueño (owner_id/user_id) o al admin. La lista de clientes no es
@@ -45,28 +45,32 @@ export const MENU_ORDERS_TABLE = 'menu_orders';
 // (pro) es visor y queda fuera, igual que hoy.
 export const ORDER_PLANS = ['elite', 'fideliza', 'premium', 'destacado'];
 
-// Flujo visible (15 dic 2026, Jonathan): Nuevo → Entregado, sin
-// «En preparación» ni «Listo» en la UI. Cancelado queda como
-// acción/filtro secundario. Un pedido entregado o cancelado ya no
-// se mueve (historial).
-export const ORDER_STATUSES = ['nuevo', 'entregado', 'cancelado'];
+// Flujo visible (20 dic 2026, Jonathan, opción A): Nuevo →
+// Preparando → Listo → Entregado. Cancelado queda como acción
+// secundaria en el menú de tres puntos. Un pedido entregado o
+// cancelado ya no se mueve (historial). La base ya acepta los
+// pasos intermedios ('preparing'/'ready' en el check verificado),
+// así que no hace falta SQL nuevo.
+export const ORDER_STATUSES = ['nuevo', 'en_preparacion', 'listo', 'entregado', 'cancelado'];
 
 export const ORDER_TRANSITIONS = {
-  nuevo: ['entregado', 'cancelado'],
-  // Compatibilidad: un pedido viejo en preparación/listo (antes de
-  // simplificar) se lee como Nuevo (ver UI_STATUS_BY_DB), pero si
-  // algún objeto en memoria aún trae el estado viejo, solo puede
-  // pasar a Entregado o Cancelado, nunca a otro paso intermedio.
-  en_preparacion: ['entregado', 'cancelado'],
+  nuevo: ['en_preparacion', 'cancelado'],
+  en_preparacion: ['listo', 'cancelado'],
   listo: ['entregado', 'cancelado'],
   entregado: [],
   cancelado: [],
 };
 
-// Estado que se MUESTRA de un pedido: los pasos viejos
-// (en_preparacion/listo y sus claves de base preparing/ready/
-// confirmed) cuentan como Nuevo, porque siguen sin entregar. Así
-// no se pierden en filtros, conteos, corte ni Mis pedidos.
+// Siguiente paso de cocina para el botón grande de la tarjeta.
+export const NEXT_ORDER_STATUS = {
+  nuevo: 'en_preparacion',
+  en_preparacion: 'listo',
+  listo: 'entregado',
+};
+
+// Estado que se MUESTRA de un pedido: cada paso de cocina se ve
+// como es (preparing = Preparando, ready = Listo); solo el viejo
+// 'confirmed' cuenta como Nuevo, porque aún no se aceptó.
 export function visibleOrderStatus(status) {
   return UI_STATUS_BY_DB[status] || status;
 }
@@ -76,10 +80,9 @@ export function canTransitionOrder(from, to) {
 }
 
 // Estados de la UI (español) ↔ estados reales de la base (inglés,
-// check menu_orders_status_check verificado en vivo). Desde el
-// 15 dic 2026 la UI solo escribe nuevo/entregado/cancelado; las
-// claves viejas se quedan en el mapa de escritura solo por
-// compatibilidad, ya no hay botón que las produzca.
+// check menu_orders_status_check verificado en vivo: 'new',
+// 'confirmed', 'preparing', 'ready', 'delivered', 'cancelled').
+// El flujo de cocina escribe preparing/ready sin SQL nuevo.
 export const DB_STATUS_BY_UI = {
   nuevo: 'new',
   en_preparacion: 'preparing',
@@ -87,21 +90,20 @@ export const DB_STATUS_BY_UI = {
   entregado: 'delivered',
   cancelado: 'cancelled',
 };
-// Lectura: un pedido viejo en 'preparing'/'ready'/'confirmed' (o
-// con el estado español viejo) sigue sin entregar, así que se lee
-// como «nuevo» y aparece en el filtro Nuevo con su acción de
-// Entregado: no se pierde ni rompe conteos/corte/Mis pedidos.
+// Lectura: 'preparing'/'ready' se leen como Preparando/Listo (un
+// pedido viejo en esos pasos entra al flujo donde iba, sin
+// perderse); 'confirmed' viejo cuenta como Nuevo.
 export const UI_STATUS_BY_DB = {
   new: 'nuevo',
   confirmed: 'nuevo',
-  preparing: 'nuevo',
-  ready: 'nuevo',
+  preparing: 'en_preparacion',
+  ready: 'listo',
   delivered: 'entregado',
   cancelled: 'cancelado',
   // Por si algún día la base sí trae el diseño #757, se lee igual.
   nuevo: 'nuevo',
-  en_preparacion: 'nuevo',
-  listo: 'nuevo',
+  en_preparacion: 'en_preparacion',
+  listo: 'listo',
   entregado: 'entregado',
   cancelado: 'cancelado',
 };
@@ -509,11 +511,11 @@ export async function countNewOrders(db, bizId) {
   try {
     // Se traen id+notes (no HEAD): un pedido borrado/oculto lleva
     // borrado=1 en el marcador y no debe encender el badge.
-    // También los pasos viejos (preparing/ready/confirmed): se leen
-    // como Nuevo y deben encender el badge igual.
+    // Solo Nuevo sin aceptar enciende el badge: Preparando/Listo
+    // ya fueron atendidos. 'confirmed' viejo cuenta como Nuevo.
     const rows = await db.get(
       MENU_ORDERS_TABLE,
-      `?biz_id=eq.${bizId}&status=in.(new,preparing,ready,confirmed)&select=id,notes&limit=300`,
+      `?biz_id=eq.${bizId}&status=in.(new,confirmed)&select=id,notes&limit=300`,
     );
     return dedupeOrdersByToken(rows).length;
   } catch {
@@ -676,8 +678,7 @@ export function summarizeDayOrders(orders = [], { now = new Date(), timeZone = n
 }
 
 export function countOrdersByStatus(orders = []) {
-  // Las claves viejas se quedan en 0 por compatibilidad de forma;
-  // un pedido en preparación/listo cuenta como Nuevo.
+  // Cada paso de cocina cuenta en su estado.
   const counts = { nuevo: 0, en_preparacion: 0, listo: 0, entregado: 0, cancelado: 0, total: 0 };
   (orders || []).forEach((o) => {
     if (o?.deleted) return;

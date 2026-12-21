@@ -14,14 +14,16 @@ import {
 
 // «Mis pedidos» del cliente (14 dic 2026, Jonathan): vive en Mi
 // Perfil → Mi actividad y muestra los pedidos que hizo con sesión
-// iniciada, cada uno con su estado (nuevo / entregado / cancelado,
-// el que mueve el negocio en su panel; un pedido viejo en
-// preparación/listo se muestra como nuevo, sin entregar).
+// iniciada, cada uno con su estado del flujo de cocina (nuevo /
+// preparando / listo / entregado / cancelado, el que mueve el
+// negocio en su panel).
 // Solo lectura: el estado lo cambia el negocio, aquí se refleja.
 // Se carga lazy desde AccountView y refresca cada 30 s mientras
 // está abierto, igual que el panel del dueño.
 const STATUS_STYLE = {
   nuevo: { bg: '#FEF3C7', color: '#92400E', border: '#FDE68A' },
+  en_preparacion: { bg: '#DBEAFE', color: '#1D4ED8', border: '#BFDBFE' },
+  listo: { bg: '#EDE9FE', color: '#6D28D9', border: '#DDD6FE' },
   entregado: { bg: '#DCFCE7', color: '#166534', border: '#BBF7D0' },
   cancelado: { bg: '#FEE2E2', color: '#991B1B', border: '#FECACA' },
 };
@@ -64,6 +66,8 @@ export default function MyOrdersPanel({ T, dark = false, onClose }) {
     const visible = visibleOrderStatus(status);
     return t(`pedidos_estado_${visible}`, {
       nuevo: 'Nuevo',
+      en_preparacion: 'Preparando',
+      listo: 'Listo',
       entregado: 'Entregado',
       cancelado: 'Cancelado',
     }[visible] || visible);

@@ -64,13 +64,13 @@ export function closeOwnerShift(shift, now = new Date()) {
   return { status: 'closed', startedAt: shift.startedAt, endedAt: now.toISOString() };
 }
 
-// Pedidos que quedarían sin entregar al cerrar: los Nuevos de TODO
-// el panel (incluidos viejos en preparación/listo, que se leen
-// como Nuevo; aunque hayan entrado antes de abrir el turno, siguen
-// pendientes y el dueño debe saberlo).
+// Pedidos que quedarían sin entregar al cerrar: los activos de
+// TODO el panel (nuevo, preparando y listo; aunque hayan entrado
+// antes de abrir el turno, siguen pendientes y el dueño debe saberlo).
 export function countPendingOrders(orders = []) {
   return (orders || []).filter(
-    (o) => !o?.deleted && visibleOrderStatus(o?.status) === 'nuevo',
+    (o) => !o?.deleted
+      && ['nuevo', 'en_preparacion', 'listo'].includes(visibleOrderStatus(o?.status)),
   ).length;
 }
 
@@ -178,6 +178,8 @@ export function buildShiftSummaryText(summary, {
     '',
     `${labels.byStatus || 'Por estado'}:`,
     `${labels.nuevo || 'Nuevos'}: ${summary.byStatus.nuevo}`,
+    `${labels.en_preparacion || 'Preparando'}: ${summary.byStatus.en_preparacion}`,
+    `${labels.listo || 'Listos'}: ${summary.byStatus.listo}`,
     `${labels.entregado || 'Entregados'}: ${summary.byStatus.entregado}`,
     `${labels.cancelado || 'Cancelados'}: ${summary.cancelledOrders} · ${money(summary.cancelledSales)} (${labels.notInSales || 'no cuentan en ventas'})`,
     '',
