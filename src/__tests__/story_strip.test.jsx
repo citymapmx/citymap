@@ -119,10 +119,10 @@ describe('tira tipo historias (PR #148, ajustes PR #149, PR #151)', () => {
     expect(strip).toContain('noAnim');
   });
 
-  it('cada sección pasa su propio intervalo y sentido (desincronizadas)', () => {
-    // Lugares: 4 s hacia adelante; Restaurantes: 6 s hacia atrás.
-    expect(global).toContain('intervalMs={4000} direction="next"');
-    expect(global).toContain('intervalMs={6000} direction="prev"');
+  it('el componente acepta intervalo y sentido propios (desincronizables)', () => {
+    // Las secciones del muro global se quitaron (inicio A, 21 dic 2026);
+    // el componente conserva sus props para otros montajes.
+    expect(global).not.toContain('intervalMs={4000}');
     // El componente acepta ambas props con sus defectos (4 s, adelante).
     expect(strip).toContain('intervalMs = STORY_MS');
     expect(strip).toContain("direction = 'next'");
@@ -208,12 +208,10 @@ describe('tira tipo historias (PR #148, ajustes PR #149, PR #151)', () => {
     expect(noPhoto).toContain('📍');
   });
 
-  it('GlobalHomeView usa la tira en las dos secciones y quitó las filas', () => {
-    expect(global).toContain("import StoryStrip from '../components/home/StoryStrip.jsx'");
-    expect(global).toContain('<StoryStrip items={placesList}');
-    expect(global).toContain('<StoryStrip items={restaurantsList}');
-    expect(global).toContain('home_lugares_increibles');
-    expect(global).toContain('home_restaurantes_conocer');
+  it('GlobalHomeView A ya no usa la tira (sin secciones del muro)', () => {
+    expect(global).not.toContain('StoryStrip');
+    expect(global).not.toContain('home_lugares_increibles');
+    expect(global).not.toContain('home_restaurantes_conocer');
     // Las filas con scroll horizontal y su paginación ya no existen.
     expect(global).not.toContain('onRowScroll');
     expect(global).not.toContain('renderCard');

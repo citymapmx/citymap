@@ -93,9 +93,9 @@ describe('imagenes: entrega más rápida sin bajar la calidad', () => {
     expect(progressive.split('srcSet={srcSet}').length - 1).toBe(1);
   });
 
-  it('Muro global y Revista: srcset en carrusel, ciudades, tours y artículos', () => {
+  it('Inicio global A y Revista: srcset en ciudades y artículos', () => {
     expect(globalHome).toContain('srcSetWidths={SRCSET_THUMB}');
-    expect(globalHome).toContain('srcSetWidths={SRCSET_CARD}');
+    expect(globalHome).not.toContain('srcSetWidths={SRCSET_CARD}');
     expect(trips).toContain('getThumbSrcSet(photos[0], SRCSET_CARD)');
     expect(trips).toContain('getThumbSrcSet(photos[1], SRCSET_THUMB)');
     expect(trips).toContain('getThumbSrcSet(photos[2], SRCSET_THUMB)');

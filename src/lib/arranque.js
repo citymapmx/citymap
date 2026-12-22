@@ -34,7 +34,10 @@ export function shouldLoadCityOnNavigate({ citySlug, activeCity, homeCoreCity, h
 // que un dato de hace horas es suficiente: se guardan 6 h en
 // localStorage. La primera visita paga los 80 una vez; las siguientes,
 // cero.
-export const POP_COUNTS_KEY = 'cg_city_counts_v1';
+// v2 (21 dic 2026, inicio global A): los eventos contados ahora son
+// solo públicos vigentes (antes todos los aprobados), así que el
+// caché v1 traería números de otra definición.
+export const POP_COUNTS_KEY = 'cg_city_counts_v2';
 export const POP_COUNTS_TTL_MS = 6 * 60 * 60 * 1000;
 
 export function readCachedPopCounts() {

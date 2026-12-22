@@ -379,7 +379,7 @@ describe('rendimiento: whenFirstScreenReady (señal que usa la precarga de Maps)
   });
 });
 
-describe('rendimiento: arreglo 5 — muro en / con ciudad guardada + tours a 60', () => {
+describe('rendimiento: arreglo 5 — inicio global en / con ciudad guardada', () => {
   it('isPlainRootWithSavedCity detecta la raíz plana con ciudad guardada', () => {
     expect(isPlainRootWithSavedCity('/', '', '', 'tepic')).toBe(true);
     expect(isPlainRootWithSavedCity('/', '?ciudad=tepic', '', 'tepic')).toBe(false);
@@ -389,10 +389,10 @@ describe('rendimiento: arreglo 5 — muro en / con ciudad guardada + tours a 60'
     expect(isPlainRootWithSavedCity('/', '', '', '')).toBe(false);
   });
 
-  it('GlobalHomeView salta el muro con ciudad guardada y topa los tours a 60', () => {
+  it('GlobalHomeView salta con ciudad guardada y no descarga el muro', () => {
     const src = readFileSync(new URL('../views/GlobalHomeView.jsx', import.meta.url), 'utf8');
     expect(src).toContain('isPlainRootWithSavedCity');
-    expect(src).toContain('limit=60');
+    expect(src).not.toContain('limit=60');
     expect(src).not.toContain('limit=200');
   });
 });

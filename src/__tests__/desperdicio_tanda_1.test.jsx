@@ -49,7 +49,7 @@ describe('desperdicio tanda 1: pausa fuera de pantalla', () => {
 
   it('la máquina de escribir solo teclea si se ve y la pista se muestra', () => {
     const bar = read('../components/home/DebouncedSearchBar.jsx');
-    expect(bar).toContain('enabled: inView && !localSearch && focusedPlaceholder === null && !reducedMotion');
+    expect(bar).toContain('enabled: !fixedPlaceholder && inView && !localSearch && focusedPlaceholder === null && !reducedMotion');
     // Con reduced-motion la frase queda fija, no vacía.
     expect(bar).toContain('reducedMotion ? (SEARCH_HINTS[0] || "") : typedHint');
   });
@@ -150,7 +150,8 @@ describe('desperdicio tanda 1: efectos caros sin cambio visual', () => {
   });
 
   it('el gradiente de texto ya no anima infinito', () => {
-    for (const f of ['../components/home/HomeHero.jsx', '../views/GlobalHomeView.jsx', '../views/EventsView.jsx', '../views/MapView.jsx']) {
+    // Inicio global A ya no lleva gradiente de texto.
+    for (const f of ['../components/home/HomeHero.jsx', '../views/EventsView.jsx', '../views/MapView.jsx']) {
       const src = read(f);
       expect(src).not.toMatch(/GradientFlow [^;]*infinite/);
       expect(src).toMatch(/GradientFlow [^;]* 1;/);

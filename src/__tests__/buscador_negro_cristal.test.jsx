@@ -62,7 +62,7 @@ describe('buscador del hero neutro de la opción B', () => {
     expect(heroSrc).not.toContain('rgba(0,0,0,0.65)');
   });
 
-  it('el buscador del muro no cambió su píldora (solo lo alcanza el componente compartido)', () => {
+  it('el buscador del inicio global A usa la píldora de vidrio neutro', () => {
     const wallSrc = read('../views/GlobalHomeView.jsx');
     expect(wallSrc).toContain("rgba(255,255,255,0.82)");
   });

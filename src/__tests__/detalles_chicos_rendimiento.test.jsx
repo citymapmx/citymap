@@ -41,12 +41,12 @@ describe('detalles chicos: efectos visuales', () => {
     expect((html.match(/<path /g) || []).length).toBe(8);
   });
 
-  it('StoryStrip del muro global ya pausa fuera de pantalla (tanda 1)', () => {
+  it('StoryStrip pausa fuera de pantalla y ya no va en el inicio global A', () => {
     const story = read('../components/home/StoryStrip.jsx');
     expect(story).toContain('dragX === null && inView');
     expect(story).toContain("animationPlayState: inView ? 'running' : 'paused'");
     const global = read('../views/GlobalHomeView.jsx');
-    expect(global.split('<StoryStrip').length - 1).toBe(2);
+    expect(global.split('<StoryStrip').length - 1).toBe(0);
   });
 
   it('blur imperceptible fuera: agenda y logo premium; sin badge de ranking (14 dic 2026)', () => {

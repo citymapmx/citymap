@@ -65,16 +65,16 @@ describe('arranque en frío sin internet: con caché se ve lo último', () => {
 });
 
 describe('arranque en frío sin internet: sin caché se ve «Sin conexión»', () => {
-  it('el muro global muestra LoadFailureView cuando no hay nada y no hay red', () => {
+  it('el inicio global A muestra LoadFailureView cuando no hay nada y no hay red', () => {
     const src = read('../../src/views/GlobalHomeView.jsx');
     expect(src).toContain("import LoadFailureView from '../components/LoadFailureView.jsx'");
     expect(src).toContain("import { isOnline } from '../lib/loadRecovery.js'");
     // La condición: terminó de cargar, sin error previo, sin internet y
     // con todas las listas vacías (no se inventa contenido).
-    expect(src).toContain('const offlineEmpty = !loading && !error && !isOnline()');
-    expect(src).toContain('allCities.length === 0 && biz.length === 0 && events.length === 0 && experiences.length === 0');
+    expect(src).toContain('const offlineEmpty = !loading && failed && !isOnline()');
+    expect(src).toContain('allCities.length === 0');
     expect(src).toContain('{offlineEmpty && !isSearching && <LoadFailureView />}');
     // Y el contenido normal no se dibuja vacío encima.
-    expect(src).toContain('{!loading && !error && !isSearching && !offlineEmpty && (');
+    expect(src).toContain('{!isSearching && !offlineEmpty && (');
   });
 });

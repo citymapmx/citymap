@@ -21,24 +21,12 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 // ya en caché: los datos llegan asíncronos siempre, la fuente no.
 // El esqueleto es el mismo de /tepic (Fase 2, PR #203), con su medida real.
 
-describe('inicio global: el carrusel tiene su esqueleto mientras carga', () => {
-  it('GlobalHomeView usa EventsCarouselSk en el bloque de carga', () => {
+describe('inicio global A: la parrilla tiene su esqueleto mientras carga', () => {
+  it('GlobalHomeView reserva la parrilla con 8 tarjetas de su misma medida', () => {
     const src = read('../views/GlobalHomeView.jsx');
-    expect(src).toContain("import { EventsCarouselSk } from '../components/ui/Skeleton.jsx'");
-    expect(src).toContain('<EventsCarouselSk dark={dark} />');
-  });
-
-  it('el esqueleto del carrusel va en su sitio: tras Explora y antes de las demás secciones', () => {
-    const src = read('../views/GlobalHomeView.jsx');
-    const loadingStart = src.indexOf('{loading && (');
-    expect(loadingStart).toBeGreaterThan(-1);
-    const loadingBlock = src.slice(loadingStart);
-    const exploraSk = loadingBlock.indexOf('home_explora_por_ciudad');
-    const carouselSk = loadingBlock.indexOf('<EventsCarouselSk dark={dark} />');
-    const wallSk = loadingBlock.indexOf('Esqueletos de las secciones del muro');
-    expect(exploraSk).toBeGreaterThan(-1);
-    expect(carouselSk).toBeGreaterThan(exploraSk);
-    expect(wallSk).toBeGreaterThan(carouselSk);
+    expect(src).toContain("{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (");
+    expect(src).toContain("aspectRatio: '0.92'");
+    expect(src).not.toContain('EventsCarouselSk');
   });
 
   it('EventsCarouselSk mide como el carrusel real (~203 px en el teléfono)', () => {
@@ -63,16 +51,4 @@ describe('inicio global: el carrusel tiene su esqueleto mientras carga', () => {
     expect(html).not.toContain('height:21px');
   });
 
-  it('sin eventos próximos no hay carrusel (el hueco solo existe mientras carga)', () => {
-    // El esqueleto vive dentro del bloque {loading && ...}: cuando la
-    // carga termina, desaparece con los demás esqueletos. El carrusel solo
-    // se pinta si hay eventos, así que sin eventos no queda un hueco
-    // vacío de ~203 px en la página cargada.
-    const src = read('../views/GlobalHomeView.jsx');
-    expect(src).toContain('{upcomingEvents.length > 0 && (');
-    const carouselRender = src.indexOf('{upcomingEvents.length > 0 && (');
-    const carouselSk = src.indexOf('<EventsCarouselSk dark={dark} />');
-    expect(carouselSk).toBeGreaterThan(-1);
-    expect(carouselRender).toBeGreaterThan(carouselSk);
-  });
 });

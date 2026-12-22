@@ -4,57 +4,36 @@ import { crossDomainCityUrl } from '../lib/seoRoutes.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-// «Explora por ciudad» con las 40 ciudades en los dos dominios (21 nov
-// 2026, Jonathan): en el inicio global de citymap.world solo salían las
-// internacionales y en citymap.mx solo las mexicanas, porque allCities
-// se filtraba con hostIncludesCity. Ahora la sección lista TODAS las
-// ciudades activas; el resto del muro sigue siendo por dominio.
+// Ciudades en los dos dominios: la parrilla del inicio global A y su
+// «Ver todas» listan TODAS las ciudades activas (21 nov 2026); tocar
+// una de otro dominio salta a su canónica (abajo).
 
-describe('Explora por ciudad: las 40 ciudades en los dos dominios', () => {
+describe('Ciudades del inicio global A: parrilla y Ver todas en los dos dominios', () => {
   const src = read('../views/GlobalHomeView.jsx');
 
-  it('la sección usa su propia lista (exploreCities) con TODAS las ciudades', () => {
-    expect(src).toContain('const [exploreCities, setExploreCities] = useState([])');
-    expect(src).toContain('setExploreCities(cityList)');
-    expect(src).toContain('const list = [...(exploreCities || [])]');
-    expect(src).toContain('{exploreCities.length > 0 && (');
+  it('la lista es TODAS las ciudades activas, sin filtro por dominio', () => {
+    expect(src).toContain('setAllCities(cityList)');
+    expect(src).not.toContain('setAllCities(hostCities)');
+    expect(src).toContain('pickFeaturedCities(allCities)');
+    expect(src).toContain('sortCitiesForAll(allCities, counts)');
   });
 
-  it('el muro sigue siendo solo del dominio (allCities = hostCities)', () => {
-    expect(src).toContain('setAllCities(hostCities)');
-    expect(src).toContain('const hostCities = cityList.filter((c) => hostIncludesCity(c.slug, cityList))');
+  it('los conteos se piden primero para las 8 y para todas al abrir Ver todas', () => {
+    expect(src).toContain('fetchCounts(FEATURED_CITY_SLUGS');
+    expect(src).toContain('fetchCounts(allCities.map((c) => c.slug))');
+    expect(src).toContain("sb.count('businesses', q.biz)");
+    expect(src).toContain("sb.count('events', q.ev)");
   });
 
-  it('los conteos de cada tarjeta se calculan para todas las ciudades', () => {
-    // El bloque de popularidad itera cityList (no hostCities) y pide
-    // negocios + eventos por ciudad.
-    const block = src.slice(src.indexOf('Popularidad por ciudad'), src.indexOf('} catch (e) {'));
-    expect(block).toContain('Promise.all(cityList.map(async (c) => {');
-    expect(block).toContain("sb.count('businesses'");
-    expect(block).toContain("sb.count('events'");
-    expect(block).toContain('total: b + e');
+  it('el buscador en vivo sigue filtrado por dominio y sin eventos privados', () => {
+    expect(src).toContain('hostIncludesCity(v.city_slug, lookupCities)');
+    expect(src).toContain("ev.visibility !== 'private'");
+    expect(src).toContain('hostIncludesCityList(ev.city_slug, lookupCities)');
   });
 
-  it('el orden no cambia: total desc, desempate por nombre', () => {
-    const block = src.slice(src.indexOf('const sortedCities'), src.indexOf('}, [exploreCities, popCounts])'));
-    expect(block).toContain('popCounts[a.slug]?.total ?? 0');
-    expect(block).toContain('if (pb !== pa) return pb - pa;');
-    expect(block).toContain("return (a.name || '').localeCompare(b.name || '');");
-  });
-
-  it('el muro no cambia: negocios, eventos, experiencias y tours siguen filtrados por dominio', () => {
-    expect(src).toContain('const bizFilter = hostSlugs.length > 0');
-    expect(src).toContain('hostIncludesCity(b.city_slug, cityList)');
-    expect(src).toContain('hostIncludesCityList(ev.city_slug, cityList)');
-    expect(src).toContain('hostIncludesCityList(x.city_slug, cityList)');
-  });
-
-  it('la tarjeta sigue navegando con navigate(`/${slug}`) y «Ver más/menos» sigue igual', () => {
-    // El toque va por touchTap (27 nov 2026, cacería nº 1): mismo
-    // handler en `touchend` y en `onClick`, con el clic sintético
-    // suprimido.
+  it('la tarjeta navega con navigate(`/${slug}`) y Ver todas abre en la misma vista', () => {
     expect(src).toContain('tapFor(`ciudad-${city.slug}`, () => navigate(`/${city.slug}`))');
-    expect(src).toContain('const shownCities = showAllCities ? sortedCities : sortedCities.slice(0, 5);');
+    expect(src).toContain('const visibleCities = showAll ? filterCities(allSorted, cityQuery) : featuredCities;');
   });
 });
 

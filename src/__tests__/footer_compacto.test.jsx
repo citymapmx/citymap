@@ -125,8 +125,8 @@ describe('footer compacto en 2 columnas + descarga de la app', () => {
     const home = read('../views/HomeView.jsx');
     expect(home).not.toContain('Bottom Spacing');
     expect(home).not.toContain('<div style={{ height: 20 }} />');
-    // El pie sigue siendo el último elemento con fondo sólido en el inicio.
-    expect(globalHome).toContain('<Footer />');
+    // Inicio global A (21 dic 2026): sin pie, nada más que ciudades.
+    expect(globalHome).not.toContain('<Footer />');
     expect(home).toContain('<Footer />');
   });
 

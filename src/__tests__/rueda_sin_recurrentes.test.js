@@ -39,17 +39,17 @@ describe('selectHomeEvents: los semanales no entran en la rueda', () => {
   });
 });
 
-describe('inicio global: la rueda tampoco toma los semanales', () => {
+describe('inicio global A: sin rueda; el buscador descarta privados', () => {
   const src = read('src/views/GlobalHomeView.jsx');
 
-  it('la consulta de eventos trae is_recurring para poder filtrar', () => {
+  it('la consulta de eventos del buscador pide visibility y filtra privados en servidor', () => {
     const line = src.split('\n').find((l) => l.includes("sb.get('events'") && l.includes('status=eq.approved'));
     expect(line).toBeDefined();
-    expect(line).toContain('event_category,is_recurring,biz_id');
+    expect(line).toContain('visibility');
+    expect(line).toContain('visibility=neq.private');
   });
 
-  it('el filtro de cliente descarta los recurrentes junto a los privados', () => {
-    expect(src).toContain("if (ev.visibility === 'private') return false;");
-    expect(src).toContain('if (ev.is_recurring) return false;');
+  it('el filtro de cliente también descarta los privados', () => {
+    expect(src).toContain("ev.visibility !== 'private'");
   });
 });

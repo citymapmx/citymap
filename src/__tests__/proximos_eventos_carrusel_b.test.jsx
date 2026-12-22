@@ -223,9 +223,9 @@ describe('próximos eventos: carrusel B (sin movimiento, con peek)', () => {
   it('tapping a card opens the event (onSelect wired on the card)', () => {
     const src = readFileSync(new URL('../components/home/EventPeekCarousel.jsx', import.meta.url), 'utf8');
     expect(src).toContain('onClick={() => onSelect?.(item)}');
-    // Y los dos montajes pasan su abridor: el global openItem y el de
-    // ciudad handleEventTap.
-    expect(readFileSync(new URL('../views/GlobalHomeView.jsx', import.meta.url), 'utf8')).toContain('onSelect={(item) => openItem(item)}');
+    // El montaje de ciudad pasa su abridor; el inicio global A ya no
+    // lleva carrusel de eventos.
+    expect(readFileSync(new URL('../views/GlobalHomeView.jsx', import.meta.url), 'utf8')).not.toContain('EventPeekCarousel');
     expect(readFileSync(new URL('../components/home/HomeEvents.jsx', import.meta.url), 'utf8')).toContain('onSelect={handleEventTap}');
   });
 

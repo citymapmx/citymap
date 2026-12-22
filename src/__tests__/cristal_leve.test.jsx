@@ -63,11 +63,11 @@ describe('cristal leve: cabeceras y bandas permanentes', () => {
     expect(hero).not.toContain('blur(24px)');
   });
 
-  it('píldora del muro global: 82 % y blur 8 en los dos modos', () => {
+  it('píldora del inicio global A: 82 % y blur 8 en los dos modos', () => {
     const wall = read('../views/GlobalHomeView.jsx');
-    expect(wall).toContain("background: ${dark ? 'rgba(24,24,27,0.82)' : 'rgba(255,255,255,0.82)'};");
-    expect(wall).toContain('backdrop-filter: blur(8px);');
-    expect(wall).toContain('-webkit-backdrop-filter: blur(8px);');
+    expect(wall).toContain("background: dark ? 'rgba(24,24,27,0.82)' : 'rgba(255,255,255,0.82)'");
+    expect(wall).toContain("backdropFilter: 'blur(8px)'");
+    expect(wall).toContain("WebkitBackdropFilter: 'blur(8px)'");
     expect(wall).not.toContain('blur(24px)');
   });
 

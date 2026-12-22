@@ -49,8 +49,8 @@ describe('desvanecido .scroll-fade-x', () => {
     // desbordar: con 3 o menos va centrada y no hay nada que deslizar.
     expect(home).toContain('availableSubcats.length > 3 ? "no-scrollbar scroll-fade-x" : "no-scrollbar"');
     const global = read('../views/GlobalHomeView.jsx');
-    // 3 filas del #189 + 4 esqueletos + fila de ciudades.
-    expect(count(global, 'scroll-fade-x')).toBe(8);
+    // Inicio global A: parrilla, sin filas horizontales.
+    expect(count(global, 'scroll-fade-x')).toBe(0);
   });
 
   it('las filas de detalle, mapa y viajes llevan el desvanecido', () => {

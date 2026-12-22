@@ -34,10 +34,9 @@ describe('text-focus-in: keyframes reales de Animista en index.css', () => {
 });
 
 describe('text-focus-in aplicado solo al h1 del héroe', () => {
-  it('muro global: el h1 de GlobalHomeView lleva la clase, una sola vez', () => {
+  it('inicio global A: el h1 «¿A dónde vas?» no lleva la clase (simple, sin animación)', () => {
     const src = read('../views/GlobalHomeView.jsx');
-    expect(src).toMatch(/<h1[^>]*className="text-focus-in"/);
-    expect(src.match(/className="text-focus-in"/g)).toHaveLength(1);
+    expect(src).not.toContain('text-focus-in');
   });
 
   it('inicio de ciudad: el h1 de HomeHero lleva la clase, una sola vez', () => {
@@ -71,7 +70,6 @@ describe('text-focus-in aplicado solo al h1 del héroe', () => {
       'components/home/HomeHero.jsx',
       'index.css',
       'lib/homeKeepAlive.js',
-      'views/GlobalHomeView.jsx',
     ]);
   });
 });

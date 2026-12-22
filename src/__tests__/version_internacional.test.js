@@ -222,11 +222,11 @@ describe('migas de pan del evento según el dominio', () => {
 });
 
 describe('cableado del filtro por dominio en el cliente', () => {
-  it('el muro filtra por dominio', () => {
+  it('el buscador del inicio global A filtra por dominio; la parrilla muestra todas', () => {
     const src = readFileSync(new URL('../views/GlobalHomeView.jsx', import.meta.url), 'utf8');
     expect(src).toContain('hostIncludesCity');
     expect(src).toContain('hostIncludesCityList');
-    expect(src).toContain('city_slug=in.');
+    expect(src).not.toContain('city_slug=in.');
   });
   it('el selector de ciudad muestra todas y salta de dominio (ya no filtra por host)', () => {
     const src = readFileSync(new URL('../components/CountryPickerDropdown.jsx', import.meta.url), 'utf8');

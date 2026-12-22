@@ -59,7 +59,8 @@ describe('animaciones bajas: gradientes y pulse', () => {
     expect(vistas).not.toContain('@keyframes expGradientFlow');
     expect(vistas).not.toContain('@keyframes expFadeUp');
     expect(vistas).not.toMatch(/GradientFlow\w* [^;]*infinite/);
-    expect(count(vistas, 'heroGradientFlow 8s ease-in-out 1;')).toBe(2);
+    // Inicio global A (21 dic 2026): sin saludo con gradiente; queda el de ciudad.
+    expect(count(vistas, 'heroGradientFlow 8s ease-in-out 1;')).toBe(1);
     expect(count(vistas, 'expGradientFlow 4s linear 1;')).toBe(2);
     // Viajes conserva su dirección (100%→0%) con nombre propio.
     expect(vistas).toContain('expGradientFlowReverse 4s linear 1;');

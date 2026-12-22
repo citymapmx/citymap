@@ -149,7 +149,7 @@ describe('fondo con aurora en todo el fondo', () => {
     expect(app).toContain('"brightness(0)"');
   });
 
-  it('el buscador del hero es la superficie neutra B y el del muro sigue cristal translúcido', () => {
+  it('el buscador del hero es la superficie neutra B y el del inicio global A cristal translúcido', () => {
     // El fondo visible del buscador es .hero-search-magic-inner (el input
     // es transparente): el blur(24px) ya estaba, pero con el fondo sólido
     // (#2D2D31 / #F4F4F5) no se notaba nada y tapaba la foto del hero.
@@ -167,6 +167,15 @@ describe('fondo con aurora en todo el fondo', () => {
     // la D (degradado con tinte + blur). El muro sigue como estaba.
     const checkGlass = (file, { blackOnly }) => {
       const src = read(file);
+      if (!blackOnly) {
+        // Inicio global A (21 dic 2026): píldora de cristal neutro con
+        // blur en los dos modos, sin capa magic-inner.
+        expect(src).toContain("background: dark ? 'rgba(24,24,27,0.82)' : 'rgba(255,255,255,0.82)'");
+        expect(src).toContain("backdropFilter: 'blur(8px)'");
+        expect(src).toContain("WebkitBackdropFilter: 'blur(8px)'");
+        expect(src).toContain('inicio-global-search');
+        return;
+      }
       // La regla tiene interpolaciones ${...} con llaves, así que no se
       // puede recortar con [^}]+: se toma una ventana tras el selector
       // (2000: el comentario de la regla del hero es largo y el borde

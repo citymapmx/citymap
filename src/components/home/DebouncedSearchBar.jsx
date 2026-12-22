@@ -21,7 +21,11 @@ const SEARCH_HINT_KEYS = [
   ['home_hint_museo', 'Buscar museo...'],
 ];
 
-export default function DebouncedSearchBar({ initialValue, onSearch, dark }) {
+// fixedPlaceholder (inicio global A, 21 dic 2026): placeholder fijo
+// «Ciudad, negocio o evento» sin máquina de escribir. tall: buscador
+// protagonista de 56 px. Sin estas props, el buscador de ciudad queda
+// exactamente como estaba.
+export default function DebouncedSearchBar({ initialValue, onSearch, dark, fixedPlaceholder = null, tall = false }) {
   const { t } = useTranslation();
   const [localSearch, setLocalSearch] = React.useState(initialValue || "");
   const [focusedPlaceholder, setFocusedPlaceholder] = React.useState(null);
@@ -44,7 +48,7 @@ export default function DebouncedSearchBar({ initialValue, onSearch, dark }) {
   const [reducedMotion] = React.useState(() => typeof window !== "undefined"
     && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches));
   const typedHint = useTypewriter(SEARCH_HINTS, {
-    enabled: inView && !localSearch && focusedPlaceholder === null && !reducedMotion,
+    enabled: !fixedPlaceholder && inView && !localSearch && focusedPlaceholder === null && !reducedMotion,
   });
   const animatedHint = reducedMotion ? (SEARCH_HINTS[0] || "") : typedHint;
 
@@ -74,12 +78,12 @@ export default function DebouncedSearchBar({ initialValue, onSearch, dark }) {
   const handleClear = () => submit("");
 
   return (
-    <div ref={viewportRef} style={{display:"grid",position:"relative",zIndex:3}}>
+    <div ref={viewportRef} style={{display:"grid",position:"relative",zIndex:3,height:tall?56:undefined}}>
       <style>{TYPEWRITER_CARET_STYLE}</style>
       <input role="searchbox" aria-label={t("home_buscar_lugares_eventos", "Buscar lugares y eventos")} autoComplete="off" enterKeyHint="search"
         className="inp hero-search-input"
         style={{ width: "100%", minHeight: 40, boxSizing: "border-box", padding: "8px 48px 8px 44px", border: "none", borderRadius: 100, color: dark ? "#FAFAFA" : "#18181B", fontSize: 16, fontWeight: 500, gridArea:"1 / 1",height:"100%", textAlign: "left" }}
-        placeholder="" value={localSearch}
+        placeholder={fixedPlaceholder || ""} value={localSearch}
         onFocus={() => setFocusedPlaceholder(animatedHint)} onBlur={() => setFocusedPlaceholder(null)}
         onChange={event => setLocalSearch(event.target.value)}
         onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); submit(event.currentTarget.value.trim()); } }}
@@ -88,14 +92,14 @@ export default function DebouncedSearchBar({ initialValue, onSearch, dark }) {
           muted (#A1A1AA oscuro / #71717A claro) y la palabra en el
           texto de la preview (#FAFAFA / #18181B), lupa muted. Este
           componente se comparte con el muro global. */}
-      {!localSearch && (() => { const hint = focusedPlaceholder ?? animatedHint; return (
+      {!fixedPlaceholder && !localSearch && (() => { const hint = focusedPlaceholder ?? animatedHint; return (
         <span aria-hidden="true" style={{gridArea:'1 / 1',alignSelf:'center',minWidth:0,maxWidth:'100%',padding:'8px 16px 8px 44px',zIndex:4,pointerEvents:'none',fontSize:'clamp(14px, 3.8vw, 16px)',fontWeight:500,lineHeight:'20px',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',textAlign:'left',color: dark ? '#A1A1AA' : '#71717A'}}>{hint.slice(0, 7)}<span style={{ color: dark ? '#FAFAFA' : '#18181B' }}>{hint.slice(7)}</span><span className="typewriter-caret" aria-hidden="true">▏</span></span>
       ); })()}
       <span style={{ position: "absolute", left: 18, top: "50%", transform: "translateY(-50%)", zIndex: 5, pointerEvents: "none", display: "flex" }}>
         <Icon name="search" size={19} color={dark ? '#A1A1AA' : '#71717A'} />
       </span>
       {localSearch && <button type="button" aria-label={t("home_borrar_busqueda", "Borrar búsqueda")} onClick={handleClear}
-        style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", zIndex: 5, display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, border: 0, borderRadius: "50%", background: "transparent", color: dark ? "#FAFAFA" : "#18181B", cursor: "pointer" }}>
+        style={{ position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", zIndex: 5, display: "flex", alignItems: "center", justifyContent: "center", width: tall ? 44 : 32, height: tall ? 44 : 32, border: 0, borderRadius: "50%", background: "transparent", color: dark ? "#FAFAFA" : "#18181B", cursor: "pointer" }}>
         <Icon name="x" size={18} color="currentColor" />
       </button>}
     </div>
