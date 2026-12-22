@@ -57,7 +57,8 @@ describe('corazon al guardar + cascada del lote inicial', () => {
     expect(card).toContain('SaveHeartButton');
     expect(events).toContain('SaveHeartButton');
     expect(detail).toContain('SaveHeartButton');
-    expect(global).toContain('SaveHeartButton');
+    // Inicio global A (21 dic 2026): sin tarjetas guardables, sin corazón.
+    expect(global).not.toContain('SaveHeartButton');
     // La ficha ya no salta con resorte al quitar: el pop es solo al guardar.
     expect(detail).not.toContain("key={favIds.includes(selected.id) ? 'fav' : 'unfav'}");
   });

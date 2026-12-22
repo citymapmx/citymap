@@ -77,11 +77,9 @@ describe('tours: duración real y sin valoración inventada', () => {
     expect(html).toContain('⏱ 6-8 hrs');
   });
 
-  it('las tarjetas del inicio global usan la misma regla de duración', () => {
+  it('el inicio global A ya no pinta tarjetas de tour', () => {
     const home = read('../views/GlobalHomeView.jsx');
-    expect(home).toContain('tourDurationLabel');
-    expect(home).toContain('const duration = tourDurationLabel(tour);');
-    expect(home).toContain('const duration = tourDurationLabel(exp);');
+    expect(home).not.toContain('tourDurationLabel');
   });
 
   it('las tarjetas de la Revista usan la misma regla de duración', () => {

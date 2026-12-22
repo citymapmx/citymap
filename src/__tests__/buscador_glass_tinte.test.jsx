@@ -96,10 +96,10 @@ describe('buscador del hero: superficie neutra B en claro y oscuro', () => {
     expect(barSrc).toContain('SEARCH_HINT_KEYS');
   });
 
-  it('el buscador del muro conserva su vidrio neutro', () => {
+  it('el buscador del inicio global A conserva su vidrio neutro', () => {
     const wallSrc = read('../views/GlobalHomeView.jsx');
     expect(wallSrc).toContain('rgba(24,24,27,0.82)');
     expect(wallSrc).toContain('rgba(255,255,255,0.82)');
-    expect(wallSrc).toContain("color: ${dark ? '#FAFAFA' : '#18181B'} !important;");
+    expect(wallSrc).toContain('inicio-global-search');
   });
 });

@@ -59,9 +59,9 @@ describe('el store trae price en las consultas de negocios', () => {
     expect(store).toContain('topLugaresCandidates(get().cityPins)');
   });
 
-  it('GlobalHomeView: sus 2 consultas de negocios piden price', () => {
+  it('GlobalHomeView A: ya no descarga negocios del muro', () => {
     const src = read('../views/GlobalHomeView.jsx');
-    expect((src.match(/created_at,price&status/g) || []).length).toBe(2);
+    expect((src.match(/created_at,price&status/g) || []).length).toBe(0);
   });
 });
 

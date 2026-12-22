@@ -13,17 +13,13 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const T = { border: '#E4E4E7', text: '#111111' };
 
 describe('inicio global con letras grandes', () => {
-  it('los 4 encabezados con enlace se envuelven en vez de solaparse', () => {
+  it('el encabezado Ciudades · Ver todas no se solapa con letras grandes', () => {
     const src = read('../views/GlobalHomeView.jsx');
-    // Esqueleto + Explora por ciudad + Tours por ciudad + Guías y artículos.
-    expect(src.match(/justifyContent: 'space-between'/g)).toHaveLength(4);
-    expect(src.match(/flexWrap: 'wrap', rowGap: 2, columnGap: 12/g)).toHaveLength(4);
-    // Los enlaces ya no son nowrap: si no caben en la fila, bajan de línea
-    // o se parten en dos, en vez de montarse sobre el título. (La píldora
-    // de ciudad de Tours sí sigue siendo nowrap: vive en una fila que
-    // desplaza y con ancho fijo, así que no puede solaparse con nada.)
-    expect(src).not.toContain("color: T.sub, whiteSpace: 'nowrap'");
-    expect(src).not.toContain("color: T.text, fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap'");
+    expect(src).toContain("justifyContent: 'space-between'");
+    expect(src).toContain("t('home_ciudades', 'Ciudades')");
+    expect(src).toContain("t('detalle_ver_todas', 'Ver todas')");
+    // El título puede partirse en líneas; el enlace no se monta encima.
+    expect(src).toContain("fontSize: 'clamp(24px, 6vw, 30px)'");
   });
 
   it('la fila de viaje desplaza en horizontal en vez de cortar píldoras', () => {

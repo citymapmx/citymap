@@ -15,27 +15,23 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 // EventPeekCarousel, igual que en la página de ciudad).
 // 3 dic 2026: la rueda 3D se quitó y el carrusel B tomó su lugar; el
 // tope de 10 y los filtros se mantienen.
-describe('carrusel del inicio global: trae los próximos eventos, no los más viejos', () => {
+describe('inicio global A: sin carrusel; los eventos solo cuentan vigentes y públicos', () => {
   const src = read('../views/GlobalHomeView.jsx');
+  const lib = read('../lib/inicioGlobal.js');
 
-  it('la consulta de eventos filtra por fecha en el servidor (date o end_date)', () => {
-    const filterLine = src.split('\n').find((l) => l.includes('eventsDateFilter = '));
-    expect(filterLine).toBeDefined();
-    expect(filterLine).toContain('or=(date.gte.');
-    expect(filterLine).toContain('end_date.gte.');
-    const line = src.split('\n').find((l) => l.includes("sb.get('events'") && l.includes('status=eq.approved'));
-    expect(line).toBeDefined();
-    expect(line).toContain('${eventsDateFilter}');
-    expect(line).toContain('order=date.asc&limit=60');
+  it('ya no descarga eventos del muro ni monta el carrusel', () => {
+    expect(src).not.toContain('EventPeekCarousel');
+    expect(src).not.toContain('isEventUpcoming');
+    expect(src.match(/sb\.get\('events'/g)).toHaveLength(1); // solo buscador
   });
 
-  it('el filtro de cliente usa isEventUpcoming (hoy en la zona de la ciudad del evento)', () => {
-    expect(src).toContain('isEventUpcoming(ev, today, CITY_TZ)');
-    expect(src).not.toContain('ev.end_date >= todayStr');
-    expect(src).not.toContain('ev.date >= todayStr');
+  it('el conteo de eventos filtra por fecha en el servidor (date o end_date) y sin privados', () => {
+    expect(lib).toContain('visibility=neq.private');
+    expect(lib).toContain('date.gte.${today}');
+    expect(lib).toContain('end_date.gte.${today}');
   });
 
-  it('no hay recorte propio: el carrusel (EventPeekCarousel) pone el tope de 10 como en ciudad', () => {
+  it('el carrusel de ciudad conserva su tope de 10', () => {
     const carousel = read('../components/home/EventPeekCarousel.jsx');
     expect(carousel).toContain('MAX_EVENTS = 10');
     expect(carousel).toContain('slice(0, MAX_EVENTS)');

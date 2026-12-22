@@ -53,19 +53,14 @@ describe('INICIO-R2: el selector de ciudad no descarga negocios al arrancar', ()
   });
 });
 
-describe('INICIO-R3: los conteos del muro ya no compiten con el contenido', () => {
+describe('INICIO-R3: los conteos del inicio global A son ligeros', () => {
   const src = read('../views/GlobalHomeView.jsx');
 
-  it('los ~80 HEAD se piden en tiempo libre, no al montar', () => {
-    expect(src).toContain('const fetchPopCounts = () => {');
-    expect(src).toContain("window.requestIdleCallback(() => { if (!cancelled) fetchPopCounts(); }, { timeout: 2000 });");
-    // Sin requestIdleCallback hay respaldo con timeout.
-    expect(src).toContain('countsTimer = setTimeout(() => { if (!cancelled) fetchPopCounts(); }, 1500);');
-  });
-
-  it('al desmontar se cancela lo programado', () => {
-    expect(src).toContain('window.cancelIdleCallback(countsIdle)');
-    expect(src).toContain('clearTimeout(countsTimer)');
+  it('primero solo las 8 de la parrilla; el resto al abrir Ver todas', () => {
+    expect(src).toContain('fetchCounts(FEATURED_CITY_SLUGS');
+    expect(src).toContain('fetchCounts(allCities.map((c) => c.slug))');
+    expect(src).toContain('readCachedPopCounts');
+    expect(src).not.toContain('requestIdleCallback');
   });
 });
 

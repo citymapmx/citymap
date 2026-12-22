@@ -72,7 +72,7 @@ describe('PERFIL-E1: el favorito solo se confirma si la fila quedó', () => {
   });
 });
 
-describe('DATOS-T-1: precio de tour con moneda y formato en tarjeta y muro', () => {
+describe('DATOS-T-1: precio de tour con moneda y formato en tarjeta', () => {
   it('la tarjeta de Revista usa tourPriceLabel (moneda según ciudad + miles) y muestra el precio', () => {
     const tripsJs = readSource('../components/TripsView.jsx');
     expect(tripsJs).toContain('tourPriceLabel, hasTourBooking');
@@ -83,11 +83,9 @@ describe('DATOS-T-1: precio de tour con moneda y formato en tarjeta y muro', () 
     expect(tripsJs).not.toContain('const priceFormatted');
   });
 
-  it('el muro usa tourPriceLabel también en Guías y artículos, con fallback', () => {
+  it('el inicio global A ya no pinta tours ni guías (21 dic 2026)', () => {
     const muroJs = readSource('../views/GlobalHomeView.jsx');
-    expect(muroJs).toContain('const price = tourPriceLabel(exp, lang, currencyForCountryCode(');
-    expect(muroJs).toContain('t("home_precio_no_publicado", "Precio no publicado")');
-    expect(muroJs).not.toContain('`$${exp.price} ${currencyForCountryCode(');
+    expect(muroJs).not.toContain('tourPriceLabel');
   });
 
   it('la ficha ya mostraba el precio con formato y moneda (no se toca)', () => {
