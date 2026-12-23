@@ -399,10 +399,10 @@ describe('pedidos al panel: cableado en la app', () => {
     expect(account).toContain('key={`${ordersBiz.id}-${ordersTab}`}');
     const panel = read('../components/owner/OwnerOrdersPanel.jsx');
     expect(panel).toContain("initialTab === 'clientes' ? 'clientes' : initialTab === 'menu' ? 'menu' : 'pedidos'");
-    // Título «Panel de administración» en una línea (15 dic 2026);
+    // Encabezado negocio+sección (21 dic 2026, A limpio);
     // «Clientes» ya no es píldora dentro del panel: es acceso
     // separado desde Mi Negocio y abre directo en Clientes.
-    expect(panel).toContain("t('pedidos_panel_administracion', 'Panel de administración')");
+    expect(panel).toContain('{biz?.name}');
     expect(panel).toContain("const customersOnly = initialTab === 'clientes';");
     expect(panel).toContain("t('pedidos_clientes', 'Clientes')");
     expect(panel).not.toContain("onClick={() => setTab('clientes')}");

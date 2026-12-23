@@ -134,10 +134,13 @@ describe('enlace general /mipanel al Panel de administración', () => {
     expect(view).toContain('noindex');
   });
 
-  it('título Panel de administración, píldora Pedidos y copiar /mipanel', () => {
+  it('encabezado negocio+sección, píldora Pedidos sin conteo y copiar /mipanel', () => {
     const panel = read('../components/owner/OwnerOrdersPanel.jsx');
-    expect(panel).toContain("t('pedidos_panel_administracion', 'Panel de administración')");
-    expect(panel).toContain("{t('pedidos_titulo', 'Pedidos')}{counts.nuevo > 0");
+    // A limpio (21 dic 2026): negocio manda, sección debajo, sin
+    // badge ni conteo repetido en la píldora.
+    expect(panel).toContain('{biz?.name}');
+    expect(panel).toContain("{t('pedidos_titulo', 'Pedidos')}");
+    expect(panel).not.toContain('counts.nuevo > 0');
     expect(panel).toContain('buildOwnerPanelUrl(window.location.origin)');
     expect(panel).not.toContain('buildOwnerPanelUrl(biz');
     const es = read('../lib/i18n.js');
@@ -181,16 +184,16 @@ describe('enlace general /mipanel al Panel de administración', () => {
     expect(app).toContain('localStorage.removeItem("cg_city_slug")');
   });
 
-  it('panel simple: título una línea, turno completo, Imprimir corto, sin Clientes dentro', () => {
+  it('panel limpio A: negocio una línea, resumen turno+hoy, sin Ver corte ni recargar', () => {
     const panel = read('../components/owner/OwnerOrdersPanel.jsx');
-    // Título en una línea en teléfono.
-    expect(panel).toContain("fontSize: 'clamp(13px, 4.6vw, 22px)'");
+    // Negocio en una línea en teléfono.
+    expect(panel).toContain("fontSize: 'clamp(18px, 5.6vw, 24px)'");
     expect(panel).toContain("whiteSpace: 'nowrap', overflow: 'hidden'");
-    // Turno completo, sin truncar con ellipsis.
-    expect(panel).toContain("flex: '1 1 170px'");
-    expect(panel).toContain('flexWrap: \'wrap\'');
-    const turnoIdx = panel.indexOf("t('pedidos_turno_abierto_desde'");
-    expect(panel.slice(Math.max(0, turnoIdx - 600), turnoIdx)).not.toContain('textOverflow');
+    // Sin hora de apertura en Pedidos ni duplicados (21 dic 2026).
+    expect(panel).not.toContain("t('pedidos_turno_abierto_desde'");
+    expect(panel).not.toContain("t('pedidos_ver_corte'");
+    expect(panel).not.toContain("t('pedidos_actualizar'");
+    expect(panel).toContain('headerMenuOpen');
     // Botón corto «Imprimir», misma función.
     expect(panel).toContain("t('pedidos_imprimir_ticket', 'Imprimir')");
     expect(panel).not.toContain('Imprimir ticket');
