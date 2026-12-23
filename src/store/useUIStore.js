@@ -131,6 +131,15 @@ export const useUIStore = create((set) => ({
   navActive: false,
   setNavActive: (val) => set(s => ({ navActive: typeof val === 'function' ? val(s.navActive) : val })),
 
+  // Panel del negocio abierto (21 dic 2026, Jonathan): contador
+  // porque puede montarse desde Mi Perfil, /mipanel o admin; App
+  // oculta el FAB de administración global mientras esté abierto
+  // y lo devuelve al cerrar. Nunca queda encendido fuera.
+  ownerPanelOpen: 0,
+  setOwnerPanelOpen: (delta) => set(s => ({
+    ownerPanelOpen: Math.max(0, s.ownerPanelOpen + (Number(delta) || 0)),
+  })),
+
   showAdmin: false,
   setShowAdmin: (val) => set(s => ({ showAdmin: typeof val === 'function' ? val(s.showAdmin) : val })),
 

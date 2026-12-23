@@ -153,6 +153,34 @@ export function orderTimerInfo(order, now = new Date()) {
   };
 }
 
+// Alerta única de la tarjeta (21 dic 2026, Jonathan, opción A
+// limpio): antes la tarjeta repetía el tiempo cuatro veces (fecha,
+// «hace 27 h 51 min», «De ayer» y «Sin atender hace 1671 min») con
+// borde rojo completo. Ahora una sola línea humana según edad,
+// estado y pago: «De ayer · sin atender · por cobrar». La fecha y
+// hora exactas viven en el detalle expandido. Severidad: alta solo
+// con arrastre de otro día o espera roja (+20 min); el resto es
+// ámbar suave. Sin nada que avisar (fresco y pagado) no hay línea.
+export function orderCardAlert(order, { now = new Date(), timeZone = null } = {}) {
+  const visible = visibleOrderStatus(order?.status);
+  const timer = orderTimerInfo(order, now);
+  const carried = carriedDaysAgo(order, { now, timeZone });
+  const parts = [];
+  if (carried !== null) {
+    parts.push({ kind: 'carried', days: carried });
+    if (visible === 'nuevo') parts.push({ kind: 'unattended' });
+  } else if (timer?.unattended) {
+    parts.push({ kind: 'unattended' });
+  } else if (timer && timer.bucket !== 'normal') {
+    parts.push({ kind: 'waiting', minutes: timer.minutes });
+  }
+  if (!order?.paid && visible !== 'cancelado') parts.push({ kind: 'unpaid' });
+  const severity = carried !== null || timer?.bucket === 'rojo'
+    ? 'alta'
+    : parts.length ? 'media' : 'ninguna';
+  return { parts, severity };
+}
+
 // Encabezado compacto de hoy en UNA línea (15 dic 2026, Jonathan,
 // captura de Barbarella): «Hoy $530 MXN · 1 pedido». Con 0 o 1
 // pedido no va ticket promedio (con 1 es el mismo número que las

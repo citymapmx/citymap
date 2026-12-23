@@ -52,10 +52,12 @@ describe('encabezado de hoy en una línea', () => {
     )).toBe('Today $60 USD · 3 orders · ticket $20');
   });
 
-  it('el panel lo pinta en una línea (nowrap + ellipsis)', () => {
+  it('el panel lo pinta en la línea resumen turno+hoy (21 dic 2026, A limpio)', () => {
     const panel = read('../components/owner/OwnerOrdersPanel.jsx');
     expect(panel).toContain('buildTodayHeaderText(summary');
-    expect(panel).toContain("whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'");
+    expect(panel).toContain("order: t('pedidos_pedido_de_hoy', 'pedido de hoy')");
+    expect(panel).toContain("orders: t('pedidos_pedidos_de_hoy', 'pedidos de hoy')");
+    expect(panel).toContain('carriedActiveCount');
     expect(panel).not.toContain('pedidos_resumen_hoy');
   });
 });

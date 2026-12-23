@@ -59,12 +59,14 @@ describe('A1 · abrir en Activos y cola de cocina (KDS)', () => {
     expect(panel).toContain("overflowX: 'auto'");
     const idx = (txt) => panel.indexOf(txt);
     const activosIdx = idx("['activos',");
-    const nuevoIdx = idx("['nuevo', `${statusLabel('nuevo')} (${counts.nuevo})`]");
-    const prepIdx = idx("['en_preparacion', `${statusLabel('en_preparacion')} (${counts.en_preparacion})`]");
-    const listoIdx = idx("['listo', `${statusLabel('listo')} (${counts.listo})`]");
-    const entregadoIdx = idx("['entregado', `${statusLabel('entregado')} (${counts.entregado})`]");
-    const canceladoIdx = idx("['cancelado', `${statusLabel('cancelado')} (${counts.cancelado})`]");
-    const todosIdx = idx("['todos', t('pedidos_todos', 'Todos')]");
+    const nuevoIdx = idx("['nuevo', statusLabel('nuevo'), counts.nuevo]");
+    const prepIdx = idx("['en_preparacion', statusLabel('en_preparacion'), counts.en_preparacion]");
+    const listoIdx = idx("['listo', statusLabel('listo'), counts.listo]");
+    const entregadoIdx = idx("['entregado', statusLabel('entregado'), counts.entregado]");
+    const canceladoIdx = idx("['cancelado', statusLabel('cancelado'), counts.cancelado]");
+    const todosIdx = idx("['todos', t('pedidos_todos', 'Todos'), 0]");
+    // Conteo solo si hay pedidos: sin ceros (21 dic 2026).
+    expect(panel).toContain("{label}{count > 0 ? ` ${count}` : ''}");
     expect(activosIdx).toBeGreaterThan(-1);
     expect(nuevoIdx).toBeGreaterThan(activosIdx);
     expect(prepIdx).toBeGreaterThan(nuevoIdx);
@@ -228,7 +230,7 @@ describe('A5 · flujo completo de cocina (20 dic 2026, Jonathan opción A)', () 
     const panel = read('../components/owner/OwnerOrdersPanel.jsx');
     expect(panel).toContain("statusLabel('en_preparacion')");
     expect(panel).toContain("statusLabel('listo')");
-    expect(panel).toContain('counts.nuevo > 0');
+    expect(panel).toContain('counts.nuevo');
   });
 
   it('tarjeta: una píldora, botón siguiente paso, cobrar aparte, cancelar en tres puntos', () => {
