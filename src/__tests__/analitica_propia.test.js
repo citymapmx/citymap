@@ -5,7 +5,10 @@ import {
   analyticsOptedOut,
   buildSiteEvent,
   createAnalyticsQueue,
+  createSearchTermSettler,
   createSiteAnalyticsSender,
+  groupSearchChains,
+  SEARCH_SETTLE_MS,
   exitKindFromUrl,
   normalizeSearchTerm,
   sectionFromPath,
@@ -226,8 +229,9 @@ describe('analítica propia: cableado', () => {
     expect(app).toContain('keepalive: true');
     expect(app).toContain('analyticsOptedOut');
     expect(app).toContain('data-cg-admin');
-    // La búsqueda se anota tras dejar de teclear, no por tecla.
-    expect(app).toContain('lastSearchTrackedRef');
+    // La búsqueda se anota solo asentada (4 s), no por pausa corta.
+    expect(app).toContain('createSearchTermSettler');
+    expect(app).not.toContain('}, 1500);\n  }, [search, activeCity]);');
   });
 
   it('vive arriba de Actividad fusionada, perezosa y sin descargar al entrar al Admin', () => {
@@ -245,5 +249,113 @@ describe('analítica propia: cableado', () => {
     expect(tab).toContain('aggregateSiteAnalytics');
     expect(tab).toContain('Reintentar');
     expect(tab).toContain('Todavía no hay datos');
+  });
+});
+
+describe('analítica propia: captura solo del término asentado', () => {
+  function fakeSettler() {
+    const settled = [];
+    let timerFn = null;
+    const settler = createSearchTermSettler({
+      onSettle: (term, city) => settled.push([term, city]),
+      setTimer: (fn) => { timerFn = fn; return 1; },
+      clearTimer: () => { timerFn = null; },
+    });
+    return { settled, settler, fire: () => { const fn = timerFn; timerFn = null; fn?.(); }, hasTimer: () => timerFn !== null };
+  }
+
+  it('teclear despacio no deja prefijos: cada tecla reinicia el reloj', () => {
+    const { settled, settler, fire } = fakeSettler();
+    expect(SEARCH_SETTLE_MS).toBe(4000);
+    for (const partial of ['eag', 'eagle', 'eagle point', 'eagle point 161 city road']) {
+      settler.offer(partial, 'londres');
+    }
+    expect(settled).toEqual([]);
+    fire();
+    expect(settled).toEqual([['eagle point 161 city road', 'londres']]);
+  });
+
+  it('una vez por término y ciudad; borrar cancela el pendiente', () => {
+    const { settled, settler, fire, hasTimer } = fakeSettler();
+    settler.offer('tacos', 'tepic');
+    fire();
+    settler.offer('tacos', 'tepic');
+    expect(hasTimer()).toBe(false);
+    settler.offer('birria', 'tepic');
+    settler.offer('', 'tepic');
+    expect(hasTimer()).toBe(false);
+    fire();
+    expect(settled).toEqual([['tacos', 'tepic']]);
+  });
+
+  it('al salir (flush) se anota el término final visible, no se pierde', () => {
+    const { settled, settler } = fakeSettler();
+    settler.offer('south bank centre', 'londres');
+    expect(settler.flush()).toBe(true);
+    expect(settled).toEqual([['south bank centre', 'londres']]);
+    expect(settler.flush()).toBe(false);
+  });
+});
+
+describe('analítica propia: cadenas de tecleo en el Admin', () => {
+  const base = new Date('2026-12-27T12:00:00').getTime();
+  const ev = (term, seconds, city = 'londres') => ({ term, city, t: base + seconds * 1000 });
+
+  it('la captura de Jonathan se lee como 3 búsquedas, no 16', () => {
+    const events = [
+      // Cadena Southbank con typos y retrocesos.
+      ev('south', 0), ev('south bank', 8), ev('south bank centre', 20),
+      ev('south bs', 35), ev('southbankcentrr', 50), ev('southbank', 65),
+      // La misma búsqueda leída otra vez, ya asentada.
+      ev('southbank', 600),
+      // Cadena Eagle Point, pausa por pausa.
+      ev('eag', 1200), ev('eagle', 1210), ev('eagle point', 1225),
+      ev('eagle point 161', 1240), ev('eagle point 161 cit', 1255),
+      ev('eagle point 161 city', 1270), ev('eagle point 161 city road', 1290),
+      // Transporte incompleto.
+      ev('tra', 1800), ev('transporte a', 1815),
+    ];
+    const grouped = groupSearchChains(events);
+    expect(Object.fromEntries(grouped)).toEqual({
+      'south bank centre': 2,
+      'eagle point 161 city road': 1,
+      'transporte a': 1,
+    });
+  });
+
+  it('no fusiona búsquedas legítimas distintas que comparten prefijo', () => {
+    const events = [
+      ev('tacos', 0, 'guadalajara'),
+      ev('tacos al pastor', 3600, 'guadalajara'), // una hora después
+      ev('tacos de birria', 3700, 'guadalajara'),
+      ev('tacos', 3800, 'tepic'), // otra ciudad
+      ev('pizza', 3900, 'guadalajara'),
+      ev('pizza hut', 7200, 'guadalajara'),
+    ];
+    expect(Object.fromEntries(groupSearchChains(events))).toEqual({
+      tacos: 2,
+      'tacos al pastor': 1,
+      'tacos de birria': 1,
+      pizza: 1,
+      'pizza hut': 1,
+    });
+  });
+
+  it('el término exacto repetido cuenta otra vez', () => {
+    const events = [ev('birria', 0, 'tepic'), ev('birria', 30, 'tepic')];
+    expect(groupSearchChains(events).get('birria')).toBe(2);
+  });
+
+  it('aggregateSiteAnalytics agrupa el histórico y el total no se infla', () => {
+    const now = new Date('2026-12-27T14:00:00');
+    const row = (term, seconds) => ({
+      event_type: 'search', city_slug: 'londres',
+      created_at: new Date(base + seconds * 1000).toISOString(),
+      meta: { v: 1, term, section: 'inicio' },
+    });
+    const rows = [row('eag', 0), row('eagle', 10), row('eagle point', 25), row('eagle point 161 city road', 60)];
+    const s = aggregateSiteAnalytics(rows, [], 'today', now);
+    expect(s.searches).toBe(1);
+    expect(s.topSearches).toEqual([{ key: 'eagle point 161 city road', count: 1 }]);
   });
 });

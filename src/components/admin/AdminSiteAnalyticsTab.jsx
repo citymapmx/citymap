@@ -195,6 +195,10 @@ export default function AdminSiteAnalyticsTab({ sb }) {
                 emptyText="Sin búsquedas registradas en este periodo."
                 items={summary.topSearches.map((i) => ({ ...i, label: i.key }))}
               />
+              <p className="text-xs" style={{ color: "#9CA3AF", margin: "-4px 0 12px 0" }}>
+                Cada búsqueda cuenta una vez con su término final: los tecleos parciales de una misma escritura
+                («eag», «eagle», «eagle point»…) se agrupan en el término completo.
+              </p>
               <RankList
                 title="Salidas por tipo"
                 emptyText="Sin salidas registradas en este periodo."

@@ -289,6 +289,59 @@ export function createAnalyticsQueue({
   return { enqueue, flush, pending: () => queue.length };
 }
 
+
+// ── Captura: solo el término asentado ────────────────────────────
+// Antes se anotaba tras 1,5 s de pausa: quien tecleaba despacio
+// («eag… eagle… eagle point…») dejaba una fila por pausa y el
+// Admin leía 15 «búsquedas» donde hubo 3. Ahora el término se
+// asienta tras 4 s sin teclear; cada tecla reinicia el reloj, así
+// los prefijos intermedios nunca salen. Al salir de la página
+// (pagehide) se vacía el pendiente: es el término final visible,
+// no un prefijo. Una vez por término y ciudad en la sesión. Si la
+// persona pausa más de 4 s y luego sigue escribiendo, saldrán dos
+// filas relacionadas y la agrupación del Admin las lee como una.
+export const SEARCH_SETTLE_MS = 4000;
+
+export function createSearchTermSettler({
+  onSettle,
+  delayMs = SEARCH_SETTLE_MS,
+  setTimer = (fn, ms) => setTimeout(fn, ms),
+  clearTimer = (id) => clearTimeout(id),
+} = {}) {
+  const settled = new Set();
+  let pending = null; // { key, term, city }
+  let timer = null;
+  const stopTimer = () => { if (timer !== null) { clearTimer(timer); timer = null; } };
+  const flush = () => {
+    stopTimer();
+    if (!pending) return false;
+    const { key, term, city } = pending;
+    pending = null;
+    if (settled.has(key)) return false;
+    settled.add(key);
+    if (typeof onSettle === "function") onSettle(term, city);
+    return true;
+  };
+  const offer = (rawTerm, city) => {
+    const term = normalizeSearchTerm(rawTerm);
+    if (!term) { // borró la búsqueda: era un tecleo abandonado
+      stopTimer();
+      pending = null;
+      return false;
+    }
+    const clean = cleanCity(city);
+    const key = `${clean}:${term}`;
+    if (settled.has(key)) { stopTimer(); pending = null; return false; }
+    if (pending?.key === key) return true; // mismo término, no reiniciar
+    pending = { key, term, city: clean };
+    stopTimer();
+    timer = setTimer(() => { timer = null; flush(); }, delayMs);
+    return true;
+  };
+  const cancel = () => { stopTimer(); pending = null; };
+  return { offer, flush, cancel, pendingTerm: () => pending?.term || null };
+}
+
 // ── Agregación para el Admin ─────────────────────────────────────
 
 function ymdLocal(d) {
@@ -324,6 +377,124 @@ function topEntries(map, limit) {
     .slice(0, limit);
 }
 
+
+// ── Agrupación de cadenas de tecleo (histórico y futuro) ─────────
+// Las filas viejas guardaron cada pausa del tecleo: «eag», «eagle»,
+// «eagle point»… «eagle point 161 city road» es UNA búsqueda, no
+// siete. Aquí se reconstruye la cadena por ciudad y cercanía
+// temporal (90 s entre pasos): un término extiende la cadena si
+// continúa al anterior (prefijo sin espacios), si es un retroceso
+// (borró y reescribió) o si es un typo pegado al anterior
+// («south bs», «southbankcentrr»). Cada cadena cuenta 1 y se lee
+// con su término más completo. Salvaguardas para no fusionar
+// búsquedas legítimas distintas: otra ciudad nunca entra, pasos
+// separados por más de 90 s no se unen, el término exacto repetido
+// cuenta otra vez (puede ser otra persona) y compartir solo la
+// primera palabra («tacos al pastor» / «tacos de birria») no basta.
+export const SEARCH_CHAIN_WINDOW_MS = 90000;
+
+function compactTerm(term) {
+  return term.replace(/[\s-]+/g, "");
+}
+
+function commonPrefixLen(a, b) {
+  const n = Math.min(a.length, b.length);
+  let i = 0;
+  while (i < n && a[i] === b[i]) i += 1;
+  return i;
+}
+
+function editDistance(a, b, cap = 2) {
+  if (Math.abs(a.length - b.length) > cap) return cap + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const cur = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      rowMin = Math.min(rowMin, cur[j]);
+    }
+    if (rowMin > cap) return cap + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+// ¿`next` continúa el tecleo de `prev`? Devuelve fuerza del enlace
+// (prefijo común) o 0 si no hay cadena.
+function chainLinkStrength(prev, next) {
+  if (prev === next) return 0; // exacto repetido: cuenta aparte
+  const a = compactTerm(prev);
+  const b = compactTerm(next);
+  if (a === b) return Math.min(a.length, b.length); // solo cambió espacios
+  if (a.startsWith(b) || b.startsWith(a)) return Math.min(a.length, b.length);
+  const common = commonPrefixLen(a, b);
+  // Typo o fragmento que se desvía al final: «southbs» frente a
+  // «southbankcentre» comparte «southb» y apenas sobresale 1 letra.
+  if (common >= 6 && Math.min(a.length, b.length) - common <= 2) return common;
+  if (common >= 5 && editDistance(a, b) <= 2) return common;
+  return 0;
+}
+
+function mostCompleteTerm(terms) {
+  return [...terms].sort((x, y) => {
+    const cx = compactTerm(x).length;
+    const cy = compactTerm(y).length;
+    if (cy !== cx) return cy - cx;
+    return y.split(" ").length - x.split(" ").length;
+  })[0];
+}
+
+// events: [{ term, city, t }] ya normalizados. Devuelve Map
+// término final -> conteo de cadenas.
+export function groupSearchChains(events) {
+  const sorted = [...(events || [])].sort((x, y) => x.t - y.t);
+  const chains = []; // { city, lastTerm, lastT, terms:Set }
+  for (const ev of sorted) {
+    let best = null;
+    let bestStrength = 0;
+    for (const chain of chains) {
+      if (chain.city !== ev.city) continue;
+      if (ev.t - chain.lastT > SEARCH_CHAIN_WINDOW_MS) continue;
+      const strength = chainLinkStrength(chain.lastTerm, ev.term);
+      if (strength > bestStrength || (strength === bestStrength && strength > 0 && chain.lastT > best.lastT)) {
+        best = chain;
+        bestStrength = strength;
+      }
+    }
+    if (best) {
+      best.lastTerm = ev.term;
+      best.lastT = ev.t;
+      best.terms.add(ev.term);
+    } else {
+      chains.push({ city: ev.city, lastTerm: ev.term, lastT: ev.t, terms: new Set([ev.term]) });
+    }
+  }
+  // Una cadena suelta cuyo término apareció DENTRO de una cadena
+  // larga con puente de parciales es la misma búsqueda leída otra
+  // vez: «southbank» suelto + la cadena que tecleó south → south
+  // bank → south bank centre pasando por «southbank» se lee
+  // «south bank centre» con el conteo sumado. Sin ese puente no se
+  // fusiona: «tacos» suelto no se mete en «tacos al pastor».
+  const labels = chains.map((chain) => ({ chain, label: mostCompleteTerm(chain.terms), count: 1, merged: false }));
+  for (const entry of labels) {
+    if (entry.chain.terms.size >= 3) continue;
+    const host = labels.find((other) => other !== entry
+      && other.chain.city === entry.chain.city
+      && other.chain.terms.size >= 3
+      && other.chain.terms.has(entry.label)
+      && compactTerm(other.label).startsWith(compactTerm(entry.label))
+      && other.label !== entry.label);
+    if (host) { host.count += entry.count; entry.merged = true; }
+  }
+  const out = new Map();
+  for (const entry of labels) {
+    if (entry.merged) continue;
+    out.set(entry.label, (out.get(entry.label) || 0) + entry.count);
+  }
+  return out;
+}
+
 // Totales y desgloses del periodo. `rows` son filas de `analytics`
 // (nuevas + leads legacy) y `searchLogRows` las de `search_logs`
 // (histórico y respaldo sin meta). Todo se re-normaliza aquí: un
@@ -346,11 +517,12 @@ export function aggregateSiteAnalytics(rows, searchLogRows, period = "7", now = 
     byDay.set(ymdLocal(d), 0);
   }
 
-  const addSearch = (rawTerm) => {
+  const searchEvents = [];
+  const addSearch = (rawTerm, citySlug, createdAt) => {
     const term = normalizeSearchTerm(rawTerm);
     if (!term) return;
-    searchCount += 1;
-    searches.set(term, (searches.get(term) || 0) + 1);
+    const t = new Date(createdAt).getTime();
+    searchEvents.push({ term, city: cleanCity(citySlug), t: Number.isFinite(t) ? t : 0 });
   };
 
   for (const row of rows || []) {
@@ -363,7 +535,7 @@ export function aggregateSiteAnalytics(rows, searchLogRows, period = "7", now = 
       const day = ymdLocal(new Date(row.created_at));
       if (byDay.has(day)) byDay.set(day, byDay.get(day) + 1);
     } else if (row.event_type === "search") {
-      addSearch(meta.term);
+      addSearch(meta.term, row.city_slug, row.created_at);
     } else if (row.event_type === "exit") {
       exitCount += 1;
       const kind = EXIT_KINDS.includes(meta.kind) ? meta.kind : "unknown";
@@ -380,7 +552,12 @@ export function aggregateSiteAnalytics(rows, searchLogRows, period = "7", now = 
   }
   for (const row of searchLogRows || []) {
     if (!inPeriod(row, range)) continue;
-    addSearch(row.query);
+    addSearch(row.query, row.city_slug, row.created_at);
+  }
+
+  for (const [term, count] of groupSearchChains(searchEvents)) {
+    searches.set(term, count);
+    searchCount += count;
   }
 
   return {
