@@ -1,6 +1,6 @@
 import CityArrivalSplash from './components/CityArrivalSplash.jsx';
 import { isAdminUser } from './lib/adminAccess.js';
-import { analyticsOptedOut, buildSiteEvent, createAnalyticsQueue, createSiteAnalyticsSender, exitKindFromUrl, normalizeSearchTerm, sectionFromPath } from './lib/siteAnalytics.js';
+import { analyticsOptedOut, buildSiteEvent, createAnalyticsQueue, createSearchTermSettler, createSiteAnalyticsSender, exitKindFromUrl, sectionFromPath } from './lib/siteAnalytics.js';
 import { computeReviewStats } from './lib/reviewStats.js';
 const AutoSliderEv = ({ children }) => <div className="scroll-fade-x" style={{display:"flex", overflowX:"auto", gap:10}}>{children}</div>;
 // setView es un no-op a propósito en el contexto (DetailView no cambia de
@@ -708,20 +708,26 @@ export default function CityGuide() {
     };
   }, []);
 
-  // Búsqueda principal: se anota cuando la persona deja de teclear
-  // (1,5 s), una vez por término y ciudad en esta sesión.
-  const lastSearchTrackedRef = useRef("");
+  // Búsqueda principal: solo el término asentado (4 s sin teclear,
+  // cada tecla reinicia el reloj), una vez por término y ciudad en
+  // esta sesión. Antes eran 1,5 s y quien tecleaba despacio dejaba
+  // una fila por pausa («eag», «eagle», «eagle point»…).
+  const searchSettlerRef = useRef(null);
+  if (!searchSettlerRef.current) {
+    searchSettlerRef.current = createSearchTermSettler({
+      onSettle: (term, city) => siteAnalyticsRef.current?.enqueue("search", { term, city }),
+    });
+  }
   useEffect(() => {
-    const term = normalizeSearchTerm(search);
-    if (!term) return undefined;
-    const key = `${activeCity}:${term}`;
-    if (key === lastSearchTrackedRef.current) return undefined;
-    const id = window.setTimeout(() => {
-      lastSearchTrackedRef.current = key;
-      siteAnalyticsRef.current?.enqueue("search", { term });
-    }, 1500);
-    return () => window.clearTimeout(id);
+    searchSettlerRef.current.offer(search, activeCity);
   }, [search, activeCity]);
+  useEffect(() => {
+    // Al salir, el pendiente es el término final visible: se anota
+    // en vez de perderse (la cola se vacía en el mismo pagehide).
+    const onPageHide = () => searchSettlerRef.current.flush();
+    window.addEventListener("pagehide", onPageHide);
+    return () => window.removeEventListener("pagehide", onPageHide);
+  }, []);
 
 useEffect(() => {
     (async () => {
