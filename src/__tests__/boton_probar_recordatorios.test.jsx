@@ -13,7 +13,7 @@ vi.hoisted(() => {
   }
 });
 
-import { callRecordatorios, groupReminderPlan, reminderTimeFromBody } from '../components/AdminPanel.jsx';
+import { callRecordatorios, groupReminderPlan, reminderTimeFromBody, summarizeChangeAlerts } from '../components/AdminPanel.jsx';
 import { sb } from '../lib/supabase.js';
 
 const SRC = fs.readFileSync(new URL('../components/AdminPanel.jsx', import.meta.url), 'utf8');
@@ -54,6 +54,47 @@ describe('botón Probar recordatorios: agrupar el plan por evento', () => {
   it('plan vacío o nulo no rompe', () => {
     expect(groupReminderPlan([])).toEqual([]);
     expect(groupReminderPlan(null)).toEqual([]);
+  });
+});
+
+describe('escaneo de cambios en favoritos: resumen del endpoint', () => {
+  it('resume el dry: revisados, eventos con cambio y usuarios, sin enviados', () => {
+    const summary = summarizeChangeAlerts({
+      scanned: 3,
+      snapshotsSaved: 0,
+      changed: [
+        { eventId: 'ev1', changed: ['precio'], users: 2, title: 'Actualización: Show', body: 'Cambió el precio.' },
+        { eventId: 'ev2', changed: ['fecha', 'lugar'], users: 1, title: 'Actualización: Otro', body: 'Cambió la fecha y el lugar.' },
+      ],
+      sent: [],
+      failed: [],
+      skipped: 0,
+      error: null,
+    });
+    expect(summary.scanned).toBe(3);
+    expect(summary.changedEvents).toBe(2);
+    expect(summary.users).toBe(3);
+    expect(summary.sent).toBe(0);
+    expect(summary.error).toBeNull();
+  });
+
+  it('resume el envío real: enviados, fallidos, omitidos, fotos y error', () => {
+    const summary = summarizeChangeAlerts({
+      scanned: 1,
+      snapshotsSaved: 1,
+      changed: [{ eventId: 'ev1', changed: ['precio'], users: 2 }],
+      sent: [{ eventId: 'ev1', userId: 'u1' }],
+      failed: [{ eventId: 'ev1', userId: 'u2', error: 'push caído' }],
+      skipped: 1,
+      error: null,
+    });
+    expect(summary.sent).toBe(1);
+    expect(summary.failed).toHaveLength(1);
+    expect(summary.skipped).toBe(1);
+    expect(summary.snapshotsSaved).toBe(1);
+    expect(summarizeChangeAlerts({ error: 'falta tabla' }).error).toBe('falta tabla');
+    expect(summarizeChangeAlerts(null)).toBeNull();
+    expect(summarizeChangeAlerts(undefined)).toBeNull();
   });
 });
 
@@ -105,11 +146,19 @@ describe('botón Probar recordatorios: interfaz en AdminPanel', () => {
     expect(SRC).toContain('Probar recordatorios');
     expect(SRC).toContain('handleTestReminders');
   });
-  it('"Enviar ahora" solo aparece si el simulacro trae 1 o más recordatorios', () => {
-    expect(SRC).toContain('Enviar ahora');
-    expect(SRC).toMatch(/remPlan\.reminders > 0 && !remSent/);
+  it('"Enviar escaneo ahora" aparece tras el simulacro aunque haya 0 recordatorios', () => {
+    expect(SRC).toContain('Enviar escaneo ahora');
+    expect(SRC).not.toMatch(/remPlan\.reminders > 0 && !remSent/);
+    expect(SRC).not.toContain('if (!remPlan || !remPlan.reminders) return;');
     // Sin simulacro previo no hay botón: el envío real solo vive dentro del bloque del plan.
     expect(SRC).toMatch(/\{remPlan && \(/);
+    expect(SRC).toMatch(/\{!remSent && \(/);
+  });
+  it('la confirmación explica recordatorios de hoy y alertas de cambio en favoritos', () => {
+    expect(SRC).toContain('Enviar el escaneo ahora?');
+    expect(SRC).toContain('Recordatorios de hoy:');
+    expect(SRC).toContain('Alertas de cambio en favoritos:');
+    expect(SRC).toContain('fotos iniciales de favoritos sin foto previa');
   });
   it('muestra el plan (fecha, eventos, recordatorios, omitidos, lista por evento) y el resultado del envío', () => {
     expect(SRC).toContain('remPlan.today');
@@ -119,6 +168,12 @@ describe('botón Probar recordatorios: interfaz en AdminPanel', () => {
     expect(SRC).toContain('groupReminderPlan(remPlan.plan)');
     expect(SRC).toContain('remSent.sent');
     expect(SRC).toContain('remSent.failed');
+    // Resumen de cambios en dry y en envío real, con error visible si viene.
+    expect(SRC).toContain('renderChangeSummary(remPlan, false)');
+    expect(SRC).toContain('renderChangeSummary(remSent, true)');
+    expect(SRC).toContain('Cambios en favoritos:');
+    expect(SRC).toContain('Alertas de cambio enviadas:');
+    expect(SRC).toContain('Error en cambios:');
   });
   it('hay estado de carga y mensaje de error visible', () => {
     expect(SRC).toContain('Calculando...');

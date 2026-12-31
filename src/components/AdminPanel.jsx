@@ -847,6 +847,28 @@ export function groupReminderPlan(plan) {
   return [...byEvent.values()];
 }
 
+// Resumen del escaneo de cambios en favoritos que devuelve el mismo
+// endpoint en `changes` (dry y envío real): eventos revisados, eventos
+// con cambio y usuarios a avisar; en envío real también enviados,
+// fallidos, omitidos por duplicado y fotos guardadas. El dry ya
+// calcula los cambios sin enviar nada ni actualizar fotos.
+/* eslint-disable-next-line react-refresh/only-export-components */
+export function summarizeChangeAlerts(changes) {
+  if (!changes || typeof changes !== "object") return null;
+  const changed = Array.isArray(changes.changed) ? changes.changed : [];
+  return {
+    scanned: Number(changes.scanned) || 0,
+    snapshotsSaved: Number(changes.snapshotsSaved) || 0,
+    changed,
+    changedEvents: changed.length,
+    users: changed.reduce((sum, item) => sum + (Number(item?.users) || 0), 0),
+    sent: Array.isArray(changes.sent) ? changes.sent.length : 0,
+    failed: Array.isArray(changes.failed) ? changes.failed : [],
+    skipped: Number(changes.skipped) || 0,
+    error: changes.error || null,
+  };
+}
+
 // Llama al endpoint en modo recordatorios con el JWT de sesión del admin
 // (mismo patrón que handleSend/sb.notify). dry=true solo calcula el plan.
 /* eslint-disable-next-line react-refresh/only-export-components */
@@ -984,8 +1006,13 @@ function PushTab({ T, onToast }) {
   };
 
   const handleSendReminders = async () => {
-    if (!remPlan || !remPlan.reminders) return;
-    if (!window.confirm(`Enviar ${remPlan.reminders} recordatorio(s) de eventos de hoy?`)) return;
+    if (!remPlan) return;
+    const changeSummary = summarizeChangeAlerts(remPlan.changes);
+    const changeText = changeSummary
+      ? `${changeSummary.changedEvents} evento(s) favorito(s) con cambio para ${changeSummary.users} usuario(s)`
+      : "el escaneo de cambios en favoritos";
+    const errorText = changeSummary?.error ? `\n\nOjo: el simulacro reportó un error en cambios: ${changeSummary.error}` : "";
+    if (!window.confirm(`Enviar el escaneo ahora?\n\nRecordatorios de hoy: ${remPlan.reminders || 0}.\nAlertas de cambio en favoritos: ${changeText}.\n\nTambién se guardan las fotos iniciales de favoritos sin foto previa, sin avisar.${errorText}`)) return;
     setRemLoading(true);
     setRemError("");
     try {
@@ -998,6 +1025,40 @@ function PushTab({ T, onToast }) {
     } finally {
       setRemLoading(false);
     }
+  };
+
+  const renderChangeSummary = (data, sentMode) => {
+    const summary = summarizeChangeAlerts(data?.changes);
+    if (!summary) {
+      return <div className="text-sm" style={{ color: LT.sub }}>Cambios en favoritos: el servidor no devolvió resumen de cambios.</div>;
+    }
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 4, borderTop: `1px solid ${LT.border}`, paddingTop: 8 }}>
+        <div className="text-sm" style={{ color: LT.text, fontWeight: 700 }}>
+          Cambios en favoritos: {summary.scanned} evento(s) revisado(s) · {summary.changedEvents} con cambio · {summary.users} usuario(s)
+        </div>
+        {summary.error && <div className="text-sm" style={{ color: "#991B1B", fontWeight: 600 }}>⚠️ Error en cambios: {summary.error}</div>}
+        {!summary.error && summary.changedEvents === 0 && (
+          <div className="text-sm" style={{ color: LT.sub }}>Sin cambios de fecha, lugar o precio en eventos favoritos.</div>
+        )}
+        {summary.changed.map((item, i) => (
+          <div key={item.eventId || i} className="text-sm" style={{ color: LT.text }}>
+            <strong>{item.title || "Evento favorito"}</strong>
+            {Array.isArray(item.changed) && item.changed.length > 0 ? ` · cambió ${item.changed.join(", ")}` : ""}
+            {` · ${Number(item.users) || 0} usuario(s)`}
+            {item.body ? <div style={{ color: LT.sub }}>{item.body}</div> : null}
+          </div>
+        ))}
+        {sentMode && (
+          <div className="text-sm" style={{ color: LT.sub }}>
+            Alertas de cambio enviadas: {summary.sent} · Fallidas: {summary.failed.length} · Omitidas por duplicado: {summary.skipped} · Fotos guardadas: {summary.snapshotsSaved}
+          </div>
+        )}
+        {sentMode && summary.failed.map((f, i) => (
+          <div key={i} className="text-sm" style={{ color: "#991B1B" }}>Falló alerta de cambio {f.eventId}: {f.error}</div>
+        ))}
+      </div>
+    );
   };
 
   return (
@@ -1080,7 +1141,7 @@ function PushTab({ T, onToast }) {
       {/* Recordatorios de eventos */}
       <div style={{ borderTop: `1px solid ${LT.border}`, paddingTop: 16, display: "flex", flexDirection: "column", gap: 10 }}>
         <h3 className="text-lg" style={{ margin: 0, color: LT.text }}>Recordatorios de eventos</h3>
-        <p className="text-sm" style={{ margin: 0, color: LT.sub }}>Avisa a quienes guardaron un evento que es hoy. Primero corre el simulacro para ver cuántos avisos se enviarían, sin mandar nada. Solo si hay avisos aparece el botón para enviarlos.</p>
+        <p className="text-sm" style={{ margin: 0, color: LT.sub }}>Avisa a quienes guardaron un evento que es hoy y también escanea cambios de fecha, lugar o precio en eventos favoritos. Primero corre el simulacro para ver ambos resúmenes sin mandar nada; después siempre puedes enviar el escaneo, aunque hoy no haya recordatorios.</p>
         <button type="button" onClick={handleTestReminders} disabled={remLoading} style={{ padding: "12px 16px", borderRadius: 12, border: `1px solid ${LT.border}`, background: LT.white, color: LT.text, fontWeight: 700, cursor: remLoading ? "not-allowed" : "pointer", opacity: remLoading ? 0.7 : 1 }}>
           {remLoading ? "Calculando..." : "Probar recordatorios"}
         </button>
@@ -1096,19 +1157,21 @@ function PushTab({ T, onToast }) {
                   <strong>{g.title || "Evento"}</strong>{g.time ? ` · ${g.time}` : ""} · {g.users} usuario(s)
                 </div>
               ))}
-            {remPlan.reminders > 0 && !remSent && (
+            {renderChangeSummary(remPlan, false)}
+            {!remSent && (
               <button type="button" onClick={handleSendReminders} disabled={remLoading} style={{ background: T.green, color: T.dark ? "#18181B" : "#FFFFFF", padding: "12px 16px", borderRadius: 12, border: "none", fontWeight: 700, cursor: remLoading ? "not-allowed" : "pointer", opacity: remLoading ? 0.7 : 1 }}>
-                {remLoading ? "Enviando..." : `Enviar ahora (${remPlan.reminders})`}
+                {remLoading ? "Enviando..." : "Enviar escaneo ahora"}
               </button>
             )}
           </div>
         )}
         {remSent && (
           <div style={{ display: "flex", flexDirection: "column", gap: 6, padding: "12px 14px", borderRadius: 10, border: `1px solid ${LT.border}`, background: LT.white }}>
-            <div className="text-sm" style={{ color: LT.text, fontWeight: 700 }}>✅ Enviados: {remSent.sent?.length || 0} · Fallidos: {remSent.failed?.length || 0} · Omitidos: {remSent.skipped || 0}</div>
+            <div className="text-sm" style={{ color: LT.text, fontWeight: 700 }}>✅ Recordatorios enviados: {remSent.sent?.length || 0} · Fallidos: {remSent.failed?.length || 0} · Omitidos: {remSent.skipped || 0}</div>
             {(remSent.failed || []).map((f, i) => (
               <div key={i} className="text-sm" style={{ color: "#991B1B" }}>Falló {f.eventId}: {f.error}</div>
             ))}
+            {renderChangeSummary(remSent, true)}
           </div>
         )}
       </div>
