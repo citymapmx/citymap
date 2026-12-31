@@ -27,7 +27,7 @@ export const INVITE_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 // en evento público vigente y si no la cerró hace menos de 7 días.
 export function shouldShowEventInvite({ user, authChecked, event, dismissedAt, now = Date.now() } = {}) {
   if (user || !authChecked || !event?.id) return false;
-  if (event.is_private || event.status === 'private') return false;
+  if (event.is_private || event.visibility === 'private' || event.status === 'private') return false;
   if (event.status && event.status !== 'approved') return false;
   const lastDay = event.end_date || event.date;
   if (lastDay) {

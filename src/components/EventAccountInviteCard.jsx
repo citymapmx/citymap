@@ -30,6 +30,13 @@ export default function EventAccountInviteCard() {
   const T = getT(dark);
 
   const eventId = selectedEvent?.id || null;
+  // La ficha puede reemplazar el objeto del mismo evento (foto, rating)
+  // mientras corre el temporizador; depender del objeto reiniciaba los
+  // 7 s y ocultaba la tarjeta ya visible. La clave solo cambia si
+  // cambia el evento o un campo que decide si la invitación aplica.
+  const inviteKey = selectedEvent
+    ? [eventId, selectedEvent.status || '', selectedEvent.visibility || '', selectedEvent.is_private ? '1' : '', selectedEvent.date || '', selectedEvent.end_date || ''].join('|')
+    : '';
 
   useEffect(() => {
     setVisibleFor(null);
@@ -39,7 +46,8 @@ export default function EventAccountInviteCard() {
     if (!shouldShowEventInvite({ user, authChecked, event: selectedEvent, dismissedAt })) return undefined;
     timerRef.current = setTimeout(() => setVisibleFor(eventId), INVITE_DELAY_MS);
     return () => { if (timerRef.current) clearTimeout(timerRef.current); };
-  }, [eventId, user, authChecked, selectedEvent]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inviteKey, eventId, user, authChecked]);
 
   if (!eventId || visibleFor !== eventId || user) return null;
 
@@ -61,7 +69,11 @@ export default function EventAccountInviteCard() {
       aria-modal="false"
       aria-label="No te pierdas este evento"
       style={{
-        position: 'fixed', inset: 0, zIndex: 1200,
+        // Sobre la ficha de evento (zIndex 100000), como
+        // EventReminderPrompt; con 1200 la tarjeta nacía detrás de la
+        // ficha y nunca se veía (reporte Jonathan 31 dic 2026,
+        // incógnito). El modal de acceso (999999) sigue encima.
+        position: 'fixed', inset: 0, zIndex: 100010,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         padding: 20, pointerEvents: 'none',
       }}
