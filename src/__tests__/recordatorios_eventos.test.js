@@ -216,6 +216,8 @@ let sendCalls;
 let mockEvents;
 let mockFavs;
 let mockNotifs;
+let mockSnapshots;
+let snapshotSaves;
 let authUser;
 
 const req = ({ method = 'GET', auth = false, jwt = false, dry = false, reminders = false, remindersQuery = false, body = {} } = {}) => ({
@@ -235,6 +237,8 @@ beforeEach(async () => {
   mockEvents = [CALAMARO];
   mockFavs = [{ user_id: USER_A, event_id: CALAMARO.id }];
   mockNotifs = [];
+  mockSnapshots = [];
+  snapshotSaves = [];
   authUser = ADMIN_USER;
   sendCalls = [];
   vi.stubGlobal('fetch', vi.fn(async (url, opts) => {
@@ -250,6 +254,11 @@ beforeEach(async () => {
       return { ok: true, json: async () => [] };
     }
     if (u.includes('/rest/v1/notifications')) return { ok: true, json: async () => mockNotifs };
+    if (u.includes('/rest/v1/event_alert_snapshots') && opts?.method === 'POST') {
+      snapshotSaves.push(JSON.parse(opts?.body || '{}'));
+      return { ok: true, json: async () => [] };
+    }
+    if (u.includes('/rest/v1/event_alert_snapshots')) return { ok: true, json: async () => mockSnapshots };
     if (u.includes('/rest/v1/push_tokens')) return { ok: true, json: async () => [] };
     throw new Error(`unexpected fetch ${url}`);
   }));
@@ -352,6 +361,31 @@ describe('recordatorios: modo recordatorios en api/send-notification.js', () => 
     await handler(req({ method: 'POST', jwt: true, dry: true, remindersQuery: true }), res);
     expect(res.statusCode).toBe(200);
     expect(res.body.reminders).toBe(1);
+  });
+  it('alerta de cambio: fecha distinta a la foto avisa una vez y actualiza la foto', async () => {
+    mockSnapshots = [{
+      event_id: CALAMARO.id, date: '2026-01-01', end_date: '', time: '21:00',
+      venue_name: 'Teatro Diana', venue_address: '', price_type: '', price: '',
+    }];
+    const res = makeRes();
+    await handler(req({ method: 'POST', auth: true }), res);
+    expect(res.statusCode).toBe(200);
+    expect(res.body.changes.changed).toHaveLength(1);
+    expect(res.body.changes.changed[0].changed).toEqual(['fecha']);
+    expect(res.body.changes.sent).toHaveLength(1);
+    const changeCall = sendCalls.find((c) => c.body.type === 'event_change');
+    expect(changeCall.body.user_id).toBe(USER_A);
+    expect(changeCall.body.body).toContain('Cambió la fecha');
+    expect(snapshotSaves).toHaveLength(1);
+    expect(snapshotSaves[0].date).toBe(TODAY);
+  });
+  it('alerta de cambio: sin foto previa solo la guarda, sin avisar', async () => {
+    const res = makeRes();
+    await handler(req({ method: 'POST', auth: true }), res);
+    expect(res.statusCode).toBe(200);
+    expect(res.body.changes.changed).toHaveLength(0);
+    expect(res.body.changes.sent).toHaveLength(0);
+    expect(snapshotSaves).toHaveLength(1);
   });
   it('sin bandera, el JWT de admin NO entra en modo recordatorios', async () => {
     const res = makeRes();
