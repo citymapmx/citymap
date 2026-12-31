@@ -239,10 +239,13 @@ describe('ReservationsAgenda: verificación (ya corregida en la #313)', () => {
 });
 
 describe('ficha: islas intencionales que NO se tocan', () => {
-  it('EventInformation sigue con su gradiente oscuro propio y texto blanco', () => {
+  it('EventInformation ya no es isla negra: lista con líneas del tema', () => {
     const src = read('../components/detail/EventInformation.jsx');
-    expect(src).toContain("background: 'linear-gradient(180deg, #34383B 0%, #050505 100%)'");
-    expect(src).toContain("color: '#FFFFFF'");
+    expect(src).not.toContain('#34383B');
+    expect(src).toContain('borderBottom: `1px solid ${T.border}`');
+    expect(src).toContain('color: T.text');
+    // Solo Compartir lleva el rojo-rosa tipo Apple Music.
+    expect(src).toContain('linear-gradient(135deg, #FA2D48 0%, #FC3C44 100%)');
   });
 
   it('Próximos partidos usa el póster deportivo oscuro y el texto del tema', () => {

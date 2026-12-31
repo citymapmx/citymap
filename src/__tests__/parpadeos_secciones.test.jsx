@@ -160,10 +160,9 @@ describe('superficies de las capturas: ficha de evento, menú y categoría', () 
     expect(poster).toContain('node.complete && node.naturalWidth > 0');
     expect(poster).toContain("transition: 'opacity 250ms ease'");
     const modal = read('../components/modals/EventDetailModal.jsx');
-    // La tarjeta ya nace unificada: al llegar la música no cambian
-    // esquinas ni margen (antes unified esperaba a musicTracks).
-    expect(modal).toContain('unified={Boolean(musicQuery)}');
-    expect(modal).not.toContain('unified={Boolean(musicQuery && musicTracks)}');
+    // Sin tarjeta negra (31 dic 2026): la información es lista con
+    // líneas y el reproductor es tarjeta propia; nada se funde.
+    expect(modal).not.toContain('unified={Boolean(musicQuery)}');
   });
 
   it('menú: en página las secciones no re-animan de esqueleto a lista', () => {

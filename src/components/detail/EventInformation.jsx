@@ -21,11 +21,12 @@ function timeLabel(value, lang = 'es') {
   return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${suffix}`;
 }
 
-// Información del evento: fecha, lugar y entradas en una sola tarjeta,
-// sin etiquetas ("Cuándo", "Dónde") — el icono ya dice qué es cada dato.
-// La descripción ("Acerca del evento") va dentro de la tarjeta, al
-// final: opción A (Jonathan, 16 dic 2026) fecha y lugar arriba,
-// descripción abajo, con píldora de cuenta atrás bajo el título.
+// Información del evento: opción A «lista con líneas» (Jonathan,
+// 31 dic 2026): sin tarjeta negra; filas Fecha y hora / Lugar /
+// Precio sobre el fondo de la página, separadas por líneas suaves,
+// con icono, etiqueta pequeña y valor. La descripción («Acerca del
+// evento») va debajo en texto normal. La cuenta atrás es una
+// píldora chica junto a la etiqueta de fecha.
 // La barra fija de boletos vive en EventTicketBar (exportada aquí abajo):
 // el modal la pinta como hija directa del wrapper del detalle, NO dentro
 // de esta tarjeta — dentro de aquí su bloque contenedor terminaba a mitad
@@ -78,17 +79,13 @@ export function EventTicketBar({ event, T, hideTickets = false, onShare = null }
   );
 }
 
-// Tarjeta unificada (PR #228, Jonathan 11 nov 2026, capturas del
-// detalle de Calamaro): la tarjeta de información lleva degradado
-// vertical #34383B → #050505 con texto blanco, fijo en los dos modos.
-// `unified` = el reproductor de Apple Music va pegado debajo: la
-// tarjeta pierde su sombra y su margen inferior para fundirse con él
-// en una sola tarjeta (PR #231: las 4 esquinas redondeadas — la
-// información `20px 20px 0 0`, el reproductor `0 0 20px 20px`). Sin
-// reproductor, la tarjeta lleva el radio completo (20, como antes)
-// y su sombra. La descripción («Acerca del evento») va dentro de la
-// tarjeta, al final, después de fecha/lugar (opción A, 16 dic 2026).
-export default function EventInformation({ event, associatedBiz, T, hideTickets = false, hidePriceRow = false, unified = false, onShare = null }) {
+// Sin tarjeta (31 dic 2026): el reproductor de Apple Music, cuando
+// existe, es su propia tarjeta roja debajo de esta lista; ya no se
+// funde con la información. Compartir lleva el rojo-rosa del
+// reproductor (#FA2D48 → #FC3C44) con texto blanco, a petición de
+// Jonathan; Cómo llegar queda neutro y el resto de la ficha no se
+// tiñe.
+export default function EventInformation({ event, associatedBiz, T, hideTickets = false, hidePriceRow = false, onShare = null }) {
   const { t, lang } = useTranslation();
   const locale = lang === 'en' ? 'en-US' : 'es-MX';
   const price = getEventPrice(event);
@@ -173,62 +170,69 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
   const [expanded, setExpanded] = useState(false);
   const shownParagraphs = expanded ? paragraphs : paragraphs.slice(0, 2);
   const needsMore = paragraphs.length > 2;
-  const rowStyle = { display: 'flex', gap: 12, alignItems: 'flex-start', padding: '12px 0', textAlign: 'left' };
+  const rowStyle = { display: 'flex', gap: 12, alignItems: 'flex-start', padding: '14px 0', textAlign: 'left', borderBottom: `1px solid ${T.border}` };
   const iconStyle = { flexShrink: 0, marginTop: 2 };
+  const labelStyle = { margin: '0 0 4px', color: T.sub, fontSize: 11, fontWeight: 800, letterSpacing: 0.8, textTransform: 'uppercase', lineHeight: 1.3 };
+  const valueStyle = { margin: 0, color: T.text, fontSize: 15, lineHeight: 1.5, fontWeight: 650 };
+  const subStyle = { margin: '3px 0 0', color: T.sub, fontSize: 14, lineHeight: 1.5 };
   return <>
-    {(hasInfo || hasDescription) && <div style={{ background: 'linear-gradient(180deg, #34383B 0%, #050505 100%)', borderRadius: unified ? '20px 20px 0 0' : 20, padding: '2px 16px', boxShadow: unified ? 'none' : T.shadow, marginBottom: unified ? 0 : (event.description || showLinks ? 22 : 0) }}>
-      {showCountdown && <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, maxWidth: '100%', boxSizing: 'border-box', margin: '14px 0 4px', padding: '8px 14px', borderRadius: 9999, background: 'rgba(255,255,255,0.10)', border: '1px solid rgba(255,255,255,0.18)' }}>
-        {isToday && <span aria-hidden="true" style={{ flexShrink: 0, width: 9, height: 9, borderRadius: '50%', background: '#22C55E', boxShadow: '0 0 0 3px rgba(34,197,94,0.25)' }} />}
-        <span style={{ minWidth: 0, color: '#FFFFFF', fontSize: 15, fontWeight: 800, lineHeight: 1.3 }}>{countdownLabel}</span>
-      </div>}
+    {(hasInfo || hasDescription) && <div style={{ marginBottom: 22, borderTop: hasInfo ? `1px solid ${T.border}` : 'none' }}>
       {(start || times) && <div style={rowStyle}>
-        <Icon name="calendar" size={26} color="#FFFFFF" style={iconStyle} />
-        <div style={{ minWidth: 0 }}>
-          {dateText && <p style={{ margin: 0, color: '#FFFFFF', fontSize: 15, lineHeight: 1.5, fontWeight: 650, textWrap: 'balance' }}>{dateText}</p>}
+        <Icon name="calendar" size={22} color={T.sub} style={iconStyle} />
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <p style={labelStyle}>{t("eventos_fecha_hora", "Fecha y hora")}</p>
+            {showCountdown && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 4, padding: '3px 9px', borderRadius: 9999, background: T.white, border: `1px solid ${T.border}`, color: T.text, fontSize: 12, fontWeight: 800, lineHeight: 1.3 }}>
+              {isToday && <span aria-hidden="true" style={{ flexShrink: 0, width: 8, height: 8, borderRadius: '50%', background: '#22C55E', boxShadow: '0 0 0 3px rgba(34,197,94,0.25)' }} />}
+              {countdownLabel}
+            </span>}
+          </div>
+          {dateText && <p style={{ ...valueStyle, textWrap: 'balance' }}>{dateText}</p>}
           {/* La hora con peso visual (Jonathan, 16 dic 2026, captura
               América vs León: en gris chico «no se nota»): blanco,
               más grande que la fecha y en negrita. «Hora por
               confirmar» se queda apagada: no es una hora real. */}
-          {times && <p style={{ margin: dateText ? '3px 0 0' : 0, color: '#FFFFFF', fontSize: 17, lineHeight: 1.4, fontWeight: 850, letterSpacing: 0.2 }}>{times}</p>}
+          {times && <p style={{ margin: dateText ? '3px 0 0' : 0, color: T.text, fontSize: 17, lineHeight: 1.4, fontWeight: 850, letterSpacing: 0.2 }}>{times}</p>}
           {/* R2 (UX 26 nov 2026): con fecha pero sin hora, «Hora por
               confirmar» en vez de silencio — no es lo mismo que un
               evento de todo el día. En deportivos no va (13 dic 2026:
               sin hora no se pone nada). */}
-          {!times && start && !isSports && <p style={{ margin: dateText ? '3px 0 0' : 0, color: 'rgba(255,255,255,0.75)', fontSize: 14, lineHeight: 1.5 }}>{t("eventos_hora_por_confirmar", "Hora por confirmar")}</p>}
-          {calendarUrl && <a href={calendarUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, marginTop: 2, color: '#FFFFFF', fontSize: 13, fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: 3 }}><Icon name="calendar" size={14} color="#FFFFFF" />{t("eventos_anadir_calendario", "Añadir a mi calendario")}</a>}
+          {!times && start && !isSports && <p style={{ margin: dateText ? '3px 0 0' : 0, color: T.sub, fontSize: 14, lineHeight: 1.5 }}>{t("eventos_hora_por_confirmar", "Hora por confirmar")}</p>}
+          {calendarUrl && <a href={calendarUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, marginTop: 2, color: T.text, fontSize: 13, fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: 3 }}><Icon name="calendar" size={14} color={T.text} />{t("eventos_anadir_calendario", "Añadir a mi calendario")}</a>}
         </div>
       </div>}
       {(venue || address || coordinates) && <div style={rowStyle}>
-        <Icon name="map-pin" size={26} color="#FFFFFF" style={iconStyle} />
-        <div style={{ minWidth: 0 }}>
-          {showVenueLine && <p style={{ margin: 0, color: '#FFFFFF', fontWeight: 650, fontSize: 15, lineHeight: 1.5 }}>{venue}</p>}
-          {address && <p style={{ margin: showVenueLine ? '3px 0 0' : 0, color: 'rgba(255,255,255,0.75)', fontSize: 14, lineHeight: 1.5 }}>{address}</p>}
+        <Icon name="map-pin" size={22} color={T.sub} style={iconStyle} />
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <p style={labelStyle}>{t("lugar", "Lugar")}</p>
+          {showVenueLine && <p style={valueStyle}>{venue}</p>}
+          {address && <p style={showVenueLine ? subStyle : { ...valueStyle, fontWeight: 550 }}>{address}</p>}
           {/* Sin enlace «Cómo llegar ↗» bajo la dirección (Jonathan,
               16 dic 2026): duplicaba el botón de abajo. */}
         </div>
       </div>}
       {showPriceRow && <div style={rowStyle}>
-        <Icon name="ticket" size={26} color="#FFFFFF" style={iconStyle} />
+        <Icon name="ticket" size={22} color={T.sub} style={iconStyle} />
         {/* R2 (UX 26 nov 2026): sin precio publicado la fila dice
             «Precio no publicado» — no es «gratis» ni falta de datos.
             En deportivos la fila ni se pinta sin precio (13 dic 2026). */}
-        <div><p style={{ margin: 0, color: '#FFFFFF', fontSize: 15, lineHeight: 1.5, fontWeight: 650 }}>{price ? price.text : t("eventos_precio_no_publicado", "Precio no publicado")}</p></div>
+        <div style={{ minWidth: 0, flex: 1 }}><p style={labelStyle}>{t("eventos_precio", "Precio")}</p><p style={valueStyle}>{price ? price.text : t("eventos_precio_no_publicado", "Precio no publicado")}</p></div>
       </div>}
       {/* Botones Cómo llegar / Compartir en TODOS los eventos, también
           de pago y sin precio publicado (Jonathan, 16 dic 2026: en el
           de béisbol no salían; solo salían en gratuitos). La barra fija
           de abajo sigue con Comprar boletos / Consultar entradas. */}
-      {(destination || onShare) && <div style={{ display: 'flex', gap: 8, padding: '4px 0 14px' }}>
-        {destination && <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`} target="_blank" rel="noopener noreferrer" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 12, background: '#FFFFFF', color: '#18181B', textDecoration: 'none', fontSize: 15, fontWeight: 800 }}>{t("como_llegar", "Cómo llegar")}</a>}
-        {onShare && <button type="button" onClick={onShare} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 48, borderRadius: 12, border: '1px solid rgba(255,255,255,0.35)', background: 'transparent', color: '#FFFFFF', fontSize: 15, fontWeight: 800, fontFamily: 'inherit', cursor: 'pointer' }}><Icon name="share" size={16} color="#FFFFFF" />{t("compartir", "Compartir")}</button>}
+      {(destination || onShare) && <div style={{ display: 'flex', gap: 8, padding: '14px 0 2px' }}>
+        {destination && <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`} target="_blank" rel="noopener noreferrer" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 12, border: `1px solid ${T.border}`, background: T.white, color: T.text, textDecoration: 'none', fontSize: 15, fontWeight: 800 }}>{t("como_llegar", "Cómo llegar")}</a>}
+        {onShare && <button type="button" onClick={onShare} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 48, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, #FA2D48 0%, #FC3C44 100%)', color: '#FFFFFF', fontSize: 15, fontWeight: 800, fontFamily: 'inherit', cursor: 'pointer' }}><Icon name="share" size={16} color="#FFFFFF" />{t("compartir", "Compartir")}</button>}
       </div>}
-      {hasDescription && <section style={{ textAlign: 'left', padding: '14px 0 12px', borderTop: '1px solid rgba(255,255,255,0.14)' }}><h2 style={{ margin: '0 0 8px', color: '#FFFFFF', fontSize: 17, fontWeight: 800 }}>{t("eventos_acerca", "Acerca del evento")}</h2>
-        {lead && <p style={{ margin: '0 0 10px', color: '#FFFFFF', fontSize: 16, lineHeight: 1.5, fontWeight: 700 }}>{lead}</p>}
+      {hasDescription && <section style={{ textAlign: 'left', padding: '16px 0 2px' }}><h2 style={{ margin: '0 0 8px', color: T.text, fontSize: 17, fontWeight: 800 }}>{t("eventos_acerca", "Acerca del evento")}</h2>
+        {lead && <p style={{ margin: '0 0 10px', color: T.text, fontSize: 16, lineHeight: 1.55, fontWeight: 700 }}>{lead}</p>}
         {shownParagraphs.map((p, i) => (
-          <p key={i} style={{ margin: i === 0 ? 0 : '10px 0 0', color: 'rgba(255,255,255,0.75)', fontSize: 15, lineHeight: 1.5 }}>{p}</p>
+          <p key={i} style={{ margin: i === 0 ? 0 : '10px 0 0', color: T.sub, fontSize: 15, lineHeight: 1.6 }}>{p}</p>
         ))}
         {needsMore && (
-          <button onClick={() => setExpanded(v => !v)} style={{ marginTop: 10, padding: 0, background: 'none', border: 'none', color: '#FFFFFF', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
+          <button onClick={() => setExpanded(v => !v)} style={{ marginTop: 10, padding: 0, background: 'none', border: 'none', color: T.text, fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }}>
             {expanded ? t("eventos_leer_menos", "Leer menos") : t("eventos_leer_mas", "Leer más")}
           </button>
         )}
