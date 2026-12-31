@@ -6,6 +6,11 @@ import { useUIStore } from '../store/useUIStore.js';
 import { useAuthStore } from '../store/useAuthStore.js';
 import { useShallow } from 'zustand/react/shallow';
 
+// Rojo-rosa del reproductor de Apple Music (Jonathan, 31 dic 2026):
+// solo la casita de Inicio lo lleva, para que resalte en claro y
+// oscuro sin teñir el resto de la navegación.
+const HOME_BUTTON_BACKGROUND = 'linear-gradient(135deg, #FA2D48 0%, #FC3C44 100%)';
+
 export default function BottomNav({ dark, navigate, onPreloadTab }) {
   const location = useLocation();
   // Opción B neutra «Gris suave / Grafito» (15 dic 2026, elección de
@@ -40,10 +45,12 @@ export default function BottomNav({ dark, navigate, onPreloadTab }) {
         else if (n.id === "eventos") isActive = p.startsWith("/eventos") || p.startsWith("/evento/") || p.startsWith("/explorar");
         else if (n.id === "mis-planes") isActive = p.startsWith("/revista") || p.startsWith("/mis-planes") || p.startsWith("/experiencias");
         else if (n.id === "account") isActive = p.startsWith("/cuenta");
+        const isHome = n.id === "home";
+        const foreground = isHome ? "#FFFFFF" : isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#A1A1AA" : "#71717A");
         
-        return <m.button whileTap={{ scale: 0.96 }} key={n.id} aria-label={n.label} aria-current={isActive ? 'page' : undefined} onPointerDown={() => onPreloadTab?.(n.id)} onClick={() => { if (n.id === "account" && !user) { setShowAuth(true); return; } navigate(n.id); }} style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 2, padding: "4px 10px", background: isActive ? (dark ? "#3F3F46" : "#E4E4E7") : "none", borderRadius: 12, border: "none", cursor: "pointer", fontFamily: "inherit", minWidth: 48, minHeight: 48 }}>
+        return <m.button whileTap={{ scale: 0.96 }} key={n.id} aria-label={n.label} aria-current={isActive ? 'page' : undefined} onPointerDown={() => onPreloadTab?.(n.id)} onClick={() => { if (n.id === "account" && !user) { setShowAuth(true); return; } navigate(n.id); }} style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 2, padding: "4px 10px", background: isHome ? HOME_BUTTON_BACKGROUND : isActive ? (dark ? "#3F3F46" : "#E4E4E7") : "none", boxShadow: isHome && isActive ? (dark ? "0 0 0 2px #FAFAFA, 0 6px 16px rgba(250,45,72,0.45)" : "0 0 0 2px #18181B, 0 6px 16px rgba(250,45,72,0.35)") : isHome ? "0 4px 12px rgba(250,45,72,0.28)" : "none", borderRadius: 12, border: "none", cursor: "pointer", fontFamily: "inherit", minWidth: 48, minHeight: 48 }}>
           <div style={{ position: "relative", zIndex: 1, transform: isActive ? "scale(1.2)" : "scale(1)", transition: "transform .2s ease-out", display: 'flex', alignItems: 'center', justifyContent: 'center', height: 24 }}>
-            <Icon name={n.icon} size={20} color={isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#A1A1AA" : "#71717A")} sw={isActive ? 2.2 : 1.8} />
+            <Icon name={n.icon} size={20} color={foreground} sw={isActive ? 2.2 : 1.8} />
             {/* Punto rojo: notificaciones personales sin leer o, para
                 el admin, actividad de «Notificaciones de Admin» sin
                 ver desde la última apertura (11 dic 2026). */}
@@ -51,7 +58,7 @@ export default function BottomNav({ dark, navigate, onPreloadTab }) {
               <span role="status" aria-label={unreadAdminNotifCount > 0 && unreadNotifCount === 0 ? `${unreadAdminNotifCount} notificaciones de admin sin ver` : `${unreadNotifCount} notificaciones sin leer`} style={{ position: "absolute", top: -2, right: -6, width: 8, height: 8, borderRadius: "50%", background: "#FF3B30", border: dark ? "1.5px solid #27272A" : "1.5px solid #FFFFFF", zIndex: 2 }} />
             )}
           </div>
-          <span className="text-micro" style={{ position: "relative", zIndex: 1, fontWeight: isActive ? 800 : 600, color: isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#A1A1AA" : "#71717A"), whiteSpace: "nowrap", transition: "color .2s" }}>{n.label}</span>
+          <span className="text-micro" style={{ position: "relative", zIndex: 1, fontWeight: isActive ? 800 : 600, color: foreground, whiteSpace: "nowrap", transition: "color .2s" }}>{n.label}</span>
         </m.button>;
       })}
     </nav>

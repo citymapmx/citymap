@@ -17,7 +17,8 @@ import {
 // evento + alerta si cambia fecha, lugar o precio). Si la cierra no
 // vuelve en 7 días. Al crear cuenta o iniciar sesión, el evento
 // queda en favoritos automáticamente (App consume la clave pendiente
-// cuando aparece la sesión).
+// cuando aparece la sesión). Crear cuenta lleva el rojo-rosa del
+// reproductor de Apple Music con texto blanco (Jonathan, 31 dic 2026).
 export default function EventAccountInviteCard() {
   const selectedEvent = useUIStore((s) => s.selectedEvent);
   const dark = useUIStore((s) => s.dark);
@@ -117,7 +118,7 @@ export default function EventAccountInviteCard() {
           onClick={() => openAuth('register')}
           style={{
             width: '100%', padding: '14px 16px', border: 'none', borderRadius: 14,
-            background: dark ? '#fff' : '#18181B', color: dark ? '#18181B' : '#fff',
+            background: 'linear-gradient(135deg, #FA2D48 0%, #FC3C44 100%)', color: '#FFFFFF',
             fontSize: 15.5, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit',
           }}
         >
