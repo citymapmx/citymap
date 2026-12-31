@@ -2,6 +2,7 @@
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { getMessaging } from 'firebase-admin/messaging';
 import { buildReminderPlan, countReminderPairs, todayInMexicoCity } from '../src/lib/recordatoriosEventos.js';
+import { buildChangeAlert, diffEventChanges, eventSnapshot } from '../src/lib/eventChangeAlerts.js';
 import { buildChatMessage, chatRecipients, CHAT_MESSAGE_DEDUP_MINUTES } from '../src/lib/chatNotifications.js';
 import { buildBookingMessage, bookingRecipients, isDuplicateBookingNotification, BOOKING_NOTIFICATION_TYPE, BOOKING_NOTIFICATION_FRESH_MINUTES, BOOKING_NOTIFICATION_DEDUP_MINUTES } from '../src/lib/bookingNotifications.js';
 import { buildOrderMessage, countRecentOrderNotifications, isDuplicateOrderNotification, normalizeOrderPhoneDigits, orderRecipients, ORDER_NOTIFICATION_DEDUP_MINUTES, ORDER_NOTIFICATION_FRESH_MINUTES, ORDER_NOTIFICATION_HOURLY_CAP, ORDER_NOTIFICATION_TYPE } from '../src/lib/orderNotifications.js';
@@ -36,6 +37,96 @@ if (!getApps().length) {
 // bandeja y envía el push por FCM).
 const SUPABASE_URL_FALLBACK = 'https://dpkjxhjkzdlkvyotoeai.supabase.co';
 
+
+// Alertas de cambio en eventos favoritos (31 dic 2026): la tarjeta de
+// invitación promete «alertas si cambia la fecha, el lugar o el
+// precio» y esto es lo que lo cumple. En el mismo escaneo diario se
+// compara cada evento futuro con favoritos contra su foto en
+// event_alert_snapshots (SQL en supabase/migrations). Sin foto previa
+// solo se guarda la foto, sin avisar. Con cambio: un aviso por
+// usuario (anti-duplicado por enlace+cuerpo en notifications) y la
+// foto se actualiza solo si todos los avisos salieron; si alguno
+// falla, la foto vieja queda y mañana se reintenta sin duplicar a
+// los que ya recibieron. Si la tabla aún no existe, se reporta en
+// changes.error y los recordatorios siguen funcionando.
+async function runChangeAlerts({ supabaseUrl, headers, dry, today }) {
+  const result = { scanned: 0, snapshotsSaved: 0, changed: [], sent: [], failed: [], skipped: 0, error: null };
+  try {
+    const favorites = [];
+    for (let offset = 0; ; offset += 1000) {
+      const r = await fetch(`${supabaseUrl}/rest/v1/event_favorites?select=user_id,event_id&limit=1000&offset=${offset}`, { headers });
+      if (!r.ok) throw new Error(`PostgREST event_favorites: HTTP ${r.status}`);
+      const batch = await r.json();
+      favorites.push(...batch);
+      if (batch.length < 1000) break;
+    }
+    const eventIds = [...new Set(favorites.map((f) => f.event_id).filter(Boolean))];
+    if (eventIds.length === 0) return result;
+    const idsParam = encodeURIComponent(eventIds.map((id) => JSON.stringify(id)).join(','));
+
+    const evRes = await fetch(`${supabaseUrl}/rest/v1/events?select=id,title,slug,city_slug,date,end_date,time,status,venue_name,venue_address,price_type,price,img_url,img&id=in.(${idsParam})&status=eq.approved&limit=1000`, { headers });
+    if (!evRes.ok) throw new Error(`PostgREST events: HTTP ${evRes.status}`);
+    const events = ((await evRes.json()) || []).filter((ev) => String(ev.end_date || ev.date || '') >= today);
+
+    const snapRes = await fetch(`${supabaseUrl}/rest/v1/event_alert_snapshots?select=*&event_id=in.(${idsParam})&limit=1000`, { headers });
+    if (!snapRes.ok) throw new Error(`PostgREST event_alert_snapshots: HTTP ${snapRes.status} (¿falta correr el SQL de la migración?)`);
+    const snapshots = new Map(((await snapRes.json()) || []).map((row) => [row.event_id, row]));
+
+    const saveSnapshot = async (event) => {
+      const r = await fetch(`${supabaseUrl}/rest/v1/event_alert_snapshots?on_conflict=event_id`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({ ...eventSnapshot(event), updated_at: new Date().toISOString() }),
+      });
+      if (!r.ok) throw new Error(`PostgREST event_alert_snapshots upsert: HTTP ${r.status}`);
+      result.snapshotsSaved += 1;
+    };
+
+    for (const event of events) {
+      result.scanned += 1;
+      const snapshot = snapshots.get(event.id);
+      if (!snapshot) {
+        if (!dry) await saveSnapshot(event);
+        continue;
+      }
+      const changed = diffEventChanges(snapshot, event);
+      if (changed.length === 0) continue;
+      const alert = buildChangeAlert(event, changed);
+      if (!alert) continue;
+      const userIds = [...new Set(favorites.filter((f) => f.event_id === event.id).map((f) => f.user_id).filter(Boolean))];
+      result.changed.push({ eventId: event.id, changed, users: userIds.length, title: alert.title, body: alert.body });
+      if (dry) continue;
+
+      const absoluteLink = `https://citymap.mx${alert.deepLink}`;
+      const dupRes = await fetch(
+        `${supabaseUrl}/rest/v1/notifications?select=user_id&type=eq.event_change&deep_link=eq.${encodeURIComponent(absoluteLink)}&body=eq.${encodeURIComponent(alert.body)}&limit=1000`,
+        { headers },
+      );
+      const already = new Set();
+      if (dupRes.ok) for (const n of (await dupRes.json()) || []) if (n?.user_id) already.add(n.user_id);
+
+      let allSent = true;
+      for (const userId of userIds) {
+        if (already.has(userId)) { result.skipped += 1; continue; }
+        try {
+          const { status, data } = await deliverPush({ title: alert.title, body: alert.body, type: 'event_change', user_id: userId, deepLink: alert.deepLink, ...(alert.imageUrl ? { imageUrl: alert.imageUrl } : {}) });
+          if (status < 200 || status >= 300) throw new Error(data?.error || `HTTP ${status}`);
+          result.sent.push({ eventId: event.id, userId, successCount: data.successCount ?? null });
+        } catch (err) {
+          allSent = false;
+          result.failed.push({ eventId: event.id, userId, error: String(err?.message || err) });
+        }
+      }
+      if (allSent) await saveSnapshot(event);
+    }
+    return result;
+  } catch (err) {
+    result.error = String(err?.message || err);
+    console.error('alertas de cambio error:', err);
+    return result;
+  }
+}
+
 // Escaneo de recordatorios: eventos de hoy (status approved), usuarios que
 // los guardaron en event_favorites, aviso por este mismo endpoint.
 // ?dry=1 (o body.dry): calcula el plan sin mandar nada.
@@ -49,6 +140,7 @@ async function runReminders(req, res) {
 
   const dry = query.dry === '1' || reqBody.dry === true;
   const today = todayInMexicoCity();
+  const changes = await runChangeAlerts({ supabaseUrl, headers, dry, today });
 
   try {
     // 1. Eventos de hoy aprobados.
@@ -61,7 +153,7 @@ async function runReminders(req, res) {
       if (batch.length < 1000) break;
     }
     if (events.length === 0) {
-      return res.status(200).json({ ok: true, dry, today, events: 0, reminders: 0, sent: [], failed: [], skipped: 0 });
+      return res.status(200).json({ ok: true, dry, today, events: 0, reminders: 0, sent: [], failed: [], skipped: 0, changes });
     }
 
     // 2. Quién guardó esos eventos.
@@ -90,7 +182,7 @@ async function runReminders(req, res) {
     const plan = buildReminderPlan({ events, favorites, existingNotifs, todayISO: today });
     const skipped = pairs - plan.length;
     if (dry) {
-      return res.status(200).json({ ok: true, dry: true, today, events: events.length, reminders: plan.length, plan, sent: [], failed: [], skipped });
+      return res.status(200).json({ ok: true, dry: true, today, events: events.length, reminders: plan.length, plan, sent: [], failed: [], skipped, changes });
     }
 
     // 4. Mandar cada aviso con deliverPush directo (guarda la copia en la
@@ -106,7 +198,7 @@ async function runReminders(req, res) {
         failed.push({ eventId: item.eventId, userId: item.userId, error: String(err?.message || err) });
       }
     }
-    return res.status(200).json({ ok: true, dry: false, today, events: events.length, reminders: plan.length, sent, failed, skipped });
+    return res.status(200).json({ ok: true, dry: false, today, events: events.length, reminders: plan.length, sent, failed, skipped, changes });
   } catch (err) {
     console.error('recordatorios error:', err);
     return res.status(500).json({ ok: false, error: String(err?.message || err) });

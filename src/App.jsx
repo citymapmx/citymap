@@ -131,6 +131,8 @@ import { useCapacitorStatusBar } from './hooks/useCapacitorStatusBar.js';
 import { usePushNotifications } from './hooks/usePushNotifications.js';
 import { orderBusinessIds, appendBusinessIds, getBusinessQueryState } from './lib/businessListing.js';
 import EventReminderPrompt from './components/EventReminderPrompt.jsx';
+import EventAccountInviteCard from './components/EventAccountInviteCard.jsx';
+import { INVITE_PENDING_FAVORITE_KEY } from './lib/eventChangeAlerts.js';
 import { useWebPush } from './hooks/useWebPush.js';
 import { useInAppNotifications } from './hooks/useInAppNotifications.js';
 import { useAdminNotifUnread } from './hooks/useAdminNotifUnread.js';
@@ -1512,10 +1514,37 @@ useEffect(() => {
     trackEventView(ev);
   }, [selectedEvent, trackEventView]);
 
+  // Favorito pendiente de la tarjeta de invitación (opción A): al
+  // crear cuenta o iniciar sesión desde la ficha, el evento queda
+  // guardado solo, en local y en event_favorites (para alertas).
+  const consumePendingEventFavorite = useCallback((uid) => {
+    if (!uid) return;
+    let pendingId = null;
+    try {
+      pendingId = localStorage.getItem(INVITE_PENDING_FAVORITE_KEY);
+      if (pendingId) localStorage.removeItem(INVITE_PENDING_FAVORITE_KEY);
+    } catch { /* sin storage */ }
+    if (!pendingId) return;
+    setSavedEventIds((prev) => {
+      const next = [...new Set([...(prev || []), pendingId])];
+      try { localStorage.setItem('cg_saved_ev', JSON.stringify(next)); } catch { /* sin storage */ }
+      return next;
+    });
+    sb.upsert('event_favorites', { user_id: uid, event_id: pendingId }, 'user_id,event_id').catch(() => {});
+    toast$('Evento guardado. Te avisaremos si cambia.');
+  }, [toast$]);
+
+  // Sesión que aparece sin pasar por doAuth (OAuth, arranque ya
+  // logueado tras registrarse): consumir el pendiente igual.
+  useEffect(() => {
+    if (user?.id) consumePendingEventFavorite(user.id);
+  }, [user?.id, consumePendingEventFavorite]);
+
   const doAuth = async () => {
     const uid = await handleAuth();
     if (uid) {
       await Promise.all([loadFavs(uid), loadSavedEvents(uid)]);
+      consumePendingEventFavorite(uid);
       setShowAuth(false);
       toast$("Bienvenido a CityMap");
     }
@@ -2479,6 +2508,7 @@ useEffect(() => {
         </Suspense>}
 
         <EventReminderPrompt />
+        <EventAccountInviteCard />
 
         {/* ════ DETALLE EVENTO ════ */}
         {/* Solo se monta cuando hay un evento seleccionado: el componente
