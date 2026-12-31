@@ -105,7 +105,8 @@ describe('Event links and schedule',()=>{
   });
   it('shows the full date range, times and directions even with only an address',()=>{
     const html=render({date:'2026-10-01',end_date:'2026-11-02',time:'18:30',end_time:'23:00',venue_address:'Centro, Tepic'});
-    expect(html).toContain('1 de octubre de 2026');
+    expect(html).toContain('1 de octubre');
+    expect(html).not.toContain('1 de octubre de 2026');
     expect(html).toContain('al 2 de noviembre');
     expect(html).not.toContain('2 de noviembre de 2026');
     expect(html).toContain('6:30 p. m. – 11:00 p. m.');
@@ -117,7 +118,8 @@ describe('Event links and schedule',()=>{
     expect(html).not.toContain('Cuándo');
     expect(html).not.toContain('Dónde');
     expect(html).not.toContain('Entradas');
-    expect(html).toContain('29 de noviembre de 2026');
+    expect(html).toContain('29 de noviembre');
+    expect(html).not.toContain('29 de noviembre de 2026');
     expect(html).toContain('Titanes');
     expect(html).toContain('Entrada: $1208 MXN');
   });
@@ -185,7 +187,7 @@ describe('Event links and schedule',()=>{
     // «Añadir a mi calendario» (11 nov 2026) lleva las fechas
     // completas en su URL y no es texto visible.
     const visible=html.replace(/<[^>]*>/g,'');
-    expect((visible.match(/2026/g) || []).length).toBe(1);
+    expect((visible.match(/2026/g) || []).length).toBe(0);
     expect(html).not.toContain('21 de noviembre de 2026');
   });
   it('softens the ticket button in dark mode instead of a solid white pill',()=>{
@@ -453,7 +455,8 @@ describe('ficha de evento recurrente: «Todos los jueves» en vez del rango', ()
   });
   it('un evento NO recurrente de varias fechas sigue mostrando su rango', () => {
     const html = render({ date: '2026-11-20', end_date: '2026-11-21', time: '21:00', is_recurring: false });
-    expect(html).toContain('20 de noviembre de 2026');
+    expect(html).toContain('20 de noviembre');
+    expect(html).not.toContain('20 de noviembre de 2026');
     expect(html).toContain('al 21 de noviembre');
     expect(html).not.toContain('Todos los');
   });
@@ -489,9 +492,9 @@ describe('Precio y hora no publicados (R2)', () => {
     expect(html).toContain('Precio no publicado');
     expect(html).not.toContain('Entrada gratuita');
   });
-  it('shows "Hora por confirmar" when the event has a date but no time', () => {
+  it('does not show "Hora por confirmar" when the event has a date but no time', () => {
     const html = render({ date: '2026-12-05', venue_name: 'Teatro', price_type: 'paid', price: '$200' });
-    expect(html).toContain('Hora por confirmar');
+    expect(html).not.toContain('Hora por confirmar');
     expect(html).toContain('Entrada: $200 MXN');
   });
   it('keeps free and priced events as before', () => {

@@ -458,17 +458,16 @@ export default function EventDetailModal() {
                   </div>
                 )}
 
-                {/* Floating Back Button (sin círculo, nov 2026 #221:
-                    icono suelto sobre la foto, mismo tamaño 44 px e
-                    icono 24 que corazón y compartir, con sombra para
-                    que se vea sobre cualquier foto). */}
-                <button aria-label={t("eventos_volver", "Volver")} onClick={(e) => { e.stopPropagation(); closeEvent(); }} style={{ position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 16px)", left: 16, width: 44, height: 44, background: "transparent", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10, padding: 0 }}>
+                {/* Volver sobre la foto (31 dic 2026): círculo oscuro suave
+                    con blur para que se vea sobre cualquier foto,
+                    mismo tamaño 44 px e icono 24 que corazón y compartir. */}
+                <button aria-label={t("eventos_volver", "Volver")} onClick={(e) => { e.stopPropagation(); closeEvent(); }} style={{ position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 16px)", left: 16, width: 44, height: 44, borderRadius: "50%", background: "rgba(0,0,0,0.38)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", border: "1px solid rgba(255,255,255,0.18)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10, padding: 0 }}>
                   <Icon name="arrow_left" size={24} color="#fff" style={{ filter: "drop-shadow(0px 1px 2px rgba(0,0,0,0.8))" }} />
                 </button>
                 
-                {/* Floating Share Button (sin círculo, nov 2026 #221:
-                    mismo tamaño 44 px e icono 24 que atrás y corazón). */}
-                <button aria-label={t("eventos_compartir_evento", "Compartir evento")} onClick={(e) => { e.stopPropagation(); setShowShareCard(true); }} style={{ position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 16px)", right: 16, width: 44, height: 44, background: "transparent", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10, padding: 0 }}>
+                {/* Compartir sobre la foto: mismo círculo oscuro suave,
+                    tamaño 44 px e icono 24 que atrás y corazón. */}
+                <button aria-label={t("eventos_compartir_evento", "Compartir evento")} onClick={(e) => { e.stopPropagation(); setShowShareCard(true); }} style={{ position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 16px)", right: 16, width: 44, height: 44, borderRadius: "50%", background: "rgba(0,0,0,0.38)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", border: "1px solid rgba(255,255,255,0.18)", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10, padding: 0 }}>
                   <Icon name="share" size={24} color="#fff" style={{ filter: "drop-shadow(0px 1px 2px rgba(0,0,0,0.8))" }} />
                 </button>
 
@@ -496,7 +495,7 @@ export default function EventDetailModal() {
                     T={T}
                     title={isSaved ? t("eventos_quitar_guardados", "Quitar evento de guardados") : t("eventos_guardar_evento", "Guardar evento")}
                     ariaLabel={isSaved ? t("eventos_quitar_guardados", "Quitar evento de guardados") : t("eventos_guardar_evento", "Guardar evento")}
-                    buttonStyle={{ position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 16px)", right: 68, zIndex: 10 }}
+                    buttonStyle={{ position: "absolute", top: "calc(env(safe-area-inset-top, 0px) + 16px)", right: 68, zIndex: 10, borderRadius: "50%", background: "rgba(0,0,0,0.38)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", border: "1px solid rgba(255,255,255,0.18)", filter: "none" }}
                   />
                 )}
 
@@ -525,13 +524,13 @@ export default function EventDetailModal() {
               )}
 
               {/* --- CONTENT CARD (No overlap) --- */}
-              <div style={{ position: "relative", zIndex: 2, background: luma ? "transparent" : T.bg, padding: "16px 16px 32px", flex: 1, display: "flex", flexDirection: "column" }}>
+              <div style={{ position: "relative", zIndex: 2, background: luma ? "transparent" : T.bg, padding: "12px 16px 28px", flex: 1, display: "flex", flexDirection: "column" }}>
 
                 {/* Cabecera bajo la foto: la píldora de fecha (solo
                     privados en claro) y el título grande. El recinto
                     ya no va aquí: va en la tarjeta de fecha/lugar,
                     junto a la dirección (EventInformation). */}
-                <div style={{ marginBottom: showTopRow ? 8 : 12 }}>
+                <div style={{ marginBottom: showTopRow ? 6 : 10 }}>
                   {/* Píldoras sobre el título: la de fecha (solo privados
                       en claro) y, si el evento es recurrente, «Cada semana»
                       con el MISMO estilo que la de fecha. */}
@@ -554,17 +553,21 @@ export default function EventDetailModal() {
 
                 {/* Fila superior: categoría en mayúsculas y precio, sin botón. */}
                 {showTopRow && (
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 8 }}>
                     {category && (
-                      <span style={{ fontSize: 15, fontWeight: 800, letterSpacing: 0.5, textTransform: "uppercase", color: T.text, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.8, textTransform: "uppercase", color: T.sub, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {category}
                       </span>
                     )}
-                    {topPriceLabel && (
-                      <span style={{ fontSize: 15, fontWeight: 800, letterSpacing: 0.5, textTransform: "uppercase", color: T.text, flexShrink: 0, whiteSpace: "nowrap", textAlign: "right" }}>
+                    {topPriceLabel && (price?.free ? (
+                      <span style={{ display: "inline-flex", alignItems: "center", padding: "4px 10px", borderRadius: 9999, background: dark ? "rgba(34,197,94,0.18)" : "rgba(34,197,94,0.14)", border: "1px solid rgba(34,197,94,0.35)", color: dark ? "#4ADE80" : "#15803D", fontSize: 12.5, fontWeight: 800, flexShrink: 0, whiteSpace: "nowrap" }}>
                         {topPriceLabel}
                       </span>
-                    )}
+                    ) : (
+                      <span style={{ fontSize: 13.5, fontWeight: 800, color: T.text, flexShrink: 0, whiteSpace: "nowrap", textAlign: "right" }}>
+                        {topPriceLabel}
+                      </span>
+                    ))}
                   </div>
                 )}
 
