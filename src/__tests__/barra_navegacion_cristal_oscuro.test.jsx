@@ -28,15 +28,16 @@ describe('barra de navegación: cristal oscuro en modo oscuro (propuesta A)', ()
   });
 
   it('iconos y etiquetas en oscuro: activa #FAFAFA, inactiva #A1A1AA', () => {
-    expect(navSrc).toContain('color={isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#A1A1AA" : "#71717A")}');
-    expect(navSrc).toContain('color: isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#A1A1AA" : "#71717A")');
+    expect(navSrc).toContain('const foreground = isHome ? "#FFFFFF" : isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#A1A1AA" : "#71717A");');
+    expect(navSrc).toContain('color={foreground}');
+    expect(navSrc).toContain('color: foreground');
     expect(navSrc).not.toContain('dark ? "#D4D4D8"');
     expect(navSrc).not.toContain('dark ? T.text');
     expect(navSrc).not.toContain('rgba(17,24,39,0.5)');
   });
 
   it('la activa lleva pastilla suave detrás en oscuro, sin puntito', () => {
-    expect(navSrc).toContain('background: isActive ? (dark ? "#3F3F46" : "#E4E4E7") : "none"');
+    expect(navSrc).toContain('background: isHome ? HOME_BUTTON_BACKGROUND : isActive ? (dark ? "#3F3F46" : "#E4E4E7") : "none"');
     expect(navSrc).toContain('borderRadius: 12');
     expect(navSrc).not.toContain('bottomnav-dot');
     expect(navSrc).not.toContain('width: 4, height: 4');

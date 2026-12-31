@@ -60,7 +60,7 @@ describe('opción B neutra: superficies principales', () => {
     const nav = read('../components/BottomNav.jsx');
     expect(nav).toContain('background: dark ? "rgba(24,24,27,0.94)" : "rgba(255,255,255,0.94)"');
     expect(nav).toContain('borderTop: dark ? "1px solid #3F3F46" : "1px solid #E4E4E7"');
-    expect(nav).toContain('background: isActive ? (dark ? "#3F3F46" : "#E4E4E7") : "none"');
+    expect(nav).toContain('background: isHome ? HOME_BUTTON_BACKGROUND : isActive ? (dark ? "#3F3F46" : "#E4E4E7") : "none"');
     expect(nav).toContain('(dark ? "#FAFAFA" : "#18181B") : (dark ? "#A1A1AA" : "#71717A")');
   });
 

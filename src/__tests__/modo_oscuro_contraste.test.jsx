@@ -193,7 +193,7 @@ describe('modo oscuro: contraste en todo el sitio', () => {
 
   it('navegación inferior: propuesta A en oscuro, cristal claro en claro (corrección 3 dic 22:08) — inactivos #A1A1AA en oscuro y #52525B en claro, sin #D4D4D8', () => {
     const src = read('../components/BottomNav.jsx');
-    expect(src).toContain('color={isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#A1A1AA" : "#71717A")}');
+    expect(src).toContain('const foreground = isHome ? "#FFFFFF" : isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#A1A1AA" : "#71717A");');
     expect(src).not.toContain('dark ? "#D4D4D8"');
   });
 
