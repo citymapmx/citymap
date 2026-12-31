@@ -486,6 +486,7 @@ export const TRANSLATIONS = {
     "eventos_explora_nuevos": "Explora nuevos eventos",
     "eventos_explora_proximos": "Explora los próximos eventos.",
     "eventos_fecha": "Fecha",
+    "eventos_fecha_hora": "Fecha y hora",
     "eventos_fecha_personalizada": "Fecha personalizada",
     "eventos_fijar_error": "No se pudo fijar:",
     "eventos_fijar_mensaje": "Fijar mensaje",

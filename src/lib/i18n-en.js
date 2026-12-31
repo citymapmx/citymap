@@ -505,6 +505,7 @@ export const EN_TRANSLATIONS = {
     "eventos_explora_nuevos": "Explore new events",
     "eventos_explora_proximos": "Explore upcoming events.",
     "eventos_fecha": "Date",
+    "eventos_fecha_hora": "Date and time",
     "eventos_fecha_personalizada": "Custom date",
     "eventos_fijar_error": "Couldn't pin:",
     "eventos_fijar_mensaje": "Pin message",

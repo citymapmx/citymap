@@ -67,13 +67,13 @@ describe('evento opción A', () => {
     expect(render({ ...posada, date: day(-3) })).not.toContain('Faltan');
     expect(render({ ...posada, is_recurring:true })).not.toContain('Faltan 2 días');
   });
-  it('la hora con peso visual: blanco, negrita y más grande que la fecha', () => {
+  it('la hora con peso visual: color del tema, negrita y más grande que la fecha', () => {
     // Jonathan, 16 dic 2026 (captura América vs León): la hora en
-    // gris chico «no se nota».
+    // gris chico «no se nota». Sin tarjeta negra va en T.text.
     const html = render({ ...posada, date: day(38), time: '19:00' });
     expect(html).toContain('Faltan 38 días');
     expect(html).not.toContain('>38<');
     expect(html).toContain('7:00 p. m.');
-    expect(html).toMatch(/color:#FFFFFF;font-size:17px;line-height:1\.4;font-weight:850[^>]*>7:00 p\. m\.</);
+    expect(html).toMatch(/color:#111;font-size:17px;line-height:1\.4;font-weight:850[^>]*>7:00 p\. m\.</);
   });
 });
