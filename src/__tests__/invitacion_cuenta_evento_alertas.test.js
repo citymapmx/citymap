@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
 import {
   shouldShowEventInvite,
   diffEventChanges,
@@ -28,7 +29,16 @@ describe('tarjeta de invitación a crear cuenta (opción A)', () => {
   });
   it('no en eventos privados ni pasados', () => {
     expect(shouldShowEventInvite({ user: null, authChecked: true, event: { ...event, is_private: true }, now: NOW })).toBe(false);
+    expect(shouldShowEventInvite({ user: null, authChecked: true, event: { ...event, visibility: 'private' }, now: NOW })).toBe(false);
     expect(shouldShowEventInvite({ user: null, authChecked: true, event: { ...event, date: '2026-01-01' }, now: NOW })).toBe(false);
+  });
+  it('la tarjeta va sobre la ficha de evento, no detrás (incógnito 31 dic 2026)', () => {
+    const card = fs.readFileSync(new URL('../components/EventAccountInviteCard.jsx', import.meta.url), 'utf8');
+    const detail = fs.readFileSync(new URL('../components/modals/EventDetailModal.jsx', import.meta.url), 'utf8');
+    const cardZ = Number(card.match(/position: 'fixed', inset: 0, zIndex: (\d+)/)?.[1]);
+    const detailZ = Number(detail.match(/zIndex: (\d+), overflowY: "auto"/)?.[1]);
+    expect(detailZ).toBeGreaterThan(0);
+    expect(cardZ).toBeGreaterThan(detailZ);
   });
 });
 
