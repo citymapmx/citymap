@@ -14,7 +14,7 @@ const render = (ev = event, theme = T, props = {}) => renderToStaticMarkup(<Even
 
 // Opción A «lista con líneas» (Jonathan, 31 dic 2026): sin tarjeta
 // negra; filas con etiqueta sobre el fondo, líneas suaves, Compartir
-// rojo-rosa tipo Apple Music y Cómo llegar neutro.
+// rojo-rosa tipo Apple Music y Cómo llegar negro en claro.
 describe('ficha de evento lista con líneas', () => {
   it('sin tarjeta negra: fondo de página, líneas y etiquetas', () => {
     const html = render();
@@ -31,10 +31,10 @@ describe('ficha de evento lista con líneas', () => {
     expect(html).toContain('Entrada: $500 MXN');
     expect(html.indexOf('Acerca del evento')).toBeGreaterThan(html.indexOf('Teatro Diana'));
   });
-  it('Compartir rojo Apple Music con blanco; Cómo llegar neutro', () => {
+  it('Compartir rojo Apple Music con blanco; Cómo llegar negro en claro', () => {
     const html = render();
     expect(html).toContain('background:linear-gradient(135deg, #FA2D48 0%, #FC3C44 100%);color:#FFFFFF');
-    expect(html).toContain('background:#FFFFFF;color:#18181B');
+    expect(html).toContain('background:#111111;color:#FFFFFF');
   });
   it('oscuro usa tokens del tema, sin blanco fijo en datos', () => {
     const html = render(event, darkT);

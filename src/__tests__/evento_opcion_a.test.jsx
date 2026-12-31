@@ -22,7 +22,7 @@ describe('evento opción A', () => {
     // captura América vs León: «38 / Faltan 38 días»).
     expect(html).not.toContain('>2<');
     expect(html.match(/Faltan 2 días/g)).toHaveLength(1);
-    expect(html).toContain('Hora por confirmar');
+    expect(html).not.toContain('Hora por confirmar');
     expect(html.indexOf('Faltan 2 días')).toBeLessThan(html.indexOf('Puerta Negra Cantina Mexicana'));
     expect(html.indexOf('Puerta Negra Cantina Mexicana')).toBeLessThan(html.indexOf('Acerca del evento'));
   });

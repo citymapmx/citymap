@@ -83,7 +83,7 @@ export function EventTicketBar({ event, T, hideTickets = false, onShare = null }
 // existe, es su propia tarjeta roja debajo de esta lista; ya no se
 // funde con la información. Compartir lleva el rojo-rosa del
 // reproductor (#FA2D48 → #FC3C44) con texto blanco, a petición de
-// Jonathan; Cómo llegar queda neutro y el resto de la ficha no se
+// Jonathan; Cómo llegar negro en claro y blanco en oscuro para contraste y el resto de la ficha no se
 // tiñe.
 export default function EventInformation({ event, associatedBiz, T, hideTickets = false, hidePriceRow = false, onShare = null }) {
   const { t, lang } = useTranslation();
@@ -91,11 +91,14 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
   const price = getEventPrice(event);
   const links = getEventLinks(event);
   const showLinks = !hideTickets && links.length > 0 && !price?.free;
-  const start = dateLabel(event.date, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }, locale);
-  // El año del fin solo se repite si cambia de año: "vie, 20 de noviembre
-  // de 2026 al 21 de noviembre" en vez de repetir "de 2026" y partirse mal.
+  // Fecha natural (Jonathan, 31 dic 2026): «Jueves 31 de diciembre»,
+  // sin año cuando el evento es de este año; el año solo aparece si
+  // es de otro año. En rangos, el fin repite año solo si cambia.
+  const currentYear = new Date().getFullYear();
+  const startYear = /^\d{4}-/.test(event.date || '') ? Number(event.date.slice(0, 4)) : null;
+  const startRaw = dateLabel(event.date, { weekday: 'long', day: 'numeric', month: 'long', ...(startYear && startYear !== currentYear ? { year: 'numeric' } : {}) }, locale);
+  const start = startRaw ? (startRaw.charAt(0).toUpperCase() + startRaw.slice(1)).replace(/^([^,]+),\s/, '$1 ') : '';
   const endYear = event.end_date > event.date ? new Date(`${event.end_date}T12:00:00Z`).getUTCFullYear() : null;
-  const startYear = event.date ? new Date(`${event.date}T12:00:00Z`).getUTCFullYear() : null;
   const end = event.end_date > event.date ? dateLabel(event.end_date, { day: 'numeric', month: 'long', ...(endYear !== startYear ? { year: 'numeric' } : {}) }, locale) : '';
   const times = [timeLabel(event.time, lang), timeLabel(event.end_time, lang)].filter(Boolean).join(' – ');
   // Evento recurrente semanal (is_recurring, píldora «Cada semana»):
@@ -170,13 +173,13 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
   const [expanded, setExpanded] = useState(false);
   const shownParagraphs = expanded ? paragraphs : paragraphs.slice(0, 2);
   const needsMore = paragraphs.length > 2;
-  const rowStyle = { display: 'flex', gap: 12, alignItems: 'flex-start', padding: '14px 0', textAlign: 'left', borderBottom: `1px solid ${T.border}` };
+  const rowStyle = { display: 'flex', gap: 12, alignItems: 'flex-start', padding: '11px 0', textAlign: 'left', borderBottom: `1px solid ${T.border}` };
   const iconStyle = { flexShrink: 0, marginTop: 2 };
   const labelStyle = { margin: '0 0 4px', color: T.sub, fontSize: 11, fontWeight: 800, letterSpacing: 0.8, textTransform: 'uppercase', lineHeight: 1.3 };
   const valueStyle = { margin: 0, color: T.text, fontSize: 15, lineHeight: 1.5, fontWeight: 650 };
   const subStyle = { margin: '3px 0 0', color: T.sub, fontSize: 14, lineHeight: 1.5 };
   return <>
-    {(hasInfo || hasDescription) && <div style={{ marginBottom: 22, borderTop: hasInfo ? `1px solid ${T.border}` : 'none' }}>
+    {(hasInfo || hasDescription) && <div style={{ marginBottom: 14, borderTop: hasInfo ? `1px solid ${T.border}` : 'none' }}>
       {(start || times) && <div style={rowStyle}>
         <Icon name="calendar" size={22} color={T.sub} style={iconStyle} />
         <div style={{ minWidth: 0, flex: 1 }}>
@@ -193,11 +196,6 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
               más grande que la fecha y en negrita. «Hora por
               confirmar» se queda apagada: no es una hora real. */}
           {times && <p style={{ margin: dateText ? '3px 0 0' : 0, color: T.text, fontSize: 17, lineHeight: 1.4, fontWeight: 850, letterSpacing: 0.2 }}>{times}</p>}
-          {/* R2 (UX 26 nov 2026): con fecha pero sin hora, «Hora por
-              confirmar» en vez de silencio — no es lo mismo que un
-              evento de todo el día. En deportivos no va (13 dic 2026:
-              sin hora no se pone nada). */}
-          {!times && start && !isSports && <p style={{ margin: dateText ? '3px 0 0' : 0, color: T.sub, fontSize: 14, lineHeight: 1.5 }}>{t("eventos_hora_por_confirmar", "Hora por confirmar")}</p>}
           {calendarUrl && <a href={calendarUrl} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 36, marginTop: 2, color: T.text, fontSize: 13, fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: 3 }}><Icon name="calendar" size={14} color={T.text} />{t("eventos_anadir_calendario", "Añadir a mi calendario")}</a>}
         </div>
       </div>}
@@ -222,11 +220,11 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
           de pago y sin precio publicado (Jonathan, 16 dic 2026: en el
           de béisbol no salían; solo salían en gratuitos). La barra fija
           de abajo sigue con Comprar boletos / Consultar entradas. */}
-      {(destination || onShare) && <div style={{ display: 'flex', gap: 8, padding: '14px 0 2px' }}>
-        {destination && <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`} target="_blank" rel="noopener noreferrer" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 12, border: `1px solid ${T.border}`, background: T.white, color: T.text, textDecoration: 'none', fontSize: 15, fontWeight: 800 }}>{t("como_llegar", "Cómo llegar")}</a>}
+      {(destination || onShare) && <div style={{ display: 'flex', gap: 8, padding: '10px 0 2px' }}>
+        {destination && <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`} target="_blank" rel="noopener noreferrer" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 48, borderRadius: 12, border: 'none', background: T.dark ? '#FFFFFF' : '#111111', color: T.dark ? '#111111' : '#FFFFFF', textDecoration: 'none', fontSize: 15, fontWeight: 800 }}>{t("como_llegar", "Cómo llegar")}</a>}
         {onShare && <button type="button" onClick={onShare} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 48, borderRadius: 12, border: 'none', background: 'linear-gradient(135deg, #FA2D48 0%, #FC3C44 100%)', color: '#FFFFFF', fontSize: 15, fontWeight: 800, fontFamily: 'inherit', cursor: 'pointer' }}><Icon name="share" size={16} color="#FFFFFF" />{t("compartir", "Compartir")}</button>}
       </div>}
-      {hasDescription && <section style={{ textAlign: 'left', padding: '16px 0 2px' }}><h2 style={{ margin: '0 0 8px', color: T.text, fontSize: 17, fontWeight: 800 }}>{t("eventos_acerca", "Acerca del evento")}</h2>
+      {hasDescription && <section style={{ textAlign: 'left', padding: '12px 0 2px' }}><h2 style={{ margin: '0 0 6px', color: T.text, fontSize: 17, fontWeight: 800 }}>{t("eventos_acerca", "Acerca del evento")}</h2>
         {lead && <p style={{ margin: '0 0 10px', color: T.text, fontSize: 16, lineHeight: 1.55, fontWeight: 700 }}>{lead}</p>}
         {shownParagraphs.map((p, i) => (
           <p key={i} style={{ margin: i === 0 ? 0 : '10px 0 0', color: T.sub, fontSize: 15, lineHeight: 1.6 }}>{p}</p>

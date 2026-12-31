@@ -208,12 +208,12 @@ describe('con hora/precio sí aparecen y los normales quedan intactos', () => {
     expect(html).toContain('$119');
   });
 
-  it('evento normal sin hora/precio conserva «Hora por confirmar» y «Precio no publicado»', () => {
+  it('evento normal sin hora/precio conserva «Precio no publicado» sin «Hora por confirmar»', () => {
     const normal = { ...tigresSinDatos, title: 'Concierto en el estadio', event_category: 'Concierto' };
     const data = buildEventShareCardData(normal, { cityName: 'Tepic' });
     expect(data.priceText).toBe('Precio no publicado');
     const html = renderToStaticMarkup(<EventInformation event={normal} T={T} />);
-    expect(html).toContain('Hora por confirmar');
+    expect(html).not.toContain('Hora por confirmar');
     expect(html).toContain('Precio no publicado');
   });
 });
