@@ -904,6 +904,28 @@ export function pushConfirmationSummary({ testSelf = false, title = "", body = "
   };
 }
 
+// Resumen del simulacro que muestra la confirmación propia antes de
+// enviar el escaneo de recordatorios. Igual que en el push manual
+// (#847), la confirmación nativa puede cancelarse sola en navegadores
+// móviles/nube y el escaneo nunca sale; el modal de CityMap congela
+// este resumen para revisarlo antes de confirmar.
+/* eslint-disable-next-line react-refresh/only-export-components */
+export function reminderScanConfirmationSummary(remPlan) {
+  const changeSummary = summarizeChangeAlerts(remPlan?.changes);
+  return {
+    today: remPlan?.today || "",
+    events: Number(remPlan?.events) || 0,
+    reminders: Number(remPlan?.reminders) || 0,
+    skipped: Number(remPlan?.skipped) || 0,
+    changeText: changeSummary
+      ? `${changeSummary.changedEvents} evento(s) favorito(s) con cambio para ${changeSummary.users} usuario(s)`
+      : "el escaneo de cambios en favoritos",
+    scanned: changeSummary?.scanned ?? null,
+    changed: changeSummary?.changed || [],
+    error: changeSummary?.error || null,
+  };
+}
+
 function PushTab({ T, onToast }) {
   // Cáscara clara fija (#F7F8F6): en oscuro esta sección se queda en paleta clara
   // local para no mezclar el texto claro del tema sobre fondo claro.
@@ -930,6 +952,10 @@ function PushTab({ T, onToast }) {
   // al abrirla para que el texto/audiencia confirmados sean los enviados.
   const [pendingSend, setPendingSend] = useState(null);
   const sendInFlightRef = useRef(false);
+  // Confirmación propia del escaneo de recordatorios: foto del
+  // simulacro confirmado, con guarda síncrona anti doble envío.
+  const [pendingReminders, setPendingReminders] = useState(null);
+  const remInFlightRef = useRef(false);
 
   // Load biz and events for search
   useEffect(() => {
@@ -1037,6 +1063,7 @@ function PushTab({ T, onToast }) {
   };
 
   const handleTestReminders = async () => {
+    if (remLoading || pendingReminders || remInFlightRef.current) return;
     setRemLoading(true);
     setRemError("");
     setRemSent(null);
@@ -1050,14 +1077,16 @@ function PushTab({ T, onToast }) {
     }
   };
 
-  const handleSendReminders = async () => {
-    if (!remPlan) return;
-    const changeSummary = summarizeChangeAlerts(remPlan.changes);
-    const changeText = changeSummary
-      ? `${changeSummary.changedEvents} evento(s) favorito(s) con cambio para ${changeSummary.users} usuario(s)`
-      : "el escaneo de cambios en favoritos";
-    const errorText = changeSummary?.error ? `\n\nOjo: el simulacro reportó un error en cambios: ${changeSummary.error}` : "";
-    if (!window.confirm(`Enviar el escaneo ahora?\n\nRecordatorios de hoy: ${remPlan.reminders || 0}.\nAlertas de cambio en favoritos: ${changeText}.\n\nTambién se guardan las fotos iniciales de favoritos sin foto previa, sin avisar.${errorText}`)) return;
+  // Solo abre la confirmación propia con el resumen del simulacro;
+  // el envío real ocurre en confirmSendReminders, sin window.confirm.
+  const handleSendReminders = () => {
+    if (!remPlan || remLoading || pendingReminders || remInFlightRef.current) return;
+    setPendingReminders(reminderScanConfirmationSummary(remPlan));
+  };
+
+  const confirmSendReminders = async () => {
+    if (!pendingReminders || remLoading || remInFlightRef.current) return;
+    remInFlightRef.current = true;
     setRemLoading(true);
     setRemError("");
     try {
@@ -1068,7 +1097,9 @@ function PushTab({ T, onToast }) {
       console.error(err);
       setRemError(err?.message || "Error al enviar los recordatorios");
     } finally {
+      remInFlightRef.current = false;
       setRemLoading(false);
+      setPendingReminders(null);
     }
   };
 
@@ -1239,7 +1270,7 @@ function PushTab({ T, onToast }) {
       <div style={{ borderTop: `1px solid ${LT.border}`, paddingTop: 16, display: "flex", flexDirection: "column", gap: 10 }}>
         <h3 className="text-lg" style={{ margin: 0, color: LT.text }}>Recordatorios de eventos</h3>
         <p className="text-sm" style={{ margin: 0, color: LT.sub }}>Avisa a quienes guardaron un evento que es hoy y también escanea cambios de fecha, lugar o precio en eventos favoritos. Primero corre el simulacro para ver ambos resúmenes sin mandar nada; después siempre puedes enviar el escaneo, aunque hoy no haya recordatorios.</p>
-        <button type="button" onClick={handleTestReminders} disabled={remLoading} style={{ padding: "12px 16px", borderRadius: 12, border: `1px solid ${LT.border}`, background: LT.white, color: LT.text, fontWeight: 700, cursor: remLoading ? "not-allowed" : "pointer", opacity: remLoading ? 0.7 : 1 }}>
+        <button type="button" onClick={handleTestReminders} disabled={remLoading || !!pendingReminders} style={{ padding: "12px 16px", borderRadius: 12, border: `1px solid ${LT.border}`, background: LT.white, color: LT.text, fontWeight: 700, cursor: remLoading || pendingReminders ? "not-allowed" : "pointer", opacity: remLoading || pendingReminders ? 0.7 : 1 }}>
           {remLoading ? "Calculando..." : "Probar recordatorios"}
         </button>
         {remError && <div style={{ padding: "12px 14px", borderRadius: 10, background: "#FEE2E2", color: "#991B1B", fontSize: 14, fontWeight: 600 }}>⚠️ {remError}</div>}
@@ -1256,7 +1287,7 @@ function PushTab({ T, onToast }) {
               ))}
             {renderChangeSummary(remPlan, false)}
             {!remSent && (
-              <button type="button" onClick={handleSendReminders} disabled={remLoading} style={{ background: T.green, color: T.dark ? "#18181B" : "#FFFFFF", padding: "12px 16px", borderRadius: 12, border: "none", fontWeight: 700, cursor: remLoading ? "not-allowed" : "pointer", opacity: remLoading ? 0.7 : 1 }}>
+              <button type="button" onClick={handleSendReminders} disabled={remLoading || !!pendingReminders} style={{ background: T.green, color: T.dark ? "#18181B" : "#FFFFFF", padding: "12px 16px", borderRadius: 12, border: "none", fontWeight: 700, cursor: remLoading || pendingReminders ? "not-allowed" : "pointer", opacity: remLoading || pendingReminders ? 0.7 : 1 }}>
                 {remLoading ? "Enviando..." : "Enviar escaneo ahora"}
               </button>
             )}
@@ -1272,6 +1303,77 @@ function PushTab({ T, onToast }) {
           </div>
         )}
       </div>
+
+      {pendingReminders && (
+        <div
+          role="presentation"
+          onClick={() => { if (!remLoading) setPendingReminders(null); }}
+          style={{ position: "fixed", inset: 0, zIndex: 100010, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "rgba(0,0,0,.55)", boxSizing: "border-box" }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admin-reminders-confirm-title"
+            aria-describedby="admin-reminders-confirm-summary"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => { if (e.key === "Escape" && !remLoading) setPendingReminders(null); }}
+            style={{ width: "100%", maxWidth: 440, maxHeight: "calc(100dvh - 40px)", overflowY: "auto", boxSizing: "border-box", borderRadius: 20, border: `1px solid ${T.dark ? "#3F3F46" : "#E4E4E7"}`, background: T.dark ? "#18181B" : "#FFFFFF", color: T.dark ? "#FAFAFA" : "#18181B", boxShadow: "0 24px 70px rgba(0,0,0,.35)", padding: 22, fontFamily: "inherit" }}
+          >
+            <h3 id="admin-reminders-confirm-title" className="text-lg" style={{ margin: "0 0 8px", fontWeight: 800 }}>
+              ¿Enviar el escaneo ahora?
+            </h3>
+            <p id="admin-reminders-confirm-summary" className="text-sm" style={{ margin: "0 0 16px", color: T.dark ? "#D4D4D8" : "#52525B", lineHeight: 1.45 }}>
+              Resumen del simulacro{pendingReminders.today ? ` de hoy ${pendingReminders.today}` : ""}: se envían los recordatorios y las alertas de cambio en favoritos, y se guardan las fotos iniciales de favoritos sin foto previa, sin avisar.
+            </p>
+            <div style={{ border: `1px solid ${T.dark ? "#3F3F46" : "#E4E4E7"}`, borderRadius: 14, padding: "14px 16px", background: T.dark ? "#27272A" : "#F4F4F5", display: "flex", flexDirection: "column", gap: 8 }}>
+              <div className="text-sm" style={{ lineHeight: 1.5 }}>
+                Recordatorios de hoy: <strong>{pendingReminders.reminders}</strong>
+                {pendingReminders.events ? ` · ${pendingReminders.events} evento(s)` : ""}
+                {pendingReminders.skipped ? ` · ${pendingReminders.skipped} omitido(s) por ya enviado(s)` : ""}
+              </div>
+              <div className="text-sm" style={{ lineHeight: 1.5 }}>
+                Alertas de cambio en favoritos: <strong>{pendingReminders.changeText}</strong>
+                {pendingReminders.scanned !== null ? ` · ${pendingReminders.scanned} evento(s) revisado(s)` : ""}
+              </div>
+              {pendingReminders.changed.map((item, i) => (
+                <div key={item.eventId || i} className="text-sm" style={{ color: T.dark ? "#E4E4E7" : "#3F3F46", lineHeight: 1.5, overflowWrap: "anywhere" }}>
+                  <strong>{item.title || "Evento favorito"}</strong>
+                  {Array.isArray(item.changed) && item.changed.length > 0 ? ` · cambió ${item.changed.join(", ")}` : ""}
+                  {` · ${Number(item.users) || 0} usuario(s)`}
+                  {item.body ? <div style={{ color: T.dark ? "#A1A1AA" : "#71717A" }}>{item.body}</div> : null}
+                </div>
+              ))}
+              <div className="text-xs" style={{ color: T.dark ? "#A1A1AA" : "#71717A", fontWeight: 700, lineHeight: 1.5 }}>
+                También se guardan las fotos iniciales de favoritos sin foto previa, sin avisar.
+              </div>
+              {pendingReminders.error && (
+                <div className="text-sm" style={{ color: T.dark ? "#FCA5A5" : "#991B1B", fontWeight: 700, lineHeight: 1.5 }}>
+                  ⚠️ Ojo: el simulacro reportó un error en cambios: {pendingReminders.error}
+                </div>
+              )}
+            </div>
+            <div style={{ display: "flex", gap: 10, marginTop: 18 }}>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setPendingReminders(null)}
+                disabled={remLoading}
+                style={{ flex: 1, padding: "13px 16px", borderRadius: 12, border: `1px solid ${T.dark ? "#52525B" : "#D4D4D8"}`, background: "transparent", color: T.dark ? "#FAFAFA" : "#18181B", fontWeight: 800, fontFamily: "inherit", cursor: remLoading ? "not-allowed" : "pointer", opacity: remLoading ? .55 : 1 }}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={confirmSendReminders}
+                disabled={remLoading}
+                style={{ flex: 1, padding: "13px 16px", borderRadius: 12, border: "none", background: T.dark ? "#FAFAFA" : "#18181B", color: T.dark ? "#18181B" : "#FFFFFF", fontWeight: 800, fontFamily: "inherit", cursor: remLoading ? "not-allowed" : "pointer", opacity: remLoading ? .65 : 1 }}
+              >
+                {remLoading ? "Enviando..." : "Sí, enviar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
