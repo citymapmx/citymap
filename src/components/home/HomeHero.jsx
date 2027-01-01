@@ -102,9 +102,10 @@ export default memo(function HomeHero({
   const dissolvingPhoto = hasBg && glassTopBar && !search;
 
   const heroRef = React.useRef(null);
-  // Año Nuevo 2027 A+B (31 dic 2026): fuegos suaves sobre el héroe la
-  // primera vez del día y confeti dorado al tocar el título de la
-  // ciudad o el logotipo. Temporal 31 dic–2 ene (fecha local); fuera
+  // Año Nuevo 2027 A+B (31 dic 2026): fuegos suaves y «¡Feliz Año
+  // Nuevo!» sobre el héroe cada vez que se entra al inicio durante
+  // estos días, y confeti dorado al tocar el título de la ciudad o
+  // el logotipo. Temporal 31 dic–2 ene (fecha local); fuera
   // de la ventana el toque no hace nada y no se pinta canvas.
   const newYearRef = React.useRef(null);
   const newYearActive = isNewYearCelebrationActive();
