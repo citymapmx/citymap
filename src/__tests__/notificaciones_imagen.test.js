@@ -86,9 +86,9 @@ describe('sb.notify: pasa la imagen al endpoint', () => {
 describe('imagen del aviso: cableado (fuente)', () => {
   it('el enviador manual del admin usa la imagen del negocio/evento destino cuando no hay subida manual', () => {
     const src = fs.readFileSync(new URL('../components/AdminPanel.jsx', import.meta.url), 'utf8');
-    expect(src).toContain('businessNotificationImage(selectedItem)');
-    expect(src).toContain('eventNotificationImage(selectedItem)');
-    expect(src).toContain('imageUrl: imgUrl || destImage');
+    expect(src).toContain('businessNotificationImage(pending.selectedItem)');
+    expect(src).toContain('eventNotificationImage(pending.selectedItem)');
+    expect(src).toContain('imageUrl: pending.imgUrl || destImage');
     expect(src).toContain('logo_url,banner_url,photos');
     expect(src).toContain('img_url,img');
   });
@@ -149,7 +149,7 @@ describe('imagen del aviso: payload APNs iOS', () => {
   });
   it('Admin: destino tour con su foto principal', () => {
     const admin = fs.readFileSync(new URL('../components/AdminPanel.jsx', import.meta.url), 'utf8');
-    expect(admin).toContain('experienceNotificationImage(selectedItem)');
+    expect(admin).toContain('experienceNotificationImage(pending.selectedItem)');
     expect(admin).toContain('sb.get("experiences", "?select=id,title,slug,city_slug,gallery');
     expect(admin).toContain('["tour", "Un tour"]');
   });
