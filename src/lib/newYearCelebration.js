@@ -18,12 +18,12 @@ export function isNewYearCelebrationActive(date = new Date()) {
   return ACTIVE_LOCAL_DATES.has(localDateKey(date));
 }
 
-// Fuegos (A): cada vez que se entra al inicio de ciudad durante la
-// ventana activa («perpetuo por estos días», Jonathan 31 dic 2026),
-// con el inicio en primer plano y sin «Reducir movimiento». No hay
-// marca diaria: el componente dispara una sola corrida por entrada
-// real (montaje o regreso de fondo a primer plano) y nunca en bucle.
-// El confeti al tocar (B) se puede repetir tocando título/logotipo.
+// Fuegos (A): bucle continuo mientras se está en el inicio de
+// ciudad durante la ventana activa («que no se detengan mientras
+// estás en el inicio», Jonathan 31 dic 2026), con el inicio en
+// primer plano y sin «Reducir movimiento». El componente pausa el
+// bucle al salir del inicio, en fondo y con el héroe fuera de
+// pantalla. El confeti al tocar (B) se repite tocando título/logotipo.
 export function shouldShowNewYearFireworks({
   date = new Date(),
   reducedMotion = false,

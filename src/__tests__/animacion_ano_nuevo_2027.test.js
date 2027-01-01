@@ -7,8 +7,9 @@ import {
 } from '../lib/newYearCelebration.js';
 
 // Animación Año Nuevo 2027 A+B (31 dic 2026, Jonathan): fuegos suaves
-// y «¡Feliz Año Nuevo!» sobre el héroe cada vez que se entra al inicio
-// durante estos días («perpetuo por estos días», sin límite diario) y
+// en bucle continuo mientras se está en el inicio durante estos días
+// («que no se detengan mientras estás en el inicio»), desde arriba
+// detrás de los controles, con «¡Feliz Año Nuevo!» visible suave, y
 // confeti dorado al tocar el título de la ciudad o el logotipo.
 // Temporal 31 dic 2026–2 ene 2027 en fecha local; luego se apaga sola.
 // Debe funcionar en claro y en oscuro.
@@ -76,14 +77,20 @@ describe('cableado en el héroe', () => {
     expect(celebration).toContain('aria-hidden="true"');
   });
 
-  it('sin marca diaria: una corrida por entrada real, nunca en bucle', () => {
+  it('bucle continuo en el inicio, sin marca diaria, con pausas', () => {
     expect(celebration).not.toContain('localStorage');
     expect(celebration).not.toContain('cg_new_year_2027_fireworks_date');
-    // Solo monta o regresa de fondo a primer plano; re-renders no
-    // relanzan y la limpieza cancela lo pendiente al salir.
+    // Bucle de estallidos mientras el inicio está en primer plano;
+    // la limpieza lo para al salir y pausa en fondo/fuera de pantalla.
+    expect(celebration).toContain('window.setInterval(burst, 1100)');
+    expect(celebration).toContain('window.clearInterval(loopTimerRef.current)');
+    expect(celebration).toContain('document.hidden');
+    expect(celebration).toContain('IntersectionObserver');
     expect(celebration).toContain('}, [active, isBackground]);');
-    expect(celebration).toContain('window.clearTimeout(greetingTimerRef.current)');
-    expect(celebration).not.toContain('setInterval');
+    // Estallidos desde arriba (zona de la barra superior).
+    expect(celebration).toContain('[0.38, 0.06]');
+    // Canvas detrás del contenido/controles del héroe.
+    expect(celebration).toContain('zIndex: 0');
   });
 
   it('dice «¡Feliz Año Nuevo!» con los fuegos, legible en claro y oscuro', () => {
@@ -93,7 +100,9 @@ describe('cableado en el héroe', () => {
     // el título de la ciudad y sin bloquear toques.
     expect(celebration).toContain("dark ? 'rgba(12,12,16,0.62)' : 'rgba(17,17,20,0.52)'");
     expect(celebration).toContain("color: '#FFD98A'");
-    expect(celebration).toContain('cgNewYearGreeting 3.6s');
+    // Visible suave todo el rato en el inicio, sin desvanecerse.
+    expect(celebration).toContain('cgNewYearGreetingPulse 2.6s ease-in-out 0.7s infinite');
+    expect(celebration).not.toContain('setTimeout(() => setGreeting(null), 3600)');
     expect(celebration.match(/pointerEvents: 'none'/g).length).toBeGreaterThanOrEqual(2);
   });
 
