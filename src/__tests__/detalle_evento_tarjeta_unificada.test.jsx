@@ -43,13 +43,14 @@ describe('ficha de evento lista con líneas', () => {
     expect(html).toContain('color:#A1A1AA');
     expect(html).toContain('#FA2D48');
   });
-  it('datos faltantes sin filas vacías; gratis y precio no publicado', () => {
+  it('datos faltantes sin filas vacías; gratis explícito y sin precio nada', () => {
     const onlyDesc = render({ description: 'Solo la descripción.' });
     expect(onlyDesc).toContain('Acerca del evento');
     expect(onlyDesc).not.toContain('Fecha y hora');
     expect(onlyDesc).not.toContain('>Lugar<');
     expect(render({ ...event, price_type: 'free', price: 0 })).toContain('Entrada gratuita');
-    expect(render({ ...event, price_type: undefined, price: undefined })).toContain('Precio no publicado');
+    expect(render({ ...event, price_type: undefined, price: undefined })).not.toContain('Precio no publicado');
+    expect(render({ ...event, price_type: undefined, price: undefined })).not.toContain('Entrada gratuita');
   });
   it('reproductor es tarjeta propia redondeada, sin unified', () => {
     expect(modalSrc).not.toContain('unified={Boolean(musicQuery)}');

@@ -3,7 +3,6 @@ import Icon from '../ui/Icon.jsx';
 import { getEventPrice, getEventLinks, splitDescription } from '../../lib/eventDetails.js';
 import { getEventCalendarUrl } from '../../lib/eventCalendar.js';
 import { isPrivateEvent } from '../../lib/privateEvents.js';
-import { isSportsEvent } from '../../lib/sportsEvent.js';
 import { countdownEvento } from '../../lib/countdownEvento.js';
 import { useTranslation } from '../../hooks/useTranslation.js';
 
@@ -49,7 +48,9 @@ export function EventTicketBar({ event, T, hideTickets = false, onShare = null }
   const links = getEventLinks(event);
   // Opción A (Jonathan, 16 dic 2026): en eventos gratuitos no hay
   // botón de entradas; las acciones útiles (Cómo llegar / Compartir)
-  // van en la tarjeta de datos.
+  // van en la tarjeta de datos. La CTA fija solo existe con enlace de
+  // boletos real (sin precio y sin enlace se oculta, 1 ene 2027; un
+  // precio de pago sin enlace no tiene destino que inventar).
   const showLinks = !hideTickets && links.length > 0 && !price?.free;
   // Etiqueta del botón de entradas según la boletera (misma lógica de
   // antes) y botón reutilizable: el primero va lleno y junto al de
@@ -89,8 +90,6 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
   const { t, lang } = useTranslation();
   const locale = lang === 'en' ? 'en-US' : 'es-MX';
   const price = getEventPrice(event);
-  const links = getEventLinks(event);
-  const showLinks = !hideTickets && links.length > 0 && !price?.free;
   // Fecha natural (Jonathan, 31 dic 2026): «Jueves 31 de diciembre»,
   // sin año cuando el evento es de este año; el año solo aparece si
   // es de otro año. En rangos, el fin repite año solo si cambia.
@@ -131,11 +130,10 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
   const addressWords = words(address);
   const venueInAddress = venueWords.length > 0 && addressWords.some((_, i) => venueWords.every((w, j) => addressWords[i + j] === w));
   const showVenueLine = Boolean(venue && !venueInAddress);
-  // Deportivo sin hora/precio (Jonathan, 13 dic 2026): no se pone
-  // nada — ni «Hora por confirmar» ni «Precio no publicado» — en
-  // ninguna superficie deportiva. Los eventos normales conservan R2.
-  const isSports = isSportsEvent(event);
-  const showPriceRow = Boolean(!hideTickets && !hidePriceRow && (price ? !(isPrivateEvent(event) && price.free) : !isPrivateEvent(event) && !isSports));
+  // Sin precio publicado no hay fila de precio (Jonathan, 1 ene 2027):
+  // ni «Precio no publicado» ni gratis inferido por ser en un bar.
+  // Solo gratis explícito o precio de pago real pintan la fila.
+  const showPriceRow = Boolean(!hideTickets && !hidePriceRow && price && !(isPrivateEvent(event) && price.free));
   // «Añadir a mi calendario»: enlace a Google Calendar con fecha, hora,
   // título y recinto reales del evento; null si la fecha no es válida.
   const calendarUrl = getEventCalendarUrl(event);
@@ -211,10 +209,7 @@ export default function EventInformation({ event, associatedBiz, T, hideTickets 
       </div>}
       {showPriceRow && <div style={rowStyle}>
         <Icon name="ticket" size={22} color={T.sub} style={iconStyle} />
-        {/* R2 (UX 26 nov 2026): sin precio publicado la fila dice
-            «Precio no publicado» — no es «gratis» ni falta de datos.
-            En deportivos la fila ni se pinta sin precio (13 dic 2026). */}
-        <div style={{ minWidth: 0, flex: 1 }}><p style={labelStyle}>{t("eventos_precio", "Precio")}</p><p style={valueStyle}>{price ? price.text : t("eventos_precio_no_publicado", "Precio no publicado")}</p></div>
+        <div style={{ minWidth: 0, flex: 1 }}><p style={labelStyle}>{t("eventos_precio", "Precio")}</p><p style={valueStyle}>{price.text}</p></div>
       </div>}
       {/* Botones Cómo llegar / Compartir en TODOS los eventos, también
           de pago y sin precio publicado (Jonathan, 16 dic 2026: en el

@@ -145,13 +145,13 @@ describe('sin hora/precio no se pone nada en superficies deportivas', () => {
     expect(html).not.toContain('Precio no publicado');
     expect(html).toContain('Estadio Nicolás Álvarez Ortega');
     const modal = read('../components/modals/EventDetailModal.jsx');
-    expect(modal).toContain('isSports ? null : t("eventos_precio_no_publicado"');
+    expect(modal).not.toContain('eventos_precio_no_publicado');
   });
 
   it('listado y carrusel: el deportivo omite hora/precio ausentes', () => {
     const listado = read('../views/EventsView.jsx');
     expect(listado).toContain('isSportsEvent(ev)');
-    expect(listado).toContain("const priceLabel = price ? price.text : (isSports ? ''");
+    expect(listado).toContain("const priceLabel = price ? price.text : '';");
     expect(listado).toContain("const timeLabel = timeText || (isSports ? ''");
     expect(listado).toContain('if (!priceLabel && !timeLabel) return null;');
     // El carrusel de inicio no pinta hora ni precio: solo el póster C.
@@ -208,13 +208,14 @@ describe('con hora/precio sí aparecen y los normales quedan intactos', () => {
     expect(html).toContain('$119');
   });
 
-  it('evento normal sin hora/precio conserva «Precio no publicado» sin «Hora por confirmar»', () => {
+  it('evento normal sin hora/precio tampoco pone «Precio no publicado» (1 ene 2027)', () => {
     const normal = { ...tigresSinDatos, title: 'Concierto en el estadio', event_category: 'Concierto' };
     const data = buildEventShareCardData(normal, { cityName: 'Tepic' });
-    expect(data.priceText).toBe('Precio no publicado');
+    expect(data.priceText).toBe('');
     const html = renderToStaticMarkup(<EventInformation event={normal} T={T} />);
     expect(html).not.toContain('Hora por confirmar');
-    expect(html).toContain('Precio no publicado');
+    expect(html).not.toContain('Precio no publicado');
+    expect(html).not.toContain('Entrada gratuita');
   });
 });
 

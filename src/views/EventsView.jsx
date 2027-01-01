@@ -565,9 +565,9 @@ export default function EventsView({ isBackground } = {}) {
                         {/* R1+R2 (UX 26 nov 2026): la tarjeta ya no es solo
                             foto — título, lugar, hora y precio debajo, para
                             hojear la cartelera sin abrir ficha por ficha.
-                            Sin precio publicado: «Precio no publicado» (el
-                            evento sigue fuera de los filtros de precio, como
-                            antes); sin hora: «Hora por confirmar».
+                            Sin precio publicado no se pone nada de precio
+                            (Jonathan, 1 ene 2027; el evento sigue fuera de
+                            los filtros de precio); sin hora: «Hora por confirmar».
                             Deportivo (Jonathan, 13 dic 2026): sin hora o
                             sin precio no se pone nada de eso; la línea
                             lleva solo lo que sí hay y si no hay ninguno
@@ -577,7 +577,7 @@ export default function EventsView({ isBackground } = {}) {
                           {ev.venue_name && <div style={{ marginTop: 3, fontSize: 12.5, color: T.sub, lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ev.venue_name}</div>}
                           {(() => {
                             const isSports = isSportsEvent(ev);
-                            const priceLabel = price ? price.text : (isSports ? '' : t("eventos_precio_no_publicado", "Precio no publicado"));
+                            const priceLabel = price ? price.text : '';
                             const timeLabel = timeText || (isSports ? '' : t("eventos_hora_por_confirmar", "Hora por confirmar"));
                             if (!priceLabel && !timeLabel) return null;
                             return (

@@ -233,19 +233,18 @@ describe('tarjeta para compartir el evento: datos reales', () => {
     expect(d.priceKind).toBe('paid');
   });
 
-  it('gratis → «Entrada gratuita»; sin precio publicado → «Precio no publicado» (R2, UX 26 nov 2026)', () => {
+  it('gratis explícito → «Entrada gratuita»; sin precio publicado → nada (1 ene 2027)', () => {
     const free = buildEventShareCardData(
       { ...CONCIERTO, price: '0', price_type: 'gratis' },
       { cityName: 'Guadalajara' },
     );
     expect(free.priceText).toBe('Entrada gratuita');
     expect(free.priceKind).toBe('free');
-    // Sin precio se dice: «sin precio» no es «gratis» (R2 reemplaza
-    // la regla de PR #153, que no mencionaba nada).
+    // Sin precio no se menciona nada ni se infiere gratis.
     const unknown = buildEventShareCardData(EXPOSICION, {
       cityName: 'Puerto Vallarta',
     });
-    expect(unknown.priceText).toBe('Precio no publicado');
+    expect(unknown.priceText).toBe('');
     expect(unknown.priceKind).toBe('none');
   });
 
@@ -359,14 +358,13 @@ describe('tarjeta para compartir el evento: geometría (vista previa = PNG)', ()
       EVENT_SHARE_CARD_FORMATS.story,
     );
     expect(fest.pill?.text).toBe('Boletos desde $1200 MXN');
-    // Exposición y feria caen a festival por defecto: también llevan
-    // píldora de precio. Sin precio publicado dice «Precio no
-    // publicado» (R2).
+    // Exposición y feria caen a festival por defecto. Sin precio
+    // publicado no hay píldora (1 ene 2027).
     const expo = computeEventShareCardLayout(
       buildEventShareCardData(EXPOSICION, { cityName: 'Puerto Vallarta' }),
       EVENT_SHARE_CARD_FORMATS.story,
     );
-    expect(expo.pill?.text).toBe('Precio no publicado');
+    expect(expo.pill).toBeNull();
     const feria = computeEventShareCardLayout(
       buildEventShareCardData(FERIA, { cityName: 'Guadalajara' }),
       EVENT_SHARE_CARD_FORMATS.story,
@@ -381,7 +379,7 @@ describe('tarjeta para compartir el evento: geometría (vista previa = PNG)', ()
       ),
       EVENT_SHARE_CARD_FORMATS.story,
     );
-    expect(gastro.pill?.text).toBe('Precio no publicado');
+    expect(gastro.pill).toBeNull();
     const conf = computeEventShareCardLayout(
       buildEventShareCardData(
         { ...CONCIERTO, event_category: 'Conferencia ' },
@@ -460,8 +458,8 @@ describe('tarjeta para compartir el evento: la plantilla se renderiza (vista pre
   });
 });
 
-describe('tarjeta para compartir el evento: sin precio se lee «Precio no publicado» (R2, UX 26 nov 2026)', () => {
-  it('sin precio: la geometría lleva la píldora «Precio no publicado» en cualquier formato y estilo', () => {
+describe('tarjeta para compartir el evento: sin precio no se menciona (1 ene 2027)', () => {
+  it('sin precio: la geometría no lleva píldora en ningún formato', () => {
     for (const format of [EVENT_SHARE_CARD_FORMATS.story, EVENT_SHARE_CARD_FORMATS.post]) {
       // Festival sin precio (Expo Tattoo y Eslabón).
       for (const ev of [EXPOSICION, ESLABON]) {
@@ -469,7 +467,7 @@ describe('tarjeta para compartir el evento: sin precio se lee «Precio no public
           buildEventShareCardData(ev, { cityName: 'Guadalajara' }),
           format,
         );
-        expect(geo.pill?.text).toBe('Precio no publicado');
+        expect(geo.pill).toBeNull();
       }
     }
     // Con precio y gratis la píldora sigue como antes.
@@ -488,14 +486,14 @@ describe('tarjeta para compartir el evento: sin precio se lee «Precio no public
     expect(free.pill?.text).toBe('Entrada gratuita');
   });
 
-  it('la plantilla sin precio pinta «Precio no publicado», no otro precio', () => {
+  it('la plantilla sin precio no pinta precio alguno', () => {
     for (const format of [EVENT_SHARE_CARD_FORMATS.story, EVENT_SHARE_CARD_FORMATS.post]) {
       for (const ev of [EXPOSICION, ESLABON]) {
         const d = buildEventShareCardData(ev, { cityName: 'Guadalajara' });
         const html = renderToStaticMarkup(
           <EventShareCardTemplate data={d} format={format} />,
         );
-        expect(html).toContain('Precio no publicado');
+        expect(html).not.toContain('Precio no publicado');
         expect(html).not.toContain('Precio mínimo');
         expect(html).not.toContain('Boletos desde');
         expect(html).not.toContain('Entrada gratuita');
@@ -943,13 +941,12 @@ describe('tarjeta para compartir el evento: Post sin categoría (11 nov 2026)', 
     const post = computeEventShareCardLayout(d, EVENT_SHARE_CARD_FORMATS.post);
     const L = EVENT_SHARE_CARD_LAYOUT.post;
     expect(post.chip).toBeNull();
-    // Sin precio, la píldora «Precio no publicado» también quita
-    // espacio a la foto (R2): pillGap + alto de píldora.
-    expect(post.pill?.text).toBe('Precio no publicado');
-    const pillBlockH = L.pillGap + L.pillSize + L.pillPadY * 2;
+    // Sin precio no hay píldora: ese espacio también es foto.
+    expect(post.pill).toBeNull();
+    const pillBlockH = 0;
     expect(post.photo.h).toBeGreaterThan(L.photoMinH);
     // Sin chip ni subtítulo en Post, todo el espacio libre es foto:
-    // la foto mide la tarjeta menos logo, título, información, píldora y pie.
+    // la foto mide la tarjeta menos logo, título, información y pie.
     const titleBlockH =
       post.title.lines.length * post.title.size * L.titleLineH;
     const infoBlockH = post.info.length * L.infoSize * L.infoLineH;
