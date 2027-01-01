@@ -7,15 +7,18 @@ import {
 } from '../../lib/newYearCelebration.js';
 
 // Animación temporal de Año Nuevo 2027 (31 dic 2026, A+B de Jonathan):
-// A) fuegos artificiales suaves y «¡Feliz Año Nuevo!» sobre el héroe
-//    cada vez que se entra al inicio durante estos días («perpetuo
-//    por estos días», sin límite diario), unos segundos y se van solos.
+// A) fuegos artificiales suaves en BUCLE CONTINUO mientras se está en
+//    el inicio de ciudad durante estos días («que no se detengan
+//    mientras estás en el inicio»), desde arriba —zona de la barra
+//    superior y héroe completo, detrás de los controles— con
+//    «¡Feliz Año Nuevo!» visible suave. Pausa al salir del inicio,
+//    al bajar el héroe de pantalla y con la pestaña/app en fondo.
 // B) confeti dorado al tocar el título de la ciudad o el logotipo.
 // Activa del 31 dic 2026 al 2 ene 2027 (fecha local) y luego se apaga
 // sola. Canvas propio sin librerías, pocas partículas y DPR acotado
 // para el Motorola; pointer-events none (nunca tapa ni bloquea
 // toques), contraste en claro y oscuro, y respeta «Reducir
-// movimiento» (sin fuegos/confeti; el saludo se muestra quieto).
+// movimiento» (sin bucle ni confeti; el saludo se muestra quieto).
 
 const FIREWORK_COLORS = ['#F6C453', '#FFD98A', '#FA2D48', '#38BDF8', '#A78BFA', '#34D399'];
 const CONFETTI_COLORS = ['#F6C453', '#FFD98A', '#D9A441', '#FFF3C4'];
@@ -32,7 +35,8 @@ const NewYearCelebration = forwardRef(function NewYearCelebration(
   const particlesRef = useRef([]);
   const rafRef = useRef(0);
   const timersRef = useRef([]);
-  const greetingTimerRef = useRef(0);
+  const loopTimerRef = useRef(0);
+  const heroVisibleRef = useRef(true);
   const [greeting, setGreeting] = useState(null);
   const darkRef = useRef(dark);
   darkRef.current = dark;
@@ -178,42 +182,66 @@ const NewYearCelebration = forwardRef(function NewYearCelebration(
     },
   }));
 
-  // A: fuegos y saludo en CADA entrada real al inicio durante la
-  // ventana activa, sin marca diaria. Una sola corrida por entrada:
-  // el efecto solo corre al montar o al pasar de fondo (keep-alive)
-  // a primer plano; los re-renders no lo relanzan porque las
-  // dependencias no cambian, y la limpieza cancela temporizadores
-  // pendientes si se sale antes de que terminen. Nada en bucle.
+  // A: fuegos en bucle continuo mientras el inicio está en primer
+  // plano durante la ventana activa, y saludo visible suave todo ese
+  // rato. El bucle pausa solo: al salir del inicio (isBackground /
+  // desmontaje se limpia el intervalo), con la pestaña en fondo
+  // (document.hidden) y cuando el héroe baja de pantalla al hacer
+  // scroll (IntersectionObserver sobre el canvas). Estallidos desde
+  // arriba (y chica, zona de la barra superior) hasta media altura
+  // del héroe, alternando lados; ~1 estallido por segundo con vida
+  // corta mantiene pocas partículas vivas en gama baja.
   useEffect(() => {
     if (!active || isBackground) return undefined;
     const reducedMotion = prefersReducedMotion();
-    // Saludo con los fuegos; con «Reducir movimiento» va quieto.
+    // Saludo visible mientras se está en el inicio; con «Reducir
+    // movimiento» va quieto y sin bucle.
     setGreeting({ run: Date.now(), reducedMotion });
-    greetingTimerRef.current = window.setTimeout(() => setGreeting(null), 3600);
-    if (shouldShowNewYearFireworks({ reducedMotion, isBackground })) {
-      const bursts = [
-        [120, 0.24, 0.30],
-        [820, 0.76, 0.22],
-        [1520, 0.50, 0.38],
-      ];
-      timersRef.current = bursts.map(([delay, x, y]) => (
-        window.setTimeout(() => spawnFirework(x, y), delay)
-      ));
+    if (!shouldShowNewYearFireworks({ reducedMotion, isBackground })) {
+      return () => setGreeting(null);
     }
+    const canvas = canvasRef.current;
+    let observer = null;
+    if (canvas && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver((entries) => {
+        heroVisibleRef.current = entries.some((entry) => entry.isIntersecting);
+      }, { threshold: 0.05 });
+      observer.observe(canvas);
+    }
+    const spots = [
+      [0.22, 0.10], [0.78, 0.08], [0.50, 0.18],
+      [0.16, 0.30], [0.84, 0.28], [0.38, 0.06], [0.64, 0.36],
+    ];
+    let spotIndex = 0;
+    const burst = () => {
+      if (document.hidden || !heroVisibleRef.current) return;
+      const [x, y] = spots[spotIndex % spots.length];
+      spotIndex += 1;
+      spawnFirework(x, y);
+    };
+    // Arranque inmediato con dos estallidos y luego bucle continuo.
+    timersRef.current = [
+      window.setTimeout(burst, 120),
+      window.setTimeout(burst, 620),
+    ];
+    loopTimerRef.current = window.setInterval(burst, 1100);
     return () => {
       timersRef.current.forEach((timer) => window.clearTimeout(timer));
       timersRef.current = [];
-      window.clearTimeout(greetingTimerRef.current);
+      window.clearInterval(loopTimerRef.current);
+      loopTimerRef.current = 0;
+      observer?.disconnect();
       setGreeting(null);
     };
-    // spawnFirework es estable en la práctica (refs); solo debe correr
-    // al entrar a primer plano dentro de la ventana activa.
+    // spawnFirework es estable en la práctica (refs); el bucle solo
+    // debe arrancar/parar al entrar o salir de primer plano dentro
+    // de la ventana activa.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, isBackground]);
 
   useEffect(() => () => {
     timersRef.current.forEach((timer) => window.clearTimeout(timer));
-    window.clearTimeout(greetingTimerRef.current);
+    window.clearInterval(loopTimerRef.current);
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     particlesRef.current = [];
   }, []);
@@ -227,11 +255,15 @@ const NewYearCelebration = forwardRef(function NewYearCelebration(
         aria-hidden="true"
         data-new-year-celebration="2027"
         style={{
+          // Desde arriba del todo (zona de la barra superior) y
+          // detrás del contenido/controles del héroe (zIndex 1):
+          // los fuegos se ven alrededor y a través del cristal de
+          // la barra, sin tapar título, buscador ni botones.
           position: 'absolute',
           inset: 0,
           width: '100%',
           height: '100%',
-          zIndex: 2,
+          zIndex: 0,
           pointerEvents: 'none',
         }}
       />
@@ -240,9 +272,11 @@ const NewYearCelebration = forwardRef(function NewYearCelebration(
           <style>{`
             @keyframes cgNewYearGreeting {
               0% { opacity: 0; transform: translate(-50%, 10px) scale(0.96); }
-              16% { opacity: 1; transform: translate(-50%, 0) scale(1); }
-              78% { opacity: 1; transform: translate(-50%, 0) scale(1); }
-              100% { opacity: 0; transform: translate(-50%, -8px) scale(0.98); }
+              100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            }
+            @keyframes cgNewYearGreetingPulse {
+              0%, 100% { transform: translate(-50%, 0) scale(1); }
+              50% { transform: translate(-50%, 0) scale(1.03); }
             }
           `}</style>
           <div
@@ -272,9 +306,12 @@ const NewYearCelebration = forwardRef(function NewYearCelebration(
               lineHeight: 1.15,
               textShadow: '0 2px 12px rgba(0,0,0,0.65)',
               boxShadow: '0 6px 24px rgba(0,0,0,0.28)',
+              // Visible suave todo el rato en el inicio: entra una
+              // vez y pulsa despacio, sin desvanecerse ni tapar el
+              // título de la ciudad.
               animation: greeting.reducedMotion
                 ? undefined
-                : 'cgNewYearGreeting 3.6s ease-in-out forwards',
+                : 'cgNewYearGreeting 0.7s ease-out, cgNewYearGreetingPulse 2.6s ease-in-out 0.7s infinite',
             }}
           >
             ¡Feliz Año Nuevo!
