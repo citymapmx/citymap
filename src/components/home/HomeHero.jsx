@@ -12,6 +12,8 @@ import MiniRouletteWheel from './MiniRouletteWheel.jsx';
 import { getHeroGreeting } from '../../lib/heroGreeting.js';
 import { hasHomeTopBar, HOME_TOP_BAR_HEIGHT } from '../../lib/homeTopBar.js';
 import WeatherWidget from './WeatherWidget.jsx';
+import NewYearCelebration from './NewYearCelebration.jsx';
+import { isNewYearCelebrationActive } from '../../lib/newYearCelebration.js';
 import useTimeStore from '../../store/useTimeStore.js';
 
 // Icono de línea de cada categoría del inicio, variante A (4 dic 2026,
@@ -100,6 +102,20 @@ export default memo(function HomeHero({
   const dissolvingPhoto = hasBg && glassTopBar && !search;
 
   const heroRef = React.useRef(null);
+  // Año Nuevo 2027 A+B (31 dic 2026): fuegos suaves sobre el héroe la
+  // primera vez del día y confeti dorado al tocar el título de la
+  // ciudad o el logotipo. Temporal 31 dic–2 ene (fecha local); fuera
+  // de la ventana el toque no hace nada y no se pinta canvas.
+  const newYearRef = React.useRef(null);
+  const newYearActive = isNewYearCelebrationActive();
+  const celebrateNewYear = (event) => {
+    if (!newYearActive) return;
+    const rect = heroRef.current?.getBoundingClientRect();
+    newYearRef.current?.celebrate(
+      rect ? event.clientX - rect.left : undefined,
+      rect ? event.clientY - rect.top : undefined,
+    );
+  };
   const bgImgRef = React.useRef(null);
   const bgDriftRef = React.useRef(null);
   const contentRef = React.useRef(null);
@@ -255,7 +271,7 @@ export default memo(function HomeHero({
                   el del hero solo sale cuando no hay barra, para
                   no duplicarlo. */}
               {!glassTopBar && (
-              <div style={{ marginBottom: 4 }}>
+              <div onClick={celebrateNewYear} style={{ marginBottom: 4, cursor: newYearActive ? "pointer" : undefined }}>
                 <img 
                   src="/citymap.mx.png" 
                   alt="CityMap" 
@@ -291,7 +307,7 @@ export default memo(function HomeHero({
                   panel): saludo blanco con sombra oscura fuerte y
                   Buscador y categorías
                   intactos; sin foto no aplica la sombra. */}
-              <h1 className="text-focus-in" style={{ fontFamily: "'Montserrat', sans-serif", fontSize: dissolvingPhoto ? "clamp(26px, 7vw, 30px)" : "clamp(22px, 5.5vw, 28px)", fontWeight: 800, lineHeight: dissolvingPhoto ? 1.08 : 1.1, margin: 0, letterSpacing: "-0.5px", color: (dark || hasBg) ? "#fff" : T.text, textShadow: dissolvingPhoto ? "0 2px 14px rgba(0,0,0,0.75), 0 1px 3px rgba(0,0,0,0.8)" : undefined }}>
+              <h1 className="text-focus-in" onClick={celebrateNewYear} style={{ cursor: newYearActive ? "pointer" : undefined,  fontFamily: "'Montserrat', sans-serif", fontSize: dissolvingPhoto ? "clamp(26px, 7vw, 30px)" : "clamp(22px, 5.5vw, 28px)", fontWeight: 800, lineHeight: dissolvingPhoto ? 1.08 : 1.1, margin: 0, letterSpacing: "-0.5px", color: (dark || hasBg) ? "#fff" : T.text, textShadow: dissolvingPhoto ? "0 2px 14px rgba(0,0,0,0.75), 0 1px 3px rgba(0,0,0,0.8)" : undefined }}>
                 {greeting} <span className={hasBg ? undefined : "animated-city"}>{cityName}</span>
 
               </h1>
@@ -415,6 +431,7 @@ export default memo(function HomeHero({
         </div>
 
       </div>
+      <NewYearCelebration ref={newYearRef} dark={dark} isBackground={isBackground} />
     </div>
 
     {/* Categorías debajo de la foto — variante 12 «Google Maps · Chips
