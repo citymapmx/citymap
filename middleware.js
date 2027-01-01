@@ -339,14 +339,14 @@ export default async function middleware(request) {
     if (ogRes.ok || ogRes.status === 404) {
       const html = await ogRes.text();
       // /login es página de acceso: se sirve con 200 pero no se indexa.
-      const robotsTag = ogRes.status === 404 || ogUrl.searchParams.get('vista') === 'login' || ogUrl.searchParams.get('vista') === 'mipanel'
+      const robotsTag = ogRes.status === 404 || ['cuenta','favoritos','admin','admin_notifs','user_notifs','lealtad','wallet','scan','manage','stats','mipanel','login'].includes(ogUrl.searchParams.get('vista'))
         ? 'noindex'
         : 'index, follow, max-image-preview:large';
       return new Response(html, {
         status: ogRes.status,
         headers: {
           'content-type': 'text/html; charset=utf-8',
-          'cache-control': 'public, s-maxage=86400, stale-while-revalidate=86400',
+          'cache-control': 'public, s-maxage=3600, stale-while-revalidate=86400',
           'x-og-served': '1',
           'x-robots-tag': robotsTag
         }

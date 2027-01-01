@@ -136,7 +136,7 @@ describe('og.js: hreflang y canonical de menú para bots', () => {
     records.cities = [{ slug: 'tepic', name: 'Tepic', country_code: 'mx', bg_image: null }];
     records.businesses = [{
       id: 'b1', slug: 'tepic-pangea', name: 'Pangea', city_slug: 'tepic',
-      category: 'restaurantes', plan: 'elite', photos: [], rating: 5, review_count: 1,
+      status: 'approved', category: 'restaurantes', plan: 'elite', photos: [], rating: 5, review_count: 1,
     }];
     const html = await ogHtml('/api/og?b=pangea&city=tepic&menu=true&_bot=1');
     expect(html).toContain('<link rel="canonical" href="https://citymap.mx/tepic/pangea/menu"/>');
@@ -153,7 +153,7 @@ describe('og.js: hreflang y canonical de menú para bots', () => {
     records.cities = [{ slug: 'tepic', name: 'Tepic', country_code: 'mx', bg_image: null }];
     records.businesses = [{
       id: 'b1', slug: 'tepic-pangea', name: 'Pangea', city_slug: 'tepic',
-      category: 'restaurantes', plan: 'elite', photos: [],
+      status: 'approved', category: 'restaurantes', plan: 'elite', photos: [],
     }];
     const html = await ogHtml('/api/og?b=pangea&city=tepic&_bot=1');
     expect(html).toContain('<link rel="canonical" href="https://citymap.mx/tepic/pangea"/>');
@@ -164,7 +164,7 @@ describe('og.js: hreflang y canonical de menú para bots', () => {
     records.cities = [{ slug: 'new-york', name: 'Nueva York', country_code: 'us', bg_image: null }];
     records.businesses = [{
       id: 'b2', slug: 'katz-s-delicatessen', name: "Katz's Delicatessen", city_slug: 'new-york',
-      category: 'restaurantes', plan: 'fideliza', photos: [],
+      status: 'approved', category: 'restaurantes', plan: 'fideliza', photos: [],
     }];
     const html = await ogHtml('/api/og?b=katz-s-delicatessen&city=new-york&menu=true&_bot=1', 'www.citymap.world');
     expect(html).toContain('<link rel="canonical" href="https://www.citymap.world/us/new-york/katz-s-delicatessen/menu"/>');
@@ -179,10 +179,10 @@ describe('sitemap: /menu solo con plan de menú y filas en store_categories', ()
     { id: 'c2', slug: 'madrid', name: 'Madrid', country_code: 'es', created_at: '2026-06-03T05:13:19Z' },
   ];
   const businesses = [
-    { id: 'con-menu', slug: 'tepic-pangea', city_slug: 'tepic', category: 'restaurantes', plan: 'elite', name: 'Pangea', photos: [], updated_at: '2026-12-01T08:00:00Z' },
-    { id: 'free-con-filas', slug: 'tepic-gratis', city_slug: 'tepic', category: 'restaurantes', plan: 'free', name: 'Gratis', photos: [], updated_at: '2026-12-01T08:00:00Z' },
-    { id: 'elite-sin-filas', slug: 'tepic-sinmenu', city_slug: 'tepic', category: 'restaurantes', plan: 'elite', name: 'Sin Menú', photos: [], updated_at: '2026-12-01T08:00:00Z' },
-    { id: 'madrid-menu', slug: 'casa-madrid', city_slug: 'madrid', category: 'restaurantes', plan: 'fideliza', name: 'Casa Madrid', photos: [], updated_at: '2026-12-01T08:00:00Z' },
+    { id: 'con-menu', slug: 'tepic-pangea', city_slug: 'tepic', status: 'approved', category: 'restaurantes', plan: 'elite', name: 'Pangea', photos: [], updated_at: '2026-12-01T08:00:00Z' },
+    { id: 'free-con-filas', slug: 'tepic-gratis', city_slug: 'tepic', status: 'approved', category: 'restaurantes', plan: 'free', name: 'Gratis', photos: [], updated_at: '2026-12-01T08:00:00Z' },
+    { id: 'elite-sin-filas', slug: 'tepic-sinmenu', city_slug: 'tepic', status: 'approved', category: 'restaurantes', plan: 'elite', name: 'Sin Menú', photos: [], updated_at: '2026-12-01T08:00:00Z' },
+    { id: 'madrid-menu', slug: 'casa-madrid', city_slug: 'madrid', status: 'approved', category: 'restaurantes', plan: 'fideliza', name: 'Casa Madrid', photos: [], updated_at: '2026-12-01T08:00:00Z' },
   ];
   const store_categories = [
     { business_id: 'con-menu' }, { business_id: 'con-menu' },

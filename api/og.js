@@ -33,6 +33,55 @@ function esc(s = "") {
   return String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 }
 
+// Texto seguro para snippet/schema/cuerpo del prerender: la base guarda
+// descripciones con markdown o HTML crudo (SEO-08) y eso salía literal
+// en Google («## El corazón…», «<h2><span…»). Se limpia sin inventar
+// contenido y se corta en frase o palabra, nunca a media palabra.
+function cleanSeoText(value = "", maxLength = 0) {
+  let text = String(value || "")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+    .replace(/^\s*>\s?/gm, "")
+    .replace(/[*_`~]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (maxLength > 0 && text.length > maxLength) {
+    const cut = text.slice(0, maxLength + 1);
+    const sentence = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+    if (sentence >= Math.floor(maxLength * 0.55)) text = cut.slice(0, sentence + 1).trim();
+    else {
+      const word = cut.lastIndexOf(" ");
+      text = `${cut.slice(0, word > 0 ? word : maxLength).trim()}…`;
+    }
+  }
+  return text;
+}
+
+// Nombre visible desde slug solo como respaldo: todas las palabras y
+// conectores en minúscula («Ciudad de Mexico», «Los Cabos»). El nombre
+// real con acentos viene de cities.name cuando la base lo trae.
+function cityNameFromSlug(slug = "") {
+  const connectors = new Set(["de", "del", "la", "las", "los", "y"]);
+  return String(slug || "").split("-").filter(Boolean).map((word, index) => (
+    index > 0 && connectors.has(word.toLowerCase())
+      ? word.toLowerCase()
+      : word.charAt(0).toUpperCase() + word.slice(1)
+  )).join(" ");
+}
+
+const PRIVATE_VISTAS = new Set([
+  "cuenta", "favoritos", "admin", "admin_notifs", "user_notifs",
+  "lealtad", "wallet", "scan", "manage", "stats", "mipanel", "login",
+]);
+
 const CAT_SEO = {
   "restaurantes": { title: "Los Mejores Restaurantes en {city} — Horarios y Reseñas", desc: "Encuentra los mejores restaurantes en {city}. Consulta menús, horarios, ubicaciones y reseñas de clientes. ¡Descubre dónde comer hoy!", label: "Restaurantes" },
   "cafe":         { title: "Las Mejores Cafeterías en {city} — Menús y Horarios", desc: "Descubre las mejores cafeterías en {city}. Coffee shops, postres, ambiente y horarios actualizados. Tu próximo café favorito te espera.", label: "Cafeterías" },
@@ -215,7 +264,7 @@ async function getListing(city, category, origin, cityPath) {
       const slug = String(business.slug || business.id).replace(new RegExp(`^${city}-`), '');
       const photo = photoList(business.photos)[0];
       const image = (typeof photo === 'string' ? photo : photo?.url) || business.logo_url;
-      return `<li><article><h3><a href="${esc(origin + cityPath + '/' + slug)}">${esc(business.name)}</a></h3>${/^https?:\/\//i.test(image || '') ? `<img src="${esc(image)}" alt="${esc(business.name)} en ${esc(city.replace(/-/g, ' '))}" loading="lazy" style="max-width:100%;height:auto" />` : ''}${business.description ? `<p>${esc(business.description.slice(0, 300))}</p>` : ''}</article></li>`;
+      return `<li><article><h3><a href="${esc(origin + cityPath + '/' + slug)}">${esc(business.name)}</a></h3>${/^https?:\/\//i.test(image || '') ? `<img src="${esc(image)}" alt="${esc(business.name)} en ${esc(city.replace(/-/g, ' '))}" loading="lazy" style="max-width:100%;height:auto" />` : ''}${business.description ? `<p>${esc(cleanSeoText(business.description, 300))}</p>` : ''}</article></li>`;
     }).join('')}</ul></section>`;
   } catch { return ''; }
 }
@@ -491,15 +540,9 @@ async function getBiz(id, city) {
     );
     if (!r.ok) return null;
     let d = await r.json();
-    if (!d?.[0] && !isUUID && !q.startsWith("id=")) {
-      const searchName = id.split("-").join("%25");
-      const cityFilter = (city && !RESERVED_SLUGS.has(city.toLowerCase())) ? `&city_slug=eq.${encodeURIComponent(city)}` : "";
-      r = await fetch(
-        `${SUPABASE_URL}/rest/v1/businesses?name=ilike.*${searchName}*${cityFilter}&select=id,slug,name,tagline,description,address,rating,review_count,category,photos,city_slug,schedule,lat,lng,plan,status`,
-        { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}` } }
-      );
-      if (r.ok) d = await r.json();
-    }
+    // SEO-05: slug exacto para bots. La coincidencia difusa por nombre
+    // devolvía otra ficha con 200 (p. ej. /evento/guadalajara); un slug
+    // que no existe debe ser 404, no un negocio parecido.
     return d?.[0] || null;
   } catch {
     return null;
@@ -528,14 +571,7 @@ async function getEv(id, city) {
     );
     if (!r.ok) return null;
     let d = await r.json();
-    if (!d?.[0] && !isUUID && !q.startsWith("id=")) {
-      const searchName = id.split("-").join("%25");
-      r = await fetch(
-        `${SUPABASE_URL}/rest/v1/events?title=ilike.*${searchName}*&select=id,slug,title,description,date,time,end_date,end_time,price,price_type,website,status,venue_name,venue_address,lat,lng,img_url,img,event_category,city_slug,visibility,active`,
-        { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}` } }
-      );
-      if (r.ok) d = await r.json();
-    }
+    // SEO-05: slug exacto para bots (ver getBiz).
     return d?.[0] || null;
   } catch {
     return null;
@@ -557,7 +593,7 @@ async function getExp(id, city) {
     }
     
     let r = await fetch(
-      `${SUPABASE_URL}/rest/v1/experiences?slug=ilike.*${encodeURIComponent(id)}*&select=id,slug,title,description,gallery,city_slug,activity_type,price,duration,booking_config,status,active&limit=1`,
+      `${SUPABASE_URL}/rest/v1/experiences?slug=eq.${encodeURIComponent(id)}&select=id,slug,title,description,gallery,city_slug,activity_type,price,duration,booking_config,status,active&limit=1`,
       { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}` } }
     );
     if (r.ok) {
@@ -565,15 +601,6 @@ async function getExp(id, city) {
       if (d?.[0]) return d[0];
     }
     
-    const searchName = id.replace(/-/g, '%25');
-    r = await fetch(
-      `${SUPABASE_URL}/rest/v1/experiences?title=ilike.*${searchName}*&select=id,slug,title,description,gallery,city_slug,activity_type,price,duration,booking_config,status,active&limit=1`,
-      { headers: { apikey: SUPABASE_ANON, Authorization: `Bearer ${SUPABASE_ANON}` } }
-    );
-    if (r.ok) {
-      let d = await r.json();
-      return d?.[0] || null;
-    }
     return null;
   } catch {
     return null;
@@ -678,7 +705,7 @@ ${homeCityLinks}
       status: 200,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=86400",
+        "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
       },
     });
   }
@@ -767,7 +794,7 @@ ${categoryLinks}
       status: 200,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=86400",
+        "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
       },
     });
   }
@@ -777,7 +804,7 @@ ${categoryLinks}
     let title = SITE_NAME;
     let desc = "Descubre tu ciudad.";
     let img = cityBgImage || `${BASE_URL}/og-image.png`;
-    const cityName = city ? (city.charAt(0).toUpperCase() + city.slice(1).replace(/-/g, " ")) : "";
+    const cityName = city ? (cityDbName || cityNameFromSlug(city)) : "";
     // Sin caso propio, la canónica es la ruta de la vista (/about, /cuenta…):
     // nunca una URL con ?vista=, que Google no debe indexar.
     let canonicalUrl = `${BASE_URL}/${esc(vista)}`;
@@ -819,10 +846,12 @@ ${categoryLinks}
       title = `Mis Favoritos — ${SITE_NAME}`;
       desc = `Guarda y organiza tus lugares y planes favoritos en ${SITE_NAME}.`;
       canonicalUrl = `${BASE_URL}/favoritos`;
+      robotsMeta = `<meta name="robots" content="noindex"/>`;
     } else if (vista === "cuenta") {
       title = `Mi Cuenta — ${SITE_NAME}`;
       desc = `Gestiona tu perfil, reseñas y membresías en ${SITE_NAME}.`;
       canonicalUrl = `${BASE_URL}/cuenta`;
+      robotsMeta = `<meta name="robots" content="noindex"/>`;
     } else if (vista === "tours") {
       canonicalUrl = `${BASE_URL}/tours`;
       title = `Tours en Tokio, Kioto, París, Madrid, Nueva York, Guadalajara y más | ${SITE_NAME}`;
@@ -839,6 +868,25 @@ ${categoryLinks}
       const faqItems = negociosFaqItems(faq5);
       schemaJson = `<script type="application/ld+json">${JSON.stringify(faqPage(faqItems))}</script>`;
       bodyExtra = negociosBody(faq5) + await getNegociosExamples(BASE_URL);
+    } else if (vista === "precios") {
+      canonicalUrl = `${BASE_URL}/precios`;
+      title = `Planes y precios para negocios — ${SITE_NAME}`;
+      desc = `Conoce los planes de CityMap para negocios: menú interactivo, presencia en la página web y la aplicación, y herramientas para recibir pedidos y reservaciones.`;
+    } else if (PRIVATE_VISTAS.has(vista)) {
+      // SEO-07: cuenta, favoritos, admin, lealtad, wallet y demás
+      // pantallas personales no se indexan, aunque respondan 200 para
+      // que el enlace abra la app. Título propio, nunca el genérico.
+      const privateTitles = {
+        cuenta: "Mi Cuenta", favoritos: "Mis Favoritos", admin: "Administración",
+        admin_notifs: "Notificaciones de administración", user_notifs: "Mis notificaciones",
+        lealtad: "Tarjeta de lealtad", wallet: "Mi Wallet", scan: "Escanear",
+        manage: "Administrar negocio", stats: "Estadísticas", mipanel: "Panel de administración",
+        login: "Iniciar sesión",
+      };
+      canonicalUrl = `${BASE_URL}/${vista}`;
+      title = `${privateTitles[vista] || "CityMap"} — ${SITE_NAME}`;
+      desc = `Pantalla privada de ${SITE_NAME}.`;
+      robotsMeta = `<meta name="robots" content="noindex"/>`;
     } else if (vista === "mipanel") {
       // Panel de administración del negocio en sesión: privado, noindex.
       canonicalUrl = `${BASE_URL}/mipanel`;
@@ -970,11 +1018,11 @@ ${bodyExtra}
 
     const vistaHeaders = {
       "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=86400",
+      "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
     };
     // /login se sirve con 200 pero no se indexa (también en la cabecera,
     // porque el middleware construye su propia respuesta y no la hereda).
-    if (vista === "login" || vista === "mipanel") vistaHeaders["X-Robots-Tag"] = "noindex";
+    if (PRIVATE_VISTAS.has(vista)) vistaHeaders["X-Robots-Tag"] = "noindex";
     return new Response(html, {
       status: 200,
       headers: vistaHeaders,
@@ -985,10 +1033,12 @@ ${bodyExtra}
   let bizData = null, evData = null, expData = null;
   let bizCanonicalUrl = "", isMenuPage = false;
   let bizGoogleRating = null;
+  let bizCityData = { country_code: "mx", name: null, state: null };
+  let bizCountry = "mx";
 
   if (id) {
     if (CAT_SEO[id]) {
-      const cityName = (city || "tu ciudad").charAt(0).toUpperCase() + (city || "tu ciudad").slice(1).replace("-", " ");
+      const cityName = cityDbName || cityNameFromSlug(city || "tu-ciudad");
       const catInfo = CAT_SEO[id];
       const title = catInfo.title.replace(/\{city\}/g, cityName) + ` | ${SITE_NAME}`;
       const desc = catInfo.desc.replace(/\{city\}/g, cityName);
@@ -1013,7 +1063,7 @@ ${bodyExtra}
         status: 200,
         headers: {
           "Content-Type": "text/html; charset=utf-8",
-          "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=86400",
+          "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
         },
       });
     }
@@ -1029,7 +1079,7 @@ ${bodyExtra}
       const listing = await getListing(city, catValue, BASE_URL, specificCityPath);
       const real = listing.includes("<article") || (await isRealCategory(catValue));
       if (real) {
-        const cityName = (city || "tu ciudad").charAt(0).toUpperCase() + (city || "tu ciudad").slice(1).replace("-", " ");
+        const cityName = cityDbName || cityNameFromSlug(city || "tu-ciudad");
         const label = catValue.split(" ").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
         const title = `${label} en ${cityName} | ${SITE_NAME}`;
         const desc = `Descubre ${label} en ${cityName}. Horarios, ubicaciones y reseñas en ${SITE_NAME}.`;
@@ -1047,7 +1097,7 @@ ${bodyExtra}
           status: 200,
           headers: {
             "Content-Type": "text/html; charset=utf-8",
-            "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=86400",
+            "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
           },
         });
       }
@@ -1060,7 +1110,8 @@ ${bodyExtra}
     bizData = biz;
     const isMenu = searchParams.get("menu") === "true";
     const bizCity = biz.city_slug || city || "";
-    cityNameFormat = bizCity ? (bizCity.charAt(0).toUpperCase() + bizCity.slice(1).replace("-", " ")) : "";
+    bizCityData = await getCityData(bizCity);
+    cityNameFormat = bizCity ? (bizCityData.name || cityNameFromSlug(bizCity)) : "";
     
     const isFood = biz.category === "restaurantes" || biz.category === "cafe";
     name = isMenu 
@@ -1069,7 +1120,7 @@ ${bodyExtra}
       
     desc = isMenu 
       ? `Descubre el menú completo de ${esc(biz.name)} en ${esc(cityNameFormat)}. Conoce sus platillos, precios y haz tu pedido fácilmente.` 
-      : esc(biz.tagline || biz.description?.slice(0, 160) || `Descubre ${biz.name} en ${SITE_NAME}`);
+      : esc(cleanSeoText(biz.tagline || biz.description, 160) || `Descubre ${biz.name} en ${SITE_NAME}`);
       
     const rawImg = biz.photos?.[0]?.url || "";
     img = esc(rawImg || `${BASE_URL}/og-image.png`);
@@ -1079,8 +1130,11 @@ ${bodyExtra}
     // (misma regla que la ficha); si no, el conteo propio de CityMap.
     // Las reseñas guardadas no se tocan: esto solo cambia el número
     // que se muestra al compartir.
-    let ratingValue = biz.rating;
-    let reviewCountValue = biz.review_count;
+    // SEO-02: el snippet solo promete la calificación real de Google.
+    // El 5.0 interno de 1 reseña que la ficha trata con cautela no va
+    // en description/OG/Twitter ni en el cuerpo del prerender.
+    let ratingValue = null;
+    let reviewCountValue = null;
     let ratingSourceGoogle = false;
     if (businessShowsGoogleRating(biz)) {
       const g = await getGoogleRating(biz.id);
@@ -1094,7 +1148,7 @@ ${bodyExtra}
       }
     }
     const stars = ratingValue ? `⭐ ${ratingValue} · ` : "";
-    const reviewInfo = reviewCountValue ? `${reviewCountValue} reseñas${ratingSourceGoogle ? " en Google" : ""}` : "";
+    const reviewInfo = reviewCountValue ? `${reviewCountValue} reseña${Number(reviewCountValue) === 1 ? "" : "s"}${ratingSourceGoogle ? " en Google" : ""}` : "";
     
     fullDesc = isMenu 
       ? desc 
@@ -1105,7 +1159,7 @@ ${bodyExtra}
       bizSlug = bizSlug.substring(bizCity.length + 1);
     }
     
-    const { country_code: bizCountry } = await getCityData(bizCity);
+    bizCountry = bizCityData.country_code;
     const specificCityPath = isWorld ? `/${bizCountry}/${bizCity}` : `/${bizCity}`;
     bizCityPath = specificCityPath;
     bizCanonicalUrl = bizCity ? `${BASE_URL}${specificCityPath}/${esc(bizSlug)}` : BASE_URL;
@@ -1127,7 +1181,7 @@ ${bodyExtra}
     }
     evData = ev;
     name = esc(ev.title);
-    desc = esc(ev.description?.slice(0, 160) || `Evento en ${SITE_NAME}`);
+    desc = esc(cleanSeoText(ev.description, 160) || `Evento en ${SITE_NAME}`);
     img = esc(ev.img_url || ev.img || `${BASE_URL}/og-image.png`);
     category = esc(ev.event_category || "");
     let dStr = "";
@@ -1145,7 +1199,7 @@ ${bodyExtra}
     }
     expData = exp;
     name = esc(exp.title);
-    desc = esc(exp.description?.slice(0, 160) || `Artículo en Revista ${SITE_NAME}`);
+    desc = esc(cleanSeoText(exp.description, 160) || `Artículo en Revista ${SITE_NAME}`);
     const gallery = Array.isArray(exp.gallery) ? exp.gallery : [];
     img = esc(gallery[0] || `${BASE_URL}/og-image.png`);
     category = esc(exp.activity_type || "Revista");
@@ -1169,12 +1223,19 @@ ${bodyExtra}
       "url": bizCanonicalUrl || canonicalUrl,
       // Si no hay descripción ni tagline en base, texto real con nombre y
       // ciudad (nunca vacío, nunca inventado).
-      "description": bizData.description || bizData.tagline
+      "description": cleanSeoText(bizData.description || bizData.tagline)
         || businessDescriptionFallback(bizData.name, cityNameFormat),
     };
     if (isMenuPage) schema.hasMenu = canonicalUrl;
     if (bizData.photos?.[0]?.url) schema.image = bizData.photos[0].url;
-    if (bizData.address) schema.address = { "@type": "PostalAddress", "streetAddress": bizData.address };
+    if (bizData.address || cityNameFormat) {
+      schema.address = { "@type": "PostalAddress" };
+      if (bizData.address) schema.address.streetAddress = bizData.address;
+      if (cityNameFormat) schema.address.addressLocality = cityNameFormat;
+      const bizState = bizCityData.state ? String(bizCityData.state).split(";")[0].trim() : "";
+      if (bizState) schema.address.addressRegion = bizState;
+      if (bizCountry) schema.address.addressCountry = String(bizCountry).toUpperCase();
+    }
     if (bizGoogleRating) {
       schema.aggregateRating = {
         "@type": "AggregateRating",
@@ -1228,7 +1289,7 @@ ${bodyExtra}
       "@type": "Event",
       "name": evData.title,
       "url": canonicalUrl,
-      "description": evData.description || "",
+      "description": cleanSeoText(evData.description),
       "eventStatus": eventStatusUrl(evData.status),
       "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
     };
@@ -1237,29 +1298,33 @@ ${bodyExtra}
     const end = eventEndDate(evData, tz);
     if (end) schema.endDate = end;
     if (evData.img_url || evData.img) schema.image = evData.img_url || evData.img;
-    if (evData.venue_name) {
-      schema.location = { "@type": "Place", "name": evData.venue_name };
-      if (evData.venue_address) {
-        schema.location.address = { "@type": "PostalAddress", "streetAddress": evData.venue_address };
-      }
-      if (evData.lat && evData.lng) {
-        schema.location.geo = { "@type": "GeoCoordinates", "latitude": parseFloat(evData.lat), "longitude": parseFloat(evData.lng) };
-      }
-    }
-    // Oferta con el precio mínimo publicado en base (nunca inventado) y
-    // el enlace real de boletos; sin precio publicado no hay offers.
-    // performer/organizer no existen como columnas en la base: se omiten.
     const offer = eventOffer(evData);
     if (offer) schema.offers = offer;
     const evCity = String(evData.city_slug || "").split(",")[0];
-    const evCityName = evCity
-      ? evCity.charAt(0).toUpperCase() + evCity.slice(1).replace(/-/g, " ")
-      : "";
+    const evCityData = await getCityData(evCity);
+    const evCityName = evCity ? (evCityData.name || cityNameFromSlug(evCity)) : "";
+    // Location completo para Google (Search Console marcaba falta de
+    // «location»): Place siempre que haya recinto, dirección o ciudad,
+    // con PostalAddress localidad/región/país reales de cities y geo
+    // solo si las coordenadas son números válidos. Nada inventado.
+    if (evData.venue_name || evData.venue_address || evCityName) {
+      schema.location = { "@type": "Place", "name": evData.venue_name || evData.venue_address || evCityName };
+      const address = { "@type": "PostalAddress" };
+      if (evData.venue_address) address.streetAddress = evData.venue_address;
+      if (evCityName) address.addressLocality = evCityName;
+      const evState = evCityData.state ? String(evCityData.state).split(";")[0].trim() : "";
+      if (evState) address.addressRegion = evState;
+      if (evCityData.country_code) address.addressCountry = String(evCityData.country_code).toUpperCase();
+      if (Object.keys(address).length > 1) schema.location.address = address;
+      const lat = Number(evData.lat);
+      const lng = Number(evData.lng);
+      if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
+        schema.location.geo = { "@type": "GeoCoordinates", "latitude": lat, "longitude": lng };
+      }
+    }
     const evNodes = [schema];
     if (evCity) {
-      // En .world la ciudad del evento lleva su prefijo de país
-      // (/fr/paris), igual que en el resto de las migas de pan.
-      const { country_code: evCityCountry } = await getCityData(evCity);
+      const evCityCountry = evCityData.country_code;
       const evCityPath = isWorld ? `/${evCityCountry}/${evCity}` : `/${evCity}`;
       evNodes.push(breadcrumbList([
         { name: "Inicio", item: BASE_URL },
@@ -1282,7 +1347,7 @@ ${bodyExtra}
         "@type": "TouristAttraction",
         "name": expData.title,
         "url": canonicalUrl,
-        "description": expData.description || "",
+        "description": cleanSeoText(expData.description),
         "image": expImage ? [expImage] : []
       }]),
       {
@@ -1318,10 +1383,10 @@ ${bodyExtra}
 
     if (bizData.category) bodyContent += `<p><strong>Categoría:</strong> ${esc(bizData.category)}</p>`;
     if (bizData.address) bodyContent += `<p><strong>Dirección:</strong> ${esc(bizData.address)}</p>`;
-    if (bizData.rating) bodyContent += `<p><strong>Calificación:</strong> ${bizData.rating}/5${bizData.review_count ? ` (${bizData.review_count} reseña${Number(bizData.review_count) === 1 ? '' : 's'})` : ""}</p>`;
-    if (bizData.description) bodyContent += `<p>${esc(bizData.description)}</p>`;
+    if (bizGoogleRating) bodyContent += `<p><strong>Calificación en Google:</strong> ${bizGoogleRating.rating}/5 (${bizGoogleRating.count} reseña${Number(bizGoogleRating.count) === 1 ? '' : 's'})</p>`;
+    if (bizData.description) bodyContent += `<p>${esc(cleanSeoText(bizData.description))}</p>`;
     if (bizData.city_slug) {
-      const cityName = bizData.city_slug.charAt(0).toUpperCase() + bizData.city_slug.slice(1).replace("-", " ");
+      const cityName = cityNameFormat || cityNameFromSlug(bizData.city_slug);
       bodyContent += `<p><strong>Ciudad:</strong> ${esc(cityName)}</p>`;
     }
     bodyContent += `<a href="${linkHref}">Ver ${name} en ${SITE_NAME}</a>`;
@@ -1335,7 +1400,7 @@ ${bodyExtra}
     if (evData.date) bodyContent += `<p><strong>Fecha:</strong> ${new Date(evData.date).toLocaleDateString("es-MX", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</p>`;
     if (evData.venue_name) bodyContent += `<p><strong>Lugar:</strong> ${esc(evData.venue_name)}</p>`;
     if (evData.event_category) bodyContent += `<p><strong>Categoría:</strong> ${esc(evData.event_category)}</p>`;
-    if (evData.description) bodyContent += `<p>${esc(evData.description)}</p>`;
+    if (evData.description) bodyContent += `<p>${esc(cleanSeoText(evData.description))}</p>`;
     bodyContent += `<a href="${linkHref}">Ver evento en ${SITE_NAME}</a>`;
   } else if (expData) {
     // Moneda del precio según la ciudad del tour (USD fuera de México,
@@ -1354,7 +1419,7 @@ ${bodyExtra}
     if (expData.activity_type) bodyContent += `<p><strong>Categoría:</strong> ${esc(expData.activity_type)}</p>`;
     if (expData.activity_type === 'Tour' && Number(expData.price) > 0) bodyContent += `<p><strong>Precio desde:</strong> $${Number(expData.price).toLocaleString('es-MX')} ${expBodyCurrency}</p>`;
     if (expData.activity_type === 'Tour' && expData.duration) bodyContent += `<p><strong>Duración:</strong> ${esc(expData.duration)}</p>`;
-    if (expData.description) bodyContent += `<p>${esc(expData.description)}</p>`;
+    if (expData.description) bodyContent += `<p>${esc(cleanSeoText(expData.description))}</p>`;
     bodyContent += `<a href="${linkHref}">Ver experiencia en ${SITE_NAME}</a>`;
   }
 
@@ -1398,7 +1463,7 @@ ${bodyContent}
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=86400",
+      "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
       "X-Robots-Tag": "index, follow, max-image-preview:large",
     },
   });

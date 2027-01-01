@@ -113,7 +113,7 @@ describe('og ficha de negocio: la descripción compartida muestra la calificaci�
     schedule: null,
     lat: null,
     lng: null,
-    plan: 'fideliza',
+    plan: 'fideliza', status: 'approved',
     ...over,
   });
   const cacheRow = { rating: 4.8, review_count: 6 };
@@ -147,17 +147,17 @@ describe('og ficha de negocio: la descripción compartida muestra la calificaci�
     expect(desc).not.toContain('⭐ 5 · 1 reseñas');
   });
 
-  it('sin caché vigente usa el conteo interno de CityMap', async () => {
+  it('sin caché vigente omite el rating interno 5 · 1 (SEO-02)', async () => {
     vi.stubGlobal('fetch', stubFetch(bizRow(), null));
     const desc = await getOgDescription();
-    expect(desc).toContain('⭐ 5 · 1 reseñas');
-    expect(desc).not.toContain('en Google');
+    expect(desc).not.toContain('⭐');
+    expect(desc).not.toContain('1 reseña');
   });
 
-  it('en plan gratuito no usa el caché aunque haya fila vigente', async () => {
+  it('en plan gratuito no usa el caché ni promete el rating interno', async () => {
     vi.stubGlobal('fetch', stubFetch(bizRow({ plan: 'free' }), cacheRow));
     const desc = await getOgDescription();
-    expect(desc).toContain('⭐ 5 · 1 reseñas');
+    expect(desc).not.toContain('⭐');
     expect(desc).not.toContain('en Google');
   });
 
