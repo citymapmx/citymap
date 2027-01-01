@@ -42,13 +42,12 @@ describe('barra de navegación: cristal claro en modo claro', () => {
   });
 
   it('iconos y etiquetas en claro: activa #18181B, inactiva #71717A', () => {
-    expect(navSrc).toContain('const foreground = isHome ? "#FFFFFF" : isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#A1A1AA" : "#71717A");');
-    expect(navSrc).toContain('color={foreground}');
-    expect(navSrc).toContain('color: foreground');
+    expect(navSrc).toContain('color={isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#A1A1AA" : "#71717A")}');
+    expect(navSrc).toContain('color: isActive ? (dark ? "#FAFAFA" : "#18181B") : (dark ? "#A1A1AA" : "#71717A")');
   });
 
   it('la activa lleva pastilla chip de la preview B en ambos modos', () => {
-    expect(navSrc).toContain('background: isHome ? HOME_BUTTON_BACKGROUND : isActive ? (dark ? "#3F3F46" : "#E4E4E7") : "none"');
+    expect(navSrc).toContain('background: isActive ? (dark ? "#3F3F46" : "#E4E4E7") : "none"');
     expect(navSrc).toContain('borderRadius: 12');
     expect(navSrc).not.toContain('bottomnav-dot');
   });
