@@ -3,8 +3,6 @@
 // 2027 según la fecha LOCAL del usuario; después se apaga sola sin
 // necesidad de otro despliegue.
 
-export const NEW_YEAR_FIREWORKS_STORAGE_KEY = 'cg_new_year_2027_fireworks_date';
-
 const ACTIVE_LOCAL_DATES = new Set(['2026-12-31', '2027-01-01', '2027-01-02']);
 
 // Clave de día en hora local (no UTC): el 31 a las 11 p. m. en Mazatlán
@@ -20,16 +18,17 @@ export function isNewYearCelebrationActive(date = new Date()) {
   return ACTIVE_LOCAL_DATES.has(localDateKey(date));
 }
 
-// Fuegos (A): solo la primera vez del día, con el inicio en primer
-// plano y sin «Reducir movimiento». El confeti al tocar (B) no usa
-// esta regla: se puede repetir tocando el título o el logotipo.
+// Fuegos (A): cada vez que se entra al inicio de ciudad durante la
+// ventana activa («perpetuo por estos días», Jonathan 31 dic 2026),
+// con el inicio en primer plano y sin «Reducir movimiento». No hay
+// marca diaria: el componente dispara una sola corrida por entrada
+// real (montaje o regreso de fondo a primer plano) y nunca en bucle.
+// El confeti al tocar (B) se puede repetir tocando título/logotipo.
 export function shouldShowNewYearFireworks({
   date = new Date(),
-  lastShownDate = null,
   reducedMotion = false,
   isBackground = false,
 } = {}) {
   if (reducedMotion || isBackground) return false;
-  if (!isNewYearCelebrationActive(date)) return false;
-  return lastShownDate !== localDateKey(date);
+  return isNewYearCelebrationActive(date);
 }

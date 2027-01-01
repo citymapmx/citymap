@@ -1,19 +1,21 @@
-import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import React, {
+  forwardRef, useEffect, useImperativeHandle, useRef, useState,
+} from 'react';
 import {
-  NEW_YEAR_FIREWORKS_STORAGE_KEY,
   isNewYearCelebrationActive,
-  localDateKey,
   shouldShowNewYearFireworks,
 } from '../../lib/newYearCelebration.js';
 
 // Animación temporal de Año Nuevo 2027 (31 dic 2026, A+B de Jonathan):
-// A) fuegos artificiales suaves sobre el héroe al entrar, solo la
-//    primera vez del día, unos segundos y desaparecen solos.
+// A) fuegos artificiales suaves y «¡Feliz Año Nuevo!» sobre el héroe
+//    cada vez que se entra al inicio durante estos días («perpetuo
+//    por estos días», sin límite diario), unos segundos y se van solos.
 // B) confeti dorado al tocar el título de la ciudad o el logotipo.
 // Activa del 31 dic 2026 al 2 ene 2027 (fecha local) y luego se apaga
 // sola. Canvas propio sin librerías, pocas partículas y DPR acotado
 // para el Motorola; pointer-events none (nunca tapa ni bloquea
-// toques) y respeta «Reducir movimiento» en A y en B.
+// toques), contraste en claro y oscuro, y respeta «Reducir
+// movimiento» (sin fuegos/confeti; el saludo se muestra quieto).
 
 const FIREWORK_COLORS = ['#F6C453', '#FFD98A', '#FA2D48', '#38BDF8', '#A78BFA', '#34D399'];
 const CONFETTI_COLORS = ['#F6C453', '#FFD98A', '#D9A441', '#FFF3C4'];
@@ -30,6 +32,8 @@ const NewYearCelebration = forwardRef(function NewYearCelebration(
   const particlesRef = useRef([]);
   const rafRef = useRef(0);
   const timersRef = useRef([]);
+  const greetingTimerRef = useRef(0);
+  const [greeting, setGreeting] = useState(null);
   const darkRef = useRef(dark);
   darkRef.current = dark;
   const active = isNewYearCelebrationActive();
@@ -174,37 +178,33 @@ const NewYearCelebration = forwardRef(function NewYearCelebration(
     },
   }));
 
-  // A: fuegos al entrar, solo primera vez del día. Si el inicio nace
-  // en fondo (keep-alive) espera a pasar a primer plano; la marca del
-  // día se guarda antes de animar para no repetir al navegar.
+  // A: fuegos y saludo en CADA entrada real al inicio durante la
+  // ventana activa, sin marca diaria. Una sola corrida por entrada:
+  // el efecto solo corre al montar o al pasar de fondo (keep-alive)
+  // a primer plano; los re-renders no lo relanzan porque las
+  // dependencias no cambian, y la limpieza cancela temporizadores
+  // pendientes si se sale antes de que terminen. Nada en bucle.
   useEffect(() => {
     if (!active || isBackground) return undefined;
-    let lastShownDate = null;
-    try {
-      lastShownDate = window.localStorage.getItem(NEW_YEAR_FIREWORKS_STORAGE_KEY);
-    } catch {
-      // Sin almacenamiento (modo privado estricto) se anima igual una
-      // vez por montaje; el guard de abajo evita repetir en la sesión.
+    const reducedMotion = prefersReducedMotion();
+    // Saludo con los fuegos; con «Reducir movimiento» va quieto.
+    setGreeting({ run: Date.now(), reducedMotion });
+    greetingTimerRef.current = window.setTimeout(() => setGreeting(null), 3600);
+    if (shouldShowNewYearFireworks({ reducedMotion, isBackground })) {
+      const bursts = [
+        [120, 0.24, 0.30],
+        [820, 0.76, 0.22],
+        [1520, 0.50, 0.38],
+      ];
+      timersRef.current = bursts.map(([delay, x, y]) => (
+        window.setTimeout(() => spawnFirework(x, y), delay)
+      ));
     }
-    if (!shouldShowNewYearFireworks({
-      lastShownDate,
-      reducedMotion: prefersReducedMotion(),
-      isBackground,
-    })) return undefined;
-    try {
-      window.localStorage.setItem(NEW_YEAR_FIREWORKS_STORAGE_KEY, localDateKey());
-    } catch { /* ver arriba */ }
-    const bursts = [
-      [120, 0.24, 0.30],
-      [820, 0.76, 0.22],
-      [1520, 0.50, 0.38],
-    ];
-    timersRef.current = bursts.map(([delay, x, y]) => (
-      window.setTimeout(() => spawnFirework(x, y), delay)
-    ));
     return () => {
       timersRef.current.forEach((timer) => window.clearTimeout(timer));
       timersRef.current = [];
+      window.clearTimeout(greetingTimerRef.current);
+      setGreeting(null);
     };
     // spawnFirework es estable en la práctica (refs); solo debe correr
     // al entrar a primer plano dentro de la ventana activa.
@@ -213,6 +213,7 @@ const NewYearCelebration = forwardRef(function NewYearCelebration(
 
   useEffect(() => () => {
     timersRef.current.forEach((timer) => window.clearTimeout(timer));
+    window.clearTimeout(greetingTimerRef.current);
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     particlesRef.current = [];
   }, []);
@@ -220,19 +221,67 @@ const NewYearCelebration = forwardRef(function NewYearCelebration(
   if (!active) return null;
 
   return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
-      data-new-year-celebration="2027"
-      style={{
-        position: 'absolute',
-        inset: 0,
-        width: '100%',
-        height: '100%',
-        zIndex: 2,
-        pointerEvents: 'none',
-      }}
-    />
+    <>
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        data-new-year-celebration="2027"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          zIndex: 2,
+          pointerEvents: 'none',
+        }}
+      />
+      {greeting && (
+        <>
+          <style>{`
+            @keyframes cgNewYearGreeting {
+              0% { opacity: 0; transform: translate(-50%, 10px) scale(0.96); }
+              16% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+              78% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+              100% { opacity: 0; transform: translate(-50%, -8px) scale(0.98); }
+            }
+          `}</style>
+          <div
+            key={greeting.run}
+            aria-hidden="true"
+            data-new-year-greeting="2027"
+            style={{
+              position: 'absolute',
+              top: 'calc(env(safe-area-inset-top, 0px) + 60px)',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 3,
+              pointerEvents: 'none',
+              whiteSpace: 'nowrap',
+              padding: '8px 18px',
+              borderRadius: 999,
+              // Píldora oscura suave con borde y texto dorados: se lee
+              // igual en claro y en oscuro, con o sin foto de ciudad,
+              // sin tapar el título (va arriba, bajo la barra).
+              background: dark ? 'rgba(12,12,16,0.62)' : 'rgba(17,17,20,0.52)',
+              border: '1px solid rgba(246,196,83,0.65)',
+              color: '#FFD98A',
+              fontFamily: "'Montserrat', sans-serif",
+              fontSize: 'clamp(21px, 6vw, 28px)',
+              fontWeight: 800,
+              letterSpacing: '0.2px',
+              lineHeight: 1.15,
+              textShadow: '0 2px 12px rgba(0,0,0,0.65)',
+              boxShadow: '0 6px 24px rgba(0,0,0,0.28)',
+              animation: greeting.reducedMotion
+                ? undefined
+                : 'cgNewYearGreeting 3.6s ease-in-out forwards',
+            }}
+          >
+            ¡Feliz Año Nuevo!
+          </div>
+        </>
+      )}
+    </>
   );
 });
 
