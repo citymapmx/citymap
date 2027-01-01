@@ -17,8 +17,9 @@ import {
 // evento + alerta si cambia fecha, lugar o precio). Si la cierra no
 // vuelve en 7 días. Al crear cuenta o iniciar sesión, el evento
 // queda en favoritos automáticamente (App consume la clave pendiente
-// cuando aparece la sesión). Crear cuenta lleva el rojo-rosa del
-// reproductor de Apple Music con texto blanco (Jonathan, 31 dic 2026).
+// cuando aparece la sesión). La casita en su círculo y Crear cuenta
+// llevan el rojo-rosa del reproductor de Apple Music con blanco
+// (Jonathan, 31 dic 2026: era en esta tarjeta, no en la barra).
 export default function EventAccountInviteCard() {
   const selectedEvent = useUIStore((s) => s.selectedEvent);
   const dark = useUIStore((s) => s.dark);
@@ -102,10 +103,11 @@ export default function EventAccountInviteCard() {
         </button>
         <div style={{
           width: 56, height: 56, margin: '0 auto 14px', borderRadius: '50%',
-          background: dark ? 'rgba(255,255,255,0.08)' : '#F4F4F5',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', color: T.text,
+          background: 'linear-gradient(135deg, #FA2D48 0%, #FC3C44 100%)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#FFFFFF',
+          boxShadow: '0 8px 20px rgba(250,45,72,0.35)',
         }}>
-          <Icon name="bell" size={26} />
+          <Icon name="home" size={27} color="#FFFFFF" sw={2.2} />
         </div>
         <h2 style={{ margin: '0 0 8px', fontSize: 21, fontWeight: 800, lineHeight: 1.2 }}>
           No te pierdas este evento
