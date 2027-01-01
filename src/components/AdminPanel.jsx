@@ -883,6 +883,27 @@ export async function callRecordatorios(dry) {
   return data;
 }
 
+// Resumen que muestra la confirmación propia antes de enviar un push
+// manual. La confirmación nativa del navegador puede cancelarse sola en
+// algunos navegadores móviles/nube y dejar el formulario sin enviar; este
+// resumen congela audiencia y texto para revisarlos en el modal de CityMap.
+/* eslint-disable-next-line react-refresh/only-export-components */
+export function pushConfirmationSummary({ testSelf = false, title = "", body = "", targetCity = "", cities = [], deepLinkType = "none", selectedItem = null } = {}) {
+  const cityName = cities.find((city) => city.slug === targetCity)?.name || targetCity;
+  return {
+    audience: testSelf
+      ? "Solo los dispositivos vinculados a tu cuenta de administrador"
+      : targetCity
+        ? `Dispositivos suscritos en ${cityName}`
+        : "Todos los dispositivos suscritos, en todas las ciudades",
+    title: testSelf ? title || "Prueba de CityMap" : title,
+    body: testSelf ? body || "Si recibiste este aviso, tu dispositivo está recibiendo notificaciones." : body,
+    destination: deepLinkType === "none"
+      ? "Solo la app"
+      : selectedItem?.name || selectedItem?.title || "Destino seleccionado",
+  };
+}
+
 function PushTab({ T, onToast }) {
   // Cáscara clara fija (#F7F8F6): en oscuro esta sección se queda en paleta clara
   // local para no mezclar el texto claro del tema sobre fondo claro.
@@ -905,6 +926,10 @@ function PushTab({ T, onToast }) {
   const [remPlan, setRemPlan] = useState(null);
   const [remSent, setRemSent] = useState(null);
   const [remError, setRemError] = useState("");
+  // Confirmación propia del push manual: guarda una foto del formulario
+  // al abrirla para que el texto/audiencia confirmados sean los enviados.
+  const [pendingSend, setPendingSend] = useState(null);
+  const sendInFlightRef = useRef(false);
 
   // Load biz and events for search
   useEffect(() => {
@@ -939,55 +964,75 @@ function PushTab({ T, onToast }) {
       ? allTours.filter(e => e.title?.toLowerCase().includes(search.toLowerCase()))
       : allEvents.filter(e => e.title?.toLowerCase().includes(search.toLowerCase()));
 
-  const handleSend = async (testSelf = false) => {
+  const handleSend = (testSelf = false) => {
+    if (loading || pendingSend || sendInFlightRef.current) return;
     if (!testSelf && (!title || !body)) return onToast("Faltan campos");
     if (deepLinkType !== "none" && !selectedItem) return onToast("Selecciona un negocio, evento o tour destino");
-    if (!window.confirm(testSelf ? "Enviar una prueba solo a los dispositivos vinculados a tu cuenta de administrador?" : targetCity ? `Enviar esta notificación a los dispositivos de ${targetCity}?` : "Enviar esta notificación a todos los dispositivos suscritos?")) return;
-    
+    const summary = pushConfirmationSummary({ testSelf, title, body, targetCity, cities, deepLinkType, selectedItem });
+    setPendingSend({
+      testSelf,
+      title: summary.title,
+      body: summary.body,
+      audience: summary.audience,
+      destination: summary.destination,
+      targetCity,
+      deepLinkType,
+      selectedItem: selectedItem ? { ...selectedItem } : null,
+      imgUrl,
+    });
+  };
+
+  const confirmSend = async () => {
+    if (!pendingSend || loading || sendInFlightRef.current) return;
+    const pending = pendingSend;
+    sendInFlightRef.current = true;
     setLoading(true);
     try {
-      // Build the deep link URL
+      // Build the deep link URL from the confirmed snapshot, not from any
+      // later edits behind the modal.
       let deepLink = null;
-      if (deepLinkType === "biz" && selectedItem) {
-        deepLink = `https://citymap.mx/${selectedItem.city_slug}/${selectedItem.slug}`;
-      } else if (deepLinkType === "event" && selectedItem) {
-        deepLink = `https://citymap.mx/evento/${selectedItem.id}`;
-      } else if (deepLinkType === "tour" && selectedItem) {
-        deepLink = `https://citymap.mx/revista/${selectedItem.city_slug}/${selectedItem.slug}`;
+      if (pending.deepLinkType === "biz" && pending.selectedItem) {
+        deepLink = `https://citymap.mx/${pending.selectedItem.city_slug}/${pending.selectedItem.slug}`;
+      } else if (pending.deepLinkType === "event" && pending.selectedItem) {
+        deepLink = `https://citymap.mx/evento/${pending.selectedItem.id}`;
+      } else if (pending.deepLinkType === "tour" && pending.selectedItem) {
+        deepLink = `https://citymap.mx/revista/${pending.selectedItem.city_slug}/${pending.selectedItem.slug}`;
       }
       // Imagen del destino (negocio: logo/banner/foto; evento: póster) cuando
       // el admin no subió una manual: el aviso lleva la imagen del negocio
       // o del evento en vez del icono genérico.
-      const destImage = deepLinkType === "biz"
-        ? businessNotificationImage(selectedItem)
-        : deepLinkType === "event"
-          ? eventNotificationImage(selectedItem)
-          : deepLinkType === "tour"
-            ? experienceNotificationImage(selectedItem)
+      const destImage = pending.deepLinkType === "biz"
+        ? businessNotificationImage(pending.selectedItem)
+        : pending.deepLinkType === "event"
+          ? eventNotificationImage(pending.selectedItem)
+          : pending.deepLinkType === "tour"
+            ? experienceNotificationImage(pending.selectedItem)
             : null;
 
       const res = await fetch("https://citymap.mx/api/send-notification", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${sb._token || ""}` },
-        body: JSON.stringify({ 
-          title: testSelf ? title || "Prueba de CityMap" : title,
-          body: testSelf ? body || "Si recibiste este aviso, tu dispositivo está recibiendo notificaciones." : body,
-          test_self: testSelf,
+        body: JSON.stringify({
+          title: pending.title,
+          body: pending.body,
+          test_self: pending.testSelf,
           deepLink,
-          imageUrl: imgUrl || destImage,
-          target_city: targetCity || null 
+          imageUrl: pending.imgUrl || destImage,
+          target_city: pending.targetCity || null
         })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Error al enviar");
-      
+
       onToast(data.successCount > 0 ? `Firebase aceptó ${data.successCount} notificaciones. Fallos: ${data.failureCount || 0}. Comprueba la recepción en tu dispositivo.` : data.failureCount > 0 ? `No se pudo entregar el envío. Fallos: ${data.failureCount}.` : "No hay dispositivos registrados para este destino. Activa las notificaciones con esa cuenta.");
-      if (!testSelf) { setTitle(""); setBody(""); setSelectedItem(null); setSearch(""); setDeepLinkType("none"); }
+      if (!pending.testSelf) { setTitle(""); setBody(""); setSelectedItem(null); setSearch(""); setDeepLinkType("none"); }
     } catch (err) {
       console.error(err);
       onToast(err.message || "Error al enviar la notificación");
     } finally {
+      sendInFlightRef.current = false;
       setLoading(false);
+      setPendingSend(null);
     }
   };
 
@@ -1133,10 +1178,62 @@ function PushTab({ T, onToast }) {
         )}
       </div>
 
-      <button type="button" onClick={() => handleSend(true)} disabled={loading} style={{ padding: "12px 16px", borderRadius: 12, border: `1px solid ${LT.border}`, background: LT.white, color: LT.text, fontWeight: 700, cursor: "pointer" }}>Enviar prueba a mi cuenta</button>
-      <button className="text-base" onClick={() => handleSend(false)} disabled={loading} style={{ background: T.green, color: T.dark ? "#18181B" : "#FFFFFF", padding: "14px 20px", borderRadius: 12, border: "none", fontWeight: 700, cursor: loading ? "not-allowed" : "pointer", opacity: loading ? 0.7 : 1, transition: "all 0.2s", marginTop: 6 }}>
+      <button type="button" onClick={() => handleSend(true)} disabled={loading || !!pendingSend} style={{ padding: "12px 16px", borderRadius: 12, border: `1px solid ${LT.border}`, background: LT.white, color: LT.text, fontWeight: 700, cursor: "pointer" }}>Enviar prueba a mi cuenta</button>
+      <button className="text-base" onClick={() => handleSend(false)} disabled={loading || !!pendingSend} style={{ background: T.green, color: T.dark ? "#18181B" : "#FFFFFF", padding: "14px 20px", borderRadius: 12, border: "none", fontWeight: 700, cursor: loading ? "not-allowed" : "pointer", opacity: loading ? 0.7 : 1, transition: "all 0.2s", marginTop: 6 }}>
         {loading ? "Enviando..." : "Enviar Notificación Masiva"}
       </button>
+
+
+      {pendingSend && (
+        <div
+          role="presentation"
+          onClick={() => { if (!loading) setPendingSend(null); }}
+          style={{ position: "fixed", inset: 0, zIndex: 100010, display: "flex", alignItems: "center", justifyContent: "center", padding: 20, background: "rgba(0,0,0,.55)", boxSizing: "border-box" }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admin-push-confirm-title"
+            aria-describedby="admin-push-confirm-audience"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => { if (e.key === "Escape" && !loading) setPendingSend(null); }}
+            style={{ width: "100%", maxWidth: 440, maxHeight: "calc(100dvh - 40px)", overflowY: "auto", boxSizing: "border-box", borderRadius: 20, border: `1px solid ${T.dark ? "#3F3F46" : "#E4E4E7"}`, background: T.dark ? "#18181B" : "#FFFFFF", color: T.dark ? "#FAFAFA" : "#18181B", boxShadow: "0 24px 70px rgba(0,0,0,.35)", padding: 22, fontFamily: "inherit" }}
+          >
+            <h3 id="admin-push-confirm-title" className="text-lg" style={{ margin: "0 0 8px", fontWeight: 800 }}>
+              {pendingSend.testSelf ? "¿Enviar prueba?" : "¿Enviar notificación?"}
+            </h3>
+            <p id="admin-push-confirm-audience" className="text-sm" style={{ margin: "0 0 16px", color: T.dark ? "#D4D4D8" : "#52525B", lineHeight: 1.45 }}>
+              Audiencia: <strong>{pendingSend.audience}</strong>
+            </p>
+            <div style={{ border: `1px solid ${T.dark ? "#3F3F46" : "#E4E4E7"}`, borderRadius: 14, padding: "14px 16px", background: T.dark ? "#27272A" : "#F4F4F5" }}>
+              <div style={{ fontWeight: 800, lineHeight: 1.35, overflowWrap: "anywhere" }}>{pendingSend.title}</div>
+              <div className="text-sm" style={{ marginTop: 6, color: T.dark ? "#E4E4E7" : "#3F3F46", lineHeight: 1.5, overflowWrap: "anywhere" }}>{pendingSend.body}</div>
+              <div className="text-xs" style={{ marginTop: 12, color: T.dark ? "#A1A1AA" : "#71717A", fontWeight: 700 }}>
+                Al tocar: {pendingSend.destination}
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 10, marginTop: 18 }}>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setPendingSend(null)}
+                disabled={loading}
+                style={{ flex: 1, padding: "13px 16px", borderRadius: 12, border: `1px solid ${T.dark ? "#52525B" : "#D4D4D8"}`, background: "transparent", color: T.dark ? "#FAFAFA" : "#18181B", fontWeight: 800, fontFamily: "inherit", cursor: loading ? "not-allowed" : "pointer", opacity: loading ? .55 : 1 }}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={confirmSend}
+                disabled={loading}
+                style={{ flex: 1, padding: "13px 16px", borderRadius: 12, border: "none", background: T.dark ? "#FAFAFA" : "#18181B", color: T.dark ? "#18181B" : "#FFFFFF", fontWeight: 800, fontFamily: "inherit", cursor: loading ? "not-allowed" : "pointer", opacity: loading ? .65 : 1 }}
+              >
+                {loading ? "Enviando..." : pendingSend.testSelf ? "Enviar prueba" : "Enviar"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Recordatorios de eventos */}
       <div style={{ borderTop: `1px solid ${LT.border}`, paddingTop: 16, display: "flex", flexDirection: "column", gap: 10 }}>
