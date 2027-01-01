@@ -11,6 +11,10 @@ Disallow: /cuenta
 Disallow: /favoritos
 Disallow: /wallet
 Disallow: /scan/
+Disallow: /lealtad
+Disallow: /mipanel
+Disallow: /admin_notifs
+Disallow: /user_notifs
 Disallow: /native-auth.html
 Disallow: /api/
 Disallow: /*?buscar=*

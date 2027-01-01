@@ -26,7 +26,7 @@ const cities = [
 
 const campomar = {
   id: 'biz-campomar', slug: 'guadalajara-campomar-punto-sur', city_slug: 'guadalajara',
-  name: 'Campomar Punto Sur', tagline: null, description: null,
+  name: 'Campomar Punto Sur', status: 'approved', tagline: null, description: null,
   address: 'Av. Punto Sur 123', rating: 4.8, review_count: 120,
   category: 'restaurantes', photos: [], lat: 20.6, lng: -103.4,
   // Dato real de la base: la apertura dice "12:30 a.m." (parece un error
@@ -44,7 +44,7 @@ const campomar = {
 
 const conDescripcion = {
   id: 'biz-2', slug: 'tepic-cafe-bros', city_slug: 'tepic',
-  name: 'Café Bros Company', tagline: null, description: 'Café de especialidad en Tepic.',
+  name: 'Café Bros Company', status: 'approved', tagline: null, description: 'Café de especialidad en Tepic.',
   address: 'Calle Falsa 1', rating: null, review_count: 0,
   category: 'cafe', photos: [], lat: null, lng: null, schedule: {},
 };
