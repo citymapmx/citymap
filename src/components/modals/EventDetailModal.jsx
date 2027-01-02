@@ -18,7 +18,7 @@ import SaveHeartButton from '../ui/SaveHeartButton.jsx';
 import EventPoster from '../detail/EventPoster.jsx';
 import SportsEventPoster from '../events/SportsEventPoster.jsx';
 import SportsSharePoster from '../events/SportsSharePoster.jsx';
-import { sportsPosterForEvent, isSportsEvent } from '../../lib/sportsEvent.js';
+import { sportsPosterForEvent } from '../../lib/sportsEvent.js';
 import { buildSportsSharePoster } from '../../lib/sportsShare.js';
 import EventInformation, { EventTicketBar } from '../detail/EventInformation.jsx';
 import PrivateEventRsvp from '../detail/PrivateEventRsvp.jsx';
@@ -388,13 +388,11 @@ export default function EventDetailModal() {
         // precio se quita de la tarjeta de datos de abajo.
         const price = getEventPrice(ev);
         const priceAmount = getEventPriceAmount(ev);
-        // R2 (UX 26 nov 2026): sin precio publicado la fila superior dice
-        // «Precio no publicado» en vez de quedarse sin precio. Excepción
-        // deportiva (Jonathan, 13 dic 2026): en un partido sin precio no
-        // se pone nada, ni en esta fila ni en el póster ni en la tarjeta
-        // de datos (EventInformation hace lo mismo con la hora).
-        const isSports = isSportsEvent(ev);
-        const topPriceLabel = !isPrivateEvent(ev) && !isPast ? (price ? (price.free ? t("eventos_entrada_gratuita", "Entrada gratuita") : (priceAmount ? `${t("eventos_boletos_desde", "Boletos desde:")} ${priceAmount}` : null)) : (isSports ? null : t("eventos_precio_no_publicado", "Precio no publicado"))) : null;
+        // Sin precio publicado no se pone nada (Jonathan, 1 ene 2027,
+        // caso Los Mitre en bar): ni «Precio no publicado» ni gratis
+        // inferido. Solo gratis explícito lleva su píldora verde y el
+        // de pago su «Boletos desde: $X».
+        const topPriceLabel = !isPrivateEvent(ev) && !isPast && price ? (price.free ? t("eventos_entrada_gratuita", "Entrada gratuita") : (priceAmount ? `${t("eventos_boletos_desde", "Boletos desde:")} ${priceAmount}` : null)) : null;
         const sportsShare = sportsShareForDetail(ev, sportsPoster, cityName, price, priceAmount);
         const category = ev.event_category || ev.category;
         const showTopRow = !isPrivateEvent(ev) && Boolean(category || topPriceLabel);

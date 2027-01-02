@@ -16,6 +16,7 @@ describe('Event entry information',()=>{
     expect(getNextPrice(event)).toBeNull();
     expect(render(event)).not.toContain('Entradas');
     expect(render(event)).not.toContain('Desde');
+    expect(render(event)).not.toContain('Precio no publicado');
   });
   it.each([[150,'Entrada: $150 MXN'],['$150','Entrada: $150 MXN'],['Desde $150','Desde $150 MXN'],['$150 - $300','Desde $150 MXN']])('formats an actual amount %s', (price,expected)=>{
     expect(getEventPrice({price_type:'paid',price})?.text).toBe(expected);
@@ -23,7 +24,10 @@ describe('Event entry information',()=>{
   });
   it('shows free admission only when explicitly recorded',()=>{
     expect(getEventPrice({price_type:'gratis',price:''})?.text).toBe('Entrada gratuita');
-    expect(getEventPrice({price:0})?.text).toBe('Entrada gratuita');
+    expect(getEventPrice({price_type:'free',price:0})?.text).toBe('Entrada gratuita');
+    // Price 0 sin tipo gratis explícito no se infiere gratis (1 ene 2027).
+    expect(getEventPrice({price:0})).toBeNull();
+    expect(getNextPrice({price:0})).toBeNull();
     expect(getEventPrice({price_type:'paid',price:''})).toBeNull();
   });
   it('offers consultation when a ticket link exists without a price',()=>{
@@ -85,9 +89,10 @@ describe('precio del evento: la moneda va tras el monto (nov 2026)', () => {
     expect(getEventPrice({ price_type: 'paid', price: '€65', currency: 'EUR' })?.text).toBe('Entrada: €65');
     expect(getEventPrice({ price_type: 'paid', price: '£40', currency: 'GBP' })?.text).toBe('Entrada: £40');
   });
-  it('precio 0 con otra moneda sigue siendo entrada gratuita', () => {
-    expect(getEventPrice({ price_type: 'paid', price: '0 JPY', currency: 'JPY' })?.text).toBe('Entrada gratuita');
-    expect(getEventPrice({ price_type: 'paid', price: '0.00 EUR', currency: 'EUR' })?.text).toBe('Entrada gratuita');
+  it('precio 0 con otra moneda no se infiere gratis sin tipo explícito', () => {
+    expect(getEventPrice({ price_type: 'paid', price: '0 JPY', currency: 'JPY' })).toBeNull();
+    expect(getEventPrice({ price_type: 'paid', price: '0.00 EUR', currency: 'EUR' })).toBeNull();
+    expect(getEventPrice({ price_type: 'gratis', price: '0.00 EUR', currency: 'EUR' })?.text).toBe('Entrada gratuita');
   });
   it('el orden por precio sigue siendo numérico con la moneda puesta', () => {
     expect(priceSortValue({ price: 65, currency: 'EUR' })).toBe(65);
@@ -473,9 +478,9 @@ describe('ficha de evento recurrente: «Todos los jueves» en vez del rango', ()
   });
 });
 
-// R2 (UX 26 nov 2026): sin precio ni hora publicados, la ficha dice
-// «Precio no publicado» / «Hora por confirmar» en vez de quedarse en
-// silencio — que no se confunda con «gratis» ni con «todo el día».
+// Sin precio publicado la ficha no pone nada de precio (Jonathan,
+// 1 ene 2027; antes R2 decía «Precio no publicado»). Sin hora tampoco
+// se inventa una.
 describe('Precio y hora no publicados (R2)', () => {
   it('formats event times in 12-hour time', () => {
     expect(formatEventTime12h('21:00')).toBe('9:00 p. m.');
@@ -487,10 +492,11 @@ describe('Precio y hora no publicados (R2)', () => {
     expect(formatEventTime12h('25:00')).toBe('');
     expect(formatEventTime12h(null)).toBe('');
   });
-  it('shows "Precio no publicado" when the event has no price', () => {
+  it('shows no price label or row when the event has no price', () => {
     const html = render({ date: '2026-12-05', time: '20:00', venue_name: 'Teatro', price_type: 'paid', price: '' });
-    expect(html).toContain('Precio no publicado');
+    expect(html).not.toContain('Precio no publicado');
     expect(html).not.toContain('Entrada gratuita');
+    expect(html).not.toContain('>Precio<');
   });
   it('does not show "Hora por confirmar" when the event has a date but no time', () => {
     const html = render({ date: '2026-12-05', venue_name: 'Teatro', price_type: 'paid', price: '$200' });

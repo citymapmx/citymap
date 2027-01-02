@@ -84,7 +84,9 @@ function formatDateEs(iso) {
 function priceText(event) {
   if (event?.price_type === 'gratis' || event?.price_type === 'free') return 'gratis';
   const price = String(event?.price || '').trim();
-  return price ? `desde ${price.startsWith('$') ? price : `$${price}`}` : '';
+  // Price 0 sin tipo gratis explícito: precio no publicado, no «desde $0».
+  if (!price || /^(?:[$€£]\s*)?0+(?:[.,]0+)?(?:\s*[A-Z]{3})?$/i.test(price)) return '';
+  return `desde ${price.startsWith('$') ? price : `$${price}`}`;
 }
 
 // Aviso de cambio: dice qué cambió y el valor NUEVO, sin inventar el

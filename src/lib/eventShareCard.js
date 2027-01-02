@@ -44,7 +44,7 @@
 // detalle: /evento/:ciudad/:slug-corto.
 import { createSlug } from './utils.js';
 import { getEventPrice, getEventPriceAmount } from './eventDetails.js';
-import { sportsPosterForEvent, isSportsEvent } from './sportsEvent.js';
+import { sportsPosterForEvent } from './sportsEvent.js';
 import { buildSportsSharePoster } from './sportsShare.js';
 import { eventUrl, eventShortSlug } from './eventUrls.js';
 import {
@@ -498,18 +498,11 @@ export function buildEventShareCardData(event, { cityName = '', style: styleOpt 
   } else if (amount) {
     priceText = `Boletos desde ${amount}`;
     priceKind = 'paid';
-  } else if (isSportsEvent(event)) {
-    // Deportivo sin precio (Jonathan, 13 dic 2026): no se pone nada,
-    // ni «Precio no publicado», en ninguna superficie deportiva —
-    // póster B/D, Historia con la plantilla centrada o foto elegida. Sin priceText no
+  } else {
+    // Sin precio publicado no se pone nada (Jonathan, 1 ene 2027):
+    // ni «Precio no publicado» ni gratis inferido. Sin priceText no
     // hay píldora y el resto se reacomoda. priceKind sigue 'none'.
     priceText = '';
-    priceKind = 'none';
-  } else {
-    // R2 (UX 26 nov 2026): sin precio publicado la tarjeta dice
-    // «Precio no publicado» en vez de no mencionar nada — «sin precio»
-    // no es «gratis». priceKind sigue 'none' (píldora neutra).
-    priceText = 'Precio no publicado';
     priceKind = 'none';
   }
   const dateText = eventShareCardDateShort(event?.date) || 'Fecha por confirmar';
@@ -626,8 +619,8 @@ function fitEventShareCardTitle(titleText, maxW, L, baseSize) {
 // ─── Geometría (vista previa y canvas dibujan lo mismo) ───
 
 // La píldora de Festival lleva el precio (Boletos desde $X /
-// Entrada gratuita); sin precio publicado la píldora dice «Precio no
-// publicado» (R2). Póster libre no lleva píldora.
+// Entrada gratuita); sin precio publicado no hay píldora. Póster
+// libre no lleva píldora.
 function eventPillText(data) {
   if (data?.style === 'festival') {
     return data?.priceText || '';

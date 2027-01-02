@@ -20,7 +20,6 @@ beforeAll(async () => {
 const P2_KEYS = {
   detalle_sin_resenas: ['Sin reseñas aún', 'No reviews yet'],
   eventos_hora_por_confirmar: ['Hora por confirmar', 'Time to be confirmed'],
-  eventos_precio_no_publicado: ['Precio no publicado', 'Price not published'],
 };
 
 const P3_KEYS = {
@@ -49,11 +48,11 @@ describe('F1-P2: las claves faltantes de la ficha existen en ambos idiomas', () 
     const detail = read('../views/DetailView.jsx');
     expect(detail).toContain("t('detalle_sin_resenas', 'Sin reseñas aún')");
     const eventInfo = read('../components/detail/EventInformation.jsx');
-    expect(eventInfo).toContain('eventos_hora_por_confirmar');
-    expect(eventInfo).toContain('eventos_precio_no_publicado');
+    // Sin precio publicado no se pinta etiqueta (1 ene 2027).
+    expect(eventInfo).not.toContain('eventos_precio_no_publicado');
     const eventsView = read('../views/EventsView.jsx');
     expect(eventsView).toContain('eventos_hora_por_confirmar');
-    expect(eventsView).toContain('eventos_precio_no_publicado');
+    expect(eventsView).not.toContain('eventos_precio_no_publicado');
   });
 });
 

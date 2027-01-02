@@ -8,14 +8,19 @@ export function eventCurrencyCode(event) {
 }
 
 export function getEventPrice(event) {
-  if (['gratis', 'free'].includes(event.price_type)) return { text: 'Entrada gratuita', free: true };
+  // Solo «Entrada gratuita» cuando price_type lo dice explícito
+  // (gratis/free). Un price 0 sin ese tipo NO se infiere gratis:
+  // es precio no publicado y no se muestra nada (Jonathan, 1 ene 2027,
+  // caso Los Mitre en bar sin precio).
+  if (['gratis', 'free'].includes(String(event?.price_type || '').trim().toLowerCase())) return { text: 'Entrada gratuita', free: true };
   if (event.price === null || event.price === undefined || typeof event.price === 'boolean') return null;
   const raw = String(event.price).trim();
   if (!raw || !/\d/.test(raw)) return null;
   const value = raw.replace(/^desde\s*/i, '').trim();
   if (!value || !/\d/.test(value) || /^-\d/.test(value)) return null;
-  if (/^(?:[$€£]\s*)?0+(?:[.,]0+)?(?:\s*[A-Z]{3})?$/i.test(value)) return { text: 'Entrada gratuita', free: true };
+  if (/^(?:[$€£]\s*)?0+(?:[.,]0+)?(?:\s*[A-Z]{3})?$/i.test(value)) return null;
   const range = value.match(/^([$€£]?\s*\d[\d.,]*(?:\s*[A-Z]{3})?)\s*(?:[-–—]|\ba\b)\s*[$€£]?\s*\d/i);
+  if (range && /^(?:[$€£]\s*)?0+(?:[.,]0+)?(?:\s*[A-Z]{3})?$/i.test(range[1].trim())) return null;
   const amount = range ? range[1].trim() : value;
   const formatted = /^\d[\d.,]*$/.test(amount) ? `$${amount}` : amount;
   // La moneda va tras el monto (misma convención que los tours, PR #408):

@@ -198,7 +198,7 @@ describe('parseEventOfferPrice: precio mínimo real, nunca inventado', () => {
     ['92', 'paid', { price: 92, priceCurrency: 'MXN' }],
     ['$100 USD', 'paid', { price: 100, priceCurrency: 'USD' }],
     ['', 'gratis', { price: 0, priceCurrency: 'MXN' }],
-    ['0', 'paid', { price: 0, priceCurrency: 'MXN' }],
+    ['', 'free', { price: 0, priceCurrency: 'MXN' }],
   ])('%s (%s) -> %j', (price, type, expected) => {
     expect(parseEventOfferPrice({ price, price_type: type })).toEqual(expected);
   });
@@ -206,6 +206,10 @@ describe('parseEventOfferPrice: precio mínimo real, nunca inventado', () => {
     expect(parseEventOfferPrice({ price: '', price_type: 'paid' })).toBeNull();
     expect(parseEventOfferPrice({ price: null, price_type: 'paid' })).toBeNull();
     expect(parseEventOfferPrice({ price: 'Gratis', price_type: 'paid' })).toBeNull();
+    // Price 0 sin tipo gratis explícito no genera offers (1 ene 2027).
+    expect(parseEventOfferPrice({ price: 0 })).toBeNull();
+    expect(parseEventOfferPrice({ price: '0', price_type: 'paid' })).toBeNull();
+    expect(parseEventOfferPrice({ price: '0 - 300', price_type: 'paid' })).toBeNull();
   });
 });
 

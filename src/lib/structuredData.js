@@ -166,22 +166,24 @@ export function parseEventTicketUrl(event) {
 
 // Precio mínimo publicado de un evento, en MXN salvo que el texto diga
 // USD o EUR. "850" -> 850; "$2,320 MXN" -> 2320; "500 - 1200" -> 500
-// (el mínimo del rango). Gratis (price_type) -> 0. Sin precio publicado
-// -> null (no se inventa).
+// (el mínimo del rango). Solo gratis explícito (price_type gratis/free)
+// -> 0: un price 0 sin ese tipo NO se infiere gratis (Jonathan,
+// 1 ene 2027). Sin precio real publicado -> null (no se inventa) y el
+// JSON-LD no lleva offers.
 export function parseEventOfferPrice(event) {
   const type = String(event?.price_type || "").toLowerCase().trim();
   if (type === "gratis" || type === "free") return { price: 0, priceCurrency: "MXN" };
   const raw = event?.price;
   if (raw === null || raw === undefined) return null;
   if (typeof raw === "number") {
-    if (!Number.isFinite(raw) || raw < 0) return null;
+    if (!Number.isFinite(raw) || raw <= 0) return null;
     return { price: raw, priceCurrency: "MXN" };
   }
   const s = String(raw).trim();
   if (!s || !/\d/.test(s)) return null;
   const currency = /USD/i.test(s) ? "USD" : /EUR/i.test(s) ? "EUR" : "MXN";
-  if (/^(?:[$€£]\s*)?0+(?:[.,]0+)?(?:\s*(?:MXN|USD|EUR))?$/i.test(s)) {
-    return { price: 0, priceCurrency: currency };
+  if (/^(?:desde\s*)?(?:[$€£]\s*)?0+(?:[.,]0+)?(?:\s*(?:MXN|USD|EUR))?(?:\s*(?:[-–—]|\ba\b)\s*[$€£]?\s*\d.*)?$/i.test(s)) {
+    return null;
   }
   const nums = [...s.matchAll(/(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)/g)]
     .map((m) => parseFloat(m[1].replace(/,/g, "")))

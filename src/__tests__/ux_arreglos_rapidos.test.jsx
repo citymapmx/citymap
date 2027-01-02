@@ -14,12 +14,12 @@ describe('UX arreglos rápidos R1–R20', () => {
     const src = read('../views/EventsView.jsx');
     expect(src).toContain('const price = getEventPrice(ev);');
     expect(src).toContain('const timeText = formatEventTime12h(ev.time, lang);');
-    expect(src).toContain('eventos_precio_no_publicado');
+    expect(src).not.toContain('eventos_precio_no_publicado');
     expect(src).toContain('eventos_hora_por_confirmar');
     expect(src).toContain('ev.venue_name');
   });
-  it('R2: la tarjeta para compartir dice «Precio no publicado»', () => {
-    expect(read('../lib/eventShareCard.js')).toContain("priceText = 'Precio no publicado';");
+  it('sin precio la tarjeta para compartir no menciona precio (1 ene 2027)', () => {
+    expect(read('../lib/eventShareCard.js')).not.toContain("priceText = 'Precio no publicado';");
   });
   it('R3: la cáscara SEO excluye recurrentes de «Próximos eventos»', () => {
     const src = read('../../api/og.js');
